@@ -444,7 +444,7 @@ oc_parallel_for(0, xs.len, OC_AUTO, hi__par0_body, &ctx);
 6. **`print`:** variadic, resolved at static per argument type.
 7. **Windows ARM64 and 32-bit:** the reserved-range heap assumes a large address space. 32-bit targets need a chunked heap with a hashed block table. Do they matter?
 8. **Lexer:** tabs are an error, and 4 spaces is canonical.
-9. **How many reserved words?** I proposed `vector`, `chan`, `atomic` and `lock`. Should `map(K, V)` and `set(T)` join them, or live in the stdlib prelude like `Option`? The cost of reserving is that users can never name their own `map`. The benefit is that the compiler can specialize them.
+9. **How many reserved words?** `vector`, `chan`, `atomic` and `lock`, `map(K, V)` and `set(T)` should join them, or live in the stdlib prelude? The cost of reserving is that users can never name their own `map`. The benefit is that the compiler can specialize them.
 10. **Resolver-time disambiguation of `f(A)(B)`:** this keeps the surface syntax clean, but it means the parser alone can't tell a type argument list from a call. That is fine for the compiler, but tooling that only parses (formatters, syntax highlighters) will see `f(A)(B)` as a plain double call.
 
 ### Suggested build order

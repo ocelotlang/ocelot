@@ -798,19 +798,18 @@ assumes a large address space. 32-bit targets need a chunked heap with a
 hashed block table. Do they matter?</li>
 <li><strong>Lexer:</strong> tabs are an error, and 4 spaces is
 canonical.</li>
-<li><strong>How many reserved words?</strong> I proposed
-<code>vector</code>, <code>chan</code>, <code>atomic</code> and
-<code>lock</code>. Should <code>map(K, V)</code> and <code>set(T)</code>
-join them, or live in the stdlib prelude like <code>Option</code>? The
-cost of reserving is that users can never name their own
-<code>map</code>. The benefit is that the compiler can specialize
-them.</li>
+<li><strong>How many reserved words?</strong> <code>vector</code>,
+<code>chan</code>, <code>atomic</code> and <code>lock</code>,
+<code>map(K, V)</code> and <code>set(T)</code> should join them, or live
+in the stdlib prelude? The cost of reserving is that users can never
+name their own <code>map</code>. The benefit is that the compiler can
+specialize them.</li>
 <li><strong>Resolver-time disambiguation of
 <code>f(A)(B)</code>:</strong> this keeps the surface syntax clean, but
 it means the parser alone can’t tell a type argument list from a call.
 That is fine for the compiler, but tooling that only parses (formatters,
 syntax highlighters) will see <code>f(A)(B)</code> as a plain double
-call. That is acceptable if you’d rather not add a sigil.</li>
+call.</li>
 </ol>
 <h3 id="suggested-build-order">Suggested build order</h3>
 <ol type="1">
