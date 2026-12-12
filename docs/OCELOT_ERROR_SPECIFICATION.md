@@ -121,16 +121,16 @@ error[E0901]: comptime evaluation failed
 4. **Errors never reference generated C.** Mangled names like `hi__add__i32` are demangled back to `add(i32)`. If the C compiler itself fails, that is an `oce` bug, and it is reported as an internal error with a `-keep` hint for the emitted C.
 5. **Collapse traces.** Show the frames in your code plus the failing one, and hide the middle with a count.
 6. **Stable codes.** `E0412` links to a long explanation that you can read with `oce explain E0412`.
-7. **Graceful downgrade.** Under `-ascii` or when stdout is not a tty, the box characters become `|`, `-` and `^`, and colors turn off. Windows consoles that cannot render Unicode get the ASCII form automatically.
-8. **Color is semantic.** Primary spans are red, secondary spans blue, `help` green, and `note` dim. Nothing is colored for decoration.
+7. **Graceful downgrade.** When stdout is not a tty, colors stay off (`-color auto`); `-color always`/`-color never` override that, and `-ascii` switches the box characters to `|`, `-` and `^`. Windows consoles that cannot render Unicode get the ASCII form automatically.
+8. **Color is semantic.** The `error` severity word is bold red, and the `note:` and `help:` tags are cyan. Message text, labels and the `warning`/`note` headlines stay uncolored, so nothing is colored for decoration.
 
 ## CLI additions (Plan 9 style)
 
 | flag          | meaning                                                                                                  |
 | ------------- | -------------------------------------------------------------------------------------------------------- |
-| `-diag fmt`   | `pretty` (default on a tty), `short` (one line each, `file:line:col: msg`), `json` (for editors and LSP) |
+| `-diag fmt`   | `pretty` (default), `short` (one line each, `file:line:col: msg`), `json` (for editors and LSP)         |
 | `-ascii`      | force plain-ASCII frames                                                                                 |
-| `-color mode` | `auto`, `always`, `never`                                                                                |
+| `-color mode` | `auto` (default; color only on a tty), `always`, `never`                                                 |
 | `-errtrace`   | show full comptime and instantiation traces                                                              |
 | `-werror`     | promote warnings to errors                                                                               |
 

@@ -1,4 +1,9 @@
-# Ocelot design sketch v0.4
+# Ocelot design sketch v0.5
+
+## What changed from v0.4
+
+- **Modules.** Files import other files with `use some/module`, and only `export fn` declarations are visible outside their module. See §1.1.
+- **Strings.** `str` is a first-class immutable string type: literals, `+` concatenation, comparison, and printing. See §1.2.
 
 ## What changed from v0.3
 
@@ -9,7 +14,7 @@
 ## What changed from v0.2
 
 - The CLI uses Plan 9 style flags throughout: a single dash, with the value as a separate argument (`-target linux`, not `--target=linux`). §6 collects every flag in one table.
-- **No `!` syntax and no namespaces.** Common generic containers are reserved words and are always in scope, so there is no `oce::`, `builtin::` or `Foo!(T)`. `vector(T)` is the first of these (§1). Explicit instantiation of user generics is plain `f(T)(args)`, resolved by name lookup.
+- **No `!` syntax and no implicit namespaces.** Common generic containers are reserved words and are always in scope, so there is no `oce::`, `builtin::` or `Foo!(T)`. `vector(T)` is the first of these (§1). Explicit instantiation of user generics is plain `f(T)(args)`, resolved by name lookup. (v0.5 added explicit module qualifiers; see §1.1.)
 - **Platform abstraction layer (PAL):** `ocpal.h` / `ocpal_*.c` is the only code that knows about an OS. There are no pthread calls in the scheduler or the GC.
 - **Runtime and GC rewritten for speed:** reserved-address-space heap with side metadata, no alloc bits on the fast path, bitmap hole search, prefetching parallel marking, lazy sweep, and a lazy-splitting scheduler.
 
@@ -27,6 +32,44 @@ fn main():
     var y i64 = 2
     x = x + 1
 ```
+
+### 1.1 Modules: `use` and `export`
+
+A file is a module. `use` imports another file, and the last path segment becomes the qualifier used to call its public functions:
+
+```
+# module_usage.oc
+use some/module
+
+fn main():
+    module.say("hey world")
+```
+
+```
+# some/module.oc
+export fn say(x str):
+    print(x)
+```
+
+- Paths are relative to the importing file and get the `.oc` extension automatically, so `use some/module` in `examples/module_usage.oc` loads `examples/some/module.oc`. A quoted path (`use "some/module"`) is also accepted.
+- The qualifier is the file stem: `some/module.oc` is called as `module`.
+- Only `export fn` items are public. Private functions, constants and types stay inside their module, and two modules may reuse the same private names.
+- Modules are loaded transitively, so a module can `use` other modules with the same rules. Cycles, duplicate imports and name collisions are compile errors.
+- Qualified calls are resolved at load time: `module.say(...)` becomes a unique internal name that the backend mangles to `module_usage__module_say` in C, so there is no runtime lookup.
+
+### 1.2 Strings: `str`
+
+`str` is an immutable string. It is represented as a NUL-terminated C string, copied by pointer on assignment and never mutated in place; `+` allocates a fresh string.
+
+```
+var greeting str = "hello " + "world"   # concatenation
+print(greeting)                          # hello world
+if greeting == "hello world": ...        # comparison
+```
+
+- String literals, `+`, `==`/`!=`, ordering, and `print` are supported.
+- `str` is accepted anywhere a type is expected, including parameters: `fn say(x str)`.
+- No interpolation or slicing yet; build new strings with `+` and the prelude helpers.
 
 ### Generics: `(T, T2)`
 
@@ -392,7 +435,7 @@ Anything else is a compile error. The escape hatch is `par unsafe for`.
 ## 6. Compilation pipeline and CLI
 
 ```
-hi.oc → lex (INDENT/DEDENT) → parse → resolve (incl. f(A)(B) rewrite)
+hi.oc → load modules (`use`) → lex (INDENT/DEDENT) → parse → resolve (incl. f(A)(B) rewrite)
       → typecheck → monomorphize → static eval/fold
       → escape + effect + par analysis → emit GC type descriptors
       → lower par to outlined fns → emit C11 → cc -O2 [+ ocrt.c unity build]
@@ -418,6 +461,12 @@ All flags use a single dash, and a flag's value is the next argument. Flags go b
 | `-threads backend` | force a PAL backend (`win32`, `linux`, `darwin`, `bsd`, `wasm`, `c11`, `none`)                       |
 | `-deterministic`   | static chunking and ordered reductions                                                               |
 | `-gc-verify`       | build with the heap verifier on by default                                                           |
+| `-diag fmt`        | `pretty` (default), `short` or `json` diagnostics                                                    |
+| `-ascii`           | plain-ASCII diagnostic frames                                                                        |
+| `-color mode`      | `auto` (default, tty only), `always` or `never`                                                      |
+| `-errtrace`        | show full compile-time and instantiation traces                                                      |
+| `-werror`          | promote warnings to errors                                                                           |
+| `-keep`            | keep the generated C build directory                                                                 |
 
 The emitted C uses `restrict` where aliasing is proven, `__builtin_expect` on poll and allocation slow paths, `noinline,cold` on slow paths, and `-fwrapv` or checked builtins per the overflow policy.
 

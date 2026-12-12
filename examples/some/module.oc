@@ -1,0 +1,2 @@
+export fn say(x str):
+    print(x)

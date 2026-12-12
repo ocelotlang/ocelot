@@ -155,12 +155,21 @@ impl<'a> Parser<'a> {
             TokenKind::Enum => self.parse_enum().map(Item::Enum),
             TokenKind::Trait => self.parse_trait().map(Item::Trait),
             TokenKind::Inst => self.parse_inst().map(Item::Inst),
-            TokenKind::Import => self.parse_import().map(Item::Import),
-            TokenKind::Fn => self.parse_fn(false, false, start).map(Item::Fn),
+            TokenKind::Import | TokenKind::Use => self.parse_use().map(Item::Use),
+            TokenKind::Export => {
+                self.bump();
+                if self.at(&TokenKind::Fn) {
+                    self.parse_fn(false, false, true, start).map(Item::Fn)
+                } else {
+                    self.error_here("expected `fn` after `export`");
+                    None
+                }
+            }
+            TokenKind::Fn => self.parse_fn(false, false, false, start).map(Item::Fn),
             TokenKind::Pure => {
                 self.bump();
                 if self.at(&TokenKind::Fn) {
-                    self.parse_fn(true, false, start).map(Item::Fn)
+                    self.parse_fn(true, false, false, start).map(Item::Fn)
                 } else {
                     self.error_here("expected `fn` after `pure`");
                     None
@@ -169,7 +178,7 @@ impl<'a> Parser<'a> {
             TokenKind::Static => {
                 self.bump();
                 if self.at(&TokenKind::Fn) {
-                    self.parse_fn(false, true, start).map(Item::Fn)
+                    self.parse_fn(false, true, false, start).map(Item::Fn)
                 } else if self.at(&TokenKind::If) {
                     self.error_here("top-level `static if` is not supported");
                     self.skip_statement();
@@ -243,12 +252,34 @@ impl<'a> Parser<'a> {
         })
     }
 
-    fn parse_import(&mut self) -> Option<ImportItem> {
+    fn parse_use(&mut self) -> Option<UseItem> {
         let start = self.span();
-        self.expect(&TokenKind::Import, "`import`");
-        let (path, _) = self.expect_ident("module name");
+        if !self.eat(&TokenKind::Use) {
+            self.eat(&TokenKind::Import);
+        }
+        let mut path = Vec::new();
+        match self.peek().clone() {
+            TokenKind::Str(text) => {
+                self.bump();
+                for part in text.split('/') {
+                    if !part.is_empty() {
+                        path.push(part.to_string());
+                    }
+                }
+            }
+            _ => loop {
+                let (part, _) = self.expect_ident("module path");
+                path.push(part);
+                if !self.eat(&TokenKind::Slash) {
+                    break;
+                }
+            },
+        }
+        if path.is_empty() {
+            self.error_here("expected a module path after `use`");
+        }
         self.end_line();
-        Some(ImportItem { path, span: start })
+        Some(UseItem { path, span: start })
     }
 
     fn parse_test(&mut self) -> Option<TestItem> {
@@ -384,7 +415,7 @@ impl<'a> Parser<'a> {
                 is_static = true;
             }
             if self.at(&TokenKind::Fn) {
-                if let Some(f) = self.parse_fn(is_pure, is_static, method_start) {
+                if let Some(f) = self.parse_fn(is_pure, is_static, false, method_start) {
                     methods.push(f);
                 }
             } else {
@@ -434,7 +465,7 @@ impl<'a> Parser<'a> {
                 is_static = true;
             }
             if self.at(&TokenKind::Fn) {
-                if let Some(f) = self.parse_fn(is_pure, is_static, method_start) {
+                if let Some(f) = self.parse_fn(is_pure, is_static, false, method_start) {
                     methods.push(f);
                 }
             } else {
@@ -453,7 +484,13 @@ impl<'a> Parser<'a> {
         })
     }
 
-    fn parse_fn(&mut self, is_pure: bool, is_static: bool, start: Span) -> Option<FnItem> {
+    fn parse_fn(
+        &mut self,
+        is_pure: bool,
+        is_static: bool,
+        is_exported: bool,
+        start: Span,
+    ) -> Option<FnItem> {
         self.expect(&TokenKind::Fn, "`fn`");
         let (name, name_span) = self.expect_ident("function name");
         let mut generics = Vec::new();
@@ -505,6 +542,7 @@ impl<'a> Parser<'a> {
             body,
             is_pure,
             is_static,
+            is_exported,
             span: start,
         })
     }
@@ -1532,6 +1570,8 @@ fn token_text(kind: &TokenKind) -> &'static str {
         TokenKind::Continue => "continue",
         TokenKind::Assert => "assert",
         TokenKind::Test => "test",
+        TokenKind::Use => "use",
+        TokenKind::Export => "export",
         TokenKind::Import => "import",
         TokenKind::True => "true",
         TokenKind::False => "false",

@@ -4,6 +4,7 @@ pub mod diag;
 pub mod driver;
 pub mod ir;
 pub mod lex;
+pub mod loader;
 pub mod parse;
 pub mod sem;
 pub mod source;

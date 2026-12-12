@@ -1,0 +1,4 @@
+use some/module
+
+fn main():
+    module.say("hey world")

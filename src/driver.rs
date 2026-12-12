@@ -8,8 +8,6 @@ use crate::backend::emit_c;
 use crate::diag::Diagnostics;
 use crate::ir::display::dump;
 use crate::ir::types::lower_program;
-use crate::lex::lex;
-use crate::parse::parse;
 use crate::sem::check::check;
 use crate::sem::types::Target;
 use crate::source::SourceMap;
@@ -191,20 +189,22 @@ fn color_enabled(opts: &Options) -> bool {
 }
 
 fn compile(opts: &Options, file: &Path) -> Result<i32, String> {
-    let text =
-        fs::read_to_string(file).map_err(|e| format!("cannot read {}: {}", file.display(), e))?;
     let mut sources = SourceMap::default();
-    let fid = sources.add(file, text.clone());
     let mut diags = Diagnostics::default();
-    let tokens = lex(fid, &text, &mut diags);
-    let ast = parse(tokens, &mut diags);
+    let ast = crate::loader::load(file, &mut sources, &mut diags);
     let module = sanitize(
         file.file_stem()
             .and_then(|s| s.to_str())
             .unwrap_or("program"),
     );
     let target = opts.target.clone();
-    let mut program = check(&ast, &module, target, &mut diags);
+    let mut program = match &ast {
+        Some(ast) => check(ast, &module, target, &mut diags),
+        None => crate::sem::program::Program {
+            module: module.clone(),
+            ..Default::default()
+        },
+    };
 
     if !diags.items.is_empty() {
         match opts.diag.as_str() {
@@ -404,6 +404,11 @@ fn explain(code: &str) -> String {
         "E0412" => "E0412: par for body writes to shared state.\nA parallel loop may only write through the loop index, to a reduce variable, or through atomic/lock.".into(),
         "E0277" => "E0277: a type does not satisfy a trait bound required by a where clause.".into(),
         "E0308" => "E0308: type mismatch. The expected and found types are shown in the labels.".into(),
+        "E0401" => "E0401: a module could not be read.\n`use some/module` loads `some/module.oc` relative to the importing file.".into(),
+        "E0402" => "E0402: a qualified name did not resolve in another module.\nOnly `export fn` declarations are visible outside their module.".into(),
+        "E0403" => "E0403: a module was imported twice in one file. Remove the duplicate `use`.".into(),
+        "E0404" => "E0404: module imports form a cycle. Break the cycle by moving shared items into a third module.".into(),
+        "E0405" => "E0405: two different files were imported under the same module name.".into(),
         "E0901" => "E0901: compile-time evaluation failed.".into(),
         _ => format!("No long-form explanation is available for {}.", code),
     }

@@ -14,13 +14,19 @@ pub enum Item {
     Trait(TraitItem),
     Inst(InstItem),
     Test(TestItem),
-    Import(ImportItem),
+    Use(UseItem),
 }
 
 #[derive(Clone, Debug)]
-pub struct ImportItem {
-    pub path: String,
+pub struct UseItem {
+    pub path: Vec<String>,
     pub span: Span,
+}
+
+impl UseItem {
+    pub fn display_path(&self) -> String {
+        self.path.join("/")
+    }
 }
 
 #[derive(Clone, Debug)]
@@ -43,6 +49,7 @@ pub struct FnItem {
     pub body: Option<Vec<Stmt>>,
     pub is_pure: bool,
     pub is_static: bool,
+    pub is_exported: bool,
     pub span: Span,
 }
 

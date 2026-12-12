@@ -124,7 +124,7 @@ impl<'a> Checker<'a> {
                 Item::Inst(i) => {
                     self.inst_defs.push(i);
                 }
-                Item::Test(_) | Item::Import(_) => {}
+                Item::Test(_) | Item::Use(_) => {}
             }
         }
     }
@@ -140,24 +140,25 @@ impl<'a> Checker<'a> {
         let indices = match self.fn_names.get("main") {
             Some(v) => v.clone(),
             None => {
-                let span = self
-                    .ast
-                    .items
-                    .first()
-                    .map(|item| match item {
-                        Item::Fn(f) => f.span,
-                        Item::Const(c) => c.span,
-                        Item::Struct(s) => s.span,
-                        Item::Enum(e) => e.span,
-                        Item::Trait(t) => t.span,
-                        Item::Inst(i) => i.span,
-                        Item::Test(t) => t.span,
-                        Item::Import(i) => i.span,
-                    })
-                    .unwrap_or_default();
-                self.diags
-                    .items
-                    .push(Diagnostic::error("E0205", "no `main` function found", span));
+                let span = self.ast.items.first().map(|item| match item {
+                    Item::Fn(f) => f.span,
+                    Item::Const(c) => c.span,
+                    Item::Struct(s) => s.span,
+                    Item::Enum(e) => e.span,
+                    Item::Trait(t) => t.span,
+                    Item::Inst(i) => i.span,
+                    Item::Test(t) => t.span,
+                    Item::Use(u) => u.span,
+                });
+                let mut diag = Diagnostic::error(
+                    "E0205",
+                    "no `main` function found",
+                    span.unwrap_or_default(),
+                );
+                if span.is_none() {
+                    diag.primary = None;
+                }
+                self.diags.items.push(diag);
                 return;
             }
         };
