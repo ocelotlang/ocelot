@@ -83,6 +83,7 @@ pub struct StructItem {
     pub name_span: Span,
     pub generics: Vec<GenericParam>,
     pub fields: Vec<FieldItem>,
+    pub is_exported: bool,
     pub span: Span,
 }
 
@@ -100,6 +101,7 @@ pub struct EnumItem {
     pub name_span: Span,
     pub generics: Vec<GenericParam>,
     pub variants: Vec<EnumVariant>,
+    pub is_exported: bool,
     pub span: Span,
 }
 
@@ -117,6 +119,7 @@ pub struct TraitItem {
     pub name_span: Span,
     pub generics: Vec<GenericParam>,
     pub methods: Vec<FnItem>,
+    pub is_exported: bool,
     pub span: Span,
 }
 

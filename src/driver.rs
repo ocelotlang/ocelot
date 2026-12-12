@@ -405,7 +405,7 @@ fn explain(code: &str) -> String {
         "E0277" => "E0277: a type does not satisfy a trait bound required by a where clause.".into(),
         "E0308" => "E0308: type mismatch. The expected and found types are shown in the labels.".into(),
         "E0401" => "E0401: a module could not be read.\n`use some/module` loads `some/module.oc` relative to the importing file.".into(),
-        "E0402" => "E0402: a qualified name did not resolve in another module.\nOnly `export fn` declarations are visible outside their module.".into(),
+        "E0402" => "E0402: a qualified name did not resolve in another module.\nOnly exported items (`export fn`, `export type`, `export enum`, `export trait`) are visible outside their module.".into(),
         "E0403" => "E0403: a module was imported twice in one file. Remove the duplicate `use`.".into(),
         "E0404" => "E0404: module imports form a cycle. Break the cycle by moving shared items into a third module.".into(),
         "E0405" => "E0405: two different files were imported under the same module name.".into(),

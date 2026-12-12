@@ -8,9 +8,42 @@ use crate::lex::lex;
 use crate::parse::parse;
 use crate::source::{SourceMap, Span};
 
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum ItemKind {
+    Function,
+    Type,
+    Enum,
+    Trait,
+    Constant,
+}
+
+impl ItemKind {
+    fn keyword(self) -> &'static str {
+        match self {
+            ItemKind::Function => "fn",
+            ItemKind::Type => "type",
+            ItemKind::Enum => "enum",
+            ItemKind::Trait => "trait",
+            ItemKind::Constant => "const",
+        }
+    }
+
+    fn export_help(self, name: &str) -> String {
+        if self == ItemKind::Constant {
+            "constants stay private to their module".into()
+        } else {
+            format!(
+                "add `export` before `{} {}` to make it public",
+                self.keyword(),
+                name
+            )
+        }
+    }
+}
+
 struct ImportInfo {
     exported: HashMap<String, String>,
-    all: HashMap<String, bool>,
+    all: HashMap<String, ItemKind>,
     failed: bool,
 }
 
@@ -31,7 +64,7 @@ pub fn load(entry: &Path, sources: &mut SourceMap, diags: &mut Diagnostics) -> O
 struct ModuleItems {
     items: Vec<Item>,
     exported: HashMap<String, String>,
-    all: HashMap<String, bool>,
+    all: HashMap<String, ItemKind>,
     deps: Vec<PathBuf>,
 }
 
@@ -65,13 +98,12 @@ impl Loader<'_> {
         }
         ast.items.retain(|item| !matches!(item, Item::Use(_)));
 
-        let mut merged = Vec::new();
+        let mut merged = ast.items;
         for dep in deps {
             if let Some(module) = self.modules.get(&dep) {
                 merged.extend(module.items.iter().cloned());
             }
         }
-        merged.extend(ast.items);
         Some(Module { items: merged })
     }
 
@@ -174,10 +206,10 @@ impl Loader<'_> {
         let mut exported = HashMap::new();
         let mut all = HashMap::new();
         for item in &ast.items {
-            if let Some((name, is_exported)) = top_level_name(item) {
+            if let Some((name, kind, is_exported)) = top_level_name(item) {
                 let qualified = format!("{}.{}", alias, name);
                 renames.insert(name.to_string(), qualified.clone());
-                all.insert(name.to_string(), matches!(item, Item::Fn(_)));
+                all.insert(name.to_string(), kind);
                 if is_exported {
                     exported.insert(name.to_string(), qualified);
                 }
@@ -214,12 +246,13 @@ impl Loader<'_> {
     }
 }
 
-fn top_level_name(item: &Item) -> Option<(&str, bool)> {
+fn top_level_name(item: &Item) -> Option<(&str, ItemKind, bool)> {
     match item {
-        Item::Fn(f) => Some((&f.name, f.is_exported)),
-        Item::Const(c) => Some((&c.name, false)),
-        Item::Struct(s) => Some((&s.name, false)),
-        Item::Enum(e) => Some((&e.name, false)),
+        Item::Fn(f) => Some((&f.name, ItemKind::Function, f.is_exported)),
+        Item::Const(c) => Some((&c.name, ItemKind::Constant, false)),
+        Item::Struct(s) => Some((&s.name, ItemKind::Type, s.is_exported)),
+        Item::Enum(e) => Some((&e.name, ItemKind::Enum, e.is_exported)),
+        Item::Trait(t) => Some((&t.name, ItemKind::Trait, t.is_exported)),
         _ => None,
     }
 }
@@ -286,6 +319,51 @@ impl<'d> Renamer<'d> {
             .unwrap_or_else(|| name.to_string())
     }
 
+    fn trait_name(&mut self, name: &str, span: Span) -> String {
+        let renamed = self.var_name(name);
+        if self.check_qualified(&renamed, span) {
+            renamed
+        } else {
+            "Any".into()
+        }
+    }
+
+    fn check_qualified(&mut self, name: &str, span: Span) -> bool {
+        let Some((alias, item)) = name.split_once('.') else {
+            return true;
+        };
+        let Some(info) = self.imports.get(alias) else {
+            return true;
+        };
+        if info.failed {
+            return false;
+        }
+        if info.exported.contains_key(item) {
+            return true;
+        }
+        let kind = info.all.get(item).copied();
+        let alias = alias.to_string();
+        let item = item.to_string();
+        self.report_member(&alias, &item, kind, span);
+        false
+    }
+
+    fn report_member(&mut self, alias: &str, item: &str, kind: Option<ItemKind>, span: Span) {
+        let (message, help) = match kind {
+            Some(kind) => (
+                format!("`{}` is private to module `{}`", item, alias),
+                kind.export_help(item),
+            ),
+            None => (
+                format!("module `{}` has no item `{}`", alias, item),
+                "check the spelling, or add the item to the module".into(),
+            ),
+        };
+        self.diags
+            .items
+            .push(Diagnostic::error("E0402", message, span).help(help));
+    }
+
     fn item(&mut self, item: &mut Item) {
         match item {
             Item::Fn(f) => {
@@ -316,12 +394,14 @@ impl<'d> Renamer<'d> {
                 }
             }
             Item::Trait(t) => {
+                t.name = self.var_name(&t.name);
                 self.generics(&mut t.generics);
                 for method in &mut t.methods {
                     self.fn_item(method);
                 }
             }
             Item::Inst(i) => {
+                i.trait_name = self.trait_name(&i.trait_name, i.trait_span);
                 self.generics(&mut i.generics);
                 self.type_expr(&mut i.target);
                 for method in &mut i.methods {
@@ -358,6 +438,9 @@ impl<'d> Renamer<'d> {
         if let Some(ret) = &mut f.ret {
             self.type_expr(ret);
         }
+        for clause in &mut f.where_clauses {
+            clause.trait_name = self.trait_name(&clause.trait_name, clause.trait_span);
+        }
         if let Some(body) = &mut f.body {
             let mut body = std::mem::take(body);
             self.stmts(&mut body);
@@ -369,7 +452,12 @@ impl<'d> Renamer<'d> {
     fn type_expr(&mut self, te: &mut TypeExpr) {
         match &mut te.kind {
             TypeExprKind::Name(name, args) => {
-                *name = self.var_name(name);
+                let renamed = self.var_name(name);
+                *name = if self.check_qualified(&renamed, te.span) {
+                    renamed
+                } else {
+                    "i32".into()
+                };
                 for arg in args {
                     self.type_expr(arg);
                 }
@@ -515,23 +603,7 @@ impl<'d> Renamer<'d> {
                     }
                     None => {
                         let span = e.span;
-                        let (message, help) = match kind {
-                            Some(true) => (
-                                format!("`{}` is private to module `{}`", name, root),
-                                format!("add `export` before `fn {}` to make it public", name),
-                            ),
-                            Some(false) => (
-                                format!("`{}` is not exported by module `{}`", name, root),
-                                "only `export fn` items are visible outside their module".into(),
-                            ),
-                            None => (
-                                format!("module `{}` has no item `{}`", root, name),
-                                format!("check the spelling, or add `fn {}` to the module", name),
-                            ),
-                        };
-                        self.diags
-                            .items
-                            .push(Diagnostic::error("E0402", message, span).help(help));
+                        self.report_member(&root, &name, kind, span);
                         let gc = Expr {
                             kind: ExprKind::Var("gc".into()),
                             span,
@@ -549,10 +621,23 @@ impl<'d> Renamer<'d> {
             if let ExprKind::Var(root) = &base.kind {
                 if !self.is_local(root) {
                     if let Some(info) = self.imports.get(root) {
-                        if let Some(qualified) = info.exported.get(name) {
-                            e.kind = ExprKind::Var(qualified.clone());
+                        let failed = info.failed;
+                        let exported = info.exported.get(name).cloned();
+                        let kind = info.all.get(name).copied();
+                        if failed {
+                            e.kind = ExprKind::Var("i32".into());
                             return;
                         }
+                        if let Some(qualified) = exported {
+                            e.kind = ExprKind::Var(qualified);
+                            return;
+                        }
+                        let span = e.span;
+                        let root = root.clone();
+                        let name = name.clone();
+                        self.report_member(&root, &name, kind, span);
+                        e.kind = ExprKind::Var("i32".into());
+                        return;
                     }
                 }
             }

@@ -99,6 +99,17 @@ impl<'a> Parser<'a> {
         }
     }
 
+    fn expect_qualified_ident(&mut self, what: &str) -> (String, Span) {
+        let (mut name, mut span) = self.expect_ident(what);
+        while self.eat(&TokenKind::Dot) {
+            let (part, part_span) = self.expect_ident(what);
+            name.push('.');
+            name.push_str(&part);
+            span = span.merge(part_span);
+        }
+        (name, span)
+    }
+
     fn expect_member_name(&mut self) -> (String, Span) {
         let span = self.span();
         match self.peek().clone() {
@@ -151,18 +162,22 @@ impl<'a> Parser<'a> {
         match self.peek().clone() {
             TokenKind::Const => self.parse_const().map(Item::Const),
             TokenKind::Test => self.parse_test().map(Item::Test),
-            TokenKind::Type => self.parse_struct().map(Item::Struct),
-            TokenKind::Enum => self.parse_enum().map(Item::Enum),
-            TokenKind::Trait => self.parse_trait().map(Item::Trait),
+            TokenKind::Type => self.parse_struct(false).map(Item::Struct),
+            TokenKind::Enum => self.parse_enum(false).map(Item::Enum),
+            TokenKind::Trait => self.parse_trait(false).map(Item::Trait),
             TokenKind::Inst => self.parse_inst().map(Item::Inst),
             TokenKind::Import | TokenKind::Use => self.parse_use().map(Item::Use),
             TokenKind::Export => {
                 self.bump();
-                if self.at(&TokenKind::Fn) {
-                    self.parse_fn(false, false, true, start).map(Item::Fn)
-                } else {
-                    self.error_here("expected `fn` after `export`");
-                    None
+                match self.peek() {
+                    TokenKind::Fn => self.parse_fn(false, false, true, start).map(Item::Fn),
+                    TokenKind::Type => self.parse_struct(true).map(Item::Struct),
+                    TokenKind::Enum => self.parse_enum(true).map(Item::Enum),
+                    TokenKind::Trait => self.parse_trait(true).map(Item::Trait),
+                    _ => {
+                        self.error_here("expected `fn`, `type`, `enum` or `trait` after `export`");
+                        None
+                    }
                 }
             }
             TokenKind::Fn => self.parse_fn(false, false, false, start).map(Item::Fn),
@@ -303,7 +318,7 @@ impl<'a> Parser<'a> {
         })
     }
 
-    fn parse_struct(&mut self) -> Option<StructItem> {
+    fn parse_struct(&mut self, is_exported: bool) -> Option<StructItem> {
         let start = self.span();
         self.expect(&TokenKind::Type, "`type`");
         let (name, name_span) = self.expect_ident("type name");
@@ -338,11 +353,12 @@ impl<'a> Parser<'a> {
             name_span,
             generics,
             fields,
+            is_exported,
             span: start,
         })
     }
 
-    fn parse_enum(&mut self) -> Option<EnumItem> {
+    fn parse_enum(&mut self, is_exported: bool) -> Option<EnumItem> {
         let start = self.span();
         self.expect(&TokenKind::Enum, "`enum`");
         let (name, name_span) = self.expect_ident("enum name");
@@ -383,11 +399,12 @@ impl<'a> Parser<'a> {
             name_span,
             generics,
             variants,
+            is_exported,
             span: start,
         })
     }
 
-    fn parse_trait(&mut self) -> Option<TraitItem> {
+    fn parse_trait(&mut self, is_exported: bool) -> Option<TraitItem> {
         let start = self.span();
         self.expect(&TokenKind::Trait, "`trait`");
         let (name, name_span) = self.expect_ident("trait name");
@@ -428,6 +445,7 @@ impl<'a> Parser<'a> {
             name_span,
             generics,
             methods,
+            is_exported,
             span: start,
         })
     }
@@ -435,7 +453,7 @@ impl<'a> Parser<'a> {
     fn parse_inst(&mut self) -> Option<InstItem> {
         let start = self.span();
         self.expect(&TokenKind::Inst, "`inst`");
-        let (trait_name, trait_span) = self.expect_ident("trait name");
+        let (trait_name, trait_span) = self.expect_qualified_ident("trait name");
         if !self.expect(&TokenKind::Ident("of".into()), "`of`") {
             self.skip_statement();
             return None;
@@ -616,7 +634,7 @@ impl<'a> Parser<'a> {
         loop {
             let (param, param_span) = self.expect_ident("type parameter");
             self.expect(&TokenKind::Colon, "`:`");
-            let (trait_name, trait_span) = self.expect_ident("trait name");
+            let (trait_name, trait_span) = self.expect_qualified_ident("trait name");
             out.push(WhereClause {
                 param,
                 param_span,
@@ -968,8 +986,8 @@ impl<'a> Parser<'a> {
                     span: start,
                 }
             }
-            TokenKind::Ident(name) => {
-                self.bump();
+            TokenKind::Ident(_) => {
+                let (name, name_span) = self.expect_qualified_ident("type name");
                 let mut args = Vec::new();
                 if self.eat(&TokenKind::LParen) {
                     while !self.at(&TokenKind::RParen) && !self.at(&TokenKind::Eof) {
@@ -982,7 +1000,7 @@ impl<'a> Parser<'a> {
                 }
                 TypeExpr {
                     kind: TypeExprKind::Name(name, args),
-                    span: start,
+                    span: start.merge(name_span),
                 }
             }
             other => {

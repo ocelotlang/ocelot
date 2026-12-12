@@ -2,7 +2,7 @@
 
 ## What changed from v0.4
 
-- **Modules.** Files import other files with `use some/module`, and only `export fn` declarations are visible outside their module. See §1.1.
+- **Modules.** Files import other files with `use some/module`. Functions, types, enums and traits are exported with `export`; everything else stays private. See §1.1.
 - **Strings.** `str` is a first-class immutable string type: literals, `+` concatenation, comparison, and printing. See §1.2.
 
 ## What changed from v0.3
@@ -35,7 +35,7 @@ fn main():
 
 ### 1.1 Modules: `use` and `export`
 
-A file is a module. `use` imports another file, and the last path segment becomes the qualifier used to call its public functions:
+A file is a module. `use` imports another file, and the last path segment is the qualifier used to reference its public items:
 
 ```
 # module_usage.oc
@@ -53,9 +53,33 @@ export fn say(x str):
 
 - Paths are relative to the importing file and get the `.oc` extension automatically, so `use some/module` in `examples/module_usage.oc` loads `examples/some/module.oc`. A quoted path (`use "some/module"`) is also accepted.
 - The qualifier is the file stem: `some/module.oc` is called as `module`.
-- Only `export fn` items are public. Private functions, constants and types stay inside their module, and two modules may reuse the same private names.
+- Only exported items are public: `export fn`, `export type`, `export enum` and `export trait`. Unexported declarations and all constants stay inside their module, and two modules may reuse the same private names.
+- Exported types and traits are written with the module qualifier in types and `where` clauses. Constructors are qualified too:
+
+```
+# shapes.oc
+export type Point:
+    x i32
+    y i32
+
+export trait Named:
+    pure fn name(s Self) str
+
+# main.oc
+use shapes
+
+fn label(T)(x T) str where T: shapes.Named:
+    return "named"
+
+fn main():
+    var p = shapes.Point(1, 2)     # value constructor
+    var q shapes.Point = p         # type position
+    print(q.x)
+```
+
+- A trait can be implemented for a local type in the usual way: `inst shapes.Named of MyType:` with the qualified trait name.
 - Modules are loaded transitively, so a module can `use` other modules with the same rules. Cycles, duplicate imports and name collisions are compile errors.
-- Qualified calls are resolved at load time: `module.say(...)` becomes a unique internal name that the backend mangles to `module_usage__module_say` in C, so there is no runtime lookup.
+- Qualified names are resolved at load time: `module.say(...)` becomes a unique internal name that the backend mangles to `module_usage__module_say` in C, so there is no runtime lookup.
 
 ### 1.2 Strings: `str`
 
