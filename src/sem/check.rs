@@ -1459,12 +1459,18 @@ impl<'c, 'a> FnChecker<'c, 'a> {
                 if at != bt {
                     self.ck.unify(&at, &bt, span);
                 }
+                let t = self.ck.resolve_ty(&at);
+                let a = self.coerce(a, &t, span);
+                let b = self.coerce(b, &t, span);
                 (a, b, Ty::Bool)
             }
             BinOp::Lt | BinOp::Le | BinOp::Gt | BinOp::Ge => {
                 if at != bt {
                     self.ck.unify(&at, &bt, span);
                 }
+                let t = self.ck.resolve_ty(&at);
+                let a = self.coerce(a, &t, span);
+                let b = self.coerce(b, &t, span);
                 (a, b, Ty::Bool)
             }
             BinOp::Add if at == Ty::Str && bt == Ty::Str => (a, b, Ty::Str),

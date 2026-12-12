@@ -139,6 +139,37 @@ pub enum Inst {
     Assert {
         cond: ValueId,
     },
+    Safepoint,
+    Spawn {
+        dst: ValueId,
+        body: String,
+        ctx: ValueId,
+        ret: Ty,
+    },
+    FutureSet {
+        future: ValueId,
+        value: ValueId,
+        ty: Ty,
+    },
+    FutureJoin {
+        dst: Option<ValueId>,
+        future: ValueId,
+        ty: Ty,
+    },
+    FutureReady {
+        dst: ValueId,
+        value: ValueId,
+        ty: Ty,
+    },
+    ParReduce {
+        lo: ValueId,
+        hi: ValueId,
+        ctx: ValueId,
+        acc: ValueId,
+        body: String,
+        elem: Ty,
+        op: BinOp,
+    },
     ParFor {
         lo: ValueId,
         hi: ValueId,
@@ -226,6 +257,6 @@ impl IrModule {
     }
 }
 
-pub fn lower_program(program: &Program) -> IrModule {
+pub fn lower_program(program: &mut Program) -> IrModule {
     crate::ir::lower::lower(program)
 }

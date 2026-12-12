@@ -542,9 +542,9 @@ parallel. Losers read the forward pointer.</li>
 <li>Pinned objects (conservative roots, <code>extern c</code> pins) are
 never moved. A pinned object just leaves its candidate block partially
 full.</li>
-<li>Defrag is off in the first implementation
-(<code>OC_GC_DEFRAG=off</code>) and enabled after the verifier
-passes.</li>
+<li>Opportunistic defrag is controlled by <code>OC_GC_EVAC=1</code>; the
+default build keeps it off until the verifier passes in your
+workload.</li>
 </ul>
 <h3 id="48-safepoints">4.8 Safepoints</h3>
 <ul>

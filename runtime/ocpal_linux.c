@@ -123,6 +123,11 @@ void oc_pal_wake(uint32_t *a, int n)
     syscall(SYS_futex, a, FUTEX_WAKE_PRIVATE, n, NULL, NULL, 0);
 }
 
+void oc_pal_yield(void)
+{
+    sched_yield();
+}
+
 uint64_t oc_pal_now_ns(void)
 {
     struct timespec ts;

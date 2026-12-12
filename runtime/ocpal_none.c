@@ -69,6 +69,10 @@ void oc_pal_wake(uint32_t *a, int n)
     (void)n;
 }
 
+void oc_pal_yield(void)
+{
+}
+
 uint64_t oc_pal_now_ns(void)
 {
     struct timespec ts;

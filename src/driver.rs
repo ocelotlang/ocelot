@@ -195,7 +195,7 @@ fn compile(opts: &Options, file: &Path) -> Result<i32, String> {
             .unwrap_or("program"),
     );
     let target = opts.target.clone();
-    let program = check(&ast, &module, target, &mut diags);
+    let mut program = check(&ast, &module, target, &mut diags);
 
     if !diags.items.is_empty() {
         match opts.diag.as_str() {
@@ -226,7 +226,7 @@ fn compile(opts: &Options, file: &Path) -> Result<i32, String> {
         return Ok(1);
     }
 
-    let ir = lower_program(&program);
+    let ir = lower_program(&mut program);
     match opts.cmd {
         Cmd::EmitIr => {
             print!("{}", dump(&ir));
@@ -287,6 +287,9 @@ fn build(
         .arg(pal_file);
     if opts.gc_verify {
         cmd.arg("-DOC_GC_VERIFY=1");
+    }
+    if opts.deterministic {
+        cmd.arg("-DOC_DETERMINISTIC=1");
     }
     if threads != "none" {
         cmd.arg("-lpthread");

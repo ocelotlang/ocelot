@@ -154,6 +154,35 @@ fn inst_text(inst: &Inst, _func: &Function) -> String {
         } => format!("vec.set<{}>(v{}, v{}, v{})", elem, vec, index, value),
         Inst::VectorClear { vec } => format!("vec.clear(v{})", vec),
         Inst::Assert { cond } => format!("assert v{}", cond),
+        Inst::Safepoint => "safepoint".into(),
+        Inst::Spawn {
+            dst,
+            body,
+            ctx,
+            ret,
+        } => format!("v{} = spawn @{} ctx v{} : Future({})", dst, body, ctx, ret),
+        Inst::FutureSet { future, value, ty } => {
+            format!("future.set(v{}, v{}) : {}", future, value, ty)
+        }
+        Inst::FutureJoin { dst, future, ty } => match dst {
+            Some(d) => format!("v{} = future.join(v{}) : {}", d, future, ty),
+            None => format!("future.join(v{}) : {}", future, ty),
+        },
+        Inst::FutureReady { dst, value, ty } => {
+            format!("v{} = future.ready(v{}) : {}", dst, value, ty)
+        }
+        Inst::ParReduce {
+            lo,
+            hi,
+            ctx,
+            acc,
+            body,
+            elem,
+            op,
+        } => format!(
+            "parreduce v{}..v{} ctx v{} acc v{} body @{} {:?} : {}",
+            lo, hi, ctx, acc, body, op, elem
+        ),
         Inst::ParFor { lo, hi, ctx, body } => {
             format!("parfor v{}..v{} ctx v{} body @{}", lo, hi, ctx, body)
         }

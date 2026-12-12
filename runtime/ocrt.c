@@ -3,7 +3,6 @@
 #include "oc_atomic.h"
 
 #include <math.h>
-#include <setjmp.h>
 #include <stdatomic.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -13,251 +12,259 @@
 #define OC_LINE_SIZE 256u
 #define OC_LINES_PER_BLOCK 128u
 #define OC_ALIGN 16u
+#define OC_LARGE_THRESHOLD 8192u
+#define OC_NO_BLOCK 0xffffffffu
+#define OC_MAX_MUTATORS 256u
+#define OC_MAX_WORKERS 16u
+
+#define OC_FLAG_LARGE 0x80000000u
+#define OC_FLAG_PINNED 0x40000000u
+#define OC_FLAG_FORWARDED 0x20000000u
+#define OC_FLAG_BUSY 0x10000000u
+#define OC_LEN_MASK 0x0fffffffu
 
 enum {
     BLK_FREE = 0,
-    BLK_ACTIVE = 1,
-    BLK_FULL = 2,
-    BLK_RECYCLABLE = 3
+    BLK_ALLOC = 1,
+    BLK_RECYCLABLE = 2,
+    BLK_FULL = 3,
+    BLK_EVAC_SOURCE = 4,
+    BLK_EVAC_TARGET = 5
 };
 
-typedef struct oc_large {
-    void *ptr;
+typedef struct {
+    uint32_t next;
+    uint16_t holes;
+    uint16_t marked_lines;
+    uint8_t state;
+    uint8_t age;
+    uint8_t flags;
+    uint8_t pad;
+} BlockMeta;
+
+typedef struct OCMutator {
+    char *cursor;
+    char *limit;
+    uint32_t block;
+    char *stack_lo;
+    char *stack_hi;
+    char *saved_sp;
+    oc_root_frame *roots;
+    _Atomic int parked;
+    int in_native;
+    struct OCMutator *next;
+} OCMutator;
+
+typedef struct {
+    void *base;
     size_t size;
     uint32_t type_id;
     uint32_t aux;
-    int marked;
-} oc_large;
+    uint8_t marked;
+    uint8_t pinned;
+    uint8_t live;
+} LargeObj;
+
+typedef struct {
+    void **items;
+    size_t cap;
+    size_t top;
+    size_t bottom;
+    oc_atomic_flag lock;
+} MarkWork;
+
+typedef struct {
+    MarkWork *work;
+    MarkWork *all;
+    uint32_t count;
+    uint32_t index;
+    _Atomic uint32_t *busy;
+} MarkCtx;
+
+struct oc_future {
+    _Atomic uint32_t done;
+    void *result;
+    size_t size;
+    uint32_t type_id;
+    oc_future_body body;
+    void *ctx;
+    oc_thread *thread;
+    struct oc_future *next;
+};
+
+
+static oc_future *active_futures;
+static oc_atomic_flag future_lock = ATOMIC_FLAG_INIT;
+
 
 static char *heap_base;
 static size_t heap_bytes;
-static size_t heap_blocks;
+static uint32_t heap_blocks;
+static uint32_t committed_blocks;
+static uint32_t fresh_next;
 
-static uint8_t *block_state;
-static uint64_t *line_used;
-static uint8_t *line_mark;
-static uint64_t *obj_mark_bits;
-static uint64_t *obj_start_bits;
-static uint32_t *block_cursor;
-static uint32_t *block_limit;
-static uint8_t *block_committed;
+static BlockMeta *block_meta;
+static uint8_t *line_marks;
+static _Atomic uint64_t *obj_mark;
+static _Atomic uint64_t *obj_start;
+static uint32_t free_head = OC_NO_BLOCK;
+static uint32_t recyclable_head = OC_NO_BLOCK;
+static uint32_t nfree;
 
-static size_t cur_block_hint;
-static oc_atomic_flag alloc_lock = ATOMIC_FLAG_INIT;
+static OCMutator *mutators;
+static oc_atomic_flag mutator_lock = ATOMIC_FLAG_INIT;
+static oc_atomic_flag block_lock = ATOMIC_FLAG_INIT;
+static oc_atomic_flag large_lock = ATOMIC_FLAG_INIT;
+static oc_atomic_flag collector_lock = ATOMIC_FLAG_INIT;
+static oc_atomic_flag evac_lock = ATOMIC_FLAG_INIT;
+
+static LargeObj *large_objs;
+static uint32_t large_count;
+static uint32_t large_cap;
+
+static OC_TLS OCMutator *tls_mutator;
+
+static uint8_t epoch = 1;
+static _Atomic uint64_t bytes_since_gc;
+static _Atomic uint64_t gc_threshold;
+static uint64_t min_gc_threshold;
+static uint32_t stress_n;
+static uint32_t stress_counter;
+static uint64_t collections;
+static uint64_t live_lines_last;
+static uint64_t live_large_last;
+static int verify_mode;
+static int evac_enabled;
+static int initialized;
+
+static char *evac_cursor;
+static char *evac_limit;
+static uint32_t evac_block = OC_NO_BLOCK;
+
+static _Atomic int gc_pending;
+static _Atomic uint32_t gc_word;
 static _Atomic int in_gc;
-static _Atomic int par_depth;
-
-static oc_large *larges;
-static size_t large_count;
-static size_t large_cap;
-
-static void **work;
-static size_t work_head;
-static size_t work_len;
-static size_t work_cap;
-static OC_TLS oc_root_frame *root_top;
 
 static size_t align16(size_t n)
 {
     return (n + 15u) & ~(size_t)15u;
 }
 
-static size_t obj_word_count(void)
+static uint32_t env_u32(const char *name, uint32_t fallback)
 {
-    size_t bits = heap_bytes / OC_ALIGN;
-    return (bits + 63u) / 64u;
+    const char *v = getenv(name);
+    if (!v || !*v)
+        return fallback;
+    char *end = NULL;
+    unsigned long n = strtoul(v, &end, 0);
+    if (end == v)
+        return fallback;
+    return (uint32_t)n;
 }
 
-static size_t line_word_count(void)
+static int env_on(const char *name)
 {
-    return heap_blocks * 2u;
+    const char *v = getenv(name);
+    return v && *v && strcmp(v, "0") != 0;
 }
 
 static inline int in_heap(const void *p)
 {
     uintptr_t a = (uintptr_t)p;
-    uintptr_t base = (uintptr_t)heap_base;
-    return a >= base && a < base + heap_bytes;
+    uintptr_t b = (uintptr_t)heap_base;
+    return p && a >= b && a < b + heap_bytes;
 }
 
-static inline size_t block_of(const void *p)
+static inline uint32_t block_of(const void *p)
 {
-    return (size_t)(((uintptr_t)p - (uintptr_t)heap_base) / OC_BLOCK_SIZE);
+    return (uint32_t)(((uintptr_t)p - (uintptr_t)heap_base) / OC_BLOCK_SIZE);
 }
 
-static inline int line_used_get(size_t b, size_t line)
+static inline size_t obj_word_count(void)
 {
-    size_t bit = b * OC_LINES_PER_BLOCK + line;
-    return (int)((line_used[bit >> 6] >> (bit & 63u)) & 1u);
+    size_t bits = (size_t)heap_blocks * (OC_BLOCK_SIZE / OC_ALIGN);
+    return (bits + 63u) / 64u;
 }
 
-static inline void line_used_set(size_t b, size_t line, int value)
+static inline uint32_t obj_bit_of(uint32_t b, size_t off)
 {
-    size_t bit = b * OC_LINES_PER_BLOCK + line;
-    uint64_t mask = 1ull << (bit & 63u);
-    if (value)
-        line_used[bit >> 6] |= mask;
-    else
-        line_used[bit >> 6] &= ~mask;
+    return b * (OC_BLOCK_SIZE / OC_ALIGN) + (uint32_t)(off / OC_ALIGN);
 }
 
-static inline void obj_bit_set(uint64_t *bits, size_t bit)
+static inline void start_set(uint32_t bit)
 {
-    bits[bit >> 6] |= 1ull << (bit & 63u);
+    atomic_fetch_or_explicit(&obj_start[bit >> 6], 1ull << (bit & 63u),
+                             memory_order_relaxed);
 }
 
-static inline int obj_bit_get(const uint64_t *bits, size_t bit)
+static inline int start_get(uint32_t bit)
 {
-    return (int)((bits[bit >> 6] >> (bit & 63u)) & 1u);
+    return (int)((atomic_load_explicit(&obj_start[bit >> 6], memory_order_relaxed) >>
+                  (bit & 63u)) &
+                 1u);
 }
 
-static inline void obj_bit_clear(uint64_t *bits, size_t bit)
+static inline void start_clear(uint32_t bit)
 {
-    bits[bit >> 6] &= ~(1ull << (bit & 63u));
+    atomic_fetch_and_explicit(&obj_start[bit >> 6], ~(1ull << (bit & 63u)),
+                              memory_order_relaxed);
 }
 
-static int commit_block(size_t b)
+static inline char *block_base(uint32_t b)
 {
-    if (block_committed[b])
-        return 1;
-    char *p = heap_base + b * OC_BLOCK_SIZE;
-    if (!oc_pal_commit(p, OC_BLOCK_SIZE))
-        return 0;
-    block_committed[b] = 1;
+    return heap_base + (size_t)b * OC_BLOCK_SIZE;
+}
+
+static int commit_block(uint32_t b)
+{
+    while (committed_blocks <= b) {
+        uint32_t chunk = 64;
+        uint32_t end = committed_blocks + chunk;
+        if (end > heap_blocks)
+            end = heap_blocks;
+        char *p = heap_base + (size_t)committed_blocks * OC_BLOCK_SIZE;
+        if (!oc_pal_commit(p, (size_t)(end - committed_blocks) * OC_BLOCK_SIZE))
+            return 0;
+        committed_blocks = end;
+    }
     return 1;
 }
 
-static int find_free_run(size_t b, size_t size, size_t *out_start, size_t *out_end)
+static void clear_start_range(uint32_t b, uint32_t first, uint32_t last)
 {
-    size_t need = (size + OC_LINE_SIZE - 1u) / OC_LINE_SIZE;
-    if (need > OC_LINES_PER_BLOCK)
-        return 0;
-    size_t run = 0;
-    size_t start = 0;
-    for (size_t i = 0; i < OC_LINES_PER_BLOCK; i++) {
-        if (!line_used_get(b, i)) {
-            if (run == 0)
-                start = i;
-            run++;
-            if (run >= need) {
-                size_t end = i + 1;
-                while (end < OC_LINES_PER_BLOCK && !line_used_get(b, end))
-                    end++;
-                *out_start = start * OC_LINE_SIZE;
-                *out_end = end * OC_LINE_SIZE;
-                return 1;
-            }
-        } else {
-            run = 0;
-        }
-    }
-    return 0;
+    for (uint32_t bit = first; bit < last; bit++)
+        start_clear(obj_bit_of(b, (size_t)bit * OC_ALIGN));
 }
 
-static void mark_used_lines(size_t b, size_t off, size_t size)
+static void reset_block(uint32_t b)
 {
-    size_t first = off / OC_LINE_SIZE;
-    size_t last = (off + size - 1u) / OC_LINE_SIZE;
-    for (size_t i = first; i <= last && i < OC_LINES_PER_BLOCK; i++)
-        line_used_set(b, i, 1);
+    uint8_t *lm = line_marks + (size_t)b * OC_LINES_PER_BLOCK;
+    memset(lm, 0, OC_LINES_PER_BLOCK);
+    clear_start_range(b, 0, OC_BLOCK_SIZE / OC_ALIGN);
+    block_meta[b].holes = OC_LINES_PER_BLOCK;
+    block_meta[b].marked_lines = 0;
+    block_meta[b].state = BLK_ALLOC;
 }
 
-static void clear_start_bits(size_t b, size_t first, size_t last)
+static void push_free(uint32_t b)
 {
-    size_t base = b * (OC_BLOCK_SIZE / OC_ALIGN);
-    for (size_t bit = base + first; bit < base + last; bit++)
-        obj_bit_clear(obj_start_bits, bit);
+    oc_flag_lock(&block_lock);
+    block_meta[b].state = BLK_FREE;
+    block_meta[b].holes = OC_LINES_PER_BLOCK;
+    block_meta[b].marked_lines = 0;
+    block_meta[b].next = free_head;
+    free_head = b;
+    nfree++;
+    oc_flag_unlock(&block_lock);
 }
 
-static int try_block(size_t b, size_t size, size_t *out_off)
+static void push_recyclable(uint32_t b)
 {
-    uint8_t st = block_state[b];
-    if (st == BLK_FREE) {
-        if (!commit_block(b))
-            return 0;
-        block_state[b] = BLK_ACTIVE;
-        block_cursor[b] = 0;
-        block_limit[b] = OC_BLOCK_SIZE;
-        st = BLK_ACTIVE;
-    }
-    if (st == BLK_RECYCLABLE) {
-        size_t s, e;
-        if (!find_free_run(b, size, &s, &e)) {
-            block_state[b] = BLK_FULL;
-            return 0;
-        }
-        block_cursor[b] = (uint32_t)s;
-        block_limit[b] = (uint32_t)e;
-        block_state[b] = BLK_ACTIVE;
-        st = BLK_ACTIVE;
-    }
-    if (st != BLK_ACTIVE)
-        return 0;
-    size_t off = block_cursor[b];
-    if (off + size <= block_limit[b]) {
-        block_cursor[b] = (uint32_t)(off + size);
-        *out_off = off;
-        mark_used_lines(b, off, size);
-        obj_bit_set(obj_start_bits, b * (OC_BLOCK_SIZE / OC_ALIGN) + off / OC_ALIGN);
-        if ((size_t)block_cursor[b] + OC_ALIGN > block_limit[b])
-            block_state[b] = BLK_FULL;
-        return 1;
-    }
-    size_t s, e;
-    if (find_free_run(b, size, &s, &e)) {
-        block_cursor[b] = (uint32_t)s;
-        block_limit[b] = (uint32_t)e;
-        off = s;
-        block_cursor[b] = (uint32_t)(off + size);
-        *out_off = off;
-        mark_used_lines(b, off, size);
-        obj_bit_set(obj_start_bits, b * (OC_BLOCK_SIZE / OC_ALIGN) + off / OC_ALIGN);
-        if ((size_t)block_cursor[b] + OC_ALIGN > block_limit[b])
-            block_state[b] = BLK_FULL;
-        return 1;
-    }
-    block_state[b] = BLK_FULL;
-    return 0;
-}
-
-static void *large_alloc(size_t size, uint32_t type_id, uint32_t aux)
-{
-    oc_flag_lock(&alloc_lock);
-    if (large_count == large_cap) {
-        size_t cap = large_cap ? large_cap * 2u : 64u;
-        oc_large *next = (oc_large *)realloc(larges, cap * sizeof(oc_large));
-        if (!next) {
-            oc_flag_unlock(&alloc_lock);
-            return NULL;
-        }
-        larges = next;
-        large_cap = cap;
-    }
-    void *p = malloc(size);
-    if (!p) {
-        oc_flag_unlock(&alloc_lock);
-        return NULL;
-    }
-    uint32_t *hdr = (uint32_t *)p;
-    hdr[0] = type_id;
-    hdr[1] = aux;
-    larges[large_count].ptr = p;
-    larges[large_count].size = size;
-    larges[large_count].type_id = type_id;
-    larges[large_count].aux = aux;
-    larges[large_count].marked = 0;
-    large_count++;
-    oc_flag_unlock(&alloc_lock);
-    return p;
-}
-
-static oc_large *large_find(const void *p)
-{
-    for (size_t i = 0; i < large_count; i++) {
-        if (larges[i].ptr == p)
-            return &larges[i];
-    }
-    return NULL;
+    oc_flag_lock(&block_lock);
+    block_meta[b].state = BLK_RECYCLABLE;
+    block_meta[b].next = recyclable_head;
+    recyclable_head = b;
+    oc_flag_unlock(&block_lock);
 }
 
 static size_t desc_size(uint32_t type_id, uint32_t aux)
@@ -266,127 +273,388 @@ static size_t desc_size(uint32_t type_id, uint32_t aux)
         return 0;
     const oc_type *d = &oc_types[type_id];
     if (d->size == 0)
-        return align16(OC_HEADER_SIZE + (size_t)aux * d->stride);
+        return align16(OC_HEADER_SIZE + (size_t)(aux & OC_LEN_MASK) * d->stride);
     return align16(d->size);
 }
 
-static void *heap_alloc(size_t size, uint32_t type_id, uint32_t aux)
+static inline uint32_t aux_len(uint32_t aux)
 {
-    size = align16(size);
-    for (int attempt = 0; attempt < 2; attempt++) {
-        void *result = NULL;
-        oc_flag_lock(&alloc_lock);
-        size_t start = cur_block_hint;
-        for (size_t k = 0; k < heap_blocks; k++) {
-            size_t b = (start + k) % heap_blocks;
-            size_t off;
-            if (try_block(b, size, &off)) {
-                cur_block_hint = b;
-                result = heap_base + b * OC_BLOCK_SIZE + off;
-                break;
-            }
+    return aux & OC_LEN_MASK;
+}
+
+static void scan_offsets(char *base, const oc_type *d, MarkCtx *ctx);
+static void mark_object(void *obj, int conservative, MarkCtx *ctx);
+
+static OCMutator *current_mutator(void);
+
+void oc_root_push(oc_root_frame *frame, oc_root_entry *entries, size_t count)
+{
+    frame->prev = tls_mutator ? tls_mutator->roots : NULL;
+    frame->entries = entries;
+    frame->count = count;
+    if (tls_mutator)
+        tls_mutator->roots = frame;
+}
+
+void oc_root_pop(oc_root_frame *frame)
+{
+    if (tls_mutator)
+        tls_mutator->roots = frame->prev;
+}
+
+void oc_thread_attach(void)
+{
+    if (!initialized) {
+        oc_rt_init();
+        return;
+    }
+    if (tls_mutator)
+        return;
+    OCMutator *m = (OCMutator *)calloc(1, sizeof(OCMutator));
+    if (!m)
+        abort();
+    m->block = OC_NO_BLOCK;
+    oc_pal_stack_bounds((void **)&m->stack_lo, (void **)&m->stack_hi);
+    atomic_store(&m->parked, 0);
+    oc_flag_lock(&mutator_lock);
+    m->next = mutators;
+    mutators = m;
+    oc_flag_unlock(&mutator_lock);
+    tls_mutator = m;
+    if (atomic_load_explicit(&gc_pending, memory_order_acquire)) {
+        m->saved_sp = (char *)&m;
+        atomic_store(&m->parked, 1);
+        while (atomic_load_explicit(&gc_pending, memory_order_acquire))
+            oc_pal_wait((uint32_t *)&gc_word, 1, UINT64_MAX);
+        atomic_store(&m->parked, 0);
+    }
+}
+
+void oc_thread_detach(void)
+{
+    OCMutator *m = tls_mutator;
+    if (!m)
+        return;
+    if (atomic_load_explicit(&gc_pending, memory_order_acquire) && !m->in_native)
+        oc_safepoint();
+    oc_flag_lock(&mutator_lock);
+    OCMutator **link = &mutators;
+    while (*link && *link != m)
+        link = &(*link)->next;
+    if (*link)
+        *link = m->next;
+    oc_flag_unlock(&mutator_lock);
+    tls_mutator = NULL;
+    free(m);
+}
+
+static OCMutator *current_mutator(void)
+{
+    if (!tls_mutator)
+        oc_thread_attach();
+    return tls_mutator;
+}
+
+void oc_safepoint(void)
+{
+    OCMutator *m = tls_mutator;
+    if (!m)
+        return;
+    if (!atomic_load_explicit(&gc_pending, memory_order_acquire))
+        return;
+    if (atomic_exchange_explicit(&m->parked, 1, memory_order_acq_rel))
+        return;
+    m->saved_sp = (char *)&m;
+    while (atomic_load_explicit(&gc_pending, memory_order_acquire))
+        oc_pal_wait((uint32_t *)&gc_word, 1, UINT64_MAX);
+    atomic_store_explicit(&m->parked, 0, memory_order_release);
+}
+
+void oc_enter_native(void)
+{
+    OCMutator *m = current_mutator();
+    char marker;
+    m->saved_sp = &marker;
+    m->in_native = 1;
+    atomic_thread_fence(memory_order_release);
+}
+
+void oc_leave_native(void)
+{
+    OCMutator *m = tls_mutator;
+    if (!m)
+        return;
+    m->in_native = 0;
+    oc_safepoint();
+}
+
+static int find_hole(OCMutator *m, size_t total, size_t start_off, size_t *out_off)
+{
+    uint32_t b = m->block;
+    if (b == OC_NO_BLOCK)
+        return 0;
+    uint8_t *lm = line_marks + (size_t)b * OC_LINES_PER_BLOCK;
+    uint32_t line = (uint32_t)((start_off + OC_LINE_SIZE - 1u) / OC_LINE_SIZE);
+    if (line >= OC_LINES_PER_BLOCK)
+        return 0;
+    while (line < OC_LINES_PER_BLOCK) {
+        if (lm[line] == epoch) {
+            line++;
+            continue;
         }
-        oc_flag_unlock(&alloc_lock);
-        if (result) {
-            uint32_t *hdr = (uint32_t *)result;
-            hdr[0] = type_id;
-            hdr[1] = aux;
-            return result;
+        uint32_t end = line;
+        while (end < OC_LINES_PER_BLOCK && lm[end] != epoch)
+            end++;
+        size_t bytes = (size_t)(end - line) * OC_LINE_SIZE;
+        if (bytes >= total) {
+            char *p = block_base(b) + (size_t)line * OC_LINE_SIZE;
+            memset(p, 0, bytes);
+            m->cursor = p;
+            m->limit = p + bytes;
+            *out_off = (size_t)line * OC_LINE_SIZE;
+            return 1;
         }
-        if (attempt == 0 && atomic_load_explicit(&in_gc, memory_order_acquire) == 0
-            && atomic_load_explicit(&par_depth, memory_order_acquire) == 0) {
+        line = end;
+    }
+    return 0;
+}
+
+static void mark_used_lines(uint32_t b, size_t off, size_t total)
+{
+    uint8_t *lm = line_marks + (size_t)b * OC_LINES_PER_BLOCK;
+    uint32_t first = (uint32_t)(off / OC_LINE_SIZE);
+    uint32_t last = (uint32_t)((off + total - 1u) / OC_LINE_SIZE);
+    for (uint32_t i = first; i <= last && i < OC_LINES_PER_BLOCK; i++)
+        lm[i] = epoch;
+}
+
+static void *try_bump(OCMutator *m, size_t total, uint32_t type_id, uint32_t aux)
+{
+    char *p = m->cursor;
+    if (!p || p + total > m->limit)
+        return NULL;
+    m->cursor = p + total;
+    uint32_t b = m->block;
+    size_t off = (size_t)(p - block_base(b));
+    mark_used_lines(b, off, total);
+    start_set(obj_bit_of(b, off));
+    uint32_t *hdr = (uint32_t *)p;
+    hdr[0] = type_id;
+    hdr[1] = aux;
+    atomic_fetch_add_explicit(&bytes_since_gc, total, memory_order_relaxed);
+    return p;
+}
+
+static int acquire_block(OCMutator *m, size_t total)
+{
+    for (int attempt = 0; attempt < 4; attempt++) {
+        uint32_t b = OC_NO_BLOCK;
+        int fresh = 0;
+        oc_flag_lock(&block_lock);
+        if (recyclable_head != OC_NO_BLOCK) {
+            b = recyclable_head;
+            recyclable_head = block_meta[b].next;
+        } else if (free_head != OC_NO_BLOCK) {
+            b = free_head;
+            free_head = block_meta[b].next;
+            if (nfree)
+                nfree--;
+        } else if (fresh_next < heap_blocks) {
+            b = fresh_next++;
+            fresh = 1;
+        }
+        oc_flag_unlock(&block_lock);
+        if (b == OC_NO_BLOCK)
+            return 0;
+        if (fresh) {
+            if (!commit_block(b))
+                abort();
+            reset_block(b);
+        }
+        block_meta[b].state = BLK_ALLOC;
+        m->block = b;
+        if (fresh) {
+            m->cursor = block_base(b);
+            m->limit = block_base(b) + OC_BLOCK_SIZE;
+        } else if (!find_hole(m, total, 0, &(size_t){0})) {
+            block_meta[b].state = BLK_FULL;
+            m->block = OC_NO_BLOCK;
+            m->cursor = m->limit = NULL;
+            continue;
+        }
+        return 1;
+    }
+    return 0;
+}
+
+static void *alloc_small(size_t total, uint32_t type_id, uint32_t aux)
+{
+    OCMutator *m = current_mutator();
+    oc_safepoint();
+    m = current_mutator();
+    if (stress_n) {
+        if (++stress_counter >= stress_n) {
+            stress_counter = 0;
+            oc_gc_collect();
+            m = current_mutator();
+        }
+    }
+    if (atomic_load_explicit(&bytes_since_gc, memory_order_relaxed) >=
+        atomic_load_explicit(&gc_threshold, memory_order_relaxed)) {
+        oc_gc_collect();
+        m = current_mutator();
+    }
+    for (int attempt = 0; attempt < 3; attempt++) {
+        void *p = try_bump(m, total, type_id, aux);
+        if (p)
+            return p;
+        size_t off = m->cursor ? (size_t)(m->cursor - block_base(m->block)) : 0;
+        size_t hole = 0;
+        if (m->block != OC_NO_BLOCK && find_hole(m, total, off, &hole)) {
+            p = try_bump(m, total, type_id, aux);
+            if (p)
+                return p;
+        }
+        if (m->block != OC_NO_BLOCK) {
+            block_meta[m->block].state = BLK_FULL;
+            m->block = OC_NO_BLOCK;
+            m->cursor = m->limit = NULL;
+        }
+        if (acquire_block(m, total)) {
+            p = try_bump(m, total, type_id, aux);
+            if (p)
+                return p;
+            continue;
+        }
+        if (attempt == 0) {
             oc_gc_collect();
             continue;
         }
-        break;
     }
     return NULL;
 }
 
+static LargeObj *large_find(const void *p)
+{
+    for (uint32_t i = 0; i < large_count; i++)
+        if (large_objs[i].base == p)
+            return &large_objs[i];
+    return NULL;
+}
+
+static void *large_alloc(size_t total, uint32_t type_id, uint32_t aux)
+{
+    oc_flag_lock(&large_lock);
+    if (large_count == large_cap) {
+        uint32_t cap = large_cap ? large_cap * 2u : 64u;
+        LargeObj *next = (LargeObj *)realloc(large_objs, cap * sizeof(LargeObj));
+        if (!next) {
+            oc_flag_unlock(&large_lock);
+            return NULL;
+        }
+        large_objs = next;
+        large_cap = cap;
+    }
+    void *p = malloc(total);
+    if (!p) {
+        oc_flag_unlock(&large_lock);
+        return NULL;
+    }
+    uint32_t *hdr = (uint32_t *)p;
+    hdr[0] = type_id;
+    hdr[1] = aux | OC_FLAG_LARGE;
+    large_objs[large_count].base = p;
+    large_objs[large_count].size = total;
+    large_objs[large_count].type_id = type_id;
+    large_objs[large_count].aux = aux | OC_FLAG_LARGE;
+    large_objs[large_count].marked = 0;
+    large_objs[large_count].pinned = 0;
+    large_objs[large_count].live = 0;
+    large_count++;
+    oc_flag_unlock(&large_lock);
+    atomic_fetch_add_explicit(&bytes_since_gc, total, memory_order_relaxed);
+    return p;
+}
+
 void *oc_alloc(uint32_t type_id)
 {
+    if (!initialized)
+        oc_rt_init();
     if (type_id >= oc_types_len)
         return NULL;
-    size_t size = align16(oc_types[type_id].size);
-    if (size == 0)
-        size = OC_HEADER_SIZE;
-    if (size >= OC_BLOCK_SIZE / 2u)
-        return large_alloc(size, type_id, 0);
-    void *p = heap_alloc(size, type_id, 0);
+    size_t total = align16(oc_types[type_id].size);
+    if (total == 0)
+        total = OC_ALIGN;
+    if (total > OC_LARGE_THRESHOLD) {
+        if (atomic_load_explicit(&bytes_since_gc, memory_order_relaxed) >=
+            atomic_load_explicit(&gc_threshold, memory_order_relaxed))
+            oc_gc_collect();
+        return large_alloc(total, type_id, 0);
+    }
+    OCMutator *m = current_mutator();
+    void *p = try_bump(m, total, type_id, 0);
+    if (p)
+        return p;
+    p = alloc_small(total, type_id, 0);
     if (!p)
-        p = large_alloc(size, type_id, 0);
+        abort();
     return p;
 }
 
 void *oc_alloc_array(uint32_t desc_id, size_t count)
 {
+    if (!initialized)
+        oc_rt_init();
     if (desc_id >= oc_types_len)
         return NULL;
+    if (count > OC_LEN_MASK)
+        abort();
     const oc_type *d = &oc_types[desc_id];
-    size_t size = align16(OC_HEADER_SIZE + count * (size_t)d->stride);
-    if (size >= OC_BLOCK_SIZE / 2u)
-        return large_alloc(size, desc_id, (uint32_t)count);
-    void *p = heap_alloc(size, desc_id, (uint32_t)count);
+    size_t total = align16(OC_HEADER_SIZE + count * (size_t)d->stride);
+    if (total > OC_LARGE_THRESHOLD) {
+        if (atomic_load_explicit(&bytes_since_gc, memory_order_relaxed) >=
+            atomic_load_explicit(&gc_threshold, memory_order_relaxed))
+            oc_gc_collect();
+        return large_alloc(total, desc_id, (uint32_t)count);
+    }
+    OCMutator *m = current_mutator();
+    void *p = try_bump(m, total, desc_id, (uint32_t)count);
+    if (p)
+        return p;
+    p = alloc_small(total, desc_id, (uint32_t)count);
     if (!p)
-        p = large_alloc(size, desc_id, (uint32_t)count);
+        abort();
     return p;
-}
-
-static void work_push(void *p)
-{
-    if (work_len == work_cap) {
-        size_t cap = work_cap ? work_cap * 2u : 4096u;
-        void **next = (void **)realloc(work, cap * sizeof(void *));
-        if (!next)
-            abort();
-        work = next;
-        work_cap = cap;
-    }
-    work[work_len++] = p;
-}
-
-static int object_info(void *p, size_t *size, uint32_t *type_id, uint32_t *aux)
-{
-    if (in_heap(p)) {
-        uint32_t *hdr = (uint32_t *)p;
-        *type_id = hdr[0];
-        *aux = hdr[1];
-        *size = desc_size(*type_id, *aux);
-        return *size != 0;
-    }
-    oc_large *l = large_find(p);
-    if (!l)
-        return 0;
-    *size = l->size;
-    *type_id = l->type_id;
-    *aux = l->aux;
-    return 1;
 }
 
 static void *resolve_start(void *p)
 {
-    if (!in_heap(p))
-        return large_find(p) ? p : NULL;
-    size_t b = block_of(p);
-    if (block_state[b] == BLK_FREE)
+    if (!in_heap(p)) {
+        LargeObj *l = large_find(p);
+        return l ? l->base : NULL;
+    }
+    uint32_t b = block_of(p);
+    if (block_meta[b].state == BLK_FREE)
         return NULL;
-    uintptr_t off = (uintptr_t)p - ((uintptr_t)heap_base + b * OC_BLOCK_SIZE);
-    size_t base_bit = b * (OC_BLOCK_SIZE / OC_ALIGN);
-    size_t target = base_bit + off / OC_ALIGN;
-    size_t wi = target >> 6;
-    size_t bi = target & 63u;
+    size_t off = (size_t)((char *)p - block_base(b));
+    uint32_t target = obj_bit_of(b, off);
+    uint32_t base_bit = b * (OC_BLOCK_SIZE / OC_ALIGN);
+    uint32_t wi = target >> 6;
+    uint32_t bi = target & 63u;
     for (;;) {
-        uint64_t w = obj_start_bits[wi];
+        uint64_t w = atomic_load_explicit(&obj_start[wi], memory_order_relaxed);
         uint64_t mask = bi == 63u ? ~0ull : ((1ull << (bi + 1u)) - 1ull);
         w &= mask;
         if (w) {
             int hb = 63 - __builtin_clzll(w);
-            size_t start_bit = (wi << 6) + (size_t)hb;
+            uint32_t start_bit = (wi << 6) + (uint32_t)hb;
             if (start_bit < base_bit)
                 return NULL;
-            size_t start_off = (start_bit - base_bit) * OC_ALIGN;
-            uint32_t *hdr = (uint32_t *)(heap_base + b * OC_BLOCK_SIZE + start_off);
+            size_t start_off = (size_t)(start_bit - base_bit) * OC_ALIGN;
+            uint32_t *hdr = (uint32_t *)(block_base(b) + start_off);
             size_t size = desc_size(hdr[0], hdr[1]);
+            if (size == 0 || size > OC_BLOCK_SIZE || start_off + size > OC_BLOCK_SIZE)
+                return NULL;
             if (start_off + size > off)
                 return hdr;
             return NULL;
@@ -399,262 +667,881 @@ static void *resolve_start(void *p)
     return NULL;
 }
 
-static void mark_object(void *p)
+static void work_push(MarkWork *w, void *item)
 {
-    if (in_heap(p)) {
-        size_t b = block_of(p);
-        if (block_state[b] == BLK_FREE)
-            return;
-        uintptr_t off = (uintptr_t)p - ((uintptr_t)heap_base + b * OC_BLOCK_SIZE);
-        size_t bit = b * (OC_BLOCK_SIZE / OC_ALIGN) + off / OC_ALIGN;
-        if (obj_bit_get(obj_mark_bits, bit))
-            return;
-        obj_bit_set(obj_mark_bits, bit);
-        uint32_t *hdr = (uint32_t *)p;
-        size_t size = desc_size(hdr[0], hdr[1]);
-        size_t first = off / OC_LINE_SIZE;
-        size_t last = (off + size - 1u) / OC_LINE_SIZE;
-        for (size_t i = first; i <= last && i < OC_LINES_PER_BLOCK; i++)
-            line_mark[b * OC_LINES_PER_BLOCK + i] = 1;
-        work_push(p);
-    } else {
-        oc_large *l = large_find(p);
-        if (!l || l->marked)
-            return;
-        l->marked = 1;
-        work_push(p);
+    oc_flag_lock(&w->lock);
+    if (w->bottom == w->cap) {
+        size_t cap = w->cap ? w->cap * 2u : 4096u;
+        void **items = (void **)realloc(w->items, cap * sizeof(void *));
+        if (!items) {
+            oc_flag_unlock(&w->lock);
+            abort();
+        }
+        w->items = items;
+        w->cap = cap;
+    }
+    w->items[w->bottom++] = item;
+    oc_flag_unlock(&w->lock);
+}
+
+static int work_pop(MarkWork *w, void **out)
+{
+    oc_flag_lock(&w->lock);
+    if (w->bottom <= w->top) {
+        oc_flag_unlock(&w->lock);
+        return 0;
+    }
+    *out = w->items[--w->bottom];
+    oc_flag_unlock(&w->lock);
+    return 1;
+}
+
+static int work_steal(MarkWork *w, void **out)
+{
+    oc_flag_lock(&w->lock);
+    if (w->bottom <= w->top) {
+        oc_flag_unlock(&w->lock);
+        return 0;
+    }
+    *out = w->items[w->top++];
+    oc_flag_unlock(&w->lock);
+    return 1;
+}
+
+static void scan_object(void *obj, MarkCtx *ctx);
+
+static void *resolve_forward(void *obj)
+{
+    for (;;) {
+        if (!obj || !in_heap(obj))
+            return obj;
+        uint32_t *hdr = (uint32_t *)obj;
+        uint32_t aux = atomic_load_explicit((_Atomic uint32_t *)&hdr[1], memory_order_acquire);
+        if (!(aux & OC_FLAG_FORWARDED))
+            return obj;
+        void *dest = *(void **)((char *)obj + OC_HEADER_SIZE);
+        if (!dest)
+            return obj;
+        obj = dest;
     }
 }
 
-static void mark_candidate(uintptr_t word)
+static void *evac_alloc(size_t total)
+{
+    oc_flag_lock(&evac_lock);
+    for (;;) {
+        if (evac_cursor && (size_t)(evac_limit - evac_cursor) >= total) {
+            char *p = evac_cursor;
+            evac_cursor += align16(total);
+            oc_flag_unlock(&evac_lock);
+            return p;
+        }
+        if (evac_block != OC_NO_BLOCK) {
+            block_meta[evac_block].state = BLK_FULL;
+            evac_block = OC_NO_BLOCK;
+        }
+        uint32_t b = OC_NO_BLOCK;
+        oc_flag_lock(&block_lock);
+        if (free_head != OC_NO_BLOCK) {
+            b = free_head;
+            free_head = block_meta[b].next;
+            if (nfree)
+                nfree--;
+        }
+        oc_flag_unlock(&block_lock);
+        if (b == OC_NO_BLOCK) {
+            oc_flag_unlock(&evac_lock);
+            return NULL;
+        }
+        block_meta[b].state = BLK_EVAC_TARGET;
+        memset(line_marks + (size_t)b * OC_LINES_PER_BLOCK, 0, OC_LINES_PER_BLOCK);
+        clear_start_range(b, 0, OC_BLOCK_SIZE / OC_ALIGN);
+        memset(block_base(b), 0, OC_BLOCK_SIZE);
+        evac_block = b;
+        evac_cursor = block_base(b);
+        evac_limit = block_base(b) + OC_BLOCK_SIZE;
+    }
+}
+
+static void choose_evac_set(void)
+{
+    if (!evac_enabled || fresh_next < 64 || nfree < 16)
+        return;
+    uint64_t capacity_lines = (uint64_t)nfree * (OC_LINES_PER_BLOCK / 2u);
+    uint64_t need = 0;
+    uint32_t chosen = 0;
+    for (uint32_t b = 0; b < fresh_next && chosen < 64; b++) {
+        if (block_meta[b].state != BLK_RECYCLABLE)
+            continue;
+        uint32_t live = block_meta[b].marked_lines;
+        if (live == 0 || live > OC_LINES_PER_BLOCK / 4u)
+            continue;
+        if (need + live > capacity_lines)
+            break;
+        need += live;
+        block_meta[b].state = BLK_EVAC_SOURCE;
+        chosen++;
+    }
+}
+
+static void *mark_ref(void *child, int conservative, MarkCtx *ctx);
+
+static void *evacuate_object(void *obj, MarkCtx *ctx)
+{
+    if (!obj || !in_heap(obj))
+        return obj;
+    uint32_t b = block_of(obj);
+    if (block_meta[b].state != BLK_EVAC_SOURCE)
+        return obj;
+    uint32_t *hdr = (uint32_t *)obj;
+    uint32_t aux = atomic_load_explicit((_Atomic uint32_t *)&hdr[1], memory_order_acquire);
+    if (aux & OC_FLAG_FORWARDED)
+        return resolve_forward(obj);
+    if (aux & OC_FLAG_PINNED)
+        return obj;
+    size_t total = desc_size(hdr[0], aux);
+    if (total == 0 || total > OC_BLOCK_SIZE / 2u)
+        return obj;
+    uint32_t expected = aux;
+    if (!atomic_compare_exchange_strong_explicit((_Atomic uint32_t *)&hdr[1], &expected,
+                                                 aux | OC_FLAG_BUSY, memory_order_acq_rel,
+                                                 memory_order_acquire)) {
+        if (expected & OC_FLAG_FORWARDED)
+            return resolve_forward(obj);
+        return obj;
+    }
+    void *dest = evac_alloc(total);
+    if (!dest) {
+        atomic_store_explicit((_Atomic uint32_t *)&hdr[1], aux, memory_order_release);
+        return obj;
+    }
+    memcpy(dest, obj, total);
+    uint32_t *dhdr = (uint32_t *)dest;
+    uint32_t daux = aux & ~(OC_FLAG_BUSY | OC_FLAG_FORWARDED);
+    dhdr[1] = daux;
+    uint32_t db = block_of(dest);
+    size_t doff = (size_t)((char *)dest - block_base(db));
+    uint8_t *lm = line_marks + (size_t)db * OC_LINES_PER_BLOCK;
+    uint32_t first = (uint32_t)(doff / OC_LINE_SIZE);
+    uint32_t last = (uint32_t)((doff + total - 1u) / OC_LINE_SIZE);
+    for (uint32_t i = first; i <= last && i < OC_LINES_PER_BLOCK; i++)
+        lm[i] = epoch;
+    start_set(obj_bit_of(db, doff));
+    uint32_t bit = obj_bit_of(db, doff);
+    atomic_fetch_or_explicit(&obj_mark[bit >> 6], 1ull << (bit & 63u), memory_order_acq_rel);
+    *(void **)((char *)obj + OC_HEADER_SIZE) = dest;
+    atomic_store_explicit((_Atomic uint32_t *)&hdr[1],
+                          (aux & ~OC_FLAG_BUSY) | OC_FLAG_FORWARDED,
+                          memory_order_release);
+    (void)ctx;
+    return dest;
+}
+
+static void mark_conservative(uintptr_t word, MarkCtx *ctx)
 {
     if (word < 4096)
         return;
     void *p = (void *)word;
     if (in_heap(p)) {
-        void *start = resolve_start(p);
-        if (start)
-            mark_object(start);
+        if ((uintptr_t)p & (OC_ALIGN - 1u))
+            return;
+        uint32_t b = block_of(p);
+        if (block_meta[b].state == BLK_FREE)
+            return;
+        size_t off = (size_t)((char *)p - block_base(b));
+        uint32_t bit = obj_bit_of(b, off);
+        if (!start_get(bit))
+            return;
+        uint32_t *hdr = (uint32_t *)p;
+        size_t size = desc_size(hdr[0], hdr[1]);
+        if (size == 0 || size > OC_BLOCK_SIZE || off + size > OC_BLOCK_SIZE)
+            return;
+        mark_ref(p, 1, ctx);
     } else if (large_find(p)) {
-        mark_object(p);
+        mark_ref(p, 1, ctx);
     }
 }
 
-static void scan_offsets(char *base, const oc_type *d)
+static void *mark_ref(void *child, int conservative, MarkCtx *ctx)
+{
+    if (!child)
+        return NULL;
+    child = resolve_forward(child);
+    if (!in_heap(child)) {
+        if (large_find(child))
+            mark_object(child, conservative, ctx);
+        return child;
+    }
+    void *start = resolve_start(child);
+    if (!start)
+        return child;
+    child = start;
+    uint32_t *hdr = (uint32_t *)child;
+    uint32_t aux = atomic_load_explicit((_Atomic uint32_t *)&hdr[1], memory_order_acquire);
+    if (conservative && evac_enabled)
+        atomic_fetch_or_explicit((_Atomic uint32_t *)&hdr[1], OC_FLAG_PINNED,
+                                 memory_order_acq_rel);
+    if (evac_enabled && !conservative && !(aux & OC_FLAG_PINNED)) {
+        void *dest = evacuate_object(child, ctx);
+        if (dest != child) {
+            mark_object(dest, 0, ctx);
+            return dest;
+        }
+    }
+    mark_object(child, conservative, ctx);
+    return child;
+}
+
+static void mark_object(void *obj, int conservative, MarkCtx *ctx)
+{
+    if (!obj)
+        return;
+    obj = resolve_forward(obj);
+    if (in_heap(obj)) {
+        void *start = resolve_start(obj);
+        if (!start)
+            return;
+        obj = start;
+        uint32_t b = block_of(obj);
+        size_t off = (size_t)((char *)obj - block_base(b));
+        uint32_t bit = obj_bit_of(b, off);
+        uint64_t mask = 1ull << (bit & 63u);
+        _Atomic uint64_t *word = &obj_mark[bit >> 6];
+        uint64_t old = atomic_fetch_or_explicit(word, mask, memory_order_acq_rel);
+        if (old & mask)
+            return;
+        uint32_t *hdr = (uint32_t *)obj;
+        if (conservative && evac_enabled) {
+            atomic_fetch_or_explicit((_Atomic uint32_t *)&hdr[1], OC_FLAG_PINNED,
+                                     memory_order_acq_rel);
+        }
+        size_t size = desc_size(hdr[0], hdr[1]);
+        uint8_t *lm = line_marks + (size_t)b * OC_LINES_PER_BLOCK;
+        uint32_t first = (uint32_t)(off / OC_LINE_SIZE);
+        uint32_t last = (uint32_t)((off + size - 1u) / OC_LINE_SIZE);
+        for (uint32_t i = first; i <= last && i < OC_LINES_PER_BLOCK; i++)
+            lm[i] = epoch;
+        work_push(ctx->work, obj);
+        return;
+    }
+    LargeObj *l = large_find(obj);
+    if (!l || l->marked)
+        return;
+    l->marked = 1;
+    if (conservative)
+        l->pinned = 1;
+    work_push(ctx->work, l->base);
+}
+
+static void scan_offsets(char *base, const oc_type *d, MarkCtx *ctx)
 {
     for (uint32_t i = 0; i < d->nptrs; i++) {
-        void *child = *(void **)(base + d->offsets[i]);
-        if (child)
-            mark_candidate((uintptr_t)child);
+        void **slot = (void **)(base + d->offsets[i]);
+        void *child = *slot;
+        if (!child)
+            continue;
+        __builtin_prefetch(child, 0, 1);
+        void *resolved = mark_ref(child, 0, ctx);
+        if (resolved != child)
+            *slot = resolved;
     }
 }
 
-static void scan_object(void *p, size_t size, uint32_t type_id, uint32_t aux)
+static void scan_object(void *obj, MarkCtx *ctx)
 {
-    (void)size;
+    if (!in_heap(obj) && !large_find(obj))
+        return;
+    uint32_t *hdr = (uint32_t *)obj;
+    uint32_t type_id = hdr[0];
+    uint32_t aux = hdr[1];
     if (type_id >= oc_types_len)
         return;
     const oc_type *d = &oc_types[type_id];
+    if (d->kind == OC_OFFSETS) {
+        scan_offsets((char *)obj, d, ctx);
+        return;
+    }
     if (d->kind == OC_NOSCAN)
         return;
-    if (d->kind == OC_OFFSETS) {
-        scan_offsets((char *)p, d);
-        return;
-    }
-    char *base = (char *)p + OC_HEADER_SIZE;
+    char *base = (char *)obj + OC_HEADER_SIZE;
+    uint32_t len = aux_len(aux);
     if (d->kind == OC_PTRARRAY) {
-        char *elem = base;
-        for (uint32_t i = 0; i < aux; i++) {
-            void *child = *(void **)(elem + (size_t)i * d->stride);
-            if (child)
-                mark_candidate((uintptr_t)child);
+        for (uint32_t i = 0; i < len; i++) {
+            void **slot = (void **)(base + (size_t)i * d->stride);
+            void *child = *slot;
+            if (!child)
+                continue;
+            __builtin_prefetch(child, 0, 1);
+            void *resolved = mark_ref(child, 0, ctx);
+            if (resolved != child)
+                *slot = resolved;
         }
         return;
     }
-    if (d->kind == OC_OBJARRAY) {
-        if (d->elem_type >= oc_types_len)
-            return;
+    if (d->kind == OC_OBJARRAY && d->elem_type < oc_types_len) {
         const oc_type *e = &oc_types[d->elem_type];
-        for (uint32_t i = 0; i < aux; i++) {
-            if (e->kind == OC_OFFSETS)
-                scan_offsets(base + (size_t)i * d->stride, e);
+        if (e->kind != OC_OFFSETS)
+            return;
+        for (uint32_t i = 0; i < len; i++) {
+            char *elem = base + (size_t)i * d->stride;
+            for (uint32_t j = 0; j < e->nptrs; j++) {
+                void **slot = (void **)(elem + e->offsets[j]);
+                void *child = *slot;
+                if (!child)
+                    continue;
+                __builtin_prefetch(child, 0, 1);
+                void *resolved = mark_ref(child, 0, ctx);
+                if (resolved != child)
+                    *slot = resolved;
+            }
         }
     }
 }
 
-static void scan_range(uintptr_t *start, uintptr_t *end)
+static void seed_mutator_roots(OCMutator *m, MarkCtx *ctx)
 {
-    for (uintptr_t *p = start; p < end; p++)
-        mark_candidate(*p);
-}
-
-void oc_root_push(oc_root_frame *frame, oc_root_entry *entries, size_t count)
-{
-    frame->prev = root_top;
-    frame->entries = entries;
-    frame->count = count;
-    root_top = frame;
-}
-
-void oc_root_pop(oc_root_frame *frame)
-{
-    root_top = frame->prev;
-}
-
-static void scan_explicit_roots(void)
-{
-    for (oc_root_frame *f = root_top; f; f = f->prev) {
+    for (oc_root_frame *f = m->roots; f; f = f->prev) {
         for (size_t i = 0; i < f->count; i++) {
             oc_root_entry *e = &f->entries[i];
             if (e->type_id == OC_ROOT_REF) {
                 void *child = *(void **)e->addr;
-                if (child)
-                    mark_candidate((uintptr_t)child);
+                if (child) {
+                    void *resolved = mark_ref(child, 0, ctx);
+                    if (resolved != child)
+                        *(void **)e->addr = resolved;
+                }
             } else if (e->type_id < oc_types_len) {
                 const oc_type *d = &oc_types[e->type_id];
-                if (d->kind == OC_OFFSETS)
-                    scan_offsets((char *)e->addr, d);
+                if (d->kind == OC_OFFSETS) {
+                    for (uint32_t j = 0; j < d->nptrs; j++) {
+                        void **slot = (void **)((char *)e->addr + d->offsets[j]);
+                        void *child = *slot;
+                        if (child) {
+                            void *resolved = mark_ref(child, 0, ctx);
+                            if (resolved != child)
+                                *slot = resolved;
+                        }
+                    }
+                }
             }
         }
     }
+    (void)ctx;
+    const char *conservative = getenv("OC_GC_CONSERVATIVE");
+    if (conservative && conservative[0] == '0')
+        return;
+    if (!m->saved_sp || m->saved_sp >= m->stack_hi)
+        return;
+    uintptr_t *p = (uintptr_t *)((uintptr_t)m->saved_sp & ~(uintptr_t)(sizeof(void *) - 1u));
+    uintptr_t *end = (uintptr_t *)((uintptr_t)m->stack_hi & ~(uintptr_t)(sizeof(void *) - 1u));
+    for (; p < end; p++)
+        if (*p)
+            mark_conservative(*p, ctx);
 }
 
-static void scan_roots(void)
+static void mark_worker(MarkCtx *ctx)
 {
-    scan_explicit_roots();
-    void *lo = NULL;
-    void *hi = NULL;
-    oc_pal_stack_bounds(&lo, &hi);
-    char marker;
-    uintptr_t sp = (uintptr_t)&marker;
-    uintptr_t low = (uintptr_t)lo;
-    uintptr_t high = (uintptr_t)hi;
-    if (low == 0 || high <= low || sp < low || sp > high) {
-        low = sp;
-        high = sp;
-    }
-    jmp_buf regs;
-    setjmp(regs);
-    scan_range((uintptr_t *)&regs, (uintptr_t *)((char *)&regs + sizeof(regs)));
-    uintptr_t *a = (uintptr_t *)(sp & ~(uintptr_t)(sizeof(void *) - 1u));
-    uintptr_t *b = (uintptr_t *)(high & ~(uintptr_t)(sizeof(void *) - 1u));
-    if (a < b)
-        scan_range(a, b);
-}
-
-static void sweep(void)
-{
-    for (size_t b = 0; b < heap_blocks; b++) {
-        if (block_state[b] == BLK_FREE)
-            continue;
-        size_t live = 0;
-        for (size_t i = 0; i < OC_LINES_PER_BLOCK; i++) {
-            int m = line_mark[b * OC_LINES_PER_BLOCK + i];
-            line_used_set(b, i, m);
-            if (m) {
-                live++;
-            } else {
-                size_t first = i * (OC_LINE_SIZE / OC_ALIGN);
-                size_t last = first + (OC_LINE_SIZE / OC_ALIGN);
-                clear_start_bits(b, first, last);
+    for (;;) {
+        void *obj = NULL;
+        if (!work_pop(ctx->work, &obj)) {
+            int got = 0;
+            for (uint32_t i = 1; i < ctx->count; i++) {
+                MarkWork *victim = &ctx->all[(ctx->index + i) % ctx->count];
+                if (work_steal(victim, &obj)) {
+                    got = 1;
+                    break;
+                }
+            }
+            if (!got) {
+                if (atomic_load_explicit(ctx->busy, memory_order_acquire) == 0)
+                    return;
+                oc_pal_yield();
+                continue;
             }
         }
-        block_cursor[b] = 0;
-        block_limit[b] = 0;
-        if (live == 0) {
-            block_state[b] = BLK_FREE;
-            clear_start_bits(b, 0, OC_BLOCK_SIZE / OC_ALIGN);
-            for (size_t i = 0; i < OC_LINES_PER_BLOCK; i++)
-                line_used_set(b, i, 0);
-        } else if (live == OC_LINES_PER_BLOCK) {
-            block_state[b] = BLK_FULL;
+        atomic_fetch_add_explicit(ctx->busy, 1, memory_order_acq_rel);
+        scan_object(obj, ctx);
+        atomic_fetch_sub_explicit(ctx->busy, 1, memory_order_acq_rel);
+    }
+}
+
+static void mark_worker_entry(void *arg)
+{
+    mark_worker((MarkCtx *)arg);
+}
+
+static uint32_t count_live_lines(const uint8_t *marks)
+{
+    uint32_t live = 0;
+    uint64_t target = 0x0101010101010101ull * epoch;
+    uint32_t i = 0;
+    for (; i + 8 <= OC_LINES_PER_BLOCK; i += 8) {
+        uint64_t word;
+        memcpy(&word, marks + i, sizeof(word));
+        uint64_t x = word ^ target;
+        uint64_t equal =
+            ~(((x & ~0x8080808080808080ull) + 0x7f7f7f7f7f7f7f7full) | x | 0x7f7f7f7f7f7f7f7full);
+        live += (uint32_t)__builtin_popcountll(equal);
+    }
+    for (; i < OC_LINES_PER_BLOCK; i++)
+        if (marks[i] == epoch)
+            live++;
+    return live;
+}
+
+static void sweep_block(uint32_t b)
+{
+    uint8_t state = block_meta[b].state;
+    if (state == BLK_FREE)
+        return;
+    uint8_t *lm = line_marks + (size_t)b * OC_LINES_PER_BLOCK;
+    uint32_t live = count_live_lines(lm);
+    if (live == 0) {
+        clear_start_range(b, 0, OC_BLOCK_SIZE / OC_ALIGN);
+        push_free(b);
+        return;
+    }
+    if (live == OC_LINES_PER_BLOCK) {
+        block_meta[b].state = BLK_FULL;
+        block_meta[b].holes = 0;
+        block_meta[b].marked_lines = OC_LINES_PER_BLOCK;
+        return;
+    }
+    uint32_t holes = 0;
+    int in_hole = 0;
+    for (uint32_t i = 0; i < OC_LINES_PER_BLOCK; i++) {
+        int dead = lm[i] != epoch;
+        if (dead && !in_hole) {
+            holes++;
+            in_hole = 1;
+        } else if (!dead) {
+            in_hole = 0;
+        }
+        if (dead) {
+            uint32_t first = i * (OC_LINE_SIZE / OC_ALIGN);
+            clear_start_range(b, first, first + (OC_LINE_SIZE / OC_ALIGN));
+        }
+    }
+    block_meta[b].holes = (uint16_t)holes;
+    block_meta[b].marked_lines = (uint16_t)live;
+    push_recyclable(b);
+}
+
+static void sweep_worker(void *arg)
+{
+    _Atomic uint32_t *next = (_Atomic uint32_t *)arg;
+    for (;;) {
+        uint32_t b = atomic_fetch_add_explicit(next, 1, memory_order_relaxed);
+        if (b >= fresh_next)
+            return;
+        sweep_block(b);
+    }
+}
+
+static void sweep_large(void)
+{
+    oc_flag_lock(&large_lock);
+    live_large_last = 0;
+    uint32_t i = 0;
+    while (i < large_count) {
+        LargeObj *l = &large_objs[i];
+        if (!l->marked) {
+            free(l->base);
+            large_objs[i] = large_objs[--large_count];
         } else {
-            block_state[b] = BLK_RECYCLABLE;
+            l->live = 1;
+            l->marked = 0;
+            live_large_last += l->size;
+            i++;
         }
     }
+    oc_flag_unlock(&large_lock);
+}
+
+static int wait_for_mutators(OCMutator *self)
+{
+    for (;;) {
+        int waiting = 0;
+        oc_flag_lock(&mutator_lock);
+        for (OCMutator *m = mutators; m; m = m->next) {
+            if (m == self)
+                continue;
+            if (!atomic_load_explicit(&m->parked, memory_order_acquire) && !m->in_native)
+                waiting++;
+        }
+        oc_flag_unlock(&mutator_lock);
+        if (!waiting)
+            return 1;
+        oc_pal_yield();
+    }
+}
+
+static void collect_locked(void)
+{
+    collections++;
+    if (epoch == 255) {
+        memset(line_marks, 0, (size_t)fresh_next * OC_LINES_PER_BLOCK);
+        epoch = 1;
+    } else {
+        epoch++;
+    }
+    uint64_t word_count = obj_word_count();
+    for (uint64_t i = 0; i < word_count; i++)
+        atomic_store_explicit(&obj_mark[i], 0, memory_order_relaxed);
+    for (uint32_t i = 0; i < large_count; i++) {
+        large_objs[i].marked = 0;
+        large_objs[i].live = 0;
+    }
+
+    choose_evac_set();
+    oc_flag_lock(&block_lock);
+    recyclable_head = OC_NO_BLOCK;
+    oc_flag_unlock(&block_lock);
+    evac_cursor = evac_limit = NULL;
+    evac_block = OC_NO_BLOCK;
+    for (OCMutator *m = mutators; m; m = m->next) {
+        m->block = OC_NO_BLOCK;
+        m->cursor = m->limit = NULL;
+    }
+
+    uint32_t workers = env_u32("OC_GC_WORKERS", oc_pal_ncpu());
+    if (workers < 1)
+        workers = 1;
+    if (workers > OC_MAX_WORKERS)
+        workers = OC_MAX_WORKERS;
+    if (workers > fresh_next)
+        workers = fresh_next ? fresh_next : 1;
+
+    MarkWork *works = (MarkWork *)calloc(workers, sizeof(MarkWork));
+    MarkCtx *ctxs = (MarkCtx *)calloc(workers, sizeof(MarkCtx));
+    _Atomic uint32_t busy;
+    atomic_store(&busy, 0);
+    if (!works || !ctxs)
+        abort();
+    for (uint32_t i = 0; i < workers; i++) {
+        ctxs[i].work = &works[i];
+        ctxs[i].all = works;
+        ctxs[i].count = workers;
+        ctxs[i].index = i;
+        ctxs[i].busy = &busy;
+    }
+    oc_flag_lock(&future_lock);
+    for (oc_future *f = active_futures; f; f = f->next) {
+        if (f->ctx)
+            f->ctx = mark_ref(f->ctx, 0, &ctxs[0]);
+        if (f->type_id == OC_ROOT_REF) {
+            void *child = *(void **)f->result;
+            if (child) {
+                void *resolved = mark_ref(child, 0, &ctxs[0]);
+                if (resolved != child)
+                    *(void **)f->result = resolved;
+            }
+        } else if (f->type_id < oc_types_len) {
+            const oc_type *d = &oc_types[f->type_id];
+            if (d->kind == OC_OFFSETS)
+                scan_offsets((char *)f->result, d, &ctxs[0]);
+        }
+    }
+    oc_flag_unlock(&future_lock);
+    oc_flag_lock(&mutator_lock);
+    for (OCMutator *m = mutators; m; m = m->next)
+        seed_mutator_roots(m, &ctxs[0]);
+    oc_flag_unlock(&mutator_lock);
+
+    if (workers == 1) {
+        mark_worker(&ctxs[0]);
+    } else {
+        oc_thread **threads = (oc_thread **)calloc(workers - 1, sizeof(oc_thread *));
+        uint32_t started = 0;
+        for (uint32_t i = 1; i < workers; i++) {
+            oc_thread *t = oc_pal_spawn(mark_worker_entry, &ctxs[i]);
+            if (t)
+                threads[started++] = t;
+        }
+        mark_worker(&ctxs[0]);
+        for (uint32_t i = 0; i < started; i++)
+            oc_pal_join(threads[i]);
+        free(threads);
+    }
+
+    if (evac_block != OC_NO_BLOCK) {
+        block_meta[evac_block].state = BLK_FULL;
+        evac_block = OC_NO_BLOCK;
+    }
+    for (uint32_t i = 0; i < workers; i++)
+        free(works[i].items);
+    free(works);
+    free(ctxs);
+
+    _Atomic uint32_t next_block;
+    atomic_store(&next_block, 0);
+    if (workers == 1) {
+        sweep_worker((void *)&next_block);
+    } else {
+        oc_thread **threads = (oc_thread **)calloc(workers - 1, sizeof(oc_thread *));
+        uint32_t started = 0;
+        for (uint32_t i = 1; i < workers; i++) {
+            oc_thread *t = oc_pal_spawn(sweep_worker, (void *)&next_block);
+            if (t)
+                threads[started++] = t;
+        }
+        sweep_worker((void *)&next_block);
+        for (uint32_t i = 0; i < started; i++)
+            oc_pal_join(threads[i]);
+        free(threads);
+    }
+    sweep_large();
+
+    live_lines_last = 0;
+    for (uint32_t b = 0; b < fresh_next; b++) {
+        if (block_meta[b].state != BLK_FREE)
+            live_lines_last += block_meta[b].marked_lines;
+    }
+    uint64_t live_bytes = live_lines_last * OC_LINE_SIZE + live_large_last;
+    uint64_t next = live_bytes + live_bytes / 2u;
+    if (next < min_gc_threshold)
+        next = min_gc_threshold;
+    atomic_store_explicit(&gc_threshold, next, memory_order_relaxed);
+    atomic_store_explicit(&bytes_since_gc, 0, memory_order_relaxed);
+    if (committed_blocks > fresh_next + 128u) {
+        uint32_t keep = fresh_next + 128u;
+        if (keep < committed_blocks) {
+            oc_pal_decommit(heap_base + (size_t)keep * OC_BLOCK_SIZE,
+                            (size_t)(committed_blocks - keep) * OC_BLOCK_SIZE);
+            committed_blocks = keep;
+        }
+    }
+    if (verify_mode)
+        oc_gc_verify();
 }
 
 void oc_gc_collect(void)
 {
-    int expected = 0;
-    if (!atomic_compare_exchange_strong_explicit(&in_gc, &expected, 1,
-                                                 memory_order_acq_rel,
-                                                 memory_order_acquire))
-        return;
-    if (atomic_load_explicit(&par_depth, memory_order_acquire) != 0) {
-        atomic_store_explicit(&in_gc, 0, memory_order_release);
+    if (!initialized)
+        oc_rt_init();
+    if (atomic_load_explicit(&in_gc, memory_order_acquire)) {
+        oc_safepoint();
         return;
     }
-    memset(obj_mark_bits, 0, obj_word_count() * sizeof(uint64_t));
-    memset(line_mark, 0, heap_blocks * OC_LINES_PER_BLOCK);
-    for (size_t i = 0; i < large_count; i++)
-        larges[i].marked = 0;
-    work_head = 0;
-    work_len = 0;
-    scan_roots();
-    while (work_head < work_len) {
-        void *p = work[work_head++];
-        size_t size;
-        uint32_t type_id;
-        uint32_t aux;
-        if (object_info(p, &size, &type_id, &aux))
-            scan_object(p, size, type_id, aux);
+    if (atomic_flag_test_and_set_explicit(&collector_lock, memory_order_acq_rel)) {
+        oc_safepoint();
+        return;
     }
-    sweep();
+    atomic_store_explicit(&in_gc, 1, memory_order_release);
+    OCMutator *self = current_mutator();
+    char marker;
+    self->saved_sp = &marker;
+    atomic_store_explicit(&gc_pending, 1, memory_order_release);
+    atomic_store_explicit((uint32_t *)&gc_word, 1, memory_order_release);
+    atomic_store_explicit(&self->parked, 1, memory_order_release);
+    wait_for_mutators(self);
+    collect_locked();
+    atomic_store_explicit(&gc_pending, 0, memory_order_release);
+    atomic_store_explicit((uint32_t *)&gc_word, 0, memory_order_release);
+    oc_pal_wake((uint32_t *)&gc_word, 0x7fffffff);
+    atomic_store_explicit(&self->parked, 0, memory_order_release);
     atomic_store_explicit(&in_gc, 0, memory_order_release);
+    atomic_flag_clear_explicit(&collector_lock, memory_order_release);
 }
 
-void oc_safepoint(void)
+static int object_marked(void *p)
 {
+    if (in_heap(p)) {
+        uint32_t b = block_of(p);
+        size_t off = (size_t)((char *)p - block_base(b));
+        uint32_t bit = obj_bit_of(b, off);
+        return (int)((atomic_load_explicit(&obj_mark[bit >> 6], memory_order_acquire) >>
+                      (bit & 63u)) &
+                     1u);
+    }
+    LargeObj *l = large_find(p);
+    return l && l->live;
+}
+
+static void verify_heap(void)
+{
+    for (uint32_t b = 0; b < fresh_next; b++) {
+        if (block_meta[b].state == BLK_FREE)
+            continue;
+        uint32_t base_bit = b * (OC_BLOCK_SIZE / OC_ALIGN);
+        for (uint32_t i = 0; i < OC_BLOCK_SIZE / OC_ALIGN; i++) {
+            uint32_t bit = base_bit + i;
+            if (!start_get(bit))
+                continue;
+            char *obj = block_base(b) + (size_t)i * OC_ALIGN;
+            uint32_t *hdr = (uint32_t *)obj;
+            if (hdr[0] >= oc_types_len)
+                continue;
+            uint32_t aux = hdr[1];
+            if (aux & OC_FLAG_FORWARDED)
+                continue;
+            if (!object_marked(obj))
+                continue;
+            size_t size = desc_size(hdr[0], aux);
+            if (size == 0 || size > OC_BLOCK_SIZE ||
+                (size_t)i * OC_ALIGN + size > OC_BLOCK_SIZE)
+                abort();
+            const oc_type *d = &oc_types[hdr[0]];
+            uint8_t *lm = line_marks + (size_t)b * OC_LINES_PER_BLOCK;
+            uint32_t first = (uint32_t)((size_t)i * OC_ALIGN / OC_LINE_SIZE);
+            uint32_t last = (uint32_t)(((size_t)i * OC_ALIGN + size - 1u) / OC_LINE_SIZE);
+            for (uint32_t l = first; l <= last && l < OC_LINES_PER_BLOCK; l++)
+                if (lm[l] != epoch)
+                    abort();
+            if (d->kind == OC_OFFSETS) {
+                for (uint32_t j = 0; j < d->nptrs; j++) {
+                    void *child = *(void **)(obj + d->offsets[j]);
+                    if (!child)
+                        continue;
+                    if (in_heap(child)) {
+                        void *start = resolve_start(child);
+                        if (!start || !object_marked(start))
+                            abort();
+                    } else if (!large_find(child) || !large_find(child)->live) {
+                        abort();
+                    }
+                }
+            } else if (d->kind == OC_PTRARRAY || d->kind == OC_OBJARRAY) {
+                char *base = obj + OC_HEADER_SIZE;
+                uint32_t len = aux_len(aux);
+                if (d->kind == OC_PTRARRAY) {
+                    for (uint32_t j = 0; j < len; j++) {
+                        void *child = *(void **)(base + (size_t)j * d->stride);
+                        if (!child)
+                            continue;
+                        if (in_heap(child)) {
+                            void *start = resolve_start(child);
+                            if (!start || !object_marked(start))
+                                abort();
+                        } else if (!large_find(child) || !large_find(child)->live) {
+                            abort();
+                        }
+                    }
+                } else if (d->elem_type < oc_types_len) {
+                    const oc_type *e = &oc_types[d->elem_type];
+                    for (uint32_t j = 0; j < len; j++) {
+                        char *elem = base + (size_t)j * d->stride;
+                        for (uint32_t k = 0; k < e->nptrs; k++) {
+                            void *child = *(void **)(elem + e->offsets[k]);
+                            if (!child)
+                                continue;
+                            if (in_heap(child)) {
+                                void *start = resolve_start(child);
+                                if (!start || !object_marked(start))
+                                    abort();
+                            } else if (!large_find(child) || !large_find(child)->live) {
+                                abort();
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+void oc_gc_verify(void)
+{
+    if (!initialized)
+        return;
+    oc_flag_lock(&mutator_lock);
+    for (OCMutator *m = mutators; m; m = m->next) {
+        for (oc_root_frame *f = m->roots; f; f = f->prev) {
+            for (size_t i = 0; i < f->count; i++) {
+                oc_root_entry *e = &f->entries[i];
+                if (e->type_id == OC_ROOT_REF) {
+                    void *p = *(void **)e->addr;
+                    if (!p)
+                        continue;
+                    if (in_heap(p)) {
+                        void *start = resolve_start(p);
+                        if (!start)
+                            continue;
+                        uint32_t b = block_of(start);
+                        size_t off = (size_t)((char *)start - block_base(b));
+                        uint32_t bit = obj_bit_of(b, off);
+                        if (!(atomic_load_explicit(&obj_mark[bit >> 6], memory_order_acquire) &
+                              (1ull << (bit & 63u))))
+                            abort();
+                    } else if (large_find(p) && !large_find(p)->live) {
+                        abort();
+                    }
+                }
+            }
+        }
+    }
+    oc_flag_unlock(&mutator_lock);
+    verify_heap();
 }
 
 void oc_rt_init(void)
 {
-    size_t sizes[] = { 256u << 20, 128u << 20, 64u << 20, 16u << 20 };
-    for (size_t i = 0; i < sizeof(sizes) / sizeof(sizes[0]); i++) {
-        heap_bytes = sizes[i];
+    if (initialized)
+        return;
+    initialized = 1;
+    heap_bytes = (size_t)env_u32("OC_HEAP_MB", 256) << 20;
+    if (heap_bytes < (16u << 20))
+        heap_bytes = 16u << 20;
+    heap_bytes &= ~(size_t)(OC_BLOCK_SIZE - 1);
+    heap_blocks = (uint32_t)(heap_bytes / OC_BLOCK_SIZE);
+    size_t tries = 0;
+    while (!heap_base && tries < 4) {
         heap_base = (char *)oc_pal_reserve(heap_bytes);
-        if (heap_base)
-            break;
+        if (!heap_base) {
+            heap_bytes /= 2u;
+            heap_bytes &= ~(size_t)(OC_BLOCK_SIZE - 1);
+            heap_blocks = (uint32_t)(heap_bytes / OC_BLOCK_SIZE);
+        }
+        tries++;
     }
     if (!heap_base)
         abort();
-    heap_bytes = (heap_bytes / OC_BLOCK_SIZE) * OC_BLOCK_SIZE;
-    heap_blocks = heap_bytes / OC_BLOCK_SIZE;
-    size_t bits = heap_bytes / OC_ALIGN;
-    size_t words = (bits + 63u) / 64u;
-    block_state = (uint8_t *)calloc(heap_blocks, 1);
-    block_cursor = (uint32_t *)calloc(heap_blocks, sizeof(uint32_t));
-    block_limit = (uint32_t *)calloc(heap_blocks, sizeof(uint32_t));
-    block_committed = (uint8_t *)calloc(heap_blocks, 1);
-    line_used = (uint64_t *)calloc(line_word_count(), sizeof(uint64_t));
-    line_mark = (uint8_t *)calloc(heap_blocks * OC_LINES_PER_BLOCK, 1);
-    obj_mark_bits = (uint64_t *)calloc(words, sizeof(uint64_t));
-    obj_start_bits = (uint64_t *)calloc(words, sizeof(uint64_t));
-    if (!block_state || !block_cursor || !block_limit || !block_committed || !line_used
-        || !line_mark || !obj_mark_bits || !obj_start_bits)
+    block_meta = (BlockMeta *)calloc(heap_blocks, sizeof(BlockMeta));
+    line_marks = (uint8_t *)calloc((size_t)heap_blocks * OC_LINES_PER_BLOCK, 1);
+    obj_mark = (_Atomic uint64_t *)calloc(obj_word_count(), sizeof(uint64_t));
+    obj_start = (_Atomic uint64_t *)calloc(obj_word_count(), sizeof(uint64_t));
+    if (!block_meta || !line_marks || !obj_mark || !obj_start)
         abort();
-    cur_block_hint = 0;
+    epoch = 1;
+    free_head = OC_NO_BLOCK;
+    recyclable_head = OC_NO_BLOCK;
+    fresh_next = 0;
+    committed_blocks = 0;
+    collections = 0;
+    min_gc_threshold = 4ull << 20;
+    atomic_store(&gc_threshold, min_gc_threshold);
+    atomic_store(&bytes_since_gc, 0);
+    atomic_store(&gc_pending, 0);
+    atomic_store((uint32_t *)&gc_word, 0);
     atomic_store(&in_gc, 0);
-    atomic_store(&par_depth, 0);
+    stress_n = env_u32("OC_GC_STRESS", 0);
+#ifdef OC_GC_VERIFY
+    verify_mode = 1;
+#else
+    verify_mode = env_on("OC_GC_VERIFY");
+#endif
+    evac_enabled = env_on("OC_GC_EVAC");
+    mutators = NULL;
+    tls_mutator = NULL;
+    oc_thread_attach();
 }
 
 void oc_rt_shutdown(void)
 {
-    for (size_t i = 0; i < large_count; i++)
-        free(larges[i].ptr);
-    free(larges);
-    free(work);
-    free(block_state);
-    free(block_cursor);
-    free(block_limit);
-    free(block_committed);
-    free(line_used);
-    free(line_mark);
-    free(obj_mark_bits);
-    free(obj_start_bits);
+    if (!initialized)
+        return;
+    oc_thread_detach();
+    for (uint32_t i = 0; i < large_count; i++)
+        free(large_objs[i].base);
+    free(large_objs);
+    free(block_meta);
+    free(line_marks);
+    free(obj_mark);
+    free(obj_start);
     if (heap_base)
         oc_pal_release(heap_base, heap_bytes);
+    heap_base = NULL;
+    initialized = 0;
 }
 
 static void grow_vec(oc_vec *v, size_t need)
@@ -740,24 +1627,55 @@ void oc_vec_clear(oc_vec *v)
     v->len = 0;
 }
 
-static _Atomic size_t par_next;
-static size_t par_end;
-static size_t par_grain;
-static oc_par_body par_body;
-static void *par_ctx;
+typedef struct {
+    _Atomic size_t next;
+    size_t lo;
+    size_t end;
+    size_t grain;
+    unsigned workers;
+    oc_par_body body;
+    void *ctx;
+} ParCtx;
 
-static void par_worker(void *unused)
+typedef struct {
+    ParCtx *ctx;
+    unsigned slot;
+} ParWorkerArg;
+
+static void par_worker(void *arg)
 {
-    (void)unused;
-    for (;;) {
-        size_t start = atomic_fetch_add_explicit(&par_next, par_grain, memory_order_relaxed);
-        if (start >= par_end)
-            return;
-        size_t end = start + par_grain;
-        if (end > par_end)
-            end = par_end;
-        par_body(par_ctx, start, end);
+    ParWorkerArg *wa = (ParWorkerArg *)arg;
+    ParCtx *pc = wa->ctx;
+    int detached = tls_mutator == NULL;
+    if (detached)
+        oc_thread_attach();
+#ifdef OC_DETERMINISTIC
+    size_t total = pc->end - pc->lo;
+    size_t base = total / pc->workers;
+    size_t rem = total % pc->workers;
+    size_t start = pc->lo + (size_t)wa->slot * base + (wa->slot < rem ? wa->slot : rem);
+    size_t stop = start + base + (wa->slot < rem ? 1u : 0u);
+    for (size_t pos = start; pos < stop; pos += pc->grain) {
+        size_t end = pos + pc->grain;
+        if (end > stop)
+            end = stop;
+        pc->body(pc->ctx, pos, end);
+        oc_safepoint();
     }
+#else
+    for (;;) {
+        size_t start = atomic_fetch_add_explicit(&pc->next, pc->grain, memory_order_relaxed);
+        if (start >= pc->end)
+            break;
+        size_t end = start + pc->grain;
+        if (end > pc->end)
+            end = pc->end;
+        pc->body(pc->ctx, start, end);
+        oc_safepoint();
+    }
+#endif
+    if (detached)
+        oc_thread_detach();
 }
 
 void oc_parallel_for(size_t lo, size_t hi, size_t grain, oc_par_body body, void *ctx)
@@ -773,29 +1691,326 @@ void oc_parallel_for(size_t lo, size_t hi, size_t grain, oc_par_body body, void 
     }
     if (ncpu <= 1 || n < grain * 2 || n < 1024) {
         body(ctx, lo, hi);
+        oc_safepoint();
         return;
     }
-    par_next = lo;
-    par_end = hi;
-    par_grain = grain;
-    par_body = body;
-    par_ctx = ctx;
-    atomic_fetch_add_explicit(&par_depth, 1, memory_order_acq_rel);
-    oc_thread *threads[256];
-    unsigned spawned = 0;
+    ParCtx pc;
+    atomic_store(&pc.next, lo);
+    pc.lo = lo;
+    pc.end = hi;
+    pc.grain = grain;
+    pc.body = body;
+    pc.ctx = ctx;
     unsigned want = ncpu - 1;
-    if (want > 255)
-        want = 255;
+    if (want > OC_MAX_WORKERS - 1)
+        want = OC_MAX_WORKERS - 1;
+    pc.workers = want + 1;
+    oc_thread *threads[OC_MAX_WORKERS];
+    ParWorkerArg args[OC_MAX_WORKERS];
+    unsigned spawned = 0;
     for (unsigned i = 0; i < want; i++) {
-        oc_thread *t = oc_pal_spawn(par_worker, NULL);
+        args[i].ctx = &pc;
+        args[i].slot = i;
+        oc_thread *t = oc_pal_spawn(par_worker, &args[i]);
         if (!t)
             break;
         threads[spawned++] = t;
     }
-    par_worker(NULL);
-    for (unsigned i = 0; i < spawned; i++)
+    ParWorkerArg main_arg;
+    main_arg.ctx = &pc;
+    main_arg.slot = spawned;
+    par_worker(&main_arg);
+    for (unsigned i = 0; i < spawned; i++) {
+        oc_enter_native();
         oc_pal_join(threads[i]);
-    atomic_fetch_sub_explicit(&par_depth, 1, memory_order_acq_rel);
+        oc_leave_native();
+    }
+}
+
+typedef void (*oc_par_reduce_body_t)(void *, size_t, size_t, void *);
+
+typedef struct {
+    _Atomic size_t next;
+    size_t lo;
+    size_t end;
+    size_t grain;
+    unsigned workers;
+    oc_par_reduce_body_t body;
+    void *ctx;
+    void *partials;
+    size_t elem_size;
+    int op;
+    int type;
+} ReduceCtx;
+
+enum {
+    REDUCE_ADD = 0,
+    REDUCE_SUB = 1,
+    REDUCE_MUL = 2,
+    REDUCE_DIV = 3
+};
+
+static void reduce_identity(void *p, size_t elem_size, int op, int type)
+{
+    memset(p, 0, elem_size);
+    if (op != REDUCE_MUL && op != REDUCE_DIV)
+        return;
+    switch (type) {
+    case 0: *(int32_t *)p = 1; break;
+    case 1: *(int64_t *)p = 1; break;
+    case 2: *(uint32_t *)p = 1; break;
+    case 3: *(uint64_t *)p = 1; break;
+    case 4: *(intptr_t *)p = 1; break;
+    case 5: *(float *)p = 1.0f; break;
+    case 6: *(double *)p = 1.0; break;
+    case 7: *(uintptr_t *)p = 1; break;
+    case 8: *(int8_t *)p = 1; break;
+    case 9: *(int16_t *)p = 1; break;
+    case 10: *(uint8_t *)p = 1; break;
+    case 11: *(uint16_t *)p = 1; break;
+    default: *(int32_t *)p = 1; break;
+    }
+}
+
+static void reduce_combine(void *acc, const void *src, int op, int type)
+{
+    if (type == 5) {
+        float a = *(float *)acc, b = *(const float *)src;
+        if (op == REDUCE_ADD) a += b;
+        else if (op == REDUCE_SUB) a -= b;
+        else if (op == REDUCE_MUL) a *= b;
+        else a /= b;
+        *(float *)acc = a;
+    } else if (type == 6) {
+        double a = *(double *)acc, b = *(const double *)src;
+        if (op == REDUCE_ADD) a += b;
+        else if (op == REDUCE_SUB) a -= b;
+        else if (op == REDUCE_MUL) a *= b;
+        else a /= b;
+        *(double *)acc = a;
+    } else {
+        uint64_t a = 0, b = 0;
+        switch (type) {
+        case 0: a = (uint64_t)*(int32_t *)acc; b = (uint64_t)*(const int32_t *)src; break;
+        case 1: a = (uint64_t)*(int64_t *)acc; b = (uint64_t)*(const int64_t *)src; break;
+        case 2: a = *(uint32_t *)acc; b = *(const uint32_t *)src; break;
+        case 3: a = *(uint64_t *)acc; b = *(const uint64_t *)src; break;
+        case 4: a = (uint64_t)*(intptr_t *)acc; b = (uint64_t)*(const intptr_t *)src; break;
+        case 7: a = *(uintptr_t *)acc; b = *(const uintptr_t *)src; break;
+        case 8: a = (uint64_t)*(int8_t *)acc; b = (uint64_t)*(const int8_t *)src; break;
+        case 9: a = (uint64_t)*(int16_t *)acc; b = (uint64_t)*(const int16_t *)src; break;
+        case 10: a = *(uint8_t *)acc; b = *(const uint8_t *)src; break;
+        case 11: a = *(uint16_t *)acc; b = *(const uint16_t *)src; break;
+        default: a = (uint64_t)*(int32_t *)acc; b = (uint64_t)*(const int32_t *)src; break;
+        }
+        if (op == REDUCE_ADD) a += b;
+        else if (op == REDUCE_SUB) a -= b;
+        else if (op == REDUCE_MUL) a *= b;
+        else if (b) a /= b;
+        switch (type) {
+        case 0: *(int32_t *)acc = (int32_t)a; break;
+        case 1: *(int64_t *)acc = (int64_t)a; break;
+        case 2: *(uint32_t *)acc = (uint32_t)a; break;
+        case 3: *(uint64_t *)acc = a; break;
+        case 4: *(intptr_t *)acc = (intptr_t)a; break;
+        case 7: *(uintptr_t *)acc = (uintptr_t)a; break;
+        case 8: *(int8_t *)acc = (int8_t)a; break;
+        case 9: *(int16_t *)acc = (int16_t)a; break;
+        case 10: *(uint8_t *)acc = (uint8_t)a; break;
+        case 11: *(uint16_t *)acc = (uint16_t)a; break;
+        default: *(int32_t *)acc = (int32_t)a; break;
+        }
+    }
+}
+
+typedef struct {
+    ReduceCtx *ctx;
+    uint32_t slot;
+} ReduceWorkerArg;
+
+static void reduce_worker_real(void *arg)
+{
+    ReduceWorkerArg *wa = (ReduceWorkerArg *)arg;
+    ReduceCtx *rc = wa->ctx;
+    char *partial = (char *)rc->partials + (size_t)wa->slot * rc->elem_size;
+    int detached = tls_mutator == NULL;
+    if (detached)
+        oc_thread_attach();
+#ifdef OC_DETERMINISTIC
+    size_t total = rc->end - rc->lo;
+    size_t base = total / rc->workers;
+    size_t rem = total % rc->workers;
+    size_t start = rc->lo + (size_t)wa->slot * base + (wa->slot < rem ? wa->slot : rem);
+    size_t stop = start + base + (wa->slot < rem ? 1u : 0u);
+    for (size_t pos = start; pos < stop; pos += rc->grain) {
+        size_t end = pos + rc->grain;
+        if (end > stop)
+            end = stop;
+        rc->body(rc->ctx, pos, end, partial);
+        oc_safepoint();
+    }
+#else
+    for (;;) {
+        size_t start = atomic_fetch_add_explicit(&rc->next, rc->grain, memory_order_relaxed);
+        if (start >= rc->end)
+            break;
+        size_t end = start + rc->grain;
+        if (end > rc->end)
+            end = rc->end;
+        rc->body(rc->ctx, start, end, partial);
+        oc_safepoint();
+    }
+#endif
+    if (detached)
+        oc_thread_detach();
+}
+
+void oc_parallel_reduce(size_t lo, size_t hi, size_t grain, oc_par_reduce_body body,
+                        void *ctx, void *acc, size_t elem_size, int op, int type)
+{
+    if (hi <= lo)
+        return;
+    unsigned ncpu = oc_pal_ncpu();
+    size_t n = hi - lo;
+    if (grain == 0 || grain == OC_AUTO) {
+        grain = n / ((size_t)ncpu * 8u);
+        if (grain < 64)
+            grain = 64;
+    }
+    if (ncpu <= 1 || n < grain * 2 || n < 1024) {
+        body(ctx, lo, hi, acc);
+        oc_safepoint();
+        return;
+    }
+    unsigned workers = ncpu;
+    if (workers > OC_MAX_WORKERS)
+        workers = OC_MAX_WORKERS;
+    if (workers < 2)
+        workers = 2;
+    void *partials = calloc(workers, elem_size);
+    if (!partials)
+        abort();
+    for (unsigned i = 0; i < workers; i++)
+        reduce_identity((char *)partials + (size_t)i * elem_size, elem_size, op, type);
+    ReduceCtx rc;
+    atomic_store(&rc.next, lo);
+    rc.lo = lo;
+    rc.end = hi;
+    rc.grain = grain;
+    rc.workers = workers;
+    rc.body = body;
+    rc.ctx = ctx;
+    rc.partials = partials;
+    rc.elem_size = elem_size;
+    rc.op = op;
+    rc.type = type;
+    ReduceWorkerArg args[OC_MAX_WORKERS];
+    oc_thread *threads[OC_MAX_WORKERS];
+    unsigned spawned = 0;
+    for (unsigned i = 0; i < workers; i++) {
+        args[i].ctx = &rc;
+        args[i].slot = i;
+        oc_thread *t = oc_pal_spawn(reduce_worker_real, &args[i]);
+        if (t)
+            threads[spawned++] = t;
+    }
+    for (unsigned i = 0; i < spawned; i++) {
+        oc_enter_native();
+        oc_pal_join(threads[i]);
+        oc_leave_native();
+    }
+    for (unsigned i = 0; i < workers; i++)
+        reduce_combine(acc, (char *)partials + (size_t)i * elem_size, op, type);
+    free(partials);
+}
+
+static void future_entry(void *arg)
+{
+    oc_future *f = (oc_future *)arg;
+    int detached = tls_mutator == NULL;
+    if (detached)
+        oc_thread_attach();
+    f->body(f->ctx, (void *)f);
+    atomic_store_explicit(&f->done, 1, memory_order_release);
+    oc_pal_wake((uint32_t *)&f->done, 0x7fffffff);
+    if (detached)
+        oc_thread_detach();
+}
+
+static oc_future *future_new(size_t size, uint32_t type_id)
+{
+    oc_future *f = (oc_future *)calloc(1, sizeof(oc_future));
+    if (!f)
+        abort();
+    f->size = size;
+    f->type_id = type_id;
+    f->result = malloc(size ? size : 1);
+    if (!f->result)
+        abort();
+    memset(f->result, 0, size ? size : 1);
+    oc_flag_lock(&future_lock);
+    f->next = active_futures;
+    active_futures = f;
+    oc_flag_unlock(&future_lock);
+    return f;
+}
+
+oc_future *oc_spawn(oc_future_body body, void *ctx, size_t result_size, uint32_t result_type)
+{
+    oc_future *f = future_new(result_size, result_type);
+    f->body = body;
+    f->ctx = ctx;
+    f->thread = oc_pal_spawn(future_entry, f);
+    if (!f->thread && !atomic_load_explicit(&f->done, memory_order_acquire)) {
+        body(ctx, (void *)f);
+        atomic_store(&f->done, 1);
+    }
+    return f;
+}
+
+void oc_future_set(oc_future *f, const void *value, size_t size)
+{
+    if (!f)
+        return;
+    if (size > f->size)
+        size = f->size;
+    memcpy(f->result, value, size);
+}
+
+void oc_future_join(oc_future *f, void *out, size_t size)
+{
+    if (!f)
+        return;
+    while (!atomic_load_explicit(&f->done, memory_order_acquire)) {
+        oc_enter_native();
+        oc_pal_wait((uint32_t *)&f->done, 0, 1000000000ull);
+        oc_leave_native();
+    }
+    if (f->thread) {
+        oc_enter_native();
+        oc_pal_join(f->thread);
+        oc_leave_native();
+    }
+    if (out && size)
+        memcpy(out, f->result, size < f->size ? size : f->size);
+    oc_flag_lock(&future_lock);
+    oc_future **link = &active_futures;
+    while (*link && *link != f)
+        link = &(*link)->next;
+    if (*link)
+        *link = f->next;
+    oc_flag_unlock(&future_lock);
+    free(f->result);
+    free(f);
+}
+
+oc_future *oc_future_ready(const void *value, size_t size, uint32_t result_type)
+{
+    oc_future *f = future_new(size, result_type);
+    if (value && size)
+        memcpy(f->result, value, size);
+    atomic_store(&f->done, 1);
+    return f;
 }
 
 void oc_assert(bool cond)

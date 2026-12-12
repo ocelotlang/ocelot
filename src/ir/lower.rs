@@ -2,9 +2,10 @@ use std::collections::{BTreeSet, HashMap};
 
 use crate::ast::{AssignOp, BinOp, UnOp};
 use crate::ir::types::*;
-use crate::sem::program::Program;
+use crate::sem::program::{FieldInfo, Program, StructInfo};
 use crate::sem::typed::*;
 use crate::sem::types::*;
+use crate::source::Span;
 
 struct LoopCtx {
     exit: BlockId,
@@ -19,10 +20,12 @@ struct Builder {
     terminated: bool,
     loops: Vec<LoopCtx>,
     outlined: Vec<Function>,
+    extra_structs: Vec<StructInfo>,
+    next_struct_id: u32,
 }
 
 impl Builder {
-    fn new(func: Function) -> Self {
+    fn new(func: Function, next_struct_id: u32) -> Self {
         Self {
             func,
             current: 0,
@@ -30,6 +33,8 @@ impl Builder {
             terminated: false,
             loops: Vec::new(),
             outlined: Vec::new(),
+            extra_structs: Vec::new(),
+            next_struct_id,
         }
     }
 
@@ -197,9 +202,8 @@ impl Builder {
             } => {
                 let lo_v = self.lower_expr(lo);
                 let hi_v = self.lower_expr(hi);
-                if reduce.is_some() {
-                    self.env.insert(*var, lo_v);
-                    self.lower_loop_values(*var, lo_v, hi_v, body);
+                if let Some((op, rvar)) = reduce {
+                    self.lower_par_reduce(*var, lo_v, hi_v, body, *op, *rvar);
                 } else {
                     self.lower_par_for(*var, lo_v, hi_v, body);
                 }
@@ -329,6 +333,7 @@ impl Builder {
             params: header_params.clone(),
         });
         self.switch(body_block);
+        self.emit(Inst::Safepoint);
         self.env = header_env.clone();
         self.lower_stmts(body);
         if !self.terminated {
@@ -390,6 +395,7 @@ impl Builder {
         self.loops.pop();
 
         self.switch(latch);
+        self.emit(Inst::Safepoint);
         self.env = latch_env.clone();
         let cur_var = latch_env[&var];
         let next = self.value(var_ty.clone());
@@ -410,16 +416,14 @@ impl Builder {
         self.env = header_env;
     }
 
-    fn lower_par_for(&mut self, var: VarId, lo: ValueId, hi: ValueId, body: &[TStmt]) {
-        let keys = Builder::sorted_env_keys(&self.env);
+    fn build_capture_ctx(&mut self, keys: &[VarId]) -> ValueId {
         let ctx_len = keys.len().max(1);
         let ctx_ty = Ty::Array(Box::new(Ty::Ref(Box::new(Ty::Void))), ctx_len);
         let ctx_ptr = self.value(Ty::Ref(Box::new(ctx_ty.clone())));
         self.emit(Inst::Alloca {
             dst: ctx_ptr,
-            ty: ctx_ty.clone(),
+            ty: ctx_ty,
         });
-
         for (idx, key) in keys.iter().enumerate() {
             let value = self.env[key];
             let ty = self.value_ty(value);
@@ -455,8 +459,13 @@ impl Builder {
                 ty: Ty::Ref(Box::new(Ty::Void)),
             });
         }
+        ctx_ptr
+    }
 
-        let body_name = self.lower_outlined_par_body(var, &keys, body, ctx_len);
+    fn lower_par_for(&mut self, var: VarId, lo: ValueId, hi: ValueId, body: &[TStmt]) {
+        let keys = Builder::sorted_env_keys(&self.env);
+        let ctx_ptr = self.build_capture_ctx(&keys);
+        let body_name = self.lower_outlined_par_body(var, &keys, body);
         self.emit(Inst::ParFor {
             lo,
             hi,
@@ -465,13 +474,52 @@ impl Builder {
         });
     }
 
-    fn lower_outlined_par_body(
+    fn lower_par_reduce(
         &mut self,
         var: VarId,
-        keys: &[VarId],
+        lo: ValueId,
+        hi: ValueId,
         body: &[TStmt],
-        ctx_len: usize,
-    ) -> String {
+        op: BinOp,
+        reduce_var: VarId,
+    ) {
+        let keys: Vec<VarId> = Builder::sorted_env_keys(&self.env)
+            .into_iter()
+            .filter(|k| *k != reduce_var)
+            .collect();
+        let ctx_ptr = self.build_capture_ctx(&keys);
+        let elem_ty = self.value_ty(self.env[&reduce_var]);
+        let acc_ptr = self.value(Ty::Ref(Box::new(elem_ty.clone())));
+        self.emit(Inst::Alloca {
+            dst: acc_ptr,
+            ty: elem_ty.clone(),
+        });
+        let initial = self.env[&reduce_var];
+        self.emit(Inst::Store {
+            ptr: acc_ptr,
+            value: initial,
+            ty: elem_ty.clone(),
+        });
+        let body_name = self.lower_outlined_reduce_body(var, &keys, body, reduce_var, &elem_ty);
+        self.emit(Inst::ParReduce {
+            lo,
+            hi,
+            ctx: ctx_ptr,
+            acc: acc_ptr,
+            body: body_name,
+            elem: elem_ty.clone(),
+            op,
+        });
+        let result = self.value(elem_ty.clone());
+        self.emit(Inst::Load {
+            dst: result,
+            ptr: acc_ptr,
+            ty: elem_ty,
+        });
+        self.env.insert(reduce_var, result);
+    }
+
+    fn lower_outlined_par_body(&mut self, var: VarId, keys: &[VarId], body: &[TStmt]) -> String {
         let name = format!("{}__par{}", self.func.name, self.outlined.len());
         let c_name = format!("{}_par{}", self.func.c_name, self.outlined.len());
         let mut f = Function::new(name, c_name.clone(), Ty::Void);
@@ -486,7 +534,7 @@ impl Builder {
         f.value_tys.push(Ty::usize());
         f.params = vec![ctx_v, lo_v, hi_v];
 
-        let mut b = Builder::new(f);
+        let mut b = Builder::new(f, self.next_struct_id);
         let mut env = HashMap::new();
         for (idx, key) in keys.iter().enumerate() {
             let ty = self.value_ty(self.env[key]);
@@ -519,13 +567,253 @@ impl Builder {
             });
             env.insert(*key, val);
         }
-        let _ = ctx_len;
+        b.emit(Inst::Safepoint);
         b.env = env;
         b.lower_loop_values(var, lo_v, hi_v, body);
-        let (f, nested) = b.finish(&Ty::Void);
+        let (f, nested, extra) = b.finish(&Ty::Void);
+        self.next_struct_id += extra.len() as u32;
         self.outlined.push(f);
         self.outlined.extend(nested);
+        self.extra_structs.extend(extra);
         c_name
+    }
+
+    fn lower_outlined_reduce_body(
+        &mut self,
+        var: VarId,
+        keys: &[VarId],
+        body: &[TStmt],
+        reduce_var: VarId,
+        elem_ty: &Ty,
+    ) -> String {
+        let name = format!("{}__reduce{}", self.func.name, self.outlined.len());
+        let c_name = format!("{}_reduce{}", self.func.c_name, self.outlined.len());
+        let mut f = Function::new(name, c_name.clone(), Ty::Void);
+        let ctx_v = f.next_value;
+        f.next_value += 1;
+        f.value_tys.push(Ty::Ref(Box::new(Ty::Void)));
+        let lo_v = f.next_value;
+        f.next_value += 1;
+        f.value_tys.push(Ty::usize());
+        let hi_v = f.next_value;
+        f.next_value += 1;
+        f.value_tys.push(Ty::usize());
+        let acc_v = f.next_value;
+        f.next_value += 1;
+        f.value_tys.push(Ty::Ref(Box::new(Ty::Void)));
+        f.params = vec![ctx_v, lo_v, hi_v, acc_v];
+
+        let mut b = Builder::new(f, self.next_struct_id);
+        let mut env = HashMap::new();
+        for (idx, key) in keys.iter().enumerate() {
+            let ty = self.value_ty(self.env[key]);
+            let index = b.const_value(ConstValue::Int(idx as i128), Ty::usize());
+            let elem_ptr = b.value(Ty::Ref(Box::new(Ty::Void)));
+            b.emit(Inst::ElemPtr {
+                dst: elem_ptr,
+                base: ctx_v,
+                index,
+                elem_ty: Ty::Ref(Box::new(Ty::Void)),
+            });
+            let loaded = b.value(Ty::Ref(Box::new(Ty::Void)));
+            b.emit(Inst::Load {
+                dst: loaded,
+                ptr: elem_ptr,
+                ty: Ty::Ref(Box::new(Ty::Void)),
+            });
+            let typed = b.value(Ty::Ref(Box::new(ty.clone())));
+            b.emit(Inst::Cast {
+                dst: typed,
+                value: loaded,
+                from: Ty::Ref(Box::new(Ty::Void)),
+                to: Ty::Ref(Box::new(ty.clone())),
+            });
+            let val = b.value(ty.clone());
+            b.emit(Inst::Load {
+                dst: val,
+                ptr: typed,
+                ty: ty.clone(),
+            });
+            env.insert(*key, val);
+        }
+        b.emit(Inst::Safepoint);
+        let typed_acc = b.value(Ty::Ref(Box::new(elem_ty.clone())));
+        b.emit(Inst::Cast {
+            dst: typed_acc,
+            value: acc_v,
+            from: Ty::Ref(Box::new(Ty::Void)),
+            to: Ty::Ref(Box::new(elem_ty.clone())),
+        });
+        let initial = b.value(elem_ty.clone());
+        b.emit(Inst::Load {
+            dst: initial,
+            ptr: typed_acc,
+            ty: elem_ty.clone(),
+        });
+        env.insert(reduce_var, initial);
+        b.env = env;
+        b.lower_loop_values(var, lo_v, hi_v, body);
+        let out = b.env.get(&reduce_var).copied().unwrap_or(initial);
+        b.emit(Inst::Store {
+            ptr: typed_acc,
+            value: out,
+            ty: elem_ty.clone(),
+        });
+        let (f, nested, extra) = b.finish(&Ty::Void);
+        self.next_struct_id += extra.len() as u32;
+        self.outlined.push(f);
+        self.outlined.extend(nested);
+        self.extra_structs.extend(extra);
+        c_name
+    }
+
+    fn add_ctx_struct(&mut self, fields: Vec<(String, Ty)>) -> StructId {
+        let id = self.next_struct_id;
+        self.next_struct_id += 1;
+        let name = format!("{}__spawn_ctx_{}", self.func.name, id);
+        let c_name = format!("{}__ctx{}", self.func.c_name, id);
+        let fields = fields
+            .into_iter()
+            .enumerate()
+            .map(|(index, (name, ty))| FieldInfo {
+                name,
+                ty,
+                index,
+                span: Span::default(),
+            })
+            .collect();
+        self.extra_structs.push(StructInfo {
+            id,
+            def_index: usize::MAX,
+            name,
+            c_name,
+            args: Vec::new(),
+            fields,
+            span: Span::default(),
+        });
+        id
+    }
+
+    fn lower_spawn(&mut self, inner: &TExpr, future_ty: &Ty) -> ValueId {
+        if let TExprKind::Call {
+            target: CallTarget::Fn(id),
+            args,
+        } = &inner.kind
+        {
+            let mut vals = Vec::new();
+            for a in args {
+                vals.push(self.lower_expr(a));
+            }
+            let field_types: Vec<(String, Ty)> = vals
+                .iter()
+                .enumerate()
+                .map(|(i, v)| (format!("a{}", i), self.value_ty(*v)))
+                .collect();
+            let struct_id = self.add_ctx_struct(field_types.clone());
+            let ctx_ty = Ty::Ref(Box::new(Ty::Struct(struct_id)));
+            let ctx_val = self.value(ctx_ty.clone());
+            self.emit(Inst::NewStruct {
+                dst: ctx_val,
+                struct_id,
+                args: vals,
+            });
+            let name = format!("{}__spawn{}", self.func.name, self.outlined.len());
+            let c_name = format!("{}_spawn{}", self.func.c_name, self.outlined.len());
+            let mut f = Function::new(name, c_name.clone(), Ty::Void);
+            let ctx_v = f.next_value;
+            f.next_value += 1;
+            f.value_tys.push(Ty::Ref(Box::new(Ty::Void)));
+            let fut_v = f.next_value;
+            f.next_value += 1;
+            f.value_tys.push(Ty::Ref(Box::new(Ty::Void)));
+            f.params = vec![ctx_v, fut_v];
+            let mut b = Builder::new(f, self.next_struct_id);
+            b.emit(Inst::Safepoint);
+            let typed_ctx = b.value(ctx_ty.clone());
+            b.emit(Inst::Cast {
+                dst: typed_ctx,
+                value: ctx_v,
+                from: Ty::Ref(Box::new(Ty::Void)),
+                to: ctx_ty,
+            });
+            let mut call_args = Vec::new();
+            for i in 0..field_types.len() {
+                let ty = field_types[i].1.clone();
+                let ptr = b.value(Ty::Ref(Box::new(ty.clone())));
+                b.emit(Inst::FieldPtr {
+                    dst: ptr,
+                    base: typed_ctx,
+                    struct_id,
+                    field: i,
+                    ty: ty.clone(),
+                });
+                let val = b.value(ty.clone());
+                b.emit(Inst::Load { dst: val, ptr, ty });
+                call_args.push(val);
+            }
+            if inner.ty == Ty::Void {
+                b.emit(Inst::Call {
+                    dst: None,
+                    target: FnRef::Local(*id),
+                    args: call_args,
+                    ret: Ty::Void,
+                });
+            } else {
+                let result = b.value(inner.ty.clone());
+                b.emit(Inst::Call {
+                    dst: Some(result),
+                    target: FnRef::Local(*id),
+                    args: call_args,
+                    ret: inner.ty.clone(),
+                });
+                b.emit(Inst::FutureSet {
+                    future: fut_v,
+                    value: result,
+                    ty: inner.ty.clone(),
+                });
+            }
+            let (f, nested, extra) = b.finish(&Ty::Void);
+            self.next_struct_id += extra.len() as u32;
+            self.outlined.push(f);
+            self.outlined.extend(nested);
+            self.extra_structs.extend(extra);
+            let dst = self.value(future_ty.clone());
+            self.emit(Inst::Spawn {
+                dst,
+                body: c_name,
+                ctx: ctx_val,
+                ret: inner.ty.clone(),
+            });
+            return dst;
+        }
+        let value = self.lower_expr(inner);
+        let dst = self.value(future_ty.clone());
+        self.emit(Inst::FutureReady {
+            dst,
+            value,
+            ty: inner.ty.clone(),
+        });
+        dst
+    }
+
+    fn lower_join(&mut self, value: &TExpr, out_ty: &Ty) -> ValueId {
+        let future = self.lower_expr(value);
+        if *out_ty == Ty::Void {
+            self.emit(Inst::FutureJoin {
+                dst: None,
+                future,
+                ty: Ty::Void,
+            });
+            self.const_value(ConstValue::Unit, Ty::Void)
+        } else {
+            let dst = self.value(out_ty.clone());
+            self.emit(Inst::FutureJoin {
+                dst: Some(dst),
+                future,
+                ty: out_ty.clone(),
+            });
+            dst
+        }
     }
 
     fn lower_assign(&mut self, target: &TExpr, op: AssignOp, value: &TExpr) {
@@ -999,8 +1287,8 @@ impl Builder {
                 let _ = items;
                 self.const_value(ConstValue::Unit, expr.ty.clone())
             }
-            TExprKind::Spawn(inner) => self.lower_expr(inner),
-            TExprKind::Join { value } => self.lower_expr(value),
+            TExprKind::Spawn(inner) => self.lower_spawn(inner, &expr.ty),
+            TExprKind::Join { value } => self.lower_join(value, &expr.ty),
             TExprKind::Void => self.const_value(ConstValue::Unit, Ty::Void),
         }
     }
@@ -1092,7 +1380,7 @@ impl Builder {
         }
     }
 
-    fn finish(mut self, ret: &Ty) -> (Function, Vec<Function>) {
+    fn finish(mut self, ret: &Ty) -> (Function, Vec<Function>, Vec<StructInfo>) {
         if !self.terminated {
             if *ret == Ty::Void {
                 self.ret(None);
@@ -1101,26 +1389,34 @@ impl Builder {
                 self.ret(Some(z));
             }
         }
-        (self.func, self.outlined)
+        (self.func, self.outlined, self.extra_structs)
     }
 }
 
 pub struct Lowerer<'a> {
-    program: &'a Program,
+    program: &'a mut Program,
     outlined: Vec<Function>,
+    extra_structs: Vec<StructInfo>,
+    next_struct_id: u32,
 }
 
-pub fn lower(program: &Program) -> IrModule {
+pub fn lower(program: &mut Program) -> IrModule {
+    let funcs_in = program.funcs.clone();
+    let next_struct_id = program.structs.len() as u32;
     let mut lowerer = Lowerer {
         program,
         outlined: Vec::new(),
+        extra_structs: Vec::new(),
+        next_struct_id,
     };
     let mut funcs = Vec::new();
-    for tf in &program.funcs {
+    for tf in &funcs_in {
         let f = lowerer.lower_function(tf);
         funcs.push(f);
     }
     funcs.extend(lowerer.outlined);
+    let extra = std::mem::take(&mut lowerer.extra_structs);
+    lowerer.program.structs.extend(extra);
     IrModule {
         funcs,
         strings: Vec::new(),
@@ -1130,16 +1426,18 @@ pub fn lower(program: &Program) -> IrModule {
 impl<'a> Lowerer<'a> {
     fn lower_function(&mut self, tf: &TFunction) -> Function {
         let f = Function::new(tf.name.clone(), tf.c_name.clone(), tf.ret.clone());
-        let mut b = Builder::new(f);
+        let mut b = Builder::new(f, self.next_struct_id);
         for p in &tf.params {
             let v = b.value(p.ty.clone());
             b.func.params.push(v);
             b.env.insert(p.var, v);
         }
+        b.emit(Inst::Safepoint);
         b.lower_stmts(&tf.body);
-        let (func, outlined) = b.finish(&tf.ret);
+        let (func, outlined, extra) = b.finish(&tf.ret);
+        self.next_struct_id += extra.len() as u32;
         self.outlined.extend(outlined);
-        let _ = self.program;
+        self.extra_structs.extend(extra);
         func
     }
 }

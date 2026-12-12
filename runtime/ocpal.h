@@ -19,6 +19,7 @@ void oc_pal_stack_bounds(void **lo, void **hi);
 
 void oc_pal_wait(uint32_t *a, uint32_t expect, uint64_t timeout_ns);
 void oc_pal_wake(uint32_t *a, int n);
+void oc_pal_yield(void);
 uint64_t oc_pal_now_ns(void);
 
 #if defined(_MSC_VER)

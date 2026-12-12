@@ -58,6 +58,11 @@ void *oc_alloc(uint32_t type_id);
 void *oc_alloc_array(uint32_t desc_id, size_t count);
 void oc_gc_collect(void);
 void oc_safepoint(void);
+void oc_gc_verify(void);
+void oc_enter_native(void);
+void oc_leave_native(void);
+void oc_thread_attach(void);
+void oc_thread_detach(void);
 
 void oc_print_i8(int8_t v);
 void oc_print_i16(int16_t v);
@@ -122,6 +127,17 @@ void oc_vec_clear(oc_vec *v);
 
 typedef void (*oc_par_body)(void *ctx, size_t lo, size_t hi);
 void oc_parallel_for(size_t lo, size_t hi, size_t grain, oc_par_body body, void *ctx);
+
+typedef void (*oc_par_reduce_body)(void *ctx, size_t lo, size_t hi, void *acc);
+void oc_parallel_reduce(size_t lo, size_t hi, size_t grain, oc_par_reduce_body body,
+                        void *ctx, void *acc, size_t elem_size, int op, int type);
+
+typedef struct oc_future oc_future;
+typedef void (*oc_future_body)(void *ctx, void *future);
+oc_future *oc_spawn(oc_future_body body, void *ctx, size_t result_size, uint32_t result_type);
+void oc_future_set(oc_future *future, const void *value, size_t size);
+void oc_future_join(oc_future *future, void *out, size_t size);
+oc_future *oc_future_ready(const void *value, size_t size, uint32_t result_type);
 
 void oc_assert(bool cond);
 void oc_panic(void);

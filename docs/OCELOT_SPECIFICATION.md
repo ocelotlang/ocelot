@@ -309,7 +309,7 @@ The cost is bounded by one hole (≤ 32 KB) per distinct stack candidate. A stac
 - Candidate blocks are chosen from the previous cycle's stats: high hole count, low live bytes. Selection happens only when there is free-block headroom to copy into.
 - Marking evacuates candidate objects on first visit: CAS the header to `FORWARDED`, install the forwarding address, then copy in parallel. Losers read the forward pointer.
 - Pinned objects (conservative roots, `extern c` pins) are never moved. A pinned object just leaves its candidate block partially full.
-- Defrag is off in the first implementation (`OC_GC_DEFRAG=off`) and enabled after the verifier passes.
+- Opportunistic defrag is controlled by `OC_GC_EVAC=1`; the default build keeps it off until the verifier passes in your workload.
 
 ### 4.8 Safepoints
 

@@ -196,7 +196,7 @@ fn elem_desc(ty: &Ty, program: &Program, table: &TypeTable) -> (&'static str, St
         Ty::Ref(_) | Ty::Vector(_) | Ty::Slice(_) | Ty::Enum(_) => {
             ("OC_PTRARRAY", "sizeof(void*)".into(), 0)
         }
-        Ty::Future(inner) => elem_desc(inner, program, table),
+        Ty::Future(_) => ("OC_PTRARRAY", "sizeof(void*)".into(), 0),
         Ty::Struct(id) => {
             let s = program.struct_by_id(*id);
             if s.fields.iter().any(|f| contains_refs(&f.ty, program)) {
@@ -224,7 +224,7 @@ fn collect_offsets(ty: &Ty, base: &str, program: &Program, out: &mut Vec<String>
         Ty::Ref(_) | Ty::Vector(_) | Ty::Slice(_) | Ty::Enum(_) => {
             out.push(base.to_string());
         }
-        Ty::Future(inner) => collect_offsets(inner, base, program, out),
+        Ty::Future(_) => out.push(base.to_string()),
         Ty::Struct(id) => {
             let s = program.struct_by_id(*id);
             for f in &s.fields {
@@ -367,7 +367,9 @@ fn emit_function(program: &Program, table: &TypeTable, func: &Function, out: &mu
     }
 
     for (idx, block) in func.blocks.iter().enumerate() {
-        let _ = writeln!(out, "b{}:;", idx);
+        if idx != 0 {
+            let _ = writeln!(out, "b{}:;", idx);
+        }
         for inst in &block.insts {
             emit_inst(program, table, func, inst, out);
         }
@@ -577,7 +579,7 @@ fn emit_inst(program: &Program, table: &TypeTable, func: &Function, inst: &Inst,
         Inst::VectorPush { vec, value, elem } => {
             let _ = writeln!(
                 out,
-                "  oc_vec_push(v{}, &v{}, sizeof({}));",
+                "  oc_vec_push(v{}, (const void *)&v{}, sizeof({}));",
                 vec,
                 value,
                 c_type(elem, program)
@@ -618,7 +620,7 @@ fn emit_inst(program: &Program, table: &TypeTable, func: &Function, inst: &Inst,
         } => {
             let _ = writeln!(
                 out,
-                "  oc_vec_set(v{}, v{}, &v{}, sizeof({}));",
+                "  oc_vec_set(v{}, v{}, (const void *)&v{}, sizeof({}));",
                 vec,
                 index,
                 value,
@@ -630,6 +632,95 @@ fn emit_inst(program: &Program, table: &TypeTable, func: &Function, inst: &Inst,
         }
         Inst::Assert { cond } => {
             let _ = writeln!(out, "  oc_assert(v{});", cond);
+        }
+        Inst::Safepoint => {
+            out.push_str("  oc_safepoint();\n");
+        }
+        Inst::Spawn {
+            dst,
+            body,
+            ctx,
+            ret,
+        } => {
+            let size = if *ret == Ty::Void {
+                "0".to_string()
+            } else {
+                format!("sizeof({})", c_type(ret, program))
+            };
+            let root = root_type_id(ret, program, table).unwrap_or_else(|| "0".to_string());
+            let _ = writeln!(
+                out,
+                "  v{} = oc_spawn({}, v{}, {}, {});",
+                dst, body, ctx, size, root
+            );
+        }
+        Inst::FutureSet { future, value, ty } => {
+            let size = if *ty == Ty::Void {
+                "0".to_string()
+            } else {
+                format!("sizeof({})", c_type(ty, program))
+            };
+            let _ = writeln!(
+                out,
+                "  oc_future_set(v{}, (const void *)&v{}, {});",
+                future, value, size
+            );
+        }
+        Inst::FutureJoin { dst, future, ty } => {
+            if let Some(d) = dst {
+                let _ = writeln!(
+                    out,
+                    "  oc_future_join(v{}, (void *)&v{}, sizeof({}));",
+                    future,
+                    d,
+                    c_type(ty, program)
+                );
+            } else {
+                let _ = writeln!(out, "  oc_future_join(v{}, NULL, 0);", future);
+            }
+        }
+        Inst::FutureReady { dst, value, ty } => {
+            let size = if *ty == Ty::Void {
+                "0".to_string()
+            } else {
+                format!("sizeof({})", c_type(ty, program))
+            };
+            let root = root_type_id(ty, program, table).unwrap_or_else(|| "0".to_string());
+            let _ = writeln!(
+                out,
+                "  v{} = oc_future_ready((const void *)&v{}, {}, {});",
+                dst, value, size, root
+            );
+        }
+        Inst::ParReduce {
+            lo,
+            hi,
+            ctx,
+            acc,
+            body,
+            elem,
+            op,
+        } => {
+            let op_code = match op {
+                BinOp::Add => 0,
+                BinOp::Sub => 1,
+                BinOp::Mul => 2,
+                BinOp::Div => 3,
+                _ => 0,
+            };
+            let type_code = reduce_type_code(elem);
+            let _ = writeln!(
+                out,
+                "  oc_parallel_reduce(v{}, v{}, OC_AUTO, {}, v{}, v{}, sizeof({}), {}, {});",
+                lo,
+                hi,
+                body,
+                ctx,
+                acc,
+                c_type(elem, program),
+                op_code,
+                type_code
+            );
         }
         Inst::ParFor { lo, hi, ctx, body } => {
             let _ = writeln!(
@@ -742,7 +833,7 @@ fn c_type(ty: &Ty, program: &Program) -> String {
             _ => format!("{}*", c_type(inner, program)),
         },
         Ty::Vector(_) => "oc_vec*".into(),
-        Ty::Future(inner) => c_type(inner, program),
+        Ty::Future(_) => "oc_future*".into(),
         Ty::Slice(_) => "void*".into(),
         Ty::Struct(id) => program.struct_by_id(*id).c_name.clone(),
         Ty::Enum(id) => program.enum_by_id(*id).c_name.clone(),
@@ -806,6 +897,24 @@ fn escape_string(s: &str) -> String {
     }
     out.push('"');
     out
+}
+
+fn reduce_type_code(ty: &Ty) -> i32 {
+    match ty {
+        Ty::Int(IntKind::I32) => 0,
+        Ty::Int(IntKind::I64) => 1,
+        Ty::Int(IntKind::U32) => 2,
+        Ty::Int(IntKind::U64) => 3,
+        Ty::Int(IntKind::Isize) => 4,
+        Ty::Float(FloatKind::F32) => 5,
+        Ty::Float(FloatKind::F64) => 6,
+        Ty::Int(IntKind::Usize) => 7,
+        Ty::Int(IntKind::I8) => 8,
+        Ty::Int(IntKind::I16) => 9,
+        Ty::Int(IntKind::U8) => 10,
+        Ty::Int(IntKind::U16) => 11,
+        _ => 0,
+    }
 }
 
 fn bin_op(op: BinOp) -> &'static str {
