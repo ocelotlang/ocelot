@@ -1,0 +1,231 @@
+use crate::ast::{BinOp, UnOp};
+use crate::sem::program::Program;
+use crate::sem::typed::Builtin;
+use crate::sem::types::{ConstValue, FnInstId, StructId, Ty};
+
+pub type ValueId = u32;
+pub type BlockId = u32;
+
+#[derive(Clone, Debug)]
+pub enum FnRef {
+    Local(FnInstId),
+    Runtime(String),
+    Builtin(Builtin),
+}
+
+#[derive(Clone, Debug)]
+pub enum Inst {
+    Const {
+        dst: ValueId,
+        ty: Ty,
+        value: ConstValue,
+    },
+    Bin {
+        dst: ValueId,
+        op: BinOp,
+        ty: Ty,
+        lhs: ValueId,
+        rhs: ValueId,
+    },
+    Cmp {
+        dst: ValueId,
+        op: BinOp,
+        ty: Ty,
+        lhs: ValueId,
+        rhs: ValueId,
+    },
+    Un {
+        dst: ValueId,
+        op: UnOp,
+        ty: Ty,
+        value: ValueId,
+    },
+    Cast {
+        dst: ValueId,
+        value: ValueId,
+        from: Ty,
+        to: Ty,
+    },
+    Call {
+        dst: Option<ValueId>,
+        target: FnRef,
+        args: Vec<ValueId>,
+        ret: Ty,
+    },
+    Alloca {
+        dst: ValueId,
+        ty: Ty,
+    },
+    Load {
+        dst: ValueId,
+        ptr: ValueId,
+        ty: Ty,
+    },
+    Store {
+        ptr: ValueId,
+        value: ValueId,
+        ty: Ty,
+    },
+    FieldPtr {
+        dst: ValueId,
+        base: ValueId,
+        struct_id: StructId,
+        field: usize,
+        ty: Ty,
+    },
+    FieldGet {
+        dst: ValueId,
+        base: ValueId,
+        struct_id: StructId,
+        field: usize,
+        ty: Ty,
+    },
+    ElemPtr {
+        dst: ValueId,
+        base: ValueId,
+        index: ValueId,
+        elem_ty: Ty,
+    },
+    StructNew {
+        dst: ValueId,
+        struct_id: StructId,
+        args: Vec<ValueId>,
+    },
+    NewStruct {
+        dst: ValueId,
+        struct_id: StructId,
+        args: Vec<ValueId>,
+    },
+    EnumNew {
+        dst: ValueId,
+        enum_id: u32,
+        variant: usize,
+        payload: Option<ValueId>,
+    },
+    VectorNew {
+        dst: ValueId,
+        elem: Ty,
+        cap: ValueId,
+    },
+    VectorPush {
+        vec: ValueId,
+        value: ValueId,
+        elem: Ty,
+    },
+    VectorPop {
+        dst: ValueId,
+        vec: ValueId,
+        elem: Ty,
+    },
+    VectorLen {
+        dst: ValueId,
+        vec: ValueId,
+    },
+    VectorGet {
+        dst: ValueId,
+        vec: ValueId,
+        index: ValueId,
+        elem: Ty,
+    },
+    VectorSet {
+        vec: ValueId,
+        index: ValueId,
+        value: ValueId,
+        elem: Ty,
+    },
+    VectorClear {
+        vec: ValueId,
+    },
+    Assert {
+        cond: ValueId,
+    },
+    ParFor {
+        lo: ValueId,
+        hi: ValueId,
+        ctx: ValueId,
+        body: String,
+    },
+}
+
+#[derive(Clone, Debug)]
+pub enum Terminator {
+    Br {
+        target: BlockId,
+        args: Vec<ValueId>,
+    },
+    CondBr {
+        cond: ValueId,
+        then_target: BlockId,
+        then_args: Vec<ValueId>,
+        else_target: BlockId,
+        else_args: Vec<ValueId>,
+    },
+    Ret(Option<ValueId>),
+    Unreachable,
+}
+
+impl Default for Terminator {
+    fn default() -> Self {
+        Terminator::Unreachable
+    }
+}
+
+#[derive(Clone, Debug, Default)]
+pub struct Block {
+    pub params: Vec<(ValueId, Ty)>,
+    pub insts: Vec<Inst>,
+    pub term: Terminator,
+}
+
+#[derive(Clone, Debug)]
+pub struct Function {
+    pub name: String,
+    pub c_name: String,
+    pub params: Vec<ValueId>,
+    pub ret: Ty,
+    pub blocks: Vec<Block>,
+    pub value_tys: Vec<Ty>,
+    pub next_value: ValueId,
+}
+
+impl Function {
+    pub fn new(name: String, c_name: String, ret: Ty) -> Self {
+        Self {
+            name,
+            c_name,
+            params: Vec::new(),
+            ret,
+            blocks: vec![Block::default()],
+            value_tys: Vec::new(),
+            next_value: 0,
+        }
+    }
+
+    pub fn value_ty(&self, value: ValueId) -> Ty {
+        self.value_tys
+            .get(value as usize)
+            .cloned()
+            .unwrap_or(Ty::Void)
+    }
+}
+
+#[derive(Default)]
+pub struct IrModule {
+    pub funcs: Vec<Function>,
+    pub strings: Vec<String>,
+}
+
+impl IrModule {
+    pub fn add_string(&mut self, value: &str) -> usize {
+        if let Some(idx) = self.strings.iter().position(|s| s == value) {
+            return idx;
+        }
+        let idx = self.strings.len();
+        self.strings.push(value.to_string());
+        idx
+    }
+}
+
+pub fn lower_program(program: &Program) -> IrModule {
+    crate::ir::lower::lower(program)
+}

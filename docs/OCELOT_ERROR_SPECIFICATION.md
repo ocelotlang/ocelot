@@ -8,7 +8,7 @@ Errors are the compiler's main UI, so here are a few mock-ups, then the rules be
 error[E0412]: par for body writes to shared state
    ╭─[sum.oc:6:9]
    │
- 4 │     total = 0.0
+ 4 │     var total = 0.0
    ·     ──┬──
    ·       ╰── `total` lives outside the loop
  5 │     par for i in range(xs.len):
@@ -62,7 +62,7 @@ The trace is collapsed to the frames you wrote and the one that failed.
 error[E0277]: `str` does not implement `Num`
    ╭─[stats.oc:12:17]
    │
-12 │     let m = mean(names)
+12 │     var m = mean(names)
    ·                  ──┬──
    ·                    ╰── `names` is `vector(str)`, so `T` = `str`
    │

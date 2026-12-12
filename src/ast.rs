@@ -1,0 +1,338 @@
+use crate::source::Span;
+
+#[derive(Clone, Debug)]
+pub struct Module {
+    pub items: Vec<Item>,
+}
+
+#[derive(Clone, Debug)]
+pub enum Item {
+    Const(ConstItem),
+    Fn(FnItem),
+    Struct(StructItem),
+    Enum(EnumItem),
+    Trait(TraitItem),
+    Inst(InstItem),
+    Test(TestItem),
+    Import(ImportItem),
+}
+
+#[derive(Clone, Debug)]
+pub struct ImportItem {
+    pub path: String,
+    pub span: Span,
+}
+
+#[derive(Clone, Debug)]
+pub struct ConstItem {
+    pub name: String,
+    pub name_span: Span,
+    pub ty: Option<TypeExpr>,
+    pub value: Expr,
+    pub span: Span,
+}
+
+#[derive(Clone, Debug)]
+pub struct FnItem {
+    pub name: String,
+    pub name_span: Span,
+    pub generics: Vec<GenericParam>,
+    pub params: Vec<Param>,
+    pub ret: Option<TypeExpr>,
+    pub where_clauses: Vec<WhereClause>,
+    pub body: Option<Vec<Stmt>>,
+    pub is_pure: bool,
+    pub is_static: bool,
+    pub span: Span,
+}
+
+#[derive(Clone, Debug)]
+pub struct Param {
+    pub name: String,
+    pub name_span: Span,
+    pub ty: TypeExpr,
+    pub span: Span,
+}
+
+#[derive(Clone, Debug)]
+pub struct GenericParam {
+    pub name: String,
+    pub name_span: Span,
+    pub value_ty: Option<TypeExpr>,
+    pub span: Span,
+}
+
+#[derive(Clone, Debug)]
+pub struct WhereClause {
+    pub param: String,
+    pub param_span: Span,
+    pub trait_name: String,
+    pub trait_span: Span,
+}
+
+#[derive(Clone, Debug)]
+pub struct StructItem {
+    pub name: String,
+    pub name_span: Span,
+    pub generics: Vec<GenericParam>,
+    pub fields: Vec<FieldItem>,
+    pub span: Span,
+}
+
+#[derive(Clone, Debug)]
+pub struct FieldItem {
+    pub name: String,
+    pub name_span: Span,
+    pub ty: TypeExpr,
+    pub span: Span,
+}
+
+#[derive(Clone, Debug)]
+pub struct EnumItem {
+    pub name: String,
+    pub name_span: Span,
+    pub generics: Vec<GenericParam>,
+    pub variants: Vec<EnumVariant>,
+    pub span: Span,
+}
+
+#[derive(Clone, Debug)]
+pub struct EnumVariant {
+    pub name: String,
+    pub name_span: Span,
+    pub payload: Option<TypeExpr>,
+    pub span: Span,
+}
+
+#[derive(Clone, Debug)]
+pub struct TraitItem {
+    pub name: String,
+    pub name_span: Span,
+    pub generics: Vec<GenericParam>,
+    pub methods: Vec<FnItem>,
+    pub span: Span,
+}
+
+#[derive(Clone, Debug)]
+pub struct InstItem {
+    pub trait_name: String,
+    pub trait_span: Span,
+    pub target: TypeExpr,
+    pub generics: Vec<GenericParam>,
+    pub where_clauses: Vec<WhereClause>,
+    pub methods: Vec<FnItem>,
+    pub span: Span,
+}
+
+#[derive(Clone, Debug)]
+pub struct TestItem {
+    pub name: String,
+    pub name_span: Span,
+    pub body: Vec<Stmt>,
+    pub span: Span,
+}
+
+#[derive(Clone, Debug)]
+pub struct TypeExpr {
+    pub kind: TypeExprKind,
+    pub span: Span,
+}
+
+#[derive(Clone, Debug)]
+pub enum TypeExprKind {
+    Name(String, Vec<TypeExpr>),
+    Ref(Box<TypeExpr>),
+    Slice(Box<TypeExpr>),
+    Infer,
+    Value(i128),
+}
+
+#[derive(Clone, Debug)]
+pub enum Stmt {
+    Let {
+        name: String,
+        name_span: Span,
+        ty: Option<TypeExpr>,
+        value: Option<Expr>,
+        span: Span,
+    },
+    Assign {
+        target: Expr,
+        op: AssignOp,
+        value: Expr,
+        span: Span,
+    },
+    Expr(Expr),
+    Return {
+        value: Option<Expr>,
+        span: Span,
+    },
+    If {
+        branches: Vec<(Expr, Vec<Stmt>)>,
+        else_body: Option<Vec<Stmt>>,
+        span: Span,
+    },
+    While {
+        cond: Expr,
+        body: Vec<Stmt>,
+        span: Span,
+    },
+    For {
+        var: String,
+        var_span: Span,
+        iter: Expr,
+        body: Vec<Stmt>,
+        span: Span,
+    },
+    ParFor {
+        var: String,
+        var_span: Span,
+        iter: Expr,
+        reduce: Option<ReduceClause>,
+        body: Vec<Stmt>,
+        span: Span,
+    },
+    ParBlock {
+        tasks: Vec<Expr>,
+        span: Span,
+    },
+    StaticIf {
+        branches: Vec<(Expr, Vec<Stmt>)>,
+        else_body: Option<Vec<Stmt>>,
+        span: Span,
+    },
+    StaticFor {
+        var: String,
+        var_span: Span,
+        iter: Expr,
+        body: Vec<Stmt>,
+        span: Span,
+    },
+    Break {
+        span: Span,
+    },
+    Continue {
+        span: Span,
+    },
+    Assert {
+        cond: Expr,
+        span: Span,
+    },
+}
+
+impl Stmt {
+    pub fn span(&self) -> Span {
+        match self {
+            Stmt::Let { span, .. }
+            | Stmt::Assign { span, .. }
+            | Stmt::Return { span, .. }
+            | Stmt::If { span, .. }
+            | Stmt::While { span, .. }
+            | Stmt::For { span, .. }
+            | Stmt::ParFor { span, .. }
+            | Stmt::ParBlock { span, .. }
+            | Stmt::StaticIf { span, .. }
+            | Stmt::StaticFor { span, .. }
+            | Stmt::Break { span }
+            | Stmt::Continue { span }
+            | Stmt::Assert { span, .. } => *span,
+            Stmt::Expr(e) => e.span,
+        }
+    }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum AssignOp {
+    Assign,
+    Add,
+    Sub,
+    Mul,
+    Div,
+    Rem,
+}
+
+#[derive(Clone, Debug)]
+pub struct ReduceClause {
+    pub op: BinOp,
+    pub var: String,
+    pub var_span: Span,
+    pub span: Span,
+}
+
+#[derive(Clone, Debug)]
+pub struct Expr {
+    pub kind: ExprKind,
+    pub span: Span,
+}
+
+#[derive(Clone, Debug)]
+pub enum ExprKind {
+    Int(i128),
+    Float(f64),
+    Str(String),
+    Bool(bool),
+    Var(String),
+    Unary(UnOp, Box<Expr>),
+    Binary(BinOp, Box<Expr>, Box<Expr>),
+    Call {
+        callee: Box<Expr>,
+        args: Vec<Expr>,
+    },
+    Index {
+        base: Box<Expr>,
+        index: Box<Expr>,
+    },
+    Member {
+        base: Box<Expr>,
+        name: String,
+        name_span: Span,
+    },
+    Cast {
+        value: Box<Expr>,
+        ty: TypeExpr,
+    },
+    Make {
+        ty: TypeExpr,
+        args: Vec<Expr>,
+        span: Span,
+    },
+    List(Vec<Expr>),
+    ListComp {
+        value: Box<Expr>,
+        var: String,
+        var_span: Span,
+        iter: Box<Expr>,
+    },
+    Spawn(Box<Expr>),
+    Static(Box<Expr>),
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum UnOp {
+    Neg,
+    Not,
+    BitNot,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum BinOp {
+    Add,
+    Sub,
+    Mul,
+    Div,
+    Rem,
+    Eq,
+    Ne,
+    Lt,
+    Le,
+    Gt,
+    Ge,
+    And,
+    Or,
+    BitAnd,
+    BitOr,
+    BitXor,
+    Shl,
+    Shr,
+    Is,
+}

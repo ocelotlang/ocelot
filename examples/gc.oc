@@ -1,0 +1,9 @@
+fn main():
+    var keep = vector(i32)(4)
+    for i in range(200000):
+        var tmp = vector(i32)(64)
+        tmp[0] = i
+        if i % 10000 == 0:
+            gc()
+        keep[0] = tmp[0]
+    print(keep[0])

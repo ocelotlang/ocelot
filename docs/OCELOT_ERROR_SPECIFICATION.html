@@ -1,11 +1,11 @@
 <h1 id="ocelot-diagnostics-sketch">Ocelot diagnostics sketch</h1>
-<p>Errors are the compiler’s main UI, so here are a few mock-ups, then
+<p>Errors are the compiler's main UI, so here are a few mock-ups, then
 the rules behind them.</p>
-<h2 id="a-par-for-data-race">1. A <code>par for</code> data race</h2>
+<h2 id="1-a-par-for-data-race">1. A <code>par for</code> data race</h2>
 <pre><code>error[E0412]: par for body writes to shared state
    ╭─[sum.oc:6:9]
    │
- 4 │     total = 0.0
+ 4 │     var total = 0.0
    ·     ──┬──
    ·       ╰── `total` lives outside the loop
  5 │     par for i in range(xs.len):
@@ -24,9 +24,9 @@ the rules behind them.</p>
    │
  5 │     par for i in range(xs.len) reduce(+: total):
    ·                                ++++++++++++++++</code></pre>
-<h2 id="a-failed-where-constraint">2. A failed <code>where</code>
+<h2 id="2-a-failed-where-constraint">2. A failed <code>where</code>
 constraint</h2>
-<p>The error is reported at the call site, with the constraint’s origin
+<p>The error is reported at the call site, with the constraint's origin
 as a secondary label. Nothing leaks from monomorphized C.</p>
 <pre><code>error[E0277]: `i32` does not satisfy `Float`
    ╭─[main.oc:9:27]
@@ -46,14 +46,14 @@ as a secondary label. Nothing leaks from monomorphized C.</p>
    │
  9 │     print(lerp(0, 10, 3.0))
    ·                        ++</code></pre>
-<h2 id="a-trait-missing-inside-a-generic-instantiation">3. A trait
+<h2 id="3-a-trait-missing-inside-a-generic-instantiation">3. A trait
 missing inside a generic instantiation</h2>
 <p>The trace is collapsed to the frames you wrote and the one that
 failed.</p>
 <pre><code>error[E0277]: `str` does not implement `Num`
    ╭─[stats.oc:12:17]
    │
-12 │     let m = mean(names)
+12 │     var m = mean(names)
    ·                  ──┬──
    ·                    ╰── `names` is `vector(str)`, so `T` = `str`
    │
@@ -66,7 +66,7 @@ failed.</p>
    ├─ trace: mean(str) ← main
    ╰─ help: `Num` is implemented for i8..i64, u8..u64, f32, f64
             (add an `inst Num of str` if this was intended)</code></pre>
-<h2 id="a-ref-and-nullability-mistake">4. A <code>ref</code> and
+<h2 id="4-a-ref-and-nullability-mistake">4. A <code>ref</code> and
 nullability mistake</h2>
 <pre><code>error[E0308]: expected `ref Node`, found `Option(ref Node)`
    ╭─[list.oc:8:20]
@@ -82,7 +82,7 @@ nullability mistake</h2>
    │
  8 │     return n.next or fail(&quot;empty list&quot;)
    ·                   +++++++++++++++++++++</code></pre>
-<h2 id="a-comptime-failure">5. A comptime failure</h2>
+<h2 id="5-a-comptime-failure">5. A comptime failure</h2>
 <pre><code>error[E0901]: comptime evaluation failed
    ╭─[tables.oc:4:15]
    │
@@ -125,10 +125,6 @@ is colored for decoration.</li>
 </ol>
 <h2 id="cli-additions-plan-9-style">CLI additions (Plan 9 style)</h2>
 <table>
-<colgroup>
-<col style="width: 11%" />
-<col style="width: 88%" />
-</colgroup>
 <thead>
 <tr class="header">
 <th>flag</th>

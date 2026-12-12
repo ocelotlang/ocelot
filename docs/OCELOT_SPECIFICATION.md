@@ -1,4 +1,10 @@
-# Ocelot design sketch v0.3
+# Ocelot design sketch v0.4
+
+## What changed from v0.3
+
+- Locals are declared with prefix `var`. Assignment without `var` updates an existing local; declaring a new local without `var` is an error.
+- The `new` keyword is gone. `T(...)` constructs a value directly, while `make T(...)` returns a heap-allocated `ref T`.
+- `vector(T)(n)` constructs a vector. The `.new` method no longer exists.
 
 ## What changed from v0.2
 
@@ -12,6 +18,15 @@
 ## 1. Syntax
 
 Python-style indentation, static (compile-time) types, types after names with no colon. `ref T` is a GC reference, and there is no `*` or `&`.
+
+Locals are introduced with `var`, always as a prefix. Assignment without `var` updates an existing local; declaring a new local without `var` is an error.
+
+```
+fn main():
+    var x = 1
+    var y i64 = 2
+    x = x + 1
+```
 
 ### Generics: `(T, T2)`
 
@@ -34,7 +49,7 @@ test "add works as expected":
     assert add(1, 2) == 3
 ```
 
-- **Types and values use the same syntax everywhere.** `vector(f64)` is valid in type position and in expression position (`vector(f64).new(16)`).
+- **Types and values use the same syntax everywhere.** `vector(f64)` is valid in type position and in expression position (`vector(f64)(16)` constructs a vector of length 16).
 - **Disambiguating `f(A)(B)`:** the parser accepts any chain of call groups. Name resolution then decides: if `f` resolves to a declaration with a compile-time list, the first group is that list. Otherwise it is an ordinary call whose result is called again. Ocelot has no currying, so a declaration is either generic or not, and the rule never depends on argument shapes.
 - This means the grammar stays context-free, with one small rewrite in the resolver instead of a special token.
 - `_` in a compile-time list means "infer this one". Omitting the whole first group infers everything.
@@ -65,7 +80,7 @@ type vector(T):
     cap  usize
 ```
 
-Methods are `new(n)`, `push`, `pop`, `len`, `slice`, `clear` and so on. Indexing `v[i]` is bounds-checked. The compiler knows `vector` directly, so it can special-case growth, bulk copies and `par for` over `range(v.len)`.
+Construction is `vector(T)(n)`. Methods are `push`, `pop`, `len`, `slice`, `clear` and so on. Indexing `v[i]` is bounds-checked. The compiler knows `vector` directly, so it can special-case growth, bulk copies and `par for` over `range(v.len)`.
 
 ### Traits, types, refs
 
@@ -83,7 +98,7 @@ inst Num of i32:
 
 inst Num of vector(T) where T: Num:       # generic instance
     pure fn zero() vector(T):
-        return vector(T).new(0)
+        return vector(T)(0)
     ...
 
 type Pair(A, B):             # user value type: plain C struct, copied on assignment
@@ -96,10 +111,10 @@ enum Option(T):
 ```
 
 - `ref T` is non-null, auto-dereferenced and traced by the GC. Nullable is `Option(ref T)`, niche-optimized to a nullable C pointer.
-- `new T(...)` returns a `ref T`. `alloc(T, n)` returns a `ref T` to a buffer whose length lives in the object header. `alloc_uninit(T, n)` is for pointer-free `T` only.
+- `T(...)` constructs a value type directly, without heap allocation. `make T(...)` returns a `ref T` allocated in the GC heap. There is no `new` keyword. `alloc(T, n)` returns a `ref T` to a buffer whose length lives in the object header. `alloc_uninit(T, n)` is for pointer-free `T` only.
 - User code uses slices `[]T` (base ref plus offset and length) with bounds checks. Unchecked buffer indexing is only allowed in `trusted:` blocks.
 - There is no `free`.
-- Escape analysis turns non-escaping `new` into stack or scalar-replaced values. Most small temporaries never reach the GC.
+- Escape analysis can still turn non-escaping `make` into stack or scalar-replaced values. Most small temporaries never reach the GC.
 
 ---
 
@@ -255,7 +270,7 @@ oc_alloc(oc_tl* tl, uint32_t size16, uint64_t hdr) {
 
 - `tl` is fetched from TLS once per function and held in a register. This is valid because OS-thread identity never changes within a call tree.
 - `oc_alloc_slow` advances to the next hole in the current block. Holes are found by `ctz` on the line bitmap, so no line scanning is needed. Past that it takes a recyclable block, then a free block, then triggers a collection. Block acquisition takes a global lock, but it happens once per 32 KB.
-- **Zeroing:** `new T(...)` initializes every field, so no zeroing is needed. A hole is bulk-`memset` when handed to the allocator, which is cache-hot and sized to the hole, and only if the block isn't fresh from the OS. `alloc_uninit` skips even that for pointer-free data.
+- **Zeroing:** `make T(...)` initializes every field, so no zeroing is needed. A hole is bulk-`memset` when handed to the allocator, which is cache-hot and sized to the hole, and only if the block isn't fresh from the OS. `alloc_uninit` skips even that for pointer-free data.
 - Medium objects use the overflow bump pointer so they don't shred small-object holes.
 - The alloc trigger is block-granular. A counter is bumped in the slow path only, never per object.
 
@@ -318,17 +333,17 @@ The cost is bounded by one hole (≤ 32 KB) per distinct stack candidate. A stac
 
 ```
 fn main():
-    xs = vector(f64).new(1_000_000)
+    var xs = vector(f64)(1_000_000)
 
     par for i in range(xs.len):
         xs[i] = sqrt(i as f64)
 
-    total = 0.0
+    var total = 0.0
     par for i in range(xs.len) reduce(+: total):
         total += xs[i]
 
-    a = spawn fib_rt(35)          # Future(u64)
-    b = spawn fib_rt(36)
+    var a = spawn fib_rt(35)      # Future(u64)
+    var b = spawn fib_rt(36)
     print(a.join() + b.join())
 
     par:

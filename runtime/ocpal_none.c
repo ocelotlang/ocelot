@@ -1,0 +1,77 @@
+#define _POSIX_C_SOURCE 200809L
+#include "ocpal.h"
+
+#include <stdlib.h>
+#include <string.h>
+#include <time.h>
+
+struct oc_thread {
+    int unused;
+};
+
+void *oc_pal_reserve(size_t n)
+{
+    return calloc(1, n);
+}
+
+bool oc_pal_commit(void *p, size_t n)
+{
+    (void)p;
+    (void)n;
+    return true;
+}
+
+void oc_pal_decommit(void *p, size_t n)
+{
+    (void)p;
+    (void)n;
+}
+
+void oc_pal_release(void *p, size_t n)
+{
+    (void)n;
+    free(p);
+}
+
+oc_thread *oc_pal_spawn(void (*fn)(void *), void *arg)
+{
+    fn(arg);
+    return NULL;
+}
+
+void oc_pal_join(oc_thread *t)
+{
+    (void)t;
+}
+
+unsigned oc_pal_ncpu(void)
+{
+    return 1;
+}
+
+void oc_pal_stack_bounds(void **lo, void **hi)
+{
+    char here;
+    *lo = &here;
+    *hi = &here;
+}
+
+void oc_pal_wait(uint32_t *a, uint32_t expect, uint64_t timeout_ns)
+{
+    (void)a;
+    (void)expect;
+    (void)timeout_ns;
+}
+
+void oc_pal_wake(uint32_t *a, int n)
+{
+    (void)a;
+    (void)n;
+}
+
+uint64_t oc_pal_now_ns(void)
+{
+    struct timespec ts;
+    clock_gettime(CLOCK_MONOTONIC, &ts);
+    return (uint64_t)ts.tv_sec * 1000000000ull + (uint64_t)ts.tv_nsec;
+}

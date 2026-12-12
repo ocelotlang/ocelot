@@ -1,0 +1,5 @@
+fn main():
+    var xs = vector(f64)(10)
+    var total = 0.0
+    par for i in range(xs.len):
+        total += xs[i]

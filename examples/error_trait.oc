@@ -1,0 +1,5 @@
+pure fn lerp(T, T2)(a T, b T, t T2) T where T: Num, T2: Float:
+    return a + (b - a) * (t as T)
+
+fn main():
+    print(lerp(0, 10, 3))

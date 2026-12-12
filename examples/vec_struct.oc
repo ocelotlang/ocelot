@@ -1,0 +1,15 @@
+type Holder:
+    v vector(i32)
+    n i32
+
+fn main():
+    var hs = vector(Holder)(4)
+    hs[0] = Holder(vector(i32)(4), 5)
+    hs[0].v[0] = 42
+    for i in range(100000):
+        var tmp = Holder(vector(i32)(32), i)
+        tmp.v[0] = i
+        if i % 5000 == 0:
+            gc()
+    print(hs[0].n)
+    print(hs[0].v[0])

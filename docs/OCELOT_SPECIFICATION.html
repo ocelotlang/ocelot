@@ -1,5 +1,16 @@
-<h1 id="ocelot-design-sketch-v0.3">Ocelot design sketch v0.3</h1>
-<h2 id="what-changed-from-v0.2">What changed from v0.2</h2>
+<h1 id="ocelot-design-sketch-v04">Ocelot design sketch v0.4</h1>
+<h2 id="what-changed-from-v03">What changed from v0.3</h2>
+<ul>
+<li>Locals are declared with prefix <code>var</code>. Assignment without
+<code>var</code> updates an existing local; declaring a new local
+without <code>var</code> is an error.</li>
+<li>The <code>new</code> keyword is gone. <code>T(...)</code> constructs
+a value directly, while <code>make T(...)</code> returns a
+heap-allocated <code>ref T</code>.</li>
+<li><code>vector(T)(n)</code> constructs a vector. The <code>.new</code>
+method no longer exists.</li>
+</ul>
+<h2 id="what-changed-from-v02">What changed from v0.2</h2>
 <ul>
 <li>The CLI uses Plan 9 style flags throughout: a single dash, with the
 value as a separate argument (<code>-target linux</code>, not
@@ -20,10 +31,17 @@ fast path, bitmap hole search, prefetching parallel marking, lazy sweep,
 and a lazy-splitting scheduler.</li>
 </ul>
 <hr />
-<h2 id="syntax">1. Syntax</h2>
+<h2 id="1-syntax">1. Syntax</h2>
 <p>Python-style indentation, static (compile-time) types, types after
 names with no colon. <code>ref T</code> is a GC reference, and there is
 no <code>*</code> or <code>&amp;</code>.</p>
+<p>Locals are introduced with <code>var</code>, always as a prefix.
+Assignment without <code>var</code> updates an existing local; declaring
+a new local without <code>var</code> is an error.</p>
+<pre><code>fn main():
+    var x = 1
+    var y i64 = 2
+    x = x + 1</code></pre>
 <h3 id="generics-t-t2">Generics: <code>(T, T2)</code></h3>
 <p>If a declaration has two paren groups, the first is the compile-time
 list.</p>
@@ -44,7 +62,8 @@ test &quot;add works as expected&quot;:
 <ul>
 <li><strong>Types and values use the same syntax everywhere.</strong>
 <code>vector(f64)</code> is valid in type position and in expression
-position (<code>vector(f64).new(16)</code>).</li>
+position (<code>vector(f64)(16)</code> constructs a vector of length
+16).</li>
 <li><strong>Disambiguating <code>f(A)(B)</code>:</strong> the parser
 accepts any chain of call groups. Name resolution then decides: if
 <code>f</code> resolves to a declaration with a compile-time list, the
@@ -53,7 +72,7 @@ is called again. Ocelot has no currying, so a declaration is either
 generic or not, and the rule never depends on argument shapes.</li>
 <li>This means the grammar stays context-free, with one small rewrite in
 the resolver instead of a special token.</li>
-<li><code>_</code> in a compile-time list means “infer this one”.
+<li><code>_</code> in a compile-time list means "infer this one".
 Omitting the whole first group infers everything.</li>
 <li>Value parameters are allowed:
 <code>type Mat(T, R usize, C usize)</code>, instantiated as
@@ -104,9 +123,10 @@ type vector(T):
     data ref T
     len  usize
     cap  usize</code></pre>
-<p>Methods are <code>new(n)</code>, <code>push</code>, <code>pop</code>,
-<code>len</code>, <code>slice</code>, <code>clear</code> and so on.
-Indexing <code>v[i]</code> is bounds-checked. The compiler knows
+<p>Construction is <code>vector(T)(n)</code>. Methods are
+<code>push</code>, <code>pop</code>, <code>len</code>,
+<code>slice</code>, <code>clear</code> and so on. Indexing
+<code>v[i]</code> is bounds-checked. The compiler knows
 <code>vector</code> directly, so it can special-case growth, bulk copies
 and <code>par for</code> over <code>range(v.len)</code>.</p>
 <h3 id="traits-types-refs">Traits, types, refs</h3>
@@ -123,7 +143,7 @@ inst Num of i32:
 
 inst Num of vector(T) where T: Num:       # generic instance
     pure fn zero() vector(T):
-        return vector(T).new(0)
+        return vector(T)(0)
     ...
 
 type Pair(A, B):             # user value type: plain C struct, copied on assignment
@@ -137,7 +157,9 @@ enum Option(T):
 <li><code>ref T</code> is non-null, auto-dereferenced and traced by the
 GC. Nullable is <code>Option(ref T)</code>, niche-optimized to a
 nullable C pointer.</li>
-<li><code>new T(...)</code> returns a <code>ref T</code>.
+<li><code>T(...)</code> constructs a value type directly, without heap
+allocation. <code>make T(...)</code> returns a <code>ref T</code>
+allocated in the GC heap. There is no <code>new</code> keyword.
 <code>alloc(T, n)</code> returns a <code>ref T</code> to a buffer whose
 length lives in the object header. <code>alloc_uninit(T, n)</code> is
 for pointer-free <code>T</code> only.</li>
@@ -145,11 +167,12 @@ for pointer-free <code>T</code> only.</li>
 length) with bounds checks. Unchecked buffer indexing is only allowed in
 <code>trusted:</code> blocks.</li>
 <li>There is no <code>free</code>.</li>
-<li>Escape analysis turns non-escaping <code>new</code> into stack or
-scalar-replaced values. Most small temporaries never reach the GC.</li>
+<li>Escape analysis can still turn non-escaping <code>make</code> into
+stack or scalar-replaced values. Most small temporaries never reach the
+GC.</li>
 </ul>
 <hr />
-<h2 id="compile-time-evaluation">2. Compile-time evaluation</h2>
+<h2 id="2-compile-time-evaluation">2. Compile-time evaluation</h2>
 <p>A small interpreter inside <code>oce</code> runs on typed IR.</p>
 <pre><code>const N = 1 &lt;&lt; 10
 
@@ -187,28 +210,28 @@ the <code>-target</code> flag (§6), or from the host if it is
 absent.</li>
 </ul>
 <hr />
-<h2 id="platform-abstraction-layer-pal">3. Platform abstraction layer
+<h2 id="3-platform-abstraction-layer-pal">3. Platform abstraction layer
 (PAL)</h2>
 <p>The rule is that <strong>only <code>ocpal_*.c</code> includes OS
 headers.</strong> Everything above it (GC, scheduler, channels) is
 portable C11.</p>
-<div class="sourceCode" id="cb5"><pre class="sourceCode c"><code class="sourceCode c"><span id="cb5-1"><a href="#cb5-1" aria-hidden="true" tabindex="-1"></a><span class="co">// ocpal.h</span></span>
-<span id="cb5-2"><a href="#cb5-2" aria-hidden="true" tabindex="-1"></a><span class="co">// ---- virtual memory ----</span></span>
-<span id="cb5-3"><a href="#cb5-3" aria-hidden="true" tabindex="-1"></a><span class="dt">void</span><span class="op">*</span>    oc_pal_reserve<span class="op">(</span><span class="dt">size_t</span> n<span class="op">,</span> <span class="dt">size_t</span> align<span class="op">);</span>    <span class="co">// address space only</span></span>
-<span id="cb5-4"><a href="#cb5-4" aria-hidden="true" tabindex="-1"></a><span class="dt">bool</span>     oc_pal_commit<span class="op">(</span><span class="dt">void</span><span class="op">*</span> p<span class="op">,</span> <span class="dt">size_t</span> n<span class="op">);</span></span>
-<span id="cb5-5"><a href="#cb5-5" aria-hidden="true" tabindex="-1"></a><span class="dt">void</span>     oc_pal_decommit<span class="op">(</span><span class="dt">void</span><span class="op">*</span> p<span class="op">,</span> <span class="dt">size_t</span> n<span class="op">);</span>        <span class="co">// return pages to the OS</span></span>
-<span id="cb5-6"><a href="#cb5-6" aria-hidden="true" tabindex="-1"></a><span class="co">// ---- threads ----</span></span>
-<span id="cb5-7"><a href="#cb5-7" aria-hidden="true" tabindex="-1"></a>oc_thread oc_pal_spawn<span class="op">(</span><span class="dt">void</span> <span class="op">(*</span>fn<span class="op">)(</span><span class="dt">void</span><span class="op">*),</span> <span class="dt">void</span><span class="op">*</span> arg<span class="op">,</span> <span class="dt">size_t</span> stack<span class="op">);</span></span>
-<span id="cb5-8"><a href="#cb5-8" aria-hidden="true" tabindex="-1"></a><span class="dt">void</span>      oc_pal_join<span class="op">(</span>oc_thread t<span class="op">);</span></span>
-<span id="cb5-9"><a href="#cb5-9" aria-hidden="true" tabindex="-1"></a><span class="dt">void</span>      oc_pal_stack_bounds<span class="op">(</span><span class="dt">void</span><span class="op">**</span> lo<span class="op">,</span> <span class="dt">void</span><span class="op">**</span> hi<span class="op">);</span></span>
-<span id="cb5-10"><a href="#cb5-10" aria-hidden="true" tabindex="-1"></a><span class="dt">unsigned</span>  oc_pal_ncpu<span class="op">(</span><span class="dt">void</span><span class="op">);</span>                        <span class="co">// honors affinity masks / cgroup quotas</span></span>
-<span id="cb5-11"><a href="#cb5-11" aria-hidden="true" tabindex="-1"></a><span class="dt">void</span>      oc_pal_pin<span class="op">(</span><span class="dt">unsigned</span> cpu<span class="op">);</span>                 <span class="co">// optional hint</span></span>
-<span id="cb5-12"><a href="#cb5-12" aria-hidden="true" tabindex="-1"></a><span class="co">// ---- parking (futex-style; every lock and event is built on these two) ----</span></span>
-<span id="cb5-13"><a href="#cb5-13" aria-hidden="true" tabindex="-1"></a><span class="dt">void</span> oc_pal_wait<span class="op">(</span>oc_atomic_u32<span class="op">*</span> a<span class="op">,</span> <span class="dt">uint32_t</span> expect<span class="op">,</span> <span class="dt">uint64_t</span> timeout_ns<span class="op">);</span></span>
-<span id="cb5-14"><a href="#cb5-14" aria-hidden="true" tabindex="-1"></a><span class="dt">void</span> oc_pal_wake<span class="op">(</span>oc_atomic_u32<span class="op">*</span> a<span class="op">,</span> <span class="dt">int</span> n<span class="op">);</span>          <span class="co">// n = 1 or INT_MAX</span></span>
-<span id="cb5-15"><a href="#cb5-15" aria-hidden="true" tabindex="-1"></a><span class="co">// ---- misc ----</span></span>
-<span id="cb5-16"><a href="#cb5-16" aria-hidden="true" tabindex="-1"></a><span class="dt">uint64_t</span> oc_pal_now_ns<span class="op">(</span><span class="dt">void</span><span class="op">);</span></span>
-<span id="cb5-17"><a href="#cb5-17" aria-hidden="true" tabindex="-1"></a><span class="pp">#define  OC_TLS  </span><span class="co">/* _Thread_local | __thread | __declspec(thread) */</span></span></code></pre></div>
+<div class="sourceCode" id="cb6"><pre class="sourceCode c"><code class="sourceCode c"><span id="cb6-1"><a href="#cb6-1" aria-hidden="true" tabindex="-1"></a><span class="co">// ocpal.h</span></span>
+<span id="cb6-2"><a href="#cb6-2" aria-hidden="true" tabindex="-1"></a><span class="co">// ---- virtual memory ----</span></span>
+<span id="cb6-3"><a href="#cb6-3" aria-hidden="true" tabindex="-1"></a><span class="dt">void</span><span class="op">*</span>    oc_pal_reserve<span class="op">(</span><span class="dt">size_t</span> n<span class="op">,</span> <span class="dt">size_t</span> align<span class="op">);</span>    <span class="co">// address space only</span></span>
+<span id="cb6-4"><a href="#cb6-4" aria-hidden="true" tabindex="-1"></a><span class="dt">bool</span>     oc_pal_commit<span class="op">(</span><span class="dt">void</span><span class="op">*</span> p<span class="op">,</span> <span class="dt">size_t</span> n<span class="op">);</span></span>
+<span id="cb6-5"><a href="#cb6-5" aria-hidden="true" tabindex="-1"></a><span class="dt">void</span>     oc_pal_decommit<span class="op">(</span><span class="dt">void</span><span class="op">*</span> p<span class="op">,</span> <span class="dt">size_t</span> n<span class="op">);</span>        <span class="co">// return pages to the OS</span></span>
+<span id="cb6-6"><a href="#cb6-6" aria-hidden="true" tabindex="-1"></a><span class="co">// ---- threads ----</span></span>
+<span id="cb6-7"><a href="#cb6-7" aria-hidden="true" tabindex="-1"></a>oc_thread oc_pal_spawn<span class="op">(</span><span class="dt">void</span> <span class="op">(*</span>fn<span class="op">)(</span><span class="dt">void</span><span class="op">*),</span> <span class="dt">void</span><span class="op">*</span> arg<span class="op">,</span> <span class="dt">size_t</span> stack<span class="op">);</span></span>
+<span id="cb6-8"><a href="#cb6-8" aria-hidden="true" tabindex="-1"></a><span class="dt">void</span>      oc_pal_join<span class="op">(</span>oc_thread t<span class="op">);</span></span>
+<span id="cb6-9"><a href="#cb6-9" aria-hidden="true" tabindex="-1"></a><span class="dt">void</span>      oc_pal_stack_bounds<span class="op">(</span><span class="dt">void</span><span class="op">**</span> lo<span class="op">,</span> <span class="dt">void</span><span class="op">**</span> hi<span class="op">);</span></span>
+<span id="cb6-10"><a href="#cb6-10" aria-hidden="true" tabindex="-1"></a><span class="dt">unsigned</span>  oc_pal_ncpu<span class="op">(</span><span class="dt">void</span><span class="op">);</span>                        <span class="co">// honors affinity masks / cgroup quotas</span></span>
+<span id="cb6-11"><a href="#cb6-11" aria-hidden="true" tabindex="-1"></a><span class="dt">void</span>      oc_pal_pin<span class="op">(</span><span class="dt">unsigned</span> cpu<span class="op">);</span>                 <span class="co">// optional hint</span></span>
+<span id="cb6-12"><a href="#cb6-12" aria-hidden="true" tabindex="-1"></a><span class="co">// ---- parking (futex-style; every lock and event is built on these two) ----</span></span>
+<span id="cb6-13"><a href="#cb6-13" aria-hidden="true" tabindex="-1"></a><span class="dt">void</span> oc_pal_wait<span class="op">(</span>oc_atomic_u32<span class="op">*</span> a<span class="op">,</span> <span class="dt">uint32_t</span> expect<span class="op">,</span> <span class="dt">uint64_t</span> timeout_ns<span class="op">);</span></span>
+<span id="cb6-14"><a href="#cb6-14" aria-hidden="true" tabindex="-1"></a><span class="dt">void</span> oc_pal_wake<span class="op">(</span>oc_atomic_u32<span class="op">*</span> a<span class="op">,</span> <span class="dt">int</span> n<span class="op">);</span>          <span class="co">// n = 1 or INT_MAX</span></span>
+<span id="cb6-15"><a href="#cb6-15" aria-hidden="true" tabindex="-1"></a><span class="co">// ---- misc ----</span></span>
+<span id="cb6-16"><a href="#cb6-16" aria-hidden="true" tabindex="-1"></a><span class="dt">uint64_t</span> oc_pal_now_ns<span class="op">(</span><span class="dt">void</span><span class="op">);</span></span>
+<span id="cb6-17"><a href="#cb6-17" aria-hidden="true" tabindex="-1"></a><span class="pp">#define  OC_TLS  </span><span class="co">/* _Thread_local | __thread | __declspec(thread) */</span></span></code></pre></div>
 <p>Mutex, event, semaphore, barrier and the worker parking lot are
 written once in portable code on top of
 <code>wait</code>/<code>wake</code>. A mutex is a 32-bit word: CAS fast
@@ -218,12 +241,6 @@ id="backends-chosen-by-preprocessor-overridable-with-oce--threads-backend">Backe
 (chosen by preprocessor, overridable with
 <code>oce -threads &lt;backend&gt;</code>)</h3>
 <table>
-<colgroup>
-<col style="width: 6%" />
-<col style="width: 31%" />
-<col style="width: 48%" />
-<col style="width: 14%" />
-</colgroup>
 <thead>
 <tr class="header">
 <th>backend</th>
@@ -283,12 +300,12 @@ slots</td>
 <code>par for</code> lowers to a plain loop, <code>spawn</code> runs
 inline, and the GC marks serially. This also serves freestanding or
 embedded targets.</li>
-<li>Raw thread creation on POSIX without libc isn’t practical, so POSIX
-thread creation goes through libc’s thread API. That use is confined to
+<li>Raw thread creation on POSIX without libc isn't practical, so POSIX
+thread creation goes through libc's thread API. That use is confined to
 one file and is a swappable backend. It never touches hot paths, because
 parking and locks use futex-style primitives.</li>
-<li><code>&lt;threads.h&gt;</code> isn’t relied on as the primary route,
-since it’s missing on macOS and was late on MSVC.</li>
+<li><code>&lt;threads.h&gt;</code> isn't relied on as the primary route,
+since it's missing on macOS and was late on MSVC.</li>
 <li>Atomics come from <code>oc_atomic.h</code>:
 <code>&lt;stdatomic.h&gt;</code> where available, else GCC
 <code>__atomic_*</code> or MSVC <code>_Interlocked*</code> shims. It
@@ -296,35 +313,30 @@ exposes only the orderings the runtime uses (relaxed, acquire, release,
 seq_cst).</li>
 <li>Detection:</li>
 </ul>
-<div class="sourceCode" id="cb6"><pre class="sourceCode c"><code class="sourceCode c"><span id="cb6-1"><a href="#cb6-1" aria-hidden="true" tabindex="-1"></a><span class="pp">#if   defined(OC_FORCE_BACKEND)      </span><span class="co">/* from -threads */</span></span>
-<span id="cb6-2"><a href="#cb6-2" aria-hidden="true" tabindex="-1"></a><span class="pp">#elif defined(_WIN32)                 # define OC_PAL_WIN32</span></span>
-<span id="cb6-3"><a href="#cb6-3" aria-hidden="true" tabindex="-1"></a><span class="pp">#elif defined(__APPLE__)              # define OC_PAL_DARWIN</span></span>
-<span id="cb6-4"><a href="#cb6-4" aria-hidden="true" tabindex="-1"></a><span class="pp">#elif defined(__linux__)              # define OC_PAL_LINUX</span></span>
-<span id="cb6-5"><a href="#cb6-5" aria-hidden="true" tabindex="-1"></a><span class="pp">#elif defined(__EMSCRIPTEN__)         # define OC_PAL_WASM</span></span>
-<span id="cb6-6"><a href="#cb6-6" aria-hidden="true" tabindex="-1"></a><span class="pp">#else                                 # define OC_PAL_NONE</span></span>
-<span id="cb6-7"><a href="#cb6-7" aria-hidden="true" tabindex="-1"></a><span class="pp">#endif</span></span></code></pre></div>
+<div class="sourceCode" id="cb7"><pre class="sourceCode c"><code class="sourceCode c"><span id="cb7-1"><a href="#cb7-1" aria-hidden="true" tabindex="-1"></a><span class="pp">#if   defined(OC_FORCE_BACKEND)      </span><span class="co">/* from -threads */</span></span>
+<span id="cb7-2"><a href="#cb7-2" aria-hidden="true" tabindex="-1"></a><span class="pp">#elif defined(_WIN32)                 # define OC_PAL_WIN32</span></span>
+<span id="cb7-3"><a href="#cb7-3" aria-hidden="true" tabindex="-1"></a><span class="pp">#elif defined(__APPLE__)              # define OC_PAL_DARWIN</span></span>
+<span id="cb7-4"><a href="#cb7-4" aria-hidden="true" tabindex="-1"></a><span class="pp">#elif defined(__linux__)              # define OC_PAL_LINUX</span></span>
+<span id="cb7-5"><a href="#cb7-5" aria-hidden="true" tabindex="-1"></a><span class="pp">#elif defined(__EMSCRIPTEN__)         # define OC_PAL_WASM</span></span>
+<span id="cb7-6"><a href="#cb7-6" aria-hidden="true" tabindex="-1"></a><span class="pp">#else                                 # define OC_PAL_NONE</span></span>
+<span id="cb7-7"><a href="#cb7-7" aria-hidden="true" tabindex="-1"></a><span class="pp">#endif</span></span></code></pre></div>
 <ul>
 <li>The runtime builds as a <strong>single translation unit</strong>
-(<code>ocrt.c</code>, unity) compiled together with the program’s C.
+(<code>ocrt.c</code>, unity) compiled together with the program's C.
 Allocation fast paths and poll checks inline without needing LTO.</li>
 </ul>
 <hr />
-<h2 id="memory-optimized-immix">4. Memory: optimized Immix</h2>
+<h2 id="4-memory-optimized-immix">4. Memory: optimized Immix</h2>
 <p>The collector is stop-the-world, parallel and non-generational, with
 optional opportunistic evacuation. It has no write barriers and no read
 barriers. Stack roots are conservative, and heap edges are precise.</p>
-<h3 id="address-space-layout">4.1 Address space layout</h3>
+<h3 id="41-address-space-layout">4.1 Address space layout</h3>
 <p>The heap is <strong>one reserved virtual range</strong> (for example
 256 GB on 64-bit, less on 32-bit), committed on demand. Everything is
 arithmetic on addresses:</p>
 <pre><code>block_idx = (addr - heap_base) &gt;&gt; 15          // 32 KB blocks
 line_idx  = ((addr - heap_base) &gt;&gt; 8) &amp; 127   // 256 B lines, 128 per block</code></pre>
 <table>
-<colgroup>
-<col style="width: 5%" />
-<col style="width: 12%" />
-<col style="width: 81%" />
-</colgroup>
 <thead>
 <tr class="header">
 <th>unit</th>
@@ -360,14 +372,9 @@ lists), never moved</td>
 <p><strong>All metadata is in side tables</strong>, indexed by address,
 not stored in blocks. A conservative-pointer check is
 <code>(addr - base) &lt; heap_size</code> followed by one table load.
-Blocks stay 100% payload, and mark phases don’t dirty object memory or
+Blocks stay 100% payload, and mark phases don't dirty object memory or
 block headers.</p>
 <table>
-<colgroup>
-<col style="width: 12%" />
-<col style="width: 17%" />
-<col style="width: 69%" />
-</colgroup>
 <thead>
 <tr class="header">
 <th>side table</th>
@@ -408,7 +415,7 @@ choice)</td>
 </tbody>
 </table>
 <p>Overhead is about 1.6% of heap.</p>
-<h3 id="object-layout">4.2 Object layout</h3>
+<h3 id="42-object-layout">4.2 Object layout</h3>
 <ul>
 <li>An 8-byte header consists of <code>u32 type_id</code> and
 <code>u32 aux</code> (array length, or flags such as pinned and
@@ -424,19 +431,19 @@ for arrays.</li>
 <code>T</code> contains refs and <code>NOSCAN</code> otherwise, so
 <code>vector(f64)</code> data is never traced.</li>
 </ul>
-<h3 id="allocation">4.3 Allocation</h3>
+<h3 id="43-allocation">4.3 Allocation</h3>
 <p>The fast path is a thread-local bump pointer with no atomics and no
 size classes:</p>
-<div class="sourceCode" id="cb8"><pre class="sourceCode c"><code class="sourceCode c"><span id="cb8-1"><a href="#cb8-1" aria-hidden="true" tabindex="-1"></a><span class="dt">static</span> <span class="kw">inline</span> OC_ALWAYS_INLINE <span class="dt">void</span><span class="op">*</span></span>
-<span id="cb8-2"><a href="#cb8-2" aria-hidden="true" tabindex="-1"></a>oc_alloc<span class="op">(</span>oc_tl<span class="op">*</span> tl<span class="op">,</span> <span class="dt">uint32_t</span> size16<span class="op">,</span> <span class="dt">uint64_t</span> hdr<span class="op">)</span> <span class="op">{</span></span>
-<span id="cb8-3"><a href="#cb8-3" aria-hidden="true" tabindex="-1"></a>    <span class="dt">char</span><span class="op">*</span> p <span class="op">=</span> tl<span class="op">-&gt;</span>cur<span class="op">;</span></span>
-<span id="cb8-4"><a href="#cb8-4" aria-hidden="true" tabindex="-1"></a>    <span class="cf">if</span> <span class="op">(</span>OC_LIKELY<span class="op">(</span>p <span class="op">+</span> size16 <span class="op">&lt;=</span> tl<span class="op">-&gt;</span>lim<span class="op">))</span> <span class="op">{</span>      <span class="co">// ~4 instructions</span></span>
-<span id="cb8-5"><a href="#cb8-5" aria-hidden="true" tabindex="-1"></a>        tl<span class="op">-&gt;</span>cur <span class="op">=</span> p <span class="op">+</span> size16<span class="op">;</span></span>
-<span id="cb8-6"><a href="#cb8-6" aria-hidden="true" tabindex="-1"></a>        <span class="op">*(</span><span class="dt">uint64_t</span><span class="op">*)</span>p <span class="op">=</span> hdr<span class="op">;</span>                      <span class="co">// constant folded by the compiler</span></span>
-<span id="cb8-7"><a href="#cb8-7" aria-hidden="true" tabindex="-1"></a>        <span class="cf">return</span> p<span class="op">;</span></span>
-<span id="cb8-8"><a href="#cb8-8" aria-hidden="true" tabindex="-1"></a>    <span class="op">}</span></span>
-<span id="cb8-9"><a href="#cb8-9" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> oc_alloc_slow<span class="op">(</span>tl<span class="op">,</span> size16<span class="op">,</span> hdr<span class="op">);</span>        <span class="co">// noinline, cold</span></span>
-<span id="cb8-10"><a href="#cb8-10" aria-hidden="true" tabindex="-1"></a><span class="op">}</span></span></code></pre></div>
+<div class="sourceCode" id="cb9"><pre class="sourceCode c"><code class="sourceCode c"><span id="cb9-1"><a href="#cb9-1" aria-hidden="true" tabindex="-1"></a><span class="dt">static</span> <span class="kw">inline</span> OC_ALWAYS_INLINE <span class="dt">void</span><span class="op">*</span></span>
+<span id="cb9-2"><a href="#cb9-2" aria-hidden="true" tabindex="-1"></a>oc_alloc<span class="op">(</span>oc_tl<span class="op">*</span> tl<span class="op">,</span> <span class="dt">uint32_t</span> size16<span class="op">,</span> <span class="dt">uint64_t</span> hdr<span class="op">)</span> <span class="op">{</span></span>
+<span id="cb9-3"><a href="#cb9-3" aria-hidden="true" tabindex="-1"></a>    <span class="dt">char</span><span class="op">*</span> p <span class="op">=</span> tl<span class="op">-&gt;</span>cur<span class="op">;</span></span>
+<span id="cb9-4"><a href="#cb9-4" aria-hidden="true" tabindex="-1"></a>    <span class="cf">if</span> <span class="op">(</span>OC_LIKELY<span class="op">(</span>p <span class="op">+</span> size16 <span class="op">&lt;=</span> tl<span class="op">-&gt;</span>lim<span class="op">))</span> <span class="op">{</span>      <span class="co">// ~4 instructions</span></span>
+<span id="cb9-5"><a href="#cb9-5" aria-hidden="true" tabindex="-1"></a>        tl<span class="op">-&gt;</span>cur <span class="op">=</span> p <span class="op">+</span> size16<span class="op">;</span></span>
+<span id="cb9-6"><a href="#cb9-6" aria-hidden="true" tabindex="-1"></a>        <span class="op">*(</span><span class="dt">uint64_t</span><span class="op">*)</span>p <span class="op">=</span> hdr<span class="op">;</span>                      <span class="co">// constant folded by the compiler</span></span>
+<span id="cb9-7"><a href="#cb9-7" aria-hidden="true" tabindex="-1"></a>        <span class="cf">return</span> p<span class="op">;</span></span>
+<span id="cb9-8"><a href="#cb9-8" aria-hidden="true" tabindex="-1"></a>    <span class="op">}</span></span>
+<span id="cb9-9"><a href="#cb9-9" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> oc_alloc_slow<span class="op">(</span>tl<span class="op">,</span> size16<span class="op">,</span> hdr<span class="op">);</span>        <span class="co">// noinline, cold</span></span>
+<span id="cb9-10"><a href="#cb9-10" aria-hidden="true" tabindex="-1"></a><span class="op">}</span></span></code></pre></div>
 <ul>
 <li><code>tl</code> is fetched from TLS once per function and held in a
 register. This is valid because OS-thread identity never changes within
@@ -446,17 +453,17 @@ block. Holes are found by <code>ctz</code> on the line bitmap, so no
 line scanning is needed. Past that it takes a recyclable block, then a
 free block, then triggers a collection. Block acquisition takes a global
 lock, but it happens once per 32 KB.</li>
-<li><strong>Zeroing:</strong> <code>new T(...)</code> initializes every
+<li><strong>Zeroing:</strong> <code>make T(...)</code> initializes every
 field, so no zeroing is needed. A hole is bulk-<code>memset</code> when
 handed to the allocator, which is cache-hot and sized to the hole, and
-only if the block isn’t fresh from the OS. <code>alloc_uninit</code>
+only if the block isn't fresh from the OS. <code>alloc_uninit</code>
 skips even that for pointer-free data.</li>
-<li>Medium objects use the overflow bump pointer so they don’t shred
+<li>Medium objects use the overflow bump pointer so they don't shred
 small-object holes.</li>
 <li>The alloc trigger is block-granular. A counter is bumped in the slow
 path only, never per object.</li>
 </ul>
-<h3 id="conservative-roots-without-alloc-bits">4.4 Conservative roots
+<h3 id="44-conservative-roots-without-alloc-bits">4.4 Conservative roots
 without alloc bits</h3>
 <p>Setting an alloc bit per object would put a store on the fast path.
 Instead, a candidate pointer is resolved lazily:</p>
@@ -464,9 +471,9 @@ Instead, a candidate pointer is resolved lazily:</p>
 <li>Range-check against the heap, then look up the block state. Reject
 free blocks.</li>
 <li><strong>Survivor objects</strong> (from earlier cycles): look in the
-previous cycle’s object-mark bitmap, which is kept as the “live-start”
+previous cycle's object-mark bitmap, which is kept as the "live-start"
 map. Scan backwards at 16 B steps to the nearest set bit and verify that
-the object’s size covers the candidate.</li>
+the object's size covers the candidate.</li>
 <li><strong>Fresh objects</strong> (allocated since the last
 collection): they lie in a hole, meaning a free-line run from the last
 sweep, and were bump-allocated contiguously with parseable headers. Find
@@ -479,7 +486,7 @@ is then <strong>pinned</strong>: header flag set, never moved.</li>
 candidate. A stack has tens to thousands of candidates, so this is
 negligible, and the allocation path pays nothing. The mark bitmaps are
 double-buffered, and the current cycle writes to the other one.</p>
-<h3 id="marking-parallel-prefetched">4.5 Marking (parallel,
+<h3 id="45-marking-parallel-prefetched">4.5 Marking (parallel,
 prefetched)</h3>
 <ul>
 <li>Mark workers are the same pool workers as <code>par</code>, used as
@@ -510,7 +517,7 @@ are merged at the end.</li>
 <li>Mark stack overflow is not a concern because packets are
 heap-allocated from a reserve outside the managed heap.</li>
 </ul>
-<h3 id="reclamation-nearly-free">4.6 Reclamation (nearly free)</h3>
+<h3 id="46-reclamation-nearly-free">4.6 Reclamation (nearly free)</h3>
 <ul>
 <li>After marking, one pass over the block table (O(blocks), not
 O(lines)) summarizes line bytes to bitmaps and classifies blocks as
@@ -519,14 +526,14 @@ free, recyclable (≥ N free lines) or full.</li>
 is no eager sweep of lines or objects.</li>
 <li>Free blocks are cached on a free list. Sustained surplus is
 decommitted with hysteresis (<code>oc_pal_decommit</code>), so a
-steady-state program doesn’t thrash the OS.</li>
+steady-state program doesn't thrash the OS.</li>
 <li>Recyclable blocks are ordered by hole count, so the allocator
 prefers the most contiguous space.</li>
 </ul>
-<h3 id="evacuation-opportunistic-defrag">4.7 Evacuation (opportunistic
-defrag)</h3>
+<h3 id="47-evacuation-opportunistic-defrag">4.7 Evacuation
+(opportunistic defrag)</h3>
 <ul>
-<li>Candidate blocks are chosen from the previous cycle’s stats: high
+<li>Candidate blocks are chosen from the previous cycle's stats: high
 hole count, low live bytes. Selection happens only when there is
 free-block headroom to copy into.</li>
 <li>Marking evacuates candidate objects on first visit: CAS the header
@@ -539,7 +546,7 @@ full.</li>
 (<code>OC_GC_DEFRAG=off</code>) and enabled after the verifier
 passes.</li>
 </ul>
-<h3 id="safepoints">4.8 Safepoints</h3>
+<h3 id="48-safepoints">4.8 Safepoints</h3>
 <ul>
 <li>A single global read-mostly flag <code>oc_gc_pending</code> sits on
 its own cache line. It is read-only until a collection is requested, so
@@ -559,7 +566,7 @@ stack pointer, and parks. The collector scans
 <code>[sp, stack_hi)</code> using bounds from
 <code>oc_pal_stack_bounds</code>.</li>
 </ul>
-<h3 id="heap-sizing-and-verification">4.9 Heap sizing and
+<h3 id="49-heap-sizing-and-verification">4.9 Heap sizing and
 verification</h3>
 <ul>
 <li>Policy: after each cycle,
@@ -581,20 +588,20 @@ already knows every <code>ref</code> store, so a barrier can be added)
 and concurrent marking.</li>
 </ul>
 <hr />
-<h2 id="built-in-parallelism-no-openmp">5. Built-in parallelism (no
+<h2 id="5-built-in-parallelism-no-openmp">5. Built-in parallelism (no
 OpenMP)</h2>
 <pre><code>fn main():
-    xs = vector(f64).new(1_000_000)
+    var xs = vector(f64)(1_000_000)
 
     par for i in range(xs.len):
         xs[i] = sqrt(i as f64)
 
-    total = 0.0
+    var total = 0.0
     par for i in range(xs.len) reduce(+: total):
         total += xs[i]
 
-    a = spawn fib_rt(35)          # Future(u64)
-    b = spawn fib_rt(36)
+    var a = spawn fib_rt(35)      # Future(u64)
+    var b = spawn fib_rt(36)
     print(a.join() + b.join())
 
     par:
@@ -603,7 +610,7 @@ OpenMP)</h2>
 <p>Planned primitives are <code>chan(T)</code>, <code>atomic(T)</code>
 and <code>lock(T)</code>. They are reserved words like
 <code>vector</code> (§1).</p>
-<h3 id="runtime-design">5.1 Runtime design</h3>
+<h3 id="51-runtime-design">5.1 Runtime design</h3>
 <ul>
 <li><strong>Workers:</strong> one per available CPU
 (<code>oc_pal_ncpu</code>, overridden by <code>OC_THREADS</code>). Each
@@ -613,24 +620,24 @@ sharing.</li>
 orderings (Lê et al.). The ring is growable. Push and pop at the bottom
 are fence-light, and the steal path is one CAS.</li>
 <li><strong><code>par for</code> uses lazy binary splitting, not
-task-per-chunk.</strong> A loop’s range lives in a per-worker stealable
+task-per-chunk.</strong> A loop's range lives in a per-worker stealable
 slot. The owner consumes it from the front in small chunks, and a thief
 CASes off the upper half. Splitting only happens when someone is idle,
 so overhead for non-stolen loops is a chunk loop plus one compare. The
 initial grain is <code>n / (8 × workers)</code> and halves on steal,
 bounded below by a cost heuristic.</li>
 <li><strong><code>spawn</code>/<code>join</code> is
-child-stealing.</strong> Futures are bump-allocated in the thread’s
+child-stealing.</strong> Futures are bump-allocated in the thread's
 allocation buffer (cheap, and traced like any object). <code>par:</code>
 blocks use stack-allocated task frames and allocate nothing. On
-<code>join</code>, the fast path pops the task from the worker’s own
+<code>join</code>, the fast path pops the task from the worker's own
 deque and runs it inline (no steal means a function call plus a push and
 pop). Otherwise the worker helps by running other tasks until the future
 completes (leapfrogging).</li>
 <li><strong>Parking:</strong> workers spin briefly, make a bounded
 number of randomized steal attempts, then park on a futex word using an
 eventcount to avoid lost wakeups. A push wakes a sleeper only if there
-are sleepers and no worker is already “searching”. At most one searching
+are sleepers and no worker is already "searching". At most one searching
 thread at a time keeps wake storms down.</li>
 <li><strong>Reductions:</strong> per-worker partials in padded slots,
 combined at the join by a fixed-shape tree, so results are deterministic
@@ -642,13 +649,8 @@ reproducible.</li>
 than a threshold, or the backend is <code>none</code>, it lowers to the
 plain loop with no runtime call.</li>
 </ul>
-<h3 id="safety-via-effects">5.2 Safety via effects</h3>
+<h3 id="52-safety-via-effects">5.2 Safety via effects</h3>
 <table>
-<colgroup>
-<col style="width: 8%" />
-<col style="width: 59%" />
-<col style="width: 32%" />
-</colgroup>
 <thead>
 <tr class="header">
 <th>level</th>
@@ -683,19 +685,19 @@ plain loop with no runtime call.</li>
 </ol>
 <p>Anything else is a compile error. The escape hatch is
 <code>par unsafe for</code>.</p>
-<h3 id="parallelism-and-the-gc">5.3 Parallelism and the GC</h3>
+<h3 id="53-parallelism-and-the-gc">5.3 Parallelism and the GC</h3>
 <ul>
 <li>Allocation in <code>par</code> is per-thread bump with no
 locks.</li>
 <li>Workers poll between chunks, so a stop-the-world pause never waits
 for a long loop body.</li>
-<li>The <code>par</code> context struct lives on the spawner’s stack, so
+<li>The <code>par</code> context struct lives on the spawner's stack, so
 the conservative scan finds the refs inside it.</li>
 <li>During a pause the pool switches into mark mode (§4.5), so the same
 threads do GC work with no extra spin-up cost.</li>
 </ul>
 <hr />
-<h2 id="compilation-pipeline-and-cli">6. Compilation pipeline and
+<h2 id="6-compilation-pipeline-and-cli">6. Compilation pipeline and
 CLI</h2>
 <pre><code>hi.oc → lex (INDENT/DEDENT) → parse → resolve (incl. f(A)(B) rewrite)
       → typecheck → monomorphize → static eval/fold
@@ -706,13 +708,9 @@ CLI</h2>
 oce build hi.oc -o hi           build only
 oce emit-c hi.oc                print the generated C</code></pre>
 <h3 id="flags">Flags</h3>
-<p>All flags use a single dash, and a flag’s value is the next argument.
+<p>All flags use a single dash, and a flag's value is the next argument.
 Flags go before the file name.</p>
 <table>
-<colgroup>
-<col style="width: 15%" />
-<col style="width: 84%" />
-</colgroup>
 <thead>
 <tr class="header">
 <th>flag</th>
@@ -727,7 +725,7 @@ Flags go before the file name.</p>
 <tr class="even">
 <td><code>-cc compiler</code></td>
 <td>C compiler to invoke (<code>clang</code>, <code>gcc</code>,
-<code>cl</code>, …)</td>
+<code>cl</code>, ...)</td>
 </tr>
 <tr class="odd">
 <td><code>-target os/arch</code></td>
@@ -754,31 +752,31 @@ This also sets the static <code>target.*</code> facts.</td>
 <code>__builtin_expect</code> on poll and allocation slow paths,
 <code>noinline,cold</code> on slow paths, and <code>-fwrapv</code> or
 checked builtins per the overflow policy.</p>
-<h3 id="example-1-hi.oc">Example 1: <code>hi.oc</code></h3>
-<div class="sourceCode" id="cb12"><pre class="sourceCode c"><code class="sourceCode c"><span id="cb12-1"><a href="#cb12-1" aria-hidden="true" tabindex="-1"></a><span class="pp">#include </span><span class="im">&quot;ocrt.h&quot;</span></span>
-<span id="cb12-2"><a href="#cb12-2" aria-hidden="true" tabindex="-1"></a><span class="dt">static</span> <span class="kw">inline</span> <span class="dt">int32_t</span> hi__some_func<span class="op">(</span><span class="dt">int32_t</span> x<span class="op">)</span> <span class="op">{</span> <span class="cf">return</span> x <span class="op">+</span> <span class="dv">40</span><span class="op">;</span> <span class="op">}</span></span>
-<span id="cb12-3"><a href="#cb12-3" aria-hidden="true" tabindex="-1"></a><span class="dt">int</span> main<span class="op">(</span><span class="dt">int</span> argc<span class="op">,</span> <span class="dt">char</span><span class="op">**</span> argv<span class="op">)</span> <span class="op">{</span></span>
-<span id="cb12-4"><a href="#cb12-4" aria-hidden="true" tabindex="-1"></a>    oc_rt_init<span class="op">(</span>argc<span class="op">,</span> argv<span class="op">);</span></span>
-<span id="cb12-5"><a href="#cb12-5" aria-hidden="true" tabindex="-1"></a>    oc_print_i32<span class="op">(</span><span class="dv">60</span><span class="op">);</span>       <span class="co">// folded: pure fn with a constant argument</span></span>
-<span id="cb12-6"><a href="#cb12-6" aria-hidden="true" tabindex="-1"></a>    oc_rt_shutdown<span class="op">();</span></span>
-<span id="cb12-7"><a href="#cb12-7" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> <span class="dv">0</span><span class="op">;</span></span>
-<span id="cb12-8"><a href="#cb12-8" aria-hidden="true" tabindex="-1"></a><span class="op">}</span></span></code></pre></div>
+<h3 id="example-1-hioc">Example 1: <code>hi.oc</code></h3>
+<div class="sourceCode" id="cb13"><pre class="sourceCode c"><code class="sourceCode c"><span id="cb13-1"><a href="#cb13-1" aria-hidden="true" tabindex="-1"></a><span class="pp">#include </span><span class="im">&quot;ocrt.h&quot;</span></span>
+<span id="cb13-2"><a href="#cb13-2" aria-hidden="true" tabindex="-1"></a><span class="dt">static</span> <span class="kw">inline</span> <span class="dt">int32_t</span> hi__some_func<span class="op">(</span><span class="dt">int32_t</span> x<span class="op">)</span> <span class="op">{</span> <span class="cf">return</span> x <span class="op">+</span> <span class="dv">40</span><span class="op">;</span> <span class="op">}</span></span>
+<span id="cb13-3"><a href="#cb13-3" aria-hidden="true" tabindex="-1"></a><span class="dt">int</span> main<span class="op">(</span><span class="dt">int</span> argc<span class="op">,</span> <span class="dt">char</span><span class="op">**</span> argv<span class="op">)</span> <span class="op">{</span></span>
+<span id="cb13-4"><a href="#cb13-4" aria-hidden="true" tabindex="-1"></a>    oc_rt_init<span class="op">(</span>argc<span class="op">,</span> argv<span class="op">);</span></span>
+<span id="cb13-5"><a href="#cb13-5" aria-hidden="true" tabindex="-1"></a>    oc_print_i32<span class="op">(</span><span class="dv">60</span><span class="op">);</span>       <span class="co">// folded: pure fn with a constant argument</span></span>
+<span id="cb13-6"><a href="#cb13-6" aria-hidden="true" tabindex="-1"></a>    oc_rt_shutdown<span class="op">();</span></span>
+<span id="cb13-7"><a href="#cb13-7" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> <span class="dv">0</span><span class="op">;</span></span>
+<span id="cb13-8"><a href="#cb13-8" aria-hidden="true" tabindex="-1"></a><span class="op">}</span></span></code></pre></div>
 <h3 id="example-2-par-for-lowered">Example 2: <code>par for</code>
 lowered</h3>
 <p>Builtin generics are mangled with the <code>oc__</code> prefix, so
 <code>vector(f64)</code> becomes <code>oc__vector__f64</code>.</p>
-<div class="sourceCode" id="cb13"><pre class="sourceCode c"><code class="sourceCode c"><span id="cb13-1"><a href="#cb13-1" aria-hidden="true" tabindex="-1"></a><span class="kw">typedef</span> <span class="kw">struct</span> <span class="op">{</span> oc__vector__f64<span class="op">*</span> xs<span class="op">;</span> <span class="op">}</span> hi__par0_ctx<span class="op">;</span></span>
-<span id="cb13-2"><a href="#cb13-2" aria-hidden="true" tabindex="-1"></a><span class="dt">static</span> <span class="dt">void</span> hi__par0_body<span class="op">(</span><span class="dt">void</span><span class="op">*</span> c<span class="op">,</span> <span class="dt">size_t</span> lo<span class="op">,</span> <span class="dt">size_t</span> hi<span class="op">)</span> <span class="op">{</span></span>
-<span id="cb13-3"><a href="#cb13-3" aria-hidden="true" tabindex="-1"></a>    <span class="dt">double</span><span class="op">*</span> <span class="dt">restrict</span> d <span class="op">=</span> <span class="op">((</span>hi__par0_ctx<span class="op">*)</span>c<span class="op">)-&gt;</span>xs<span class="op">-&gt;</span>data<span class="op">;</span></span>
-<span id="cb13-4"><a href="#cb13-4" aria-hidden="true" tabindex="-1"></a>    <span class="cf">for</span> <span class="op">(</span><span class="dt">size_t</span> i <span class="op">=</span> lo<span class="op">;</span> i <span class="op">&lt;</span> hi<span class="op">;</span> i<span class="op">++)</span> d<span class="op">[</span>i<span class="op">]</span> <span class="op">=</span> sqrt<span class="op">((</span><span class="dt">double</span><span class="op">)</span>i<span class="op">);</span>   <span class="co">// vectorizable</span></span>
-<span id="cb13-5"><a href="#cb13-5" aria-hidden="true" tabindex="-1"></a><span class="op">}</span></span>
-<span id="cb13-6"><a href="#cb13-6" aria-hidden="true" tabindex="-1"></a>oc_parallel_for<span class="op">(</span><span class="dv">0</span><span class="op">,</span> xs<span class="op">.</span>len<span class="op">,</span> OC_AUTO<span class="op">,</span> hi__par0_body<span class="op">,</span> <span class="op">&amp;</span>ctx<span class="op">);</span></span></code></pre></div>
+<div class="sourceCode" id="cb14"><pre class="sourceCode c"><code class="sourceCode c"><span id="cb14-1"><a href="#cb14-1" aria-hidden="true" tabindex="-1"></a><span class="kw">typedef</span> <span class="kw">struct</span> <span class="op">{</span> oc__vector__f64<span class="op">*</span> xs<span class="op">;</span> <span class="op">}</span> hi__par0_ctx<span class="op">;</span></span>
+<span id="cb14-2"><a href="#cb14-2" aria-hidden="true" tabindex="-1"></a><span class="dt">static</span> <span class="dt">void</span> hi__par0_body<span class="op">(</span><span class="dt">void</span><span class="op">*</span> c<span class="op">,</span> <span class="dt">size_t</span> lo<span class="op">,</span> <span class="dt">size_t</span> hi<span class="op">)</span> <span class="op">{</span></span>
+<span id="cb14-3"><a href="#cb14-3" aria-hidden="true" tabindex="-1"></a>    <span class="dt">double</span><span class="op">*</span> <span class="dt">restrict</span> d <span class="op">=</span> <span class="op">((</span>hi__par0_ctx<span class="op">*)</span>c<span class="op">)-&gt;</span>xs<span class="op">-&gt;</span>data<span class="op">;</span></span>
+<span id="cb14-4"><a href="#cb14-4" aria-hidden="true" tabindex="-1"></a>    <span class="cf">for</span> <span class="op">(</span><span class="dt">size_t</span> i <span class="op">=</span> lo<span class="op">;</span> i <span class="op">&lt;</span> hi<span class="op">;</span> i<span class="op">++)</span> d<span class="op">[</span>i<span class="op">]</span> <span class="op">=</span> sqrt<span class="op">((</span><span class="dt">double</span><span class="op">)</span>i<span class="op">);</span>   <span class="co">// vectorizable</span></span>
+<span id="cb14-5"><a href="#cb14-5" aria-hidden="true" tabindex="-1"></a><span class="op">}</span></span>
+<span id="cb14-6"><a href="#cb14-6" aria-hidden="true" tabindex="-1"></a>oc_parallel_for<span class="op">(</span><span class="dv">0</span><span class="op">,</span> xs<span class="op">.</span>len<span class="op">,</span> OC_AUTO<span class="op">,</span> hi__par0_body<span class="op">,</span> <span class="op">&amp;</span>ctx<span class="op">);</span></span></code></pre></div>
 <hr />
-<h2 id="open-questions">7. Open questions</h2>
+<h2 id="7-open-questions">7. Open questions</h2>
 <ol type="1">
 <li><strong>Non-escaping parameters:</strong> should
 <code>fn swap(a ref i32, b ref i32)</code> mean a GC ref or a borrow of
-a stack slot? I’d suggest a separate <code>inout</code> keyword so
+a stack slot? I'd suggest a separate <code>inout</code> keyword so
 <code>ref</code> always means GC.</li>
 <li><strong>Interior refs:</strong> slices need
 <code>base + offset</code>. The collector accepts interior pointers via
@@ -806,7 +804,7 @@ name their own <code>map</code>. The benefit is that the compiler can
 specialize them.</li>
 <li><strong>Resolver-time disambiguation of
 <code>f(A)(B)</code>:</strong> this keeps the surface syntax clean, but
-it means the parser alone can’t tell a type argument list from a call.
+it means the parser alone can't tell a type argument list from a call.
 That is fine for the compiler, but tooling that only parses (formatters,
 syntax highlighters) will see <code>f(A)(B)</code> as a plain double
 call.</li>

@@ -1,0 +1,10 @@
+fn main():
+    var sum = 0
+    for i in range(10):
+        sum += i
+    print(sum)
+
+    var n = 0
+    while n < 5:
+        n += 1
+    print(n)

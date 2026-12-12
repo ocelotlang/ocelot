@@ -1,0 +1,17 @@
+pure fn fib(n u32) u32:
+    if n < 2:
+        return n
+    return fib(n - 1) + fib(n - 2)
+
+const A = 1 << 10
+const F = fib(10)
+
+fn main():
+    print(A)
+    print(F)
+    static if 1 < 2:
+        print(100)
+    else:
+        print(200)
+    static for i in range(3):
+        print(i)

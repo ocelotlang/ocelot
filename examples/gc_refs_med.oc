@@ -1,0 +1,13 @@
+type Holder:
+    v vector(i32)
+    n i32
+
+fn main():
+    var h = make Holder(vector(i32)(4), 7)
+    h.v[0] = 123
+    for i in range(10000):
+        var tmp = make Holder(vector(i32)(64), i)
+        tmp.v[0] = i
+        if i % 1000 == 0:
+            gc()
+    print(h.v[0])

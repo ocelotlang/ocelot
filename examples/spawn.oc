@@ -1,0 +1,9 @@
+fn fib_rt(n u64) u64:
+    if n < 2:
+        return n
+    return fib_rt(n - 1) + fib_rt(n - 2)
+
+fn main():
+    var a = spawn fib_rt(10)
+    var b = spawn fib_rt(11)
+    print(a.join() + b.join())

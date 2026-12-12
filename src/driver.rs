@@ -1,0 +1,405 @@
+use std::fs;
+use std::path::{Path, PathBuf};
+use std::process::Command as Proc;
+use std::time::{SystemTime, UNIX_EPOCH};
+
+use crate::backend::emit_c;
+use crate::diag::Diagnostics;
+use crate::ir::display::dump;
+use crate::ir::types::lower_program;
+use crate::lex::lex;
+use crate::parse::parse;
+use crate::sem::check::check;
+use crate::sem::types::Target;
+use crate::source::SourceMap;
+
+const OCRT_H: &str = include_str!("../runtime/ocrt.h");
+const OCRT_C: &str = include_str!("../runtime/ocrt.c");
+const OCPAL_H: &str = include_str!("../runtime/ocpal.h");
+const OCPAL_LINUX_C: &str = include_str!("../runtime/ocpal_linux.c");
+const OCPAL_NONE_C: &str = include_str!("../runtime/ocpal_none.c");
+const OC_ATOMIC_H: &str = include_str!("../runtime/oc_atomic.h");
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Cmd {
+    Run,
+    Build,
+    EmitC,
+    EmitIr,
+    Explain,
+}
+
+struct Options {
+    cmd: Cmd,
+    file: Option<PathBuf>,
+    explain: Option<String>,
+    output: Option<PathBuf>,
+    cc: String,
+    target: Target,
+    threads: Option<String>,
+    deterministic: bool,
+    gc_verify: bool,
+    diag: String,
+    ascii: bool,
+    color: String,
+    errtrace: bool,
+    werror: bool,
+    keep: bool,
+}
+
+impl Default for Options {
+    fn default() -> Self {
+        Self {
+            cmd: Cmd::Run,
+            file: None,
+            explain: None,
+            output: None,
+            cc: std::env::var("CC").unwrap_or_else(|_| "cc".into()),
+            target: Target::host(),
+            threads: None,
+            deterministic: false,
+            gc_verify: false,
+            diag: "pretty".into(),
+            ascii: false,
+            color: "auto".into(),
+            errtrace: false,
+            werror: false,
+            keep: false,
+        }
+    }
+}
+
+pub fn main() -> i32 {
+    let args: Vec<String> = std::env::args().skip(1).collect();
+    match execute(&args) {
+        Ok(code) => code,
+        Err(msg) => {
+            eprintln!("oce: {}", msg);
+            2
+        }
+    }
+}
+
+fn execute(args: &[String]) -> Result<i32, String> {
+    if args.is_empty() {
+        usage();
+        return Ok(0);
+    }
+    let mut opts = Options::default();
+    let mut start = 0;
+    match args[0].as_str() {
+        "run" => {
+            opts.cmd = Cmd::Run;
+            start = 1;
+        }
+        "build" => {
+            opts.cmd = Cmd::Build;
+            start = 1;
+        }
+        "emit-c" => {
+            opts.cmd = Cmd::EmitC;
+            start = 1;
+        }
+        "emit-ir" => {
+            opts.cmd = Cmd::EmitIr;
+            start = 1;
+        }
+        "explain" => {
+            opts.cmd = Cmd::Explain;
+            start = 1;
+        }
+        "-h" | "-help" | "help" => {
+            usage();
+            return Ok(0);
+        }
+        _ => {}
+    }
+    let mut i = start;
+    while i < args.len() {
+        let arg = &args[i];
+        if arg.starts_with('-') {
+            match arg.as_str() {
+                "-o" => {
+                    i += 1;
+                    opts.output = Some(PathBuf::from(value(args, i, "-o")?));
+                }
+                "-cc" => {
+                    i += 1;
+                    opts.cc = value(args, i, "-cc")?;
+                }
+                "-target" => {
+                    i += 1;
+                    opts.target = Target::parse(&value(args, i, "-target")?);
+                }
+                "-threads" => {
+                    i += 1;
+                    opts.threads = Some(value(args, i, "-threads")?);
+                }
+                "-diag" => {
+                    i += 1;
+                    opts.diag = value(args, i, "-diag")?;
+                }
+                "-color" => {
+                    i += 1;
+                    opts.color = value(args, i, "-color")?;
+                }
+                "-deterministic" => opts.deterministic = true,
+                "-gc-verify" => opts.gc_verify = true,
+                "-ascii" => opts.ascii = true,
+                "-errtrace" => opts.errtrace = true,
+                "-werror" => opts.werror = true,
+                "-keep" => opts.keep = true,
+                other => return Err(format!("unknown flag `{}`", other)),
+            }
+        } else if opts.cmd == Cmd::Explain && opts.explain.is_none() {
+            opts.explain = Some(arg.clone());
+        } else if opts.file.is_none() {
+            opts.file = Some(PathBuf::from(arg));
+        } else {
+            return Err(format!("unexpected argument `{}`", arg));
+        }
+        i += 1;
+    }
+    if opts.cmd == Cmd::Explain {
+        let code = opts.explain.unwrap_or_default();
+        println!("{}", explain(&code));
+        return Ok(0);
+    }
+    let file = match &opts.file {
+        Some(f) => f.clone(),
+        None => {
+            usage();
+            return Err("no input file".into());
+        }
+    };
+    compile(&opts, &file)
+}
+
+fn value(args: &[String], i: usize, flag: &str) -> Result<String, String> {
+    args.get(i)
+        .cloned()
+        .ok_or_else(|| format!("`{}` needs a value", flag))
+}
+
+fn compile(opts: &Options, file: &Path) -> Result<i32, String> {
+    let text =
+        fs::read_to_string(file).map_err(|e| format!("cannot read {}: {}", file.display(), e))?;
+    let mut sources = SourceMap::default();
+    let fid = sources.add(file, text.clone());
+    let mut diags = Diagnostics::default();
+    let tokens = lex(fid, &text, &mut diags);
+    let ast = parse(tokens, &mut diags);
+    let module = sanitize(
+        file.file_stem()
+            .and_then(|s| s.to_str())
+            .unwrap_or("program"),
+    );
+    let target = opts.target.clone();
+    let program = check(&ast, &module, target, &mut diags);
+
+    if !diags.items.is_empty() {
+        match opts.diag.as_str() {
+            "short" => {
+                for diag in &diags.items {
+                    print_short(diag, &sources);
+                }
+            }
+            "json" => {
+                for diag in &diags.items {
+                    println!(
+                        "{{\"code\":\"{}\",\"message\":\"{}\"}}",
+                        diag.code,
+                        escape_json(&diag.message)
+                    );
+                }
+            }
+            _ => {
+                print!("{}", diags.render_all(&sources, opts.ascii));
+            }
+        }
+    }
+    let has_warnings = diags
+        .items
+        .iter()
+        .any(|d| d.severity == crate::diag::Severity::Warning);
+    if diags.has_errors() || (opts.werror && has_warnings) {
+        return Ok(1);
+    }
+
+    let ir = lower_program(&program);
+    match opts.cmd {
+        Cmd::EmitIr => {
+            print!("{}", dump(&ir));
+            Ok(0)
+        }
+        Cmd::EmitC => {
+            print!("{}", emit_c(&program, &ir));
+            Ok(0)
+        }
+        Cmd::Build | Cmd::Run => build(opts, &program, &ir),
+        Cmd::Explain => Ok(0),
+    }
+}
+
+fn build(
+    opts: &Options,
+    program: &crate::sem::program::Program,
+    ir: &crate::ir::types::IrModule,
+) -> Result<i32, String> {
+    let dir = temp_dir();
+    fs::create_dir_all(&dir).map_err(|e| format!("cannot create {}: {}", dir.display(), e))?;
+    let program_c = emit_c(program, ir);
+    fs::write(dir.join("program.c"), program_c)
+        .map_err(|e| format!("cannot write program.c: {}", e))?;
+    fs::write(dir.join("ocrt.h"), OCRT_H).map_err(|e| e.to_string())?;
+    fs::write(dir.join("ocrt.c"), OCRT_C).map_err(|e| e.to_string())?;
+    fs::write(dir.join("ocpal.h"), OCPAL_H).map_err(|e| e.to_string())?;
+    fs::write(dir.join("oc_atomic.h"), OC_ATOMIC_H).map_err(|e| e.to_string())?;
+
+    let threads = opts.threads.clone().unwrap_or_else(|| {
+        if opts.target.os == "linux" {
+            "linux".into()
+        } else {
+            "none".into()
+        }
+    });
+    let pal_file = if threads == "none" || opts.target.os != "linux" {
+        fs::write(dir.join("ocpal_none.c"), OCPAL_NONE_C).map_err(|e| e.to_string())?;
+        "ocpal_none.c"
+    } else {
+        fs::write(dir.join("ocpal_linux.c"), OCPAL_LINUX_C).map_err(|e| e.to_string())?;
+        "ocpal_linux.c"
+    };
+
+    let output = match &opts.output {
+        Some(p) => absolute(p),
+        None => dir.join("ocelot-out"),
+    };
+    let mut cmd = Proc::new(&opts.cc);
+    cmd.current_dir(&dir)
+        .arg("-std=c11")
+        .arg("-O2")
+        .arg("-fno-strict-aliasing")
+        .arg("-o")
+        .arg(&output)
+        .arg("program.c")
+        .arg("ocrt.c")
+        .arg(pal_file);
+    if opts.gc_verify {
+        cmd.arg("-DOC_GC_VERIFY=1");
+    }
+    if threads != "none" {
+        cmd.arg("-lpthread");
+    }
+    cmd.arg("-lm");
+    let status = cmd
+        .status()
+        .map_err(|e| format!("failed to run C compiler `{}`: {}", opts.cc, e))?;
+    if !status.success() {
+        eprintln!(
+            "oce: C compilation failed; generated sources kept in {}",
+            dir.display()
+        );
+        return Ok(1);
+    }
+
+    let mut code = 0;
+    if opts.cmd == Cmd::Run {
+        let status = Proc::new(&output)
+            .status()
+            .map_err(|e| format!("failed to run {}: {}", output.display(), e))?;
+        code = status.code().unwrap_or(1);
+    }
+    if opts.keep {
+        eprintln!("oce: kept build directory {}", dir.display());
+    } else {
+        let _ = fs::remove_dir_all(&dir);
+    }
+    Ok(code)
+}
+
+fn temp_dir() -> PathBuf {
+    let base = PathBuf::from("/tmp/opencode");
+    if base.exists() {
+        let nanos = SystemTime::now()
+            .duration_since(UNIX_EPOCH)
+            .map(|d| d.as_nanos())
+            .unwrap_or(0);
+        base.join(format!("ocelot-{}-{}", std::process::id(), nanos))
+    } else {
+        std::env::temp_dir().join(format!("ocelot-{}", std::process::id()))
+    }
+}
+
+fn absolute(p: &Path) -> PathBuf {
+    if p.is_absolute() {
+        p.to_path_buf()
+    } else {
+        std::env::current_dir()
+            .map(|c| c.join(p))
+            .unwrap_or_else(|_| p.to_path_buf())
+    }
+}
+
+fn sanitize(name: &str) -> String {
+    let mut out = String::new();
+    for ch in name.chars() {
+        if ch.is_ascii_alphanumeric() || ch == '_' {
+            out.push(ch);
+        } else {
+            out.push('_');
+        }
+    }
+    if out.is_empty() {
+        out.push_str("program");
+    }
+    out
+}
+
+fn print_short(diag: &crate::diag::Diagnostic, sources: &SourceMap) {
+    if let Some(span) = diag.primary {
+        let file = sources.file(span.file);
+        let (line, col) = file.line_col(span.start);
+        eprintln!(
+            "{}:{}:{}: {}[{}]: {}",
+            file.path.display(),
+            line,
+            col,
+            match diag.severity {
+                crate::diag::Severity::Error => "error",
+                crate::diag::Severity::Warning => "warning",
+                crate::diag::Severity::Note => "note",
+            },
+            diag.code,
+            diag.message
+        );
+    } else {
+        eprintln!("error[{}]: {}", diag.code, diag.message);
+    }
+}
+
+fn escape_json(s: &str) -> String {
+    s.replace('\\', "\\\\")
+        .replace('"', "\\\"")
+        .replace('\n', "\\n")
+}
+
+fn explain(code: &str) -> String {
+    match code {
+        "E0412" => "E0412: par for body writes to shared state.\nA parallel loop may only write through the loop index, to a reduce variable, or through atomic/lock.".into(),
+        "E0277" => "E0277: a type does not satisfy a trait bound required by a where clause.".into(),
+        "E0308" => "E0308: type mismatch. The expected and found types are shown in the labels.".into(),
+        "E0901" => "E0901: compile-time evaluation failed.".into(),
+        _ => format!("No long-form explanation is available for {}.", code),
+    }
+}
+
+fn usage() {
+    eprintln!(
+        "usage: oce [command] [flags] file.oc\n\
+         commands: run (default), build, emit-c, emit-ir, explain\n\
+         flags: -o file -cc compiler -target os/arch -threads backend\n\
+         \x20      -deterministic -gc-verify -diag fmt -ascii -color mode\n\
+         \x20      -errtrace -werror -keep"
+    );
+}
