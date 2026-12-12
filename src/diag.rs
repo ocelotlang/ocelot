@@ -102,19 +102,36 @@ impl Diagnostics {
         self.items.iter().any(|d| d.severity == Severity::Error)
     }
 
-    pub fn render_all(&self, sources: &SourceMap, ascii: bool) -> String {
+    pub fn render_all(&self, sources: &SourceMap, ascii: bool, color: bool) -> String {
         let mut out = String::new();
         for diag in &self.items {
-            out.push_str(&render(diag, sources, ascii));
+            out.push_str(&render(diag, sources, ascii, color));
             out.push('\n');
         }
         out
     }
 }
 
-pub fn render(diag: &Diagnostic, sources: &SourceMap, ascii: bool) -> String {
+const RESET: &str = "\x1b[0m";
+const BOLD_RED: &str = "\x1b[1;31m";
+const CYAN: &str = "\x1b[36m";
+
+fn paint(color: bool, style: &str, text: &str) -> String {
+    if color {
+        format!("{}{}{}", style, text, RESET)
+    } else {
+        text.to_string()
+    }
+}
+
+pub fn render(diag: &Diagnostic, sources: &SourceMap, ascii: bool, color: bool) -> String {
     let mut out = String::new();
-    let header = format!("{}[{}]: {}", diag.severity.name(), diag.code, diag.message);
+    let name = diag.severity.name();
+    let name = match diag.severity {
+        Severity::Error => paint(color, BOLD_RED, name),
+        _ => name.to_string(),
+    };
+    let header = format!("{}[{}]: {}", name, diag.code, diag.message);
     out.push_str(&header);
     out.push('\n');
 
@@ -175,10 +192,20 @@ pub fn render(diag: &Diagnostic, sources: &SourceMap, ascii: bool) -> String {
     }
 
     for note in &diag.notes {
-        out.push_str(&format!("  {} note: {}\n", corner, note));
+        out.push_str(&format!(
+            "  {} {} {}\n",
+            corner,
+            paint(color, CYAN, "note:"),
+            note
+        ));
     }
     if let Some(help) = &diag.help {
-        out.push_str(&format!("  {} help: {}\n", corner, help));
+        out.push_str(&format!(
+            "  {} {} {}\n",
+            corner,
+            paint(color, CYAN, "help:"),
+            help
+        ));
     }
     out
 }

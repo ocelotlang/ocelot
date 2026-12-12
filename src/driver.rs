@@ -1,4 +1,5 @@
 use std::fs;
+use std::io::IsTerminal;
 use std::path::{Path, PathBuf};
 use std::process::Command as Proc;
 use std::time::{SystemTime, UNIX_EPOCH};
@@ -181,6 +182,14 @@ fn value(args: &[String], i: usize, flag: &str) -> Result<String, String> {
         .ok_or_else(|| format!("`{}` needs a value", flag))
 }
 
+fn color_enabled(opts: &Options) -> bool {
+    match opts.color.as_str() {
+        "always" => true,
+        "never" => false,
+        _ => std::io::stdout().is_terminal(),
+    }
+}
+
 fn compile(opts: &Options, file: &Path) -> Result<i32, String> {
     let text =
         fs::read_to_string(file).map_err(|e| format!("cannot read {}: {}", file.display(), e))?;
@@ -214,7 +223,10 @@ fn compile(opts: &Options, file: &Path) -> Result<i32, String> {
                 }
             }
             _ => {
-                print!("{}", diags.render_all(&sources, opts.ascii));
+                print!(
+                    "{}",
+                    diags.render_all(&sources, opts.ascii, color_enabled(opts))
+                );
             }
         }
     }
