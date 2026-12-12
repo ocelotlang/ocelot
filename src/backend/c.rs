@@ -89,7 +89,7 @@ fn emit_types(program: &Program, out: &mut String) {
         let _ = writeln!(out, "typedef struct {} {};", s.c_name, s.c_name);
     }
     for e in &program.enums {
-        let _ = writeln!(out, "typedef struct {} {};", e.c_name, e.c_name);
+        let _ = writeln!(out, "typedef int32_t {};", e.c_name);
     }
     out.push('\n');
     for s in &program.structs {
@@ -97,24 +97,6 @@ fn emit_types(program: &Program, out: &mut String) {
         out.push_str("  uint64_t __oc_header;\n");
         for f in &s.fields {
             let _ = writeln!(out, "  {} {};", c_type(&f.ty, program), f.name);
-        }
-        out.push_str("};\n");
-    }
-    for e in &program.enums {
-        let _ = writeln!(out, "struct {} {{", e.c_name);
-        out.push_str("  uint64_t __oc_header;\n");
-        out.push_str("  int32_t tag;\n");
-        let payloads: Vec<&Ty> = e
-            .variants
-            .iter()
-            .filter_map(|v| v.payload.as_ref())
-            .collect();
-        if !payloads.is_empty() {
-            out.push_str("  union {\n");
-            for (i, p) in payloads.iter().enumerate() {
-                let _ = writeln!(out, "    {} v{};", c_type(p, program), i);
-            }
-            out.push_str("  } u;\n");
         }
         out.push_str("};\n");
     }
@@ -193,9 +175,7 @@ fn emit_descriptors(program: &Program, table: &TypeTable, out: &mut String) {
 
 fn elem_desc(ty: &Ty, program: &Program, table: &TypeTable) -> (&'static str, String, u32) {
     match ty {
-        Ty::Ref(_) | Ty::Vector(_) | Ty::Slice(_) | Ty::Enum(_) => {
-            ("OC_PTRARRAY", "sizeof(void*)".into(), 0)
-        }
+        Ty::Ref(_) | Ty::Vector(_) | Ty::Slice(_) => ("OC_PTRARRAY", "sizeof(void*)".into(), 0),
         Ty::Future(_) => ("OC_PTRARRAY", "sizeof(void*)".into(), 0),
         Ty::Struct(id) => {
             let s = program.struct_by_id(*id);
@@ -221,7 +201,7 @@ fn elem_desc(ty: &Ty, program: &Program, table: &TypeTable) -> (&'static str, St
 
 fn collect_offsets(ty: &Ty, base: &str, program: &Program, out: &mut Vec<String>) {
     match ty {
-        Ty::Ref(_) | Ty::Vector(_) | Ty::Slice(_) | Ty::Enum(_) => {
+        Ty::Ref(_) | Ty::Vector(_) | Ty::Slice(_) => {
             out.push(base.to_string());
         }
         Ty::Future(_) => out.push(base.to_string()),
@@ -238,7 +218,7 @@ fn collect_offsets(ty: &Ty, base: &str, program: &Program, out: &mut Vec<String>
 
 fn contains_refs(ty: &Ty, program: &Program) -> bool {
     match ty {
-        Ty::Ref(_) | Ty::Vector(_) | Ty::Future(_) | Ty::Slice(_) | Ty::Enum(_) => true,
+        Ty::Ref(_) | Ty::Vector(_) | Ty::Future(_) | Ty::Slice(_) => true,
         Ty::Struct(id) => program
             .struct_by_id(*id)
             .fields
@@ -388,7 +368,7 @@ fn declare_type(ty: &Ty, program: &Program) -> String {
 
 fn root_type_id(ty: &Ty, program: &Program, table: &TypeTable) -> Option<String> {
     match ty {
-        Ty::Ref(_) | Ty::Vector(_) | Ty::Slice(_) | Ty::Enum(_) => Some("OC_ROOT_REF".to_string()),
+        Ty::Ref(_) | Ty::Vector(_) | Ty::Slice(_) => Some("OC_ROOT_REF".to_string()),
         Ty::Struct(id) => {
             if program
                 .struct_by_id(*id)
@@ -862,9 +842,7 @@ fn const_c(value: &ConstValue, ty: &Ty, program: &Program) -> String {
         }
         ConstValue::Str(v) => escape_string(v),
         ConstValue::Unit => match ty {
-            Ty::Ref(_) | Ty::Vector(_) | Ty::Slice(_) | Ty::Enum(_) | Ty::Array(_, _) => {
-                "NULL".into()
-            }
+            Ty::Ref(_) | Ty::Vector(_) | Ty::Slice(_) | Ty::Array(_, _) => "NULL".into(),
             Ty::Str => "\"\"".into(),
             Ty::Struct(_) => format!("({}){{0}}", c_type(ty, program)),
             Ty::Bool => "false".into(),

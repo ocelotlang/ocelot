@@ -777,6 +777,23 @@ impl<'a> Parser<'a> {
                 self.end_line();
                 Some(Stmt::Expr(expr))
             }
+            TokenKind::Ident(name) if name == "print" && self.peek_at(1) != &TokenKind::LParen => {
+                self.bump();
+                let arg = self.parse_expr();
+                let span = start.merge(arg.span);
+                self.end_line();
+                let callee = Expr {
+                    kind: ExprKind::Var("print".into()),
+                    span: start,
+                };
+                Some(Stmt::Expr(Expr {
+                    kind: ExprKind::Call {
+                        callee: Box::new(callee),
+                        args: vec![arg],
+                    },
+                    span,
+                }))
+            }
             _ => {
                 let target = self.parse_expr();
                 let op = match self.peek() {

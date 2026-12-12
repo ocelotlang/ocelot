@@ -1532,6 +1532,74 @@ impl<'c, 'a> FnChecker<'c, 'a> {
                     };
                 }
             }
+            if let Some(def_idx) = self.ck.enum_names.get(root).copied() {
+                if !self.ck.enum_defs[def_idx].generics.is_empty() {
+                    self.ck.diags.items.push(Diagnostic::error(
+                        "E0214",
+                        format!("enum `{}` requires type arguments", root),
+                        base.span,
+                    ));
+                    return TExpr {
+                        kind: TExprKind::Void,
+                        ty: Ty::Void,
+                        span,
+                        constant: None,
+                    };
+                }
+                let ty = self.ck.instantiate_enum(def_idx, Vec::new());
+                let Ty::Enum(id) = self.ck.resolve_ty(&ty) else {
+                    return TExpr {
+                        kind: TExprKind::Void,
+                        ty: Ty::Void,
+                        span,
+                        constant: None,
+                    };
+                };
+                let variant = self
+                    .ck
+                    .program
+                    .enum_by_id(id)
+                    .variants
+                    .iter()
+                    .find(|v| v.name == name)
+                    .cloned();
+                let Some(variant) = variant else {
+                    self.ck.diags.items.push(Diagnostic::error(
+                        "E0215",
+                        format!("enum `{}` has no variant `{}`", root, name),
+                        name_span,
+                    ));
+                    return TExpr {
+                        kind: TExprKind::Void,
+                        ty: Ty::Void,
+                        span,
+                        constant: None,
+                    };
+                };
+                if variant.payload.is_some() {
+                    self.ck.diags.items.push(Diagnostic::error(
+                        "E0216",
+                        format!(
+                            "enum variant `{}` has a payload, which is not supported yet",
+                            name
+                        ),
+                        name_span,
+                    ));
+                    return TExpr {
+                        kind: TExprKind::Void,
+                        ty: Ty::Void,
+                        span,
+                        constant: None,
+                    };
+                }
+                let c = ConstValue::Int(variant.tag as i128);
+                return TExpr {
+                    kind: TExprKind::Const(c.clone()),
+                    ty: Ty::Enum(id),
+                    span,
+                    constant: Some(c),
+                };
+            }
         }
         let base = self.check_expr(base);
         let ty = self.ck.resolve_ty(&base.ty);

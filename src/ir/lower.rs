@@ -1458,7 +1458,8 @@ fn print_name(ty: &Ty) -> String {
         Ty::Bool => "oc_print_bool".into(),
         Ty::Int(k) => format!("oc_print_{}", k.name()),
         Ty::Float(k) => format!("oc_print_{}", k.name()),
-        Ty::Ref(_) | Ty::Vector(_) | Ty::Enum(_) => "oc_print_ptr".into(),
+        Ty::Ref(_) | Ty::Vector(_) => "oc_print_ptr".into(),
+        Ty::Enum(_) => "oc_print_i32".into(),
         Ty::Struct(_) => "oc_print_struct".into(),
         _ => "oc_print_ptr".into(),
     }

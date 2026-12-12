@@ -1,0 +1,11 @@
+export enum Greeting:
+    Hello
+    WhatIsUp
+    HowsItGoing
+
+enum PrivateGreeting:
+    Heheh
+    Hehehehe
+
+fn main():
+    print Greeting.Hello # should print 0
