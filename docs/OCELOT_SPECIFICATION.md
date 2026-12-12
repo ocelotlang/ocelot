@@ -1,0 +1,458 @@
+# Ocelot design sketch v0.3
+
+## What changed from v0.2
+
+- The CLI uses Plan 9 style flags throughout: a single dash, with the value as a separate argument (`-target linux`, not `--target=linux`). §6 collects every flag in one table.
+- **No `!` syntax and no namespaces.** Common generic containers are reserved words and are always in scope, so there is no `oce::`, `builtin::` or `Foo!(T)`. `vector(T)` is the first of these (§1). Explicit instantiation of user generics is plain `f(T)(args)`, resolved by name lookup.
+- **Platform abstraction layer (PAL):** `ocpal.h` / `ocpal_*.c` is the only code that knows about an OS. There are no pthread calls in the scheduler or the GC.
+- **Runtime and GC rewritten for speed:** reserved-address-space heap with side metadata, no alloc bits on the fast path, bitmap hole search, prefetching parallel marking, lazy sweep, and a lazy-splitting scheduler.
+
+---
+
+## 1. Syntax
+
+Python-style indentation, static (compile-time) types, types after names with no colon. `ref T` is a GC reference, and there is no `*` or `&`.
+
+### Generics: `(T, T2)`
+
+If a declaration has two paren groups, the first is the compile-time list.
+
+```
+pure fn add(T)(a T, b T) T:
+    return a + b
+
+pure fn lerp(T, T2)(a T, b T, t T2) T where T: Num, T2: Float:
+    return a + (b - a) * (t as T)
+
+fn main():
+    print(add(1, 2))           # inferred, T = i32
+    print(add(f64)(1, 2))      # explicit: first group is the compile-time list
+    print(lerp(i32, _)(0, 10, 0.25))   # `_` = infer this one (T2 = f64)
+    print(lerp(0, 10, 0.25))   # fully inferred
+
+test "add works as expected":
+    assert add(1, 2) == 3
+```
+
+- **Types and values use the same syntax everywhere.** `vector(f64)` is valid in type position and in expression position (`vector(f64).new(16)`).
+- **Disambiguating `f(A)(B)`:** the parser accepts any chain of call groups. Name resolution then decides: if `f` resolves to a declaration with a compile-time list, the first group is that list. Otherwise it is an ordinary call whose result is called again. Ocelot has no currying, so a declaration is either generic or not, and the rule never depends on argument shapes.
+- This means the grammar stays context-free, with one small rewrite in the resolver instead of a special token.
+- `_` in a compile-time list means "infer this one". Omitting the whole first group infers everything.
+- Value parameters are allowed: `type Mat(T, R usize, C usize)`, instantiated as `Mat(f64, 3, 3)`.
+- `where` constraints are checked at the definition, so errors never leak out of monomorphized C.
+- Generics are monomorphized to mangled C names like `hi__add__i32`, with no `void*` and no runtime dispatch.
+
+### Reserved type constructors (the implicit prelude)
+
+These are reserved words. They are always in scope, cannot be redefined or shadowed, and need no import or namespace.
+
+| word        | meaning                              |
+| ----------- | ------------------------------------ |
+| `vector(T)` | growable contiguous array, GC-backed |
+| `chan(T)`   | bounded MPMC channel (planned)       |
+| `atomic(T)` | atomic cell (planned)                |
+| `lock(T)`   | mutex that owns its data (planned)   |
+
+`Option(T)`, `Result(T, E)` and `Future(T)` are ordinary generic types defined in the always-imported prelude. They are not reserved, but they are in scope without qualification.
+
+`vector(T)` is a value type. Conceptually:
+
+```
+# builtin, shown for reference only; not user-declarable
+type vector(T):
+    data ref T
+    len  usize
+    cap  usize
+```
+
+Methods are `new(n)`, `push`, `pop`, `len`, `slice`, `clear` and so on. Indexing `v[i]` is bounds-checked. The compiler knows `vector` directly, so it can special-case growth, bulk copies and `par for` over `range(v.len)`.
+
+### Traits, types, refs
+
+```
+trait Num:
+    pure fn zero() Self
+    pure fn add(a Self, b Self) Self
+
+inst Num of i32:
+    pure fn zero() i32:
+        return 0
+
+    pure fn add(a i32, b i32) i32:
+        return a + b
+
+inst Num of vector(T) where T: Num:       # generic instance
+    pure fn zero() vector(T):
+        return vector(T).new(0)
+    ...
+
+type Pair(A, B):             # user value type: plain C struct, copied on assignment
+    first  A
+    second B
+
+enum Option(T):
+    some(T)
+    none
+```
+
+- `ref T` is non-null, auto-dereferenced and traced by the GC. Nullable is `Option(ref T)`, niche-optimized to a nullable C pointer.
+- `new T(...)` returns a `ref T`. `alloc(T, n)` returns a `ref T` to a buffer whose length lives in the object header. `alloc_uninit(T, n)` is for pointer-free `T` only.
+- User code uses slices `[]T` (base ref plus offset and length) with bounds checks. Unchecked buffer indexing is only allowed in `trusted:` blocks.
+- There is no `free`.
+- Escape analysis turns non-escaping `new` into stack or scalar-replaced values. Most small temporaries never reach the GC.
+
+---
+
+## 2. Compile-time evaluation
+
+A small interpreter inside `oce` runs on typed IR.
+
+```
+const N = 1 << 10
+
+static fn fib(n u32) u32:
+    if n < 2:
+      return n
+    return
+      fib(n - 1) + fib(n - 2)
+
+const TABLE = static [fib(i) for i in range(20)]
+
+fn cname(T)() str:
+    static if T is i32:
+      return "int"
+    static elif T is f64:
+      return "double"
+    else:
+      static error("unsupported ", T)
+
+static if target.os == "windows":      # target facts are compile-time constants
+    ...
+```
+
+- `pure fn` with constant arguments folds automatically.
+- `static if` and `static for` prune or unroll before emission.
+- There is no I/O at static, except an allowlist such as `embed("f.bin")`.
+- static-built `ref` data is emitted as static C data with an immortal header. The GC range-rejects it, so it costs nothing to mark.
+- static emits all GC type descriptors and pointer bitmaps.
+- `target.os`, `target.arch` and so on come from the `-target` flag (§6), or from the host if it is absent.
+
+---
+
+## 3. Platform abstraction layer (PAL)
+
+The rule is that **only `ocpal_*.c` includes OS headers.** Everything above it (GC, scheduler, channels) is portable C11.
+
+```c
+// ocpal.h
+// ---- virtual memory ----
+void*    oc_pal_reserve(size_t n, size_t align);    // address space only
+bool     oc_pal_commit(void* p, size_t n);
+void     oc_pal_decommit(void* p, size_t n);        // return pages to the OS
+// ---- threads ----
+oc_thread oc_pal_spawn(void (*fn)(void*), void* arg, size_t stack);
+void      oc_pal_join(oc_thread t);
+void      oc_pal_stack_bounds(void** lo, void** hi);
+unsigned  oc_pal_ncpu(void);                        // honors affinity masks / cgroup quotas
+void      oc_pal_pin(unsigned cpu);                 // optional hint
+// ---- parking (futex-style; every lock and event is built on these two) ----
+void oc_pal_wait(oc_atomic_u32* a, uint32_t expect, uint64_t timeout_ns);
+void oc_pal_wake(oc_atomic_u32* a, int n);          // n = 1 or INT_MAX
+// ---- misc ----
+uint64_t oc_pal_now_ns(void);
+#define  OC_TLS  /* _Thread_local | __thread | __declspec(thread) */
+```
+
+Mutex, event, semaphore, barrier and the worker parking lot are written once in portable code on top of `wait`/`wake`. A mutex is a 32-bit word: CAS fast path, spin, then `wait`.
+
+### Backends (chosen by preprocessor, overridable with `oce -threads <backend>`)
+
+| backend  | thread create                           | wait/wake                                                    | VM                 |
+| -------- | --------------------------------------- | ------------------------------------------------------------ | ------------------ |
+| `win32`  | `CreateThread`                          | `WaitOnAddress`                                              | `VirtualAlloc`     |
+| `linux`  | libc thread API (kept inside this file) | `futex(2)`                                                   | `mmap` / `madvise` |
+| `darwin` | libc thread API                         | `os_sync_wait_on_address` (14.4+), else hashed parking slots | `mmap` / `madvise` |
+| `bsd`    | libc thread API                         | `_umtx_op` / `futex`                                         | `mmap`             |
+| `wasm`   | host workers                            | `memory.atomic.wait32/notify`                                | linear memory      |
+| `c11`    | `thrd_create`                           | hashed parking slots on `cnd_t`                              | optional           |
+| `none`   | n/a                                     | n/a                                                          | n/a                |
+
+- The `none` backend has a single thread. `par for` lowers to a plain loop, `spawn` runs inline, and the GC marks serially. This also serves freestanding or embedded targets.
+- Raw thread creation on POSIX without libc isn't practical, so POSIX thread creation goes through libc's thread API. That use is confined to one file and is a swappable backend. It never touches hot paths, because parking and locks use futex-style primitives.
+- `<threads.h>` isn't relied on as the primary route, since it's missing on macOS and was late on MSVC.
+- Atomics come from `oc_atomic.h`: `<stdatomic.h>` where available, else GCC `__atomic_*` or MSVC `_Interlocked*` shims. It exposes only the orderings the runtime uses (relaxed, acquire, release, seq_cst).
+- Detection:
+
+```c
+#if   defined(OC_FORCE_BACKEND)      /* from -threads */
+#elif defined(_WIN32)                 # define OC_PAL_WIN32
+#elif defined(__APPLE__)              # define OC_PAL_DARWIN
+#elif defined(__linux__)              # define OC_PAL_LINUX
+#elif defined(__EMSCRIPTEN__)         # define OC_PAL_WASM
+#else                                 # define OC_PAL_NONE
+#endif
+```
+
+- The runtime builds as a **single translation unit** (`ocrt.c`, unity) compiled together with the program's C. Allocation fast paths and poll checks inline without needing LTO.
+
+---
+
+## 4. Memory: optimized Immix
+
+The collector is stop-the-world, parallel and non-generational, with optional opportunistic evacuation. It has no write barriers and no read barriers. Stack roots are conservative, and heap edges are precise.
+
+### 4.1 Address space layout
+
+The heap is **one reserved virtual range** (for example 256 GB on 64-bit, less on 32-bit), committed on demand. Everything is arithmetic on addresses:
+
+```
+block_idx = (addr - heap_base) >> 15          // 32 KB blocks
+line_idx  = ((addr - heap_base) >> 8) & 127   // 256 B lines, 128 per block
+```
+
+| unit   | size          | notes                                                                                 |
+| ------ | ------------- | ------------------------------------------------------------------------------------- |
+| block  | 32 KB         | allocation and reclamation unit                                                       |
+| line   | 256 B         | marking unit; 128 lines fit two `u64` for bit-trick hole search                       |
+| medium | 256 B to 8 KB | bump-allocated in a separate overflow block per thread                                |
+| large  | > 8 KB        | page-granular spans from the same reserved range (segregated free lists), never moved |
+
+**All metadata is in side tables**, indexed by address, not stored in blocks. A conservative-pointer check is `(addr - base) < heap_size` followed by one table load. Blocks stay 100% payload, and mark phases don't dirty object memory or block headers.
+
+| side table       | granularity            | purpose                                                                                 |
+| ---------------- | ---------------------- | --------------------------------------------------------------------------------------- |
+| block state      | 1 B / block            | free, recyclable, full, large-span, defrag-candidate                                    |
+| line marks       | 1 B / line during mark | benign-race byte stores, no atomics                                                     |
+| line bitmap      | 16 B / block           | summarized from marks at end of mark using SIMD `movemask`; hole search via `ctz`/`clz` |
+| object mark bits | 1 bit / 16 B           | set by `fetch_or` after a plain-load check; no header writes                            |
+| block stats      | 8 B / block            | live-line count, hole count (feeds recycle ordering and defrag choice)                  |
+
+Overhead is about 1.6% of heap.
+
+### 4.2 Object layout
+
+- An 8-byte header consists of `u32 type_id` and `u32 aux` (array length, or flags such as pinned and forwarded). A large array adds an extra 8-byte length word. One constant 64-bit store writes the header at allocation.
+- Objects are 16-byte granular. Types with alignment over 8 use a 16-byte header.
+- The type descriptor table is indexed by `type_id`: size, scan kind (`NOSCAN`, `BITMAP64` inline for ≤64 words, `OFFSETS`, `REFARRAY`), and element stride for arrays.
+- `vector(T)` buffers are `REFARRAY` when `T` contains refs and `NOSCAN` otherwise, so `vector(f64)` data is never traced.
+
+### 4.3 Allocation
+
+The fast path is a thread-local bump pointer with no atomics and no size classes:
+
+```c
+static inline OC_ALWAYS_INLINE void*
+oc_alloc(oc_tl* tl, uint32_t size16, uint64_t hdr) {
+    char* p = tl->cur;
+    if (OC_LIKELY(p + size16 <= tl->lim)) {      // ~4 instructions
+        tl->cur = p + size16;
+        *(uint64_t*)p = hdr;                      // constant folded by the compiler
+        return p;
+    }
+    return oc_alloc_slow(tl, size16, hdr);        // noinline, cold
+}
+```
+
+- `tl` is fetched from TLS once per function and held in a register. This is valid because OS-thread identity never changes within a call tree.
+- `oc_alloc_slow` advances to the next hole in the current block. Holes are found by `ctz` on the line bitmap, so no line scanning is needed. Past that it takes a recyclable block, then a free block, then triggers a collection. Block acquisition takes a global lock, but it happens once per 32 KB.
+- **Zeroing:** `new T(...)` initializes every field, so no zeroing is needed. A hole is bulk-`memset` when handed to the allocator, which is cache-hot and sized to the hole, and only if the block isn't fresh from the OS. `alloc_uninit` skips even that for pointer-free data.
+- Medium objects use the overflow bump pointer so they don't shred small-object holes.
+- The alloc trigger is block-granular. A counter is bumped in the slow path only, never per object.
+
+### 4.4 Conservative roots without alloc bits
+
+Setting an alloc bit per object would put a store on the fast path. Instead, a candidate pointer is resolved lazily:
+
+1. Range-check against the heap, then look up the block state. Reject free blocks.
+2. **Survivor objects** (from earlier cycles): look in the previous cycle's object-mark bitmap, which is kept as the "live-start" map. Scan backwards at 16 B steps to the nearest set bit and verify that the object's size covers the candidate.
+3. **Fresh objects** (allocated since the last collection): they lie in a hole, meaning a free-line run from the last sweep, and were bump-allocated contiguously with parseable headers. Find the hole start from the line bitmap, then walk headers forward until reaching the candidate.
+4. The candidate is accepted if it lands inside an object. The object is then **pinned**: header flag set, never moved.
+
+The cost is bounded by one hole (≤ 32 KB) per distinct stack candidate. A stack has tens to thousands of candidates, so this is negligible, and the allocation path pays nothing. The mark bitmaps are double-buffered, and the current cycle writes to the other one.
+
+### 4.5 Marking (parallel, prefetched)
+
+- Mark workers are the same pool workers as `par`, used as a team during the pause.
+- Each worker has a **local mark stack** of fixed 512-entry packets. Full or empty packets go to a shared lock-free packet pool. Stealing is packet-granular, which is cheap and contention-free compared with per-object deques.
+- A **FIFO prefetch queue** (about 8 entries) sits in front of scanning: on discovering a child, issue `prefetch` and enqueue it, and scan the oldest entry. This hides most of the cache-miss latency of pointer chasing.
+- Test-and-set order is plain load of the mark bit, then `fetch_or` only if clear, so already-marked objects (the common case at high fan-in) cost one read.
+- For each newly marked object:
+  - read the header, then mark its lines. Small objects also mark the next line implicitly, so no span lookup is needed. Medium objects mark exact spans.
+  - if `NOSCAN`, stop. Otherwise scan the children by descriptor kind. Ref arrays scan in a tight loop with no per-element descriptor lookup.
+- Line marks are plain byte stores, since racing writers write identical values. Per-worker local counters accumulate block stats and are merged at the end.
+- Mark stack overflow is not a concern because packets are heap-allocated from a reserve outside the managed heap.
+
+### 4.6 Reclamation (nearly free)
+
+- After marking, one pass over the block table (O(blocks), not O(lines)) summarizes line bytes to bitmaps and classifies blocks as free, recyclable (≥ N free lines) or full.
+- Holes are discovered lazily at allocation time by bit tricks. There is no eager sweep of lines or objects.
+- Free blocks are cached on a free list. Sustained surplus is decommitted with hysteresis (`oc_pal_decommit`), so a steady-state program doesn't thrash the OS.
+- Recyclable blocks are ordered by hole count, so the allocator prefers the most contiguous space.
+
+### 4.7 Evacuation (opportunistic defrag)
+
+- Candidate blocks are chosen from the previous cycle's stats: high hole count, low live bytes. Selection happens only when there is free-block headroom to copy into.
+- Marking evacuates candidate objects on first visit: CAS the header to `FORWARDED`, install the forwarding address, then copy in parallel. Losers read the forward pointer.
+- Pinned objects (conservative roots, `extern c` pins) are never moved. A pinned object just leaves its candidate block partially full.
+- Defrag is off in the first implementation (`OC_GC_DEFRAG=off`) and enabled after the verifier passes.
+
+### 4.8 Safepoints
+
+- A single global read-mostly flag `oc_gc_pending` sits on its own cache line. It is read-only until a collection is requested, so there is no ping-pong, and reading a global is cheaper than TLS.
+- Polls are emitted at function prologues of non-leaf functions and on loop back-edges, **strip-mined** (`for chunk: for 1024 iters: no poll`). Loops with a provably small trip count get no poll. `par` workers poll between chunks.
+- Threads in blocking calls (`extern c`, a futex wait) bracket them with `oc_enter_native()` / `oc_leave_native()`, which publish the stack pointer and spilled registers, so the collector never waits for them.
+- At a poll, a thread spills registers with `__builtin_unwind_init` or `setjmp`, publishes its stack pointer, and parks. The collector scans `[sp, stack_hi)` using bounds from `oc_pal_stack_bounds`.
+
+### 4.9 Heap sizing and verification
+
+- Policy: after each cycle, `next_trigger = max(min_heap, live × growth)`, with growth about 1.5 to 2.0 and adjusted toward a target GC-time fraction.
+- `OC_GC_STRESS=n` forces a collection every n allocation slow-paths.
+- `OC_GC_VERIFY=1` runs a heap verifier after marking and after evacuation: every ref targets a valid object, no forwarded objects remain reachable, and line marks are consistent with object marks. The compiler flag `-gc-verify` builds the program with this on by default.
+- `OC_*` variables configure the built program at run time. Flags configure `oce` at build time.
+- The runtime builds and runs under ASan and TSan, with annotations for the benign mark races.
+- Later options: a sticky-mark-bits generational mode (the compiler already knows every `ref` store, so a barrier can be added) and concurrent marking.
+
+---
+
+## 5. Built-in parallelism (no OpenMP)
+
+```
+fn main():
+    xs = vector(f64).new(1_000_000)
+
+    par for i in range(xs.len):
+        xs[i] = sqrt(i as f64)
+
+    total = 0.0
+    par for i in range(xs.len) reduce(+: total):
+        total += xs[i]
+
+    a = spawn fib_rt(35)          # Future(u64)
+    b = spawn fib_rt(36)
+    print(a.join() + b.join())
+
+    par:
+        task: load_assets()
+        task: build_index()
+```
+
+Planned primitives are `chan(T)`, `atomic(T)` and `lock(T)`. They are reserved words like `vector` (§1).
+
+### 5.1 Runtime design
+
+- **Workers:** one per available CPU (`oc_pal_ncpu`, overridden by `OC_THREADS`). Each worker has a cache-line-padded state struct, so there is no false sharing.
+- **Deques:** Chase-Lev with the corrected C11 memory orderings (Lê et al.). The ring is growable. Push and pop at the bottom are fence-light, and the steal path is one CAS.
+- **`par for` uses lazy binary splitting, not task-per-chunk.** A loop's range lives in a per-worker stealable slot. The owner consumes it from the front in small chunks, and a thief CASes off the upper half. Splitting only happens when someone is idle, so overhead for non-stolen loops is a chunk loop plus one compare. The initial grain is `n / (8 × workers)` and halves on steal, bounded below by a cost heuristic.
+- **`spawn`/`join` is child-stealing.** Futures are bump-allocated in the thread's allocation buffer (cheap, and traced like any object). `par:` blocks use stack-allocated task frames and allocate nothing. On `join`, the fast path pops the task from the worker's own deque and runs it inline (no steal means a function call plus a push and pop). Otherwise the worker helps by running other tasks until the future completes (leapfrogging).
+- **Parking:** workers spin briefly, make a bounded number of randomized steal attempts, then park on a futex word using an eventcount to avoid lost wakeups. A push wakes a sleeper only if there are sleepers and no worker is already "searching". At most one searching thread at a time keeps wake storms down.
+- **Reductions:** per-worker partials in padded slots, combined at the join by a fixed-shape tree, so results are deterministic for a given split.
+- **`-deterministic` build mode:** static chunking and ordered combination, so floating-point reductions are reproducible.
+- **Serial fallback:** if the loop has fewer iterations than a threshold, or the backend is `none`, it lowers to the plain loop with no runtime call.
+
+### 5.2 Safety via effects
+
+| level   | meaning                                            | in `par for`?               |
+| ------- | -------------------------------------------------- | --------------------------- |
+| `pure`  | no global state, no I/O, no mutation through `ref` | always, auto-parallelizable |
+| default | may touch state                                    | yes, with write checks      |
+| `io`    | prints, files                                      | rejected or serialized      |
+
+A `par for` body may only write:
+
+1. through the loop index to provably disjoint locations (`xs[i]`),
+2. to `reduce` variables, or
+3. through `atomic` or `lock`.
+
+Anything else is a compile error. The escape hatch is `par unsafe for`.
+
+### 5.3 Parallelism and the GC
+
+- Allocation in `par` is per-thread bump with no locks.
+- Workers poll between chunks, so a stop-the-world pause never waits for a long loop body.
+- The `par` context struct lives on the spawner's stack, so the conservative scan finds the refs inside it.
+- During a pause the pool switches into mark mode (§4.5), so the same threads do GC work with no extra spin-up cost.
+
+---
+
+## 6. Compilation pipeline and CLI
+
+```
+hi.oc → lex (INDENT/DEDENT) → parse → resolve (incl. f(A)(B) rewrite)
+      → typecheck → monomorphize → static eval/fold
+      → escape + effect + par analysis → emit GC type descriptors
+      → lower par to outlined fns → emit C11 → cc -O2 [+ ocrt.c unity build]
+```
+
+### Usage
+
+```
+oce hi.oc                       build and run
+oce build hi.oc -o hi           build only
+oce emit-c hi.oc                print the generated C
+```
+
+### Flags
+
+All flags use a single dash, and a flag's value is the next argument. Flags go before the file name.
+
+| flag               | meaning                                                                                              |
+| ------------------ | ---------------------------------------------------------------------------------------------------- |
+| `-o file`          | output path (`build`)                                                                                |
+| `-cc compiler`     | C compiler to invoke (`clang`, `gcc`, `cl`, ...)                                                     |
+| `-target os/arch`  | cross-compile target, for example `-target linux/arm64`. This also sets the static `target.*` facts. |
+| `-threads backend` | force a PAL backend (`win32`, `linux`, `darwin`, `bsd`, `wasm`, `c11`, `none`)                       |
+| `-deterministic`   | static chunking and ordered reductions                                                               |
+| `-gc-verify`       | build with the heap verifier on by default                                                           |
+
+The emitted C uses `restrict` where aliasing is proven, `__builtin_expect` on poll and allocation slow paths, `noinline,cold` on slow paths, and `-fwrapv` or checked builtins per the overflow policy.
+
+### Example 1: `hi.oc`
+
+```c
+#include "ocrt.h"
+static inline int32_t hi__some_func(int32_t x) { return x + 40; }
+int main(int argc, char** argv) {
+    oc_rt_init(argc, argv);
+    oc_print_i32(60);       // folded: pure fn with a constant argument
+    oc_rt_shutdown();
+    return 0;
+}
+```
+
+### Example 2: `par for` lowered
+
+Builtin generics are mangled with the `oc__` prefix, so `vector(f64)` becomes `oc__vector__f64`.
+
+```c
+typedef struct { oc__vector__f64* xs; } hi__par0_ctx;
+static void hi__par0_body(void* c, size_t lo, size_t hi) {
+    double* restrict d = ((hi__par0_ctx*)c)->xs->data;
+    for (size_t i = lo; i < hi; i++) d[i] = sqrt((double)i);   // vectorizable
+}
+oc_parallel_for(0, xs.len, OC_AUTO, hi__par0_body, &ctx);
+```
+
+---
+
+## 7. Open questions
+
+1. **Non-escaping parameters:** should `fn swap(a ref i32, b ref i32)` mean a GC ref or a borrow of a stack slot? I'd suggest a separate `inout` keyword so `ref` always means GC.
+2. **Interior refs:** slices need `base + offset`. The collector accepts interior pointers via conservative lookup, but precise heap edges currently only point to object starts. Slices should store the base ref plus indices.
+3. **Overflow:** wrapping for `u*`, trapping in debug for `i*`, with explicit `wrapping_*` and `checked_*`.
+4. **Errors:** `Result(T, E)` plus `?`.
+5. **Trait dispatch:** static only for now. Is `dyn Trait` needed later?
+6. **`print`:** variadic, resolved at static per argument type.
+7. **Windows ARM64 and 32-bit:** the reserved-range heap assumes a large address space. 32-bit targets need a chunked heap with a hashed block table. Do they matter?
+8. **Lexer:** tabs are an error, and 4 spaces is canonical.
+9. **How many reserved words?** I proposed `vector`, `chan`, `atomic` and `lock`. Should `map(K, V)` and `set(T)` join them, or live in the stdlib prelude like `Option`? The cost of reserving is that users can never name their own `map`. The benefit is that the compiler can specialize them.
+10. **Resolver-time disambiguation of `f(A)(B)`:** this keeps the surface syntax clean, but it means the parser alone can't tell a type argument list from a call. That is fine for the compiler, but tooling that only parses (formatters, syntax highlighters) will see `f(A)(B)` as a plain double call.
+
+### Suggested build order
+
+1. PAL (`win32`, `linux`, `darwin`) plus the atomics shim.
+2. Lexer, parser, monomorphic typechecker and C emit, running on the `none` backend.
+3. Immix core: reserved heap, bump allocation, serial mark, line and block reclaim, the verifier and `GC_STRESS`.
+4. Generics, traits, `vector(T)` and static.
+5. Scheduler, `par for`, `spawn`.
+6. Parallel prefetching mark and decommit policy.
+7. Evacuation.

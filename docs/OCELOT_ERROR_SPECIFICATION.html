@@ -1,0 +1,183 @@
+<h1 id="ocelot-diagnostics-sketch">Ocelot diagnostics sketch</h1>
+<p>Errors are the compiler’s main UI, so here are a few mock-ups, then
+the rules behind them.</p>
+<h2 id="a-par-for-data-race">1. A <code>par for</code> data race</h2>
+<pre><code>error[E0412]: par for body writes to shared state
+   ╭─[sum.oc:6:9]
+   │
+ 4 │     total = 0.0
+   ·     ──┬──
+   ·       ╰── `total` lives outside the loop
+ 5 │     par for i in range(xs.len):
+   ·     ─────────────┬────────────
+   ·                  ╰── iterations may run on different threads
+ 6 │         total += xs[i]
+   ·         ──┬──
+   ·           ╰── every iteration writes to the same variable
+   │
+   ├─ note: a `par for` body may only write
+   │          1. through the loop index (`xs[i]`)
+   │          2. to `reduce` variables
+   │          3. through `atomic` or `lock`
+   │
+   ╰─ help: make it a reduction
+   │
+ 5 │     par for i in range(xs.len) reduce(+: total):
+   ·                                ++++++++++++++++</code></pre>
+<h2 id="a-failed-where-constraint">2. A failed <code>where</code>
+constraint</h2>
+<p>The error is reported at the call site, with the constraint’s origin
+as a secondary label. Nothing leaks from monomorphized C.</p>
+<pre><code>error[E0277]: `i32` does not satisfy `Float`
+   ╭─[main.oc:9:27]
+   │
+ 9 │     print(lerp(0, 10, 3))
+   ·                       ┬
+   ·                       ╰── this is an `i32`, so `T2` = `i32`
+   │
+   ├─[lerp.oc:3:49]
+   │
+ 3 │ pure fn lerp(T, T2)(a T, b T, t T2) T where T: Num, T2: Float:
+   ·                                                         ──┬──
+   ·                                                           ╰── `T2` must be `Float`
+   │
+   ├─ note: `Float` is implemented for `f32`, `f64`
+   ╰─ help: use a float literal
+   │
+ 9 │     print(lerp(0, 10, 3.0))
+   ·                        ++</code></pre>
+<h2 id="a-trait-missing-inside-a-generic-instantiation">3. A trait
+missing inside a generic instantiation</h2>
+<p>The trace is collapsed to the frames you wrote and the one that
+failed.</p>
+<pre><code>error[E0277]: `str` does not implement `Num`
+   ╭─[stats.oc:12:17]
+   │
+12 │     let m = mean(names)
+   ·                  ──┬──
+   ·                    ╰── `names` is `vector(str)`, so `T` = `str`
+   │
+   ├─[stats.oc:3:5]  required by `mean(T)`
+   │
+ 3 │     acc = acc.add(x)
+   ·               ─┬─
+   ·                ╰── needs `Num.add` for `str`
+   │
+   ├─ trace: mean(str) ← main
+   ╰─ help: `Num` is implemented for i8..i64, u8..u64, f32, f64
+            (add an `inst Num of str` if this was intended)</code></pre>
+<h2 id="a-ref-and-nullability-mistake">4. A <code>ref</code> and
+nullability mistake</h2>
+<pre><code>error[E0308]: expected `ref Node`, found `Option(ref Node)`
+   ╭─[list.oc:8:20]
+   │
+ 7 │ fn first(n Node) ref Node:
+   ·                     ──┬──
+   ·                       ╰── returns a non-null `ref Node`
+ 8 │     return n.next
+   ·            ──┬───
+   ·              ╰── `next` is `Option(ref Node)`: it may be `none`
+   │
+   ╰─ help: handle the `none` case
+   │
+ 8 │     return n.next or fail(&quot;empty list&quot;)
+   ·                   +++++++++++++++++++++</code></pre>
+<h2 id="a-comptime-failure">5. A comptime failure</h2>
+<pre><code>error[E0901]: comptime evaluation failed
+   ╭─[tables.oc:4:15]
+   │
+ 4 │ const TABLE = comptime [fib(i) for i in range(50)]
+   ·                         ───┬───
+   ·                            ╰── u32 overflow at fib(47) = 2971215073 + 1836311903
+   │
+   ├─ comptime stack
+   │    fib(47)   tables.oc:3
+   │    fib(48)   tables.oc:3
+   │    ⋯ 44 frames hidden (-errtrace to show)
+   ╰─ help: use `u64`, or `range(47)`</code></pre>
+<h2 id="design-rules">Design rules</h2>
+<ol type="1">
+<li><strong>Say what it is, where, and why, in that order.</strong> The
+headline is one sentence, and the labels carry the explanation.</li>
+<li><strong>Label every actor.</strong> Every error shows where the
+thing was declared, where it was used, and where the constraint came
+from. Multi-file spans are shown with <code>├─[file]</code> jumps.</li>
+<li><strong>Offer a diff, not prose.</strong> A <code>help:</code> that
+is mechanical shows the fixed line, with <code>+</code> marking
+insertions and <code>-</code> marking deletions, so editors can apply
+it. Anything else stays as a <code>note:</code>.</li>
+<li><strong>Errors never reference generated C.</strong> Mangled names
+like <code>hi__add__i32</code> are demangled back to
+<code>add(i32)</code>. If the C compiler itself fails, that is an
+<code>oce</code> bug, and it is reported as an internal error with a
+<code>-keep</code> hint for the emitted C.</li>
+<li><strong>Collapse traces.</strong> Show the frames in your code plus
+the failing one, and hide the middle with a count.</li>
+<li><strong>Stable codes.</strong> <code>E0412</code> links to a long
+explanation that you can read with <code>oce explain E0412</code>.</li>
+<li><strong>Graceful downgrade.</strong> Under <code>-ascii</code> or
+when stdout is not a tty, the box characters become <code>|</code>,
+<code>-</code> and <code>^</code>, and colors turn off. Windows consoles
+that cannot render Unicode get the ASCII form automatically.</li>
+<li><strong>Color is semantic.</strong> Primary spans are red, secondary
+spans blue, <code>help</code> green, and <code>note</code> dim. Nothing
+is colored for decoration.</li>
+</ol>
+<h2 id="cli-additions-plan-9-style">CLI additions (Plan 9 style)</h2>
+<table>
+<colgroup>
+<col style="width: 11%" />
+<col style="width: 88%" />
+</colgroup>
+<thead>
+<tr class="header">
+<th>flag</th>
+<th>meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><code>-diag fmt</code></td>
+<td><code>pretty</code> (default on a tty), <code>short</code> (one line
+each, <code>file:line:col: msg</code>), <code>json</code> (for editors
+and LSP)</td>
+</tr>
+<tr class="even">
+<td><code>-ascii</code></td>
+<td>force plain-ASCII frames</td>
+</tr>
+<tr class="odd">
+<td><code>-color mode</code></td>
+<td><code>auto</code>, <code>always</code>, <code>never</code></td>
+</tr>
+<tr class="even">
+<td><code>-errtrace</code></td>
+<td>show full comptime and instantiation traces</td>
+</tr>
+<tr class="odd">
+<td><code>-werror</code></td>
+<td>promote warnings to errors</td>
+</tr>
+</tbody>
+</table>
+<p><code>oce explain E0412</code> prints the long-form explanation.</p>
+<p>The <code>short</code> format keeps the usual
+<code>file:line:col: error: msg</code> shape, so <code>acme</code>,
+<code>vim</code> quickfix and CI log scrapers all work.</p>
+<h2 id="implementation-notes">Implementation notes</h2>
+<ul>
+<li>Every AST node carries a byte-offset span. Line and column are
+computed lazily from a line-start table.</li>
+<li>Diagnostics are data:
+<code>{code, severity, primary span, labels[], notes[], suggestions[]}</code>.
+The <code>pretty</code>, <code>short</code> and <code>json</code>
+renderers all consume the same structure, so adding a format is
+cheap.</li>
+<li>Suggestions are stored as edits (<code>span → replacement</code>),
+which is what makes them machine-applicable.</li>
+<li>The renderer sorts labels by column and nests the leader lines so
+they never cross.</li>
+<li>Resolve and typecheck report <em>all</em> errors in a file rather
+than stopping at the first one, but cascading errors from an
+already-failed type are suppressed.</li>
+</ul>
