@@ -1,0 +1,80 @@
+<script>
+(function () {
+  "use strict";
+
+  var toc = document.getElementById("toc");
+  if (!toc) return;
+
+  var links = Array.prototype.slice.call(toc.querySelectorAll("a[href^='#']"));
+  var byId = {};
+  links.forEach(function (link) {
+    byId[decodeURIComponent(link.getAttribute("href").slice(1))] = link;
+  });
+
+  var headings = Array.prototype.slice.call(
+    document.querySelectorAll("#content h2[id], #content h3[id], #content h4[id]")
+  );
+
+  function clear() {
+    links.forEach(function (link) {
+      link.classList.remove("active");
+    });
+  }
+
+  function activate(id) {
+    var link = byId[id];
+    if (!link) return;
+    clear();
+    link.classList.add("active");
+  }
+
+  if ("IntersectionObserver" in window) {
+    var visible = new Map();
+    var observer = new IntersectionObserver(
+      function (entries) {
+        entries.forEach(function (entry) {
+          visible.set(entry.target.id, entry.isIntersecting ? entry.boundingClientRect.top : null);
+        });
+        var bestId = null;
+        var bestTop = Infinity;
+        headings.forEach(function (heading) {
+          var top = visible.get(heading.id);
+          if (typeof top === "number" && top >= -8 && top < bestTop) {
+            bestTop = top;
+            bestId = heading.id;
+          }
+        });
+        if (bestId) {
+          activate(bestId);
+        } else {
+          for (var i = headings.length - 1; i >= 0; i--) {
+            if (headings[i].getBoundingClientRect().top < 80) {
+              activate(headings[i].id);
+              break;
+            }
+          }
+        }
+      },
+      { rootMargin: "-10% 0px -70% 0px", threshold: [0, 1] }
+    );
+    headings.forEach(function (heading) {
+      observer.observe(heading);
+    });
+  }
+
+  toc.addEventListener("click", function (event) {
+    var link = event.target.closest("a[href^='#']");
+    if (!link) return;
+    clear();
+    link.classList.add("active");
+  });
+
+  if (window.matchMedia && window.matchMedia("(max-width: 860px)").matches) {
+    toc.addEventListener("click", function (event) {
+      if (event.target.closest("a[href^='#']")) {
+        window.scrollBy({ top: 0, behavior: "auto" });
+      }
+    });
+  }
+})();
+</script>

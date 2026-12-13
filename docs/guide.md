@@ -609,7 +609,9 @@ ocelot emit-c hello.oc -o hello.c
 ocelot doc src/ -md
 ```
 
-`ref` writes `OCELOT_LANGUAGE_REFERENCE.md` to the current directory and reports the active standard library:
+`ref` writes `OCELOT_LANGUAGE_REFERENCE.adoc` to the current directory and reports the active
+standard library. Render it with `docs/build-spec.sh` (or `docs/build-spec.sh ref` to generate
+and render in one step):
 
 ```
 ocelot ref

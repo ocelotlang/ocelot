@@ -177,6 +177,30 @@ pub fn library_reference(input: &Path) -> Result<String, String> {
     Ok(text)
 }
 
+pub fn library_reference_adoc(input: &Path) -> Result<String, String> {
+    let mut modules = collect_modules(input)?;
+    modules.sort_by(|a, b| a.name.cmp(&b.name));
+    let mut text = String::from("[[standard-library]]\n== Standard Library\n\n");
+    text.push_str(
+        "This chapter documents the standard library that was active when this reference was generated.\n\n",
+    );
+    for module in &modules {
+        let display_path = Path::new(&module.display_path)
+            .strip_prefix(input)
+            .map(|path| path.display().to_string())
+            .unwrap_or_else(|_| module.display_path.clone());
+        text.push_str(&format!(
+            "[[std-{}]]\n=== std/{}\n\n`{}`\n\n",
+            module.slug, module.name, display_path
+        ));
+        if !module.description.is_empty() {
+            text.push_str(&render_doc_adoc(&module.description));
+        }
+        write_adoc_items(&mut text, &module.items, 4, false);
+    }
+    Ok(text)
+}
+
 fn file_text(path: &Path) -> Result<String, String> {
     fs::read_to_string(path).map_err(|e| format!("cannot read {}: {}", path.display(), e))
 }
@@ -1160,6 +1184,75 @@ fn render_doc_markdown(lines: &[String]) -> String {
     out
 }
 
+fn render_doc_adoc(lines: &[String]) -> String {
+    let blocks = doc_blocks(lines);
+    let mut out = String::new();
+    for block in blocks {
+        match block {
+            DocBlock::Paragraph(text) => {
+                out.push_str(&text);
+                out.push_str("\n\n");
+            }
+            DocBlock::Bullets(items) => {
+                for item in items {
+                    out.push_str("* ");
+                    out.push_str(&item);
+                    out.push('\n');
+                }
+                out.push('\n');
+            }
+            DocBlock::Code(lines) => {
+                out.push_str("[source,ocelot]\n----\n");
+                out.push_str(&lines.join("\n"));
+                out.push_str("\n----\n\n");
+            }
+        }
+    }
+    out
+}
+
+fn write_adoc_items(out: &mut String, items: &[DocItem], level: usize, show_private: bool) {
+    for item in items {
+        if !show_private && item.private {
+            continue;
+        }
+        out.push_str(&format!(
+            "{} {} {}\n\n",
+            "=".repeat(level),
+            item.kind.label(),
+            item.name
+        ));
+        if item.private {
+            out.push_str("_private_\n\n");
+        }
+        out.push_str("[source,ocelot]\n----\n");
+        out.push_str(&item.signature);
+        out.push_str("\n----\n\n");
+        if let Some((_, doc)) = item.details.iter().find(|(key, _)| key == "__doc__") {
+            out.push_str(&render_doc_adoc(
+                &doc.lines().map(str::to_string).collect::<Vec<_>>(),
+            ));
+        }
+        let details: Vec<&(String, String)> = item
+            .details
+            .iter()
+            .filter(|(key, _)| key != "__doc__")
+            .collect();
+        if !details.is_empty() {
+            out.push_str("[cols=\"1,2\"]\n|===\n");
+            for (name, value) in details {
+                out.push_str(&format!(
+                    "| `{}`\n| `{}`\n\n",
+                    escape_adoc(name),
+                    escape_adoc(value)
+                ));
+            }
+            out.push_str("|===\n\n");
+        }
+        write_adoc_items(out, &item.children, level + 1, show_private);
+    }
+}
+
 fn write_markdown(output: &Path, module: &DocModule) -> Result<(), String> {
     let mut text = format!("# {}\n\n`{}`\n\n", module.name, module.display_path);
     if !module.description.is_empty() {
@@ -1514,6 +1607,10 @@ fn escape_html(text: &str) -> String {
         }
     }
     out
+}
+
+fn escape_adoc(text: &str) -> String {
+    text.replace('|', "\\|")
 }
 
 const SEARCH_JS: &str = r#"(function () {
@@ -2025,6 +2122,32 @@ mod tests {
         assert!(core < widgets);
         assert!(text.contains("### function make_widget"));
         assert!(text.contains("Widget helpers."));
+        assert!(!text.contains("hidden_widget"));
+        let _ = fs::remove_dir_all(root);
+    }
+
+    #[test]
+    fn renders_a_sorted_library_reference_as_asciidoc() {
+        let root = temp_dir("library-adoc");
+        fs::create_dir_all(root.join("widgets")).unwrap();
+        fs::create_dir_all(root.join("core")).unwrap();
+        fs::write(
+            root.join("widgets/mod.oc"),
+            "## Widget helpers.\n\nexport fn make_widget() i32:\n    return 1\n\nfn hidden_widget():\n    pass\n",
+        )
+        .unwrap();
+        fs::write(
+            root.join("core/mod.oc"),
+            "export fn core_value() i32:\n    return 0\n",
+        )
+        .unwrap();
+        let text = library_reference_adoc(&root).unwrap();
+        assert!(text.starts_with("[[standard-library]]\n== Standard Library"));
+        let core = text.find("=== std/core").unwrap();
+        let widgets = text.find("=== std/widgets").unwrap();
+        assert!(core < widgets);
+        assert!(text.contains("==== function make_widget"));
+        assert!(text.contains("[source,ocelot]\n----"));
         assert!(!text.contains("hidden_widget"));
         let _ = fs::remove_dir_all(root);
     }
