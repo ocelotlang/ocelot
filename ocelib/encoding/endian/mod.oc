@@ -1,0 +1,578 @@
+## Little-endian and big-endian integer and floating-point encoding.
+##
+## SPDX-License-Identifier: GPL-3.0-only
+## (C) Navid Momtahen - 2026
+
+## Binds the external `oc_bits_f32` function.
+extern "C" fn oc_bits_f32(value f32) u32 :: "oc_bits_f32"
+## Binds the external `oc_bits_to_f32` function.
+extern "C" fn oc_bits_to_f32(bits u32) f32 :: "oc_bits_to_f32"
+## Binds the external `oc_bits_f64` function.
+extern "C" fn oc_bits_f64(value f64) u64 :: "oc_bits_f64"
+## Binds the external `oc_bits_to_f64` function.
+extern "C" fn oc_bits_to_f64(bits u64) f64 :: "oc_bits_to_f64"
+
+export enum Order:
+    ## Byte order used when reading or writing multi-byte values.
+    Little
+    Big
+
+export fn native_order() Order:
+    ## Byte order of the current target.
+    static if target.arch == "s390x"
+        or target.arch == "powerpc"
+        or target.arch == "powerpc64"
+        or target.arch == "sparc"
+        or target.arch == "sparc64"
+        or target.arch == "mips"
+        or target.arch == "mips64":
+        return Order.Big
+    else:
+        return Order.Little
+
+fn need(data vec(u8), at usize, count usize) bool:
+    ## Reports whether a byte range is inside the vector.
+    if at > data.len:
+        return false
+    return count <= data.len - at
+
+fn put_u16_le(out vec(u8), value u16):
+    ## Appends a 16-bit value in little-endian order.
+    out.push((value & 0xFF) as u8)
+    out.push(((value >> 8) & 0xFF) as u8)
+
+fn put_u16_be(out vec(u8), value u16):
+    ## Appends a 16-bit value in big-endian order.
+    out.push(((value >> 8) & 0xFF) as u8)
+    out.push((value & 0xFF) as u8)
+
+fn put_u32_le(out vec(u8), value u32):
+    ## Appends a 32-bit value in little-endian order.
+    out.push((value & 0xFF) as u8)
+    out.push(((value >> 8) & 0xFF) as u8)
+    out.push(((value >> 16) & 0xFF) as u8)
+    out.push(((value >> 24) & 0xFF) as u8)
+
+fn put_u32_be(out vec(u8), value u32):
+    ## Appends a 32-bit value in big-endian order.
+    out.push(((value >> 24) & 0xFF) as u8)
+    out.push(((value >> 16) & 0xFF) as u8)
+    out.push(((value >> 8) & 0xFF) as u8)
+    out.push((value & 0xFF) as u8)
+
+fn put_u64_le(out vec(u8), value u64):
+    ## Appends a 64-bit value in little-endian order.
+    for i in range(8):
+        out.push(((value >> (i * 8)) & 0xFF) as u8)
+
+fn put_u64_be(out vec(u8), value u64):
+    ## Appends a 64-bit value in big-endian order.
+    var i usize = 8
+    for i > 0:
+        i -= 1
+        out.push(((value >> (i * 8)) & 0xFF) as u8)
+
+fn load_u16_le(data vec(u8), at usize) u16:
+    ## Reads a 16-bit little-endian value.
+    return (data[at] as u16) | ((data[at + 1] as u16) << 8)
+
+fn load_u16_be(data vec(u8), at usize) u16:
+    ## Reads a 16-bit big-endian value.
+    return ((data[at] as u16) << 8) | (data[at + 1] as u16)
+
+fn load_u32_le(data vec(u8), at usize) u32:
+    ## Reads a 32-bit little-endian value.
+    return (data[at] as u32)
+        | ((data[at + 1] as u32) << 8)
+        | ((data[at + 2] as u32) << 16)
+        | ((data[at + 3] as u32) << 24)
+
+fn load_u32_be(data vec(u8), at usize) u32:
+    ## Reads a 32-bit big-endian value.
+    return ((data[at] as u32) << 24)
+        | ((data[at + 1] as u32) << 16)
+        | ((data[at + 2] as u32) << 8)
+        | (data[at + 3] as u32)
+
+fn load_u64_le(data vec(u8), at usize) u64:
+    ## Reads a 64-bit little-endian value.
+    var value u64 = 0
+    for i in range(8):
+        value = value | ((data[at + i] as u64) << (i * 8))
+    return value
+
+fn load_u64_be(data vec(u8), at usize) u64:
+    ## Reads a 64-bit big-endian value.
+    var value u64 = 0
+    for i in range(8):
+        value = (value << 8) | (data[at + i] as u64)
+    return value
+
+export fn append_u16(out vec(u8), value u16, order Order):
+    ## Appends a 16-bit unsigned integer.
+    if order is Little:
+        put_u16_le(out, value)
+    else:
+        put_u16_be(out, value)
+
+export fn append_u32(out vec(u8), value u32, order Order):
+    ## Appends a 32-bit unsigned integer.
+    if order is Little:
+        put_u32_le(out, value)
+    else:
+        put_u32_be(out, value)
+
+export fn append_u64(out vec(u8), value u64, order Order):
+    ## Appends a 64-bit unsigned integer.
+    if order is Little:
+        put_u64_le(out, value)
+    else:
+        put_u64_be(out, value)
+
+export fn append_i16(out vec(u8), value i16, order Order):
+    ## Appends a 16-bit signed integer.
+    append_u16(out, value as u16, order)
+
+export fn append_i32(out vec(u8), value i32, order Order):
+    ## Appends a 32-bit signed integer.
+    append_u32(out, value as u32, order)
+
+export fn append_i64(out vec(u8), value i64, order Order):
+    ## Appends a 64-bit signed integer.
+    append_u64(out, value as u64, order)
+
+export fn append_u16_le(out vec(u8), value u16):
+    ## Appends a 16-bit little-endian unsigned integer.
+    put_u16_le(out, value)
+
+export fn append_u16_be(out vec(u8), value u16):
+    ## Appends a 16-bit big-endian unsigned integer.
+    put_u16_be(out, value)
+
+export fn append_u32_le(out vec(u8), value u32):
+    ## Appends a 32-bit little-endian unsigned integer.
+    put_u32_le(out, value)
+
+export fn append_u32_be(out vec(u8), value u32):
+    ## Appends a 32-bit big-endian unsigned integer.
+    put_u32_be(out, value)
+
+export fn append_u64_le(out vec(u8), value u64):
+    ## Appends a 64-bit little-endian unsigned integer.
+    put_u64_le(out, value)
+
+export fn append_u64_be(out vec(u8), value u64):
+    ## Appends a 64-bit big-endian unsigned integer.
+    put_u64_be(out, value)
+
+export fn get_u16(data vec(u8), at usize, order Order) u16:
+    ## Reads a 16-bit unsigned integer without a bounds check.
+    if order is Little:
+        return load_u16_le(data, at)
+    return load_u16_be(data, at)
+
+export fn get_u32(data vec(u8), at usize, order Order) u32:
+    ## Reads a 32-bit unsigned integer without a bounds check.
+    if order is Little:
+        return load_u32_le(data, at)
+    return load_u32_be(data, at)
+
+export fn get_u64(data vec(u8), at usize, order Order) u64:
+    ## Reads a 64-bit unsigned integer without a bounds check.
+    if order is Little:
+        return load_u64_le(data, at)
+    return load_u64_be(data, at)
+
+export fn get_i16(data vec(u8), at usize, order Order) i16:
+    ## Reads a 16-bit signed integer without a bounds check.
+    return get_u16(data, at, order) as i16
+
+export fn get_i32(data vec(u8), at usize, order Order) i32:
+    ## Reads a 32-bit signed integer without a bounds check.
+    return get_u32(data, at, order) as i32
+
+export fn get_i64(data vec(u8), at usize, order Order) i64:
+    ## Reads a 64-bit signed integer without a bounds check.
+    return get_u64(data, at, order) as i64
+
+export fn get_u16_le(data vec(u8), at usize) u16:
+    ## Reads a 16-bit little-endian unsigned integer.
+    return load_u16_le(data, at)
+
+export fn get_u16_be(data vec(u8), at usize) u16:
+    ## Reads a 16-bit big-endian unsigned integer.
+    return load_u16_be(data, at)
+
+export fn get_u32_le(data vec(u8), at usize) u32:
+    ## Reads a 32-bit little-endian unsigned integer.
+    return load_u32_le(data, at)
+
+export fn get_u32_be(data vec(u8), at usize) u32:
+    ## Reads a 32-bit big-endian unsigned integer.
+    return load_u32_be(data, at)
+
+export fn get_u64_le(data vec(u8), at usize) u64:
+    ## Reads a 64-bit little-endian unsigned integer.
+    return load_u64_le(data, at)
+
+export fn get_u64_be(data vec(u8), at usize) u64:
+    ## Reads a 64-bit big-endian unsigned integer.
+    return load_u64_be(data, at)
+
+export fn read_u16(data vec(u8), at usize, order Order) Result(u16, Err):
+    ## Reads a 16-bit unsigned integer with a bounds check.
+    if !need(data, at, 2):
+        return Err.Message("unexpected end of input")
+    return Fine(get_u16(data, at, order))
+
+export fn read_u32(data vec(u8), at usize, order Order) Result(u32, Err):
+    ## Reads a 32-bit unsigned integer with a bounds check.
+    if !need(data, at, 4):
+        return Err.Message("unexpected end of input")
+    return Fine(get_u32(data, at, order))
+
+export fn read_u64(data vec(u8), at usize, order Order) Result(u64, Err):
+    ## Reads a 64-bit unsigned integer with a bounds check.
+    if !need(data, at, 8):
+        return Err.Message("unexpected end of input")
+    return Fine(get_u64(data, at, order))
+
+export fn read_i16(data vec(u8), at usize, order Order) Result(i16, Err):
+    ## Reads a 16-bit signed integer with a bounds check.
+    if !need(data, at, 2):
+        return Err.Message("unexpected end of input")
+    return Fine(get_i16(data, at, order))
+
+export fn read_i32(data vec(u8), at usize, order Order) Result(i32, Err):
+    ## Reads a 32-bit signed integer with a bounds check.
+    if !need(data, at, 4):
+        return Err.Message("unexpected end of input")
+    return Fine(get_i32(data, at, order))
+
+export fn read_i64(data vec(u8), at usize, order Order) Result(i64, Err):
+    ## Reads a 64-bit signed integer with a bounds check.
+    if !need(data, at, 8):
+        return Err.Message("unexpected end of input")
+    return Fine(get_i64(data, at, order))
+
+export fn read_u16_le(data vec(u8), at usize) Result(u16, Err):
+    ## Reads a 16-bit little-endian unsigned integer with a bounds check.
+    return read_u16(data, at, Order.Little)
+
+export fn read_u16_be(data vec(u8), at usize) Result(u16, Err):
+    ## Reads a 16-bit big-endian unsigned integer with a bounds check.
+    return read_u16(data, at, Order.Big)
+
+export fn read_u32_le(data vec(u8), at usize) Result(u32, Err):
+    ## Reads a 32-bit little-endian unsigned integer with a bounds check.
+    return read_u32(data, at, Order.Little)
+
+export fn read_u32_be(data vec(u8), at usize) Result(u32, Err):
+    ## Reads a 32-bit big-endian unsigned integer with a bounds check.
+    return read_u32(data, at, Order.Big)
+
+export fn read_u64_le(data vec(u8), at usize) Result(u64, Err):
+    ## Reads a 64-bit little-endian unsigned integer with a bounds check.
+    return read_u64(data, at, Order.Little)
+
+export fn read_u64_be(data vec(u8), at usize) Result(u64, Err):
+    ## Reads a 64-bit big-endian unsigned integer with a bounds check.
+    return read_u64(data, at, Order.Big)
+
+export fn encode_u16(value u16, order Order) vec(u8):
+    ## Encodes a 16-bit unsigned integer.
+    var out = vec(u8)(0)
+    append_u16(out, value, order)
+    return out
+
+export fn encode_u32(value u32, order Order) vec(u8):
+    ## Encodes a 32-bit unsigned integer.
+    var out = vec(u8)(0)
+    append_u32(out, value, order)
+    return out
+
+export fn encode_u64(value u64, order Order) vec(u8):
+    ## Encodes a 64-bit unsigned integer.
+    var out = vec(u8)(0)
+    append_u64(out, value, order)
+    return out
+
+export fn encode_i16(value i16, order Order) vec(u8):
+    ## Encodes a 16-bit signed integer.
+    var out = vec(u8)(0)
+    append_i16(out, value, order)
+    return out
+
+export fn encode_i32(value i32, order Order) vec(u8):
+    ## Encodes a 32-bit signed integer.
+    var out = vec(u8)(0)
+    append_i32(out, value, order)
+    return out
+
+export fn encode_i64(value i64, order Order) vec(u8):
+    ## Encodes a 64-bit signed integer.
+    var out = vec(u8)(0)
+    append_i64(out, value, order)
+    return out
+
+export fn encode_u16_le(value u16) vec(u8):
+    ## Encodes a 16-bit little-endian unsigned integer.
+    return encode_u16(value, Order.Little)
+
+export fn encode_u16_be(value u16) vec(u8):
+    ## Encodes a 16-bit big-endian unsigned integer.
+    return encode_u16(value, Order.Big)
+
+export fn encode_u32_le(value u32) vec(u8):
+    ## Encodes a 32-bit little-endian unsigned integer.
+    return encode_u32(value, Order.Little)
+
+export fn encode_u32_be(value u32) vec(u8):
+    ## Encodes a 32-bit big-endian unsigned integer.
+    return encode_u32(value, Order.Big)
+
+export fn encode_u64_le(value u64) vec(u8):
+    ## Encodes a 64-bit little-endian unsigned integer.
+    return encode_u64(value, Order.Little)
+
+export fn encode_u64_be(value u64) vec(u8):
+    ## Encodes a 64-bit big-endian unsigned integer.
+    return encode_u64(value, Order.Big)
+
+export fn decode_u16(data vec(u8), order Order) Result(u16, Err):
+    ## Decodes a 16-bit unsigned integer from exactly two bytes.
+    if data.len != 2:
+        return Err.Message("invalid u16 length")
+    return Fine(get_u16(data, 0, order))
+
+export fn decode_u32(data vec(u8), order Order) Result(u32, Err):
+    ## Decodes a 32-bit unsigned integer from exactly four bytes.
+    if data.len != 4:
+        return Err.Message("invalid u32 length")
+    return Fine(get_u32(data, 0, order))
+
+export fn decode_u64(data vec(u8), order Order) Result(u64, Err):
+    ## Decodes a 64-bit unsigned integer from exactly eight bytes.
+    if data.len != 8:
+        return Err.Message("invalid u64 length")
+    return Fine(get_u64(data, 0, order))
+
+export fn decode_i16(data vec(u8), order Order) Result(i16, Err):
+    ## Decodes a 16-bit signed integer from exactly two bytes.
+    if data.len != 2:
+        return Err.Message("invalid i16 length")
+    return Fine(get_i16(data, 0, order))
+
+export fn decode_i32(data vec(u8), order Order) Result(i32, Err):
+    ## Decodes a 32-bit signed integer from exactly four bytes.
+    if data.len != 4:
+        return Err.Message("invalid i32 length")
+    return Fine(get_i32(data, 0, order))
+
+export fn decode_i64(data vec(u8), order Order) Result(i64, Err):
+    ## Decodes a 64-bit signed integer from exactly eight bytes.
+    if data.len != 8:
+        return Err.Message("invalid i64 length")
+    return Fine(get_i64(data, 0, order))
+
+export fn decode_u16_le(data vec(u8)) Result(u16, Err):
+    ## Decodes a 16-bit little-endian unsigned integer.
+    return decode_u16(data, Order.Little)
+
+export fn decode_u16_be(data vec(u8)) Result(u16, Err):
+    ## Decodes a 16-bit big-endian unsigned integer.
+    return decode_u16(data, Order.Big)
+
+export fn decode_u32_le(data vec(u8)) Result(u32, Err):
+    ## Decodes a 32-bit little-endian unsigned integer.
+    return decode_u32(data, Order.Little)
+
+export fn decode_u32_be(data vec(u8)) Result(u32, Err):
+    ## Decodes a 32-bit big-endian unsigned integer.
+    return decode_u32(data, Order.Big)
+
+export fn decode_u64_le(data vec(u8)) Result(u64, Err):
+    ## Decodes a 64-bit little-endian unsigned integer.
+    return decode_u64(data, Order.Little)
+
+export fn decode_u64_be(data vec(u8)) Result(u64, Err):
+    ## Decodes a 64-bit big-endian unsigned integer.
+    return decode_u64(data, Order.Big)
+
+export fn append_f32(out vec(u8), value f32, order Order):
+    ## Appends a 32-bit floating-point value using its IEEE 754 bits.
+    append_u32(out, oc_bits_f32(value), order)
+
+export fn append_f64(out vec(u8), value f64, order Order):
+    ## Appends a 64-bit floating-point value using its IEEE 754 bits.
+    append_u64(out, oc_bits_f64(value), order)
+
+export fn get_f32(data vec(u8), at usize, order Order) f32:
+    ## Reads a 32-bit floating-point value without a bounds check.
+    return oc_bits_to_f32(get_u32(data, at, order))
+
+export fn get_f64(data vec(u8), at usize, order Order) f64:
+    ## Reads a 64-bit floating-point value without a bounds check.
+    return oc_bits_to_f64(get_u64(data, at, order))
+
+export fn read_f32(data vec(u8), at usize, order Order) Result(f32, Err):
+    ## Reads a 32-bit floating-point value with a bounds check.
+    if !need(data, at, 4):
+        return Err.Message("unexpected end of input")
+    return Fine(get_f32(data, at, order))
+
+export fn read_f64(data vec(u8), at usize, order Order) Result(f64, Err):
+    ## Reads a 64-bit floating-point value with a bounds check.
+    if !need(data, at, 8):
+        return Err.Message("unexpected end of input")
+    return Fine(get_f64(data, at, order))
+
+export fn encode_f32(value f32, order Order) vec(u8):
+    ## Encodes a 32-bit floating-point value.
+    var out = vec(u8)(0)
+    append_f32(out, value, order)
+    return out
+
+export fn encode_f64(value f64, order Order) vec(u8):
+    ## Encodes a 64-bit floating-point value.
+    var out = vec(u8)(0)
+    append_f64(out, value, order)
+    return out
+
+export fn decode_f32(data vec(u8), order Order) Result(f32, Err):
+    ## Decodes a 32-bit floating-point value from exactly four bytes.
+    if data.len != 4:
+        return Err.Message("invalid f32 length")
+    return Fine(get_f32(data, 0, order))
+
+export fn decode_f64(data vec(u8), order Order) Result(f64, Err):
+    ## Decodes a 64-bit floating-point value from exactly eight bytes.
+    if data.len != 8:
+        return Err.Message("invalid f64 length")
+    return Fine(get_f64(data, 0, order))
+
+export fn swap_u16(value u16) u16:
+    ## Reverses the bytes of a 16-bit integer.
+    return (value << 8) | (value >> 8)
+
+export fn swap_u32(value u32) u32:
+    ## Reverses the bytes of a 32-bit integer.
+    return ((value & 0x000000FF) << 24)
+        | ((value & 0x0000FF00) << 8)
+        | ((value & 0x00FF0000) >> 8)
+        | ((value & 0xFF000000) >> 24)
+
+export fn swap_u64(value u64) u64:
+    ## Reverses the bytes of a 64-bit integer.
+    var high = (swap_u32((value & 0xFFFFFFFF) as u32) as u64) << 32
+    var low = swap_u32((value >> 32) as u32) as u64
+    return high | low
+
+fn bytes_eq(actual vec(u8), expected vec(u8)) bool:
+    ## Reports whether two byte vectors match.
+    if actual.len != expected.len:
+        return false
+    for i in range(actual.len):
+        if actual[i] != expected[i]:
+            return false
+    return true
+
+test "endian known encodings":
+    assert bytes_eq(encode_u16_le(0x1234), vec(u8)[0x34, 0x12])
+    assert bytes_eq(encode_u16_be(0x1234), vec(u8)[0x12, 0x34])
+    assert bytes_eq(encode_u32_le(0x1234_5678), vec(u8)[0x78, 0x56, 0x34, 0x12])
+    assert bytes_eq(encode_u32_be(0x1234_5678), vec(u8)[0x12, 0x34, 0x56, 0x78])
+    assert bytes_eq(
+        encode_u64_le(0x0102_0304_0506_0708),
+        vec(u8)[0x08, 0x07, 0x06, 0x05, 0x04, 0x03, 0x02, 0x01])
+    assert bytes_eq(
+        encode_u64_be(0x0102_0304_0506_0708),
+        vec(u8)[0x01, 0x02, 0x03, 0x04, 0x05, 0x06, 0x07, 0x08])
+
+test "endian reading and writing":
+    var out = vec(u8)(0)
+    append_u16(out, 0xABCD, Order.Little)
+    append_u32(out, 0xDEAD_BEEF, Order.Big)
+    append_i64(out, 0 - 2, Order.Little)
+    assert out.len == 14
+    assert get_u16(out, 0, Order.Little) == 0xABCD
+    assert get_u32(out, 2, Order.Big) == 0xDEAD_BEEF
+    assert get_i64(out, 6, Order.Little) == 0 - 2
+    var value = read_u16(out, 0, Order.Little) else:
+        assert false
+    assert value == 0xABCD
+    var value = read_u32(out, 2, Order.Big) else:
+        assert false
+    assert value == 0xDEAD_BEEF
+    var value = read_i64(out, 6, Order.Little) else:
+        assert false
+    assert value == 0 - 2
+    match read_u32(out, 13, Order.Little):
+        Fine(_):
+            assert false
+        Err(_):
+            assert true
+
+test "endian signed and float roundtrip":
+    var values = vec(i32)[0, 1, 0 - 1, 2147483647, 0 - 2147483648]
+    for i in range(values.len):
+        var le = encode_i32(values[i], Order.Little)
+        var be = encode_i32(values[i], Order.Big)
+        var a = decode_i32(le, Order.Little) else:
+            assert false
+        var b = decode_i32(be, Order.Big) else:
+            assert false
+        assert a == values[i]
+        assert b == values[i]
+    var single = encode_f32(3.5, Order.Little)
+    var back = decode_f32(single, Order.Little) else:
+        assert false
+    assert back == 3.5
+    var double = encode_f64(0 - 1234.5, Order.Big)
+    var back = decode_f64(double, Order.Big) else:
+        assert false
+    assert back == 0 - 1234.5
+    var out = vec(u8)(0)
+    append_f32(out, 1.25, Order.Big)
+    append_f64(out, 2.5, Order.Little)
+    var single = read_f32(out, 0, Order.Big) else:
+        assert false
+    assert single == 1.25
+    var wide = read_f64(out, 4, Order.Little) else:
+        assert false
+    assert wide == 2.5
+
+test "endian decoding lengths":
+    var value = decode_u16_le(vec(u8)[0x34, 0x12]) else:
+        assert false
+    assert value == 0x1234
+    match decode_u16(vec(u8)[1], Order.Little):
+        Fine(_):
+            assert false
+        Err(_):
+            assert true
+    match decode_u32(vec(u8)[1, 2, 3], Order.Little):
+        Fine(_):
+            assert false
+        Err(_):
+            assert true
+    match decode_f64(vec(u8)(4), Order.Little):
+        Fine(_):
+            assert false
+        Err(_):
+            assert true
+    match decode_u16(vec(u8)[1, 2], Order.Little):
+        Fine(value):
+            assert value == 0x0201
+        Err(_):
+            assert false
+
+test "endian byte swap and native order":
+    assert swap_u16(0x1234) == 0x3412
+    assert swap_u32(0x1234_5678) == 0x7856_3412
+    assert swap_u64(0x0102_0304_0506_0708) == 0x0807_0605_0403_0201
+    match native_order():
+        Little:
+            assert true
+        Big:
+            assert true

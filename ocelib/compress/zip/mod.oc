@@ -1,0 +1,493 @@
+## ZIP archive creation and extraction.
+##
+## Stored and DEFLATE-compressed members are supported. The writer uses the
+## UTF-8 name flag and falls back to stored data when compression would grow
+## an entry. ZIP64 is not emitted or accepted.
+##
+## SPDX-License-Identifier: GPL-3.0-only
+## (C) Navid Momtahen - 2026
+
+use std/compress/deflate
+use std/encoding/endian
+use std/string
+use std/time
+
+const LOCAL_SIGNATURE = 0x04034B50
+const CENTRAL_SIGNATURE = 0x02014B50
+const END_SIGNATURE = 0x06054B50
+const UTF8_FLAG = 0x0800
+const DIRECTORY_ATTRIBUTE = 0x10
+
+export enum Method:
+    ## Compression method used by an entry.
+    Stored
+    Deflated
+
+export type Entry:
+    ## One archive member.
+    name      str
+    data      vec(u8)
+    method    Method
+    mtime     i64
+    directory bool
+
+type Staged:
+    ## Writer bookkeeping for one member.
+    name         str
+    crc          u32
+    method       u16
+    compressed   usize
+    uncompressed usize
+    offset       u32
+    time         u16
+    date         u16
+    directory    bool
+
+export fn file(name str, data vec(u8)) Entry:
+    ## Creates a DEFLATE-compressed file entry.
+    return Entry(name, data, Method.Deflated, 0, false)
+
+export fn file_stored(name str, data vec(u8)) Entry:
+    ## Creates an uncompressed file entry.
+    return Entry(name, data, Method.Stored, 0, false)
+
+export fn dir(name str) Entry:
+    ## Creates a directory entry. A trailing slash is added when missing.
+    var path = name
+    if !string.ends_with(path, "/"):
+        path = path + "/"
+    return Entry(path, vec(u8)(0), Method.Stored, 0, true)
+
+export fn with_mtime(entry Entry, mtime i64) Entry:
+    ## Returns a copy of an entry with a different modification time.
+    var value = entry
+    value.mtime = mtime
+    return value
+
+fn is_deflated(method Method) bool:
+    ## Reports whether a method is DEFLATE.
+    if method is Deflated:
+        return true
+    return false
+
+fn method_code(method Method) u16:
+    ## Returns the ZIP method number.
+    if method is Deflated:
+        return 8
+    return 0
+
+fn method_from(code u16) Method:
+    ## Returns the method enum for a ZIP method number.
+    if code == 8:
+        return Method.Deflated
+    return Method.Stored
+
+fn crc32(data vec(u8)) u32:
+    ## CRC-32/ISO-HDLC, the checksum used by ZIP.
+    var crc u32 = 0xFFFF_FFFF
+    for i in range(data.len):
+        crc = crc ^ (data[i] as u32)
+        for bit in range(8):
+            if (crc & 1) != 0:
+                crc = (crc >> 1) ^ (0xEDB8_8320 as u32)
+            else:
+                crc = crc >> 1
+    return crc ^ 0xFFFF_FFFF
+
+fn text_bytes(text str) vec(u8):
+    ## Copies the bytes of a string.
+    var out = vec(u8)(0)
+    var raw = text.ptr()
+    for i in range(text.len):
+        out.push(raw[i])
+    return out
+
+fn slice_bytes(data vec(u8), at usize, count usize) vec(u8):
+    ## Copies a byte range.
+    var out = vec(u8)(0)
+    for i in range(count):
+        out.push(data[at + i])
+    return out
+
+fn push_bytes(out vec(u8), data vec(u8)):
+    ## Appends every byte in a vector.
+    for i in range(data.len):
+        out.push(data[i])
+
+fn write_u16(out vec(u8), value u16):
+    ## Appends a 16-bit little-endian value.
+    endian.append_u16_le(out, value)
+
+fn write_u32(out vec(u8), value u32):
+    ## Appends a 32-bit little-endian value.
+    endian.append_u32_le(out, value)
+
+fn dos_time(mtime i64) u16:
+    ## Converts an epoch timestamp into a DOS time field.
+    if mtime <= 0:
+        return 0
+    var value = time.from_epoch_utc(mtime)
+    return (((value.hour << 11) | (value.minute << 5) | (value.second / 2)) & 0xFFFF) as u16
+
+fn dos_date(mtime i64) u16:
+    ## Converts an epoch timestamp into a DOS date field.
+    if mtime <= 0:
+        return 0x21
+    var value = time.from_epoch_utc(mtime)
+    var year = value.year
+    if year < 1980:
+        year = 1980
+    if year > 2107:
+        year = 2107
+    return ((((year - 1980) << 9) | (value.month << 5) | value.day) & 0xFFFF) as u16
+
+fn epoch_from_dos(date u16, stamp u16) i64:
+    ## Converts DOS date and time fields into an epoch timestamp.
+    var year = 1980 + ((date >> 9) & 0x7F) as i32
+    var month = ((date >> 5) & 0x0F) as i32
+    var day = (date & 0x1F) as i32
+    var hour = ((stamp >> 11) & 0x1F) as i32
+    var minute = ((stamp >> 5) & 0x3F) as i32
+    var second = ((stamp & 0x1F) * 2) as i32
+    if month < 1 or month > 12:
+        month = 1
+    if day < 1 or day > 31:
+        day = 1
+    if hour > 23:
+        hour = 23
+    if minute > 59:
+        minute = 59
+    if second > 59:
+        second = 59
+    return time.to_epoch(time.DateTime(year, month, day, hour, minute, second, 0, 0, 0, 0, 0, true))
+
+export fn create(entries vec(Entry)) Result(vec(u8), Err):
+    ## Creates a ZIP archive from a list of entries.
+    var out = vec(u8)(0)
+    var staged = vec(Staged)(0)
+    for i in range(entries.len):
+        var entry = entries[i]
+        var name = entry.name
+        if name.len == 0:
+            return Err.Message("zip entry has an empty name")
+        if entry.directory:
+            if !string.ends_with(name, "/"):
+                name = name + "/"
+        var name_bytes = text_bytes(name)
+        if name_bytes.len > 65535:
+            return Err.Message("zip entry name is too long")
+        var payload = entry.data
+        if entry.directory:
+            payload = vec(u8)(0)
+        var crc = crc32(payload)
+        var method u16 = 0
+        var compressed = payload
+        if is_deflated(entry.method):
+            if payload.len > 0:
+                var candidate = deflate.compress(payload)
+                if candidate.len < payload.len:
+                    method = 8
+                    compressed = candidate
+        if compressed.len > 4294967295 or payload.len > 4294967295:
+            return Err.Message("zip entry is too large")
+        var offset = out.len
+        if offset > 4294967295:
+            return Err.Message("zip archive is too large")
+        var timestamp = dos_time(entry.mtime)
+        var date = dos_date(entry.mtime)
+        write_u32(out, LOCAL_SIGNATURE)
+        write_u16(out, 20)
+        write_u16(out, UTF8_FLAG)
+        write_u16(out, method)
+        write_u16(out, timestamp)
+        write_u16(out, date)
+        write_u32(out, crc)
+        write_u32(out, compressed.len as u32)
+        write_u32(out, payload.len as u32)
+        write_u16(out, name_bytes.len as u16)
+        write_u16(out, 0)
+        push_bytes(out, name_bytes)
+        push_bytes(out, compressed)
+        staged.push(Staged(
+            name,
+            crc,
+            method,
+            compressed.len,
+            payload.len,
+            offset as u32,
+            timestamp,
+            date,
+            entry.directory))
+    if staged.len > 65535:
+        return Err.Message("zip archive has too many entries")
+    var central_offset = out.len
+    for i in range(staged.len):
+        var item = staged[i]
+        var name_bytes = text_bytes(item.name)
+        write_u32(out, CENTRAL_SIGNATURE)
+        write_u16(out, 20)
+        write_u16(out, 20)
+        write_u16(out, UTF8_FLAG)
+        write_u16(out, item.method)
+        write_u16(out, item.time)
+        write_u16(out, item.date)
+        write_u32(out, item.crc)
+        write_u32(out, item.compressed as u32)
+        write_u32(out, item.uncompressed as u32)
+        write_u16(out, name_bytes.len as u16)
+        write_u16(out, 0)
+        write_u16(out, 0)
+        write_u16(out, 0)
+        write_u16(out, 0)
+        var attributes u32 = 0
+        if item.directory:
+            attributes = DIRECTORY_ATTRIBUTE
+        write_u32(out, attributes)
+        write_u32(out, item.offset)
+        push_bytes(out, name_bytes)
+    var central_size = out.len - central_offset
+    if central_offset > 4294967295 or central_size > 4294967295:
+        return Err.Message("zip archive is too large")
+    write_u32(out, END_SIGNATURE)
+    write_u16(out, 0)
+    write_u16(out, 0)
+    write_u16(out, staged.len as u16)
+    write_u16(out, staged.len as u16)
+    write_u32(out, central_size as u32)
+    write_u32(out, central_offset as u32)
+    write_u16(out, 0)
+    return Fine(out)
+
+export fn create_one(entry Entry) Result(vec(u8), Err):
+    ## Creates a ZIP archive containing one entry.
+    return create(vec(Entry)[entry])
+
+fn find_end(data vec(u8)) Option(usize):
+    ## Finds the end-of-central-directory record.
+    if data.len < 22:
+        return None
+    var at = data.len - 22
+    for:
+        if endian.get_u32_le(data, at) == END_SIGNATURE:
+            return Some(at)
+        if at == 0:
+            break
+        at -= 1
+    return None
+
+export fn read(data vec(u8)) Result(vec(Entry), Err):
+    ## Reads every member of a ZIP archive.
+    var end = find_end(data) else:
+        return Err.Message("zip end record not found")
+    var count = endian.get_u16_le(data, end + 10)
+    var central_size = endian.get_u32_le(data, end + 12)
+    var central_offset = endian.get_u32_le(data, end + 16)
+    var offset = central_offset as usize
+    if offset > data.len:
+        return Err.Message("invalid zip central directory")
+    if central_size as usize > data.len - offset:
+        return Err.Message("invalid zip central directory")
+    var entries = vec(Entry)(0)
+    var at = offset
+    for i in range(count as usize):
+        if at + 46 > data.len:
+            return Err.Message("truncated zip central directory")
+        if endian.get_u32_le(data, at) != CENTRAL_SIGNATURE:
+            return Err.Message("invalid zip central header")
+        var method = endian.get_u16_le(data, at + 10)
+        var stamp = endian.get_u16_le(data, at + 12)
+        var date = endian.get_u16_le(data, at + 14)
+        var expected_crc = endian.get_u32_le(data, at + 16)
+        var compressed_size = endian.get_u32_le(data, at + 20)
+        var uncompressed_size = endian.get_u32_le(data, at + 24)
+        var name_len = endian.get_u16_le(data, at + 28) as usize
+        var extra_len = endian.get_u16_le(data, at + 30) as usize
+        var comment_len = endian.get_u16_le(data, at + 32) as usize
+        var external = endian.get_u32_le(data, at + 38)
+        var local_offset = endian.get_u32_le(data, at + 42) as usize
+        var next = at + 46 + name_len + extra_len + comment_len
+        if next > data.len:
+            return Err.Message("truncated zip central directory")
+        var name = slice_bytes(data, at + 46, name_len).to_str()
+        if local_offset + 30 > data.len:
+            return Err.Message("invalid zip local header offset")
+        if endian.get_u32_le(data, local_offset) != LOCAL_SIGNATURE:
+            return Err.Message("invalid zip local header")
+        var local_name = endian.get_u16_le(data, local_offset + 26) as usize
+        var local_extra = endian.get_u16_le(data, local_offset + 28) as usize
+        var payload_at = local_offset + 30 + local_name + local_extra
+        if payload_at > data.len:
+            return Err.Message("truncated zip payload")
+        if compressed_size as usize > data.len - payload_at:
+            return Err.Message("truncated zip payload")
+        var compressed = slice_bytes(data, payload_at, compressed_size as usize)
+        var payload = vec(u8)(0)
+        if method == 0:
+            payload = compressed
+        elif method == 8:
+            var limit = uncompressed_size as usize
+            if uncompressed_size < 4294967295:
+                limit += 1
+            var inflated = deflate.decompress_limit(compressed, limit) else:
+                return Err.Message("corrupt zip deflate payload")
+            payload = inflated
+        else:
+            return Err.Message("unsupported zip compression method")
+        if payload.len as u32 != uncompressed_size:
+            return Err.Message("zip size mismatch")
+        if crc32(payload) != expected_crc:
+            return Err.Message("zip checksum mismatch")
+        var directory = false
+        if string.ends_with(name, "/"):
+            directory = true
+        if (external & DIRECTORY_ATTRIBUTE) != 0:
+            directory = true
+        entries.push(Entry(name, payload, method_from(method), epoch_from_dos(date, stamp), directory))
+        at = next
+    return Fine(entries)
+
+export fn names(data vec(u8)) Result(vec(str), Err):
+    ## Returns the names of every member in an archive.
+    var entries = read(data)?
+    var out = vec(str)(0)
+    for i in range(entries.len):
+        out.push(entries[i].name)
+    return Fine(out)
+
+export fn contains(data vec(u8), name str) Result(bool, Err):
+    ## Reports whether an archive has a member with a given name.
+    var entries = read(data)?
+    for i in range(entries.len):
+        if entries[i].name == name:
+            return Fine(true)
+    return Fine(false)
+
+export fn extract(data vec(u8), name str) Result(vec(u8), Err):
+    ## Returns the contents of a file member.
+    var entries = read(data)?
+    for i in range(entries.len):
+        if entries[i].name == name:
+            if entries[i].directory:
+                return Err.Message("zip entry is a directory")
+            return Fine(entries[i].data)
+    return Err.Message("zip entry not found")
+
+fn bytes_eq(actual vec(u8), expected vec(u8)) bool:
+    ## Reports whether two byte vectors match.
+    if actual.len != expected.len:
+        return false
+    for i in range(actual.len):
+        if actual[i] != expected[i]:
+            return false
+    return true
+
+test "zip roundtrip":
+    var payload = vec(u8)(0)
+    for i in range(5000):
+        payload.push((i * 13 + 7) as u8)
+    var entries = vec(Entry)(0)
+    entries.push(file("hello.txt", text_bytes("hello zip")))
+    entries.push(file("data.bin", payload))
+    entries.push(file_stored("stored.bin", text_bytes("abc")))
+    entries.push(dir("folder"))
+    var archive = create(entries) else:
+        assert false
+    assert archive.len > 22
+    var parsed = read(archive) else:
+        assert false
+    assert parsed.len == 4
+    assert parsed[0].name == "hello.txt"
+    assert parsed[0].data.to_str() == "hello zip"
+    assert parsed[1].data.len == payload.len
+    assert parsed[1].data[4999] == payload[4999]
+    assert parsed[2].data.to_str() == "abc"
+    assert parsed[3].directory
+    assert string.ends_with(parsed[3].name, "/")
+    var text = extract(archive, "hello.txt") else:
+        assert false
+    assert text.to_str() == "hello zip"
+    var stored = extract(archive, "stored.bin") else:
+        assert false
+    assert stored.to_str() == "abc"
+    var has_data = contains(archive, "data.bin") else:
+        assert false
+    assert has_data
+    var listed = names(archive) else:
+        assert false
+    assert listed.len == 4
+    assert listed[3] == "folder/"
+
+test "zip empty archive":
+    var archive = create(vec(Entry)(0)) else:
+        assert false
+    assert archive.len == 22
+    var parsed = read(archive) else:
+        assert false
+    assert parsed.len == 0
+    var listed = names(archive) else:
+        assert false
+    assert listed.len == 0
+
+test "zip corruption":
+    var archive = create(vec(Entry)[file("a.txt", text_bytes("abcdef"))]) else:
+        assert false
+    var broken = vec(u8)(0)
+    for i in range(archive.len):
+        broken.push(archive[i])
+    broken[40] = broken[40] ^ 1
+    match read(broken):
+        Fine(_):
+            assert false
+        Err(_):
+            assert true
+    match read(vec(u8)[1, 2, 3]):
+        Fine(_):
+            assert false
+        Err(_):
+            assert true
+    var good = create(vec(Entry)[file_stored("a.txt", text_bytes("abcdef"))]) else:
+        assert false
+    var damaged = vec(u8)(0)
+    for i in range(good.len):
+        damaged.push(good[i])
+    damaged[35] = damaged[35] ^ 1
+    match read(damaged):
+        Fine(_):
+            assert false
+        Err(_):
+            assert true
+    match extract(good, "missing"):
+        Fine(_):
+            assert false
+        Err(_):
+            assert true
+    var directory = create(vec(Entry)[dir("folder")]) else:
+        assert false
+    match extract(directory, "folder/"):
+        Fine(_):
+            assert false
+        Err(_):
+            assert true
+
+test "zip timestamps and stale entries":
+    var stamp = time.to_epoch(time.DateTime(2024, 5, 6, 7, 8, 10, 0, 0, 0, 0, 0, true))
+    var entry = with_mtime(file("dated.txt", text_bytes("dated")), stamp)
+    var archive = create(vec(Entry)[entry]) else:
+        assert false
+    var parsed = read(archive) else:
+        assert false
+    assert parsed.len == 1
+    var value = time.from_epoch_utc(parsed[0].mtime)
+    assert value.year == 2024
+    assert value.month == 5
+    assert value.day == 6
+    assert value.hour == 7
+    assert value.minute == 8
+    assert value.second == 10
+    var empty = file("empty.txt", vec(u8)(0))
+    var archive = create(vec(Entry)[empty]) else:
+        assert false
+    var parsed = read(archive) else:
+        assert false
+    assert parsed.len == 1
+    assert parsed[0].data.len == 0

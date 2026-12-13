@@ -24,6 +24,9 @@ const TCC_STDATOMIC_H: &str = include_str!("../runtime/tcc_stdatomic.h");
 const OCNET_C: &str = include_str!("../runtime/ocnet.c");
 const OCOS_C: &str = include_str!("../runtime/ocos.c");
 const OCHTTP_C: &str = include_str!("../runtime/ochttp.c");
+const OCENC_C: &str = include_str!("../runtime/ocenc.c");
+const OCTERM_C: &str = include_str!("../runtime/octerm.c");
+const OCTLS_C: &str = include_str!("../runtime/octls.c");
 
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum Cmd {
@@ -1023,8 +1026,10 @@ fn build(
     }
 
     let needs_http = uses_http(program);
+    let needs_tls = uses_tls(program);
+    let needs_term = uses_term(program);
     let objects = runtime_objects(
-        opts, settings, &threads, pal_file, &dir, needs_http, &work_dir,
+        opts, settings, &threads, pal_file, &dir, needs_http, needs_tls, needs_term, &work_dir,
     )?;
     let mut cmd = Proc::new(&settings.cc);
     cmd.current_dir(&work_dir)
@@ -1114,12 +1119,21 @@ fn jit_compile(
         .arg(dir.join("ocrt.c"))
         .arg(dir.join(pal_file))
         .arg(dir.join("ocnet.c"))
-        .arg(dir.join("ocos.c"));
+        .arg(dir.join("ocos.c"))
+        .arg(dir.join("ocenc.c"));
     for flag in &settings.cflags {
         cmd.arg(flag);
     }
     if uses_http(program) {
         cmd.arg(dir.join("ochttp.c"));
+    }
+    if uses_term(program) {
+        cmd.arg(dir.join("octerm.c"));
+    }
+    if uses_tls(program) {
+        cmd.arg(dir.join("octls.c"));
+        cmd.arg("-lssl");
+        cmd.arg("-lcrypto");
     }
     cmd.arg("-lm");
     if opts.target.os == "linux" {
@@ -1201,6 +1215,9 @@ fn write_runtime(dir: &Path) -> Result<(), String> {
     fs::write(dir.join("ocnet.c"), OCNET_C).map_err(|e| e.to_string())?;
     fs::write(dir.join("ocos.c"), OCOS_C).map_err(|e| e.to_string())?;
     fs::write(dir.join("ochttp.c"), OCHTTP_C).map_err(|e| e.to_string())?;
+    fs::write(dir.join("ocenc.c"), OCENC_C).map_err(|e| e.to_string())?;
+    fs::write(dir.join("octerm.c"), OCTERM_C).map_err(|e| e.to_string())?;
+    fs::write(dir.join("octls.c"), OCTLS_C).map_err(|e| e.to_string())?;
     Ok(())
 }
 
@@ -1222,9 +1239,11 @@ fn runtime_objects(
     pal_file: &str,
     src_dir: &Path,
     needs_http: bool,
+    needs_tls: bool,
+    needs_term: bool,
     work_dir: &Path,
 ) -> Result<Vec<PathBuf>, String> {
-    let key = runtime_cache_key(opts, settings, threads, pal_file, needs_http);
+    let key = runtime_cache_key(opts, settings, threads, pal_file, needs_http, needs_tls, needs_term);
     let cache = cache_root().join(format!("runtime-{:016x}", key));
     fs::create_dir_all(&cache).map_err(|e| format!("cannot create {}: {}", cache.display(), e))?;
     let mut sources = vec![
@@ -1232,9 +1251,16 @@ fn runtime_objects(
         (pal_file, "ocpal.o"),
         ("ocnet.c", "ocnet.o"),
         ("ocos.c", "ocos.o"),
+        ("ocenc.c", "ocenc.o"),
     ];
     if needs_http {
         sources.push(("ochttp.c", "ochttp.o"));
+    }
+    if needs_tls {
+        sources.push(("octls.c", "octls.o"));
+    }
+    if needs_term {
+        sources.push(("octerm.c", "octerm.o"));
     }
     let mut objects = Vec::new();
     for (src, name) in sources {
@@ -1280,6 +1306,8 @@ fn runtime_cache_key(
     threads: &str,
     pal_file: &str,
     needs_http: bool,
+    needs_tls: bool,
+    needs_term: bool,
 ) -> u64 {
     let mut hash = 0xcbf29ce484222325u64;
     for part in [
@@ -1289,7 +1317,10 @@ fn runtime_cache_key(
         OC_ATOMIC_H,
         OCNET_C,
         OCOS_C,
+        OCENC_C,
         if needs_http { OCHTTP_C } else { "" },
+        if needs_tls { OCTLS_C } else { "" },
+        if needs_term { OCTERM_C } else { "" },
         if pal_file == "ocpal_linux.c" {
             OCPAL_LINUX_C
         } else {
@@ -1315,6 +1346,8 @@ fn runtime_cache_key(
             opts.gc_verify as u8,
             opts.deterministic as u8,
             needs_http as u8,
+            needs_tls as u8,
+            needs_term as u8,
         ],
     );
     hash
@@ -1350,6 +1383,20 @@ fn uses_http(program: &crate::sem::program::Program) -> bool {
         .any(|ext| ext.symbol.starts_with("oc_http_"))
 }
 
+fn uses_tls(program: &crate::sem::program::Program) -> bool {
+    program
+        .externs
+        .iter()
+        .any(|ext| ext.symbol.starts_with("oc_tls_"))
+}
+
+fn uses_term(program: &crate::sem::program::Program) -> bool {
+    program
+        .externs
+        .iter()
+        .any(|ext| ext.symbol.starts_with("oc_term_"))
+}
+
 fn extern_libs(program: &crate::sem::program::Program) -> Vec<String> {
     let mut libs = Vec::new();
     for ext in &program.externs {
@@ -1367,6 +1414,14 @@ fn extern_libs(program: &crate::sem::program::Program) -> Vec<String> {
     }
     if uses_http(program) && !libs.iter().any(|flag| flag == "-lcurl") {
         libs.push("-lcurl".into());
+    }
+    if uses_tls(program) {
+        if !libs.iter().any(|flag| flag == "-lssl") {
+            libs.push("-lssl".into());
+        }
+        if !libs.iter().any(|flag| flag == "-lcrypto") {
+            libs.push("-lcrypto".into());
+        }
     }
     libs
 }

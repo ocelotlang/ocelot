@@ -1,0 +1,192 @@
+## TLS client sessions built on OpenSSL.
+##
+## Importing this module links `libssl` and `libcrypto`. Certificate and host
+## name verification are enabled by default; pass `verify` as `false` only for
+## controlled test endpoints.
+##
+## SPDX-License-Identifier: GPL-3.0-only
+## (C) Navid Momtahen - 2026
+
+use std/net
+
+## Binds the external `oc_tls_new` function.
+extern "C" fn oc_tls_new(fd isize, server_name str, verify i32, ca_file str, ca_path str) isize :: "oc_tls_new"
+## Binds the external `oc_tls_read` function.
+extern "C" fn oc_tls_read(handle isize, buffer ptr(u8), capacity usize) i64 :: "oc_tls_read"
+## Binds the external `oc_tls_write` function.
+extern "C" fn oc_tls_write(handle isize, buffer ptr(u8), capacity usize) i64 :: "oc_tls_write"
+## Binds the external `oc_tls_shutdown` function.
+extern "C" fn oc_tls_shutdown(handle isize) i32 :: "oc_tls_shutdown"
+## Binds the external `oc_tls_free` function.
+extern "C" fn oc_tls_free(handle isize) void :: "oc_tls_free"
+## Binds the external `oc_tls_verify_result` function.
+extern "C" fn oc_tls_verify_result(handle isize) i32 :: "oc_tls_verify_result"
+## Binds the external `oc_tls_pending` function.
+extern "C" fn oc_tls_pending(handle isize) i32 :: "oc_tls_pending"
+## Binds the external `oc_tls_session_reused` function.
+extern "C" fn oc_tls_session_reused(handle isize) i32 :: "oc_tls_session_reused"
+## Binds the external `oc_tls_last_error` function.
+extern "C" fn oc_tls_last_error() str :: "oc_tls_last_error"
+## Binds the external `oc_tls_error` function.
+extern "C" fn oc_tls_error(handle isize) str :: "oc_tls_error"
+## Binds the external `oc_tls_version` function.
+extern "C" fn oc_tls_version(handle isize) str :: "oc_tls_version"
+## Binds the external `oc_tls_cipher` function.
+extern "C" fn oc_tls_cipher(handle isize) str :: "oc_tls_cipher"
+## Binds the external `oc_tls_peer_subject` function.
+extern "C" fn oc_tls_peer_subject(handle isize) str :: "oc_tls_peer_subject"
+## Binds the external `oc_tls_peer_issuer` function.
+extern "C" fn oc_tls_peer_issuer(handle isize) str :: "oc_tls_peer_issuer"
+## Binds the external `oc_tls_peer_pem` function.
+extern "C" fn oc_tls_peer_pem(handle isize) str :: "oc_tls_peer_pem"
+
+export type Session:
+    ## A TCP socket with an established TLS session.
+    socket      net.Socket
+    handle      isize
+    server_name str
+
+export fn connect(host str, port i32) Result(Session, Err):
+    ## Connects to a host and performs a verified TLS handshake.
+    return connect_with(host, port, host, true, "", "")
+
+export fn connect_with(host str, port i32, server_name str, verify bool, ca_file str, ca_path str) Result(Session, Err):
+    ## Connects with explicit verification and CA settings.
+    var socket = net.tcp_connect(host, port) else:
+        return Err.Message("could not connect to " + host)
+    return handshake(socket, server_name, verify, ca_file, ca_path)
+
+export fn wrap(socket net.Socket, server_name str) Result(Session, Err):
+    ## Starts a verified TLS handshake on an existing socket.
+    return wrap_with(socket, server_name, true, "", "")
+
+export fn wrap_with(socket net.Socket, server_name str, verify bool, ca_file str, ca_path str) Result(Session, Err):
+    ## Starts a TLS handshake with explicit verification and CA settings.
+    return handshake(socket, server_name, verify, ca_file, ca_path)
+
+fn handshake(socket net.Socket, server_name str, verify bool, ca_file str, ca_path str) Result(Session, Err):
+    ## Performs the TLS handshake and cleans up on failure.
+    var flag = 0
+    if verify:
+        flag = 1
+    var handle = oc_tls_new(socket.handle, server_name, flag, ca_file, ca_path)
+    if handle == 0:
+        var message = oc_tls_last_error()
+        if message.len == 0:
+            message = "TLS handshake failed"
+        net.close(socket)
+        return Err.Message(message)
+    return Fine(Session(socket, handle, server_name))
+
+export fn read(session Session, capacity usize) Result(vec(u8), Err):
+    ## Reads up to `capacity` decrypted bytes.
+    if capacity == 0:
+        return Fine(vec(u8)(0))
+    var buffer = vec(u8)(capacity)
+    var count = oc_tls_read(session.handle, buffer.ptr(), capacity)
+    if count < 0:
+        return Err.Message(error(session))
+    var out = vec(u8)(0)
+    for i in range(count as usize):
+        out.push(buffer[i])
+    return Fine(out)
+
+export fn read_text(session Session, capacity usize) Result(str, Err):
+    ## Reads decrypted bytes and converts them to text.
+    var data = read(session, capacity) else:
+        return Err.Message("could not read TLS session")
+    return Fine(data.to_str())
+
+export fn read_into(session Session, buffer ptr(u8), capacity usize) i64:
+    ## Reads directly into a caller-provided buffer.
+    return oc_tls_read(session.handle, buffer, capacity)
+
+export fn write(session Session, data vec(u8)) Result(usize, Err):
+    ## Writes a byte vector.
+    var count = oc_tls_write(session.handle, data.ptr(), data.len)
+    if count < 0:
+        return Err.Message(error(session))
+    return Fine(count as usize)
+
+export fn write_bytes(session Session, data ptr(u8), length usize) Result(usize, Err):
+    ## Writes a caller-provided buffer.
+    var count = oc_tls_write(session.handle, data, length)
+    if count < 0:
+        return Err.Message(error(session))
+    return Fine(count as usize)
+
+export fn write_text(session Session, text str) Result(usize, Err):
+    ## Writes UTF-8 text.
+    var count = oc_tls_write(session.handle, text.ptr(), text.len)
+    if count < 0:
+        return Err.Message(error(session))
+    return Fine(count as usize)
+
+export fn shutdown(session Session) bool:
+    ## Sends a TLS close-notify record.
+    return oc_tls_shutdown(session.handle) == 0
+
+export fn close(session Session):
+    ## Frees the TLS session and closes the underlying socket.
+    oc_tls_free(session.handle)
+    net.close(session.socket)
+
+export fn error(session Session) str:
+    ## Returns the last error recorded for a session.
+    return oc_tls_error(session.handle)
+
+export fn last_error() str:
+    ## Returns the last handshake-level error.
+    return oc_tls_last_error()
+
+export fn verify_result(session Session) i32:
+    ## Returns the OpenSSL certificate verification result.
+    return oc_tls_verify_result(session.handle)
+
+export fn is_verified(session Session) bool:
+    ## Reports whether certificate verification succeeded.
+    return verify_result(session) == 0
+
+export fn pending(session Session) i32:
+    ## Returns the number of buffered decrypted bytes.
+    return oc_tls_pending(session.handle)
+
+export fn session_reused(session Session) bool:
+    ## Reports whether the session was resumed.
+    return oc_tls_session_reused(session.handle) != 0
+
+export fn version(session Session) str:
+    ## Returns the negotiated TLS protocol version.
+    return oc_tls_version(session.handle)
+
+export fn cipher(session Session) str:
+    ## Returns the negotiated cipher suite.
+    return oc_tls_cipher(session.handle)
+
+export fn peer_subject(session Session) str:
+    ## Returns the peer certificate subject.
+    return oc_tls_peer_subject(session.handle)
+
+export fn peer_issuer(session Session) str:
+    ## Returns the peer certificate issuer.
+    return oc_tls_peer_issuer(session.handle)
+
+export fn peer_pem(session Session) str:
+    ## Returns the peer certificate in PEM form.
+    return oc_tls_peer_pem(session.handle)
+
+export fn set_timeout(session Session, ms i32) bool:
+    ## Sets the socket read and write timeout.
+    return net.set_timeout(session.socket, ms)
+
+export fn local_port(session Session) i32:
+    ## Returns the local TCP port.
+    return net.local_port(session.socket)
+
+test "tls connection failure":
+    match connect("127.0.0.1", 1):
+        Fine(session):
+            close(session)
+            assert false
+        Err(_):
+            assert true

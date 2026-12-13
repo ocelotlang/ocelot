@@ -1,0 +1,597 @@
+## Terminal control, ANSI colors, cursor movement, key input, and line editing.
+##
+## The platform layer enables virtual-terminal processing on Windows and uses
+## termios plus poll on POSIX systems. Color helpers always build ANSI strings;
+## use `supports_color` before emitting them to a non-terminal stream.
+##
+## SPDX-License-Identifier: GPL-3.0-only
+## (C) Navid Momtahen - 2026
+
+use std/env
+use std/fmt
+use std/stdio
+use std/string
+
+## Binds the external `oc_term_isatty` function.
+extern "C" fn oc_term_isatty(fd i32) i32 :: "oc_term_isatty"
+## Binds the external `oc_term_enable_ansi` function.
+extern "C" fn oc_term_enable_ansi() i32 :: "oc_term_enable_ansi"
+## Binds the external `oc_term_width` function.
+extern "C" fn oc_term_width() i32 :: "oc_term_width"
+## Binds the external `oc_term_height` function.
+extern "C" fn oc_term_height() i32 :: "oc_term_height"
+## Binds the external `oc_term_raw_mode` function.
+extern "C" fn oc_term_raw_mode() i32 :: "oc_term_raw_mode"
+## Binds the external `oc_term_cooked_mode` function.
+extern "C" fn oc_term_cooked_mode() i32 :: "oc_term_cooked_mode"
+## Binds the external `oc_term_read_key` function.
+extern "C" fn oc_term_read_key(timeout_ms i32) i32 :: "oc_term_read_key"
+## Binds the external `oc_term_clear` function.
+extern "C" fn oc_term_clear() i32 :: "oc_term_clear"
+## Binds the external `oc_term_clear_line` function.
+extern "C" fn oc_term_clear_line() i32 :: "oc_term_clear_line"
+## Binds the external `oc_term_erase_down` function.
+extern "C" fn oc_term_erase_down() i32 :: "oc_term_erase_down"
+## Binds the external `oc_term_erase_up` function.
+extern "C" fn oc_term_erase_up() i32 :: "oc_term_erase_up"
+## Binds the external `oc_term_move_to` function.
+extern "C" fn oc_term_move_to(row i32, column i32) i32 :: "oc_term_move_to"
+## Binds the external `oc_term_move_up` function.
+extern "C" fn oc_term_move_up(count i32) i32 :: "oc_term_move_up"
+## Binds the external `oc_term_move_down` function.
+extern "C" fn oc_term_move_down(count i32) i32 :: "oc_term_move_down"
+## Binds the external `oc_term_move_left` function.
+extern "C" fn oc_term_move_left(count i32) i32 :: "oc_term_move_left"
+## Binds the external `oc_term_move_right` function.
+extern "C" fn oc_term_move_right(count i32) i32 :: "oc_term_move_right"
+## Binds the external `oc_term_hide_cursor` function.
+extern "C" fn oc_term_hide_cursor() i32 :: "oc_term_hide_cursor"
+## Binds the external `oc_term_show_cursor` function.
+extern "C" fn oc_term_show_cursor() i32 :: "oc_term_show_cursor"
+## Binds the external `oc_term_save_cursor` function.
+extern "C" fn oc_term_save_cursor() i32 :: "oc_term_save_cursor"
+## Binds the external `oc_term_restore_cursor` function.
+extern "C" fn oc_term_restore_cursor() i32 :: "oc_term_restore_cursor"
+## Binds the external `oc_term_bell` function.
+extern "C" fn oc_term_bell() i32 :: "oc_term_bell"
+## Binds the external `oc_term_scroll_region` function.
+extern "C" fn oc_term_scroll_region(top i32, bottom i32) i32 :: "oc_term_scroll_region"
+## Binds the external `oc_term_reset_scroll_region` function.
+extern "C" fn oc_term_reset_scroll_region() i32 :: "oc_term_reset_scroll_region"
+## Binds the external `oc_term_set_title` function.
+extern "C" fn oc_term_set_title(text str) i32 :: "oc_term_set_title"
+
+const KEY_UP_VALUE = 0x100
+const KEY_DOWN_VALUE = 0x101
+const KEY_RIGHT_VALUE = 0x102
+const KEY_LEFT_VALUE = 0x103
+const KEY_HOME_VALUE = 0x104
+const KEY_END_VALUE = 0x105
+const KEY_DELETE_VALUE = 0x106
+const KEY_PAGE_UP_VALUE = 0x107
+const KEY_PAGE_DOWN_VALUE = 0x108
+const KEY_INSERT_VALUE = 0x109
+
+export enum Color:
+    ## ANSI foreground and background colors.
+    Default
+    Black
+    Red
+    Green
+    Yellow
+    Blue
+    Magenta
+    Cyan
+    White
+    BrightBlack
+    BrightRed
+    BrightGreen
+    BrightYellow
+    BrightBlue
+    BrightMagenta
+    BrightCyan
+    BrightWhite
+
+export enum Style:
+    ## ANSI text styles.
+    Bold
+    Dim
+    Italic
+    Underline
+    Blink
+    Reverse
+    Hidden
+    Strikethrough
+
+export fn is_tty(fd i32) bool:
+    ## Reports whether a file descriptor is attached to a terminal.
+    return oc_term_isatty(fd) != 0
+
+export fn isatty(fd i32) bool:
+    ## Alias for `is_tty`.
+    return is_tty(fd)
+
+export fn is_stdin_tty() bool:
+    ## Reports whether standard input is a terminal.
+    return is_tty(0)
+
+export fn is_stdout_tty() bool:
+    ## Reports whether standard output is a terminal.
+    return is_tty(1)
+
+export fn is_stderr_tty() bool:
+    ## Reports whether standard error is a terminal.
+    return is_tty(2)
+
+export fn enable_ansi() bool:
+    ## Enables ANSI escape processing on platforms that require it.
+    return oc_term_enable_ansi() != 0
+
+export fn supports_color() bool:
+    ## Reports whether ANSI color should be emitted to standard output.
+    if env.has("NO_COLOR"):
+        return false
+    if env.get_or("TERM", "") == "dumb":
+        return false
+    if !is_stdout_tty():
+        return false
+    static if target.os == "windows":
+        return enable_ansi()
+    else:
+        return true
+
+export fn width() i32:
+    ## Width of the terminal in columns.
+    return oc_term_width()
+
+export fn height() i32:
+    ## Height of the terminal in rows.
+    return oc_term_height()
+
+export fn clear() bool:
+    ## Clears the screen and moves the cursor home.
+    return oc_term_clear() != 0
+
+export fn clear_line() bool:
+    ## Clears the current line.
+    return oc_term_clear_line() != 0
+
+export fn erase_down() bool:
+    ## Erases from the cursor to the end of the screen.
+    return oc_term_erase_down() != 0
+
+export fn erase_up() bool:
+    ## Erases from the cursor to the start of the screen.
+    return oc_term_erase_up() != 0
+
+export fn move_to(row i32, column i32) bool:
+    ## Moves the cursor to a one-based row and column.
+    return oc_term_move_to(row, column) != 0
+
+export fn move_up(count i32) bool:
+    ## Moves the cursor up by `count` rows.
+    return oc_term_move_up(count) != 0
+
+export fn move_down(count i32) bool:
+    ## Moves the cursor down by `count` rows.
+    return oc_term_move_down(count) != 0
+
+export fn move_left(count i32) bool:
+    ## Moves the cursor left by `count` columns.
+    return oc_term_move_left(count) != 0
+
+export fn move_right(count i32) bool:
+    ## Moves the cursor right by `count` columns.
+    return oc_term_move_right(count) != 0
+
+export fn hide_cursor() bool:
+    ## Hides the cursor.
+    return oc_term_hide_cursor() != 0
+
+export fn show_cursor() bool:
+    ## Shows the cursor.
+    return oc_term_show_cursor() != 0
+
+export fn save_cursor() bool:
+    ## Saves the cursor position.
+    return oc_term_save_cursor() != 0
+
+export fn restore_cursor() bool:
+    ## Restores the saved cursor position.
+    return oc_term_restore_cursor() != 0
+
+export fn bell() bool:
+    ## Rings the terminal bell.
+    return oc_term_bell() != 0
+
+export fn scroll_region(top i32, bottom i32) bool:
+    ## Restricts scrolling to a one-based row range.
+    return oc_term_scroll_region(top, bottom) != 0
+
+export fn reset_scroll_region() bool:
+    ## Restores the full-screen scrolling region.
+    return oc_term_reset_scroll_region() != 0
+
+export fn set_title(text str) bool:
+    ## Sets the terminal window title.
+    return oc_term_set_title(text) != 0
+
+export fn raw_mode() bool:
+    ## Switches standard input to unbuffered raw mode.
+    return oc_term_raw_mode() != 0
+
+export fn cooked_mode() bool:
+    ## Restores the terminal mode saved by `raw_mode`.
+    return oc_term_cooked_mode() != 0
+
+export fn read_key(timeout_ms i32) Option(i32):
+    ## Reads one key. A negative timeout blocks; zero polls without waiting.
+    var key = oc_term_read_key(timeout_ms)
+    if key < 0:
+        return None
+    return Some(key)
+
+export fn key_up() i32:
+    ## Code returned for the up arrow.
+    return KEY_UP_VALUE
+
+export fn key_down() i32:
+    ## Code returned for the down arrow.
+    return KEY_DOWN_VALUE
+
+export fn key_right() i32:
+    ## Code returned for the right arrow.
+    return KEY_RIGHT_VALUE
+
+export fn key_left() i32:
+    ## Code returned for the left arrow.
+    return KEY_LEFT_VALUE
+
+export fn key_home() i32:
+    ## Code returned for Home.
+    return KEY_HOME_VALUE
+
+export fn key_end() i32:
+    ## Code returned for End.
+    return KEY_END_VALUE
+
+export fn key_delete() i32:
+    ## Code returned for Delete.
+    return KEY_DELETE_VALUE
+
+export fn key_page_up() i32:
+    ## Code returned for Page Up.
+    return KEY_PAGE_UP_VALUE
+
+export fn key_page_down() i32:
+    ## Code returned for Page Down.
+    return KEY_PAGE_DOWN_VALUE
+
+export fn key_insert() i32:
+    ## Code returned for Insert.
+    return KEY_INSERT_VALUE
+
+export fn key_enter() i32:
+    ## Code returned for Enter.
+    return 10
+
+export fn key_tab() i32:
+    ## Code returned for Tab.
+    return 9
+
+export fn key_backspace() i32:
+    ## Code returned for Backspace.
+    return 8
+
+export fn key_escape() i32:
+    ## Code returned for Escape.
+    return 27
+
+fn foreground_code(color Color) i32:
+    ## Returns the ANSI foreground code for a color.
+    if color is Default:
+        return 39
+    if color is Black:
+        return 30
+    if color is Red:
+        return 31
+    if color is Green:
+        return 32
+    if color is Yellow:
+        return 33
+    if color is Blue:
+        return 34
+    if color is Magenta:
+        return 35
+    if color is Cyan:
+        return 36
+    if color is White:
+        return 37
+    if color is BrightBlack:
+        return 90
+    if color is BrightRed:
+        return 91
+    if color is BrightGreen:
+        return 92
+    if color is BrightYellow:
+        return 93
+    if color is BrightBlue:
+        return 94
+    if color is BrightMagenta:
+        return 95
+    if color is BrightCyan:
+        return 96
+    return 97
+
+fn background_code(color Color) i32:
+    ## Returns the ANSI background code for a color.
+    if color is Default:
+        return 49
+    if color is Black:
+        return 40
+    if color is Red:
+        return 41
+    if color is Green:
+        return 42
+    if color is Yellow:
+        return 43
+    if color is Blue:
+        return 44
+    if color is Magenta:
+        return 45
+    if color is Cyan:
+        return 46
+    if color is White:
+        return 47
+    if color is BrightBlack:
+        return 100
+    if color is BrightRed:
+        return 101
+    if color is BrightGreen:
+        return 102
+    if color is BrightYellow:
+        return 103
+    if color is BrightBlue:
+        return 104
+    if color is BrightMagenta:
+        return 105
+    if color is BrightCyan:
+        return 106
+    return 107
+
+fn style_code(style Style) i32:
+    ## Returns the ANSI code for a text style.
+    if style is Bold:
+        return 1
+    if style is Dim:
+        return 2
+    if style is Italic:
+        return 3
+    if style is Underline:
+        return 4
+    if style is Blink:
+        return 5
+    if style is Reverse:
+        return 7
+    if style is Hidden:
+        return 8
+    return 9
+
+fn escape_code(code i32) str:
+    ## Builds one ANSI SGR sequence.
+    return "\x1b[" + fmt.int(code as i64) + "m"
+
+export fn paint(text str, color Color) str:
+    ## Wraps text in a foreground color.
+    return escape_code(foreground_code(color)) + text + "\x1b[0m"
+
+export fn paint_background(text str, color Color) str:
+    ## Wraps text in a background color.
+    return escape_code(background_code(color)) + text + "\x1b[0m"
+
+export fn paint_style(text str, style Style) str:
+    ## Wraps text in a text style.
+    return escape_code(style_code(style)) + text + "\x1b[0m"
+
+export fn paint_styled(text str, color Color, style Style) str:
+    ## Wraps text in a foreground color and a style.
+    var open = "\x1b[" + fmt.int(style_code(style) as i64) + ";" + fmt.int(foreground_code(color) as i64) + "m"
+    return open + text + "\x1b[0m"
+
+export fn set_color(color Color) bool:
+    ## Emits a foreground color sequence.
+    return stdio.write(escape_code(foreground_code(color)))
+
+export fn set_background(color Color) bool:
+    ## Emits a background color sequence.
+    return stdio.write(escape_code(background_code(color)))
+
+export fn set_style(style Style) bool:
+    ## Emits a text style sequence.
+    return stdio.write(escape_code(style_code(style)))
+
+export fn reset_color() bool:
+    ## Resets foreground and background colors.
+    return stdio.write("\x1b[0m")
+
+export fn reset_style() bool:
+    ## Resets all text styles.
+    return stdio.write("\x1b[0m")
+
+fn chars_text(chars vec(rune)) str:
+    ## Encodes a rune vector as UTF-8.
+    var out = vec(u8)(0)
+    for i in range(chars.len):
+        string.push_rune(out, chars[i])
+    return out.to_str()
+
+fn chars_from_text(text str) vec(rune):
+    ## Decodes a string into runes.
+    var out = vec(rune)(0)
+    for i in range(text.rune_len()):
+        out.push(text.rune_at(i))
+    return out
+
+fn insert_rune(chars vec(rune), at usize, value rune) vec(rune):
+    ## Returns a copy of a rune vector with one element inserted.
+    var out = vec(rune)(0)
+    var inserted = false
+    for i in range(chars.len + 1):
+        if i == at:
+            out.push(value)
+            inserted = true
+        if i < chars.len:
+            out.push(chars[i])
+    if !inserted:
+        out.push(value)
+    return out
+
+fn remove_rune(chars vec(rune), at usize) vec(rune):
+    ## Returns a copy of a rune vector with one element removed.
+    var out = vec(rune)(0)
+    for i in range(chars.len):
+        if i != at:
+            out.push(chars[i])
+    return out
+
+fn redraw(prompt str, chars vec(rune), cursor usize):
+    ## Repaints the edited line and repositions the cursor.
+    if oc_term_clear_line() == 0:
+        return
+    stdio.write(prompt)
+    stdio.write(chars_text(chars))
+    var tail = chars.len - cursor
+    if tail > 0:
+        oc_term_move_left(tail as i32)
+    stdio.flush()
+
+export fn edit_line(prompt str, initial str) Option(str):
+    ## Edits a line of text with cursor movement, deletion, and home/end keys.
+    if !is_stdin_tty():
+        stdio.write(prompt + initial)
+        stdio.flush()
+        return stdio.read_line()
+    if !enable_ansi():
+        stdio.write(prompt)
+        stdio.flush()
+        return stdio.read_line()
+    if !raw_mode():
+        stdio.write(prompt)
+        stdio.flush()
+        return stdio.read_line()
+    var chars = chars_from_text(initial)
+    var cursor = chars.len
+    stdio.write(prompt)
+    stdio.write(initial)
+    stdio.flush()
+    for:
+        var key = read_key(0 - 1) else:
+            cooked_mode()
+            return None
+        if key == 10 or key == 13:
+            cooked_mode()
+            stdio.write("\r\n")
+            stdio.flush()
+            return Some(chars_text(chars))
+        if key == 3:
+            cooked_mode()
+            stdio.write("^C\r\n")
+            stdio.flush()
+            return None
+        if key == 4:
+            if chars.len == 0:
+                cooked_mode()
+                stdio.write("\r\n")
+                stdio.flush()
+                return None
+            if cursor < chars.len:
+                chars = remove_rune(chars, cursor)
+        elif key == 8 or key == 127:
+            if cursor > 0:
+                cursor -= 1
+                chars = remove_rune(chars, cursor)
+        elif key == 1:
+            cursor = 0
+        elif key == 5:
+            cursor = chars.len
+        elif key == 11:
+            var kept = vec(rune)(0)
+            for i in range(cursor):
+                kept.push(chars[i])
+            chars = kept
+            if cursor > chars.len:
+                cursor = chars.len
+        elif key == 12:
+            oc_term_clear()
+            redraw(prompt, chars, cursor)
+            continue
+        elif key == 21:
+            chars = vec(rune)(0)
+            cursor = 0
+        elif key == 9:
+            for i in range(4):
+                chars = insert_rune(chars, cursor, ' ')
+                cursor += 1
+        elif key == key_left():
+            if cursor > 0:
+                cursor -= 1
+        elif key == key_right():
+            if cursor < chars.len:
+                cursor += 1
+        elif key == key_home():
+            cursor = 0
+        elif key == key_end():
+            cursor = chars.len
+        elif key == key_delete():
+            if cursor < chars.len:
+                chars = remove_rune(chars, cursor)
+        elif key == key_up() or key == key_down():
+            pass
+        elif key >= 32:
+            chars = insert_rune(chars, cursor, key as rune)
+            cursor += 1
+        redraw(prompt, chars, cursor)
+
+export fn read_line() Option(str):
+    ## Reads one line with editing when standard input is a terminal.
+    return edit_line("", "")
+
+export fn read_line_prompt(prompt str) Option(str):
+    ## Reads one line with a prompt and editing.
+    return edit_line(prompt, "")
+
+test "term color sequences":
+    assert string.contains(paint("x", Color.Red), "\x1b[31m")
+    assert string.contains(paint_background("x", Color.Blue), "\x1b[44m")
+    assert string.contains(paint_style("x", Style.Bold), "\x1b[1m")
+    assert string.contains(paint_styled("x", Color.Green, Style.Underline), "\x1b[4;32m")
+    assert paint("x", Color.Default) == "\x1b[39mx\x1b[0m"
+
+test "term key codes":
+    assert key_up() == 0x100
+    assert key_down() == 0x101
+    assert key_right() == 0x102
+    assert key_left() == 0x103
+    assert key_home() == 0x104
+    assert key_end() == 0x105
+    assert key_delete() == 0x106
+    assert key_page_up() == 0x107
+    assert key_page_down() == 0x108
+    assert key_insert() == 0x109
+    assert key_enter() == 10
+    assert key_tab() == 9
+    assert key_backspace() == 8
+    assert key_escape() == 27
+
+test "term inspection":
+    assert !is_tty(9999)
+    assert width() >= 0
+    assert height() >= 0
+    assert enable_ansi()
+    var chars = chars_from_text("héllo")
+    assert chars.len == 5
+    assert chars_text(chars) == "héllo"
+    var inserted = insert_rune(chars, 1, 'x')
+    assert chars_text(inserted) == "hxéllo"
+    var removed = remove_rune(inserted, 2)
+    assert chars_text(removed) == "hxllo"

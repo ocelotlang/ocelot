@@ -1,0 +1,577 @@
+## USTAR archive creation and extraction.
+##
+## GNU long-name and pax path records are understood when reading, and long
+## names are written with GNU long-name records so archives remain portable.
+##
+## SPDX-License-Identifier: GPL-3.0-only
+## (C) Navid Momtahen - 2026
+
+use std/string
+
+const BLOCK = 512
+const END_BLOCKS = 1024
+
+export enum Kind:
+    ## Kind of entry stored in a tar archive.
+    File
+    Directory
+    Symlink
+    HardLink
+    Other
+
+export type Entry:
+    ## One archive member.
+    name      str
+    data      vec(u8)
+    mode      u32
+    mtime     i64
+    kind      Kind
+    link_name str
+
+export type Decoded:
+    ## An entry and the offset of the next header.
+    entry Entry
+    next  usize
+
+export fn file(name str, data vec(u8)) Entry:
+    ## Creates a regular-file entry.
+    return Entry(name, data, 0x1A4, 0, Kind.File, "")
+
+export fn dir(name str) Entry:
+    ## Creates a directory entry. A trailing slash is added when missing.
+    var path = name
+    if !string.ends_with(path, "/"):
+        path = path + "/"
+    return Entry(path, vec(u8)(0), 0x1ED, 0, Kind.Directory, "")
+
+export fn symlink(name str, target str) Entry:
+    ## Creates a symbolic-link entry.
+    return Entry(name, vec(u8)(0), 0x1FF, 0, Kind.Symlink, target)
+
+export fn hard_link(name str, target str) Entry:
+    ## Creates a hard-link entry.
+    return Entry(name, vec(u8)(0), 0x1A4, 0, Kind.HardLink, target)
+
+export fn with_mode(entry Entry, mode u32) Entry:
+    ## Returns a copy of an entry with a different mode.
+    var value = entry
+    value.mode = mode
+    return value
+
+export fn with_mtime(entry Entry, mtime i64) Entry:
+    ## Returns a copy of an entry with a different modification time.
+    var value = entry
+    value.mtime = mtime
+    return value
+
+fn typeflag(kind Kind) u8:
+    ## Returns the tar type flag for an entry kind.
+    if kind is File:
+        return 48
+    if kind is Directory:
+        return 53
+    if kind is Symlink:
+        return 50
+    if kind is HardLink:
+        return 49
+    return 48
+
+fn is_file(kind Kind) bool:
+    ## Reports whether an entry is a regular file.
+    if kind is File:
+        return true
+    return false
+
+fn is_directory(kind Kind) bool:
+    ## Reports whether an entry is a directory.
+    if kind is Directory:
+        return true
+    return false
+
+fn is_link(kind Kind) bool:
+    ## Reports whether an entry is a symbolic or hard link.
+    if kind is Symlink:
+        return true
+    if kind is HardLink:
+        return true
+    return false
+
+fn is_payload(kind Kind) bool:
+    ## Reports whether the payload follows a header for this kind.
+    if kind is File:
+        return true
+    if kind is Other:
+        return true
+    return false
+
+fn fill_text(header vec(u8), at usize, width usize, text str):
+    ## Copies text into a fixed-width header field.
+    var count = text.len
+    if count > width:
+        count = width
+    var raw = text.ptr()
+    for i in range(count):
+        header[at + i] = raw[i]
+    if count < width:
+        header[at + count] = 0
+
+fn put_octal(header vec(u8), at usize, width usize, value u64) bool:
+    ## Writes a zero-padded octal field. Returns false on overflow.
+    var digits = width - 1
+    var limit u64 = 1
+    for i in range(digits):
+        limit = limit * 8
+    if value >= limit:
+        return false
+    var v = value
+    for i in range(digits):
+        var position = at + digits - 1 - i
+        header[position] = 48 + (v & 7) as u8
+        v = v >> 3
+    header[at + width - 1] = 0
+    return true
+
+fn put_checksum(header vec(u8), value u32):
+    ## Writes the six-digit octal checksum plus NUL and space.
+    var v = value
+    for i in range(6):
+        var position = 148 + 5 - i
+        header[position] = 48 + (v & 7) as u8
+        v = v >> 3
+    header[154] = 0
+    header[155] = 32
+
+fn checksum_at(data vec(u8), at usize) u32:
+    ## Computes the tar checksum for the header at `at`.
+    var total u32 = 0
+    for i in range(BLOCK):
+        if i >= 148 and i < 156:
+            total += 32
+        else:
+            total += data[at + i] as u32
+    return total
+
+fn read_octal(data vec(u8), at usize, width usize) Result(u64, Err):
+    ## Reads a zero-padded or space-padded octal field.
+    var value u64 = 0
+    var digits usize = 0
+    for i in range(width):
+        var byte = data[at + i]
+        if byte == 0 or byte == 32:
+            if digits == 0:
+                continue
+            break
+        if byte < 48 or byte > 55:
+            return Err.Message("invalid tar octal field")
+        value = (value << 3) | ((byte - 48) as u64)
+        digits += 1
+    if digits == 0:
+        return Err.Message("empty tar octal field")
+    return Fine(value)
+
+fn read_text(data vec(u8), at usize, width usize) str:
+    ## Reads a NUL-terminated field into a string.
+    var out = vec(u8)(0)
+    for i in range(width):
+        var byte = data[at + i]
+        if byte == 0:
+            break
+        out.push(byte)
+    return out.to_str()
+
+fn split_name(name str) bool:
+    ## Reports whether a long name can be split into prefix and name fields.
+    var raw = name.ptr()
+    for i in range(1, name.len):
+        if raw[i] == 47:
+            var left = i
+            var right = name.len - i - 1
+            if left <= 155 and right <= 100:
+                return true
+    return false
+
+fn header_for(name str, size u64, mtime i64, mode u32, flag u8, link_name str) Result(vec(u8), Err):
+    ## Builds one 512-byte USTAR header.
+    var header = vec(u8)(BLOCK)
+    var short_name = name
+    var prefix = ""
+    if name.len > 100:
+        var raw = name.ptr()
+        var split usize = 0
+        var found = false
+        for i in range(1, name.len):
+            if raw[i] == 47:
+                var left = i
+                var right = name.len - i - 1
+                if left <= 155 and right <= 100:
+                    split = i
+                    found = true
+        if found:
+            prefix = string.substring(name, 0, split)
+            short_name = string.substring(name, split + 1, name.len)
+        else:
+            short_name = string.substring(name, name.len - 100, name.len)
+    fill_text(header, 0, 100, short_name)
+    fill_text(header, 345, 155, prefix)
+    if !put_octal(header, 100, 8, mode as u64):
+        return Err.Message("tar mode out of range")
+    put_octal(header, 108, 8, 0)
+    put_octal(header, 116, 8, 0)
+    if !put_octal(header, 124, 12, size):
+        return Err.Message("tar entry too large")
+    var stamp = mtime
+    if stamp < 0:
+        stamp = 0
+    if !put_octal(header, 136, 12, stamp as u64):
+        return Err.Message("tar timestamp out of range")
+    header[156] = flag
+    fill_text(header, 157, 100, link_name)
+    fill_text(header, 257, 6, "ustar")
+    header[263] = 48
+    header[264] = 48
+    fill_text(header, 265, 32, "")
+    fill_text(header, 297, 32, "")
+    put_octal(header, 329, 8, 0)
+    put_octal(header, 337, 8, 0)
+    put_checksum(header, checksum_at(header, 0))
+    return Fine(header)
+
+fn push_bytes(out vec(u8), data vec(u8)):
+    ## Appends a byte vector and pads it to a tar block.
+    for i in range(data.len):
+        out.push(data[i])
+    var pad = (BLOCK - data.len % BLOCK) % BLOCK
+    for i in range(pad):
+        out.push(0)
+
+fn push_long_record(out vec(u8), value str, flag u8) Result(bool, Err):
+    ## Appends a GNU long-name or long-link record.
+    var payload = vec(u8)(0)
+    var raw = value.ptr()
+    for i in range(value.len):
+        payload.push(raw[i])
+    payload.push(0)
+    var header = header_for("././@LongLink", payload.len as u64, 0, 0, flag, "")?
+    for i in range(header.len):
+        out.push(header[i])
+    push_bytes(out, payload)
+    return Fine(true)
+
+export fn create(entries vec(Entry)) Result(vec(u8), Err):
+    ## Creates a tar archive from a list of entries.
+    var out = vec(u8)(0)
+    for i in range(entries.len):
+        var entry = entries[i]
+        var name = entry.name
+        if name.len == 0:
+            return Err.Message("tar entry has an empty name")
+        if is_directory(entry.kind):
+            if !string.ends_with(name, "/"):
+                name = name + "/"
+        if name.len > 100:
+            if push_long_record(out, name, 76)?:
+                pass
+        if is_link(entry.kind):
+            if entry.link_name.len > 100:
+                if push_long_record(out, entry.link_name, 75)?:
+                    pass
+        var mode = entry.mode
+        if mode == 0:
+            if is_directory(entry.kind):
+                mode = 0x1ED
+            else:
+                mode = 0x1A4
+        var size u64 = 0
+        if is_file(entry.kind):
+            size = entry.data.len as u64
+        var header = header_for(name, size, entry.mtime, mode, typeflag(entry.kind), entry.link_name)?
+        for j in range(header.len):
+            out.push(header[j])
+        if is_file(entry.kind):
+            push_bytes(out, entry.data)
+    for i in range(END_BLOCKS):
+        out.push(0)
+    return Fine(out)
+
+export fn create_one(entry Entry) Result(vec(u8), Err):
+    ## Creates a tar archive containing one entry.
+    return create(vec(Entry)[entry])
+
+fn zero_block(data vec(u8), at usize) bool:
+    ## Reports whether the block at `at` is all zero bytes.
+    for i in range(BLOCK):
+        if data[at + i] != 0:
+            return false
+    return true
+
+fn pax_value(data vec(u8), key str) str:
+    ## Finds a `key=value` record in a pax extended header.
+    var at usize = 0
+    for at < data.len:
+        var length usize = 0
+        var digit_at = at
+        for digit_at < data.len:
+            var byte = data[digit_at]
+            if byte < 48 or byte > 57:
+                break
+            length = length * 10 + (byte - 48) as usize
+            digit_at += 1
+        if length == 0 or at + length > data.len:
+            break
+        if digit_at >= data.len or data[digit_at] != 32:
+            break
+        var start = digit_at + 1
+        var end = at + length
+        if end > start and data[end - 1] == 10:
+            end -= 1
+        var record = vec(u8)(0)
+        for i in range(start, end):
+            record.push(data[i])
+        var text = record.to_str()
+        var prefix = key + "="
+        if string.starts_with(text, prefix):
+            return string.substring(text, prefix.len, text.len)
+        at += length
+    return ""
+
+fn payload_text(data vec(u8), at usize, size usize) str:
+    ## Reads a payload as text, stopping at a NUL byte.
+    var out = vec(u8)(0)
+    for i in range(size):
+        var byte = data[at + i]
+        if byte == 0:
+            break
+        out.push(byte)
+    return out.to_str()
+
+export fn at_end(data vec(u8), offset usize) bool:
+    ## Reports whether the archive ends at `offset`.
+    if offset + BLOCK > data.len:
+        return true
+    return zero_block(data, offset)
+
+export fn read_entry(data vec(u8), offset usize) Result(Decoded, Err):
+    ## Reads one header, consuming pax and GNU long-name records first.
+    var at = offset
+    var pending_name = ""
+    var pending_link = ""
+    for:
+        if at + BLOCK > data.len:
+            return Err.Message("truncated tar header")
+        if zero_block(data, at):
+            return Err.Message("end of tar archive")
+        var stored = read_octal(data, at + 148, 8)?
+        if stored != checksum_at(data, at) as u64:
+            return Err.Message("tar checksum mismatch")
+        var flag = data[at + 156]
+        var size = read_octal(data, at + 124, 12)?
+        var size_usize = size as usize
+        var payload_at = at + BLOCK
+        if payload_at + size_usize > data.len:
+            return Err.Message("truncated tar payload")
+        var next = payload_at + size_usize
+        var remainder = size_usize % BLOCK
+        if remainder != 0:
+            next += BLOCK - remainder
+        if next > data.len:
+            return Err.Message("truncated tar padding")
+        if flag == 76:
+            pending_name = payload_text(data, payload_at, size_usize)
+            at = next
+            continue
+        if flag == 75:
+            pending_link = payload_text(data, payload_at, size_usize)
+            at = next
+            continue
+        if flag == 120 or flag == 88:
+            var path = pax_value(slice_bytes(data, payload_at, size_usize), "path")
+            if path.len > 0:
+                pending_name = path
+            var link = pax_value(slice_bytes(data, payload_at, size_usize), "linkpath")
+            if link.len > 0:
+                pending_link = link
+            at = next
+            continue
+        if flag == 103:
+            at = next
+            continue
+        var name = read_text(data, at, 100)
+        var prefix = read_text(data, at + 345, 155)
+        if prefix.len > 0:
+            name = prefix + "/" + name
+        if pending_name.len > 0:
+            name = pending_name
+        var link_name = read_text(data, at + 157, 100)
+        if pending_link.len > 0:
+            link_name = pending_link
+        var kind = Kind.Other
+        if flag == 48 or flag == 0:
+            kind = Kind.File
+        elif flag == 53:
+            kind = Kind.Directory
+        elif flag == 50:
+            kind = Kind.Symlink
+        elif flag == 49:
+            kind = Kind.HardLink
+        var payload = vec(u8)(0)
+        if is_payload(kind):
+            for i in range(size_usize):
+                payload.push(data[payload_at + i])
+        var mode = read_octal(data, at + 100, 8)?
+        var mtime = read_octal(data, at + 136, 12)?
+        return Fine(Decoded(Entry(name, payload, mode as u32, mtime as i64, kind, link_name), next))
+
+fn slice_bytes(data vec(u8), at usize, count usize) vec(u8):
+    ## Copies a byte range.
+    var out = vec(u8)(0)
+    for i in range(count):
+        out.push(data[at + i])
+    return out
+
+export fn read(data vec(u8)) Result(vec(Entry), Err):
+    ## Reads every entry in a tar archive.
+    var entries = vec(Entry)(0)
+    var at usize = 0
+    for at + BLOCK <= data.len:
+        if zero_block(data, at):
+            break
+        var decoded = read_entry(data, at)?
+        entries.push(decoded.entry)
+        at = decoded.next
+    return Fine(entries)
+
+export fn names(data vec(u8)) Result(vec(str), Err):
+    ## Returns the names of every entry in a tar archive.
+    var entries = read(data)?
+    var out = vec(str)(0)
+    for i in range(entries.len):
+        out.push(entries[i].name)
+    return Fine(out)
+
+export fn contains(data vec(u8), name str) Result(bool, Err):
+    ## Reports whether an archive has an entry with a given name.
+    var entries = read(data)?
+    for i in range(entries.len):
+        if entries[i].name == name:
+            return Fine(true)
+    return Fine(false)
+
+export fn extract(data vec(u8), name str) Result(vec(u8), Err):
+    ## Returns the contents of a regular-file entry.
+    var entries = read(data)?
+    for i in range(entries.len):
+        if entries[i].name == name:
+            if entries[i].kind is File:
+                return Fine(entries[i].data)
+            return Err.Message("tar entry is not a regular file")
+    return Err.Message("tar entry not found")
+
+fn bytes_eq(actual vec(u8), expected vec(u8)) bool:
+    ## Reports whether two byte vectors match.
+    if actual.len != expected.len:
+        return false
+    for i in range(actual.len):
+        if actual[i] != expected[i]:
+            return false
+    return true
+
+fn text_bytes(text str) vec(u8):
+    ## Copies the bytes of a string.
+    var out = vec(u8)(0)
+    var raw = text.ptr()
+    for i in range(text.len):
+        out.push(raw[i])
+    return out
+
+test "tar roundtrip":
+    var payload = vec(u8)(0)
+    for i in range(1000):
+        payload.push((i * 7) as u8)
+    var entries = vec(Entry)(0)
+    entries.push(file("hello.txt", text_bytes("hello")))
+    entries.push(file("data.bin", payload))
+    entries.push(dir("folder"))
+    entries.push(symlink("link", "hello.txt"))
+    entries.push(hard_link("copy", "hello.txt"))
+    var archive = create(entries) else:
+        assert false
+    assert archive.len >= 1024
+    var parsed = read(archive) else:
+        assert false
+    assert parsed.len == 5
+    assert parsed[0].name == "hello.txt"
+    assert is_file(parsed[0].kind)
+    assert parsed[0].data.to_str() == "hello"
+    assert parsed[1].data.len == payload.len
+    assert parsed[1].data[999] == payload[999]
+    assert parsed[2].name == "folder/"
+    assert is_directory(parsed[2].kind)
+    assert is_link(parsed[3].kind)
+    assert parsed[3].link_name == "hello.txt"
+    assert is_link(parsed[4].kind)
+    var text = extract(archive, "hello.txt") else:
+        assert false
+    assert text.to_str() == "hello"
+    var has_data = contains(archive, "data.bin") else:
+        assert false
+    assert has_data
+    var listed = names(archive) else:
+        assert false
+    assert listed.len == 5
+    assert listed[2] == "folder/"
+
+test "tar long names and pax":
+    var long_name = "a/very/long/path/that/exceeds/the/normal/name/field/and/keeps/going/for/a/while/to/exercise/the/gnu/longname/extension/file.txt"
+    var entries = vec(Entry)(0)
+    entries.push(file(long_name, text_bytes("long")))
+    var archive = create(entries) else:
+        assert false
+    var parsed = read(archive) else:
+        assert false
+    assert parsed.len == 1
+    assert parsed[0].name == long_name
+    assert parsed[0].data.to_str() == "long"
+    var empty = create(vec(Entry)(0)) else:
+        assert false
+    var parsed = read(empty) else:
+        assert false
+    assert parsed.len == 0
+
+test "tar metadata":
+    var entry = file("script.sh", text_bytes("echo hi"))
+    entry = with_mode(entry, 0x1ED)
+    entry = with_mtime(entry, 1_700_000_000)
+    var archive = create(vec(Entry)[entry]) else:
+        assert false
+    var parsed = read(archive) else:
+        assert false
+    assert parsed[0].mode == 0x1ED
+    assert parsed[0].mtime == 1_700_000_000
+
+test "tar corruption and extraction errors":
+    var archive = create(vec(Entry)[file("a.txt", text_bytes("abc"))]) else:
+        assert false
+    var broken = vec(u8)(0)
+    for i in range(archive.len):
+        broken.push(archive[i])
+    broken[10] = broken[10] ^ 1
+    match read(broken):
+        Fine(_):
+            assert false
+        Err(_):
+            assert true
+    var empty_entries = read(vec(u8)(0)) else:
+        assert false
+    assert empty_entries.len == 0
+    match extract(archive, "missing.txt"):
+        Fine(_):
+            assert false
+        Err(_):
+            assert true
+    var directory = create(vec(Entry)[dir("folder")]) else:
+        assert false
+    match extract(directory, "folder/"):
+        Fine(_):
+            assert false
+        Err(_):
+            assert true

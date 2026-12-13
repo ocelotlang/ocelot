@@ -1,0 +1,537 @@
+## Named time zones, fixed offsets, and daylight-saving conversion.
+##
+## The module carries a compact cross-platform zone table for common IANA
+## names. DST rules are evaluated arithmetically, so no host time-zone
+## database is required. The special `local` zone delegates to the host's
+## local-time offset to honour the platform configuration.
+##
+## SPDX-License-Identifier: GPL-3.0-only
+## (C) Navid Momtahen - 2026
+
+use std/string
+use std/time
+
+export enum Rule:
+    ## Daylight-saving rule attached to a zone.
+    None
+    US
+    EU
+    Australia
+    NewZealand
+    Chile
+    Local
+
+export type Zone:
+    ## A named time zone.
+    name     str
+    standard i32
+    daylight i32
+    rule     Rule
+
+export type Zoned:
+    ## An instant interpreted in a zone.
+    zone   Zone
+    epoch  i64
+    offset i32
+
+export fn fixed(name str, offset_seconds i32) Zone:
+    ## Creates a zone with a constant offset from UTC.
+    return Zone(name, offset_seconds, offset_seconds, Rule.None)
+
+export fn utc() Zone:
+    ## Returns the UTC zone.
+    return fixed("UTC", 0)
+
+export fn local() Zone:
+    ## Returns a zone that follows the host's local-time offset.
+    return Zone("local", 0, 0, Rule.Local)
+
+fn us_zone(name str) Zone:
+    ## Creates a United States zone.
+    return Zone(name, -18000, -14400, Rule.US)
+
+fn eu_zone(name str, standard i32) Zone:
+    ## Creates a European zone with a one-hour DST shift.
+    return Zone(name, standard, standard + 3600, Rule.EU)
+
+fn builtin() vec(Zone):
+    ## Builds the built-in zone table.
+    var out = vec(Zone)(0)
+    out.push(utc())
+    out.push(local())
+    out.push(fixed("Etc/UTC", 0))
+    out.push(fixed("Etc/GMT", 0))
+    out.push(fixed("GMT", 0))
+    out.push(Zone("Europe/London", 0, 3600, Rule.EU))
+    out.push(Zone("Europe/Dublin", 0, 3600, Rule.EU))
+    out.push(Zone("Europe/Lisbon", 0, 3600, Rule.EU))
+    out.push(eu_zone("Europe/Paris", 3600))
+    out.push(eu_zone("Europe/Berlin", 3600))
+    out.push(eu_zone("Europe/Madrid", 3600))
+    out.push(eu_zone("Europe/Rome", 3600))
+    out.push(eu_zone("Europe/Amsterdam", 3600))
+    out.push(eu_zone("Europe/Brussels", 3600))
+    out.push(eu_zone("Europe/Vienna", 3600))
+    out.push(eu_zone("Europe/Stockholm", 3600))
+    out.push(eu_zone("Europe/Oslo", 3600))
+    out.push(eu_zone("Europe/Copenhagen", 3600))
+    out.push(eu_zone("Europe/Warsaw", 3600))
+    out.push(eu_zone("Europe/Prague", 3600))
+    out.push(eu_zone("Europe/Zurich", 3600))
+    out.push(eu_zone("Europe/Helsinki", 7200))
+    out.push(eu_zone("Europe/Athens", 7200))
+    out.push(eu_zone("Europe/Kyiv", 7200))
+    out.push(eu_zone("Europe/Bucharest", 7200))
+    out.push(eu_zone("Europe/Sofia", 7200))
+    out.push(fixed("Europe/Istanbul", 10800))
+    out.push(fixed("Europe/Moscow", 10800))
+    out.push(Zone("America/New_York", -18000, -14400, Rule.US))
+    out.push(Zone("US/Eastern", -18000, -14400, Rule.US))
+    out.push(Zone("America/Chicago", -21600, -18000, Rule.US))
+    out.push(Zone("US/Central", -21600, -18000, Rule.US))
+    out.push(Zone("America/Denver", -25200, -21600, Rule.US))
+    out.push(Zone("US/Mountain", -25200, -21600, Rule.US))
+    out.push(fixed("America/Phoenix", -25200))
+    out.push(Zone("America/Los_Angeles", -28800, -25200, Rule.US))
+    out.push(Zone("US/Pacific", -28800, -25200, Rule.US))
+    out.push(Zone("America/Anchorage", -32400, -28800, Rule.US))
+    out.push(fixed("Pacific/Honolulu", -36000))
+    out.push(Zone("America/Toronto", -18000, -14400, Rule.US))
+    out.push(Zone("Canada/Eastern", -18000, -14400, Rule.US))
+    out.push(Zone("America/Vancouver", -28800, -25200, Rule.US))
+    out.push(Zone("Canada/Pacific", -28800, -25200, Rule.US))
+    out.push(Zone("America/Halifax", -14400, -10800, Rule.US))
+    out.push(Zone("America/St_Johns", -12600, -9000, Rule.US))
+    out.push(fixed("America/Mexico_City", -21600))
+    out.push(fixed("America/Sao_Paulo", -10800))
+    out.push(fixed("America/Argentina/Buenos_Aires", -10800))
+    out.push(fixed("America/Bogota", -18000))
+    out.push(fixed("America/Lima", -18000))
+    out.push(fixed("America/Panama", -18000))
+    out.push(fixed("America/Puerto_Rico", -14400))
+    out.push(Zone("America/Santiago", -14400, -10800, Rule.Chile))
+    out.push(fixed("Asia/Tokyo", 32400))
+    out.push(fixed("Asia/Shanghai", 28800))
+    out.push(fixed("Asia/Hong_Kong", 28800))
+    out.push(fixed("Asia/Singapore", 28800))
+    out.push(fixed("Asia/Seoul", 32400))
+    out.push(fixed("Asia/Kolkata", 19800))
+    out.push(fixed("Asia/Dubai", 14400))
+    out.push(fixed("Asia/Jakarta", 25200))
+    out.push(fixed("Asia/Manila", 28800))
+    out.push(fixed("Asia/Bangkok", 25200))
+    out.push(fixed("Asia/Karachi", 18000))
+    out.push(fixed("Asia/Dhaka", 21600))
+    out.push(fixed("Asia/Kathmandu", 20700))
+    out.push(fixed("Asia/Tehran", 12600))
+    out.push(fixed("Asia/Riyadh", 10800))
+    out.push(fixed("Asia/Taipei", 28800))
+    out.push(fixed("Asia/Kuala_Lumpur", 28800))
+    out.push(Zone("Australia/Sydney", 36000, 39600, Rule.Australia))
+    out.push(Zone("Australia/Melbourne", 36000, 39600, Rule.Australia))
+    out.push(Zone("Australia/Hobart", 36000, 39600, Rule.Australia))
+    out.push(Zone("Australia/Canberra", 36000, 39600, Rule.Australia))
+    out.push(Zone("Australia/Adelaide", 34200, 37800, Rule.Australia))
+    out.push(fixed("Australia/Brisbane", 36000))
+    out.push(fixed("Australia/Perth", 28800))
+    out.push(fixed("Australia/Darwin", 34200))
+    out.push(Zone("Pacific/Auckland", 43200, 46800, Rule.NewZealand))
+    out.push(fixed("Pacific/Fiji", 43200))
+    out.push(fixed("Pacific/Guam", 36000))
+    out.push(fixed("Pacific/Pago_Pago", -39600))
+    out.push(fixed("Africa/Johannesburg", 7200))
+    out.push(fixed("Africa/Lagos", 3600))
+    out.push(fixed("Africa/Nairobi", 10800))
+    out.push(fixed("Africa/Casablanca", 3600))
+    out.push(fixed("Atlantic/Reykjavik", 0))
+    return out
+
+export fn find(name str) Option(Zone):
+    ## Looks up a zone by IANA name.
+    var zones = builtin()
+    for i in range(zones.len):
+        if zones[i].name == name:
+            return Some(zones[i])
+    return None
+
+export fn names() vec(str):
+    ## Returns every built-in zone name.
+    var zones = builtin()
+    var out = vec(str)(0)
+    for i in range(zones.len):
+        out.push(zones[i].name)
+    return out
+
+export fn zone_name(zone Zone) str:
+    ## Returns the name of a zone.
+    return zone.name
+
+fn days_from_civil(year i32, month i32, day i32) i64:
+    ## Days since 1970-01-01 for a Gregorian date.
+    var y = year as i64
+    if month <= 2:
+        y -= 1
+    var era = y / 400
+    if y < 0 and y % 400 != 0:
+        era -= 1
+    var yoe = y - era * 400
+    var adjusted = month
+    if month > 2:
+        adjusted -= 3
+    else:
+        adjusted += 9
+    var doy = (153 * adjusted + 2) / 5 + day as i64 - 1
+    var doe = yoe * 365 + yoe / 4 - yoe / 100 + doy
+    return era * 146097 + doe - 719468
+
+fn epoch_of(year i32, month i32, day i32, hour i32, minute i32, second i32) i64:
+    ## Seconds since the Unix epoch for a UTC civil timestamp.
+    var days = days_from_civil(year, month, day)
+    return days * 86400
+        + hour as i64 * 3600
+        + minute as i64 * 60
+        + second as i64
+
+fn floor_div(value i64, divisor i64) i64:
+    ## Floor division for negative values.
+    var quotient = value / divisor
+    if value % divisor != 0 and (value < 0) != (divisor < 0):
+        quotient -= 1
+    return quotient
+
+fn weekday_of(epoch i64) i32:
+    ## Weekday with Sunday as zero.
+    var days = floor_div(epoch, 86400)
+    var value = (days + 4) % 7
+    if value < 0:
+        value += 7
+    return value as i32
+
+fn days_in_month(year i32, month i32) i32:
+    ## Number of days in a Gregorian month.
+    if month == 2:
+        if year % 4 == 0 and (year % 100 != 0 or year % 400 == 0):
+            return 29
+        return 28
+    if month == 4 or month == 6 or month == 9 or month == 11:
+        return 30
+    return 31
+
+fn nth_weekday(year i32, month i32, weekday i32, n i32) i32:
+    ## Day number of the nth weekday in a month.
+    var first = epoch_of(year, month, 1, 0, 0, 0)
+    var current = weekday_of(first)
+    var delta = weekday - current
+    if delta < 0:
+        delta += 7
+    return 1 + delta + (n - 1) * 7
+
+fn last_weekday(year i32, month i32, weekday i32) i32:
+    ## Day number of the last weekday in a month.
+    var last = days_in_month(year, month)
+    var current = weekday_of(epoch_of(year, month, last, 0, 0, 0))
+    var delta = current - weekday
+    if delta < 0:
+        delta += 7
+    return last - delta
+
+fn year_of(epoch i64) i32:
+    ## Year of a UTC instant.
+    return time.from_epoch_utc(epoch).year
+
+fn us_is_dst(epoch i64, standard i32, daylight i32) bool:
+    ## Evaluates United States daylight-saving rules.
+    var year = year_of(epoch)
+    var start i64 = 0
+    var finish i64 = 0
+    if year >= 2007:
+        var start_day = nth_weekday(year, 3, 0, 2)
+        var end_day = nth_weekday(year, 11, 0, 1)
+        start = epoch_of(year, 3, start_day, 2, 0, 0) - standard as i64
+        finish = epoch_of(year, 11, end_day, 2, 0, 0) - daylight as i64
+    else:
+        var start_day = nth_weekday(year, 4, 0, 1)
+        var end_day = last_weekday(year, 10, 0)
+        start = epoch_of(year, 4, start_day, 2, 0, 0) - standard as i64
+        finish = epoch_of(year, 10, end_day, 2, 0, 0) - daylight as i64
+    return epoch >= start and epoch < finish
+
+fn eu_is_dst(epoch i64) bool:
+    ## Evaluates European Union daylight-saving rules.
+    var year = year_of(epoch)
+    var start_day = last_weekday(year, 3, 0)
+    var end_day = last_weekday(year, 10, 0)
+    var start = epoch_of(year, 3, start_day, 1, 0, 0)
+    var finish = epoch_of(year, 10, end_day, 1, 0, 0)
+    return epoch >= start and epoch < finish
+
+fn southern_is_dst(epoch i64, standard i32, daylight i32, start_month i32, start_day i32, end_month i32, end_day i32, end_hour i32) bool:
+    ## Evaluates a southern-hemisphere DST span.
+    var year = year_of(epoch)
+    var start = epoch_of(year, start_month, start_day, 2, 0, 0) - standard as i64
+    var finish = epoch_of(year, end_month, end_day, end_hour, 0, 0) - daylight as i64
+    return epoch >= start or epoch < finish
+
+fn zone_is_dst(zone Zone, epoch i64) bool:
+    ## Reports whether an instant is in daylight-saving time in a zone.
+    if zone.rule is Local:
+        return time.from_epoch(epoch).is_dst != 0
+    if zone.rule is US:
+        return us_is_dst(epoch, zone.standard, zone.daylight)
+    if zone.rule is EU:
+        return eu_is_dst(epoch)
+    if zone.rule is Australia:
+        var year = year_of(epoch)
+        var start_day = nth_weekday(year, 10, 0, 1)
+        var end_day = nth_weekday(year, 4, 0, 1)
+        return southern_is_dst(epoch, zone.standard, zone.daylight, 10, start_day, 4, end_day, 3)
+    if zone.rule is NewZealand:
+        var year = year_of(epoch)
+        var start_day = last_weekday(year, 9, 0)
+        var end_day = nth_weekday(year, 4, 0, 1)
+        return southern_is_dst(epoch, zone.standard, zone.daylight, 9, start_day, 4, end_day, 3)
+    if zone.rule is Chile:
+        var year = year_of(epoch)
+        var start_day = nth_weekday(year, 9, 0, 1)
+        var end_day = nth_weekday(year, 4, 0, 1)
+        return southern_is_dst(epoch, zone.standard, zone.daylight, 9, start_day, 4, end_day, 24)
+    return false
+
+export fn offset_at(zone Zone, epoch i64) i32:
+    ## Returns the UTC offset in seconds at an instant.
+    if zone.rule is Local:
+        return time.from_epoch(epoch).offset_seconds
+    if zone_is_dst(zone, epoch):
+        return zone.daylight
+    return zone.standard
+
+export fn offset_now(zone Zone) i32:
+    ## Returns the current offset of a zone.
+    return offset_at(zone, time.timestamp())
+
+export fn is_dst_at(zone Zone, epoch i64) bool:
+    ## Reports whether a zone is observing daylight saving at an instant.
+    if zone.rule is Local:
+        return time.from_epoch(epoch).is_dst != 0
+    if zone.standard == zone.daylight:
+        return false
+    return zone_is_dst(zone, epoch)
+
+export fn at(zone Zone, epoch i64) Zoned:
+    ## Interprets an epoch timestamp in a zone.
+    return Zoned(zone, epoch, offset_at(zone, epoch))
+
+export fn now(zone Zone) Zoned:
+    ## Returns the current instant in a zone.
+    return at(zone, time.timestamp())
+
+export fn to_epoch(value Zoned) i64:
+    ## Returns the underlying instant.
+    return value.epoch
+
+export fn datetime(value Zoned) time.DateTime:
+    ## Returns the wall-clock fields of a zoned instant.
+    var result = time.from_epoch_utc(value.epoch + value.offset as i64)
+    result.offset_seconds = value.offset
+    return result
+
+export fn format(value Zoned, layout str) str:
+    ## Formats a zoned instant with a `strftime` layout.
+    return time.format(datetime(value), layout)
+
+export fn iso8601(value Zoned) str:
+    ## Formats a zoned instant as ISO 8601 without the offset suffix.
+    return time.iso8601(datetime(value))
+
+export fn date(value Zoned) str:
+    ## Formats the date portion of a zoned instant.
+    return time.date(datetime(value))
+
+export fn clock(value Zoned) str:
+    ## Formats the time portion of a zoned instant.
+    return time.clock(datetime(value))
+
+fn two_digits(value i32) str:
+    ## Formats a non-negative value below 100 with two digits.
+    var out = vec(u8)(0)
+    out.push(48 + ((value / 10) % 10) as u8)
+    out.push(48 + (value % 10) as u8)
+    return out.to_str()
+
+export fn offset_string(offset i32) str:
+    ## Formats an offset as `+HH:MM` or `+HH:MM:SS`.
+    var value = offset
+    var sign = "+"
+    if value < 0:
+        sign = "-"
+        value = 0 - value
+    var hours = value / 3600
+    var minutes = (value % 3600) / 60
+    var seconds = value % 60
+    if seconds == 0:
+        return sign + two_digits(hours) + ":" + two_digits(minutes)
+    return sign + two_digits(hours) + ":" + two_digits(minutes) + ":" + two_digits(seconds)
+
+fn parse_digits(text str, at usize, count usize) Result(i32, Err):
+    ## Parses a bounded decimal field.
+    if at + count > text.len:
+        return Err.Message("invalid time-zone offset")
+    var raw = text.ptr()
+    var value i32 = 0
+    for i in range(count):
+        var byte = raw[at + i]
+        if byte < 48 or byte > 57:
+            return Err.Message("invalid time-zone offset")
+        value = value * 10 + (byte - 48) as i32
+    return Fine(value)
+
+export fn parse_offset(text str) Result(i32, Err):
+    ## Parses `Z`, `UTC`, `GMT`, `+HH`, `+HHMM`, or `+HH:MM`.
+    var value = string.trim(text)
+    if value == "Z" or value == "z" or value == "UTC" or value == "GMT":
+        return Fine(0)
+    if value.len < 2:
+        return Err.Message("invalid time-zone offset")
+    var raw = value.ptr()
+    var sign = 1
+    if raw[0] == 43:
+        sign = 1
+    elif raw[0] == 45:
+        sign = 0 - 1
+    else:
+        return Err.Message("invalid time-zone offset")
+    var rest = string.substring(value, 1, value.len)
+    if string.contains(rest, ":"):
+        var parts = string.split(rest, ":")
+        if parts.len < 1 or parts.len > 3:
+            return Err.Message("invalid time-zone offset")
+        var hours = parse_digits(parts[0], 0, parts[0].len)?
+        var minutes = 0
+        var seconds = 0
+        if parts.len >= 2:
+            minutes = parse_digits(parts[1], 0, parts[1].len)?
+        if parts.len == 3:
+            seconds = parse_digits(parts[2], 0, parts[2].len)?
+        if hours > 23 or minutes > 59 or seconds > 59:
+            return Err.Message("time-zone offset out of range")
+        return Fine(sign * (hours * 3600 + minutes * 60 + seconds))
+    if rest.len == 4:
+        var hours = parse_digits(rest, 0, 2)?
+        var minutes = parse_digits(rest, 2, 2)?
+        if hours > 23 or minutes > 59:
+            return Err.Message("time-zone offset out of range")
+        return Fine(sign * (hours * 3600 + minutes * 60))
+    if rest.len == 1 or rest.len == 2:
+        var hours = parse_digits(rest, 0, rest.len)?
+        if hours > 23:
+            return Err.Message("time-zone offset out of range")
+        return Fine(sign * hours * 3600)
+    return Err.Message("invalid time-zone offset")
+
+fn epoch_utc(year i32, month i32, day i32, hour i32) i64:
+    ## Test helper for UTC instants.
+    return time.to_epoch(time.DateTime(year, month, day, hour, 0, 0, 0, 0, 0, 0, 0, true))
+
+test "zones utc and fixed":
+    assert offset_at(utc(), 0) == 0
+    var offset = fixed("Plus0530", 19800)
+    assert offset_at(offset, 0) == 19800
+    assert offset_string(19800) == "+05:30"
+    assert offset_string(0 - 18000) == "-05:00"
+    assert offset_string(45) == "+00:00:45"
+    var value = parse_offset("+05:30") else:
+        assert false
+    assert value == 19800
+    var value = parse_offset("-0800") else:
+        assert false
+    assert value == 0 - 28800
+    var value = parse_offset("Z") else:
+        assert false
+    assert value == 0
+    var value = parse_offset("+02") else:
+        assert false
+    assert value == 7200
+    match parse_offset("nope"):
+        Fine(_):
+            assert false
+        Err(_):
+            assert true
+    match parse_offset("+25:00"):
+        Fine(_):
+            assert false
+        Err(_):
+            assert true
+
+test "zones us daylight saving":
+    var new_york = find("America/New_York") else:
+        assert false
+    var winter = epoch_utc(2024, 1, 15, 12)
+    var summer = epoch_utc(2024, 7, 15, 12)
+    assert offset_at(new_york, winter) == 0 - 18000
+    assert offset_at(new_york, summer) == 0 - 14400
+    assert !is_dst_at(new_york, winter)
+    assert is_dst_at(new_york, summer)
+    var value = at(new_york, winter)
+    assert datetime(value).hour == 7
+    assert date(value) == "2024-01-15"
+    assert iso8601(value) == "2024-01-15T07:00:00"
+    assert format(value, "%H:%M") == "07:00"
+    assert to_epoch(value) == winter
+    var los_angeles = find("US/Pacific") else:
+        assert false
+    assert offset_at(los_angeles, summer) == 0 - 25200
+
+test "zones european daylight saving":
+    var london = find("Europe/London") else:
+        assert false
+    var winter = epoch_utc(2024, 1, 15, 12)
+    var summer = epoch_utc(2024, 7, 15, 12)
+    assert offset_at(london, winter) == 0
+    assert offset_at(london, summer) == 3600
+    var before = epoch_utc(2024, 3, 31, 0)
+    var after = epoch_utc(2024, 3, 31, 2)
+    assert offset_at(london, before) == 0
+    assert offset_at(london, after) == 3600
+    var paris = find("Europe/Paris") else:
+        assert false
+    assert offset_at(paris, winter) == 3600
+    assert offset_at(paris, summer) == 7200
+
+test "zones southern hemisphere":
+    var sydney = find("Australia/Sydney") else:
+        assert false
+    var january = epoch_utc(2024, 1, 15, 0)
+    var july = epoch_utc(2024, 7, 15, 0)
+    assert offset_at(sydney, january) == 39600
+    assert offset_at(sydney, july) == 36000
+    assert is_dst_at(sydney, january)
+    assert !is_dst_at(sydney, july)
+    var auckland = find("Pacific/Auckland") else:
+        assert false
+    assert offset_at(auckland, january) == 46800
+    assert offset_at(auckland, july) == 43200
+    var santiago = find("America/Santiago") else:
+        assert false
+    assert offset_at(santiago, january) == 0 - 10800
+    assert offset_at(santiago, july) == 0 - 14400
+
+test "zones local and names":
+    var local_zone = local()
+    var current = time.timestamp()
+    assert offset_at(local_zone, current) == time.from_epoch(current).offset_seconds
+    assert zone_name(local_zone) == "local"
+    var all = names()
+    assert all.len > 50
+    var found = find("UTC") else:
+        assert false
+    assert zone_name(found) == "UTC"
+    match find("Nowhere/Invalid"):
+        Some(_):
+            assert false
+        None:
+            assert true
+    var before = time.timestamp()
+    var zoned = now(utc())
+    var after = time.timestamp()
+    assert to_epoch(zoned) >= before
+    assert to_epoch(zoned) <= after

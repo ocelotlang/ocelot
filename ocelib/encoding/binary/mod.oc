@@ -1,0 +1,466 @@
+## Binary serialization with explicit byte order.
+##
+## The writer appends primitives, length-prefixed byte strings, C strings,
+## and unsigned or signed LEB128 varints. The reader mirrors the writer and
+## reports malformed or truncated input through `Result`.
+##
+## SPDX-License-Identifier: GPL-3.0-only
+## (C) Navid Momtahen - 2026
+
+use std/encoding/endian
+use std/encoding/leb128
+
+export type Writer:
+    ## A growable output buffer with a byte order.
+    data  vec(u8)
+    order endian.Order
+
+export type Reader:
+    ## A cursor over a byte vector with a byte order.
+    data   vec(u8)
+    offset usize
+    order  endian.Order
+
+export fn new_writer(order endian.Order) ref Writer:
+    ## Creates an empty writer.
+    return make Writer(vec(u8)(0), order)
+
+export fn new_reader(data vec(u8), order endian.Order) ref Reader:
+    ## Creates a reader positioned at the start of the data.
+    return make Reader(data, 0, order)
+
+export fn writer_order(writer ref Writer) endian.Order:
+    ## Returns the byte order of a writer.
+    return writer.order
+
+export fn reader_order(reader ref Reader) endian.Order:
+    ## Returns the byte order of a reader.
+    return reader.order
+
+export fn set_order(writer ref Writer, order endian.Order):
+    ## Changes the byte order of a writer.
+    writer.order = order
+
+export fn set_reader_order(reader ref Reader, order endian.Order):
+    ## Changes the byte order of a reader.
+    reader.order = order
+
+export fn size(writer ref Writer) usize:
+    ## Number of bytes written so far.
+    return writer.data.len
+
+export fn position(reader ref Reader) usize:
+    ## Current byte offset of a reader.
+    return reader.offset
+
+export fn remaining(reader ref Reader) usize:
+    ## Number of unread bytes.
+    return reader.data.len - reader.offset
+
+export fn at_end(reader ref Reader) bool:
+    ## Reports whether the reader has consumed every byte.
+    return reader.offset >= reader.data.len
+
+export fn reset(writer ref Writer):
+    ## Removes every byte from a writer.
+    writer.data.clear()
+
+export fn reset_reader(reader ref Reader):
+    ## Moves a reader back to the start.
+    reader.offset = 0
+
+export fn finish(writer ref Writer) vec(u8):
+    ## Returns the bytes written so far.
+    return writer.data
+
+export fn write_u8(writer ref Writer, value u8):
+    ## Writes an unsigned byte.
+    writer.data.push(value)
+
+export fn write_i8(writer ref Writer, value i8):
+    ## Writes a signed byte.
+    writer.data.push(value as u8)
+
+export fn write_bool(writer ref Writer, value bool):
+    ## Writes a boolean as one byte.
+    if value:
+        writer.data.push(1)
+    else:
+        writer.data.push(0)
+
+export fn write_u16(writer ref Writer, value u16):
+    ## Writes a 16-bit unsigned integer.
+    endian.append_u16(writer.data, value, writer.order)
+
+export fn write_i16(writer ref Writer, value i16):
+    ## Writes a 16-bit signed integer.
+    endian.append_i16(writer.data, value, writer.order)
+
+export fn write_u32(writer ref Writer, value u32):
+    ## Writes a 32-bit unsigned integer.
+    endian.append_u32(writer.data, value, writer.order)
+
+export fn write_i32(writer ref Writer, value i32):
+    ## Writes a 32-bit signed integer.
+    endian.append_i32(writer.data, value, writer.order)
+
+export fn write_u64(writer ref Writer, value u64):
+    ## Writes a 64-bit unsigned integer.
+    endian.append_u64(writer.data, value, writer.order)
+
+export fn write_i64(writer ref Writer, value i64):
+    ## Writes a 64-bit signed integer.
+    endian.append_i64(writer.data, value, writer.order)
+
+export fn write_f32(writer ref Writer, value f32):
+    ## Writes a 32-bit floating-point value.
+    endian.append_f32(writer.data, value, writer.order)
+
+export fn write_f64(writer ref Writer, value f64):
+    ## Writes a 64-bit floating-point value.
+    endian.append_f64(writer.data, value, writer.order)
+
+export fn write_bytes(writer ref Writer, data vec(u8)):
+    ## Writes a 32-bit length followed by the bytes.
+    write_u32(writer, data.len as u32)
+    for i in range(data.len):
+        writer.data.push(data[i])
+
+export fn write_raw(writer ref Writer, data vec(u8)):
+    ## Writes bytes without a length prefix.
+    for i in range(data.len):
+        writer.data.push(data[i])
+
+export fn write_raw_text(writer ref Writer, text str):
+    ## Writes UTF-8 text without a length prefix.
+    var raw = text.ptr()
+    for i in range(text.len):
+        writer.data.push(raw[i])
+
+export fn write_str(writer ref Writer, text str):
+    ## Writes a 32-bit byte length followed by UTF-8 text.
+    write_u32(writer, text.len as u32)
+    var raw = text.ptr()
+    for i in range(text.len):
+        writer.data.push(raw[i])
+
+export fn write_cstr(writer ref Writer, text str):
+    ## Writes UTF-8 text followed by a NUL byte.
+    var raw = text.ptr()
+    for i in range(text.len):
+        writer.data.push(raw[i])
+    writer.data.push(0)
+
+export fn write_var_u64(writer ref Writer, value u64):
+    ## Writes an unsigned LEB128 varint.
+    leb128.append_u64(writer.data, value)
+
+export fn write_var_i64(writer ref Writer, value i64):
+    ## Writes a signed LEB128 varint.
+    leb128.append_i64(writer.data, value)
+
+fn take(reader ref Reader, count usize) Result(vec(u8), Err):
+    ## Copies `count` bytes and advances the cursor.
+    if count > remaining(reader):
+        return Err.Message("unexpected end of input")
+    var out = vec(u8)(0)
+    for i in range(count):
+        out.push(reader.data[reader.offset + i])
+    reader.offset += count
+    return Fine(out)
+
+export fn read_u8(reader ref Reader) Result(u8, Err):
+    ## Reads an unsigned byte.
+    if reader.offset >= reader.data.len:
+        return Err.Message("unexpected end of input")
+    var value = reader.data[reader.offset]
+    reader.offset += 1
+    return Fine(value)
+
+export fn read_i8(reader ref Reader) Result(i8, Err):
+    ## Reads a signed byte.
+    var value = read_u8(reader)?
+    return Fine(value as i8)
+
+export fn read_bool(reader ref Reader) Result(bool, Err):
+    ## Reads a boolean and rejects values other than zero and one.
+    var value = read_u8(reader)?
+    if value == 0:
+        return Fine(false)
+    if value == 1:
+        return Fine(true)
+    return Err.Message("invalid boolean value")
+
+export fn read_u16(reader ref Reader) Result(u16, Err):
+    ## Reads a 16-bit unsigned integer.
+    var value = endian.read_u16(reader.data, reader.offset, reader.order)?
+    reader.offset += 2
+    return Fine(value)
+
+export fn read_i16(reader ref Reader) Result(i16, Err):
+    ## Reads a 16-bit signed integer.
+    var value = endian.read_i16(reader.data, reader.offset, reader.order)?
+    reader.offset += 2
+    return Fine(value)
+
+export fn read_u32(reader ref Reader) Result(u32, Err):
+    ## Reads a 32-bit unsigned integer.
+    var value = endian.read_u32(reader.data, reader.offset, reader.order)?
+    reader.offset += 4
+    return Fine(value)
+
+export fn read_i32(reader ref Reader) Result(i32, Err):
+    ## Reads a 32-bit signed integer.
+    var value = endian.read_i32(reader.data, reader.offset, reader.order)?
+    reader.offset += 4
+    return Fine(value)
+
+export fn read_u64(reader ref Reader) Result(u64, Err):
+    ## Reads a 64-bit unsigned integer.
+    var value = endian.read_u64(reader.data, reader.offset, reader.order)?
+    reader.offset += 8
+    return Fine(value)
+
+export fn read_i64(reader ref Reader) Result(i64, Err):
+    ## Reads a 64-bit signed integer.
+    var value = endian.read_i64(reader.data, reader.offset, reader.order)?
+    reader.offset += 8
+    return Fine(value)
+
+export fn read_f32(reader ref Reader) Result(f32, Err):
+    ## Reads a 32-bit floating-point value.
+    var value = endian.read_f32(reader.data, reader.offset, reader.order)?
+    reader.offset += 4
+    return Fine(value)
+
+export fn read_f64(reader ref Reader) Result(f64, Err):
+    ## Reads a 64-bit floating-point value.
+    var value = endian.read_f64(reader.data, reader.offset, reader.order)?
+    reader.offset += 8
+    return Fine(value)
+
+export fn read_bytes(reader ref Reader) Result(vec(u8), Err):
+    ## Reads a 32-bit length followed by that many bytes.
+    var length = read_u32(reader)?
+    return take(reader, length as usize)
+
+export fn read_bytes_limit(reader ref Reader, limit usize) Result(vec(u8), Err):
+    ## Reads a length-prefixed byte string and rejects lengths over `limit`.
+    var length = read_u32(reader)?
+    if length as usize > limit:
+        return Err.Message("byte string exceeds limit")
+    return take(reader, length as usize)
+
+export fn read_str(reader ref Reader) Result(str, Err):
+    ## Reads a length-prefixed UTF-8 string.
+    var data = read_bytes(reader)?
+    return Fine(data.to_str())
+
+export fn read_str_limit(reader ref Reader, limit usize) Result(str, Err):
+    ## Reads a length-prefixed UTF-8 string and rejects long inputs.
+    var data = read_bytes_limit(reader, limit)?
+    return Fine(data.to_str())
+
+export fn read_cstr(reader ref Reader) Result(str, Err):
+    ## Reads UTF-8 text up to a NUL byte.
+    var out = vec(u8)(0)
+    for reader.offset < reader.data.len:
+        var byte = reader.data[reader.offset]
+        reader.offset += 1
+        if byte == 0:
+            return Fine(out.to_str())
+        out.push(byte)
+    return Err.Message("unterminated C string")
+
+export fn read_var_u64(reader ref Reader) Result(u64, Err):
+    ## Reads an unsigned LEB128 varint.
+    var decoded = leb128.decode_u64(reader.data, reader.offset)?
+    reader.offset = decoded.next
+    return Fine(decoded.value)
+
+export fn read_var_i64(reader ref Reader) Result(i64, Err):
+    ## Reads a signed LEB128 varint.
+    var decoded = leb128.decode_i64(reader.data, reader.offset)?
+    reader.offset = decoded.next
+    return Fine(decoded.value)
+
+export fn peek_u8(reader ref Reader) Result(u8, Err):
+    ## Reads the next byte without advancing.
+    if reader.offset >= reader.data.len:
+        return Err.Message("unexpected end of input")
+    return Fine(reader.data[reader.offset])
+
+export fn skip(reader ref Reader, count usize) Result(usize, Err):
+    ## Advances the cursor and returns the new offset.
+    if count > remaining(reader):
+        return Err.Message("unexpected end of input")
+    reader.offset += count
+    return Fine(reader.offset)
+
+export fn read_exact(reader ref Reader, count usize) Result(vec(u8), Err):
+    ## Reads a fixed number of bytes without a length prefix.
+    return take(reader, count)
+
+export fn read_raw(reader ref Reader, count usize) Result(vec(u8), Err):
+    ## Alias for `read_exact`.
+    return take(reader, count)
+
+test "binary primitive roundtrip":
+    var writer = new_writer(endian.Order.Little)
+    write_u8(writer, 255)
+    write_i8(writer, 0 - 2)
+    write_bool(writer, true)
+    write_u16(writer, 0xABCD)
+    write_i16(writer, 0 - 1234)
+    write_u32(writer, 0xDEAD_BEEF)
+    write_i32(writer, 0 - 123456)
+    write_u64(writer, 0x0123_4567_89AB_CDEF)
+    write_i64(writer, 0 - 987654321)
+    write_f32(writer, 1.5)
+    write_f64(writer, 0 - 2.25)
+    var data = finish(writer)
+    var reader = new_reader(data, endian.Order.Little)
+    var byte = read_u8(reader) else:
+        assert false
+    assert byte == 255
+    var small = read_i8(reader) else:
+        assert false
+    assert small == 0 - 2
+    var flag = read_bool(reader) else:
+        assert false
+    assert flag
+    var u16_value = read_u16(reader) else:
+        assert false
+    assert u16_value == 0xABCD
+    var i16_value = read_i16(reader) else:
+        assert false
+    assert i16_value == 0 - 1234
+    var u32_value = read_u32(reader) else:
+        assert false
+    assert u32_value == 0xDEAD_BEEF
+    var i32_value = read_i32(reader) else:
+        assert false
+    assert i32_value == 0 - 123456
+    var u64_value = read_u64(reader) else:
+        assert false
+    assert u64_value == 0x0123_4567_89AB_CDEF
+    var i64_value = read_i64(reader) else:
+        assert false
+    assert i64_value == 0 - 987654321
+    var f32_value = read_f32(reader) else:
+        assert false
+    assert f32_value == 1.5
+    var f64_value = read_f64(reader) else:
+        assert false
+    assert f64_value == 0 - 2.25
+    assert at_end(reader)
+
+test "binary big endian and strings":
+    var writer = new_writer(endian.Order.Big)
+    write_u32(writer, 0x0102_0304)
+    write_str(writer, "ocelot")
+    write_cstr(writer, "nul")
+    write_bytes(writer, vec(u8)[1, 2, 3, 4])
+    var data = finish(writer)
+    assert data[0] == 1 and data[1] == 2 and data[2] == 3 and data[3] == 4
+    var reader = new_reader(data, endian.Order.Big)
+    var number = read_u32(reader) else:
+        assert false
+    assert number == 0x0102_0304
+    var text = read_str(reader) else:
+        assert false
+    assert text == "ocelot"
+    var ctext = read_cstr(reader) else:
+        assert false
+    assert ctext == "nul"
+    var bytes = read_bytes(reader) else:
+        assert false
+    assert bytes.len == 4 and bytes[0] == 1 and bytes[3] == 4
+    assert at_end(reader)
+
+test "binary varints":
+    var writer = new_writer(endian.Order.Little)
+    write_var_u64(writer, 300)
+    write_var_i64(writer, 0 - 123)
+    var reader = new_reader(finish(writer), endian.Order.Little)
+    var unsigned = read_var_u64(reader) else:
+        assert false
+    assert unsigned == 300
+    var signed = read_var_i64(reader) else:
+        assert false
+    assert signed == 0 - 123
+    assert at_end(reader)
+    var writer = new_writer(endian.Order.Little)
+    write_var_u64(writer, 18446744073709551615)
+    var reader = new_reader(finish(writer), endian.Order.Little)
+    var large = read_var_u64(reader) else:
+        assert false
+    assert large == 18446744073709551615
+
+test "binary truncation and malformed input":
+    var reader = new_reader(vec(u8)[1, 2], endian.Order.Little)
+    var first = read_u8(reader) else:
+        assert false
+    assert first == 1
+    match read_u32(reader):
+        Fine(_):
+            assert false
+        Err(_):
+            assert true
+    assert position(reader) == 1
+    assert remaining(reader) == 1
+    var reader = new_reader(vec(u8)[2, 1, 2], endian.Order.Little)
+    match read_bytes(reader):
+        Fine(_):
+            assert false
+        Err(_):
+            assert true
+    var reader = new_reader(vec(u8)[3, 65, 66], endian.Order.Little)
+    match read_str(reader):
+        Fine(_):
+            assert false
+        Err(_):
+            assert true
+    var reader = new_reader(vec(u8)[65, 66], endian.Order.Little)
+    match read_cstr(reader):
+        Fine(_):
+            assert false
+        Err(_):
+            assert true
+    var reader = new_reader(vec(u8)[2, 65, 66], endian.Order.Little)
+    match read_bool(reader):
+        Fine(_):
+            assert false
+        Err(_):
+            assert true
+    var reader = new_reader(vec(u8)[0, 0, 0, 2], endian.Order.Big)
+    match read_bytes_limit(reader, 1):
+        Fine(_):
+            assert false
+        Err(_):
+            assert true
+
+test "binary cursor helpers":
+    var writer = new_writer(endian.Order.Little)
+    write_u16(writer, 0x1234)
+    write_u8(writer, 7)
+    assert size(writer) == 3
+    var reader = new_reader(finish(writer), endian.Order.Little)
+    var peeked = peek_u8(reader) else:
+        assert false
+    assert peeked == 0x34
+    var skipped = skip(reader, 2) else:
+        assert false
+    assert skipped == 2
+    var last = read_u8(reader) else:
+        assert false
+    assert last == 7
+    assert at_end(reader)
+    reset_reader(reader)
+    assert position(reader) == 0
+    set_reader_order(reader, endian.Order.Big)
+    reset(writer)
+    assert size(writer) == 0
+    set_order(writer, endian.Order.Big)
+    write_u16(writer, 0x1234)
+    assert finish(writer)[0] == 0x12
