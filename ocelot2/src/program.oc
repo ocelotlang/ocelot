@@ -6,17 +6,26 @@ use typed
 use util
 
 export type Program:
-    ts ref types.TypeStore
-    funcs vec(ref typed.TFunction)
-    structs vec(ref types.StructInfo)
-    enums vec(ref types.EnumInfo)
+    ts          ref types.TypeStore
+    funcs       vec(ref typed.TFunction)
+    structs     vec(ref types.StructInfo)
+    enums       vec(ref types.EnumInfo)
     const_names vec(str)
-    const_vals vec(ref consts.CVal)
-    externs vec(ref types.ExternInfo)
-    module str
+    const_vals  vec(ref consts.CVal)
+    externs     vec(ref types.ExternInfo)
+    module      str
 
 export fn program_new(module str) ref Program:
-    return make Program(types.ts_new(), typed.tfunc_vec(), types.struct_vec(), types.enum_vec(), vec(str)(0), consts.cval_vec(), types.extern_vec(), module)
+    return make Program(
+        types.ts_new(),
+        typed.tfunc_vec(),
+        types.struct_vec(),
+        types.enum_vec(),
+        vec(str)(0),
+        consts.cval_vec(),
+        types.extern_vec(),
+        module
+    )
 
 export fn struct_vec() vec(ref types.StructInfo):
     return types.struct_vec()

@@ -99,22 +99,22 @@ export enum TokenKind:
     Semicolon
 
 export type Token:
-    kind TokenKind
-    text str
-    ival i64
-    fval f64
+    kind  TokenKind
+    text  str
+    ival  i64
+    fval  f64
     start i32
-    end i32
+    end   i32
 
 export type Lexer:
-    src str
-    file i32
-    pos i32
-    tokens vec(ref Token)
-    indents vec(i32)
+    src           str
+    file          i32
+    pos           i32
+    tokens        vec(ref Token)
+    indents       vec(i32)
     at_line_start bool
-    paren_depth i32
-    d ref diag.Diags
+    paren_depth   i32
+    d             ref diag.Diags
 
 export fn lex(file i32, text str, d ref diag.Diags) vec(ref Token):
     var l = make Lexer(text, file, 0, vec(ref Token)(0), vec(i32)(0), true, 0, d)
@@ -165,7 +165,8 @@ fn run(l ref Lexer):
             ident(l)
         else:
             punct(l)
-    if !last_is(l, TokenKind.Newline) and !last_is(l, TokenKind.Indent) and !last_is(l, TokenKind.Dedent) and !last_is(l, TokenKind.Eof):
+    if !last_is(l, TokenKind.Newline) and !last_is(l, TokenKind.Indent)
+        and !last_is(l, TokenKind.Dedent) and !last_is(l, TokenKind.Eof):
         push_tok(l, TokenKind.Newline, l.pos, "", 0, 0.0)
     for l.indents.len > 1:
         l.indents.pop()
@@ -209,7 +210,12 @@ fn handle_line_start(l ref Lexer) bool:
             l.indents.pop()
             push_tok(l, TokenKind.Dedent, start, "", 0, 0.0)
         if l.indents[l.indents.len - 1] != spaces:
-            diag.error(l.d, "E0003", "inconsistent dedent", ast.Span(l.file, start, l.pos))
+            diag.error(
+                l.d,
+                "E0003",
+                "inconsistent dedent",
+                ast.Span(l.file, start, l.pos)
+            )
             l.indents.push(spaces)
     return true
 
@@ -243,7 +249,8 @@ fn continues_with_operator(l ref Lexer) bool:
     if i >= l.src.len as i32:
         return false
     var first = l.src.ptr()[i]
-    if first == 43 or first == 45 or first == 42 or first == 47 or first == 37 or first == 38 or first == 124 or first == 94 or first == 60 or first == 62:
+    if first == 43 or first == 45 or first == 42 or first == 47 or first == 37
+        or first == 38 or first == 124 or first == 94 or first == 60 or first == 62:
         return true
     if first == 61:
         return peek_rel(l, i + 1) == 61
@@ -281,7 +288,13 @@ fn ends_with_operator(l ref Lexer) bool:
     if l.tokens.len == 0:
         return false
     var k = l.tokens[l.tokens.len - 1].kind
-    return k == TokenKind.Plus or k == TokenKind.Minus or k == TokenKind.Star or k == TokenKind.Slash or k == TokenKind.Percent or k == TokenKind.EqEq or k == TokenKind.NotEq or k == TokenKind.Lt or k == TokenKind.Le or k == TokenKind.Gt or k == TokenKind.Ge or k == TokenKind.Amp or k == TokenKind.Pipe or k == TokenKind.Caret or k == TokenKind.Shl or k == TokenKind.Shr or k == TokenKind.KwAnd or k == TokenKind.KwOr or k == TokenKind.KwAs or k == TokenKind.KwIs
+    return k == TokenKind.Plus or k == TokenKind.Minus or k == TokenKind.Star
+        or k == TokenKind.Slash or k == TokenKind.Percent or k == TokenKind.EqEq
+        or k == TokenKind.NotEq or k == TokenKind.Lt or k == TokenKind.Le
+        or k == TokenKind.Gt or k == TokenKind.Ge or k == TokenKind.Amp
+        or k == TokenKind.Pipe or k == TokenKind.Caret or k == TokenKind.Shl
+        or k == TokenKind.Shr or k == TokenKind.KwAnd or k == TokenKind.KwOr
+        or k == TokenKind.KwAs or k == TokenKind.KwIs
 
 fn number(l ref Lexer):
     var start = l.pos
@@ -535,7 +548,12 @@ fn string(l ref Lexer):
             continue
         out.push(b)
         l.pos += 1
-    diag.error(l.d, "E0005", "unterminated string literal", ast.Span(l.file, start, l.pos))
+    diag.error(
+        l.d,
+        "E0005",
+        "unterminated string literal",
+        ast.Span(l.file, start, l.pos)
+    )
     push_tok(l, TokenKind.Str, start, out.to_str(), 0, 0.0)
 
 fn char_literal(l ref Lexer):
@@ -571,7 +589,12 @@ fn char_literal(l ref Lexer):
     if peek(l) == 39:
         l.pos += 1
     else:
-        diag.error(l.d, "E0006", "unterminated rune literal", ast.Span(l.file, start, l.pos))
+        diag.error(
+            l.d,
+            "E0006",
+            "unterminated rune literal",
+            ast.Span(l.file, start, l.pos)
+        )
     push_tok(l, TokenKind.Rune, start, "", value, 0.0)
 
 fn decode_rune(l ref Lexer, at i32) i64:
@@ -597,7 +620,12 @@ fn unicode_escape(l ref Lexer, start i32) i64:
     if peek(l) == 123:
         l.pos += 1
     else:
-        diag.error(l.d, "E0006", "expected `{` after `\\u`", ast.Span(l.file, start, l.pos))
+        diag.error(
+            l.d,
+            "E0006",
+            "expected `{` after `\\u`",
+            ast.Span(l.file, start, l.pos)
+        )
         return 65533
     var value i64 = 0
     for util.is_hex(peek(l)):
@@ -606,7 +634,12 @@ fn unicode_escape(l ref Lexer, start i32) i64:
     if peek(l) == 125:
         l.pos += 1
     else:
-        diag.error(l.d, "E0006", "expected `}` after unicode escape", ast.Span(l.file, start, l.pos))
+        diag.error(
+            l.d,
+            "E0006",
+            "expected `}` after unicode escape",
+            ast.Span(l.file, start, l.pos)
+        )
     return value
 
 fn push_utf8(out vec(u8), cp i64):

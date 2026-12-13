@@ -8,11 +8,11 @@ use util
 
 export type Loaded:
     module ref ast.Module
-    paths vec(str)
-    texts vec(str)
+    paths  vec(str)
+    texts  vec(str)
 
 type ModuleRec:
-    path str
+    path  str
     items vec(ref ast.Item)
 
 type Value:
@@ -25,23 +25,38 @@ type Scope:
     m ref util.Map(i32)
 
 type Loader:
-    d ref diag.Diags
-    os str
-    arch str
-    paths vec(str)
-    texts vec(str)
+    d            ref diag.Diags
+    os           str
+    arch         str
+    paths        vec(str)
+    texts        vec(str)
     module_paths vec(str)
-    modules vec(ref ModuleRec)
-    dep_order vec(str)
-    loading vec(str)
-    renames ref util.Map(str)
-    exported ref util.Map(str)
-    all ref util.Map(i32)
-    imports ref util.Map(i32)
-    scopes vec(ref Scope)
+    modules      vec(ref ModuleRec)
+    dep_order    vec(str)
+    loading      vec(str)
+    renames      ref util.Map(str)
+    exported     ref util.Map(str)
+    all          ref util.Map(i32)
+    imports      ref util.Map(i32)
+    scopes       vec(ref Scope)
 
 export fn load(entry str, d ref diag.Diags, os str, arch str) ref Loaded:
-    var l = make Loader(d, os, arch, vec(str)(0), vec(str)(0), vec(str)(0), vec(ref ModuleRec)(0), vec(str)(0), vec(str)(0), util.map_new(str)(), util.map_new(str)(), util.map_new(i32)(), util.map_new(i32)(), vec(ref Scope)(0))
+    var l = make Loader(
+        d,
+        os,
+        arch,
+        vec(str)(0),
+        vec(str)(0),
+        vec(str)(0),
+        vec(ref ModuleRec)(0),
+        vec(str)(0),
+        vec(str)(0),
+        util.map_new(str)(),
+        util.map_new(str)(),
+        util.map_new(i32)(),
+        util.map_new(i32)(),
+        vec(ref Scope)(0)
+    )
     l.scopes.push(make Scope(util.map_new(i32)()))
     var module = ast.module_new()
     var ast_entry = parse_file(l, entry)
@@ -87,7 +102,12 @@ fn resolve_uses(l ref Loader, m ref ast.Module, dir str):
             continue
         var alias = item.path[item.path.len - 1]
         if util.map_has(i32)(seen, alias):
-            diag.error(l.d, "E0403", "module `" + alias + "` is imported more than once", item.span)
+            diag.error(
+                l.d,
+                "E0403",
+                "module `" + alias + "` is imported more than once",
+                item.span
+            )
             continue
         util.map_set(i32)(seen, alias, 1)
         var target = resolve_module_path(l, dir, item.path)
@@ -103,7 +123,8 @@ fn resolve_module_path(l ref Loader, dir str, parts vec(str)) str:
         if root == "":
             var cwd = util.current_dir()
             var candidate = util.join_path(cwd, "ocelib")
-            if util.file_exists(util.join_path(candidate, "fs.oc")) or util.file_exists(util.join_path(candidate, "fs/mod.oc")):
+            if util.file_exists(util.join_path(candidate, "fs.oc"))
+                or util.file_exists(util.join_path(candidate, "fs/mod.oc")):
                 root = candidate
         if root == "":
             return ""
@@ -171,7 +192,9 @@ fn load_module(l ref Loader, path str, alias str, use_span ast.Span):
     l.loading.pop()
 
 fn top_name(item ref ast.Item) str:
-    if item.tag == ast.ItemTag.Fn or item.tag == ast.ItemTag.Const or item.tag == ast.ItemTag.Struct or item.tag == ast.ItemTag.Enum or item.tag == ast.ItemTag.Trait or item.tag == ast.ItemTag.Extern:
+    if item.tag == ast.ItemTag.Fn or item.tag == ast.ItemTag.Const
+        or item.tag == ast.ItemTag.Struct or item.tag == ast.ItemTag.Enum
+        or item.tag == ast.ItemTag.Trait or item.tag == ast.ItemTag.Extern:
         return item.name
     return ""
 
@@ -190,7 +213,12 @@ fn item_kind(item ref ast.Item) i32:
         return 6
     return 0
 
-fn expand_items(l ref Loader, items vec(ref ast.Item), out vec(ref ast.Item), out_stmts vec(ref ast.Stmt)):
+fn expand_items(
+    l         ref Loader,
+    items     vec(ref ast.Item),
+    out       vec(ref ast.Item),
+    out_stmts vec(ref ast.Stmt)
+):
     for i in range(items.len):
         var item = items[i]
         if item.tag == ast.ItemTag.TopIf:
@@ -204,7 +232,12 @@ fn expand_items(l ref Loader, items vec(ref ast.Item), out vec(ref ast.Item), ou
                     selected = true
                     break
                 if v < 0:
-                    diag.error(l.d, "E0900", "top-level `static if` condition is not constant", br.cond.span)
+                    diag.error(
+                        l.d,
+                        "E0900",
+                        "top-level `static if` condition is not constant",
+                        br.cond.span
+                    )
                     selected = true
                     break
             if !selected:
@@ -256,7 +289,8 @@ fn eval_top_bool(l ref Loader, e ref ast.Expr) i32:
             if value_equal(va, vb):
                 return 0
             return 1
-        if e.op == ast.Op.Lt or e.op == ast.Op.Le or e.op == ast.Op.Gt or e.op == ast.Op.Ge:
+        if e.op == ast.Op.Lt or e.op == ast.Op.Le or e.op == ast.Op.Gt
+            or e.op == ast.Op.Ge:
             var c = value_compare(va, vb)
             if c == 2:
                 return -1
@@ -292,7 +326,8 @@ fn eval_top_value(l ref Loader, e ref ast.Expr) ref Value:
         if e.text == "arch":
             return make Value(2, 0, l.arch, false)
         return 0 as ref Value
-    if e.tag == ast.ExprTag.Member and e.a.tag == ast.ExprTag.Var and e.a.text == "target":
+    if e.tag == ast.ExprTag.Member and e.a.tag == ast.ExprTag.Var
+        and e.a.text == "target":
         if e.text == "os":
             return make Value(2, 0, l.os, false)
         if e.text == "arch":
@@ -358,7 +393,12 @@ fn check_qualified(l ref Loader, name str, sp ast.Span) bool:
     if util.map_has(str)(l.exported, name):
         return true
     if util.map_has(i32)(l.all, name):
-        diag.error(l.d, "E0402", "`" + item + "` is private to module `" + alias + "`", sp)
+        diag.error(
+            l.d,
+            "E0402",
+            "`" + item + "` is private to module `" + alias + "`",
+            sp
+        )
     else:
         diag.error(l.d, "E0402", "module `" + alias + "` has no item `" + item + "`", sp)
     return false
@@ -545,7 +585,8 @@ fn stmt(l ref Loader, s ref ast.Stmt):
         expr(l, s.cond)
 
 fn expr(l ref Loader, e ref ast.Expr):
-    if e.tag == ast.ExprTag.Call and e.a.tag == ast.ExprTag.Member and e.a.a.tag == ast.ExprTag.Var:
+    if e.tag == ast.ExprTag.Call and e.a.tag == ast.ExprTag.Member
+        and e.a.a.tag == ast.ExprTag.Var:
         var root = e.a.a.text
         if !is_local(l, root) and util.map_has(i32)(l.imports, root):
             var name = e.a.text
@@ -572,7 +613,9 @@ fn expr(l ref Loader, e ref ast.Expr):
                     e.a = 0 as ref ast.Expr
     if e.tag == ast.ExprTag.Var:
         e.text = var_name(l, e.text)
-    elif e.tag == ast.ExprTag.Unary or e.tag == ast.ExprTag.Spawn or e.tag == ast.ExprTag.Static or e.tag == ast.ExprTag.Try or e.tag == ast.ExprTag.Spread:
+    elif e.tag == ast.ExprTag.Unary or e.tag == ast.ExprTag.Spawn
+        or e.tag == ast.ExprTag.Static or e.tag == ast.ExprTag.Try
+        or e.tag == ast.ExprTag.Spread:
         expr(l, e.a)
     elif e.tag == ast.ExprTag.Binary:
         expr(l, e.a)

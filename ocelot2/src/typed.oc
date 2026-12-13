@@ -93,95 +93,142 @@ export enum Builtin:
     Panic
 
 export type TExpr:
-    tag TExprTag
-    ty i32
-    op ast.Op
-    unop ast.UnOp
-    span ast.Span
-    cval ref consts.CVal
-    var_id i32
-    a ref TExpr
-    b ref TExpr
-    list vec(ref TExpr)
-    target TargetKind
-    target_id i32
-    target_name str
-    builtin Builtin
-    struct_id i32
-    enum_id i32
-    field i32
-    variant i32
-    through_ref bool
-    elem_ty i32
-    option_id i32
-    some_variant i32
-    none_variant i32
-    ret_enum_id i32
+    tag             TExprTag
+    ty              i32
+    op              ast.Op
+    unop            ast.UnOp
+    span            ast.Span
+    cval            ref consts.CVal
+    var_id          i32
+    a               ref TExpr
+    b               ref TExpr
+    list            vec(ref TExpr)
+    target          TargetKind
+    target_id       i32
+    target_name     str
+    builtin         Builtin
+    struct_id       i32
+    enum_id         i32
+    field           i32
+    variant         i32
+    through_ref     bool
+    elem_ty         i32
+    option_id       i32
+    some_variant    i32
+    none_variant    i32
+    ret_enum_id     i32
     ret_err_variant i32
-    err_ty i32
-    with_args vec(i32)
-    zero bool
+    err_ty          i32
+    with_args       vec(i32)
+    zero            bool
 
 export type TBinding:
     var_id i32
-    ty i32
+    ty     i32
 
 export type TUnwrap:
-    enum_id i32
-    ok_variant i32
+    enum_id     i32
+    ok_variant  i32
     err_variant i32
-    payload_ty i32
-    else_body vec(ref TStmt)
+    payload_ty  i32
+    else_body   vec(ref TStmt)
 
 export type TMatchArm:
-    variant i32
+    variant  i32
     bindings vec(ref TBinding)
-    body vec(ref TStmt)
-    span ast.Span
+    body     vec(ref TStmt)
+    span     ast.Span
 
 export type TStmt:
-    tag TStmtTag
-    var_id i32
-    name str
-    ty i32
-    value ref TExpr
-    unwrap ref TUnwrap
-    target ref TExpr
-    op ast.AssignOp
-    cond ref TExpr
-    then_body vec(ref TStmt)
-    else_body vec(ref TStmt)
-    lo ref TExpr
-    hi ref TExpr
-    arms vec(ref TMatchArm)
-    reduce_op ast.Op
+    tag        TStmtTag
+    var_id     i32
+    name       str
+    ty         i32
+    value      ref TExpr
+    unwrap     ref TUnwrap
+    target     ref TExpr
+    op         ast.AssignOp
+    cond       ref TExpr
+    then_body  vec(ref TStmt)
+    else_body  vec(ref TStmt)
+    lo         ref TExpr
+    hi         ref TExpr
+    arms       vec(ref TMatchArm)
+    reduce_op  ast.Op
     reduce_var i32
-    span ast.Span
+    span       ast.Span
 
 export type TParam:
     var_id i32
-    name str
-    ty i32
-    span ast.Span
+    name   str
+    ty     i32
+    span   ast.Span
 
 export type TFunction:
-    id i32
-    def_index i32
-    name str
-    c_name str
-    params vec(ref TParam)
-    ret i32
-    body vec(ref TStmt)
-    is_pure bool
-    is_static bool
-    span ast.Span
+    id           i32
+    def_index    i32
+    name         str
+    c_name       str
+    params       vec(ref TParam)
+    ret          i32
+    body         vec(ref TStmt)
+    is_pure      bool
+    is_static    bool
+    span         ast.Span
     generic_args vec(i32)
 
 export fn texpr_base(tag TExprTag, ty i32, span ast.Span) ref TExpr:
-    return make TExpr(tag, ty, ast.Op.Add, ast.UnOp.Not, span, 0 as ref consts.CVal, -1, 0 as ref TExpr, 0 as ref TExpr, vec(ref TExpr)(0), TargetKind.Fn, -1, "", Builtin.Print, -1, -1, 0, -1, false, -1, -1, -1, -1, -1, -1, -1, vec(i32)(0), false)
+    return make TExpr(
+        tag,
+        ty,
+        ast.Op.Add,
+        ast.UnOp.Not,
+        span,
+        0 as ref consts.CVal,
+        -1,
+        0 as ref TExpr,
+        0 as ref TExpr,
+        vec(ref TExpr)(0),
+        TargetKind.Fn,
+        -1,
+        "",
+        Builtin.Print,
+        -1,
+        -1,
+        0,
+        -1,
+        false,
+        -1,
+        -1,
+        -1,
+        -1,
+        -1,
+        -1,
+        -1,
+        vec(i32)(0),
+        false
+    )
 
 export fn tstmt_base(tag TStmtTag, span ast.Span) ref TStmt:
-    return make TStmt(tag, -1, "", -1, 0 as ref TExpr, 0 as ref TUnwrap, 0 as ref TExpr, ast.AssignOp.Assign, 0 as ref TExpr, vec(ref TStmt)(0), vec(ref TStmt)(0), 0 as ref TExpr, 0 as ref TExpr, vec(ref TMatchArm)(0), ast.Op.Add, -1, span)
+    return make TStmt(
+        tag,
+        -1,
+        "",
+        -1,
+        0 as ref TExpr,
+        0 as ref TUnwrap,
+        0 as ref TExpr,
+        ast.AssignOp.Assign,
+        0 as ref TExpr,
+        vec(ref TStmt)(0),
+        vec(ref TStmt)(0),
+        0 as ref TExpr,
+        0 as ref TExpr,
+        vec(ref TMatchArm)(0),
+        ast.Op.Add,
+        -1,
+        span
+    )
 
 export fn tparam_new(var_id i32, name str, ty i32, span ast.Span) ref TParam:
     return make TParam(var_id, name, ty, span)
@@ -189,7 +236,12 @@ export fn tparam_new(var_id i32, name str, ty i32, span ast.Span) ref TParam:
 export fn tbinding_new(var_id i32, ty i32) ref TBinding:
     return make TBinding(var_id, ty)
 
-export fn tarm_new(variant i32, bindings vec(ref TBinding), body vec(ref TStmt), span ast.Span) ref TMatchArm:
+export fn tarm_new(
+    variant  i32,
+    bindings vec(ref TBinding),
+    body     vec(ref TStmt),
+    span     ast.Span
+) ref TMatchArm:
     return make TMatchArm(variant, bindings, body, span)
 
 export fn texpr_vec() vec(ref TExpr):
@@ -210,8 +262,38 @@ export fn tarm_vec() vec(ref TMatchArm):
 export fn tfunc_vec() vec(ref TFunction):
     return vec(ref TFunction)(0)
 
-export fn tfunction_new(id i32, def_index i32, name str, c_name str, params vec(ref TParam), ret i32, body vec(ref TStmt), is_pure bool, is_static bool, span ast.Span, generic_args vec(i32)) ref TFunction:
-    return make TFunction(id, def_index, name, c_name, params, ret, body, is_pure, is_static, span, generic_args)
+export fn tfunction_new(
+    id           i32,
+    def_index    i32,
+    name         str,
+    c_name       str,
+    params       vec(ref TParam),
+    ret          i32,
+    body         vec(ref TStmt),
+    is_pure      bool,
+    is_static    bool,
+    span         ast.Span,
+    generic_args vec(i32)
+) ref TFunction:
+    return make TFunction(
+        id,
+        def_index,
+        name,
+        c_name,
+        params,
+        ret,
+        body,
+        is_pure,
+        is_static,
+        span,
+        generic_args
+    )
 
-export fn tunwrap_new(enum_id i32, ok_variant i32, err_variant i32, payload_ty i32, else_body vec(ref TStmt)) ref TUnwrap:
+export fn tunwrap_new(
+    enum_id     i32,
+    ok_variant  i32,
+    err_variant i32,
+    payload_ty  i32,
+    else_body   vec(ref TStmt)
+) ref TUnwrap:
     return make TUnwrap(enum_id, ok_variant, err_variant, payload_ty, else_body)

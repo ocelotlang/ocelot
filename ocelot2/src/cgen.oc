@@ -24,25 +24,30 @@ enum DescKind:
 
 type Desc:
     kind DescKind
-    ty i32
-    n i32
+    ty   i32
+    n    i32
 
 type TypeTable:
-    descs vec(ref Desc)
+    descs       vec(ref Desc)
     struct_base i32
-    enum_base i32
+    enum_base   i32
 
 type Output:
     buf vec(u8)
 
 type Context:
-    p ref program.Program
+    p     ref program.Program
     table ref TypeTable
     paths vec(str)
     texts vec(str)
-    out ref Output
+    out   ref Output
 
-export fn emit_c(p ref program.Program, m ref ir.IrModule, paths vec(str), texts vec(str)) str:
+export fn emit_c(
+    p     ref program.Program,
+    m     ref ir.IrModule,
+    paths vec(str),
+    texts vec(str)
+) str:
     var table = build_table(p, m)
     var ctx = make Context(p, table, paths, texts, make Output(vec(u8)(0)))
     line(ctx, "#include <stdint.h>")
@@ -112,7 +117,9 @@ fn build_table(p ref program.Program, m ref ir.IrModule) ref TypeTable:
             var block = f.blocks[j]
             for k in range(block.insts.len):
                 var ins = block.insts[k]
-                if ins.tag == ir.IrTag.VectorNew or ins.tag == ir.IrTag.AtomicNew or ins.tag == ir.IrTag.LockNew or ins.tag == ir.IrTag.ChanNew or ins.tag == ir.IrTag.BufAlloc:
+                if ins.tag == ir.IrTag.VectorNew or ins.tag == ir.IrTag.AtomicNew
+                    or ins.tag == ir.IrTag.LockNew or ins.tag == ir.IrTag.ChanNew
+                    or ins.tag == ir.IrTag.BufAlloc:
                     add_unique(elems, ins.elem_ty)
     for i in range(elems.len):
         table.descs.push(desc_new(DescKind.Elem, elems[i], 0))
@@ -123,7 +130,8 @@ fn build_table(p ref program.Program, m ref ir.IrModule) ref TypeTable:
             if types.kind(p.ts, ty) == types.TyKind.Array:
                 var n = types.node(p.ts, ty).n
                 var elem = types.node(p.ts, ty).a
-                if types.contains_refs(p.ts, elem, p.structs, p.enums) and find_desc(table, DescKind.Array, elem, n) < 0:
+                if types.contains_refs(p.ts, elem, p.structs, p.enums)
+                    and find_desc(table, DescKind.Array, elem, n) < 0:
                     table.descs.push(desc_new(DescKind.Array, elem, n))
     return table
 
@@ -162,7 +170,10 @@ fn enum_has_payload(e ref types.EnumInfo) bool:
 fn emit_types(ctx ref Context):
     var p = ctx.p
     for i in range(p.structs.len):
-        line(ctx, "typedef struct " + p.structs[i].c_name + " " + p.structs[i].c_name + ";")
+        line(
+            ctx,
+            "typedef struct " + p.structs[i].c_name + " " + p.structs[i].c_name + ";"
+        )
     for i in range(p.enums.len):
         var e = p.enums[i]
         if enum_has_payload(e):
@@ -186,7 +197,11 @@ fn emit_types(ctx ref Context):
         line(ctx, "  union {")
         for j in range(e.variants.len):
             if e.variants[j].payload >= 0:
-                line(ctx, "    " + c_type(ctx, e.variants[j].payload) + " v" + util.int_text(j as i64) + ";")
+                line(
+                    ctx,
+                    "    " + c_type(ctx, e.variants[j].payload) + " v"
+                    + util.int_text(j as i64) + ";"
+                )
         line(ctx, "  } value;")
         line(ctx, "};")
     line(ctx, "")
@@ -202,9 +217,15 @@ fn emit_descriptors(ctx ref Context):
         var s = p.structs[i]
         var offsets = vec(str)(0)
         for j in range(s.fields.len):
-            collect_offsets(ctx, s.fields[j].ty, "offsetof(" + s.c_name + ", " + s.fields[j].name + ")", offsets)
+            collect_offsets(
+                ctx,
+                s.fields[j].ty,
+                "offsetof(" + s.c_name + ", " + s.fields[j].name + ")",
+                offsets
+            )
         if offsets.len > 0:
-            var text = "static const size_t oc_off_s" + util.int_text(s.id as i64) + "[] = { "
+            var text = "static const size_t oc_off_s" + util.int_text(s.id as i64)
+                + "[] = { "
             for k in range(offsets.len):
                 if k > 0:
                     text = text + ", "
@@ -217,9 +238,15 @@ fn emit_descriptors(ctx ref Context):
         var offsets = vec(str)(0)
         for j in range(e.variants.len):
             if e.variants[j].payload >= 0:
-                collect_offsets(ctx, e.variants[j].payload, "offsetof(" + e.c_name + ", value.v" + util.int_text(j as i64) + ")", offsets)
+                collect_offsets(
+                    ctx,
+                    e.variants[j].payload,
+                    "offsetof(" + e.c_name + ", value.v" + util.int_text(j as i64) + ")",
+                    offsets
+                )
         if offsets.len > 0:
-            var text = "static const size_t oc_off_e" + util.int_text(e.id as i64) + "[] = { "
+            var text = "static const size_t oc_off_e" + util.int_text(e.id as i64)
+                + "[] = { "
             for k in range(offsets.len):
                 if k > 0:
                     text = text + ", "
@@ -230,9 +257,16 @@ fn emit_descriptors(ctx ref Context):
         if d.kind == DescKind.Array:
             var offsets = vec(str)(0)
             for j in range(d.n):
-                collect_offsets(ctx, d.ty, "(sizeof(" + c_type(ctx, d.ty) + ") * " + util.int_text(j as i64) + ")", offsets)
+                collect_offsets(
+                    ctx,
+                    d.ty,
+                    "(sizeof(" + c_type(ctx, d.ty) + ") * " + util.int_text(j as i64)
+                    + ")",
+                    offsets
+                )
             if offsets.len > 0:
-                var text = "static const size_t oc_off_a" + util.int_text(i as i64) + "[] = { "
+                var text = "static const size_t oc_off_a" + util.int_text(i as i64)
+                    + "[] = { "
                 for k in range(offsets.len):
                     if k > 0:
                         text = text + ", "
@@ -265,7 +299,10 @@ fn emit_descriptors(ctx ref Context):
         elif d.kind == DescKind.Array:
             emit_array_desc(ctx, i as i32, d.ty, d.n)
     line(ctx, "};")
-    line(ctx, "const size_t oc_types_len = " + util.int_text(ctx.table.descs.len as i64) + ";")
+    line(
+        ctx,
+        "const size_t oc_types_len = " + util.int_text(ctx.table.descs.len as i64) + ";"
+    )
     line(ctx, "")
 
 fn emit_struct_desc(ctx ref Context, sid i32):
@@ -277,8 +314,18 @@ fn emit_struct_desc(ctx ref Context, sid i32):
     if has_refs:
         var offsets = vec(str)(0)
         for i in range(s.fields.len):
-            collect_offsets(ctx, s.fields[i].ty, "offsetof(" + s.c_name + ", " + s.fields[i].name + ")", offsets)
-        line(ctx, "  { sizeof(" + s.c_name + "), 0, OC_OFFSETS, " + util.int_text(offsets.len as i64) + ", oc_off_s" + util.int_text(sid as i64) + ", 0 },")
+            collect_offsets(
+                ctx,
+                s.fields[i].ty,
+                "offsetof(" + s.c_name + ", " + s.fields[i].name + ")",
+                offsets
+            )
+        line(
+            ctx,
+            "  { sizeof(" + s.c_name + "), 0, OC_OFFSETS, "
+            + util.int_text(offsets.len as i64) + ", oc_off_s" + util.int_text(sid as i64)
+            + ", 0 },"
+        )
     else:
         line(ctx, "  { sizeof(" + s.c_name + "), 0, OC_NOSCAN, 0, NULL, 0 },")
 
@@ -289,20 +336,38 @@ fn emit_enum_desc(ctx ref Context, eid i32):
         return
     var has_refs = false
     for i in range(e.variants.len):
-        if e.variants[i].payload >= 0 and types.contains_refs(ctx.p.ts, e.variants[i].payload, ctx.p.structs, ctx.p.enums):
+        if e.variants[i].payload >= 0
+            and types.contains_refs(
+                ctx.p.ts,
+                e.variants[i].payload,
+                ctx.p.structs,
+                ctx.p.enums
+            ):
             has_refs = true
     if has_refs:
         var offsets = vec(str)(0)
         for i in range(e.variants.len):
             if e.variants[i].payload >= 0:
-                collect_offsets(ctx, e.variants[i].payload, "offsetof(" + e.c_name + ", value.v" + util.int_text(i as i64) + ")", offsets)
-        line(ctx, "  { sizeof(" + e.c_name + "), 0, OC_OFFSETS, " + util.int_text(offsets.len as i64) + ", oc_off_e" + util.int_text(eid as i64) + ", 0 },")
+                collect_offsets(
+                    ctx,
+                    e.variants[i].payload,
+                    "offsetof(" + e.c_name + ", value.v" + util.int_text(i as i64) + ")",
+                    offsets
+                )
+        line(
+            ctx,
+            "  { sizeof(" + e.c_name + "), 0, OC_OFFSETS, "
+            + util.int_text(offsets.len as i64) + ", oc_off_e" + util.int_text(eid as i64)
+            + ", 0 },"
+        )
     else:
         line(ctx, "  { sizeof(" + e.c_name + "), 0, OC_NOSCAN, 0, NULL, 0 },")
 
 fn emit_elem_desc(ctx ref Context, ty i32):
     var k = types.kind(ctx.p.ts, ty)
-    if k == types.TyKind.Ref or k == types.TyKind.Vector or k == types.TyKind.Slice or k == types.TyKind.Chan or k == types.TyKind.Atomic or k == types.TyKind.Lock or k == types.TyKind.Future:
+    if k == types.TyKind.Ref or k == types.TyKind.Vector or k == types.TyKind.Slice
+        or k == types.TyKind.Chan or k == types.TyKind.Atomic or k == types.TyKind.Lock
+        or k == types.TyKind.Future:
         line(ctx, "  { 0, sizeof(void*), OC_PTRARRAY, 0, NULL, 0 },")
     elif k == types.TyKind.Str:
         line(ctx, "  { 0, sizeof(const char*), OC_PTRARRAY, 0, NULL, 0 },")
@@ -310,30 +375,51 @@ fn emit_elem_desc(ctx ref Context, ty i32):
         var sid = types.node(ctx.p.ts, ty).n
         var s = ctx.p.structs[sid]
         if types.contains_refs(ctx.p.ts, ty, ctx.p.structs, ctx.p.enums):
-            line(ctx, "  { 0, sizeof(" + s.c_name + "), OC_OBJARRAY, 0, NULL, " + util.int_text(table_struct_id(ctx.table, sid) as i64) + " },")
+            line(
+                ctx,
+                "  { 0, sizeof(" + s.c_name + "), OC_OBJARRAY, 0, NULL, "
+                + util.int_text(table_struct_id(ctx.table, sid) as i64) + " },"
+            )
         else:
             line(ctx, "  { 0, sizeof(" + s.c_name + "), OC_NOSCAN, 0, NULL, 0 },")
     elif k == types.TyKind.Enum:
         var eid = types.node(ctx.p.ts, ty).n
         var e = ctx.p.enums[eid]
         if types.contains_refs(ctx.p.ts, ty, ctx.p.structs, ctx.p.enums):
-            line(ctx, "  { 0, sizeof(" + e.c_name + "), OC_OBJARRAY, 0, NULL, " + util.int_text(table_enum_id(ctx.table, eid) as i64) + " },")
+            line(
+                ctx,
+                "  { 0, sizeof(" + e.c_name + "), OC_OBJARRAY, 0, NULL, "
+                + util.int_text(table_enum_id(ctx.table, eid) as i64) + " },"
+            )
         else:
             line(ctx, "  { 0, sizeof(" + e.c_name + "), OC_NOSCAN, 0, NULL, 0 },")
     elif k == types.TyKind.Array:
         var n = types.node(ctx.p.ts, ty).n
-        line(ctx, "  { 0, sizeof(" + c_type(ctx, types.node(ctx.p.ts, ty).a) + ") * " + util.int_text(max1(n) as i64) + ", OC_NOSCAN, 0, NULL, 0 },")
+        line(
+            ctx,
+            "  { 0, sizeof(" + c_type(ctx, types.node(ctx.p.ts, ty).a) + ") * "
+            + util.int_text(max1(n) as i64) + ", OC_NOSCAN, 0, NULL, 0 },"
+        )
     else:
         line(ctx, "  { 0, sizeof(" + c_type(ctx, ty) + "), OC_NOSCAN, 0, NULL, 0 },")
 
 fn emit_array_desc(ctx ref Context, id i32, ty i32, n i32):
     var offsets = vec(str)(0)
     for i in range(n):
-        collect_offsets(ctx, ty, "(sizeof(" + c_type(ctx, ty) + ") * " + util.int_text(i as i64) + ")", offsets)
+        collect_offsets(
+            ctx,
+            ty,
+            "(sizeof(" + c_type(ctx, ty) + ") * " + util.int_text(i as i64) + ")",
+            offsets
+        )
     var offs = "NULL"
     if offsets.len > 0:
         offs = "oc_off_a" + util.int_text(id as i64)
-    line(ctx, "  { sizeof(" + c_type(ctx, ty) + ") * " + util.int_text(max1(n) as i64) + ", 0, OC_OFFSETS, " + util.int_text(offsets.len as i64) + ", " + offs + ", 0 },")
+    line(
+        ctx,
+        "  { sizeof(" + c_type(ctx, ty) + ") * " + util.int_text(max1(n) as i64)
+        + ", 0, OC_OFFSETS, " + util.int_text(offsets.len as i64) + ", " + offs + ", 0 },"
+    )
 
 fn max1(n i32) i32:
     if n < 1:
@@ -342,22 +428,41 @@ fn max1(n i32) i32:
 
 fn collect_offsets(ctx ref Context, ty i32, base str, out vec(str)):
     var k = types.kind(ctx.p.ts, ty)
-    if k == types.TyKind.Ref or k == types.TyKind.Vector or k == types.TyKind.Slice or k == types.TyKind.Future or k == types.TyKind.Str or k == types.TyKind.Chan or k == types.TyKind.Atomic or k == types.TyKind.Lock:
+    if k == types.TyKind.Ref or k == types.TyKind.Vector or k == types.TyKind.Slice
+        or k == types.TyKind.Future or k == types.TyKind.Str or k == types.TyKind.Chan
+        or k == types.TyKind.Atomic or k == types.TyKind.Lock:
         out.push(base)
     elif k == types.TyKind.Struct:
         var s = ctx.p.structs[types.node(ctx.p.ts, ty).n]
         for i in range(s.fields.len):
-            collect_offsets(ctx, s.fields[i].ty, "(offsetof(" + s.c_name + ", " + s.fields[i].name + ") + " + base + ")", out)
+            collect_offsets(
+                ctx,
+                s.fields[i].ty,
+                "(offsetof(" + s.c_name + ", " + s.fields[i].name + ") + " + base + ")",
+                out
+            )
     elif k == types.TyKind.Enum:
         var e = ctx.p.enums[types.node(ctx.p.ts, ty).n]
         for i in range(e.variants.len):
             if e.variants[i].payload >= 0:
-                collect_offsets(ctx, e.variants[i].payload, "(offsetof(" + e.c_name + ", value.v" + util.int_text(i as i64) + ") + " + base + ")", out)
+                collect_offsets(
+                    ctx,
+                    e.variants[i].payload,
+                    "(offsetof(" + e.c_name + ", value.v" + util.int_text(i as i64)
+                    + ") + " + base + ")",
+                    out
+                )
     elif k == types.TyKind.Array:
         var elem = types.node(ctx.p.ts, ty).a
         var n = types.node(ctx.p.ts, ty).n
         for i in range(n):
-            collect_offsets(ctx, elem, "((" + base + ") + sizeof(" + c_type(ctx, elem) + ") * " + util.int_text(i as i64) + ")", out)
+            collect_offsets(
+                ctx,
+                elem,
+                "((" + base + ") + sizeof(" + c_type(ctx, elem) + ") * "
+                + util.int_text(i as i64) + ")",
+                out
+            )
 
 fn emit_externs(ctx ref Context):
     for i in range(ctx.p.externs.len):
@@ -388,7 +493,8 @@ fn emit_prototypes(ctx ref Context, m ref ir.IrModule):
         for j in range(f.params.len):
             if j > 0:
                 params = params + ", "
-            params = params + c_type(ctx, f.value_tys[f.params[j]]) + " a" + util.int_text(f.params[j] as i64)
+            params = params + c_type(ctx, f.value_tys[f.params[j]]) + " a"
+                + util.int_text(f.params[j] as i64)
         if params == "":
             params = "void"
         line(ctx, c_type(ctx, f.ret) + " " + f.c_name + "(" + params + ");")
@@ -399,7 +505,8 @@ fn emit_function(ctx ref Context, f ref ir.Function):
     for i in range(f.params.len):
         if i > 0:
             params = params + ", "
-        params = params + c_type(ctx, f.value_tys[f.params[i]]) + " a" + util.int_text(f.params[i] as i64)
+        params = params + c_type(ctx, f.value_tys[f.params[i]]) + " a"
+            + util.int_text(f.params[i] as i64)
     if params == "":
         params = "void"
     line(ctx, c_type(ctx, f.ret) + " " + f.c_name + "(" + params + ") {")
@@ -409,9 +516,14 @@ fn emit_function(ctx ref Context, f ref ir.Function):
             line(ctx, "  int v" + util.int_text(i as i64) + ";")
         else:
             var volatile = ""
-            if types.contains_refs(ctx.p.ts, ty, ctx.p.structs, ctx.p.enums) and types.kind(ctx.p.ts, ty) != types.TyKind.Array:
+            if types.contains_refs(ctx.p.ts, ty, ctx.p.structs, ctx.p.enums)
+                and types.kind(ctx.p.ts, ty) != types.TyKind.Array:
                 volatile = " volatile"
-            line(ctx, "  " + declare_type(ctx, ty) + volatile + " v" + util.int_text(i as i64) + ";")
+            line(
+                ctx,
+                "  " + declare_type(ctx, ty) + volatile + " v" + util.int_text(i as i64)
+                + ";"
+            )
     var array_allocas = util.imap_new()
     for i in range(f.blocks.len):
         var block = f.blocks[i]
@@ -423,20 +535,40 @@ fn emit_function(ctx ref Context, f ref ir.Function):
                     util.imap_set(array_allocas, ins.dst, 1)
                     var elem = types.node(ctx.p.ts, ty).a
                     var n = types.node(ctx.p.ts, ty).n
-                    line(ctx, "  " + c_type(ctx, elem) + " slot" + util.int_text(ins.dst as i64) + "[" + util.int_text(max1(n) as i64) + "];")
-                    line(ctx, "  v" + util.int_text(ins.dst as i64) + " = slot" + util.int_text(ins.dst as i64) + ";")
+                    line(
+                        ctx,
+                        "  " + c_type(ctx, elem) + " slot" + util.int_text(ins.dst as i64)
+                        + "[" + util.int_text(max1(n) as i64) + "];"
+                    )
+                    line(
+                        ctx,
+                        "  v" + util.int_text(ins.dst as i64) + " = slot"
+                        + util.int_text(ins.dst as i64) + ";"
+                    )
                     if types.contains_refs(ctx.p.ts, elem, ctx.p.structs, ctx.p.enums):
-                        line(ctx, "  memset((void*)slot" + util.int_text(ins.dst as i64) + ", 0, sizeof(slot" + util.int_text(ins.dst as i64) + "));")
+                        line(
+                            ctx,
+                            "  memset((void*)slot" + util.int_text(ins.dst as i64)
+                            + ", 0, sizeof(slot" + util.int_text(ins.dst as i64) + "));"
+                        )
                 else:
-                    line(ctx, "  " + c_type(ctx, ty) + " slot" + util.int_text(ins.dst as i64) + ";")
+                    line(
+                        ctx,
+                        "  " + c_type(ctx, ty) + " slot" + util.int_text(ins.dst as i64)
+                        + ";"
+                    )
     var roots = vec(i32)(0)
     for i in range(f.next_value):
         var ty = f.value_tys[i]
-        if types.kind(ctx.p.ts, ty) == types.TyKind.Array and !util.imap_has(array_allocas, i):
+        if types.kind(ctx.p.ts, ty) == types.TyKind.Array
+            and !util.imap_has(array_allocas, i):
             continue
         if root_type_id(ctx, ty) != "":
             roots.push(i)
-    line(ctx, "  oc_root_entry __oc_roots[" + util.int_text(maxlen(roots.len) as i64) + "];")
+    line(
+        ctx,
+        "  oc_root_entry __oc_roots[" + util.int_text(maxlen(roots.len) as i64) + "];"
+    )
     line(ctx, "  oc_root_frame __oc_rf;")
     for i in range(roots.len):
         var vid = roots[i]
@@ -446,18 +578,42 @@ fn emit_function(ctx ref Context, f ref ir.Function):
             if f.params[j] == vid:
                 is_param = true
         if !is_param and types.kind(ctx.p.ts, ty) != types.TyKind.Array:
-            if types.kind(ctx.p.ts, ty) == types.TyKind.Struct or types.kind(ctx.p.ts, ty) == types.TyKind.Enum:
-                line(ctx, "  memset((void*)&v" + util.int_text(vid as i64) + ", 0, sizeof(v" + util.int_text(vid as i64) + "));")
+            if types.kind(ctx.p.ts, ty) == types.TyKind.Struct
+                or types.kind(ctx.p.ts, ty) == types.TyKind.Enum:
+                line(
+                    ctx,
+                    "  memset((void*)&v" + util.int_text(vid as i64) + ", 0, sizeof(v"
+                    + util.int_text(vid as i64) + "));"
+                )
             else:
                 line(ctx, "  v" + util.int_text(vid as i64) + " = 0;")
         if types.kind(ctx.p.ts, ty) == types.TyKind.Array:
-            line(ctx, "  __oc_roots[" + util.int_text(i as i64) + "].addr = (void*)v" + util.int_text(vid as i64) + ";")
+            line(
+                ctx,
+                "  __oc_roots[" + util.int_text(i as i64) + "].addr = (void*)v"
+                + util.int_text(vid as i64) + ";"
+            )
         else:
-            line(ctx, "  __oc_roots[" + util.int_text(i as i64) + "].addr = (void*)&v" + util.int_text(vid as i64) + ";")
-        line(ctx, "  __oc_roots[" + util.int_text(i as i64) + "].type_id = " + root_type_id(ctx, ty) + ";")
-    line(ctx, "  oc_root_push(&__oc_rf, __oc_roots, " + util.int_text(roots.len as i64) + ");")
+            line(
+                ctx,
+                "  __oc_roots[" + util.int_text(i as i64) + "].addr = (void*)&v"
+                + util.int_text(vid as i64) + ";"
+            )
+        line(
+            ctx,
+            "  __oc_roots[" + util.int_text(i as i64) + "].type_id = "
+            + root_type_id(ctx, ty) + ";"
+        )
+    line(
+        ctx,
+        "  oc_root_push(&__oc_rf, __oc_roots, " + util.int_text(roots.len as i64) + ");"
+    )
     for i in range(f.params.len):
-        line(ctx, "  v" + util.int_text(f.params[i] as i64) + " = a" + util.int_text(f.params[i] as i64) + ";")
+        line(
+            ctx,
+            "  v" + util.int_text(f.params[i] as i64) + " = a"
+            + util.int_text(f.params[i] as i64) + ";"
+        )
     for i in range(f.blocks.len):
         var block = f.blocks[i]
         if i != 0:
@@ -493,22 +649,47 @@ fn emit_term(ctx ref Context, f ref ir.Function, term ref ir.Term):
 fn emit_inst(ctx ref Context, f ref ir.Function, ins ref ir.Inst):
     var p = ctx.p
     if ins.tag == ir.IrTag.Const:
-        line(ctx, "  v" + util.int_text(ins.dst as i64) + " = " + const_c(ctx, ins.cval, ins.ty) + ";")
+        line(
+            ctx,
+            "  v" + util.int_text(ins.dst as i64) + " = " + const_c(ctx, ins.cval, ins.ty)
+            + ";"
+        )
     elif ins.tag == ir.IrTag.Copy:
-        line(ctx, "  v" + util.int_text(ins.dst as i64) + " = v" + util.int_text(ins.a as i64) + ";")
+        line(
+            ctx,
+            "  v" + util.int_text(ins.dst as i64) + " = v" + util.int_text(ins.a as i64)
+            + ";"
+        )
     elif ins.tag == ir.IrTag.Bin:
-        line(ctx, "  v" + util.int_text(ins.dst as i64) + " = (" + c_type(ctx, ins.ty) + ")(" + "v" + util.int_text(ins.a as i64) + " " + bin_op(ins.op) + " v" + util.int_text(ins.b as i64) + ");")
+        line(
+            ctx,
+            "  v" + util.int_text(ins.dst as i64) + " = (" + c_type(ctx, ins.ty) + ")("
+            + "v" + util.int_text(ins.a as i64) + " " + bin_op(ins.op) + " v"
+            + util.int_text(ins.b as i64) + ");"
+        )
     elif ins.tag == ir.IrTag.Cmp:
-        line(ctx, "  v" + util.int_text(ins.dst as i64) + " = (v" + util.int_text(ins.a as i64) + " " + bin_op(ins.op) + " v" + util.int_text(ins.b as i64) + ");")
+        line(
+            ctx,
+            "  v" + util.int_text(ins.dst as i64) + " = (v" + util.int_text(ins.a as i64)
+            + " " + bin_op(ins.op) + " v" + util.int_text(ins.b as i64) + ");"
+        )
     elif ins.tag == ir.IrTag.Un:
         var op = "!"
         if ins.unop == ast.UnOp.Neg:
             op = "-"
         if ins.unop == ast.UnOp.BitNot:
             op = "~"
-        line(ctx, "  v" + util.int_text(ins.dst as i64) + " = (" + c_type(ctx, ins.ty) + ")(" + op + "v" + util.int_text(ins.a as i64) + ");")
+        line(
+            ctx,
+            "  v" + util.int_text(ins.dst as i64) + " = (" + c_type(ctx, ins.ty) + ")("
+            + op + "v" + util.int_text(ins.a as i64) + ");"
+        )
     elif ins.tag == ir.IrTag.Cast:
-        line(ctx, "  v" + util.int_text(ins.dst as i64) + " = (" + c_type(ctx, ins.to) + ")v" + util.int_text(ins.a as i64) + ";")
+        line(
+            ctx,
+            "  v" + util.int_text(ins.dst as i64) + " = (" + c_type(ctx, ins.to) + ")v"
+            + util.int_text(ins.a as i64) + ";"
+        )
     elif ins.tag == ir.IrTag.Call:
         var name = ins.target_name
         if ins.target == typed.TargetKind.Fn:
@@ -536,126 +717,346 @@ fn emit_inst(ctx ref Context, f ref ir.Function, ins ref ir.Inst):
             if i > 0:
                 args = args + ", "
             args = args + "v" + util.int_text(ins.list[i] as i64)
-        var call = "((" + c_type(ctx, ins.ret) + " (*)(" + params + "))v" + util.int_text(ins.a as i64) + ")(" + args + ")"
+        var call = "((" + c_type(ctx, ins.ret) + " (*)(" + params + "))v"
+            + util.int_text(ins.a as i64) + ")(" + args + ")"
         if ins.dst >= 0:
             line(ctx, "  v" + util.int_text(ins.dst as i64) + " = " + call + ";")
         else:
             line(ctx, "  (void)" + call + ";")
     elif ins.tag == ir.IrTag.FnAddr:
-        line(ctx, "  v" + util.int_text(ins.dst as i64) + " = (oc_fnptr)" + p.funcs[ins.target_id].c_name + ";")
+        line(
+            ctx,
+            "  v" + util.int_text(ins.dst as i64) + " = (oc_fnptr)"
+            + p.funcs[ins.target_id].c_name + ";"
+        )
     elif ins.tag == ir.IrTag.Alloca:
         if types.kind(ctx.p.ts, ins.ty) == types.TyKind.Array:
-            line(ctx, "  v" + util.int_text(ins.dst as i64) + " = slot" + util.int_text(ins.dst as i64) + ";")
+            line(
+                ctx,
+                "  v" + util.int_text(ins.dst as i64) + " = slot"
+                + util.int_text(ins.dst as i64) + ";"
+            )
         else:
-            line(ctx, "  v" + util.int_text(ins.dst as i64) + " = &slot" + util.int_text(ins.dst as i64) + ";")
+            line(
+                ctx,
+                "  v" + util.int_text(ins.dst as i64) + " = &slot"
+                + util.int_text(ins.dst as i64) + ";"
+            )
     elif ins.tag == ir.IrTag.Load:
-        line(ctx, "  v" + util.int_text(ins.dst as i64) + " = *(" + c_type(ctx, ins.ty) + "*)v" + util.int_text(ins.a as i64) + ";")
+        line(
+            ctx,
+            "  v" + util.int_text(ins.dst as i64) + " = *(" + c_type(ctx, ins.ty) + "*)v"
+            + util.int_text(ins.a as i64) + ";"
+        )
     elif ins.tag == ir.IrTag.Store:
-        line(ctx, "  *(" + c_type(ctx, ins.ty) + "*)v" + util.int_text(ins.a as i64) + " = v" + util.int_text(ins.b as i64) + ";")
+        line(
+            ctx,
+            "  *(" + c_type(ctx, ins.ty) + "*)v" + util.int_text(ins.a as i64) + " = v"
+            + util.int_text(ins.b as i64) + ";"
+        )
     elif ins.tag == ir.IrTag.FieldPtr:
         var s = p.structs[ins.struct_id]
-        line(ctx, "  v" + util.int_text(ins.dst as i64) + " = &((" + s.c_name + "*)v" + util.int_text(ins.a as i64) + ")->" + s.fields[ins.field].name + ";")
+        line(
+            ctx,
+            "  v" + util.int_text(ins.dst as i64) + " = &((" + s.c_name + "*)v"
+            + util.int_text(ins.a as i64) + ")->" + s.fields[ins.field].name + ";"
+        )
     elif ins.tag == ir.IrTag.FieldGet:
         var s = p.structs[ins.struct_id]
-        line(ctx, "  v" + util.int_text(ins.dst as i64) + " = v" + util.int_text(ins.a as i64) + "." + s.fields[ins.field].name + ";")
+        line(
+            ctx,
+            "  v" + util.int_text(ins.dst as i64) + " = v" + util.int_text(ins.a as i64)
+            + "." + s.fields[ins.field].name + ";"
+        )
     elif ins.tag == ir.IrTag.ElemPtr:
-        line(ctx, "  v" + util.int_text(ins.dst as i64) + " = &((" + c_type(ctx, ins.elem_ty) + "*)v" + util.int_text(ins.a as i64) + ")[v" + util.int_text(ins.b as i64) + "];")
+        line(
+            ctx,
+            "  v" + util.int_text(ins.dst as i64) + " = &((" + c_type(ctx, ins.elem_ty)
+            + "*)v" + util.int_text(ins.a as i64) + ")[v" + util.int_text(ins.b as i64)
+            + "];"
+        )
     elif ins.tag == ir.IrTag.StructNew:
         var s = p.structs[ins.struct_id]
         for i in range(ins.list.len):
-            line(ctx, "  v" + util.int_text(ins.dst as i64) + "." + s.fields[i].name + " = v" + util.int_text(ins.list[i] as i64) + ";")
+            line(
+                ctx,
+                "  v" + util.int_text(ins.dst as i64) + "." + s.fields[i].name + " = v"
+                + util.int_text(ins.list[i] as i64) + ";"
+            )
     elif ins.tag == ir.IrTag.NewStruct:
         var s = p.structs[ins.struct_id]
-        line(ctx, "  v" + util.int_text(ins.dst as i64) + " = (" + s.c_name + "*)oc_alloc(" + util.int_text(table_struct_id(ctx.table, ins.struct_id) as i64) + ");")
+        line(
+            ctx,
+            "  v" + util.int_text(ins.dst as i64) + " = (" + s.c_name + "*)oc_alloc("
+            + util.int_text(table_struct_id(ctx.table, ins.struct_id) as i64) + ");"
+        )
         for i in range(ins.list.len):
-            line(ctx, "  v" + util.int_text(ins.dst as i64) + "->" + s.fields[i].name + " = v" + util.int_text(ins.list[i] as i64) + ";")
+            line(
+                ctx,
+                "  v" + util.int_text(ins.dst as i64) + "->" + s.fields[i].name + " = v"
+                + util.int_text(ins.list[i] as i64) + ";"
+            )
     elif ins.tag == ir.IrTag.NewEnum:
         var e = p.enums[ins.enum_id]
-        line(ctx, "  v" + util.int_text(ins.dst as i64) + " = (" + e.c_name + "*)oc_alloc(" + util.int_text(table_enum_id(ctx.table, ins.enum_id) as i64) + ");")
-        line(ctx, "  *v" + util.int_text(ins.dst as i64) + " = v" + util.int_text(ins.a as i64) + ";")
+        line(
+            ctx,
+            "  v" + util.int_text(ins.dst as i64) + " = (" + e.c_name + "*)oc_alloc("
+            + util.int_text(table_enum_id(ctx.table, ins.enum_id) as i64) + ");"
+        )
+        line(
+            ctx,
+            "  *v" + util.int_text(ins.dst as i64) + " = v" + util.int_text(ins.a as i64)
+            + ";"
+        )
     elif ins.tag == ir.IrTag.SliceNew:
-        line(ctx, "  v" + util.int_text(ins.dst as i64) + " = oc_slice_new(v" + util.int_text(ins.a as i64) + ", sizeof(" + c_type(ctx, ins.elem_ty) + "));")
+        line(
+            ctx,
+            "  v" + util.int_text(ins.dst as i64) + " = oc_slice_new(v"
+            + util.int_text(ins.a as i64) + ", sizeof(" + c_type(ctx, ins.elem_ty) + "));"
+        )
     elif ins.tag == ir.IrTag.SliceLen:
-        line(ctx, "  v" + util.int_text(ins.dst as i64) + " = oc_slice_len(v" + util.int_text(ins.a as i64) + ");")
+        line(
+            ctx,
+            "  v" + util.int_text(ins.dst as i64) + " = oc_slice_len(v"
+            + util.int_text(ins.a as i64) + ");"
+        )
     elif ins.tag == ir.IrTag.SlicePtr:
-        line(ctx, "  v" + util.int_text(ins.dst as i64) + " = oc_slice_ptr(v" + util.int_text(ins.a as i64) + ", v" + util.int_text(ins.b as i64) + ", sizeof(" + c_type(ctx, ins.elem_ty) + "));")
+        line(
+            ctx,
+            "  v" + util.int_text(ins.dst as i64) + " = oc_slice_ptr(v"
+            + util.int_text(ins.a as i64) + ", v" + util.int_text(ins.b as i64)
+            + ", sizeof(" + c_type(ctx, ins.elem_ty) + "));"
+        )
     elif ins.tag == ir.IrTag.AtomicNew:
-        line(ctx, "  v" + util.int_text(ins.dst as i64) + " = oc_atomic_new(" + util.int_text(table_elem_id(ctx.table, ins.elem_ty) as i64) + ", sizeof(" + c_type(ctx, ins.elem_ty) + "), (const void *)&v" + util.int_text(ins.a as i64) + ");")
+        line(
+            ctx,
+            "  v" + util.int_text(ins.dst as i64) + " = oc_atomic_new("
+            + util.int_text(table_elem_id(ctx.table, ins.elem_ty) as i64) + ", sizeof("
+            + c_type(ctx, ins.elem_ty) + "), (const void *)&v"
+            + util.int_text(ins.a as i64) + ");"
+        )
     elif ins.tag == ir.IrTag.AtomicLoad:
-        line(ctx, "  oc_atomic_cell_load(v" + util.int_text(ins.a as i64) + ", (void *)&v" + util.int_text(ins.dst as i64) + ", sizeof(" + c_type(ctx, ins.elem_ty) + "));")
+        line(
+            ctx,
+            "  oc_atomic_cell_load(v" + util.int_text(ins.a as i64) + ", (void *)&v"
+            + util.int_text(ins.dst as i64) + ", sizeof(" + c_type(ctx, ins.elem_ty)
+            + "));"
+        )
     elif ins.tag == ir.IrTag.AtomicStore:
-        line(ctx, "  oc_atomic_cell_store(v" + util.int_text(ins.a as i64) + ", (const void *)&v" + util.int_text(ins.b as i64) + ", sizeof(" + c_type(ctx, ins.elem_ty) + "));")
+        line(
+            ctx,
+            "  oc_atomic_cell_store(v" + util.int_text(ins.a as i64)
+            + ", (const void *)&v" + util.int_text(ins.b as i64) + ", sizeof("
+            + c_type(ctx, ins.elem_ty) + "));"
+        )
     elif ins.tag == ir.IrTag.LockNew:
-        line(ctx, "  v" + util.int_text(ins.dst as i64) + " = oc_lock_new(" + util.int_text(table_elem_id(ctx.table, ins.elem_ty) as i64) + ", sizeof(" + c_type(ctx, ins.elem_ty) + "), (const void *)&v" + util.int_text(ins.a as i64) + ");")
+        line(
+            ctx,
+            "  v" + util.int_text(ins.dst as i64) + " = oc_lock_new("
+            + util.int_text(table_elem_id(ctx.table, ins.elem_ty) as i64) + ", sizeof("
+            + c_type(ctx, ins.elem_ty) + "), (const void *)&v"
+            + util.int_text(ins.a as i64) + ");"
+        )
     elif ins.tag == ir.IrTag.LockGet:
-        line(ctx, "  oc_lock_get(v" + util.int_text(ins.a as i64) + ", (void *)&v" + util.int_text(ins.dst as i64) + ", sizeof(" + c_type(ctx, ins.elem_ty) + "));")
+        line(
+            ctx,
+            "  oc_lock_get(v" + util.int_text(ins.a as i64) + ", (void *)&v"
+            + util.int_text(ins.dst as i64) + ", sizeof(" + c_type(ctx, ins.elem_ty)
+            + "));"
+        )
     elif ins.tag == ir.IrTag.LockSet:
-        line(ctx, "  oc_lock_set(v" + util.int_text(ins.a as i64) + ", (const void *)&v" + util.int_text(ins.b as i64) + ", sizeof(" + c_type(ctx, ins.elem_ty) + "));")
+        line(
+            ctx,
+            "  oc_lock_set(v" + util.int_text(ins.a as i64) + ", (const void *)&v"
+            + util.int_text(ins.b as i64) + ", sizeof(" + c_type(ctx, ins.elem_ty) + "));"
+        )
     elif ins.tag == ir.IrTag.LockEnter:
         line(ctx, "  oc_lock_enter(v" + util.int_text(ins.a as i64) + ");")
     elif ins.tag == ir.IrTag.LockRead:
-        line(ctx, "  oc_lock_read(v" + util.int_text(ins.a as i64) + ", (void *)&v" + util.int_text(ins.dst as i64) + ", sizeof(" + c_type(ctx, ins.elem_ty) + "));")
+        line(
+            ctx,
+            "  oc_lock_read(v" + util.int_text(ins.a as i64) + ", (void *)&v"
+            + util.int_text(ins.dst as i64) + ", sizeof(" + c_type(ctx, ins.elem_ty)
+            + "));"
+        )
     elif ins.tag == ir.IrTag.LockWrite:
-        line(ctx, "  oc_lock_write(v" + util.int_text(ins.a as i64) + ", (const void *)&v" + util.int_text(ins.b as i64) + ", sizeof(" + c_type(ctx, ins.elem_ty) + "));")
+        line(
+            ctx,
+            "  oc_lock_write(v" + util.int_text(ins.a as i64) + ", (const void *)&v"
+            + util.int_text(ins.b as i64) + ", sizeof(" + c_type(ctx, ins.elem_ty) + "));"
+        )
     elif ins.tag == ir.IrTag.LockLeave:
         line(ctx, "  oc_lock_leave(v" + util.int_text(ins.a as i64) + ");")
     elif ins.tag == ir.IrTag.ChanNew:
-        line(ctx, "  v" + util.int_text(ins.dst as i64) + " = oc_chan_new(v" + util.int_text(ins.a as i64) + ", sizeof(" + c_type(ctx, ins.elem_ty) + "), " + util.int_text(table_elem_id(ctx.table, ins.elem_ty) as i64) + ");")
+        line(
+            ctx,
+            "  v" + util.int_text(ins.dst as i64) + " = oc_chan_new(v"
+            + util.int_text(ins.a as i64) + ", sizeof(" + c_type(ctx, ins.elem_ty) + "), "
+            + util.int_text(table_elem_id(ctx.table, ins.elem_ty) as i64) + ");"
+        )
     elif ins.tag == ir.IrTag.ChanSend:
-        line(ctx, "  oc_chan_send(v" + util.int_text(ins.a as i64) + ", (const void *)&v" + util.int_text(ins.b as i64) + ", sizeof(" + c_type(ctx, ins.elem_ty) + "));")
+        line(
+            ctx,
+            "  oc_chan_send(v" + util.int_text(ins.a as i64) + ", (const void *)&v"
+            + util.int_text(ins.b as i64) + ", sizeof(" + c_type(ctx, ins.elem_ty) + "));"
+        )
     elif ins.tag == ir.IrTag.ChanRecv:
-        line(ctx, "  memset((void*)&v" + util.int_text(ins.dst as i64) + ", 0, sizeof(v" + util.int_text(ins.dst as i64) + "));")
-        line(ctx, "  if (oc_chan_recv(v" + util.int_text(ins.a as i64) + ", (void *)&v" + util.int_text(ins.dst as i64) + ".value.v" + util.int_text(ins.some_variant as i64) + ", sizeof(" + c_type(ctx, ins.elem_ty) + "))) v" + util.int_text(ins.dst as i64) + ".tag = " + util.int_text(ins.some_variant as i64) + "; else v" + util.int_text(ins.dst as i64) + ".tag = " + util.int_text(ins.none_variant as i64) + ";")
+        line(
+            ctx,
+            "  memset((void*)&v" + util.int_text(ins.dst as i64) + ", 0, sizeof(v"
+            + util.int_text(ins.dst as i64) + "));"
+        )
+        line(
+            ctx,
+            "  if (oc_chan_recv(v" + util.int_text(ins.a as i64) + ", (void *)&v"
+            + util.int_text(ins.dst as i64) + ".value.v"
+            + util.int_text(ins.some_variant as i64) + ", sizeof("
+            + c_type(ctx, ins.elem_ty) + "))) v" + util.int_text(ins.dst as i64)
+            + ".tag = " + util.int_text(ins.some_variant as i64) + "; else v"
+            + util.int_text(ins.dst as i64) + ".tag = "
+            + util.int_text(ins.none_variant as i64) + ";"
+        )
     elif ins.tag == ir.IrTag.BufAlloc:
-        line(ctx, "  v" + util.int_text(ins.dst as i64) + " = (" + c_type(ctx, types.t_ref(p.ts, ins.elem_ty)) + ")oc_mem_alloc(" + util.int_text(table_elem_id(ctx.table, ins.elem_ty) as i64) + ", v" + util.int_text(ins.a as i64) + ", sizeof(" + c_type(ctx, ins.elem_ty) + "), " + flag(ins.zero) + ");")
+        line(
+            ctx,
+            "  v" + util.int_text(ins.dst as i64) + " = ("
+            + c_type(ctx, types.t_ref(p.ts, ins.elem_ty)) + ")oc_mem_alloc("
+            + util.int_text(table_elem_id(ctx.table, ins.elem_ty) as i64) + ", v"
+            + util.int_text(ins.a as i64) + ", sizeof(" + c_type(ctx, ins.elem_ty) + "), "
+            + flag(ins.zero) + ");"
+        )
     elif ins.tag == ir.IrTag.BufPtr:
-        line(ctx, "  v" + util.int_text(ins.dst as i64) + " = oc_buf_ptr(v" + util.int_text(ins.a as i64) + ", v" + util.int_text(ins.b as i64) + ", sizeof(" + c_type(ctx, ins.elem_ty) + "));")
+        line(
+            ctx,
+            "  v" + util.int_text(ins.dst as i64) + " = oc_buf_ptr(v"
+            + util.int_text(ins.a as i64) + ", v" + util.int_text(ins.b as i64)
+            + ", sizeof(" + c_type(ctx, ins.elem_ty) + "));"
+        )
     elif ins.tag == ir.IrTag.BufLen:
-        line(ctx, "  v" + util.int_text(ins.dst as i64) + " = oc_buf_len(v" + util.int_text(ins.a as i64) + ");")
+        line(
+            ctx,
+            "  v" + util.int_text(ins.dst as i64) + " = oc_buf_len(v"
+            + util.int_text(ins.a as i64) + ");"
+        )
     elif ins.tag == ir.IrTag.IoArgv:
-        line(ctx, "  v" + util.int_text(ins.dst as i64) + " = oc_io_argv(" + util.int_text(table_elem_id(ctx.table, types.t_str(p.ts)) as i64) + ");")
+        line(
+            ctx,
+            "  v" + util.int_text(ins.dst as i64) + " = oc_io_argv("
+            + util.int_text(table_elem_id(ctx.table, types.t_str(p.ts)) as i64) + ");"
+        )
     elif ins.tag == ir.IrTag.IoStdin:
         line(ctx, "  v" + util.int_text(ins.dst as i64) + " = oc_io_stdin();")
     elif ins.tag == ir.IrTag.IoFile:
-        line(ctx, "  v" + util.int_text(ins.dst as i64) + " = oc_io_file(v" + util.int_text(ins.a as i64) + ");")
+        line(
+            ctx,
+            "  v" + util.int_text(ins.dst as i64) + " = oc_io_file(v"
+            + util.int_text(ins.a as i64) + ");"
+        )
     elif ins.tag == ir.IrTag.ChanClose:
         line(ctx, "  oc_chan_close(v" + util.int_text(ins.a as i64) + ");")
     elif ins.tag == ir.IrTag.ChanLen:
-        line(ctx, "  v" + util.int_text(ins.dst as i64) + " = oc_chan_len(v" + util.int_text(ins.a as i64) + ");")
+        line(
+            ctx,
+            "  v" + util.int_text(ins.dst as i64) + " = oc_chan_len(v"
+            + util.int_text(ins.a as i64) + ");"
+        )
     elif ins.tag == ir.IrTag.EnumNew:
         var e = p.enums[ins.enum_id]
         if enum_has_payload(e):
-            line(ctx, "  memset((void*)&v" + util.int_text(ins.dst as i64) + ", 0, sizeof(v" + util.int_text(ins.dst as i64) + "));")
-            line(ctx, "  v" + util.int_text(ins.dst as i64) + ".tag = " + util.int_text(ins.variant as i64) + ";")
+            line(
+                ctx,
+                "  memset((void*)&v" + util.int_text(ins.dst as i64) + ", 0, sizeof(v"
+                + util.int_text(ins.dst as i64) + "));"
+            )
+            line(
+                ctx,
+                "  v" + util.int_text(ins.dst as i64) + ".tag = "
+                + util.int_text(ins.variant as i64) + ";"
+            )
             if ins.a >= 0:
-                line(ctx, "  v" + util.int_text(ins.dst as i64) + ".value.v" + util.int_text(ins.variant as i64) + " = v" + util.int_text(ins.a as i64) + ";")
+                line(
+                    ctx,
+                    "  v" + util.int_text(ins.dst as i64) + ".value.v"
+                    + util.int_text(ins.variant as i64) + " = v"
+                    + util.int_text(ins.a as i64) + ";"
+                )
         else:
-            line(ctx, "  v" + util.int_text(ins.dst as i64) + " = " + util.int_text(ins.variant as i64) + ";")
+            line(
+                ctx,
+                "  v" + util.int_text(ins.dst as i64) + " = "
+                + util.int_text(ins.variant as i64) + ";"
+            )
     elif ins.tag == ir.IrTag.EnumTag:
         var e = p.enums[ins.enum_id]
         if enum_has_payload(e):
-            line(ctx, "  v" + util.int_text(ins.dst as i64) + " = v" + util.int_text(ins.a as i64) + ".tag;")
+            line(
+                ctx,
+                "  v" + util.int_text(ins.dst as i64) + " = v"
+                + util.int_text(ins.a as i64) + ".tag;"
+            )
         else:
-            line(ctx, "  v" + util.int_text(ins.dst as i64) + " = v" + util.int_text(ins.a as i64) + ";")
+            line(
+                ctx,
+                "  v" + util.int_text(ins.dst as i64) + " = v"
+                + util.int_text(ins.a as i64) + ";"
+            )
     elif ins.tag == ir.IrTag.EnumPayload:
-        line(ctx, "  v" + util.int_text(ins.dst as i64) + " = v" + util.int_text(ins.a as i64) + ".value.v" + util.int_text(ins.variant as i64) + ";")
+        line(
+            ctx,
+            "  v" + util.int_text(ins.dst as i64) + " = v" + util.int_text(ins.a as i64)
+            + ".value.v" + util.int_text(ins.variant as i64) + ";"
+        )
     elif ins.tag == ir.IrTag.VectorNew:
-        line(ctx, "  v" + util.int_text(ins.dst as i64) + " = oc_vec_new(sizeof(" + c_type(ctx, ins.elem_ty) + "), " + util.int_text(table_elem_id(ctx.table, ins.elem_ty) as i64) + ", v" + util.int_text(ins.a as i64) + ");")
+        line(
+            ctx,
+            "  v" + util.int_text(ins.dst as i64) + " = oc_vec_new(sizeof("
+            + c_type(ctx, ins.elem_ty) + "), "
+            + util.int_text(table_elem_id(ctx.table, ins.elem_ty) as i64) + ", v"
+            + util.int_text(ins.a as i64) + ");"
+        )
     elif ins.tag == ir.IrTag.VectorPush:
-        line(ctx, "  oc_vec_push(v" + util.int_text(ins.a as i64) + ", (const void *)&v" + util.int_text(ins.b as i64) + ", sizeof(" + c_type(ctx, ins.elem_ty) + "));")
+        line(
+            ctx,
+            "  oc_vec_push(v" + util.int_text(ins.a as i64) + ", (const void *)&v"
+            + util.int_text(ins.b as i64) + ", sizeof(" + c_type(ctx, ins.elem_ty) + "));"
+        )
     elif ins.tag == ir.IrTag.VectorPop:
-        line(ctx, "  oc_vec_pop(v" + util.int_text(ins.a as i64) + ", &v" + util.int_text(ins.dst as i64) + ", sizeof(" + c_type(ctx, ins.elem_ty) + "));")
+        line(
+            ctx,
+            "  oc_vec_pop(v" + util.int_text(ins.a as i64) + ", &v"
+            + util.int_text(ins.dst as i64) + ", sizeof(" + c_type(ctx, ins.elem_ty)
+            + "));"
+        )
     elif ins.tag == ir.IrTag.VectorLen:
-        line(ctx, "  v" + util.int_text(ins.dst as i64) + " = oc_vec_len(v" + util.int_text(ins.a as i64) + ");")
+        line(
+            ctx,
+            "  v" + util.int_text(ins.dst as i64) + " = oc_vec_len(v"
+            + util.int_text(ins.a as i64) + ");"
+        )
     elif ins.tag == ir.IrTag.VectorGet:
-        line(ctx, "  v" + util.int_text(ins.dst as i64) + " = *(" + c_type(ctx, ins.elem_ty) + "*)oc_vec_get(v" + util.int_text(ins.a as i64) + ", v" + util.int_text(ins.b as i64) + ");")
+        line(
+            ctx,
+            "  v" + util.int_text(ins.dst as i64) + " = *(" + c_type(ctx, ins.elem_ty)
+            + "*)oc_vec_get(v" + util.int_text(ins.a as i64) + ", v"
+            + util.int_text(ins.b as i64) + ");"
+        )
     elif ins.tag == ir.IrTag.VectorSet:
-        line(ctx, "  oc_vec_set(v" + util.int_text(ins.a as i64) + ", v" + util.int_text(ins.b as i64) + ", (const void *)&v" + util.int_text(ins.c as i64) + ", sizeof(" + c_type(ctx, ins.elem_ty) + "));")
+        line(
+            ctx,
+            "  oc_vec_set(v" + util.int_text(ins.a as i64) + ", v"
+            + util.int_text(ins.b as i64) + ", (const void *)&v"
+            + util.int_text(ins.c as i64) + ", sizeof(" + c_type(ctx, ins.elem_ty) + "));"
+        )
     elif ins.tag == ir.IrTag.VectorClear:
         line(ctx, "  oc_vec_clear(v" + util.int_text(ins.a as i64) + ");")
     elif ins.tag == ir.IrTag.Assert:
         var loc = span_path_line_col(ctx, ins.span)
-        line(ctx, "  oc_assert(v" + util.int_text(ins.a as i64) + ", " + escape_string(loc.path) + ", " + util.int_text(loc.line as i64) + ", " + util.int_text(loc.col as i64) + ");")
+        line(
+            ctx,
+            "  oc_assert(v" + util.int_text(ins.a as i64) + ", " + escape_string(loc.path)
+            + ", " + util.int_text(loc.line as i64) + ", " + util.int_text(loc.col as i64)
+            + ");"
+        )
     elif ins.tag == ir.IrTag.Safepoint:
         line(ctx, "  oc_safepoint();")
     elif ins.tag == ir.IrTag.Spawn:
@@ -665,15 +1066,28 @@ fn emit_inst(ctx ref Context, f ref ir.Function, ins ref ir.Inst):
         var root = root_type_id(ctx, ins.ret)
         if root == "":
             root = "0"
-        line(ctx, "  v" + util.int_text(ins.dst as i64) + " = oc_spawn(" + ins.name + ", v" + util.int_text(ins.a as i64) + ", " + size + ", " + root + ");")
+        line(
+            ctx,
+            "  v" + util.int_text(ins.dst as i64) + " = oc_spawn(" + ins.name + ", v"
+            + util.int_text(ins.a as i64) + ", " + size + ", " + root + ");"
+        )
     elif ins.tag == ir.IrTag.FutureSet:
         var size = "0"
         if ins.ty != types.t_void(p.ts):
             size = "sizeof(" + c_type(ctx, ins.ty) + ")"
-        line(ctx, "  oc_future_set(v" + util.int_text(ins.a as i64) + ", (const void *)&v" + util.int_text(ins.b as i64) + ", " + size + ");")
+        line(
+            ctx,
+            "  oc_future_set(v" + util.int_text(ins.a as i64) + ", (const void *)&v"
+            + util.int_text(ins.b as i64) + ", " + size + ");"
+        )
     elif ins.tag == ir.IrTag.FutureJoin:
         if ins.dst >= 0:
-            line(ctx, "  oc_future_join(v" + util.int_text(ins.a as i64) + ", (void *)&v" + util.int_text(ins.dst as i64) + ", sizeof(" + c_type(ctx, ins.ty) + "));")
+            line(
+                ctx,
+                "  oc_future_join(v" + util.int_text(ins.a as i64) + ", (void *)&v"
+                + util.int_text(ins.dst as i64) + ", sizeof(" + c_type(ctx, ins.ty)
+                + "));"
+            )
         else:
             line(ctx, "  oc_future_join(v" + util.int_text(ins.a as i64) + ", NULL, 0);")
     elif ins.tag == ir.IrTag.FutureReady:
@@ -683,11 +1097,28 @@ fn emit_inst(ctx ref Context, f ref ir.Function, ins ref ir.Inst):
         var root = root_type_id(ctx, ins.ty)
         if root == "":
             root = "0"
-        line(ctx, "  v" + util.int_text(ins.dst as i64) + " = oc_future_ready((const void *)&v" + util.int_text(ins.a as i64) + ", " + size + ", " + root + ");")
+        line(
+            ctx,
+            "  v" + util.int_text(ins.dst as i64) + " = oc_future_ready((const void *)&v"
+            + util.int_text(ins.a as i64) + ", " + size + ", " + root + ");"
+        )
     elif ins.tag == ir.IrTag.ParReduce:
-        line(ctx, "  oc_parallel_reduce(v" + util.int_text(ins.a as i64) + ", v" + util.int_text(ins.b as i64) + ", OC_AUTO, " + ins.name + ", v" + util.int_text(ins.c as i64) + ", v" + util.int_text(ins.dst as i64) + ", sizeof(" + c_type(ctx, ins.elem_ty) + "), " + util.int_text(reduce_op_code(ins.op) as i64) + ", " + util.int_text(reduce_type_code(p, ins.elem_ty) as i64) + ");")
+        line(
+            ctx,
+            "  oc_parallel_reduce(v" + util.int_text(ins.a as i64) + ", v"
+            + util.int_text(ins.b as i64) + ", OC_AUTO, " + ins.name + ", v"
+            + util.int_text(ins.c as i64) + ", v" + util.int_text(ins.dst as i64)
+            + ", sizeof(" + c_type(ctx, ins.elem_ty) + "), "
+            + util.int_text(reduce_op_code(ins.op) as i64) + ", "
+            + util.int_text(reduce_type_code(p, ins.elem_ty) as i64) + ");"
+        )
     elif ins.tag == ir.IrTag.ParFor:
-        line(ctx, "  oc_parallel_for(v" + util.int_text(ins.a as i64) + ", v" + util.int_text(ins.b as i64) + ", OC_AUTO, " + ins.name + ", v" + util.int_text(ins.c as i64) + ");")
+        line(
+            ctx,
+            "  oc_parallel_for(v" + util.int_text(ins.a as i64) + ", v"
+            + util.int_text(ins.b as i64) + ", OC_AUTO, " + ins.name + ", v"
+            + util.int_text(ins.c as i64) + ");"
+        )
 
 fn flag(b bool) str:
     if b:
@@ -816,7 +1247,10 @@ fn declare_type(ctx ref Context, ty i32) str:
 fn root_type_id(ctx ref Context, ty i32) str:
     var p = ctx.p
     var n = types.node(p.ts, ty)
-    if n.kind == types.TyKind.Ref or n.kind == types.TyKind.Vector or n.kind == types.TyKind.Slice or n.kind == types.TyKind.Str or n.kind == types.TyKind.Chan or n.kind == types.TyKind.Atomic or n.kind == types.TyKind.Lock:
+    if n.kind == types.TyKind.Ref or n.kind == types.TyKind.Vector
+        or n.kind == types.TyKind.Slice or n.kind == types.TyKind.Str
+        or n.kind == types.TyKind.Chan or n.kind == types.TyKind.Atomic
+        or n.kind == types.TyKind.Lock:
         return "OC_ROOT_REF"
     if n.kind == types.TyKind.Struct:
         if types.contains_refs(p.ts, ty, p.structs, p.enums):
@@ -838,7 +1272,8 @@ fn const_c(ctx ref Context, value ref consts.CVal, ty i32) str:
         if n.kind == types.TyKind.Enum:
             var e = p.enums[n.n]
             if enum_has_payload(e):
-                return "(" + c_type(ctx, ty) + "){ .tag = " + util.int_text(value.ival) + " }"
+                return "(" + c_type(ctx, ty) + "){ .tag = " + util.int_text(value.ival)
+                    + " }"
         var suffix = ""
         if n.kind == types.TyKind.Int:
             var k = n.n as types.IntKind
@@ -851,7 +1286,8 @@ fn const_c(ctx ref Context, value ref consts.CVal, ty i32) str:
         return "(" + c_type(ctx, ty) + ")" + util.int_text(value.ival) + suffix
     if value.kind == consts.CValKind.Float:
         var s = fmt_float(value.fval)
-        if util.str_index(s, ".") < 0 and util.str_index(s, "e") < 0 and util.str_index(s, "E") < 0:
+        if util.str_index(s, ".") < 0 and util.str_index(s, "e") < 0
+            and util.str_index(s, "E") < 0:
             s = s + ".0"
         return "(" + c_type(ctx, ty) + ")" + s
     if value.kind == consts.CValKind.Bool:
@@ -864,7 +1300,11 @@ fn const_c(ctx ref Context, value ref consts.CVal, ty i32) str:
         return "(" + c_type(ctx, ty) + ")" + util.int_text(value.ival)
     if value.kind == consts.CValKind.Unit:
         var n = types.node(p.ts, ty)
-        if n.kind == types.TyKind.Ref or n.kind == types.TyKind.Vector or n.kind == types.TyKind.Slice or n.kind == types.TyKind.Array or n.kind == types.TyKind.Fn or n.kind == types.TyKind.Ptr or n.kind == types.TyKind.Chan or n.kind == types.TyKind.Atomic or n.kind == types.TyKind.Lock:
+        if n.kind == types.TyKind.Ref or n.kind == types.TyKind.Vector
+            or n.kind == types.TyKind.Slice or n.kind == types.TyKind.Array
+            or n.kind == types.TyKind.Fn or n.kind == types.TyKind.Ptr
+            or n.kind == types.TyKind.Chan or n.kind == types.TyKind.Atomic
+            or n.kind == types.TyKind.Lock:
             return "NULL"
         if n.kind == types.TyKind.Str:
             return "\"\""
@@ -921,7 +1361,7 @@ fn escape_string(s str) str:
 type Loc:
     path str
     line i32
-    col i32
+    col  i32
 
 fn span_path_line_col(ctx ref Context, sp ast.Span) ref Loc:
     var path = ""

@@ -4,9 +4,9 @@ use ast
 use util
 
 export type Diagnostic:
-    code str
+    code    str
     message str
-    span ast.Span
+    span    ast.Span
 
 export type Diags:
     items vec(ref Diagnostic)
@@ -33,4 +33,7 @@ export fn print_diagnostics(d ref Diags, paths vec(str), texts vec(str)):
             var lc = util.line_col(texts[file], item.span.start)
             line = util.line_of(lc)
             col = util.col_of(lc)
-        print(path + ":" + util.int_text(line as i64) + ":" + util.int_text(col as i64) + ": error[" + item.code + "]: " + item.message)
+        print(
+            path + ":" + util.int_text(line as i64) + ":" + util.int_text(col as i64)
+            + ": error[" + item.code + "]: " + item.message
+        )

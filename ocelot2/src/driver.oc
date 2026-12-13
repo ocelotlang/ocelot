@@ -8,15 +8,15 @@ use loader
 use util
 
 type Options:
-    cmd str
-    file str
-    output str
-    cc str
-    keep bool
-    run_tests bool
-    emit_ir bool
-    emit_c bool
-    target_os str
+    cmd         str
+    file        str
+    output      str
+    cc          str
+    keep        bool
+    run_tests   bool
+    emit_ir     bool
+    emit_c      bool
+    target_os   str
     target_arch str
 
 export fn run() i32:
@@ -35,7 +35,15 @@ export fn run() i32:
         module_name = util.str_sub(module_name, 0, dot)
     if module_name == "":
         module_name = "program"
-    var p = checker.check(loaded.module, module_name, opts.target_os, opts.target_arch, d, opts.run_tests, false)
+    var p = checker.check(
+        loaded.module,
+        module_name,
+        opts.target_os,
+        opts.target_arch,
+        d,
+        opts.run_tests,
+        false
+    )
     if diag.has_errors(d):
         diag.print_diagnostics(d, loaded.paths, loaded.texts)
         return 1
@@ -51,11 +59,23 @@ export fn run() i32:
 
 fn parse_args() ref Options:
     var args = util.cli_args()
-    var o = make Options("run", "", "", "cc", false, false, false, false, "linux", "x86_64")
+    var o = make Options(
+        "run",
+        "",
+        "",
+        "cc",
+        false,
+        false,
+        false,
+        false,
+        "linux",
+        "x86_64"
+    )
     var i = 1
     if i < args.len:
         var first = args[i]
-        if first == "run" or first == "jit" or first == "build" or first == "test" or first == "emit-c" or first == "emit-ir":
+        if first == "run" or first == "jit" or first == "build" or first == "test"
+            or first == "emit-c" or first == "emit-ir":
             o.cmd = first
             if first == "test":
                 o.run_tests = true
@@ -121,7 +141,15 @@ fn build(opts ref Options, source str) i32:
     var output = opts.output
     if output == "":
         output = util.join_path(dir, "ocelot2-out")
-    var cmd = quote(opts.cc) + " -std=c11 -fno-strict-aliasing -Wno-builtin-declaration-mismatch -I " + quote(dir) + " -o " + quote(output) + " " + quote(util.join_path(dir, "program.c")) + " " + quote(util.join_path(dir, "ocrt.c")) + " " + quote(util.join_path(dir, "ocpal_linux.c")) + " " + quote(util.join_path(dir, "ocnet.c")) + " " + quote(util.join_path(dir, "ocos.c")) + " " + quote(util.join_path(dir, "ocenc.c")) + " -lm -lpthread"
+    var cmd = quote(opts.cc)
+        + " -std=c11 -fno-strict-aliasing -Wno-builtin-declaration-mismatch -I "
+        + quote(dir) + " -o " + quote(output) + " "
+        + quote(util.join_path(dir, "program.c")) + " "
+        + quote(util.join_path(dir, "ocrt.c")) + " "
+        + quote(util.join_path(dir, "ocpal_linux.c")) + " "
+        + quote(util.join_path(dir, "ocnet.c")) + " "
+        + quote(util.join_path(dir, "ocos.c")) + " "
+        + quote(util.join_path(dir, "ocenc.c")) + " -lm -lpthread"
     var code = util.run_command(cmd)
     if code != 0:
         print("ocelot2: C compilation failed")
@@ -172,4 +200,6 @@ fn quote(text str) str:
     return "'" + text + "'"
 
 fn usage():
-    print("usage: ocelot2 [run|build|test|emit-c|emit-ir] [file.oc] [-o output] [-cc compiler] [-keep]")
+    print(
+        "usage: ocelot2 [run|build|test|emit-c|emit-ir] [file.oc] [-o output] [-cc compiler] [-keep]"
+    )

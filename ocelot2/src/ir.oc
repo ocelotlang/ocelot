@@ -76,81 +76,111 @@ export enum TermKind:
     Unreachable
 
 export type Inst:
-    tag IrTag
-    dst i32
-    ty i32
-    op ast.Op
-    unop ast.UnOp
-    a i32
-    b i32
-    c i32
-    list vec(i32)
-    with_args vec(i32)
-    target typed.TargetKind
-    target_id i32
-    target_name str
-    builtin typed.Builtin
-    from i32
-    to i32
-    struct_id i32
-    field i32
-    enum_id i32
-    variant i32
-    elem_ty i32
-    option_id i32
+    tag          IrTag
+    dst          i32
+    ty           i32
+    op           ast.Op
+    unop         ast.UnOp
+    a            i32
+    b            i32
+    c            i32
+    list         vec(i32)
+    with_args    vec(i32)
+    target       typed.TargetKind
+    target_id    i32
+    target_name  str
+    builtin      typed.Builtin
+    from         i32
+    to           i32
+    struct_id    i32
+    field        i32
+    enum_id      i32
+    variant      i32
+    elem_ty      i32
+    option_id    i32
     some_variant i32
     none_variant i32
-    zero bool
-    name str
-    ret i32
-    cval ref consts.CVal
-    span ast.Span
+    zero         bool
+    name         str
+    ret          i32
+    cval         ref consts.CVal
+    span         ast.Span
 
 export type Term:
-    kind TermKind
-    target i32
-    cond i32
+    kind        TermKind
+    target      i32
+    cond        i32
     then_target i32
     else_target i32
-    value i32
+    value       i32
 
 export type Block:
     insts vec(ref Inst)
-    term ref Term
+    term  ref Term
 
 export type Function:
-    name str
-    c_name str
-    params vec(i32)
-    ret i32
-    blocks vec(ref Block)
-    value_tys vec(i32)
+    name       str
+    c_name     str
+    params     vec(i32)
+    ret        i32
+    blocks     vec(ref Block)
+    value_tys  vec(i32)
     next_value i32
 
 export type IrModule:
     funcs vec(ref Function)
 
 type LoopCtx:
-    exit i32
+    exit           i32
     continue_block i32
 
 type Lowerer:
-    p ref program.Program
-    ts ref types.TypeStore
-    outlined vec(ref Function)
-    extra_structs vec(ref types.StructInfo)
+    p              ref program.Program
+    ts             ref types.TypeStore
+    outlined       vec(ref Function)
+    extra_structs  vec(ref types.StructInfo)
     next_struct_id i32
 
 type Builder:
-    l ref Lowerer
-    func ref Function
-    current i32
-    env ref util.IntMap
+    l          ref Lowerer
+    func       ref Function
+    current    i32
+    env        ref util.IntMap
     terminated bool
-    loops vec(ref LoopCtx)
+    loops      vec(ref LoopCtx)
 
 export fn inst_new(tag IrTag) ref Inst:
-    return make Inst(tag, -1, -1, ast.Op.Add, ast.UnOp.Not, -1, -1, -1, vec(i32)(0), vec(i32)(0), typed.TargetKind.Fn, -1, "", typed.Builtin.Print, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, false, "", -1, 0 as ref consts.CVal, ast.Span(0, 0, 0))
+    return make Inst(
+        tag,
+        -1,
+        -1,
+        ast.Op.Add,
+        ast.UnOp.Not,
+        -1,
+        -1,
+        -1,
+        vec(i32)(0),
+        vec(i32)(0),
+        typed.TargetKind.Fn,
+        -1,
+        "",
+        typed.Builtin.Print,
+        -1,
+        -1,
+        -1,
+        -1,
+        -1,
+        -1,
+        -1,
+        -1,
+        -1,
+        -1,
+        false,
+        "",
+        -1,
+        0 as ref consts.CVal,
+        ast.Span(0, 0, 0)
+    )
 
 export fn term_new(kind TermKind) ref Term:
     return make Term(kind, -1, -1, -1, -1, -1)
@@ -159,7 +189,15 @@ export fn block_new() ref Block:
     return make Block(vec(ref Inst)(0), term_new(TermKind.Unreachable))
 
 export fn function_new(name str, c_name str, ret i32) ref Function:
-    var f = make Function(name, c_name, vec(i32)(0), ret, vec(ref Block)(0), vec(i32)(0), 0)
+    var f = make Function(
+        name,
+        c_name,
+        vec(i32)(0),
+        ret,
+        vec(ref Block)(0),
+        vec(i32)(0),
+        0
+    )
     f.blocks.push(block_new())
     return f
 
@@ -170,7 +208,13 @@ export fn lower_program(p ref program.Program) ref IrModule:
     var inputs = typed.tfunc_vec()
     for i in range(p.funcs.len):
         inputs.push(p.funcs[i])
-    var l = make Lowerer(p, p.ts, vec(ref Function)(0), types.struct_vec(), p.structs.len as i32)
+    var l = make Lowerer(
+        p,
+        p.ts,
+        vec(ref Function)(0),
+        types.struct_vec(),
+        p.structs.len as i32
+    )
     var funcs = vec(ref Function)(0)
     for i in range(inputs.len):
         funcs.push(lower_function(l, inputs[i]))
@@ -299,6 +343,7 @@ fn sorted_keys(m ref util.IntMap) vec(i32):
                 k -= 1
             out[at] = id
     return out
+
 fn clone_env(m ref util.IntMap) ref util.IntMap:
     var out = util.imap_new()
     for i in range(m.keys.len):
@@ -373,7 +418,11 @@ fn lower_var(b ref Builder, s ref typed.TStmt):
         tag_inst.a = enum_v
         tag_inst.enum_id = unwrap.enum_id
         emit(b, tag_inst)
-        var ok_c = const_value(b, consts.cv_int(unwrap.ok_variant as i64), types.t_i32(b.l.ts))
+        var ok_c = const_value(
+            b,
+            consts.cv_int(unwrap.ok_variant as i64),
+            types.t_i32(b.l.ts)
+        )
         var cond = value(b, types.t_bool(b.l.ts))
         var cmp = inst_new(IrTag.Cmp)
         cmp.dst = cond
@@ -609,7 +658,8 @@ fn lower_assign(b ref Builder, s ref typed.TStmt):
         var idx_v = lower_expr(b, t.b)
         var base_ty = node_kind(b, t.a.ty)
         var is_vec = base_ty == types.TyKind.Vector
-        if base_ty == types.TyKind.Ref and node_kind(b, types.node(b.l.ts, t.a.ty).a) == types.TyKind.Vector:
+        if base_ty == types.TyKind.Ref
+            and node_kind(b, types.node(b.l.ts, t.a.ty).a) == types.TyKind.Vector:
             is_vec = true
         if is_vec:
             var new = 0
@@ -701,7 +751,12 @@ fn store_ptr(b ref Builder, ptr i32, ty i32, op ast.AssignOp, value_expr ref typ
     st.ty = ty
     emit(b, st)
 
-fn lower_field_store(b ref Builder, t ref typed.TExpr, op ast.AssignOp, value_expr ref typed.TExpr):
+fn lower_field_store(
+    b          ref Builder,
+    t          ref typed.TExpr,
+    op         ast.AssignOp,
+    value_expr ref typed.TExpr
+):
     if t.through_ref:
         var base = lower_expr(b, t.a)
         var ptr = value(b, types.t_ref(b.l.ts, t.ty))
@@ -800,7 +855,8 @@ fn store_place(b ref Builder, t ref typed.TExpr, value_v i32):
         var base_v = lower_expr(b, t.a)
         var idx = lower_expr(b, t.b)
         var is_vec = node_kind(b, t.a.ty) == types.TyKind.Vector
-        if node_kind(b, t.a.ty) == types.TyKind.Ref and node_kind(b, types.node(b.l.ts, t.a.ty).a) == types.TyKind.Vector:
+        if node_kind(b, t.a.ty) == types.TyKind.Ref
+            and node_kind(b, types.node(b.l.ts, t.a.ty).a) == types.TyKind.Vector:
             is_vec = true
         if is_vec:
             var si = inst_new(IrTag.VectorSet)
@@ -879,7 +935,11 @@ fn lower_expr(b ref Builder, e ref typed.TExpr) i32:
             un.a = eq
             emit(b, un)
             return dst
-        if e.a.ty == types.t_str(b.l.ts) and (e.op == ast.Op.Lt or e.op == ast.Op.Le or e.op == ast.Op.Gt or e.op == ast.Op.Ge):
+        if e.a.ty == types.t_str(b.l.ts)
+            and (
+                e.op == ast.Op.Lt or e.op == ast.Op.Le or e.op == ast.Op.Gt
+                or e.op == ast.Op.Ge
+            ):
             var cmp = value(b, types.t_i32(b.l.ts))
             call_runtime(b, cmp, "oc_str_cmp", vec2(a, b2), types.t_i32(b.l.ts))
             var zero_v = const_value(b, consts.cv_int(0), types.t_i32(b.l.ts))
@@ -899,7 +959,8 @@ fn lower_expr(b ref Builder, e ref typed.TExpr) i32:
         ins.ty = e.a.ty
         ins.a = a
         ins.b = b2
-        if e.op == ast.Op.Eq or e.op == ast.Op.Ne or e.op == ast.Op.Lt or e.op == ast.Op.Le or e.op == ast.Op.Gt or e.op == ast.Op.Ge:
+        if e.op == ast.Op.Eq or e.op == ast.Op.Ne or e.op == ast.Op.Lt
+            or e.op == ast.Op.Le or e.op == ast.Op.Gt or e.op == ast.Op.Ge:
             ins.tag = IrTag.Cmp
         emit(b, ins)
         return dst
@@ -979,7 +1040,8 @@ fn lower_expr(b ref Builder, e ref typed.TExpr) i32:
         var base = lower_expr(b, e.a)
         var idx = lower_expr(b, e.b)
         var is_vec = node_kind(b, e.a.ty) == types.TyKind.Vector
-        if node_kind(b, e.a.ty) == types.TyKind.Ref and node_kind(b, types.node(b.l.ts, e.a.ty).a) == types.TyKind.Vector:
+        if node_kind(b, e.a.ty) == types.TyKind.Ref
+            and node_kind(b, types.node(b.l.ts, e.a.ty).a) == types.TyKind.Vector:
             is_vec = true
         if is_vec:
             var dst = value(b, e.ty)
@@ -1547,7 +1609,11 @@ fn lower_get_option(b ref Builder, e ref typed.TExpr) i32:
     var base = lower_expr(b, e.a)
     var idx = lower_expr(b, e.b)
     var len = value(b, types.t_usize(b.l.ts))
-    if e.a.ty == types.t_vec(b.l.ts, e.elem_ty) or (node_kind(b, e.a.ty) == types.TyKind.Ref and node_kind(b, types.node(b.l.ts, e.a.ty).a) == types.TyKind.Vector):
+    if e.a.ty == types.t_vec(b.l.ts, e.elem_ty)
+        or (
+            node_kind(b, e.a.ty) == types.TyKind.Ref
+            and node_kind(b, types.node(b.l.ts, e.a.ty).a) == types.TyKind.Vector
+        ):
         emit_dst_a(b, IrTag.VectorLen, len, base)
     else:
         var n = types.node(b.l.ts, e.a.ty)
@@ -1555,7 +1621,11 @@ fn lower_get_option(b ref Builder, e ref typed.TExpr) i32:
             var c = const_value(b, consts.cv_int(n.n as i64), types.t_usize(b.l.ts))
             copy_to(b, len, c)
         elif n.kind == types.TyKind.Ref and node_kind(b, n.a) == types.TyKind.Array:
-            var c = const_value(b, consts.cv_int(types.node(b.l.ts, n.a).n as i64), types.t_usize(b.l.ts))
+            var c = const_value(
+                b,
+                consts.cv_int(types.node(b.l.ts, n.a).n as i64),
+                types.t_usize(b.l.ts)
+            )
             copy_to(b, len, c)
     var cond = value(b, types.t_bool(b.l.ts))
     var ci = inst_new(IrTag.Cmp)
@@ -1632,7 +1702,8 @@ fn lower_builtin(b ref Builder, e ref typed.TExpr) i32:
             else:
                 call_runtime(b, -1, print_name(b, ty), vec1i(arg), types.t_void(b.l.ts))
         return const_value(b, consts.cv_unit(), types.t_void(b.l.ts))
-    if e.builtin == typed.Builtin.Sqrt or e.builtin == typed.Builtin.Floor or e.builtin == typed.Builtin.Ceil:
+    if e.builtin == typed.Builtin.Sqrt or e.builtin == typed.Builtin.Floor
+        or e.builtin == typed.Builtin.Ceil:
         var name = "sqrt"
         if e.builtin == typed.Builtin.Floor:
             name = "floor"
@@ -1699,7 +1770,11 @@ fn build_capture_ctx(b ref Builder, keys vec(i32)) i32:
     var ctx_len = keys.len
     if ctx_len < 1:
         ctx_len = 1
-    var ctx_ty = types.t_array(b.l.ts, types.t_ref(b.l.ts, types.t_void(b.l.ts)), ctx_len as i32)
+    var ctx_ty = types.t_array(
+        b.l.ts,
+        types.t_ref(b.l.ts, types.t_void(b.l.ts)),
+        ctx_len as i32
+    )
     var ctx_ptr = value(b, types.t_ref(b.l.ts, ctx_ty))
     var al = inst_new(IrTag.Alloca)
     al.dst = ctx_ptr
@@ -1740,7 +1815,13 @@ fn build_capture_ctx(b ref Builder, keys vec(i32)) i32:
         emit(b, st2)
     return ctx_ptr
 
-fn lower_loop_values(b ref Builder, var_id i32, lo i32, hi i32, body vec(ref typed.TStmt)):
+fn lower_loop_values(
+    b      ref Builder,
+    var_id i32,
+    lo     i32,
+    hi     i32,
+    body   vec(ref typed.TStmt)
+):
     var pre = clone_env(b.env)
     var idx = value(b, types.t_usize(b.l.ts))
     copy_to(b, idx, lo)
@@ -1783,7 +1864,12 @@ fn lower_loop_values(b ref Builder, var_id i32, lo i32, hi i32, body vec(ref typ
     switch(b, exit)
     b.env = pre
 
-fn lower_outlined_par_body(b ref Builder, var_id i32, keys vec(i32), body vec(ref typed.TStmt)) str:
+fn lower_outlined_par_body(
+    b      ref Builder,
+    var_id i32,
+    keys   vec(i32),
+    body   vec(ref typed.TStmt)
+) str:
     var name = b.func.name + "__par" + util.int_text(b.l.outlined.len as i64)
     var c_name = b.func.c_name + "_par" + util.int_text(b.l.outlined.len as i64)
     var f = function_new(name, c_name, types.t_void(b.l.ts))
@@ -1829,7 +1915,14 @@ fn lower_outlined_par_body(b ref Builder, var_id i32, keys vec(i32), body vec(re
     b.l.outlined.push(f)
     return c_name
 
-fn lower_outlined_reduce_body(b ref Builder, var_id i32, keys vec(i32), body vec(ref typed.TStmt), reduce_var i32, elem_ty i32) str:
+fn lower_outlined_reduce_body(
+    b          ref Builder,
+    var_id     i32,
+    keys       vec(i32),
+    body       vec(ref typed.TStmt),
+    reduce_var i32,
+    elem_ty    i32
+) str:
     var name = b.func.name + "__reduce" + util.int_text(b.l.outlined.len as i64)
     var c_name = b.func.c_name + "_reduce" + util.int_text(b.l.outlined.len as i64)
     var f = function_new(name, c_name, types.t_void(b.l.ts))
@@ -1937,7 +2030,14 @@ fn lower_par(b ref Builder, s ref typed.TStmt):
         st.b = initial
         st.ty = acc_ty
         emit(b, st)
-        var body_name = lower_outlined_reduce_body(b, s.var_id, keys, s.then_body, s.reduce_var, acc_ty)
+        var body_name = lower_outlined_reduce_body(
+            b,
+            s.var_id,
+            keys,
+            s.then_body,
+            s.reduce_var,
+            acc_ty
+        )
         var ins = inst_new(IrTag.ParReduce)
         ins.a = lo
         ins.b = hi
@@ -1970,8 +2070,17 @@ fn add_ctx_struct(l ref Lowerer, func_name str, fields vec(i32)) i32:
     var c_name = func_name + "__ctx" + util.int_text(id as i64)
     var fis = types.field_vec()
     for i in range(fields.len):
-        fis.push(types.field_info_new("a" + util.int_text(i as i64), fields[i], i as i32, ast.Span(0, 0, 0)))
-    l.extra_structs.push(types.struct_info_new(id, -1, name, c_name, vec(i32)(0), fis, ast.Span(0, 0, 0)))
+        fis.push(
+            types.field_info_new(
+                "a" + util.int_text(i as i64),
+                fields[i],
+                i as i32,
+                ast.Span(0, 0, 0)
+            )
+        )
+    l.extra_structs.push(
+        types.struct_info_new(id, -1, name, c_name, vec(i32)(0), fis, ast.Span(0, 0, 0))
+    )
     return id
 
 fn lower_spawn(b ref Builder, inner ref typed.TExpr, future_ty i32) i32:
@@ -2077,13 +2186,16 @@ export fn dump(m ref IrModule, ts ref types.TypeStore) str:
                 var ins = block.insts[k]
                 out = out + "  " + tag_name(ins.tag)
                 if ins.dst >= 0:
-                    out = out + " v" + util.int_text(ins.dst as i64) + ": " + types.display(ts, ins.ty)
+                    out = out + " v" + util.int_text(ins.dst as i64) + ": "
+                        + types.display(ts, ins.ty)
                 out = out + "\n"
             var t = block.term
             if t.kind == TermKind.Br:
                 out = out + "  br b" + util.int_text(t.target as i64) + "\n"
             elif t.kind == TermKind.CondBr:
-                out = out + "  condbr v" + util.int_text(t.cond as i64) + " b" + util.int_text(t.then_target as i64) + " b" + util.int_text(t.else_target as i64) + "\n"
+                out = out + "  condbr v" + util.int_text(t.cond as i64) + " b"
+                    + util.int_text(t.then_target as i64) + " b"
+                    + util.int_text(t.else_target as i64) + "\n"
             elif t.kind == TermKind.Ret:
                 out = out + "  ret\n"
             else:

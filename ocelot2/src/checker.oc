@@ -9,69 +9,77 @@ use typed
 use util
 
 export type InstMethod:
-    item ref ast.Item
-    target ref ast.TypeExpr
-    generics vec(str)
-    clauses vec(ref ast.WhereClause)
+    item      ref ast.Item
+    target    ref ast.TypeExpr
+    generics  vec(str)
+    clauses   vec(ref ast.WhereClause)
     def_index i32
 
 type Scope:
     m ref util.Map(i32)
 
 type FnCtx:
-    ck ref Checker
-    subst ref util.Map(i32)
-    scopes vec(ref Scope)
-    ret i32
-    loop_depth i32
-    is_pure bool
-    joined ref util.Map(i32)
+    ck           ref Checker
+    subst        ref util.Map(i32)
+    scopes       vec(ref Scope)
+    ret          i32
+    loop_depth   i32
+    is_pure      bool
+    joined       ref util.Map(i32)
     future_alias ref util.Map(i32)
-    const_vars vec(i32)
-    const_vals vec(ref consts.CVal)
+    const_vars   vec(i32)
+    const_vals   vec(ref consts.CVal)
 
 export type Checker:
-    d ref diag.Diags
-    ts ref types.TypeStore
-    p ref program.Program
-    module str
-    os str
-    arch str
-    fn_defs vec(ref ast.Item)
-    fn_name_keys vec(str)
-    fn_name_vals vec(i32)
-    struct_defs vec(ref ast.Item)
-    struct_names ref util.Map(i32)
-    enum_defs vec(ref ast.Item)
-    enum_names ref util.Map(i32)
-    trait_defs vec(ref ast.Item)
-    trait_names ref util.Map(i32)
-    inst_items vec(ref ast.Item)
-    inst_methods vec(ref InstMethod)
-    extern_names ref util.Map(i32)
-    const_defs vec(ref ast.Item)
-    const_types ref util.Map(i32)
-    const_states ref util.Map(i32)
-    fn_inst_defs vec(i32)
-    fn_inst_args vec(vec(i32))
+    d                   ref diag.Diags
+    ts                  ref types.TypeStore
+    p                   ref program.Program
+    module              str
+    os                  str
+    arch                str
+    fn_defs             vec(ref ast.Item)
+    fn_name_keys        vec(str)
+    fn_name_vals        vec(i32)
+    struct_defs         vec(ref ast.Item)
+    struct_names        ref util.Map(i32)
+    enum_defs           vec(ref ast.Item)
+    enum_names          ref util.Map(i32)
+    trait_defs          vec(ref ast.Item)
+    trait_names         ref util.Map(i32)
+    inst_items          vec(ref ast.Item)
+    inst_methods        vec(ref InstMethod)
+    extern_names        ref util.Map(i32)
+    const_defs          vec(ref ast.Item)
+    const_types         ref util.Map(i32)
+    const_states        ref util.Map(i32)
+    fn_inst_defs        vec(i32)
+    fn_inst_args        vec(vec(i32))
     fn_inst_extra_names vec(vec(str))
-    fn_inst_extra_tys vec(vec(i32))
-    fn_inst_ids vec(i32)
-    struct_inst_defs vec(i32)
-    struct_inst_args vec(vec(i32))
-    struct_inst_ids vec(i32)
-    enum_inst_defs vec(i32)
-    enum_inst_args vec(vec(i32))
-    enum_inst_ids vec(i32)
-    var_tys vec(i32)
-    var_names vec(str)
-    static_asserts vec(ref ast.Stmt)
-    next_var i32
-    infer_bindings vec(i32)
-    run_tests bool
-    color bool
+    fn_inst_extra_tys   vec(vec(i32))
+    fn_inst_ids         vec(i32)
+    struct_inst_defs    vec(i32)
+    struct_inst_args    vec(vec(i32))
+    struct_inst_ids     vec(i32)
+    enum_inst_defs      vec(i32)
+    enum_inst_args      vec(vec(i32))
+    enum_inst_ids       vec(i32)
+    var_tys             vec(i32)
+    var_names           vec(str)
+    static_asserts      vec(ref ast.Stmt)
+    next_var            i32
+    infer_bindings      vec(i32)
+    run_tests           bool
+    color               bool
 
-fn checker_new(d ref diag.Diags, ts ref types.TypeStore, module str, os str, arch str, run_tests bool, color bool) ref Checker:
+fn checker_new(
+    d         ref diag.Diags,
+    ts        ref types.TypeStore,
+    module    str,
+    os        str,
+    arch      str,
+    run_tests bool,
+    color     bool
+) ref Checker:
     return make Checker(
         d,
         ts,
@@ -123,7 +131,15 @@ fn scope_vec() vec(ref Scope):
 fn inst_vec() vec(ref InstMethod):
     return vec(ref InstMethod)(0)
 
-export fn check(m ref ast.Module, module str, os str, arch str, d ref diag.Diags, run_tests bool, color bool) ref program.Program:
+export fn check(
+    m         ref ast.Module,
+    module    str,
+    os        str,
+    arch      str,
+    d         ref diag.Diags,
+    run_tests bool,
+    color     bool
+) ref program.Program:
     var ts = types.ts_new()
     var ck = checker_new(d, ts, module, os, arch, run_tests, color)
     ck.p.ts = ts
@@ -195,7 +211,12 @@ fn prepare_stmts(ck ref Checker, m ref ast.Module):
             else:
                 others.push(s)
         if others.len > 0:
-            diag.error(ck.d, "E0205", "top-level statements cannot be combined with `main`", others[0].span)
+            diag.error(
+                ck.d,
+                "E0205",
+                "top-level statements cannot be combined with `main`",
+                others[0].span
+            )
     else:
         var main = item_fn("main", m.stmts[0].span)
         main.body = m.stmts
@@ -218,15 +239,27 @@ fn add_test_runner(ck ref Checker, m ref ast.Module):
         var begin_args = ast.expr_vec()
         begin_args.push(ast.expr_str(tests[i].name, tests[i].span))
         begin_args.push(ast.expr_bool(ck.color, tests[i].span))
-        var begin = ast.expr_call(ast.expr_var("__ocelot_test_begin", tests[i].span), begin_args, tests[i].span)
+        var begin = ast.expr_call(
+            ast.expr_var("__ocelot_test_begin", tests[i].span),
+            begin_args,
+            tests[i].span
+        )
         var begin_stmt = ast.stmt_base(ast.StmtTag.Expr, tests[i].span)
         begin_stmt.value = begin
         runner.push(begin_stmt)
-        var call = ast.expr_call(ast.expr_var(name, tests[i].span), ast.expr_vec(), tests[i].span)
+        var call = ast.expr_call(
+            ast.expr_var(name, tests[i].span),
+            ast.expr_vec(),
+            tests[i].span
+        )
         var call_stmt = ast.stmt_base(ast.StmtTag.Expr, tests[i].span)
         call_stmt.value = call
         runner.push(call_stmt)
-        var ok = ast.expr_call(ast.expr_var("__ocelot_test_ok", tests[i].span), ast.expr_vec(), tests[i].span)
+        var ok = ast.expr_call(
+            ast.expr_var("__ocelot_test_ok", tests[i].span),
+            ast.expr_vec(),
+            tests[i].span
+        )
         var ok_stmt = ast.stmt_base(ast.StmtTag.Expr, tests[i].span)
         ok_stmt.value = ok
         runner.push(ok_stmt)
@@ -250,13 +283,23 @@ fn collect(ck ref Checker, m ref ast.Module):
             ck.fn_name_vals.push(idx)
         elif item.tag == ast.ItemTag.Struct:
             if util.map_has(i32)(ck.struct_names, item.name):
-                diag.error(ck.d, "E0200", "type `" + item.name + "` is defined more than once", item.span)
+                diag.error(
+                    ck.d,
+                    "E0200",
+                    "type `" + item.name + "` is defined more than once",
+                    item.span
+                )
             var idx = ck.struct_defs.len as i32
             ck.struct_defs.push(item)
             util.map_set(i32)(ck.struct_names, item.name, idx)
         elif item.tag == ast.ItemTag.Enum:
             if util.map_has(i32)(ck.enum_names, item.name):
-                diag.error(ck.d, "E0200", "enum `" + item.name + "` is defined more than once", item.span)
+                diag.error(
+                    ck.d,
+                    "E0200",
+                    "enum `" + item.name + "` is defined more than once",
+                    item.span
+                )
             else:
                 add_enum_def(ck, item)
         elif item.tag == ast.ItemTag.Const:
@@ -279,7 +322,9 @@ fn collect(ck ref Checker, m ref ast.Module):
             ck.fn_defs.push(method)
             ck.fn_name_keys.push(method.name)
             ck.fn_name_vals.push(def_idx)
-            ck.inst_methods.push(make InstMethod(method, item.ty, generics, item.where_clauses, def_idx))
+            ck.inst_methods.push(
+                make InstMethod(method, item.ty, generics, item.where_clauses, def_idx)
+            )
 
 fn inst_generics(ck ref Checker, t ref ast.TypeExpr) vec(str):
     var out = vec(str)(0)
@@ -288,7 +333,14 @@ fn inst_generics(ck ref Checker, t ref ast.TypeExpr) vec(str):
 
 fn walk_generics(ck ref Checker, t ref ast.TypeExpr, out vec(str)):
     if t.tag == ast.TypeTag.Name:
-        var known = t.name == "bool" or t.name == "str" or t.name == "rune" or t.name == "void" or t.name == "vec" or t.name == "Future" or t.name == "ptr" or t.name == "chan" or t.name == "atomic" or t.name == "lock" or t.name == "Self" or types.int_from_name(t.name) >= 0 or types.float_from_name(t.name) >= 0 or util.map_has(i32)(ck.struct_names, t.name) or util.map_has(i32)(ck.enum_names, t.name) or util.map_has(i32)(ck.trait_names, t.name)
+        var known = t.name == "bool" or t.name == "str" or t.name == "rune"
+            or t.name == "void" or t.name == "vec" or t.name == "Future"
+            or t.name == "ptr" or t.name == "chan" or t.name == "atomic"
+            or t.name == "lock" or t.name == "Self" or types.int_from_name(t.name) >= 0
+            or types.float_from_name(t.name) >= 0
+            or util.map_has(i32)(ck.struct_names, t.name)
+            or util.map_has(i32)(ck.enum_names, t.name)
+            or util.map_has(i32)(ck.trait_names, t.name)
         if !known and t.args.len == 0 and !contains_str(out, t.name):
             out.push(t.name)
         for i in range(t.args.len):
@@ -316,7 +368,18 @@ fn add_extern(ck ref Checker, item ref ast.Item):
     if item.ret.tag != ast.TypeTag.None:
         ret = resolve_type_expr(ck, item.ret, empty)
     var idx = ck.p.externs.len as i32
-    ck.p.externs.push(types.extern_info_new(item.name, item.symbol, item.abi, item.library, params, item.variadic, ret, item.span))
+    ck.p.externs.push(
+        types.extern_info_new(
+            item.name,
+            item.symbol,
+            item.abi,
+            item.library,
+            params,
+            item.variadic,
+            ret,
+            item.span
+        )
+    )
     util.map_set(i32)(ck.extern_names, item.name, idx)
 
 fn check_consts(ck ref Checker):
@@ -339,7 +402,8 @@ fn check_all_fns(ck ref Checker):
 fn check_entry(ck ref Checker):
     var main_idx = -1
     for i in range(ck.fn_defs.len):
-        if ck.fn_defs[i].name == "main" and ck.fn_defs[i].params.len == 0 and ck.fn_defs[i].generics.len == 0:
+        if ck.fn_defs[i].name == "main" and ck.fn_defs[i].params.len == 0
+            and ck.fn_defs[i].generics.len == 0:
             main_idx = i
             break
     if main_idx < 0:
@@ -350,7 +414,12 @@ fn check_entry(ck ref Checker):
         var f = ck.p.funcs[id]
         var k = types.kind(ck.ts, f.ret)
         if !(k == types.TyKind.Void or k == types.TyKind.Int):
-            diag.error(ck.d, "E0206", "`main` must return nothing or an integer", ck.fn_defs[main_idx].span)
+            diag.error(
+                ck.d,
+                "E0206",
+                "`main` must return nothing or an integer",
+                ck.fn_defs[main_idx].span
+            )
 
 fn span_or_default(ck ref Checker) ast.Span:
     if ck.static_asserts.len > 0:
@@ -416,7 +485,11 @@ fn occurs(ck ref Checker, id i32, ty i32) bool:
     var n = types.node(ck.ts, resolve_ty(ck, ty))
     if n.kind == types.TyKind.Infer:
         return n.n == id
-    if n.kind == types.TyKind.Ref or n.kind == types.TyKind.Ptr or n.kind == types.TyKind.Vector or n.kind == types.TyKind.Future or n.kind == types.TyKind.Slice or n.kind == types.TyKind.Chan or n.kind == types.TyKind.Atomic or n.kind == types.TyKind.Lock or n.kind == types.TyKind.Array:
+    if n.kind == types.TyKind.Ref or n.kind == types.TyKind.Ptr
+        or n.kind == types.TyKind.Vector or n.kind == types.TyKind.Future
+        or n.kind == types.TyKind.Slice or n.kind == types.TyKind.Chan
+        or n.kind == types.TyKind.Atomic or n.kind == types.TyKind.Lock
+        or n.kind == types.TyKind.Array:
         return occurs(ck, id, n.a)
     if n.kind == types.TyKind.Fn:
         for i in range(n.list.len):
@@ -454,7 +527,10 @@ fn unify(ck ref Checker, a i32, b i32, sp ast.Span) bool:
         return true
     if na.kind != nb.kind:
         return false
-    if na.kind == types.TyKind.Ref or na.kind == types.TyKind.Ptr or na.kind == types.TyKind.Vector or na.kind == types.TyKind.Future or na.kind == types.TyKind.Slice or na.kind == types.TyKind.Chan or na.kind == types.TyKind.Atomic or na.kind == types.TyKind.Lock:
+    if na.kind == types.TyKind.Ref or na.kind == types.TyKind.Ptr
+        or na.kind == types.TyKind.Vector or na.kind == types.TyKind.Future
+        or na.kind == types.TyKind.Slice or na.kind == types.TyKind.Chan
+        or na.kind == types.TyKind.Atomic or na.kind == types.TyKind.Lock:
         return unify(ck, na.a, nb.a, sp)
     if na.kind == types.TyKind.Fn:
         if na.list.len != nb.list.len:
@@ -540,9 +616,15 @@ fn resolve_type_expr(ck ref Checker, te ref ast.TypeExpr, subst ref util.Map(i32
         return types.t_rune(ck.ts)
     if name == "void":
         return types.t_void(ck.ts)
-    if name == "vec" or name == "Future" or name == "ptr" or name == "chan" or name == "atomic" or name == "lock":
+    if name == "vec" or name == "Future" or name == "ptr" or name == "chan"
+        or name == "atomic" or name == "lock":
         if te.args.len != 1:
-            diag.error(ck.d, "E0209", "`" + name + "` expects exactly one type argument", te.span)
+            diag.error(
+                ck.d,
+                "E0209",
+                "`" + name + "` expects exactly one type argument",
+                te.span
+            )
             return types.t_void(ck.ts)
         var inner = resolve_type_expr(ck, te.args[0], subst)
         if name == "vec":
@@ -557,7 +639,12 @@ fn resolve_type_expr(ck ref Checker, te ref ast.TypeExpr, subst ref util.Map(i32
             return types.t_atomic(ck.ts, inner)
         return types.t_lock(ck.ts, inner)
     if name == "Self":
-        diag.error(ck.d, "E0211", "`Self` is only valid inside a trait implementation", te.span)
+        diag.error(
+            ck.d,
+            "E0211",
+            "`Self` is only valid inside a trait implementation",
+            te.span
+        )
         return types.t_void(ck.ts)
     if util.map_has(i32)(ck.struct_names, name):
         var idx = util.map_get_or(i32)(ck.struct_names, name, 0)
@@ -578,7 +665,8 @@ fn mangle_name(ck ref Checker, name str, args vec(i32)) str:
     var out = types.sanitize(ck.module) + "__"
     var dot = util.str_index(name, ".")
     if dot >= 0:
-        out = out + "mod_" + types.sanitize(util.str_sub(name, 0, dot)) + "_fn_" + types.sanitize(util.str_sub(name, dot + 1, name.len as i32))
+        out = out + "mod_" + types.sanitize(util.str_sub(name, 0, dot)) + "_fn_"
+            + types.sanitize(util.str_sub(name, dot + 1, name.len as i32))
     else:
         out = out + "fn_" + types.sanitize(name)
     for i in range(args.len):
@@ -587,14 +675,31 @@ fn mangle_name(ck ref Checker, name str, args vec(i32)) str:
 
 fn instantiate_struct(ck ref Checker, def_idx i32, args vec(i32)) i32:
     for i in range(ck.struct_inst_defs.len):
-        if ck.struct_inst_defs[i] == def_idx and same_ty_list(ck, ck.struct_inst_args[i], args):
+        if ck.struct_inst_defs[i] == def_idx
+            and same_ty_list(ck, ck.struct_inst_args[i], args):
             return types.t_struct(ck.ts, ck.struct_inst_ids[i])
     var def = ck.struct_defs[def_idx]
     if def.generics.len != args.len:
-        diag.error(ck.d, "E0212", "type `" + def.name + "` expects " + util.int_text(def.generics.len as i64) + " type argument(s)", def.span)
+        diag.error(
+            ck.d,
+            "E0212",
+            "type `" + def.name + "` expects " + util.int_text(def.generics.len as i64)
+            + " type argument(s)",
+            def.span
+        )
     var id = ck.p.structs.len as i32
     var c_name = mangle_name(ck, def.name, args)
-    ck.p.structs.push(types.struct_info_new(id, def_idx, def.name, c_name, args, types.field_vec(), def.span))
+    ck.p.structs.push(
+        types.struct_info_new(
+            id,
+            def_idx,
+            def.name,
+            c_name,
+            args,
+            types.field_vec(),
+            def.span
+        )
+    )
     ck.struct_inst_defs.push(def_idx)
     ck.struct_inst_args.push(args)
     ck.struct_inst_ids.push(id)
@@ -614,14 +719,31 @@ fn instantiate_struct(ck ref Checker, def_idx i32, args vec(i32)) i32:
 
 fn instantiate_enum(ck ref Checker, def_idx i32, args vec(i32)) i32:
     for i in range(ck.enum_inst_defs.len):
-        if ck.enum_inst_defs[i] == def_idx and same_ty_list(ck, ck.enum_inst_args[i], args):
+        if ck.enum_inst_defs[i] == def_idx
+            and same_ty_list(ck, ck.enum_inst_args[i], args):
             return types.t_enum(ck.ts, ck.enum_inst_ids[i])
     var def = ck.enum_defs[def_idx]
     if def.generics.len != args.len:
-        diag.error(ck.d, "E0212", "enum `" + def.name + "` expects " + util.int_text(def.generics.len as i64) + " type argument(s)", def.span)
+        diag.error(
+            ck.d,
+            "E0212",
+            "enum `" + def.name + "` expects " + util.int_text(def.generics.len as i64)
+            + " type argument(s)",
+            def.span
+        )
     var id = ck.p.enums.len as i32
     var c_name = mangle_name(ck, def.name, args)
-    ck.p.enums.push(types.enum_info_new(id, def_idx, def.name, c_name, args, types.variant_info_vec(), def.span))
+    ck.p.enums.push(
+        types.enum_info_new(
+            id,
+            def_idx,
+            def.name,
+            c_name,
+            args,
+            types.variant_info_vec(),
+            def.span
+        )
+    )
     ck.enum_inst_defs.push(def_idx)
     ck.enum_inst_args.push(args)
     ck.enum_inst_ids.push(id)
@@ -649,7 +771,14 @@ fn same_ty_list(ck ref Checker, a vec(i32), b vec(i32)) bool:
             return false
     return true
 
-fn fn_key_matches(ck ref Checker, index i32, def_idx i32, args vec(i32), extra_names vec(str), extra_tys vec(i32)) bool:
+fn fn_key_matches(
+    ck          ref Checker,
+    index       i32,
+    def_idx     i32,
+    args        vec(i32),
+    extra_names vec(str),
+    extra_tys   vec(i32)
+) bool:
     if ck.fn_inst_defs[index] != def_idx:
         return false
     if !same_ty_list(ck, ck.fn_inst_args[index], args):
@@ -664,26 +793,50 @@ fn fn_key_matches(ck ref Checker, index i32, def_idx i32, args vec(i32), extra_n
             return false
     return true
 
-fn instantiate_fn(ck ref Checker, def_idx i32, args vec(i32), extra_names vec(str), extra_tys vec(i32)) i32:
+fn instantiate_fn(
+    ck          ref Checker,
+    def_idx     i32,
+    args        vec(i32),
+    extra_names vec(str),
+    extra_tys   vec(i32)
+) i32:
     for i in range(ck.fn_inst_defs.len):
         if fn_key_matches(ck, i, def_idx, args, extra_names, extra_tys):
             return ck.fn_inst_ids[i]
     var def = ck.fn_defs[def_idx]
     if def.generics.len != args.len:
-        diag.error(ck.d, "E0212", "function `" + def.name + "` expects " + util.int_text(def.generics.len as i64) + " type argument(s)", def.span)
+        diag.error(
+            ck.d,
+            "E0212",
+            "function `" + def.name + "` expects "
+            + util.int_text(def.generics.len as i64) + " type argument(s)",
+            def.span
+        )
         return -1
     var clean = vec(i32)(0)
     for i in range(args.len):
         var r = resolve_ty(ck, args[i])
-        if types.kind(ck.ts, r) == types.TyKind.Infer or types.kind(ck.ts, r) == types.TyKind.Param:
-            diag.error(ck.d, "E0213", "could not infer all type arguments for `" + def.name + "`", def.span)
+        if types.kind(ck.ts, r) == types.TyKind.Infer
+            or types.kind(ck.ts, r) == types.TyKind.Param:
+            diag.error(
+                ck.d,
+                "E0213",
+                "could not infer all type arguments for `" + def.name + "`",
+                def.span
+            )
             return -1
         clean.push(r)
     var clean_extra = vec(i32)(0)
     for i in range(extra_tys.len):
         var r = resolve_ty(ck, extra_tys[i])
-        if types.kind(ck.ts, r) == types.TyKind.Infer or types.kind(ck.ts, r) == types.TyKind.Param:
-            diag.error(ck.d, "E0213", "could not infer all type arguments for `" + def.name + "`", def.span)
+        if types.kind(ck.ts, r) == types.TyKind.Infer
+            or types.kind(ck.ts, r) == types.TyKind.Param:
+            diag.error(
+                ck.d,
+                "E0213",
+                "could not infer all type arguments for `" + def.name + "`",
+                def.span
+            )
             return -1
         clean_extra.push(r)
     var subst = util.map_new(i32)()
@@ -703,9 +856,22 @@ fn instantiate_fn(ck ref Checker, def_idx i32, args vec(i32), extra_names vec(st
     var id = ck.p.funcs.len as i32
     var c_name = mangle_name(ck, def.name, clean)
     for i in range(extra_names.len):
-        c_name = c_name + "__" + types.sanitize(extra_names[i]) + "_" + types.mangle_ty(ck.ts, clean_extra[i], ck.p.structs, ck.p.enums)
+        c_name = c_name + "__" + types.sanitize(extra_names[i]) + "_"
+            + types.mangle_ty(ck.ts, clean_extra[i], ck.p.structs, ck.p.enums)
     c_name = types.sanitize(c_name)
-    var func = typed.tfunction_new(id, def_idx, def.name, c_name, params, ret, typed.tstmt_vec(), def.is_pure, def.is_static, def.span, clean)
+    var func = typed.tfunction_new(
+        id,
+        def_idx,
+        def.name,
+        c_name,
+        params,
+        ret,
+        typed.tstmt_vec(),
+        def.is_pure,
+        def.is_static,
+        def.span,
+        clean
+    )
     ck.p.funcs.push(func)
     ck.fn_inst_defs.push(def_idx)
     ck.fn_inst_args.push(clean)
@@ -720,7 +886,18 @@ fn instantiate_fn(ck ref Checker, def_idx i32, args vec(i32), extra_names vec(st
     return id
 
 fn fn_ctx_new(ck ref Checker, subst ref util.Map(i32), ret i32, is_pure bool) ref FnCtx:
-    var ctx = make FnCtx(ck, subst, scope_vec(), ret, 0, is_pure, util.map_new(i32)(), util.map_new(i32)(), vec(i32)(0), consts.cval_vec())
+    var ctx = make FnCtx(
+        ck,
+        subst,
+        scope_vec(),
+        ret,
+        0,
+        is_pure,
+        util.map_new(i32)(),
+        util.map_new(i32)(),
+        vec(i32)(0),
+        consts.cval_vec()
+    )
     ctx.scopes.push(scope_new())
     return ctx
 
@@ -766,7 +943,13 @@ fn const_expr(ck ref Checker, value ref consts.CVal, ty i32, sp ast.Span) ref ty
     e.cval = value
     return e
 
-fn local_expr(ck ref Checker, var_id i32, ty i32, sp ast.Span, value ref consts.CVal) ref typed.TExpr:
+fn local_expr(
+    ck     ref Checker,
+    var_id i32,
+    ty     i32,
+    sp     ast.Span,
+    value  ref consts.CVal
+) ref typed.TExpr:
     var e = typed.texpr_base(typed.TExprTag.Local, ty, sp)
     e.var_id = var_id
     e.cval = value
@@ -778,28 +961,32 @@ fn void_expr(ck ref Checker, sp ast.Span) ref typed.TExpr:
 fn is_int_literal(e ref ast.Expr) bool:
     if e.tag == ast.ExprTag.Int:
         return true
-    if e.tag == ast.ExprTag.Unary and e.unop == ast.UnOp.Neg and e.a.tag == ast.ExprTag.Int:
+    if e.tag == ast.ExprTag.Unary and e.unop == ast.UnOp.Neg
+        and e.a.tag == ast.ExprTag.Int:
         return true
     return false
 
 fn int_literal(e ref ast.Expr) i64:
     if e.tag == ast.ExprTag.Int:
         return e.ival
-    if e.tag == ast.ExprTag.Unary and e.unop == ast.UnOp.Neg and e.a.tag == ast.ExprTag.Int:
+    if e.tag == ast.ExprTag.Unary and e.unop == ast.UnOp.Neg
+        and e.a.tag == ast.ExprTag.Int:
         return -e.a.ival
     return 0
 
 fn is_float_literal(e ref ast.Expr) bool:
     if e.tag == ast.ExprTag.Float:
         return true
-    if e.tag == ast.ExprTag.Unary and e.unop == ast.UnOp.Neg and e.a.tag == ast.ExprTag.Float:
+    if e.tag == ast.ExprTag.Unary and e.unop == ast.UnOp.Neg
+        and e.a.tag == ast.ExprTag.Float:
         return true
     return false
 
 fn float_literal(e ref ast.Expr) f64:
     if e.tag == ast.ExprTag.Float:
         return e.fval
-    if e.tag == ast.ExprTag.Unary and e.unop == ast.UnOp.Neg and e.a.tag == ast.ExprTag.Float:
+    if e.tag == ast.ExprTag.Unary and e.unop == ast.UnOp.Neg
+        and e.a.tag == ast.ExprTag.Float:
         return -e.a.fval
     return 0.0
 
@@ -869,13 +1056,18 @@ fn coerce(ctx ref FnCtx, expr ref typed.TExpr, expected i32, sp ast.Span) ref ty
                 return e
     if na.kind == types.TyKind.Str and nw.kind == types.TyKind.Ptr:
         var pi = types.node(ck.ts, nw.a)
-        if pi.kind == types.TyKind.Void or (pi.kind == types.TyKind.Int and (pi.n == types.IntKind.I8 as i32 or pi.n == types.IntKind.U8 as i32)):
+        if pi.kind == types.TyKind.Void
+            or (
+                pi.kind == types.TyKind.Int
+                and (pi.n == types.IntKind.I8 as i32 or pi.n == types.IntKind.U8 as i32)
+            ):
             var e = typed.texpr_base(typed.TExprTag.Cast, want, sp)
             e.a = expr
             return e
     if na.kind == types.TyKind.Str and nw.kind == types.TyKind.Ref:
         var pi = types.node(ck.ts, nw.a)
-        if pi.kind == types.TyKind.Int and (pi.n == types.IntKind.I8 as i32 or pi.n == types.IntKind.U8 as i32):
+        if pi.kind == types.TyKind.Int
+            and (pi.n == types.IntKind.I8 as i32 or pi.n == types.IntKind.U8 as i32):
             var e = typed.texpr_base(typed.TExprTag.Cast, want, sp)
             e.a = expr
             return e
@@ -888,10 +1080,22 @@ fn coerce(ctx ref FnCtx, expr ref typed.TExpr, expected i32, sp ast.Span) ref ty
         return e
     if nw.kind == types.TyKind.Never:
         return expr
-    diag.error(ck.d, "E0308", "expected `" + types.display(ck.ts, want) + "`, found `" + types.display(ck.ts, actual) + "`", sp)
+    diag.error(
+        ck.d,
+        "E0308",
+        "expected `" + types.display(ck.ts, want) + "`, found `"
+        + types.display(ck.ts, actual) + "`",
+        sp
+    )
     return expr
 
-fn check_binary(ctx ref FnCtx, op ast.Op, lhs ref ast.Expr, rhs ref ast.Expr, sp ast.Span) ref typed.TExpr:
+fn check_binary(
+    ctx ref FnCtx,
+    op  ast.Op,
+    lhs ref ast.Expr,
+    rhs ref ast.Expr,
+    sp  ast.Span
+) ref typed.TExpr:
     var ck = ctx.ck
     var a = check_expr(ctx, lhs)
     var b = check_expr(ctx, rhs)
@@ -905,13 +1109,17 @@ fn check_binary(ctx ref FnCtx, op ast.Op, lhs ref ast.Expr, rhs ref ast.Expr, sp
         e.a = a
         e.b = b
         return fold_expr(ck, e)
-    if op == ast.Op.Eq or op == ast.Op.Ne or op == ast.Op.Lt or op == ast.Op.Le or op == ast.Op.Gt or op == ast.Op.Ge:
+    if op == ast.Op.Eq or op == ast.Op.Ne or op == ast.Op.Lt or op == ast.Op.Le
+        or op == ast.Op.Gt or op == ast.Op.Ge:
         var common = types.common_numeric(ck.ts, at, bt)
-        if types.kind(ck.ts, at) == types.TyKind.Str and types.kind(ck.ts, bt) == types.TyKind.Str:
+        if types.kind(ck.ts, at) == types.TyKind.Str
+            and types.kind(ck.ts, bt) == types.TyKind.Str:
             common = types.t_str(ck.ts)
-        if types.kind(ck.ts, at) == types.TyKind.Rune and types.kind(ck.ts, bt) == types.TyKind.Rune:
+        if types.kind(ck.ts, at) == types.TyKind.Rune
+            and types.kind(ck.ts, bt) == types.TyKind.Rune:
             common = types.t_rune(ck.ts)
-        if types.kind(ck.ts, at) == types.TyKind.Bool and types.kind(ck.ts, bt) == types.TyKind.Bool:
+        if types.kind(ck.ts, at) == types.TyKind.Bool
+            and types.kind(ck.ts, bt) == types.TyKind.Bool:
             common = types.t_bool(ck.ts)
         a = coerce(ctx, a, common, sp)
         b = coerce(ctx, b, common, sp)
@@ -920,26 +1128,30 @@ fn check_binary(ctx ref FnCtx, op ast.Op, lhs ref ast.Expr, rhs ref ast.Expr, sp
         e.a = a
         e.b = b
         return fold_expr(ck, e)
-    if types.kind(ck.ts, at) == types.TyKind.Ptr and types.is_int(ck.ts, bt) and (op == ast.Op.Add or op == ast.Op.Sub):
+    if types.kind(ck.ts, at) == types.TyKind.Ptr and types.is_int(ck.ts, bt)
+        and (op == ast.Op.Add or op == ast.Op.Sub):
         var e = typed.texpr_base(typed.TExprTag.Binary, at, sp)
         e.op = op
         e.a = a
         e.b = b
         return e
-    if types.is_int(ck.ts, at) and types.kind(ck.ts, bt) == types.TyKind.Ptr and op == ast.Op.Add:
+    if types.is_int(ck.ts, at) and types.kind(ck.ts, bt) == types.TyKind.Ptr
+        and op == ast.Op.Add:
         var e = typed.texpr_base(typed.TExprTag.Binary, bt, sp)
         e.op = op
         e.a = a
         e.b = b
         return e
-    if types.kind(ck.ts, at) == types.TyKind.Str and types.kind(ck.ts, bt) == types.TyKind.Str and op == ast.Op.Add:
+    if types.kind(ck.ts, at) == types.TyKind.Str
+        and types.kind(ck.ts, bt) == types.TyKind.Str and op == ast.Op.Add:
         var e = typed.texpr_base(typed.TExprTag.Binary, types.t_str(ck.ts), sp)
         e.op = op
         e.a = a
         e.b = b
         return fold_expr(ck, e)
     var common = types.common_numeric(ck.ts, at, bt)
-    if op == ast.Op.BitAnd or op == ast.Op.BitOr or op == ast.Op.BitXor or op == ast.Op.Shl or op == ast.Op.Shr:
+    if op == ast.Op.BitAnd or op == ast.Op.BitOr or op == ast.Op.BitXor
+        or op == ast.Op.Shl or op == ast.Op.Shr:
         common = at
         if types.kind(ck.ts, at) == types.TyKind.Infer:
             common = bt
@@ -1006,12 +1218,26 @@ fn check_expr(ctx ref FnCtx, e ref ast.Expr) ref typed.TExpr:
     if e.tag == ast.ExprTag.VecLiteral:
         return check_vec_literal(ctx, e.ty, e.list, e.span)
     if e.tag == ast.ExprTag.ListComp:
-        return error_expr(ck, "E0903", "list comprehensions are not supported here", e.span)
+        return error_expr(
+            ck,
+            "E0903",
+            "list comprehensions are not supported here",
+            e.span
+        )
     if e.tag == ast.ExprTag.Spawn:
         if ctx.is_pure:
-            diag.error(ck.d, "E0421", "`spawn` is not allowed in a `pure` function", e.span)
+            diag.error(
+                ck.d,
+                "E0421",
+                "`spawn` is not allowed in a `pure` function",
+                e.span
+            )
         var inner = check_expr(ctx, e.a)
-        var out = typed.texpr_base(typed.TExprTag.Spawn, types.t_future(ck.ts, inner.ty), e.span)
+        var out = typed.texpr_base(
+            typed.TExprTag.Spawn,
+            types.t_future(ck.ts, inner.ty),
+            e.span
+        )
         out.a = inner
         return out
     if e.tag == ast.ExprTag.Static:
@@ -1020,7 +1246,12 @@ fn check_expr(ctx ref FnCtx, e ref ast.Expr) ref typed.TExpr:
         return check_try(ctx, e.a, e.span)
     return error_expr(ck, "E0326", "unsupported expression", e.span)
 
-fn check_index(ctx ref FnCtx, base_ast ref ast.Expr, index_ast ref ast.Expr, sp ast.Span) ref typed.TExpr:
+fn check_index(
+    ctx       ref FnCtx,
+    base_ast  ref ast.Expr,
+    index_ast ref ast.Expr,
+    sp        ast.Span
+) ref typed.TExpr:
     var ck = ctx.ck
     var base = check_expr(ctx, base_ast)
     var index = check_expr(ctx, index_ast)
@@ -1062,7 +1293,12 @@ fn check_index(ctx ref FnCtx, base_ast ref ast.Expr, index_ast ref ast.Expr, sp 
         out.b = idx
         out.elem_ty = n.a
         return out
-    return error_expr(ck, "E0308", "cannot index a value of type `" + types.display(ck.ts, bt) + "`", sp)
+    return error_expr(
+        ck,
+        "E0308",
+        "cannot index a value of type `" + types.display(ck.ts, bt) + "`",
+        sp
+    )
 
 fn check_try(ctx ref FnCtx, inner ref ast.Expr, sp ast.Span) ref typed.TExpr:
     var ck = ctx.ck
@@ -1102,7 +1338,12 @@ fn check_try(ctx ref FnCtx, inner ref ast.Expr, sp ast.Span) ref typed.TExpr:
                         ret_err_variant = rinfo.variants[i].tag
                         good = true
     if !good:
-        diag.error(ck.d, "E0323", "`?` can only be used in a function returning a `Result` with the same error type", sp)
+        diag.error(
+            ck.d,
+            "E0323",
+            "`?` can only be used in a function returning a `Result` with the same error type",
+            sp
+        )
     var out = typed.texpr_base(typed.TExprTag.Try, ok_ty, sp)
     out.a = value
     out.enum_id = n.n
@@ -1166,7 +1407,12 @@ fn check_fn_value(ctx ref FnCtx, name str, sp ast.Span) ref typed.TExpr:
                 def_idx = idx
                 break
     if def_idx < 0:
-        return error_expr(ck, "E0311", "generic function `" + name + "` cannot be used as a value", sp)
+        return error_expr(
+            ck,
+            "E0311",
+            "generic function `" + name + "` cannot be used as a value",
+            sp
+        )
     var id = instantiate_fn(ck, def_idx, vec(i32)(0), vec(str)(0), vec(i32)(0))
     if id < 0:
         return error_expr(ck, "E0311", "could not instantiate `" + name + "`", sp)
@@ -1178,7 +1424,12 @@ fn check_fn_value(ctx ref FnCtx, name str, sp ast.Span) ref typed.TExpr:
     out.target_id = id
     return out
 
-fn variant_ctor(ctx ref FnCtx, name str, args vec(ref ast.Expr), sp ast.Span) ref typed.TExpr:
+fn variant_ctor(
+    ctx  ref FnCtx,
+    name str,
+    args vec(ref ast.Expr),
+    sp   ast.Span
+) ref typed.TExpr:
     var ck = ctx.ck
     var enum_name = ""
     var variant_name = ""
@@ -1242,7 +1493,13 @@ fn variant_ctor(ctx ref FnCtx, name str, args vec(ref ast.Expr), sp ast.Span) re
         out.a = coerce(ctx, value, payload_ty, sp)
     return out
 
-fn check_enum_variant(ctx ref FnCtx, def_idx i32, variant_name str, args vec(ref ast.Expr), sp ast.Span) ref typed.TExpr:
+fn check_enum_variant(
+    ctx          ref FnCtx,
+    def_idx      i32,
+    variant_name str,
+    args         vec(ref ast.Expr),
+    sp           ast.Span
+) ref typed.TExpr:
     var ck = ctx.ck
     var def = ck.enum_defs[def_idx]
     var targs = vec(i32)(0)
@@ -1258,13 +1515,23 @@ fn check_enum_variant(ctx ref FnCtx, def_idx i32, variant_name str, args vec(ref
             tag = info.variants[i].tag
             payload_ty = info.variants[i].payload
     if tag < 0:
-        return error_expr(ck, "E0215", "enum `" + def.name + "` has no variant `" + variant_name + "`", sp)
+        return error_expr(
+            ck,
+            "E0215",
+            "enum `" + def.name + "` has no variant `" + variant_name + "`",
+            sp
+        )
     var out = typed.texpr_base(typed.TExprTag.EnumNew, ty, sp)
     out.enum_id = id
     out.variant = tag
     if payload_ty >= 0:
         if args.len != 1:
-            return error_expr(ck, "E0321", "`" + variant_name + "` expects one argument", sp)
+            return error_expr(
+                ck,
+                "E0321",
+                "`" + variant_name + "` expects one argument",
+                sp
+            )
         var value = check_expr(ctx, args[0])
         unify(ck, payload_ty, value.ty, sp)
         out.a = coerce(ctx, value, payload_ty, sp)
@@ -1285,11 +1552,20 @@ fn check_list(ctx ref FnCtx, values vec(ref ast.Expr), sp ast.Span) ref typed.TE
     elem = resolve_ty(ck, elem)
     for i in range(checked.len):
         checked[i] = coerce(ctx, checked[i], elem, sp)
-    var out = typed.texpr_base(typed.TExprTag.List, types.t_array(ck.ts, elem, values.len as i32), sp)
+    var out = typed.texpr_base(
+        typed.TExprTag.List,
+        types.t_array(ck.ts, elem, values.len as i32),
+        sp
+    )
     out.list = checked
     return out
 
-fn check_vec_literal(ctx ref FnCtx, elem_te ref ast.TypeExpr, values vec(ref ast.Expr), sp ast.Span) ref typed.TExpr:
+fn check_vec_literal(
+    ctx     ref FnCtx,
+    elem_te ref ast.TypeExpr,
+    values  vec(ref ast.Expr),
+    sp      ast.Span
+) ref typed.TExpr:
     var ck = ctx.ck
     var elem = resolve_type_expr(ck, elem_te, ctx.subst)
     var checked = typed.texpr_vec()
@@ -1300,7 +1576,12 @@ fn check_vec_literal(ctx ref FnCtx, elem_te ref ast.TypeExpr, values vec(ref ast
     out.list = checked
     return out
 
-fn check_make(ctx ref FnCtx, ty_te ref ast.TypeExpr, args vec(ref ast.Expr), sp ast.Span) ref typed.TExpr:
+fn check_make(
+    ctx   ref FnCtx,
+    ty_te ref ast.TypeExpr,
+    args  vec(ref ast.Expr),
+    sp    ast.Span
+) ref typed.TExpr:
     var ck = ctx.ck
     if ty_te.tag == ast.TypeTag.Name:
         if util.map_has(i32)(ck.struct_names, ty_te.name):
@@ -1326,11 +1607,23 @@ fn check_make(ctx ref FnCtx, ty_te ref ast.TypeExpr, args vec(ref ast.Expr), sp 
         return out
     return error_expr(ck, "E0318", "`make` expects a struct or enum type", sp)
 
-fn check_struct_construct(ctx ref FnCtx, id i32, args vec(ref ast.Expr), sp ast.Span, is_new bool) ref typed.TExpr:
+fn check_struct_construct(
+    ctx    ref FnCtx,
+    id     i32,
+    args   vec(ref ast.Expr),
+    sp     ast.Span,
+    is_new bool
+) ref typed.TExpr:
     var ck = ctx.ck
     var info = ck.p.structs[id]
     if args.len != info.fields.len:
-        return error_expr(ck, "E0319", "`" + info.name + "` expects " + util.int_text(info.fields.len as i64) + " field(s)", sp)
+        return error_expr(
+            ck,
+            "E0319",
+            "`" + info.name + "` expects " + util.int_text(info.fields.len as i64)
+            + " field(s)",
+            sp
+        )
     var checked = typed.texpr_vec()
     for i in range(args.len):
         checked.push(coerce(ctx, check_expr(ctx, args[i]), info.fields[i].ty, sp))
@@ -1345,7 +1638,14 @@ fn check_struct_construct(ctx ref FnCtx, id i32, args vec(ref ast.Expr), sp ast.
     out.list = checked
     return out
 
-fn construct_struct(ctx ref FnCtx, def_idx i32, explicit vec(i32), args vec(ref ast.Expr), sp ast.Span, is_new bool) ref typed.TExpr:
+fn construct_struct(
+    ctx      ref FnCtx,
+    def_idx  i32,
+    explicit vec(i32),
+    args     vec(ref ast.Expr),
+    sp       ast.Span,
+    is_new   bool
+) ref typed.TExpr:
     var ck = ctx.ck
     var def = ck.struct_defs[def_idx]
     var targs = vec(i32)(0)
@@ -1359,7 +1659,13 @@ fn construct_struct(ctx ref FnCtx, def_idx i32, explicit vec(i32), args vec(ref 
     for i in range(def.generics.len):
         util.map_set(i32)(subst, def.generics[i].name, targs[i])
     if args.len != def.fields.len:
-        return error_expr(ck, "E0319", "`" + def.name + "` expects " + util.int_text(def.fields.len as i64) + " field(s)", sp)
+        return error_expr(
+            ck,
+            "E0319",
+            "`" + def.name + "` expects " + util.int_text(def.fields.len as i64)
+            + " field(s)",
+            sp
+        )
     var checked = typed.texpr_vec()
     for i in range(args.len):
         var field_ty = resolve_type_expr(ck, def.fields[i].ty, subst)
@@ -1369,7 +1675,12 @@ fn construct_struct(ctx ref FnCtx, def_idx i32, explicit vec(i32), args vec(ref 
     for i in range(targs.len):
         targs[i] = resolve_ty(ck, targs[i])
         if types.kind(ck.ts, targs[i]) == types.TyKind.Infer:
-            diag.error(ck.d, "E0213", "could not infer all type arguments for `" + def.name + "`", sp)
+            diag.error(
+                ck.d,
+                "E0213",
+                "could not infer all type arguments for `" + def.name + "`",
+                sp
+            )
             return error_expr(ck, "E0213", "could not infer type arguments", sp)
     var ty = instantiate_struct(ck, def_idx, targs)
     var id = types.node(ck.ts, ty).n
@@ -1392,9 +1703,11 @@ fn check_call(ctx ref FnCtx, call ref ast.Expr, sp ast.Span) ref typed.TExpr:
     var callee = call.a
     var args = call.list
     if callee.tag == ast.ExprTag.Member:
-        if callee.a.tag == ast.ExprTag.Var and callee.a.text == "Err" and callee.text == "Message":
+        if callee.a.tag == ast.ExprTag.Var and callee.a.text == "Err"
+            and callee.text == "Message":
             return check_err_message(ctx, args, sp)
-        if callee.a.tag == ast.ExprTag.Var and util.map_has(i32)(ck.enum_names, callee.a.text):
+        if callee.a.tag == ast.ExprTag.Var
+            and util.map_has(i32)(ck.enum_names, callee.a.text):
             var def_idx = util.map_get_or(i32)(ck.enum_names, callee.a.text, 0)
             return check_enum_variant(ctx, def_idx, callee.text, args, sp)
         var base = check_expr(ctx, callee.a)
@@ -1404,11 +1717,21 @@ fn check_call(ctx ref FnCtx, call ref ast.Expr, sp ast.Span) ref typed.TExpr:
         var tys = resolve_type_args(ctx, callee.list)
         if name == "vec":
             if tys.len != 1:
-                return error_expr(ck, "E0209", "`vec` expects exactly one type argument", sp)
+                return error_expr(
+                    ck,
+                    "E0209",
+                    "`vec` expects exactly one type argument",
+                    sp
+                )
             return check_vec_ctor(ctx, tys[0], args, sp)
         if name == "atomic" or name == "lock" or name == "chan":
             if tys.len != 1:
-                return error_expr(ck, "E0209", "`" + name + "` expects exactly one type argument", sp)
+                return error_expr(
+                    ck,
+                    "E0209",
+                    "`" + name + "` expects exactly one type argument",
+                    sp
+                )
             if name == "atomic":
                 return check_atomic_ctor(ctx, tys[0], args, sp)
             if name == "lock":
@@ -1416,12 +1739,25 @@ fn check_call(ctx ref FnCtx, call ref ast.Expr, sp ast.Span) ref typed.TExpr:
             return check_chan_ctor(ctx, tys[0], args, sp)
         if name == ":mem.alloc" or name == ":mem.allocu":
             if tys.len != 1:
-                return error_expr(ck, "E0209", "`" + name + "` expects exactly one type argument", sp)
+                return error_expr(
+                    ck,
+                    "E0209",
+                    "`" + name + "` expects exactly one type argument",
+                    sp
+                )
             return check_buf_alloc(ctx, tys[0], args, name == ":mem.alloc", sp)
         if fn_name_exists(ck, name):
             var def_idx = pick_fn(ck, name, args.len)
             if def_idx >= 0 and ck.fn_defs[def_idx].generics.len > 0:
-                return instantiate_call(ctx, def_idx, tys, true, 0 as ref typed.TExpr, args, sp)
+                return instantiate_call(
+                    ctx,
+                    def_idx,
+                    tys,
+                    true,
+                    0 as ref typed.TExpr,
+                    args,
+                    sp
+                )
         if util.map_has(i32)(ck.struct_names, name):
             var sidx = util.map_get_or(i32)(ck.struct_names, name, 0)
             if ck.struct_defs[sidx].generics.len > 0:
@@ -1453,7 +1789,13 @@ fn check_call(ctx ref FnCtx, call ref ast.Expr, sp ast.Span) ref typed.TExpr:
             if n.kind == types.TyKind.Fn:
                 var checked = typed.texpr_vec()
                 if args.len != n.list.len:
-                    return error_expr(ck, "E0321", "function value expects " + util.int_text(n.list.len as i64) + " arguments", sp)
+                    return error_expr(
+                        ck,
+                        "E0321",
+                        "function value expects " + util.int_text(n.list.len as i64)
+                        + " arguments",
+                        sp
+                    )
                 for i in range(args.len):
                     checked.push(coerce(ctx, check_expr(ctx, args[i]), n.list[i], sp))
                 var out = typed.texpr_base(typed.TExprTag.IndirectCall, n.a, sp)
@@ -1466,7 +1808,15 @@ fn check_call(ctx ref FnCtx, call ref ast.Expr, sp ast.Span) ref typed.TExpr:
             return ctor
         if fn_name_exists(ck, name):
             var def_idx = pick_fn(ck, name, args.len)
-            return instantiate_call(ctx, def_idx, vec(i32)(0), false, 0 as ref typed.TExpr, args, sp)
+            return instantiate_call(
+                ctx,
+                def_idx,
+                vec(i32)(0),
+                false,
+                0 as ref typed.TExpr,
+                args,
+                sp
+            )
         if util.map_has(i32)(ck.struct_names, name):
             var sidx = util.map_get_or(i32)(ck.struct_names, name, 0)
             return construct_struct(ctx, sidx, vec(i32)(0), args, sp, false)
@@ -1541,15 +1891,24 @@ fn expr_to_ty(ctx ref FnCtx, e ref ast.Expr) i32:
         if e.text == "void":
             return types.t_void(ck.ts)
         if util.map_has(i32)(ck.struct_names, e.text):
-            return instantiate_struct(ck, util.map_get_or(i32)(ck.struct_names, e.text, 0), vec(i32)(0))
+            return instantiate_struct(
+                ck,
+                util.map_get_or(i32)(ck.struct_names, e.text, 0),
+                vec(i32)(0)
+            )
         if util.map_has(i32)(ck.enum_names, e.text):
-            return instantiate_enum(ck, util.map_get_or(i32)(ck.enum_names, e.text, 0), vec(i32)(0))
+            return instantiate_enum(
+                ck,
+                util.map_get_or(i32)(ck.enum_names, e.text, 0),
+                vec(i32)(0)
+            )
         return error_expr(ck, "E0201", "unknown type `" + e.text + "`", e.span).ty
     if e.tag == ast.ExprTag.Int:
         return types.t_value(ck.ts, e.ival)
     if e.tag == ast.ExprTag.Call and e.a.tag == ast.ExprTag.Var:
         var name = e.a.text
-        if name == "ref" or name == "ptr" or name == "vec" or name == "Future" or name == "chan" or name == "atomic" or name == "lock":
+        if name == "ref" or name == "ptr" or name == "vec" or name == "Future"
+            or name == "chan" or name == "atomic" or name == "lock":
             if e.list.len != 1:
                 return types.t_void(ck.ts)
             var inner = expr_to_ty(ctx, e.list[0])
@@ -1570,9 +1929,17 @@ fn expr_to_ty(ctx ref FnCtx, e ref ast.Expr) i32:
         for i in range(e.list.len):
             targs.push(expr_to_ty(ctx, e.list[i]))
         if util.map_has(i32)(ck.struct_names, name):
-            return instantiate_struct(ck, util.map_get_or(i32)(ck.struct_names, name, 0), targs)
+            return instantiate_struct(
+                ck,
+                util.map_get_or(i32)(ck.struct_names, name, 0),
+                targs
+            )
         if util.map_has(i32)(ck.enum_names, name):
-            return instantiate_enum(ck, util.map_get_or(i32)(ck.enum_names, name, 0), targs)
+            return instantiate_enum(
+                ck,
+                util.map_get_or(i32)(ck.enum_names, name, 0),
+                targs
+            )
     if e.tag == ast.ExprTag.Static:
         return expr_to_ty(ctx, e.a)
     diag.error(ck.d, "E0201", "expected a type", e.span)
@@ -1614,7 +1981,12 @@ fn builtin_enum(b i32) typed.Builtin:
         return typed.Builtin.Max
     return typed.Builtin.Panic
 
-fn check_builtin(ctx ref FnCtx, b i32, args vec(ref ast.Expr), sp ast.Span) ref typed.TExpr:
+fn check_builtin(
+    ctx  ref FnCtx,
+    b    i32,
+    args vec(ref ast.Expr),
+    sp   ast.Span
+) ref typed.TExpr:
     var ck = ctx.ck
     if b == 0:
         if args.len == 0:
@@ -1666,10 +2038,20 @@ fn check_builtin(ctx ref FnCtx, b i32, args vec(ref ast.Expr), sp ast.Span) ref 
     out.builtin = typed.Builtin.Panic
     return out
 
-fn check_vec_ctor(ctx ref FnCtx, elem i32, args vec(ref ast.Expr), sp ast.Span) ref typed.TExpr:
+fn check_vec_ctor(
+    ctx  ref FnCtx,
+    elem i32,
+    args vec(ref ast.Expr),
+    sp   ast.Span
+) ref typed.TExpr:
     var ck = ctx.ck
     if args.len > 1:
-        return error_expr(ck, "E0314", "vec construction expects zero or one argument", sp)
+        return error_expr(
+            ck,
+            "E0314",
+            "vec construction expects zero or one argument",
+            sp
+        )
     var cap = const_expr(ck, consts.cv_int(0), types.t_usize(ck.ts), sp)
     if args.len == 1:
         cap = coerce(ctx, check_expr(ctx, args[0]), types.t_usize(ck.ts), sp)
@@ -1678,7 +2060,12 @@ fn check_vec_ctor(ctx ref FnCtx, elem i32, args vec(ref ast.Expr), sp ast.Span) 
     out.a = cap
     return out
 
-fn check_atomic_ctor(ctx ref FnCtx, elem i32, args vec(ref ast.Expr), sp ast.Span) ref typed.TExpr:
+fn check_atomic_ctor(
+    ctx  ref FnCtx,
+    elem i32,
+    args vec(ref ast.Expr),
+    sp   ast.Span
+) ref typed.TExpr:
     var ck = ctx.ck
     if args.len != 1:
         return error_expr(ck, "E0314", "atomic construction expects one argument", sp)
@@ -1688,7 +2075,12 @@ fn check_atomic_ctor(ctx ref FnCtx, elem i32, args vec(ref ast.Expr), sp ast.Spa
     out.a = value
     return out
 
-fn check_lock_ctor(ctx ref FnCtx, elem i32, args vec(ref ast.Expr), sp ast.Span) ref typed.TExpr:
+fn check_lock_ctor(
+    ctx  ref FnCtx,
+    elem i32,
+    args vec(ref ast.Expr),
+    sp   ast.Span
+) ref typed.TExpr:
     var ck = ctx.ck
     if args.len != 1:
         return error_expr(ck, "E0314", "lock construction expects one argument", sp)
@@ -1698,7 +2090,12 @@ fn check_lock_ctor(ctx ref FnCtx, elem i32, args vec(ref ast.Expr), sp ast.Span)
     out.a = value
     return out
 
-fn check_chan_ctor(ctx ref FnCtx, elem i32, args vec(ref ast.Expr), sp ast.Span) ref typed.TExpr:
+fn check_chan_ctor(
+    ctx  ref FnCtx,
+    elem i32,
+    args vec(ref ast.Expr),
+    sp   ast.Span
+) ref typed.TExpr:
     var ck = ctx.ck
     if args.len != 1:
         return error_expr(ck, "E0314", "chan construction expects a capacity", sp)
@@ -1708,7 +2105,13 @@ fn check_chan_ctor(ctx ref FnCtx, elem i32, args vec(ref ast.Expr), sp ast.Span)
     out.a = cap
     return out
 
-fn check_buf_alloc(ctx ref FnCtx, elem i32, args vec(ref ast.Expr), zero bool, sp ast.Span) ref typed.TExpr:
+fn check_buf_alloc(
+    ctx  ref FnCtx,
+    elem i32,
+    args vec(ref ast.Expr),
+    zero bool,
+    sp   ast.Span
+) ref typed.TExpr:
     var ck = ctx.ck
     if args.len != 1:
         return error_expr(ck, "E0314", "`alloc` expects a count", sp)
@@ -1719,7 +2122,12 @@ fn check_buf_alloc(ctx ref FnCtx, elem i32, args vec(ref ast.Expr), zero bool, s
     out.zero = zero
     return out
 
-fn check_ns_call(ctx ref FnCtx, name str, args vec(ref ast.Expr), sp ast.Span) ref typed.TExpr:
+fn check_ns_call(
+    ctx  ref FnCtx,
+    name str,
+    args vec(ref ast.Expr),
+    sp   ast.Span
+) ref typed.TExpr:
     var ck = ctx.ck
     if name == ":immix.collect":
         if args.len != 0:
@@ -1731,7 +2139,11 @@ fn check_ns_call(ctx ref FnCtx, name str, args vec(ref ast.Expr), sp ast.Span) r
     if name == ":io.argv":
         if args.len != 0:
             return error_expr(ck, "E0316", "`argv` takes no arguments", sp)
-        return typed.texpr_base(typed.TExprTag.IoArgv, types.t_vec(ck.ts, types.t_str(ck.ts)), sp)
+        return typed.texpr_base(
+            typed.TExprTag.IoArgv,
+            types.t_vec(ck.ts, types.t_str(ck.ts)),
+            sp
+        )
     if name == ":io.stdin":
         if args.len != 0:
             return error_expr(ck, "E0316", "`stdin` takes no arguments", sp)
@@ -1746,7 +2158,13 @@ fn check_ns_call(ctx ref FnCtx, name str, args vec(ref ast.Expr), sp ast.Span) r
     if name == ":mem.alloc" or name == ":mem.allocu":
         if args.len != 2:
             return error_expr(ck, "E0314", "`alloc` expects a type and a count", sp)
-        return check_buf_alloc(ctx, expr_to_ty(ctx, args[0]), vec1(args[1]), name == ":mem.alloc", sp)
+        return check_buf_alloc(
+            ctx,
+            expr_to_ty(ctx, args[0]),
+            vec1(args[1]),
+            name == ":mem.alloc",
+            sp
+        )
     return error_expr(ck, "E0202", "unknown builtin `" + name + "`", sp)
 
 fn vec1(e ref ast.Expr) vec(ref ast.Expr):
@@ -1754,13 +2172,30 @@ fn vec1(e ref ast.Expr) vec(ref ast.Expr):
     out.push(e)
     return out
 
-fn check_extern_call(ctx ref FnCtx, idx i32, args vec(ref ast.Expr), sp ast.Span) ref typed.TExpr:
+fn check_extern_call(
+    ctx  ref FnCtx,
+    idx  i32,
+    args vec(ref ast.Expr),
+    sp   ast.Span
+) ref typed.TExpr:
     var ck = ctx.ck
     var info = ck.p.externs[idx]
     if !info.variadic and info.params.len != args.len:
-        return error_expr(ck, "E0321", "`" + info.name + "` expects " + util.int_text(info.params.len as i64) + " argument(s)", sp)
+        return error_expr(
+            ck,
+            "E0321",
+            "`" + info.name + "` expects " + util.int_text(info.params.len as i64)
+            + " argument(s)",
+            sp
+        )
     if info.variadic and args.len < info.params.len:
-        return error_expr(ck, "E0321", "`" + info.name + "` expects at least " + util.int_text(info.params.len as i64) + " argument(s)", sp)
+        return error_expr(
+            ck,
+            "E0321",
+            "`" + info.name + "` expects at least "
+            + util.int_text(info.params.len as i64) + " argument(s)",
+            sp
+        )
     var out = typed.texpr_base(typed.TExprTag.Call, info.ret, sp)
     out.target = typed.TargetKind.Runtime
     out.target_name = info.symbol
@@ -1773,7 +2208,13 @@ fn check_extern_call(ctx ref FnCtx, idx i32, args vec(ref ast.Expr), sp ast.Span
         out.list.push(check_expr(ctx, args[i]))
     return out
 
-fn check_get_option(ctx ref FnCtx, base ref typed.TExpr, index ref typed.TExpr, elem i32, sp ast.Span) ref typed.TExpr:
+fn check_get_option(
+    ctx   ref FnCtx,
+    base  ref typed.TExpr,
+    index ref typed.TExpr,
+    elem  i32,
+    sp    ast.Span
+) ref typed.TExpr:
     var ck = ctx.ck
     var def_idx = util.map_get_or(i32)(ck.enum_names, "Option", -1)
     if def_idx < 0:
@@ -1802,18 +2243,29 @@ fn vec1_ty(t i32) vec(i32):
     out.push(t)
     return out
 
-fn check_member(ctx ref FnCtx, base_ast ref ast.Expr, name str, sp ast.Span) ref typed.TExpr:
+fn check_member(
+    ctx      ref FnCtx,
+    base_ast ref ast.Expr,
+    name     str,
+    sp       ast.Span
+) ref typed.TExpr:
     var ck = ctx.ck
     if base_ast.tag == ast.ExprTag.Var and base_ast.text == "target":
         if name == "os":
             return const_expr(ck, consts.cv_str(ck.os), types.t_str(ck.ts), sp)
         if name == "arch":
             return const_expr(ck, consts.cv_str(ck.arch), types.t_str(ck.ts), sp)
-    if base_ast.tag == ast.ExprTag.Var and util.map_has(i32)(ck.enum_names, base_ast.text):
+    if base_ast.tag == ast.ExprTag.Var
+        and util.map_has(i32)(ck.enum_names, base_ast.text):
         var def_idx = util.map_get_or(i32)(ck.enum_names, base_ast.text, 0)
         var def = ck.enum_defs[def_idx]
         if def.generics.len != 0:
-            return error_expr(ck, "E0214", "enum `" + base_ast.text + "` requires type arguments", sp)
+            return error_expr(
+                ck,
+                "E0214",
+                "enum `" + base_ast.text + "` requires type arguments",
+                sp
+            )
         var ty = instantiate_enum(ck, def_idx, vec(i32)(0))
         var id = types.node(ck.ts, ty).n
         var info = ck.p.enums[id]
@@ -1852,31 +2304,60 @@ fn check_member(ctx ref FnCtx, base_ast ref ast.Expr, name str, sp ast.Span) ref
                 out.field = info.fields[i].index
                 out.through_ref = false
                 return out
-        return error_expr(ck, "E0309", "type `" + info.name + "` has no field `" + name + "`", sp)
+        return error_expr(
+            ck,
+            "E0309",
+            "type `" + info.name + "` has no field `" + name + "`",
+            sp
+        )
     if n.kind == types.TyKind.Ref:
         var inner_n = types.node(ck.ts, n.a)
         if inner_n.kind == types.TyKind.Struct:
             var info = ck.p.structs[inner_n.n]
             for i in range(info.fields.len):
                 if info.fields[i].name == name:
-                    var out = typed.texpr_base(typed.TExprTag.Field, info.fields[i].ty, sp)
+                    var out = typed.texpr_base(
+                        typed.TExprTag.Field,
+                        info.fields[i].ty,
+                        sp
+                    )
                     out.a = base
                     out.struct_id = inner_n.n
                     out.field = info.fields[i].index
                     out.through_ref = true
                     return out
-            return error_expr(ck, "E0309", "type `" + info.name + "` has no field `" + name + "`", sp)
+            return error_expr(
+                ck,
+                "E0309",
+                "type `" + info.name + "` has no field `" + name + "`",
+                sp
+            )
         if name == "len":
             if inner_n.kind == types.TyKind.Vector:
-                var out = typed.texpr_base(typed.TExprTag.VectorLen, types.t_usize(ck.ts), sp)
+                var out = typed.texpr_base(
+                    typed.TExprTag.VectorLen,
+                    types.t_usize(ck.ts),
+                    sp
+                )
                 out.a = base
                 return out
             var out = typed.texpr_base(typed.TExprTag.BufLen, types.t_usize(ck.ts), sp)
             out.a = base
             return out
-    return error_expr(ck, "E0309", "type `" + types.display(ck.ts, ty) + "` has no member `" + name + "`", sp)
+    return error_expr(
+        ck,
+        "E0309",
+        "type `" + types.display(ck.ts, ty) + "` has no member `" + name + "`",
+        sp
+    )
 
-fn check_method(ctx ref FnCtx, base ref typed.TExpr, name str, args vec(ref ast.Expr), sp ast.Span) ref typed.TExpr:
+fn check_method(
+    ctx  ref FnCtx,
+    base ref typed.TExpr,
+    name str,
+    args vec(ref ast.Expr),
+    sp   ast.Span
+) ref typed.TExpr:
     var ck = ctx.ck
     var field_call = check_field_call(ctx, base, name, args, sp)
     if field_call != 0 as ref typed.TExpr:
@@ -1930,23 +2411,40 @@ fn check_method(ctx ref FnCtx, base ref typed.TExpr, name str, args vec(ref ast.
             out.elem_ty = vec_elem
             return out
         if name == "clear":
-            var out = typed.texpr_base(typed.TExprTag.VectorClear, types.t_void(ck.ts), sp)
+            var out = typed.texpr_base(
+                typed.TExprTag.VectorClear,
+                types.t_void(ck.ts),
+                sp
+            )
             out.a = base
             return out
         if name == "slice":
-            var out = typed.texpr_base(typed.TExprTag.SliceNew, types.t_slice(ck.ts, vec_elem), sp)
+            var out = typed.texpr_base(
+                typed.TExprTag.SliceNew,
+                types.t_slice(ck.ts, vec_elem),
+                sp
+            )
             out.a = base
             out.elem_ty = vec_elem
             return out
         if name == "ptr":
-            var out = typed.texpr_base(typed.TExprTag.Call, types.t_ptr(ck.ts, vec_elem), sp)
+            var out = typed.texpr_base(
+                typed.TExprTag.Call,
+                types.t_ptr(ck.ts, vec_elem),
+                sp
+            )
             out.target = typed.TargetKind.Runtime
             out.target_name = "oc_vec_ptr"
             out.list.push(base)
             return out
         if name == "to_str":
             if vec_elem != types.t_int(ck.ts, types.IntKind.U8):
-                return error_expr(ck, "E0316", "`to_str` is only available on `vec(u8)`", sp)
+                return error_expr(
+                    ck,
+                    "E0316",
+                    "`to_str` is only available on `vec(u8)`",
+                    sp
+                )
             var out = typed.texpr_base(typed.TExprTag.Call, types.t_str(ck.ts), sp)
             out.target = typed.TargetKind.Runtime
             out.target_name = "oc_vec_u8_to_str"
@@ -1969,7 +2467,11 @@ fn check_method(ctx ref FnCtx, base ref typed.TExpr, name str, args vec(ref ast.
             out.a = base
             return out
         if name == "ptr":
-            var out = typed.texpr_base(typed.TExprTag.Call, types.t_ptr(ck.ts, types.t_int(ck.ts, types.IntKind.U8)), sp)
+            var out = typed.texpr_base(
+                typed.TExprTag.Call,
+                types.t_ptr(ck.ts, types.t_int(ck.ts, types.IntKind.U8)),
+                sp
+            )
             out.target = typed.TargetKind.Runtime
             out.target_name = "oc_str_ptr"
             out.list.push(base)
@@ -2002,7 +2504,11 @@ fn check_method(ctx ref FnCtx, base ref typed.TExpr, name str, args vec(ref ast.
     var im = find_inst_method(ck, ty, name, args.len)
     if im != 0 as ref InstMethod:
         return instantiate_inst_call(ctx, im, base, args, sp)
-    if n.kind == types.TyKind.Ref and (types.kind(ck.ts, n.a) == types.TyKind.Struct or types.kind(ck.ts, n.a) == types.TyKind.Enum):
+    if n.kind == types.TyKind.Ref
+        and (
+            types.kind(ck.ts, n.a) == types.TyKind.Struct
+            or types.kind(ck.ts, n.a) == types.TyKind.Enum
+        ):
         var inst2 = find_inst_method(ck, n.a, name, args.len)
         if inst2 != 0 as ref InstMethod:
             var deref = typed.texpr_base(typed.TExprTag.Deref, n.a, sp)
@@ -2016,7 +2522,11 @@ fn check_method(ctx ref FnCtx, base ref typed.TExpr, name str, args vec(ref ast.
             return out
         if name == "store":
             var v = coerce(ctx, check_expr(ctx, args[0]), n.a, sp)
-            var out = typed.texpr_base(typed.TExprTag.AtomicStore, types.t_void(ck.ts), sp)
+            var out = typed.texpr_base(
+                typed.TExprTag.AtomicStore,
+                types.t_void(ck.ts),
+                sp
+            )
             out.a = base
             out.b = v
             out.elem_ty = n.a
@@ -2097,9 +2607,20 @@ fn check_method(ctx ref FnCtx, base ref typed.TExpr, name str, args vec(ref ast.
     var u = check_ufcs(ctx, base, name, args, sp)
     if u != 0 as ref typed.TExpr:
         return u
-    return error_expr(ck, "E0315", "no method `" + name + "` on type `" + types.display(ck.ts, ty) + "`", sp)
+    return error_expr(
+        ck,
+        "E0315",
+        "no method `" + name + "` on type `" + types.display(ck.ts, ty) + "`",
+        sp
+    )
 
-fn check_field_call(ctx ref FnCtx, base ref typed.TExpr, name str, args vec(ref ast.Expr), sp ast.Span) ref typed.TExpr:
+fn check_field_call(
+    ctx  ref FnCtx,
+    base ref typed.TExpr,
+    name str,
+    args vec(ref ast.Expr),
+    sp   ast.Span
+) ref typed.TExpr:
     var ck = ctx.ck
     var ty = resolve_ty(ck, base.ty)
     var n = types.node(ck.ts, ty)
@@ -2120,7 +2641,13 @@ fn check_field_call(ctx ref FnCtx, base ref typed.TExpr, name str, args vec(ref 
             if fnty.kind != types.TyKind.Fn:
                 return 0 as ref typed.TExpr
             if args.len != fnty.list.len:
-                return error_expr(ck, "E0321", "function field expects " + util.int_text(fnty.list.len as i64) + " arguments", sp)
+                return error_expr(
+                    ck,
+                    "E0321",
+                    "function field expects " + util.int_text(fnty.list.len as i64)
+                    + " arguments",
+                    sp
+                )
             var callee = typed.texpr_base(typed.TExprTag.Field, fty, sp)
             callee.a = base
             callee.struct_id = sid
@@ -2148,7 +2675,8 @@ fn trait_ok(ck ref Checker, name str, ty i32, sp ast.Span) bool:
         return types.is_int(ck.ts, t) and !types.int_signed(types.int_kind(ck.ts, t))
     if name == "Eq" or name == "Ord":
         var k = types.kind(ck.ts, t)
-        return k == types.TyKind.Int or k == types.TyKind.Float or k == types.TyKind.Bool or k == types.TyKind.Str or k == types.TyKind.Rune
+        return k == types.TyKind.Int or k == types.TyKind.Float or k == types.TyKind.Bool
+            or k == types.TyKind.Str or k == types.TyKind.Rune
     if name == "Any":
         return true
     if !util.map_has(i32)(ck.trait_names, name):
@@ -2175,12 +2703,20 @@ fn trait_ok(ck ref Checker, name str, ty i32, sp ast.Span) bool:
                 return true
     return false
 
-fn match_target(ck ref Checker, te ref ast.TypeExpr, ty i32, generics vec(str), bind ref util.Map(i32)) bool:
+fn match_target(
+    ck       ref Checker,
+    te       ref ast.TypeExpr,
+    ty       i32,
+    generics vec(str),
+    bind     ref util.Map(i32)
+) bool:
     var n = types.node(ck.ts, resolve_ty(ck, ty))
     if te.tag == ast.TypeTag.Ref:
-        return n.kind == types.TyKind.Ref and match_target(ck, te.inner, n.a, generics, bind)
+        return n.kind == types.TyKind.Ref
+            and match_target(ck, te.inner, n.a, generics, bind)
     if te.tag == ast.TypeTag.Slice:
-        return n.kind == types.TyKind.Slice and match_target(ck, te.inner, n.a, generics, bind)
+        return n.kind == types.TyKind.Slice
+            and match_target(ck, te.inner, n.a, generics, bind)
     if te.tag == ast.TypeTag.Value:
         return n.kind == types.TyKind.Value and n.value == te.value
     if te.tag == ast.TypeTag.Fn:
@@ -2218,17 +2754,23 @@ fn match_target(ck ref Checker, te ref ast.TypeExpr, ty i32, generics vec(str), 
         if name == "void":
             return n.kind == types.TyKind.Void
     if name == "vec" and te.args.len == 1:
-        return n.kind == types.TyKind.Vector and match_target(ck, te.args[0], n.a, generics, bind)
+        return n.kind == types.TyKind.Vector
+            and match_target(ck, te.args[0], n.a, generics, bind)
     if name == "Future" and te.args.len == 1:
-        return n.kind == types.TyKind.Future and match_target(ck, te.args[0], n.a, generics, bind)
+        return n.kind == types.TyKind.Future
+            and match_target(ck, te.args[0], n.a, generics, bind)
     if name == "ptr" and te.args.len == 1:
-        return n.kind == types.TyKind.Ptr and match_target(ck, te.args[0], n.a, generics, bind)
+        return n.kind == types.TyKind.Ptr
+            and match_target(ck, te.args[0], n.a, generics, bind)
     if name == "chan" and te.args.len == 1:
-        return n.kind == types.TyKind.Chan and match_target(ck, te.args[0], n.a, generics, bind)
+        return n.kind == types.TyKind.Chan
+            and match_target(ck, te.args[0], n.a, generics, bind)
     if name == "atomic" and te.args.len == 1:
-        return n.kind == types.TyKind.Atomic and match_target(ck, te.args[0], n.a, generics, bind)
+        return n.kind == types.TyKind.Atomic
+            and match_target(ck, te.args[0], n.a, generics, bind)
     if name == "lock" and te.args.len == 1:
-        return n.kind == types.TyKind.Lock and match_target(ck, te.args[0], n.a, generics, bind)
+        return n.kind == types.TyKind.Lock
+            and match_target(ck, te.args[0], n.a, generics, bind)
     if n.kind == types.TyKind.Struct:
         var info = ck.p.structs[n.n]
         if info.name != name or info.args.len != te.args.len:
@@ -2282,11 +2824,22 @@ fn find_inst_method(ck ref Checker, recv i32, name str, argc i32) ref InstMethod
             return im
     return 0 as ref InstMethod
 
-fn instantiate_inst_call(ctx ref FnCtx, im ref InstMethod, base ref typed.TExpr, args vec(ref ast.Expr), sp ast.Span) ref typed.TExpr:
+fn instantiate_inst_call(
+    ctx  ref FnCtx,
+    im   ref InstMethod,
+    base ref typed.TExpr,
+    args vec(ref ast.Expr),
+    sp   ast.Span
+) ref typed.TExpr:
     var ck = ctx.ck
     var def = im.item
     if def.params.len != args.len + 1:
-        return error_expr(ck, "E0321", "method `" + def.name + "` has the wrong arity", sp)
+        return error_expr(
+            ck,
+            "E0321",
+            "method `" + def.name + "` has the wrong arity",
+            sp
+        )
     var checked = typed.texpr_vec()
     checked.push(base)
     for i in range(args.len):
@@ -2301,7 +2854,12 @@ fn instantiate_inst_call(ctx ref FnCtx, im ref InstMethod, base ref typed.TExpr,
                 extra_names.push(im.generics[i])
                 extra_tys.push(resolve_ty(ck, t))
             None:
-                return error_expr(ck, "E0213", "could not infer method type arguments", sp)
+                return error_expr(
+                    ck,
+                    "E0213",
+                    "could not infer method type arguments",
+                    sp
+                )
     extra_names.push("Self")
     extra_tys.push(resolve_ty(ck, base.ty))
     var subst = util.map_new(i32)()
@@ -2335,18 +2893,26 @@ fn instantiate_inst_call(ctx ref FnCtx, im ref InstMethod, base ref typed.TExpr,
         return fold_expr(ck, out)
     return out
 
-fn check_ufcs(ctx ref FnCtx, base ref typed.TExpr, name str, args vec(ref ast.Expr), sp ast.Span) ref typed.TExpr:
+fn check_ufcs(
+    ctx  ref FnCtx,
+    base ref typed.TExpr,
+    name str,
+    args vec(ref ast.Expr),
+    sp   ast.Span
+) ref typed.TExpr:
     var ck = ctx.ck
     var want = args.len + 1
     var def_idx = -1
     for i in range(ck.fn_name_keys.len):
-        if ck.fn_name_keys[i] == name and ck.fn_defs[ck.fn_name_vals[i]].params.len == want:
+        if ck.fn_name_keys[i] == name
+            and ck.fn_defs[ck.fn_name_vals[i]].params.len == want:
             def_idx = ck.fn_name_vals[i]
             break
     if def_idx < 0:
         for i in range(ck.fn_name_keys.len):
             var fname = ck.fn_name_keys[i]
-            if util.ends_with(fname, "." + name) and ck.fn_defs[ck.fn_name_vals[i]].params.len == want:
+            if util.ends_with(fname, "." + name)
+                and ck.fn_defs[ck.fn_name_vals[i]].params.len == want:
                 def_idx = ck.fn_name_vals[i]
                 break
     if def_idx < 0:
@@ -2363,7 +2929,15 @@ fn pick_fn(ck ref Checker, name str, argc i32) i32:
             return ck.fn_name_vals[i]
     return -1
 
-fn instantiate_call(ctx ref FnCtx, def_idx i32, explicit vec(i32), has_explicit bool, base ref typed.TExpr, args vec(ref ast.Expr), sp ast.Span) ref typed.TExpr:
+fn instantiate_call(
+    ctx          ref FnCtx,
+    def_idx      i32,
+    explicit     vec(i32),
+    has_explicit bool,
+    base         ref typed.TExpr,
+    args         vec(ref ast.Expr),
+    sp           ast.Span
+) ref typed.TExpr:
     var ck = ctx.ck
     if def_idx < 0:
         return error_expr(ck, "E0202", "unknown function", sp)
@@ -2374,7 +2948,13 @@ fn instantiate_call(ctx ref FnCtx, def_idx i32, explicit vec(i32), has_explicit 
     for i in range(args.len):
         checked.push(check_expr(ctx, args[i]))
     if def.params.len != checked.len:
-        return error_expr(ck, "E0321", "`" + def.name + "` expects " + util.int_text(def.params.len as i64) + " argument(s)", sp)
+        return error_expr(
+            ck,
+            "E0321",
+            "`" + def.name + "` expects " + util.int_text(def.params.len as i64)
+            + " argument(s)",
+            sp
+        )
     var targs = vec(i32)(0)
     for i in range(def.generics.len):
         if has_explicit and i < explicit.len:
@@ -2405,13 +2985,30 @@ fn instantiate_call(ctx ref FnCtx, def_idx i32, explicit vec(i32), has_explicit 
         if clause.fn_sig.tag != ast.TypeTag.None:
             var expected = resolve_type_expr(ck, clause.fn_sig, concrete_subst)
             if !unify(ck, check_ty, expected, sp):
-                diag.error(ck.d, "E0277", "`" + types.display(ck.ts, check_ty) + "` does not satisfy `" + types.display(ck.ts, expected) + "`", sp)
+                diag.error(
+                    ck.d,
+                    "E0277",
+                    "`" + types.display(ck.ts, check_ty) + "` does not satisfy `"
+                    + types.display(ck.ts, expected) + "`",
+                    sp
+                )
         elif !trait_ok(ck, clause.trait_name, check_ty, clause.span):
-            diag.error(ck.d, "E0277", "`" + types.display(ck.ts, check_ty) + "` does not satisfy `" + clause.trait_name + "`", sp)
+            diag.error(
+                ck.d,
+                "E0277",
+                "`" + types.display(ck.ts, check_ty) + "` does not satisfy `"
+                + clause.trait_name + "`",
+                sp
+            )
     for i in range(concrete.len):
         concrete[i] = resolve_ty(ck, concrete[i])
         if types.kind(ck.ts, concrete[i]) == types.TyKind.Infer:
-            return error_expr(ck, "E0213", "could not infer all type arguments for `" + def.name + "`", sp)
+            return error_expr(
+                ck,
+                "E0213",
+                "could not infer all type arguments for `" + def.name + "`",
+                sp
+            )
     var id = instantiate_fn(ck, def_idx, concrete, vec(str)(0), vec(i32)(0))
     if id < 0:
         return error_expr(ck, "E0311", "could not instantiate `" + def.name + "`", sp)
@@ -2457,7 +3054,8 @@ fn check_stmt(ctx ref FnCtx, s ref ast.Stmt, out vec(ref typed.TStmt)):
         var value = 0 as ref typed.TExpr
         if s.value != 0 as ref ast.Expr:
             value = coerce(ctx, check_expr(ctx, s.value), ctx.ret, s.span)
-        elif types.kind(ck.ts, resolve_ty(ck, ctx.ret)) != types.TyKind.Void and types.kind(ck.ts, resolve_ty(ck, ctx.ret)) != types.TyKind.Never:
+        elif types.kind(ck.ts, resolve_ty(ck, ctx.ret)) != types.TyKind.Void
+            and types.kind(ck.ts, resolve_ty(ck, ctx.ret)) != types.TyKind.Never:
             diag.error(ck.d, "E0301", "missing return value", s.span)
         var ts = typed.tstmt_base(typed.TStmtTag.Return, s.span)
         ts.value = value
@@ -2469,7 +3067,12 @@ fn check_stmt(ctx ref FnCtx, s ref ast.Stmt, out vec(ref typed.TStmt)):
         var i = s.branches.len as i32 - 1
         for i >= 0:
             var br = s.branches[i]
-            var cond = coerce(ctx, check_expr(ctx, br.cond), types.t_bool(ck.ts), br.cond.span)
+            var cond = coerce(
+                ctx,
+                check_expr(ctx, br.cond),
+                types.t_bool(ck.ts),
+                br.cond.span
+            )
             var then_body = check_block(ctx, br.body)
             var ts = typed.tstmt_base(typed.TStmtTag.If, s.span)
             ts.cond = cond
@@ -2541,7 +3144,12 @@ fn check_stmt(ctx ref FnCtx, s ref ast.Stmt, out vec(ref typed.TStmt)):
             reduce_op = s.reduce_clause.op
             reduce_var = lookup(ctx, s.reduce_clause.var_name)
             if reduce_var < 0:
-                diag.error(ck.d, "E0413", "reduction variable is not defined", s.reduce_clause.span)
+                diag.error(
+                    ck.d,
+                    "E0413",
+                    "reduction variable is not defined",
+                    s.reduce_clause.span
+                )
         push_scope(ctx)
         var vid = new_var(ck, s.name, types.t_usize(ck.ts))
         define(ctx, s.name, vid)
@@ -2600,13 +3208,19 @@ fn check_stmt(ctx ref FnCtx, s ref ast.Stmt, out vec(ref typed.TStmt)):
         for i in range(s.branches.len):
             var br = s.branches[i]
             var cond = check_expr(ctx, br.cond)
-            if cond.cval != 0 as ref consts.CVal and cond.cval.kind == consts.CValKind.Bool:
+            if cond.cval != 0 as ref consts.CVal
+                and cond.cval.kind == consts.CValKind.Bool:
                 if cond.cval.bval:
                     chosen = br.body
                     selected = true
                     break
             else:
-                diag.error(ck.d, "E0900", "`static if` condition is not a compile-time constant", br.cond.span)
+                diag.error(
+                    ck.d,
+                    "E0900",
+                    "`static if` condition is not a compile-time constant",
+                    br.cond.span
+                )
                 selected = true
                 break
         if !selected and s.else_body.len > 0:
@@ -2627,7 +3241,12 @@ fn check_stmt(ctx ref FnCtx, s ref ast.Stmt, out vec(ref typed.TStmt)):
         if types.kind(ck.ts, resolve_ty(ck, cond.ty)) != types.TyKind.Bool:
             return
         if cond.cval == 0 as ref consts.CVal:
-            diag.error(ck.d, "E0903", "`static assert` condition is not a compile-time constant", s.cond.span)
+            diag.error(
+                ck.d,
+                "E0903",
+                "`static assert` condition is not a compile-time constant",
+                s.cond.span
+            )
         elif cond.cval.bval:
             pass
         else:
@@ -2656,7 +3275,12 @@ fn check_var_stmt(ctx ref FnCtx, s ref ast.Stmt, out vec(ref typed.TStmt)):
         var vty = resolve_ty(ck, value.ty)
         var vn = types.node(ck.ts, vty)
         if vn.kind != types.TyKind.Enum:
-            diag.error(ck.d, "E0324", "`else` unwrapping expects an `Option` or `Result`", s.span)
+            diag.error(
+                ck.d,
+                "E0324",
+                "`else` unwrapping expects an `Option` or `Result`",
+                s.span
+            )
             return
         var info = ck.p.enums[vn.n]
         var ok_name = ""
@@ -2668,7 +3292,12 @@ fn check_var_stmt(ctx ref FnCtx, s ref ast.Stmt, out vec(ref typed.TStmt)):
             ok_name = "Fine"
             err_name = "Err"
         else:
-            diag.error(ck.d, "E0324", "`else` unwrapping expects an `Option` or `Result`", s.span)
+            diag.error(
+                ck.d,
+                "E0324",
+                "`else` unwrapping expects an `Option` or `Result`",
+                s.span
+            )
             return
         var ok_tag = -1
         var err_tag = -1
@@ -2732,7 +3361,12 @@ fn check_assign(ctx ref FnCtx, s ref ast.Stmt, out vec(ref typed.TStmt)):
             ts.value = rhs
             out.push(ts)
             return
-        diag.error(ck.d, "E0304", "unknown variable `" + s.target.text + "`", s.target.span)
+        diag.error(
+            ck.d,
+            "E0304",
+            "unknown variable `" + s.target.text + "`",
+            s.target.span
+        )
         return
     if s.target.tag == ast.ExprTag.Index:
         var base = check_expr(ctx, s.target.a)
@@ -2741,7 +3375,8 @@ fn check_assign(ctx ref FnCtx, s ref ast.Stmt, out vec(ref typed.TStmt)):
         var n = types.node(ck.ts, bt)
         var elem = types.t_void(ck.ts)
         var lvalue = 0 as ref typed.TExpr
-        if n.kind == types.TyKind.Vector or n.kind == types.TyKind.Array or n.kind == types.TyKind.Ptr:
+        if n.kind == types.TyKind.Vector or n.kind == types.TyKind.Array
+            or n.kind == types.TyKind.Ptr:
             elem = n.a
             var idx = coerce(ctx, index, types.t_usize(ck.ts), s.span)
             lvalue = typed.texpr_base(typed.TExprTag.Index, elem, s.target.span)
@@ -2762,7 +3397,12 @@ fn check_assign(ctx ref FnCtx, s ref ast.Stmt, out vec(ref typed.TStmt)):
             lvalue.b = idx
             lvalue.elem_ty = elem
         else:
-            diag.error(ck.d, "E0308", "cannot index a value of type `" + types.display(ck.ts, bt) + "`", s.target.span)
+            diag.error(
+                ck.d,
+                "E0308",
+                "cannot index a value of type `" + types.display(ck.ts, bt) + "`",
+                s.target.span
+            )
             return
         var rhs = coerce(ctx, check_expr(ctx, s.value), elem, s.span)
         var ts = typed.tstmt_base(typed.TStmtTag.Assign, s.span)
@@ -2781,13 +3421,18 @@ fn check_assign(ctx ref FnCtx, s ref ast.Stmt, out vec(ref typed.TStmt)):
 
 fn check_range(ctx ref FnCtx, iter ref ast.Expr) ref RangeOut:
     var ck = ctx.ck
-    if iter.tag == ast.ExprTag.Call and iter.a.tag == ast.ExprTag.Var and iter.a.text == "range":
+    if iter.tag == ast.ExprTag.Call and iter.a.tag == ast.ExprTag.Var
+        and iter.a.text == "range":
         if iter.list.len == 1:
             var hi = check_expr(ctx, iter.list[0])
             var lo = const_expr(ck, consts.cv_int(0), hi.ty, iter.span)
             return make RangeOut(lo, hi, true)
         if iter.list.len == 2:
-            return make RangeOut(check_expr(ctx, iter.list[0]), check_expr(ctx, iter.list[1]), true)
+            return make RangeOut(
+                check_expr(ctx, iter.list[0]),
+                check_expr(ctx, iter.list[1]),
+                true
+            )
         diag.error(ck.d, "E0305", "`range` expects one or two arguments", iter.span)
         return make RangeOut(void_expr(ck, iter.span), void_expr(ck, iter.span), false)
     diag.error(ck.d, "E0306", "loops require `range(...)`", iter.span)
@@ -2820,7 +3465,12 @@ fn check_match(ctx ref FnCtx, s ref ast.Stmt, out vec(ref typed.TStmt)):
                     variant = info.variants[j].tag
                     payload = info.variants[j].payload
             if variant < 0:
-                diag.error(ck.d, "E0326", "`" + info.name + "` has no variant `" + arm.pattern.name + "`", arm.pattern.span)
+                diag.error(
+                    ck.d,
+                    "E0326",
+                    "`" + info.name + "` has no variant `" + arm.pattern.name + "`",
+                    arm.pattern.span
+                )
                 continue
         push_scope(ctx)
         if payload >= 0:
@@ -2839,15 +3489,35 @@ fn check_match(ctx ref FnCtx, s ref ast.Stmt, out vec(ref typed.TStmt)):
     ts.arms = arms
     out.push(ts)
 
-fn check_par_body(ck ref Checker, body vec(ref typed.TStmt), loop_var i32, reduce_var i32, sp ast.Span):
+fn check_par_body(
+    ck         ref Checker,
+    body       vec(ref typed.TStmt),
+    loop_var   i32,
+    reduce_var i32,
+    sp         ast.Span
+):
     var locals = util.imap_new()
     scan_par_stmts(ck, body, loop_var, reduce_var, locals, sp)
 
-fn scan_par_stmts(ck ref Checker, body vec(ref typed.TStmt), loop_var i32, reduce_var i32, locals ref util.IntMap, sp ast.Span):
+fn scan_par_stmts(
+    ck         ref Checker,
+    body       vec(ref typed.TStmt),
+    loop_var   i32,
+    reduce_var i32,
+    locals     ref util.IntMap,
+    sp         ast.Span
+):
     for i in range(body.len):
         scan_par_stmt(ck, body[i], loop_var, reduce_var, locals, sp)
 
-fn scan_par_stmt(ck ref Checker, s ref typed.TStmt, loop_var i32, reduce_var i32, locals ref util.IntMap, sp ast.Span):
+fn scan_par_stmt(
+    ck         ref Checker,
+    s          ref typed.TStmt,
+    loop_var   i32,
+    reduce_var i32,
+    locals     ref util.IntMap,
+    sp         ast.Span
+):
     if s.tag == typed.TStmtTag.Var:
         util.imap_set(locals, s.var_id, 1)
     elif s.tag == typed.TStmtTag.Assign:
@@ -2855,12 +3525,19 @@ fn scan_par_stmt(ck ref Checker, s ref typed.TStmt, loop_var i32, reduce_var i32
         if t.tag == typed.TExprTag.Local:
             if t.var_id != reduce_var and !util.imap_has(locals, t.var_id):
                 diag.error(ck.d, "E0412", "par for body writes to shared state", s.span)
-        elif t.tag == typed.TExprTag.Index or t.tag == typed.TExprTag.SliceGet or t.tag == typed.TExprTag.BufIndex:
+        elif t.tag == typed.TExprTag.Index or t.tag == typed.TExprTag.SliceGet
+            or t.tag == typed.TExprTag.BufIndex:
             if !expr_uses_var(t.b, loop_var):
-                diag.error(ck.d, "E0412", "par for body writes through shared state", s.span)
+                diag.error(
+                    ck.d,
+                    "E0412",
+                    "par for body writes through shared state",
+                    s.span
+                )
         elif t.tag == typed.TExprTag.Field:
             diag.error(ck.d, "E0412", "par for body writes to shared state", s.span)
-    elif s.tag == typed.TStmtTag.If or s.tag == typed.TStmtTag.While or s.tag == typed.TStmtTag.ForRange or s.tag == typed.TStmtTag.ParFor:
+    elif s.tag == typed.TStmtTag.If or s.tag == typed.TStmtTag.While
+        or s.tag == typed.TStmtTag.ForRange or s.tag == typed.TStmtTag.ParFor:
         scan_par_stmts(ck, s.then_body, loop_var, reduce_var, locals, sp)
         scan_par_stmts(ck, s.else_body, loop_var, reduce_var, locals, sp)
     elif s.tag == typed.TStmtTag.Match:
@@ -2874,7 +3551,9 @@ fn expr_uses_var(e ref typed.TExpr, var_id i32) bool:
         return e.var_id == var_id
     if e.tag == typed.TExprTag.Binary or e.tag == typed.TExprTag.Index:
         return expr_uses_var(e.a, var_id) or expr_uses_var(e.b, var_id)
-    if e.tag == typed.TExprTag.Unary or e.tag == typed.TExprTag.Cast or e.tag == typed.TExprTag.Field or e.tag == typed.TExprTag.SliceGet or e.tag == typed.TExprTag.BufIndex:
+    if e.tag == typed.TExprTag.Unary or e.tag == typed.TExprTag.Cast
+        or e.tag == typed.TExprTag.Field or e.tag == typed.TExprTag.SliceGet
+        or e.tag == typed.TExprTag.BufIndex:
         return expr_uses_var(e.a, var_id)
     return false
 
@@ -2897,7 +3576,12 @@ fn check_const_named(ck ref Checker, name str, sp ast.Span) ref consts.CVal:
         var declared = resolve_type_expr(ck, def.ty, ctx.subst)
         expr = coerce(ctx, expr, declared, def.value.span)
     if expr.cval == 0 as ref consts.CVal:
-        diag.error(ck.d, "E0208", "`" + name + "` is not a compile-time constant", def.value.span)
+        diag.error(
+            ck.d,
+            "E0208",
+            "`" + name + "` is not a compile-time constant",
+            def.value.span
+        )
         util.map_set(i32)(ck.const_states, name, 2)
         return 0 as ref consts.CVal
     var ty = resolve_ty(ck, expr.ty)
@@ -2907,15 +3591,15 @@ fn check_const_named(ck ref Checker, name str, sp ast.Span) ref consts.CVal:
     return expr.cval
 
 type CEnv:
-    vars vec(i32)
-    vals vec(ref consts.CVal)
-    fuel i32
+    vars  vec(i32)
+    vals  vec(ref consts.CVal)
+    fuel  i32
     depth i32
 
 type EvalOut:
-    done bool
+    done   bool
     failed bool
-    val ref consts.CVal
+    val    ref consts.CVal
 
 fn cenv_new() ref CEnv:
     return make CEnv(vec(i32)(0), consts.cval_vec(), 4000000, 0)
@@ -3014,7 +3698,13 @@ fn interp_expr(ck ref Checker, e ref typed.TExpr, env ref CEnv) ref consts.CVal:
         return consts.cv_list(items)
     return 0 as ref consts.CVal
 
-fn interp_binary(ck ref Checker, op ast.Op, a ref consts.CVal, b ref consts.CVal, ty i32) ref consts.CVal:
+fn interp_binary(
+    ck ref Checker,
+    op ast.Op,
+    a  ref consts.CVal,
+    b  ref consts.CVal,
+    ty i32
+) ref consts.CVal:
     if a.kind == consts.CValKind.Int and b.kind == consts.CValKind.Int:
         var x = a.ival
         var y = b.ival
@@ -3118,7 +3808,12 @@ fn interp_binary(ck ref Checker, op ast.Op, a ref consts.CVal, b ref consts.CVal
             return consts.cv_bool(a.ival >= b.ival)
     return 0 as ref consts.CVal
 
-fn interp_builtin(ck ref Checker, b typed.Builtin, args vec(ref consts.CVal), ty i32) ref consts.CVal:
+fn interp_builtin(
+    ck   ref Checker,
+    b    typed.Builtin,
+    args vec(ref consts.CVal),
+    ty   i32
+) ref consts.CVal:
     if b == typed.Builtin.Print:
         return consts.cv_unit()
     if b == typed.Builtin.Panic:
@@ -3275,7 +3970,8 @@ fn interp_body(ck ref Checker, body vec(ref typed.TStmt), env ref CEnv) ref Eval
                 i += 1
         elif s.tag == typed.TStmtTag.Assert:
             var cond = interp_expr(ck, s.cond, env)
-            if cond == 0 as ref consts.CVal or cond.kind != consts.CValKind.Bool or !cond.bval:
+            if cond == 0 as ref consts.CVal or cond.kind != consts.CValKind.Bool
+                or !cond.bval:
                 return make EvalOut(false, true, 0 as ref consts.CVal)
         elif s.tag == typed.TStmtTag.Break or s.tag == typed.TStmtTag.Continue:
             return make EvalOut(false, true, 0 as ref consts.CVal)
