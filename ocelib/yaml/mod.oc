@@ -5,8 +5,10 @@
 
 ## Binds the external `strtod` function.
 extern "C" fn strtod(s str, end ptr(u8)) f64 :: "strtod"
+
 ## Binds the external `oc_fmt_i64` function.
 extern "C" fn oc_fmt_i64(v i64) str :: "oc_fmt_i64"
+
 ## Binds the external `oc_fmt_f64` function.
 extern "C" fn oc_fmt_f64(v f64) str :: "oc_fmt_f64"
 
