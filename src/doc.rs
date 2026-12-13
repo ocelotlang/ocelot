@@ -863,10 +863,6 @@ fn slugify(text: &str) -> String {
 
 fn write_index(output: &Path, site: &str, modules: &[DocModule]) -> Result<(), String> {
     let mut body = String::new();
-    body.push_str("<h1>Ocelot documentation</h1>\n");
-    body.push_str(
-        "<p class=\"lead\">Generated API documentation for the selected Ocelot source.</p>\n",
-    );
     body.push_str("<ul class=\"module-list\">\n");
     for module in modules {
         body.push_str(&format!(
