@@ -484,8 +484,7 @@ impl<'a> Parser<'a> {
     }
 
     fn is_bulk_var_start(&self) -> bool {
-        matches!(self.peek(), TokenKind::Let | TokenKind::Var)
-            && self.peek_at(1) == &TokenKind::Colon
+        self.at(&TokenKind::Var) && self.peek_at(1) == &TokenKind::Colon
     }
 
     fn parse_bulk_const(&mut self) -> Vec<ConstItem> {
@@ -984,7 +983,7 @@ impl<'a> Parser<'a> {
         }
     }
 
-    fn parse_let_decl(&mut self, start: Span) -> Stmt {
+    fn parse_var_decl(&mut self, start: Span) -> Stmt {
         let (name, name_span) = self.expect_ident("variable name");
         let ty = if self.at(&TokenKind::Assign) || self.at(&TokenKind::Newline) {
             None
@@ -1006,7 +1005,7 @@ impl<'a> Parser<'a> {
         if else_body.is_none() {
             self.end_line();
         }
-        Stmt::Let {
+        Stmt::Var {
             name,
             name_span,
             ty,
@@ -1037,7 +1036,7 @@ impl<'a> Parser<'a> {
                 out.extend(self.parse_bulk_var());
             } else {
                 let start = self.span();
-                out.push(self.parse_let_decl(start));
+                out.push(self.parse_var_decl(start));
             }
             if self.pos == before {
                 self.bump();
@@ -1051,9 +1050,9 @@ impl<'a> Parser<'a> {
     fn parse_stmt(&mut self) -> Option<Stmt> {
         let start = self.span();
         match self.peek().clone() {
-            TokenKind::Let | TokenKind::Var => {
+            TokenKind::Var => {
                 self.bump();
-                Some(self.parse_let_decl(start))
+                Some(self.parse_var_decl(start))
             }
             TokenKind::Return => {
                 self.bump();
@@ -1226,7 +1225,14 @@ impl<'a> Parser<'a> {
         let is_range =
             matches!(self.peek(), TokenKind::Ident(_)) && self.peek_at(1) == &TokenKind::In;
         if !is_static && !is_range {
-            let cond = self.parse_expr();
+            let cond = if self.at(&TokenKind::Colon) {
+                Expr {
+                    kind: ExprKind::Bool(true),
+                    span: start,
+                }
+            } else {
+                self.parse_expr()
+            };
             self.expect(&TokenKind::Colon, "`:`");
             let body = self.parse_indented_block();
             return Stmt::While {
@@ -2150,7 +2156,6 @@ fn token_text(kind: &TokenKind) -> &'static str {
         TokenKind::Dot => ".",
         TokenKind::Ellipsis => "...",
         TokenKind::Ref => "ref",
-        TokenKind::Let => "let",
         TokenKind::Var => "var",
         TokenKind::Break => "break",
         TokenKind::Continue => "continue",

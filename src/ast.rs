@@ -193,7 +193,7 @@ pub enum TypeExprKind {
 
 #[derive(Clone, Debug)]
 pub enum Stmt {
-    Let {
+    Var {
         name: String,
         name_span: Span,
         ty: Option<TypeExpr>,
@@ -277,7 +277,7 @@ pub enum Stmt {
 impl Stmt {
     pub fn span(&self) -> Span {
         match self {
-            Stmt::Let { span, .. }
+            Stmt::Var { span, .. }
             | Stmt::Assign { span, .. }
             | Stmt::Return { span, .. }
             | Stmt::If { span, .. }

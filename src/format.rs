@@ -115,10 +115,7 @@ pub fn format_source(text: &str) -> String {
             .map(|&t| matches!(toks[t].kind, TokenKind::Colon))
             .unwrap_or(false);
         let bulk_marker = tokens.len() == 2
-            && matches!(
-                toks[tokens[0]].kind,
-                TokenKind::Var | TokenKind::Let | TokenKind::Const
-            )
+            && matches!(toks[tokens[0]].kind, TokenKind::Var | TokenKind::Const)
             && matches!(toks[tokens[1]].kind, TokenKind::Colon);
         let opens_block = last_colon && !continuation;
         let child_kind = if opens_block {

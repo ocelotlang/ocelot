@@ -630,7 +630,7 @@ impl<'d> Renamer<'d> {
 
     fn stmt(&mut self, stmt: &mut Stmt) {
         match stmt {
-            Stmt::Let {
+            Stmt::Var {
                 name,
                 ty,
                 value,

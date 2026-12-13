@@ -388,7 +388,7 @@ fn push_top_block(parent: &mut Node, block: &TopBlock, f: Fmt) {
 
 fn stmt_node(stmt: &Stmt, f: Fmt) -> Node {
     match stmt {
-        Stmt::Let {
+        Stmt::Var {
             name,
             ty,
             value,
@@ -396,7 +396,7 @@ fn stmt_node(stmt: &Stmt, f: Fmt) -> Node {
             ..
         } => {
             let mut node =
-                Node::branch(format!("{} {}", f.keyword("let"), f.name(name)), Vec::new());
+                Node::branch(format!("{} {}", f.keyword("var"), f.name(name)), Vec::new());
             if let Some(ty) = ty {
                 node.children.push(Node::leaf(format!(
                     "{}: {}",

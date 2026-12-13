@@ -268,7 +268,7 @@ pub struct TMatchArm {
 
 #[derive(Clone, Debug)]
 pub enum TStmt {
-    Let {
+    Var {
         var: VarId,
         name: String,
         ty: Ty,
@@ -338,7 +338,7 @@ pub enum TStmt {
 impl TStmt {
     pub fn span(&self) -> Span {
         match self {
-            TStmt::Let { span, .. }
+            TStmt::Var { span, .. }
             | TStmt::Assign { span, .. }
             | TStmt::Return { span, .. }
             | TStmt::If { span, .. }

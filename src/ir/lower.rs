@@ -160,7 +160,7 @@ impl Builder {
 
     fn lower_stmt(&mut self, stmt: &TStmt) {
         match stmt {
-            TStmt::Let {
+            TStmt::Var {
                 var,
                 ty,
                 value,
@@ -172,7 +172,7 @@ impl Builder {
                     None => self.zero(ty),
                 };
                 if let Some(unwrap) = unwrap {
-                    self.lower_let_unwrap(*var, ty, v, unwrap);
+                    self.lower_var_unwrap(*var, ty, v, unwrap);
                 } else {
                     self.env.insert(*var, v);
                 }
@@ -384,7 +384,7 @@ impl Builder {
         self.env = join_env;
     }
 
-    fn lower_let_unwrap(&mut self, var: VarId, ty: &Ty, enum_v: ValueId, unwrap: &TUnwrap) {
+    fn lower_var_unwrap(&mut self, var: VarId, ty: &Ty, enum_v: ValueId, unwrap: &TUnwrap) {
         let pre_env = self.env.clone();
         let tag = self.value(Ty::i32());
         self.emit(Inst::EnumTag {

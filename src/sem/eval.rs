@@ -69,7 +69,7 @@ impl<'a> Interp<'a> {
     fn eval_body(&mut self, body: &[TStmt]) -> Result<Option<ConstValue>, String> {
         for stmt in body {
             match stmt {
-                TStmt::Let { var, value, .. } => {
+                TStmt::Var { var, value, .. } => {
                     let v = match value {
                         Some(e) => self.eval_expr(e)?,
                         None => ConstValue::Unit,

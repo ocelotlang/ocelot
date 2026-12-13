@@ -44,7 +44,7 @@ for n < 5:
     n += 1
 ```
 
-A bare `for <condition>:` repeats as long as the condition holds. There is no `while` keyword.
+A bare `for <condition>:` repeats as long as the condition holds. Omitting the condition (`for:`) loops forever; use `break` to exit. There is no `while` keyword.
 
 ### 1.1 Modules: `use` and `export`
 

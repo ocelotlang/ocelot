@@ -1427,7 +1427,7 @@ impl<'c, 'a> FnChecker<'c, 'a> {
 
     fn check_stmt_into(&mut self, stmt: &Stmt, out: &mut Vec<TStmt>) {
         match stmt {
-            Stmt::Let {
+            Stmt::Var {
                 name,
                 ty,
                 value,
@@ -1480,7 +1480,7 @@ impl<'c, 'a> FnChecker<'c, 'a> {
                     let else_checked = self.check_block(else_body);
                     let var = self.define(name, final_ty.clone());
                     let checked_value = self.coerce(checked_value, &Ty::Enum(id), *span);
-                    out.push(TStmt::Let {
+                    out.push(TStmt::Var {
                         var,
                         name: name.clone(),
                         ty: final_ty,
@@ -1506,7 +1506,7 @@ impl<'c, 'a> FnChecker<'c, 'a> {
                     (None, None) => {
                         self.ck.diags.items.push(Diagnostic::error(
                             "E0300",
-                            "`let` needs a type or an initializer",
+                            "`var` needs a type or an initializer",
                             *span,
                         ));
                         Ty::Void
@@ -1519,7 +1519,7 @@ impl<'c, 'a> FnChecker<'c, 'a> {
                     (None, Some(v)) => Some(self.coerce(v, &final_ty, *span)),
                     _ => None,
                 };
-                out.push(TStmt::Let {
+                out.push(TStmt::Var {
                     var,
                     name: name.clone(),
                     ty: final_ty,
@@ -1728,7 +1728,7 @@ impl<'c, 'a> FnChecker<'c, 'a> {
                     self.scopes.push(HashMap::new());
                     let vid = self.define(var, Ty::i32());
                     self.consts.insert(vid, ConstValue::Int(i));
-                    out.push(TStmt::Let {
+                    out.push(TStmt::Var {
                         var: vid,
                         name: var.clone(),
                         ty: Ty::i32(),
@@ -2376,7 +2376,7 @@ impl<'c, 'a> FnChecker<'c, 'a> {
         }
         self.ck.diags.items.push(
             Diagnostic::error("E0202", format!("unknown name `{}`", name), span)
-                .help("declare it with `let` or check the spelling"),
+                .help("declare it with `var` or check the spelling"),
         );
         TExpr {
             kind: TExprKind::Void,
