@@ -1,0 +1,47 @@
+fn map(T, U, F)(xs vec(T), f F) vec(U) where F: fn(T) U:
+    var out = vec(U)(xs.len)
+    for i in range(xs.len):
+        out[i] = f(xs[i])
+    return out
+
+fn filter(T, F)(xs vec(T), pred F) vec(T) where F: fn(T) bool:
+    var out = vec(T)(0)
+    for i in range(xs.len):
+        if pred(xs[i]):
+            out.push(xs[i])
+    return out
+
+fn fold(T, A, F)(xs vec(T), init A, f F) A where F: fn(A, T) A:
+    var acc = init
+    for i in range(xs.len):
+        acc = f(acc, xs[i])
+    return acc
+
+fn reduce(T, F)(xs vec(T), f F) Option(T) where F: fn(T, T) T:
+    if xs.len == 0:
+        return None
+    var acc = xs[0]
+    for i in range(1, xs.len):
+        acc = f(acc, xs[i])
+    return Some(acc)
+
+fn is_even(x int) bool:
+    return x % 2 == 0
+
+fn square(x int) int:
+    return x * x
+
+fn add(a int, b int) int:
+    return a + b
+
+fn main():
+    var nums = vec(int)(0)
+    for i in range(1, 11):
+        nums.push(i)
+
+    var total = nums
+        .filter(is_even)
+        .map(square)
+        .fold(0, add)
+
+    print(total)
