@@ -1,0 +1,99 @@
+export fn map(T, U, F)(xs vec(T), f F) vec(U) where F: fn(T) U:
+    var out = vec(U)(0)
+    for i in range(xs.len):
+        out.push(f(xs[i]))
+    return out
+
+export fn filter(T, F)(xs vec(T), pred F) vec(T) where F: fn(T) bool:
+    var out = vec(T)(0)
+    for i in range(xs.len):
+        if pred(xs[i]):
+            out.push(xs[i])
+    return out
+
+export fn fold(T, A, F)(xs vec(T), init A, f F) A where F: fn(A, T) A:
+    var acc = init
+    for i in range(xs.len):
+        acc = f(acc, xs[i])
+    return acc
+
+export fn fold_right(T, A, F)(xs vec(T), init A, f F) A where F: fn(T, A) A:
+    var acc = init
+    var i = xs.len
+    for:
+        if i == 0:
+            break
+        i -= 1
+        acc = f(xs[i], acc)
+    return acc
+
+export fn each(T, F)(xs vec(T), f F) void where F: fn(T) void:
+    for i in range(xs.len):
+        f(xs[i])
+
+export fn any(T, F)(xs vec(T), pred F) bool where F: fn(T) bool:
+    for i in range(xs.len):
+        if pred(xs[i]):
+            return true
+    return false
+
+export fn all(T, F)(xs vec(T), pred F) bool where F: fn(T) bool:
+    for i in range(xs.len):
+        if !pred(xs[i]):
+            return false
+    return true
+
+export fn count(T, F)(xs vec(T), pred F) usize where F: fn(T) bool:
+    var total usize = 0
+    for i in range(xs.len):
+        if pred(xs[i]):
+            total += 1
+    return total
+
+export fn find(T, F)(xs vec(T), pred F) Option(T) where F: fn(T) bool:
+    for i in range(xs.len):
+        if pred(xs[i]):
+            return Some(xs[i])
+    return None
+
+export fn find_index(T, F)(xs vec(T), pred F) Option(usize) where F: fn(T) bool:
+    for i in range(xs.len):
+        if pred(xs[i]):
+            return Some(i)
+    return None
+
+export fn take(T)(xs vec(T), n usize) vec(T):
+    var limit = n
+    if limit > xs.len:
+        limit = xs.len
+    var out = vec(T)(0)
+    for i in range(limit):
+        out.push(xs[i])
+    return out
+
+export fn skip(T)(xs vec(T), n usize) vec(T):
+    var start = n
+    if start > xs.len:
+        start = xs.len
+    var out = vec(T)(0)
+    for i in range(start, xs.len):
+        out.push(xs[i])
+    return out
+
+export fn concat(T)(a vec(T), b vec(T)) vec(T):
+    var out = vec(T)(0)
+    for i in range(a.len):
+        out.push(a[i])
+    for i in range(b.len):
+        out.push(b[i])
+    return out
+
+export fn reverse(T)(xs vec(T)) vec(T):
+    var out = vec(T)(0)
+    var i = xs.len
+    for:
+        if i == 0:
+            break
+        i -= 1
+        out.push(xs[i])
+    return out

@@ -1,0 +1,61 @@
+export type Queue(T):
+    data vec(T)
+    head usize
+
+export fn new(T)() ref Queue(T):
+    return make Queue(T)(vec(T)(0), 0)
+
+export fn with_capacity(T)(n usize) ref Queue(T):
+    var data = vec(T)(n)
+    data.clear()
+    return make Queue(T)(data, 0)
+
+export fn from_vec(T)(items vec(T)) ref Queue(T):
+    var copy = vec(T)(0)
+    for i in range(items.len):
+        copy.push(items[i])
+    return make Queue(T)(copy, 0)
+
+export fn len(T)(queue ref Queue(T)) usize:
+    return queue.data.len - queue.head
+
+export fn is_empty(T)(queue ref Queue(T)) bool:
+    return queue.data.len == queue.head
+
+export fn enqueue(T)(queue ref Queue(T), value T) void:
+    queue.data.push(value)
+
+export fn dequeue(T)(queue ref Queue(T)) Option(T):
+    if queue.data.len == queue.head:
+        return None
+    var value = queue.data[queue.head]
+    queue.head += 1
+    compact(queue)
+    return Some(value)
+
+export fn peek(T)(queue ref Queue(T)) Option(T):
+    if queue.data.len == queue.head:
+        return None
+    return Some(queue.data[queue.head])
+
+export fn clear(T)(queue ref Queue(T)) void:
+    queue.data.clear()
+    queue.head = 0
+
+fn compact(T)(queue ref Queue(T)) void:
+    if queue.head < 32:
+        return
+    if queue.head * 2 < queue.data.len:
+        return
+    var remaining = queue.data.len - queue.head
+    var fresh = vec(T)(0)
+    for i in range(queue.head, queue.data.len):
+        fresh.push(queue.data[i])
+    queue.data = fresh
+    queue.head = 0
+
+export fn to_vec(T)(queue ref Queue(T)) vec(T):
+    var out = vec(T)(0)
+    for i in range(queue.head, queue.data.len):
+        out.push(queue.data[i])
+    return out

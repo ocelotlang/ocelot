@@ -1,0 +1,64 @@
+use std/crypto
+use std/fs
+use std/path
+
+export type TempFile:
+    path str
+
+fn hex_digit(value u8) u8:
+    if value < 10:
+        return 48 + value
+    return 87 + value
+
+fn random_text() str:
+    var bytes = crypto.random_bytes(12)
+    var out = vec(u8)(0)
+    for i in range(bytes.len):
+        out.push(hex_digit(bytes[i] / 16))
+        out.push(hex_digit(bytes[i] % 16))
+    return out.to_str()
+
+export fn create(prefix str) Result(TempFile, Err):
+    return create_with_suffix(prefix, ".tmp")
+
+export fn create_with_suffix(prefix str, suffix str) Result(TempFile, Err):
+    return create_in(path.temp_dir(), prefix, suffix)
+
+export fn create_in(directory str, prefix str, suffix str) Result(TempFile, Err):
+    var name_prefix = prefix
+    if name_prefix.len == 0:
+        name_prefix = "ocelot"
+    var attempts usize = 0
+    for attempts < 128:
+        var candidate = path.join(directory, name_prefix + "-" + random_text() + suffix)
+        if !fs.exists(candidate):
+            if fs.write_text(candidate, ""):
+                return Fine(TempFile(candidate))
+            return Err.Message("cannot create temporary file")
+        attempts += 1
+    return Err.Message("could not find a unique temporary file name")
+
+export fn create_path(prefix str) Result(str, Err):
+    match create(prefix):
+        Fine(value):
+            return Fine(value.path)
+        Err(e):
+            return Err(e)
+
+export fn path_of(value TempFile) str:
+    return value.path
+
+export fn write(value TempFile, text str) bool:
+    return fs.write_text(value.path, text)
+
+export fn append(value TempFile, text str) bool:
+    return fs.append_text(value.path, text)
+
+export fn read(value TempFile) Option(str):
+    return fs.read_text(value.path)
+
+export fn exists(value TempFile) bool:
+    return fs.exists(value.path)
+
+export fn remove(value TempFile) bool:
+    return fs.remove(value.path)

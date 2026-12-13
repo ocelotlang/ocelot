@@ -10,9 +10,6 @@ export type Document:
     globals vec(Entry)
     sections vec(Section)
 
-export enum Error:
-    Message(str)
-
 fn slice_str(text str, start usize, end usize) str:
     var out = vec(u8)(0)
     var data = text.ptr()
@@ -55,7 +52,7 @@ fn find_section(doc Document, name str) i32:
             return i as i32
     return -1
 
-export fn parse(text str) Result(Document, Error):
+export fn parse(text str) Result(Document, Err):
     var doc = Document(vec(Entry)(0), vec(Section)(0))
     var data = text.ptr()
     var start usize = 0
@@ -75,10 +72,10 @@ export fn parse(text str) Result(Document, Error):
             continue
         if c == 91:
             if line.ptr()[line.len - 1] != 93:
-                return Err(Error.Message("unterminated section"))
+                return Err.Message("unterminated section")
             var name = trim(slice_str(line, 1, line.len - 1))
             if name.len == 0:
-                return Err(Error.Message("empty section name"))
+                return Err.Message("empty section name")
             var found = find_section(doc, name)
             if found < 0:
                 doc.sections.push(Section(name, vec(Entry)(0)))
@@ -88,11 +85,11 @@ export fn parse(text str) Result(Document, Error):
             continue
         var at = find_assign(line)
         if at < 0:
-            return Err(Error.Message("expected `key = value`"))
+            return Err.Message("expected `key = value`")
         var key = trim(slice_str(line, 0, at as usize))
         var value = trim(slice_str(line, (at as usize) + 1, line.len))
         if key.len == 0:
-            return Err(Error.Message("empty key"))
+            return Err.Message("empty key")
         if current < 0:
             doc.globals.push(Entry(key, value))
         else:

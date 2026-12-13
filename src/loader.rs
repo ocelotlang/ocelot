@@ -714,6 +714,22 @@ impl<'d> Renamer<'d> {
         }
     }
 
+    fn define_pattern(&mut self, pattern: &Pattern) {
+        match pattern {
+            Pattern::Variant {
+                bindings, nested, ..
+            } => {
+                for (name, _) in bindings {
+                    self.define(name);
+                }
+                if let Some(inner) = nested {
+                    self.define_pattern(inner);
+                }
+            }
+            Pattern::Wildcard { .. } => {}
+        }
+    }
+
     fn stmt(&mut self, stmt: &mut Stmt) {
         match stmt {
             Stmt::Var {
@@ -790,11 +806,7 @@ impl<'d> Renamer<'d> {
                 self.expr(value);
                 for arm in arms {
                     self.push();
-                    if let Pattern::Variant { bindings, .. } = &arm.pattern {
-                        for (name, _) in bindings {
-                            self.define(name);
-                        }
-                    }
+                    self.define_pattern(&arm.pattern);
                     self.stmts(&mut arm.body);
                     self.pop();
                 }
@@ -822,7 +834,7 @@ impl<'d> Renamer<'d> {
             }
             Stmt::Assert { cond, .. } => self.expr(cond),
             Stmt::StaticAssert { cond, .. } => self.expr(cond),
-            Stmt::Break { .. } | Stmt::Continue { .. } => {}
+            Stmt::Break { .. } | Stmt::Continue { .. } | Stmt::Pass { .. } => {}
         }
     }
 

@@ -1,0 +1,564 @@
+extern "C" fn strtod(s str, end ptr(u8)) f64 :: "strtod"
+extern "C" fn oc_fmt_f64(v f64) str :: "oc_fmt_f64"
+
+export type StringBuilder:
+    data vec(u8)
+
+fn is_space(c u8) bool:
+    return c == 32 or c == 9 or c == 10 or c == 13 or c == 11 or c == 12
+
+fn put_text(out vec(u8), text str) void:
+    var data = text.ptr()
+    for i in range(text.len):
+        out.push(data[i])
+
+export fn push_rune(out vec(u8), value rune) void:
+    var cp = value as u32
+    if cp < 0x80:
+        out.push(cp as u8)
+    elif cp < 0x800:
+        out.push((0xC0 | (cp >> 6)) as u8)
+        out.push((0x80 | (cp & 0x3F)) as u8)
+    elif cp < 0x10000:
+        out.push((0xE0 | (cp >> 12)) as u8)
+        out.push((0x80 | ((cp >> 6) & 0x3F)) as u8)
+        out.push((0x80 | (cp & 0x3F)) as u8)
+    else:
+        out.push((0xF0 | (cp >> 18)) as u8)
+        out.push((0x80 | ((cp >> 12) & 0x3F)) as u8)
+        out.push((0x80 | ((cp >> 6) & 0x3F)) as u8)
+        out.push((0x80 | (cp & 0x3F)) as u8)
+
+export fn len(text str) usize:
+    return text.len
+
+export fn is_empty(text str) bool:
+    return text.len == 0
+
+export fn rune_len(text str) usize:
+    return text.rune_len()
+
+export fn rune_at(text str, index usize) rune:
+    return text.rune_at(index)
+
+export fn bytes_of(text str) vec(u8):
+    var out = vec(u8)(0)
+    put_text(out, text)
+    return out
+
+export fn from_bytes(data vec(u8)) str:
+    return data.to_str()
+
+export fn from_rune(value rune) str:
+    var out = vec(u8)(0)
+    push_rune(out, value)
+    return out.to_str()
+
+export fn compare(a str, b str) i32:
+    var ad = a.ptr()
+    var bd = b.ptr()
+    var n = a.len
+    if b.len < n:
+        n = b.len
+    for i in range(n):
+        if ad[i] < bd[i]:
+            return -1
+        if ad[i] > bd[i]:
+            return 1
+    if a.len < b.len:
+        return -1
+    if a.len > b.len:
+        return 1
+    return 0
+
+export fn trim_start(text str) str:
+    var data = text.ptr()
+    var start usize = 0
+    for:
+        if start >= text.len or !is_space(data[start]):
+            break
+        start += 1
+    return substring(text, start, text.len)
+
+export fn trim_end(text str) str:
+    var data = text.ptr()
+    var end = text.len
+    for:
+        if end == 0 or !is_space(data[end - 1]):
+            break
+        end -= 1
+    return substring(text, 0, end)
+
+export fn trim(text str) str:
+    return trim_end(trim_start(text))
+
+export fn contains(text str, needle str) bool:
+    match index_of(text, needle):
+        Some(_):
+            return true
+        None:
+            return false
+
+export fn starts_with(text str, prefix str) bool:
+    if prefix.len > text.len:
+        return false
+    var a = text.ptr()
+    var b = prefix.ptr()
+    for i in range(prefix.len):
+        if a[i] != b[i]:
+            return false
+    return true
+
+export fn ends_with(text str, suffix str) bool:
+    if suffix.len > text.len:
+        return false
+    var a = text.ptr()
+    var b = suffix.ptr()
+    var offset = text.len - suffix.len
+    for i in range(suffix.len):
+        if a[offset + i] != b[i]:
+            return false
+    return true
+
+fn matches_at(text str, needle str, at usize) bool:
+    if at + needle.len > text.len:
+        return false
+    var a = text.ptr()
+    var b = needle.ptr()
+    for i in range(needle.len):
+        if a[at + i] != b[i]:
+            return false
+    return true
+
+export fn index_of(text str, needle str) Option(usize):
+    return index_of_from(text, needle, 0)
+
+export fn index_of_from(text str, needle str, start usize) Option(usize):
+    if needle.len == 0:
+        if start <= text.len:
+            return Some(start)
+        return None
+    if needle.len > text.len:
+        return None
+    var last = text.len - needle.len
+    var i = start
+    for i <= last:
+        if matches_at(text, needle, i):
+            return Some(i)
+        i += 1
+    return None
+
+export fn last_index_of(text str, needle str) Option(usize):
+    if needle.len == 0:
+        return Some(text.len)
+    if needle.len > text.len:
+        return None
+    var i = text.len - needle.len
+    for:
+        if matches_at(text, needle, i):
+            return Some(i)
+        if i == 0:
+            break
+        i -= 1
+    return None
+
+export fn substring(text str, start usize, end usize) str:
+    var from = start
+    var to = end
+    if from > text.len:
+        from = text.len
+    if to > text.len:
+        to = text.len
+    if to < from:
+        to = from
+    var out = vec(u8)(0)
+    var data = text.ptr()
+    for i in range(from, to):
+        out.push(data[i])
+    return out.to_str()
+
+export fn take(text str, n usize) str:
+    return substring(text, 0, n)
+
+export fn skip(text str, n usize) str:
+    return substring(text, n, text.len)
+
+export fn strip_prefix(text str, prefix str) Option(str):
+    if !starts_with(text, prefix):
+        return None
+    return Some(substring(text, prefix.len, text.len))
+
+export fn strip_suffix(text str, suffix str) Option(str):
+    if !ends_with(text, suffix):
+        return None
+    return Some(substring(text, 0, text.len - suffix.len))
+
+export fn split(text str, separator str) vec(str):
+    var out = vec(str)(0)
+    if separator.len == 0:
+        out.push(text)
+        return out
+    var start usize = 0
+    for:
+        match index_of_from(text, separator, start):
+            Some(at):
+                out.push(substring(text, start, at))
+                start = at + separator.len
+            None:
+                break
+    out.push(substring(text, start, text.len))
+    return out
+
+export fn splitn(text str, separator str, limit usize) vec(str):
+    var out = vec(str)(0)
+    if limit == 0:
+        return out
+    if separator.len == 0:
+        out.push(text)
+        return out
+    var start usize = 0
+    for out.len + 1 < limit:
+        match index_of_from(text, separator, start):
+            Some(at):
+                out.push(substring(text, start, at))
+                start = at + separator.len
+            None:
+                break
+    out.push(substring(text, start, text.len))
+    return out
+
+export fn lines(text str) vec(str):
+    var out = vec(str)(0)
+    if text.len == 0:
+        return out
+    var start usize = 0
+    var data = text.ptr()
+    for i in range(text.len):
+        if data[i] == 10:
+            var end = i
+            if end > start and data[end - 1] == 13:
+                end -= 1
+            out.push(substring(text, start, end))
+            start = i + 1
+    if start < text.len:
+        out.push(substring(text, start, text.len))
+    return out
+
+export fn split_whitespace(text str) vec(str):
+    var out = vec(str)(0)
+    var data = text.ptr()
+    var i usize = 0
+    for i < text.len:
+        if is_space(data[i]):
+            i += 1
+            continue
+        var start = i
+        for:
+            if i >= text.len or is_space(data[i]):
+                break
+            i += 1
+        out.push(substring(text, start, i))
+    return out
+
+export fn join(parts vec(str), separator str) str:
+    var out = vec(u8)(0)
+    for i in range(parts.len):
+        if i > 0:
+            put_text(out, separator)
+        put_text(out, parts[i])
+    return out.to_str()
+
+export fn concat(parts vec(str)) str:
+    return join(parts, "")
+
+export fn replace(text str, from str, to str) str:
+    if from.len == 0:
+        return text
+    match index_of(text, from):
+        Some(at):
+            var out = vec(u8)(0)
+            put_text(out, substring(text, 0, at))
+            put_text(out, to)
+            put_text(out, substring(text, at + from.len, text.len))
+            return out.to_str()
+        None:
+            return text
+
+export fn replace_all(text str, from str, to str) str:
+    if from.len == 0:
+        return text
+    var out = vec(u8)(0)
+    var start usize = 0
+    for:
+        match index_of_from(text, from, start):
+            Some(at):
+                put_text(out, substring(text, start, at))
+                put_text(out, to)
+                start = at + from.len
+            None:
+                break
+    put_text(out, substring(text, start, text.len))
+    return out.to_str()
+
+export fn repeat(text str, count usize) str:
+    var out = vec(u8)(0)
+    for i in range(count):
+        put_text(out, text)
+    return out.to_str()
+
+export fn reverse(text str) str:
+    var out = vec(u8)(0)
+    var i = text.rune_len()
+    for:
+        if i == 0:
+            break
+        i -= 1
+        push_rune(out, text.rune_at(i))
+    return out.to_str()
+
+export fn to_upper(text str) str:
+    var out = vec(u8)(0)
+    var data = text.ptr()
+    for i in range(text.len):
+        var c = data[i]
+        if c >= 97 and c <= 122:
+            c -= 32
+        out.push(c)
+    return out.to_str()
+
+export fn to_lower(text str) str:
+    var out = vec(u8)(0)
+    var data = text.ptr()
+    for i in range(text.len):
+        var c = data[i]
+        if c >= 65 and c <= 90:
+            c += 32
+        out.push(c)
+    return out.to_str()
+
+export fn capitalize(text str) str:
+    if text.len == 0:
+        return text
+    var out = vec(u8)(0)
+    var data = text.ptr()
+    var first = data[0]
+    if first >= 97 and first <= 122:
+        first -= 32
+    out.push(first)
+    for i in range(1, text.len):
+        out.push(data[i])
+    return out.to_str()
+
+export fn count(text str, needle str) usize:
+    if needle.len == 0:
+        return text.len + 1
+    var total usize = 0
+    var start usize = 0
+    for:
+        match index_of_from(text, needle, start):
+            Some(at):
+                total += 1
+                start = at + needle.len
+            None:
+                break
+    return total
+
+export fn pad_left(text str, width usize, fill rune) str:
+    var out = vec(u8)(0)
+    var pad usize = 0
+    if text.rune_len() < width:
+        pad = width - text.rune_len()
+    for i in range(pad):
+        push_rune(out, fill)
+    put_text(out, text)
+    return out.to_str()
+
+export fn pad_right(text str, width usize, fill rune) str:
+    var out = vec(u8)(0)
+    put_text(out, text)
+    var pad usize = 0
+    if text.rune_len() < width:
+        pad = width - text.rune_len()
+    for i in range(pad):
+        push_rune(out, fill)
+    return out.to_str()
+
+export fn pad_center(text str, width usize, fill rune) str:
+    var out = vec(u8)(0)
+    var length = text.rune_len()
+    if length >= width:
+        return text
+    var pad = width - length
+    var left = pad / 2
+    var right = pad - left
+    for i in range(left):
+        push_rune(out, fill)
+    put_text(out, text)
+    for i in range(right):
+        push_rune(out, fill)
+    return out.to_str()
+
+export fn equals_ignore_case(a str, b str) bool:
+    if a.len != b.len:
+        return false
+    var ad = a.ptr()
+    var bd = b.ptr()
+    for i in range(a.len):
+        var x = ad[i]
+        var y = bd[i]
+        if x >= 65 and x <= 90:
+            x += 32
+        if y >= 65 and y <= 90:
+            y += 32
+        if x != y:
+            return false
+    return true
+
+export fn is_ascii(text str) bool:
+    var data = text.ptr()
+    for i in range(text.len):
+        if data[i] >= 128:
+            return false
+    return true
+
+export fn parse_i64(text str) Result(i64, Err):
+    var data = text.ptr()
+    var i usize = 0
+    if text.len == 0:
+        return Err.Message("empty integer")
+    var negative = false
+    if data[0] == 45:
+        negative = true
+        i = 1
+    elif data[0] == 43:
+        i = 1
+    if i >= text.len:
+        return Err.Message("invalid integer")
+    var limit u64 = 9223372036854775807
+    if negative:
+        limit = 9223372036854775808
+    var value u64 = 0
+    for:
+        if i >= text.len:
+            break
+        var c = data[i]
+        if c < 48 or c > 57:
+            return Err.Message("invalid integer")
+        var digit = (c - 48) as u64
+        if value > (limit - digit) / 10:
+            return Err.Message("integer overflow")
+        value = value * 10 + digit
+        i += 1
+    if negative:
+        if value == 9223372036854775808:
+            return Fine(0 - 9223372036854775807 - 1)
+        return Fine(0 - (value as i64))
+    return Fine(value as i64)
+
+export fn parse_u64(text str) Result(u64, Err):
+    var data = text.ptr()
+    var i usize = 0
+    if text.len == 0:
+        return Err.Message("empty integer")
+    if data[0] == 43:
+        i = 1
+    if i >= text.len:
+        return Err.Message("invalid integer")
+    var limit u64 = 18446744073709551615
+    var value u64 = 0
+    for:
+        if i >= text.len:
+            break
+        var c = data[i]
+        if c < 48 or c > 57:
+            return Err.Message("invalid integer")
+        var digit = (c - 48) as u64
+        if value > (limit - digit) / 10:
+            return Err.Message("integer overflow")
+        value = value * 10 + digit
+        i += 1
+    return Fine(value)
+
+export fn parse_f64(text str) Result(f64, Err):
+    if text.len == 0:
+        return Err.Message("empty float")
+    return Fine(strtod(text, 0 as ptr(u8)))
+
+export fn builder() ref StringBuilder:
+    return make StringBuilder(vec(u8)(0))
+
+export fn builder_with_capacity(n usize) ref StringBuilder:
+    var data = vec(u8)(n)
+    data.clear()
+    return make StringBuilder(data)
+
+export fn append(sb ref StringBuilder, text str) void:
+    put_text(sb.data, text)
+
+export fn append_rune(sb ref StringBuilder, value rune) void:
+    push_rune(sb.data, value)
+
+export fn append_repeat(sb ref StringBuilder, text str, count usize) void:
+    for i in range(count):
+        put_text(sb.data, text)
+
+export fn append_i64(sb ref StringBuilder, value i64) void:
+    var v = value
+    if v < 0:
+        sb.data.push(45)
+        if v == 0 - 9223372036854775807 - 1:
+            put_text(sb.data, "9223372036854775808")
+            return
+        v = 0 - v
+    if v == 0:
+        sb.data.push(48)
+        return
+    var digits = vec(u8)(0)
+    for v > 0:
+        digits.push((48 + ((v % 10) as u8)))
+        v = v / 10
+    var i = digits.len
+    for:
+        if i == 0:
+            break
+        i -= 1
+        sb.data.push(digits[i])
+
+export fn append_u64(sb ref StringBuilder, value u64) void:
+    var v = value
+    if v == 0:
+        sb.data.push(48)
+        return
+    var digits = vec(u8)(0)
+    for v > 0:
+        digits.push((48 + ((v % 10) as u8)))
+        v = v / 10
+    var i = digits.len
+    for:
+        if i == 0:
+            break
+        i -= 1
+        sb.data.push(digits[i])
+
+export fn append_f64(sb ref StringBuilder, value f64) void:
+    put_text(sb.data, oc_fmt_f64(value))
+
+export fn append_bool(sb ref StringBuilder, value bool) void:
+    if value:
+        put_text(sb.data, "true")
+    else:
+        put_text(sb.data, "false")
+
+export fn append_line(sb ref StringBuilder, text str) void:
+    put_text(sb.data, text)
+    sb.data.push(10)
+
+export fn sb_len(sb ref StringBuilder) usize:
+    return sb.data.len
+
+export fn sb_clear(sb ref StringBuilder) void:
+    sb.data.clear()
+
+export fn build(sb ref StringBuilder) str:
+    return sb.data.to_str()
+

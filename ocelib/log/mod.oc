@@ -1,0 +1,100 @@
+use std/fmt
+use std/stdio
+
+extern "C" fn time(value ptr(i64)) i64 :: "time"
+
+export enum Level:
+    Debug
+    Info
+    Warn
+    Error
+
+export type Logger:
+    name str
+    minimum Level
+    to_stderr bool
+    timestamps bool
+
+export fn new(name str) ref Logger:
+    return make Logger(name, Level.Info, true, false)
+
+export fn with_level(name str, minimum Level) ref Logger:
+    return make Logger(name, minimum, true, false)
+
+export fn set_level(logger ref Logger, minimum Level) void:
+    logger.minimum = minimum
+
+export fn set_stderr(logger ref Logger, enabled bool) void:
+    logger.to_stderr = enabled
+
+export fn set_timestamps(logger ref Logger, enabled bool) void:
+    logger.timestamps = enabled
+
+export fn level_rank(level Level) i32:
+    match level:
+        Debug:
+            return 0
+        Info:
+            return 1
+        Warn:
+            return 2
+        Error:
+            return 3
+
+export fn level_text(level Level) str:
+    match level:
+        Debug:
+            return "DEBUG"
+        Info:
+            return "INFO"
+        Warn:
+            return "WARN"
+        Error:
+            return "ERROR"
+
+export fn enabled(logger ref Logger, level Level) bool:
+    return level_rank(level) >= level_rank(logger.minimum)
+
+export fn log(logger ref Logger, level Level, message str) void:
+    if !enabled(logger, level):
+        return
+    var line = ""
+    if logger.timestamps:
+        line = "[" + fmt.int(time(0 as ptr(i64))) + "] "
+    if logger.name.len > 0:
+        line = line + "[" + logger.name + "] "
+    line = line + "[" + level_text(level) + "] " + message
+    if logger.to_stderr:
+        stdio.ewriteln(line)
+    else:
+        stdio.writeln(line)
+
+export fn debug(logger ref Logger, message str) void:
+    log(logger, Level.Debug, message)
+
+export fn info(logger ref Logger, message str) void:
+    log(logger, Level.Info, message)
+
+export fn warn(logger ref Logger, message str) void:
+    log(logger, Level.Warn, message)
+
+export fn error(logger ref Logger, message str) void:
+    log(logger, Level.Error, message)
+
+export fn logf(T ...)(logger ref Logger, level Level, template str, args T ...) void where T ...: fmt.Format:
+    log(logger, level, fmt.format(template, args ...))
+
+export fn debugf(T ...)(logger ref Logger, template str, args T ...) void where T ...: fmt.Format:
+    logf(logger, Level.Debug, template, args ...)
+
+export fn infof(T ...)(logger ref Logger, template str, args T ...) void where T ...: fmt.Format:
+    logf(logger, Level.Info, template, args ...)
+
+export fn warnf(T ...)(logger ref Logger, template str, args T ...) void where T ...: fmt.Format:
+    logf(logger, Level.Warn, template, args ...)
+
+export fn errorf(T ...)(logger ref Logger, template str, args T ...) void where T ...: fmt.Format:
+    logf(logger, Level.Error, template, args ...)
+
+export fn flush() void:
+    stdio.flush()

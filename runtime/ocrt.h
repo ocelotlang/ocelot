@@ -225,6 +225,18 @@ bool oc_fs_append(const char *path, const char *text);
 bool oc_fs_exists(const char *path);
 bool oc_fs_remove(const char *path);
 bool oc_fs_rename(const char *old_path, const char *new_path);
+bool oc_fs_is_dir(const char *path);
+bool oc_fs_is_file(const char *path);
+uint8_t **oc_fs_list_dir(const char *path);
+void oc_fs_free_list(uint8_t **list);
+const char *oc_fs_cwd(void);
+const char *oc_fs_temp_dir(void);
+
+int oc_process_run(const char *command);
+const char *oc_process_output(const char *command, int *status);
+intptr_t oc_process_spawn(const char *command);
+int oc_process_wait(intptr_t pid);
+int oc_process_try_wait(intptr_t pid, int *status);
 
 bool oc_crypto_random_bytes(uint8_t *buf, size_t len);
 uint64_t oc_crypto_random_u64(void);

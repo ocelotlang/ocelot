@@ -1,0 +1,180 @@
+export type Pair(A, B):
+    first A
+    second B
+
+export type List(T):
+    data vec(T)
+
+export fn new(T)() ref List(T):
+    return make List(vec(T)(0))
+
+export fn with_capacity(T)(n usize) ref List(T):
+    var data = vec(T)(n)
+    data.clear()
+    return make List(data)
+
+export fn from_vec(T)(items vec(T)) ref List(T):
+    var copy = vec(T)(0)
+    for i in range(items.len):
+        copy.push(items[i])
+    return make List(copy)
+
+export fn len(T)(list ref List(T)) usize:
+    return list.data.len
+
+export fn is_empty(T)(list ref List(T)) bool:
+    return list.data.len == 0
+
+export fn push(T)(list ref List(T), value T) void:
+    list.data.push(value)
+
+export fn pop(T)(list ref List(T)) Option(T):
+    if list.data.len == 0:
+        return None
+    return Some(list.data.pop())
+
+export fn get(T)(list ref List(T), index usize) Option(T):
+    return list.data.get(index)
+
+export fn set(T)(list ref List(T), index usize, value T) bool:
+    if index >= list.data.len:
+        return false
+    list.data[index] = value
+    return true
+
+export fn insert(T)(list ref List(T), index usize, value T) bool:
+    if index > list.data.len:
+        return false
+    var last = list.data.len
+    list.data.push(value)
+    var i = last
+    for:
+        if i <= index:
+            break
+        list.data[i] = list.data[i - 1]
+        i -= 1
+    list.data[index] = value
+    return true
+
+export fn remove(T)(list ref List(T), index usize) Option(T):
+    if index >= list.data.len:
+        return None
+    var value = list.data[index]
+    var i = index
+    for:
+        if i + 1 >= list.data.len:
+            break
+        list.data[i] = list.data[i + 1]
+        i += 1
+    list.data.pop()
+    return Some(value)
+
+export fn clear(T)(list ref List(T)) void:
+    list.data.clear()
+
+export fn first(T)(list ref List(T)) Option(T):
+    if list.data.len == 0:
+        return None
+    return Some(list.data[0])
+
+export fn last(T)(list ref List(T)) Option(T):
+    if list.data.len == 0:
+        return None
+    return Some(list.data[list.data.len - 1])
+
+export fn index_of(T)(list ref List(T), value T) Option(usize):
+    for i in range(list.data.len):
+        if list.data[i] == value:
+            return Some(i)
+    return None
+
+export fn contains(T)(list ref List(T), value T) bool:
+    for i in range(list.data.len):
+        if list.data[i] == value:
+            return true
+    return false
+
+export fn reverse(T)(list ref List(T)) void:
+    if list.data.len < 2:
+        return
+    var i usize = 0
+    var j = list.data.len - 1
+    for i < j:
+        var value = list.data[i]
+        list.data[i] = list.data[j]
+        list.data[j] = value
+        i += 1
+        j -= 1
+
+export fn to_vec(T)(list ref List(T)) vec(T):
+    var out = vec(T)(0)
+    for i in range(list.data.len):
+        out.push(list.data[i])
+    return out
+
+export fn vec_contains(T)(items vec(T), value T) bool:
+    for i in range(items.len):
+        if items[i] == value:
+            return true
+    return false
+
+export fn vec_index_of(T)(items vec(T), value T) Option(usize):
+    for i in range(items.len):
+        if items[i] == value:
+            return Some(i)
+    return None
+
+export fn vec_reverse(T)(items vec(T)) vec(T):
+    var out = vec(T)(0)
+    var i = items.len
+    for:
+        if i == 0:
+            break
+        i -= 1
+        out.push(items[i])
+    return out
+
+export fn unique(T)(items vec(T)) vec(T):
+    var out = vec(T)(0)
+    for i in range(items.len):
+        if !vec_contains(out, items[i]):
+            out.push(items[i])
+    return out
+
+export fn chunk(T)(items vec(T), size usize) vec(vec(T)):
+    var out = vec(vec(T))(0)
+    if size == 0:
+        return out
+    var start usize = 0
+    for start < items.len:
+        var end = start + size
+        if end > items.len:
+            end = items.len
+        var part = vec(T)(0)
+        for i in range(start, end):
+            part.push(items[i])
+        out.push(part)
+        start = end
+    return out
+
+export fn windows(T)(items vec(T), size usize) vec(vec(T)):
+    var out = vec(vec(T))(0)
+    if size == 0 or size > items.len:
+        return out
+    var start usize = 0
+    for start + size <= items.len:
+        var part = vec(T)(0)
+        for i in range(start, start + size):
+            part.push(items[i])
+        out.push(part)
+        start += 1
+    return out
+
+export fn zip(A, B)(left vec(A), right vec(B)) vec(Pair(A, B)):
+    var n = left.len
+    if right.len < n:
+        n = right.len
+    var out = vec(Pair(A, B))(0)
+    for i in range(n):
+        out.push(Pair(left[i], right[i]))
+    return out

@@ -15,9 +15,6 @@ export enum Value:
     List(vec(Value))
     Map(vec(Entry))
 
-export enum Error:
-    Message(str)
-
 type Line:
     indent usize
     text str
@@ -152,14 +149,14 @@ fn numeric_start(text str) bool:
         c = data[1]
     return c >= 48 and c <= 57
 
-fn parse_scalar(text str) Result(Value, Error):
+fn parse_scalar(text str) Result(Value, Err):
     var value = trim(text)
     if value.len == 0:
         return Fine(Value.Null)
     var data = value.ptr()
     if data[0] == 34:
         if value.len < 2 or data[value.len - 1] != 34:
-            return Err(Error.Message("unterminated string"))
+            return Err.Message("unterminated string")
         var out = vec(u8)(0)
         for i in range(1, value.len - 1):
             var c = data[i]
@@ -183,7 +180,7 @@ fn parse_scalar(text str) Result(Value, Error):
         return Fine(Value.Str(out.to_str()))
     if data[0] == 39:
         if value.len < 2 or data[value.len - 1] != 39:
-            return Err(Error.Message("unterminated string"))
+            return Err.Message("unterminated string")
         return Fine(Value.Str(slice_str(value, 1, value.len - 1)))
     if value == "null" or value == "~":
         return Fine(Value.Null)
@@ -203,7 +200,7 @@ fn parse_scalar(text str) Result(Value, Error):
                 return Fine(Value.Float(strtod(value, 0 as ptr(u8))))
     return Fine(Value.Str(value))
 
-fn parse_block(p ref Parser, indent usize) Result(Value, Error):
+fn parse_block(p ref Parser, indent usize) Result(Value, Err):
     if p.pos >= p.lines.len:
         return Fine(Value.Null)
     if p.lines[p.pos].indent < indent:
@@ -212,7 +209,7 @@ fn parse_block(p ref Parser, indent usize) Result(Value, Error):
         return parse_list(p, p.lines[p.pos].indent)
     return parse_map(p, p.lines[p.pos].indent)
 
-fn parse_list(p ref Parser, indent usize) Result(Value, Error):
+fn parse_list(p ref Parser, indent usize) Result(Value, Err):
     var items = vec(Value)(0)
     for:
         if p.pos >= p.lines.len:
@@ -221,7 +218,7 @@ fn parse_list(p ref Parser, indent usize) Result(Value, Error):
         if line.indent < indent:
             break
         if line.indent > indent:
-            return Err(Error.Message("unexpected indentation"))
+            return Err.Message("unexpected indentation")
         if first(line.text) != 45:
             break
         var rest = trim(slice_str(line.text, 1, line.text.len))
@@ -235,7 +232,7 @@ fn parse_list(p ref Parser, indent usize) Result(Value, Error):
             items.push(parse_scalar(rest)?)
     return Fine(Value.List(items))
 
-fn parse_map(p ref Parser, indent usize) Result(Value, Error):
+fn parse_map(p ref Parser, indent usize) Result(Value, Err):
     var entries = vec(Entry)(0)
     for:
         if p.pos >= p.lines.len:
@@ -244,12 +241,12 @@ fn parse_map(p ref Parser, indent usize) Result(Value, Error):
         if line.indent < indent:
             break
         if line.indent > indent:
-            return Err(Error.Message("unexpected indentation"))
+            return Err.Message("unexpected indentation")
         if first(line.text) == 45:
             break
         var colon = find_colon(line.text)
         if colon < 0:
-            return Err(Error.Message("expected `key: value`"))
+            return Err.Message("expected `key: value`")
         var key = trim(slice_str(line.text, 0, colon as usize))
         var rest = trim(slice_str(line.text, (colon as usize) + 1, line.text.len))
         p.pos += 1
@@ -262,13 +259,13 @@ fn parse_map(p ref Parser, indent usize) Result(Value, Error):
         entries.push(Entry(key, value))
     return Fine(Value.Map(entries))
 
-export fn parse(text str) Result(Value, Error):
+export fn parse(text str) Result(Value, Err):
     var p = make Parser(split_lines(text), 0)
     if p.lines.len == 0:
         return Fine(Value.Null)
     var value = parse_block(p, p.lines[0].indent)?
     if p.pos != p.lines.len:
-        return Err(Error.Message("trailing content"))
+        return Err.Message("trailing content")
     return Fine(value)
 
 fn indent(out vec(u8), depth usize) void:

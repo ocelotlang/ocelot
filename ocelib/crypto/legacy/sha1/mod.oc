@@ -1,0 +1,102 @@
+fn bytes_of(text str) vec(u8):
+    var out = vec(u8)(0)
+    var data = text.ptr()
+    for i in range(text.len):
+        out.push(data[i])
+    return out
+
+fn rotl(x u32, n u32) u32:
+    return (x << n) | (x >> (32 - n))
+
+export fn digest(data vec(u8)) vec(u8):
+    var message = vec(u8)(0)
+    for i in range(data.len):
+        message.push(data[i])
+    message.push(0x80)
+    for message.len % 64 != 56:
+        message.push(0)
+    var bit_len = (data.len as u64) * 8
+    var i = 8
+    for:
+        if i == 0:
+            break
+        i -= 1
+        message.push(((bit_len >> (i * 8)) & 0xFF) as u8)
+    var h0 u32 = 0x67452301
+    var h1 u32 = 0xefcdab89
+    var h2 u32 = 0x98badcfe
+    var h3 u32 = 0x10325476
+    var h4 u32 = 0xc3d2e1f0
+    var offset usize = 0
+    for offset < message.len:
+        var words = vec(u32)(0)
+        for j in range(16):
+            var at = offset + j * 4
+            var word = ((message[at] as u32) << 24) | ((message[at + 1] as u32) << 16) | ((message[at + 2] as u32) << 8) | (message[at + 3] as u32)
+            words.push(word)
+        for j in range(16, 80):
+            words.push(rotl(words[j - 3] ^ words[j - 8] ^ words[j - 14] ^ words[j - 16], 1))
+        var a = h0
+        var b = h1
+        var c = h2
+        var d = h3
+        var e = h4
+        for j in range(80):
+            var f u32 = 0
+            var k u32 = 0
+            if j < 20:
+                f = (b & c) | ((~b) & d)
+                k = 0x5a827999
+            elif j < 40:
+                f = b ^ c ^ d
+                k = 0x6ed9eba1
+            elif j < 60:
+                f = (b & c) | (b & d) | (c & d)
+                k = 0x8f1bbcdc
+            else:
+                f = b ^ c ^ d
+                k = 0xca62c1d6
+            var temp = rotl(a, 5) + f + e + k + words[j]
+            e = d
+            d = c
+            c = rotl(b, 30)
+            b = a
+            a = temp
+        h0 += a
+        h1 += b
+        h2 += c
+        h3 += d
+        h4 += e
+        offset += 64
+    var out = vec(u8)(0)
+    var values = vec(u32)(0)
+    values.push(h0)
+    values.push(h1)
+    values.push(h2)
+    values.push(h3)
+    values.push(h4)
+    for i in range(5):
+        out.push(((values[i] >> 24) & 0xFF) as u8)
+        out.push(((values[i] >> 16) & 0xFF) as u8)
+        out.push(((values[i] >> 8) & 0xFF) as u8)
+        out.push((values[i] & 0xFF) as u8)
+    return out
+
+export fn digest_str(text str) vec(u8):
+    return digest(bytes_of(text))
+
+fn hex_digit(value u8) u8:
+    if value < 10:
+        return 48 + value
+    return 87 + value
+
+export fn hash_bytes(data vec(u8)) str:
+    var bytes = digest(data)
+    var out = vec(u8)(0)
+    for i in range(bytes.len):
+        out.push(hex_digit(bytes[i] / 16))
+        out.push(hex_digit(bytes[i] % 16))
+    return out.to_str()
+
+export fn hash(text str) str:
+    return hash_bytes(bytes_of(text))

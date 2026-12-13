@@ -15,9 +15,6 @@ export enum Value:
     Array(vec(Value))
     Object(vec(Field))
 
-export enum Error:
-    Message(str)
-
 type Parser:
     text str
     data ptr(u8)
@@ -68,14 +65,14 @@ fn hex_digit(c u8) u8:
         return c - 55
     return 255
 
-fn parse_hex4(p ref Parser) Result(u32, Error):
+fn parse_hex4(p ref Parser) Result(u32, Err):
     if p.pos + 4 > p.len:
-        return Err(Error.Message("incomplete unicode escape"))
+        return Err.Message("incomplete unicode escape")
     var value u32 = 0
     for i in range(4):
         var digit = hex_digit(p.data[p.pos])
         if digit == 255:
-            return Err(Error.Message("invalid unicode escape"))
+            return Err.Message("invalid unicode escape")
         value = value * 16 + (digit as u32)
         p.pos += 1
     return Fine(value)
@@ -96,9 +93,9 @@ fn push_utf8(out vec(u8), cp u32) void:
         out.push((0x80 | ((cp >> 6) & 0x3F)) as u8)
         out.push((0x80 | (cp & 0x3F)) as u8)
 
-fn parse_string(p ref Parser) Result(str, Error):
+fn parse_string(p ref Parser) Result(str, Err):
     if p.pos >= p.len or p.data[p.pos] != 34:
-        return Err(Error.Message("expected a string"))
+        return Err.Message("expected a string")
     p.pos += 1
     var out = vec(u8)(0)
     for:
@@ -111,7 +108,7 @@ fn parse_string(p ref Parser) Result(str, Error):
         if c == 92:
             p.pos += 1
             if p.pos >= p.len:
-                return Err(Error.Message("unterminated escape"))
+                return Err.Message("unterminated escape")
             var esc = p.data[p.pos]
             p.pos += 1
             if esc == 34:
@@ -146,20 +143,20 @@ fn parse_string(p ref Parser) Result(str, Error):
                     cp = 0xFFFD
                 push_utf8(out, cp)
             else:
-                return Err(Error.Message("unknown escape"))
+                return Err.Message("unknown escape")
         else:
             if c < 32:
-                return Err(Error.Message("control character in string"))
+                return Err.Message("control character in string")
             out.push(c)
             p.pos += 1
-    return Err(Error.Message("unterminated string"))
+    return Err.Message("unterminated string")
 
-fn parse_number(p ref Parser) Result(Value, Error):
+fn parse_number(p ref Parser) Result(Value, Err):
     var start = p.pos
     if p.data[p.pos] == 45:
         p.pos += 1
     if p.pos >= p.len:
-        return Err(Error.Message("incomplete number"))
+        return Err.Message("incomplete number")
     var c = p.data[p.pos]
     if c == 48:
         p.pos += 1
@@ -169,13 +166,13 @@ fn parse_number(p ref Parser) Result(Value, Error):
                 break
             p.pos += 1
     else:
-        return Err(Error.Message("expected a number"))
+        return Err.Message("expected a number")
     var is_float = false
     if p.pos < p.len and p.data[p.pos] == 46:
         is_float = true
         p.pos += 1
         if p.pos >= p.len or p.data[p.pos] < 48 or p.data[p.pos] > 57:
-            return Err(Error.Message("expected a fractional digit"))
+            return Err.Message("expected a fractional digit")
         for:
             if p.pos >= p.len or p.data[p.pos] < 48 or p.data[p.pos] > 57:
                 break
@@ -186,7 +183,7 @@ fn parse_number(p ref Parser) Result(Value, Error):
         if p.pos < p.len and (p.data[p.pos] == 43 or p.data[p.pos] == 45):
             p.pos += 1
         if p.pos >= p.len or p.data[p.pos] < 48 or p.data[p.pos] > 57:
-            return Err(Error.Message("expected an exponent digit"))
+            return Err.Message("expected an exponent digit")
         for:
             if p.pos >= p.len or p.data[p.pos] < 48 or p.data[p.pos] > 57:
                 break
@@ -209,7 +206,7 @@ fn parse_number(p ref Parser) Result(Value, Error):
         n = -n
     return Fine(Value.Int(n))
 
-fn parse_array(p ref Parser, depth usize) Result(Value, Error):
+fn parse_array(p ref Parser, depth usize) Result(Value, Err):
     p.pos += 1
     var items = vec(Value)(0)
     skip_ws(p)
@@ -221,7 +218,7 @@ fn parse_array(p ref Parser, depth usize) Result(Value, Error):
         items.push(parse_value(p, depth + 1)?)
         skip_ws(p)
         if p.pos >= p.len:
-            return Err(Error.Message("unterminated array"))
+            return Err.Message("unterminated array")
         var c = p.data[p.pos]
         if c == 44:
             p.pos += 1
@@ -229,9 +226,9 @@ fn parse_array(p ref Parser, depth usize) Result(Value, Error):
         if c == 93:
             p.pos += 1
             return Fine(Value.Array(items))
-        return Err(Error.Message("expected `,` or `]`"))
+        return Err.Message("expected `,` or `]`")
 
-fn parse_object(p ref Parser, depth usize) Result(Value, Error):
+fn parse_object(p ref Parser, depth usize) Result(Value, Err):
     p.pos += 1
     var fields = vec(Field)(0)
     skip_ws(p)
@@ -241,17 +238,17 @@ fn parse_object(p ref Parser, depth usize) Result(Value, Error):
     for:
         skip_ws(p)
         if p.pos >= p.len or p.data[p.pos] != 34:
-            return Err(Error.Message("expected an object key"))
+            return Err.Message("expected an object key")
         var key = parse_string(p)?
         skip_ws(p)
         if p.pos >= p.len or p.data[p.pos] != 58:
-            return Err(Error.Message("expected `:`"))
+            return Err.Message("expected `:`")
         p.pos += 1
         var value = parse_value(p, depth + 1)?
         fields.push(Field(key, value))
         skip_ws(p)
         if p.pos >= p.len:
-            return Err(Error.Message("unterminated object"))
+            return Err.Message("unterminated object")
         var c = p.data[p.pos]
         if c == 44:
             p.pos += 1
@@ -259,7 +256,7 @@ fn parse_object(p ref Parser, depth usize) Result(Value, Error):
         if c == 125:
             p.pos += 1
             return Fine(Value.Object(fields))
-        return Err(Error.Message("expected `,` or `}`"))
+        return Err.Message("expected `,` or `}`")
 
 fn parse_literal(p ref Parser, literal str) bool:
     if p.pos + literal.len > p.len:
@@ -271,12 +268,12 @@ fn parse_literal(p ref Parser, literal str) bool:
     p.pos += literal.len
     return true
 
-fn parse_value(p ref Parser, depth usize) Result(Value, Error):
+fn parse_value(p ref Parser, depth usize) Result(Value, Err):
     if depth > 256:
-        return Err(Error.Message("nesting is too deep"))
+        return Err.Message("nesting is too deep")
     skip_ws(p)
     if p.pos >= p.len:
-        return Err(Error.Message("unexpected end of input"))
+        return Err.Message("unexpected end of input")
     var c = p.data[p.pos]
     if c == 123:
         return parse_object(p, depth)
@@ -287,26 +284,26 @@ fn parse_value(p ref Parser, depth usize) Result(Value, Error):
         return Fine(Value.Str(text))
     if c == 116:
         if !parse_literal(p, "true"):
-            return Err(Error.Message("invalid literal"))
+            return Err.Message("invalid literal")
         return Fine(Value.Bool(true))
     if c == 102:
         if !parse_literal(p, "false"):
-            return Err(Error.Message("invalid literal"))
+            return Err.Message("invalid literal")
         return Fine(Value.Bool(false))
     if c == 110:
         if !parse_literal(p, "null"):
-            return Err(Error.Message("invalid literal"))
+            return Err.Message("invalid literal")
         return Fine(Value.Null)
     if c == 45 or (c >= 48 and c <= 57):
         return parse_number(p)
-    return Err(Error.Message("expected a value"))
+    return Err.Message("expected a value")
 
-export fn parse(text str) Result(Value, Error):
+export fn parse(text str) Result(Value, Err):
     var p = parser(text)
     var value = parse_value(p, 0)?
     skip_ws(p)
     if p.pos != p.len:
-        return Err(Error.Message("trailing characters"))
+        return Err.Message("trailing characters")
     return Fine(value)
 
 fn put_json_str(out vec(u8), text str) void:

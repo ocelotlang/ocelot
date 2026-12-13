@@ -1,0 +1,205 @@
+use std/fs
+use std/path
+use std/sort
+use std/string
+
+extern "C" fn oc_fs_list_dir(path str) ptr(ptr(u8)) :: "oc_fs_list_dir"
+extern "C" fn oc_fs_free_list(list ptr(ptr(u8))) void :: "oc_fs_free_list"
+extern "C" fn oc_fs_is_dir(path str) bool :: "oc_fs_is_dir"
+
+fn is_sep(c u8) bool:
+    return c == 47 or c == 92
+
+fn cstr_len(value ptr(u8)) usize:
+    var n usize = 0
+    for:
+        if value[n] == 0:
+            break
+        n += 1
+    return n
+
+fn cstr_to_str(value ptr(u8)) str:
+    var out = vec(u8)(0)
+    var n = cstr_len(value)
+    for i in range(n):
+        out.push(value[i])
+    return out.to_str()
+
+fn list_dir(directory str) vec(str):
+    var out = vec(str)(0)
+    var list = oc_fs_list_dir(directory)
+    if list == 0 as ptr(ptr(u8)):
+        return out
+    var i usize = 0
+    for:
+        if list[i] == 0 as ptr(u8):
+            break
+        out.push(cstr_to_str(list[i]))
+        i += 1
+    oc_fs_free_list(list)
+    return out
+
+fn normalize_seps(text str) str:
+    var data = text.ptr()
+    var out = vec(u8)(0)
+    for i in range(text.len):
+        var c = data[i]
+        if c == 92:
+            c = 47
+        out.push(c)
+    return out.to_str()
+
+fn has_meta(text str) bool:
+    var data = text.ptr()
+    for i in range(text.len):
+        var c = data[i]
+        if c == 42 or c == 63 or c == 91:
+            return true
+    return false
+
+fn class_match(pattern str, lo usize, hi usize, value u8) bool:
+    var data = pattern.ptr()
+    var i = lo
+    var negate = false
+    if i < hi and (data[i] == 33 or data[i] == 94):
+        negate = true
+        i += 1
+    var matched = false
+    for i < hi:
+        if i + 2 < hi and data[i + 1] == 45:
+            if value >= data[i] and value <= data[i + 2]:
+                matched = true
+            i += 3
+        else:
+            if value == data[i]:
+                matched = true
+            i += 1
+    if negate:
+        return !matched
+    return matched
+
+fn match_from(pattern str, pi usize, text str, ti usize) bool:
+    if pi == pattern.len:
+        return ti == text.len
+    var data = pattern.ptr()
+    var c = data[pi]
+    if c == 42:
+        if pi + 1 < pattern.len and data[pi + 1] == 42:
+            var k = ti
+            for k <= text.len:
+                if match_from(pattern, pi + 2, text, k):
+                    return true
+                k += 1
+            return false
+        var k = ti
+        for:
+            if match_from(pattern, pi + 1, text, k):
+                return true
+            if k >= text.len or is_sep(text.ptr()[k]):
+                break
+            k += 1
+        return false
+    if c == 63:
+        if ti >= text.len or is_sep(text.ptr()[ti]):
+            return false
+        return match_from(pattern, pi + 1, text, ti + 1)
+    if c == 91:
+        if ti >= text.len:
+            return false
+        var j = pi + 1
+        for:
+            if j >= pattern.len or data[j] == 93:
+                break
+            j += 1
+        if j >= pattern.len:
+            if text.ptr()[ti] != 91:
+                return false
+            return match_from(pattern, pi + 1, text, ti + 1)
+        if !class_match(pattern, pi + 1, j, text.ptr()[ti]):
+            return false
+        return match_from(pattern, j + 1, text, ti + 1)
+    if c == 92 and pi + 1 < pattern.len:
+        if ti >= text.len or text.ptr()[ti] != data[pi + 1]:
+            return false
+        return match_from(pattern, pi + 2, text, ti + 1)
+    if ti >= text.len or text.ptr()[ti] != c:
+        return false
+    return match_from(pattern, pi + 1, text, ti + 1)
+
+export fn matches(pattern str, text str) bool:
+    return match_from(normalize_seps(pattern), 0, normalize_seps(text), 0)
+
+fn match_name(pattern str, name str) bool:
+    return match_from(pattern, 0, name, 0)
+
+fn split_segments(pattern str, start usize) vec(str):
+    var out = vec(str)(0)
+    var data = pattern.ptr()
+    var i = start
+    var begin = start
+    for i <= pattern.len:
+        if i < pattern.len and !is_sep(data[i]):
+            i += 1
+            continue
+        if i > begin:
+            var part = string.substring(pattern, begin, i)
+            if part != ".":
+                out.push(part)
+        begin = i + 1
+        i += 1
+    return out
+
+fn walk(directory str, prefix str, segments vec(str), index usize, out vec(str)) void:
+    if index >= segments.len:
+        return
+    var segment = segments[index]
+    if segment == "**":
+        walk(directory, prefix, segments, index + 1, out)
+        var entries = list_dir(directory)
+        for i in range(entries.len):
+            var name = entries[i]
+            if name.len > 0 and name.ptr()[0] == 46:
+                continue
+            var child = path.join(directory, name)
+            if oc_fs_is_dir(child):
+                walk(child, path.join(prefix, name), segments, index, out)
+        return
+    var entries = list_dir(directory)
+    for i in range(entries.len):
+        var name = entries[i]
+        if name.len > 0 and name.ptr()[0] == 46 and (segment.len == 0 or segment.ptr()[0] != 46):
+            continue
+        if match_name(segment, name):
+            var child = path.join(directory, name)
+            var display = path.join(prefix, name)
+            if index + 1 == segments.len:
+                out.push(display)
+            elif oc_fs_is_dir(child):
+                walk(child, display, segments, index + 1, out)
+
+export fn glob(pattern str) vec(str):
+    var out = vec(str)(0)
+    if pattern.len == 0:
+        return out
+    var cleaned = path.normalize(normalize_seps(pattern))
+    if !has_meta(cleaned):
+        if fs.exists(cleaned):
+            out.push(cleaned)
+        return out
+    var data = cleaned.ptr()
+    var absolute = path.is_absolute(cleaned)
+    var base = ""
+    var start usize = 0
+    if cleaned.len >= 2 and data[1] == 58:
+        base = string.substring(cleaned, 0, 2) + path.separator()
+        start = 2
+        if start < cleaned.len and is_sep(data[start]):
+            start += 1
+    elif absolute:
+        base = path.separator()
+        start = 1
+    var segments = split_segments(cleaned, start)
+    if segments.len == 0:
+        return out
+    walk(base, base, segments, 0, out)
+    return sort.sort_strings(out)

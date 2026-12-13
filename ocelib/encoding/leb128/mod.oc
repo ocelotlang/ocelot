@@ -1,0 +1,109 @@
+export type U64Result:
+    value u64
+    next usize
+
+export type I64Result:
+    value i64
+    next usize
+
+export fn append_u64(out vec(u8), value u64) void:
+    var v = value
+    for:
+        var byte = (v & 0x7f) as u8
+        v = v >> 7
+        if v != 0:
+            out.push(byte | 0x80)
+        else:
+            out.push(byte)
+            break
+
+export fn append_i64(out vec(u8), value i64) void:
+    var v = value
+    for:
+        var byte = (v & 0x7f) as u8
+        v = v >> 7
+        var sign = byte & 0x40
+        if (v == 0 and sign == 0) or (v == 0 - 1 and sign != 0):
+            out.push(byte)
+            break
+        out.push(byte | 0x80)
+
+export fn encode_u64(value u64) vec(u8):
+    var out = vec(u8)(0)
+    append_u64(out, value)
+    return out
+
+export fn encode_i64(value i64) vec(u8):
+    var out = vec(u8)(0)
+    append_i64(out, value)
+    return out
+
+export fn encoded_len_u64(value u64) usize:
+    var v = value
+    var n usize = 1
+    for:
+        if v < 128:
+            break
+        v = v >> 7
+        n += 1
+    return n
+
+export fn decode_u64(data vec(u8), offset usize) Result(U64Result, Err):
+    var result u64 = 0
+    var shift u32 = 0
+    var pos = offset
+    var more = true
+    for more:
+        if pos >= data.len:
+            return Err.Message("unexpected end of LEB128 data")
+        var byte = data[pos]
+        pos += 1
+        if shift >= 64 and (byte & 0x7f) != 0:
+            return Err.Message("LEB128 value overflows u64")
+        result = result | (((byte & 0x7f) as u64) << shift)
+        more = (byte & 0x80) != 0
+        shift += 7
+        if more and shift >= 70:
+            return Err.Message("LEB128 value overflows u64")
+    return Fine(U64Result(result, pos))
+
+export fn decode_i64(data vec(u8), offset usize) Result(I64Result, Err):
+    var result u64 = 0
+    var shift u32 = 0
+    var pos = offset
+    var last u8 = 0
+    var more = true
+    for more:
+        if pos >= data.len:
+            return Err.Message("unexpected end of LEB128 data")
+        var byte = data[pos]
+        last = byte
+        pos += 1
+        if shift >= 64 and (byte & 0x7f) != 0:
+            return Err.Message("LEB128 value overflows i64")
+        result = result | (((byte & 0x7f) as u64) << shift)
+        more = (byte & 0x80) != 0
+        shift += 7
+        if more and shift >= 70:
+            return Err.Message("LEB128 value overflows i64")
+    if shift <= 71 and (last & 0x40) != 0:
+        result = result | ((~(0 as u64)) << (shift - 7))
+    return Fine(I64Result(result as i64, pos))
+
+export fn decode_u32(data vec(u8), offset usize) Result(U64Result, Err):
+    match decode_u64(data, offset):
+        Fine(decoded):
+            if decoded.value > 4294967295:
+                return Err.Message("LEB128 value overflows u32")
+            return Fine(decoded)
+        Err(e):
+            return Err(e)
+
+export fn decode_i32(data vec(u8), offset usize) Result(I64Result, Err):
+    match decode_i64(data, offset):
+        Fine(decoded):
+            if decoded.value < 0 - 2147483648 or decoded.value > 2147483647:
+                return Err.Message("LEB128 value overflows i32")
+            return Fine(decoded)
+        Err(e):
+            return Err(e)

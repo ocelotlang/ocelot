@@ -1,6 +1,10 @@
 #if defined(_WIN32) && defined(_MSC_VER)
 #define _CRT_RAND_S
 #endif
+#if !defined(_WIN32)
+#define _POSIX_C_SOURCE 200809L
+#define _DEFAULT_SOURCE 1
+#endif
 #include "ocrt.h"
 #include "ocpal.h"
 #include "oc_atomic.h"
@@ -15,12 +19,17 @@
 
 #if defined(_WIN32)
 #include <io.h>
-#elif defined(__APPLE__)
-#include <stdlib.h>
+#include <direct.h>
+#include <process.h>
+#include <windows.h>
 #else
+#include <dirent.h>
 #include <fcntl.h>
-#include <sys/random.h>
 #include <unistd.h>
+#include <sys/wait.h>
+#if !defined(__APPLE__)
+#include <sys/random.h>
+#endif
 #endif
 
 #define OC_BLOCK_SIZE (32u * 1024u)
@@ -2135,6 +2144,277 @@ bool oc_fs_remove(const char *path)
 bool oc_fs_rename(const char *old_path, const char *new_path)
 {
     return old_path && new_path && rename(old_path, new_path) == 0;
+}
+
+bool oc_fs_is_dir(const char *path)
+{
+    if (!path || !*path)
+        return false;
+#if defined(_WIN32)
+    DWORD attrs = GetFileAttributesA(path);
+    return attrs != INVALID_FILE_ATTRIBUTES && (attrs & FILE_ATTRIBUTE_DIRECTORY) != 0;
+#else
+    struct stat st;
+    return stat(path, &st) == 0 && S_ISDIR(st.st_mode);
+#endif
+}
+
+bool oc_fs_is_file(const char *path)
+{
+    if (!path || !*path)
+        return false;
+#if defined(_WIN32)
+    DWORD attrs = GetFileAttributesA(path);
+    return attrs != INVALID_FILE_ATTRIBUTES && (attrs & FILE_ATTRIBUTE_DIRECTORY) == 0;
+#else
+    struct stat st;
+    return stat(path, &st) == 0 && S_ISREG(st.st_mode);
+#endif
+}
+
+static char *oc_strdup(const char *s)
+{
+    size_t n = strlen(s) + 1;
+    char *p = (char *)malloc(n);
+    if (p)
+        memcpy(p, s, n);
+    return p;
+}
+
+void oc_fs_free_list(uint8_t **list);
+
+uint8_t **oc_fs_list_dir(const char *path)
+{
+    size_t cap = 16;
+    size_t len = 0;
+    uint8_t **list = (uint8_t **)malloc(sizeof(uint8_t *) * (cap + 1));
+    if (!list)
+        return NULL;
+#if defined(_WIN32)
+    char pattern[4096];
+    if (!path || !*path)
+        path = ".";
+    size_t n = strlen(path);
+    if (n > 0 && (path[n - 1] == '\\' || path[n - 1] == '/'))
+        snprintf(pattern, sizeof(pattern), "%s*", path);
+    else
+        snprintf(pattern, sizeof(pattern), "%s\\*", path);
+    WIN32_FIND_DATAA data;
+    HANDLE handle = FindFirstFileA(pattern, &data);
+    if (handle == INVALID_HANDLE_VALUE) {
+        free(list);
+        return NULL;
+    }
+    do {
+        if (strcmp(data.cFileName, ".") == 0 || strcmp(data.cFileName, "..") == 0)
+            continue;
+        if (len == cap) {
+            cap *= 2;
+            uint8_t **next = (uint8_t **)realloc(list, sizeof(uint8_t *) * (cap + 1));
+            if (!next) {
+                FindClose(handle);
+                oc_fs_free_list(list);
+                return NULL;
+            }
+            list = next;
+        }
+        list[len] = (uint8_t *)oc_strdup(data.cFileName);
+        if (!list[len]) {
+            FindClose(handle);
+            oc_fs_free_list(list);
+            return NULL;
+        }
+        len++;
+    } while (FindNextFileA(handle, &data));
+    FindClose(handle);
+#else
+    DIR *dir = opendir(path && *path ? path : ".");
+    if (!dir) {
+        free(list);
+        return NULL;
+    }
+    struct dirent *entry;
+    while ((entry = readdir(dir)) != NULL) {
+        if (strcmp(entry->d_name, ".") == 0 || strcmp(entry->d_name, "..") == 0)
+            continue;
+        if (len == cap) {
+            cap *= 2;
+            uint8_t **next = (uint8_t **)realloc(list, sizeof(uint8_t *) * (cap + 1));
+            if (!next) {
+                closedir(dir);
+                oc_fs_free_list(list);
+                return NULL;
+            }
+            list = next;
+        }
+        list[len] = (uint8_t *)oc_strdup(entry->d_name);
+        if (!list[len]) {
+            closedir(dir);
+            oc_fs_free_list(list);
+            return NULL;
+        }
+        len++;
+    }
+    closedir(dir);
+#endif
+    list[len] = NULL;
+    return list;
+}
+
+void oc_fs_free_list(uint8_t **list)
+{
+    if (!list)
+        return;
+    for (size_t i = 0; list[i]; i++)
+        free(list[i]);
+    free(list);
+}
+
+const char *oc_fs_cwd(void)
+{
+    char buf[4096];
+    buf[0] = '\0';
+#if defined(_WIN32)
+    if (!_getcwd(buf, (int)sizeof(buf)))
+        buf[0] = '\0';
+#else
+    if (!getcwd(buf, sizeof(buf)))
+        buf[0] = '\0';
+#endif
+    return oc_alloc_str(buf, strlen(buf));
+}
+
+const char *oc_fs_temp_dir(void)
+{
+#if defined(_WIN32)
+    char buf[4096];
+    DWORD n = GetTempPathA((DWORD)sizeof(buf), buf);
+    if (n == 0 || n >= sizeof(buf))
+        return oc_alloc_str(".", 1);
+    while (n > 0 && (buf[n - 1] == '\\' || buf[n - 1] == '/')) {
+        if (n == 3 && buf[1] == ':')
+            break;
+        n--;
+    }
+    return oc_alloc_str(buf, (size_t)n);
+#else
+    const char *tmp = getenv("TMPDIR");
+    if (!tmp || !*tmp)
+        tmp = "/tmp";
+    size_t n = strlen(tmp);
+    while (n > 1 && tmp[n - 1] == '/')
+        n--;
+    return oc_alloc_str(tmp, n);
+#endif
+}
+
+static int oc_process_status(int status)
+{
+    if (status == -1)
+        return -1;
+#if defined(_WIN32)
+    return status;
+#else
+    if (WIFEXITED(status))
+        return WEXITSTATUS(status);
+    if (WIFSIGNALED(status))
+        return 128 + WTERMSIG(status);
+    return status;
+#endif
+}
+
+int oc_process_run(const char *command)
+{
+    int status = system(command ? command : "");
+    return oc_process_status(status);
+}
+
+const char *oc_process_output(const char *command, int *status)
+{
+#if defined(_WIN32)
+    FILE *f = _popen(command ? command : "", "r");
+#else
+    FILE *f = popen(command ? command : "", "r");
+#endif
+    if (!f) {
+        if (status)
+            *status = -1;
+        return oc_alloc_str("", 0);
+    }
+    size_t len = 0;
+    char *buf = oc_read_all(f, &len);
+#if defined(_WIN32)
+    int code = _pclose(f);
+#else
+    int code = pclose(f);
+#endif
+    if (status)
+        *status = oc_process_status(code);
+    const char *out = oc_alloc_str(buf, len);
+    free(buf);
+    return out;
+}
+
+intptr_t oc_process_spawn(const char *command)
+{
+#if defined(_WIN32)
+    intptr_t pid = _spawnl(_P_NOWAIT, "cmd.exe", "cmd.exe", "/C", command ? command : "",
+                           (char *)NULL);
+    return pid;
+#else
+    pid_t pid = fork();
+    if (pid < 0)
+        return (intptr_t)-1;
+    if (pid == 0) {
+        execl("/bin/sh", "sh", "-c", command ? command : "", (char *)NULL);
+        _exit(127);
+    }
+    return (intptr_t)pid;
+#endif
+}
+
+int oc_process_wait(intptr_t pid)
+{
+#if defined(_WIN32)
+    int status = 0;
+    intptr_t result = _cwait(&status, pid, 0);
+    if (result == -1)
+        return -1;
+    return status;
+#else
+    int status = 0;
+    pid_t result = waitpid((pid_t)pid, &status, 0);
+    if (result < 0)
+        return -1;
+    return oc_process_status(status);
+#endif
+}
+
+int oc_process_try_wait(intptr_t pid, int *status)
+{
+#if defined(_WIN32)
+    DWORD result = WaitForSingleObject((HANDLE)(uintptr_t)pid, 0);
+    if (result == WAIT_TIMEOUT)
+        return 0;
+    if (result != WAIT_OBJECT_0)
+        return -1;
+    int code = 0;
+    if (_cwait(&code, pid, 0) == -1)
+        return -1;
+    if (status)
+        *status = code;
+    return 1;
+#else
+    int code = 0;
+    pid_t result = waitpid((pid_t)pid, &code, WNOHANG);
+    if (result == 0)
+        return 0;
+    if (result < 0)
+        return -1;
+    if (status)
+        *status = oc_process_status(code);
+    return 1;
+#endif
 }
 
 static bool oc_random_fill(uint8_t *buf, size_t len)

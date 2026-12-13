@@ -1,0 +1,216 @@
+export type Node(T):
+    value T
+    next Option(ref Node(T))
+
+export type List(T):
+    head Option(ref Node(T))
+    tail Option(ref Node(T))
+    size usize
+
+export fn new(T)() ref List(T):
+    return make List(T)(None, None, 0)
+
+export fn from_vec(T)(items vec(T)) ref List(T):
+    var list = new(T)()
+    for i in range(items.len):
+        push_back(list, items[i])
+    return list
+
+export fn len(T)(list ref List(T)) usize:
+    return list.size
+
+export fn is_empty(T)(list ref List(T)) bool:
+    return list.size == 0
+
+export fn push_front(T)(list ref List(T), value T) void:
+    var node = make Node(value, list.head)
+    list.head = Some(node)
+    match list.tail:
+        None:
+            list.tail = Some(node)
+        Some(_):
+            pass
+    list.size += 1
+
+export fn push_back(T)(list ref List(T), value T) void:
+    var node = make Node(value, None)
+    match list.tail:
+        Some(tail):
+            tail.next = Some(node)
+        None:
+            list.head = Some(node)
+    list.tail = Some(node)
+    list.size += 1
+
+export fn pop_front(T)(list ref List(T)) Option(T):
+    match list.head:
+        None:
+            return None
+        Some(node):
+            list.head = node.next
+            match list.head:
+                None:
+                    list.tail = None
+                Some(_):
+                    pass
+            list.size -= 1
+            node.next = None
+            return Some(node.value)
+
+export fn pop_back(T)(list ref List(T)) Option(T):
+    if list.size == 0:
+        return None
+    if list.size == 1:
+        return pop_front(list)
+    var last = list.tail
+    var value T
+    match last:
+        Some(node):
+            value = node.value
+        None:
+            return None
+    var prev = node_at(list, list.size - 2)
+    match prev:
+        Some(node):
+            node.next = None
+            list.tail = Some(node)
+        None:
+            list.head = None
+            list.tail = None
+    list.size -= 1
+    return Some(value)
+
+export fn peek_front(T)(list ref List(T)) Option(T):
+    match list.head:
+        Some(node):
+            return Some(node.value)
+        None:
+            return None
+
+export fn peek_back(T)(list ref List(T)) Option(T):
+    match list.tail:
+        Some(node):
+            return Some(node.value)
+        None:
+            return None
+
+fn node_at(T)(list ref List(T), index usize) Option(ref Node(T)):
+    if index >= list.size:
+        return None
+    var current = list.head
+    var i usize = 0
+    for:
+        match current:
+            Some(node):
+                if i == index:
+                    return Some(node)
+                current = node.next
+                i += 1
+            None:
+                return None
+
+export fn get(T)(list ref List(T), index usize) Option(T):
+    match node_at(list, index):
+        Some(node):
+            return Some(node.value)
+        None:
+            return None
+
+export fn set(T)(list ref List(T), index usize, value T) bool:
+    match node_at(list, index):
+        Some(node):
+            node.value = value
+            return true
+        None:
+            return false
+
+export fn insert(T)(list ref List(T), index usize, value T) bool:
+    if index > list.size:
+        return false
+    if index == 0:
+        push_front(list, value)
+        return true
+    if index == list.size:
+        push_back(list, value)
+        return true
+    match node_at(list, index - 1):
+        Some(prev):
+            var node = make Node(value, prev.next)
+            prev.next = Some(node)
+            list.size += 1
+            return true
+        None:
+            return false
+
+export fn remove(T)(list ref List(T), index usize) Option(T):
+    if index >= list.size:
+        return None
+    if index == 0:
+        return pop_front(list)
+    if index == list.size - 1:
+        return pop_back(list)
+    match node_at(list, index - 1):
+        Some(prev):
+            match prev.next:
+                Some(node):
+                    prev.next = node.next
+                    node.next = None
+                    list.size -= 1
+                    return Some(node.value)
+                None:
+                    return None
+        None:
+            return None
+
+export fn clear(T)(list ref List(T)) void:
+    list.head = None
+    list.tail = None
+    list.size = 0
+
+export fn index_of(T)(list ref List(T), value T) Option(usize):
+    var current = list.head
+    var i usize = 0
+    for:
+        match current:
+            Some(node):
+                if node.value == value:
+                    return Some(i)
+                current = node.next
+                i += 1
+            None:
+                return None
+
+export fn contains(T)(list ref List(T), value T) bool:
+    match index_of(list, value):
+        Some(_):
+            return true
+        None:
+            return false
+
+export fn reverse(T)(list ref List(T)) void:
+    var old_head = list.head
+    var prev Option(ref Node(T)) = None
+    var current = list.head
+    for:
+        match current:
+            Some(node):
+                var next = node.next
+                node.next = prev
+                prev = Some(node)
+                current = next
+            None:
+                break
+    list.head = prev
+    list.tail = old_head
+
+export fn to_vec(T)(list ref List(T)) vec(T):
+    var out = vec(T)(0)
+    var current = list.head
+    for:
+        match current:
+            Some(node):
+                out.push(node.value)
+                current = node.next
+            None:
+                break
+    return out

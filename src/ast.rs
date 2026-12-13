@@ -267,6 +267,9 @@ pub enum Stmt {
     Continue {
         span: Span,
     },
+    Pass {
+        span: Span,
+    },
     Assert {
         cond: Expr,
         span: Span,
@@ -293,6 +296,7 @@ impl Stmt {
             | Stmt::Match { span, .. }
             | Stmt::Break { span }
             | Stmt::Continue { span }
+            | Stmt::Pass { span }
             | Stmt::Assert { span, .. }
             | Stmt::StaticAssert { span, .. } => *span,
             Stmt::Expr(e) => e.span,
@@ -331,6 +335,7 @@ pub enum Pattern {
         name: String,
         name_span: Span,
         bindings: Vec<(String, Span)>,
+        nested: Option<Box<Pattern>>,
         span: Span,
     },
     Wildcard {

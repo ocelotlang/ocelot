@@ -1,0 +1,308 @@
+extern "C" fn c_sqrt(x f64) f64 :: "sqrt"
+extern "C" fn c_floor(x f64) f64 :: "floor"
+extern "C" fn c_ceil(x f64) f64 :: "ceil"
+extern "C" fn c_abs(x f64) f64 :: "fabs"
+extern "C" fn c_sin(x f64) f64 :: "sin"
+extern "C" fn c_cos(x f64) f64 :: "cos"
+extern "C" fn c_tan(x f64) f64 :: "tan"
+extern "C" fn c_asin(x f64) f64 :: "asin"
+extern "C" fn c_acos(x f64) f64 :: "acos"
+extern "C" fn c_atan(x f64) f64 :: "atan"
+extern "C" fn c_atan2(y f64, x f64) f64 :: "atan2"
+extern "C" fn c_sinh(x f64) f64 :: "sinh"
+extern "C" fn c_cosh(x f64) f64 :: "cosh"
+extern "C" fn c_tanh(x f64) f64 :: "tanh"
+extern "C" fn c_asinh(x f64) f64 :: "asinh"
+extern "C" fn c_acosh(x f64) f64 :: "acosh"
+extern "C" fn c_atanh(x f64) f64 :: "atanh"
+extern "C" fn c_exp(x f64) f64 :: "exp"
+extern "C" fn c_exp2(x f64) f64 :: "exp2"
+extern "C" fn c_expm1(x f64) f64 :: "expm1"
+extern "C" fn c_log(x f64) f64 :: "log"
+extern "C" fn c_log2(x f64) f64 :: "log2"
+extern "C" fn c_log10(x f64) f64 :: "log10"
+extern "C" fn c_log1p(x f64) f64 :: "log1p"
+extern "C" fn c_pow(x f64, y f64) f64 :: "pow"
+extern "C" fn c_cbrt(x f64) f64 :: "cbrt"
+extern "C" fn c_hypot(x f64, y f64) f64 :: "hypot"
+extern "C" fn c_fmod(x f64, y f64) f64 :: "fmod"
+extern "C" fn c_remainder(x f64, y f64) f64 :: "remainder"
+extern "C" fn c_round(x f64) f64 :: "round"
+extern "C" fn c_trunc(x f64) f64 :: "trunc"
+extern "C" fn c_copysign(x f64, y f64) f64 :: "copysign"
+extern "C" fn c_fmin(x f64, y f64) f64 :: "fmin"
+extern "C" fn c_fmax(x f64, y f64) f64 :: "fmax"
+
+export fn pi() f64:
+    return 3.14159265358979323846
+
+export fn e() f64:
+    return 2.71828182845904523536
+
+export fn tau() f64:
+    return 6.28318530717958647692
+
+export fn phi() f64:
+    return 1.61803398874989484820
+
+export fn epsilon() f64:
+    return 0.0000000000000002220446049250313
+
+export fn max_f64() f64:
+    return 1.79769313486231570815e308
+
+export fn min_f64() f64:
+    return -1.79769313486231570815e308
+
+export fn inf() f64:
+    return 1.0 / 0.0
+
+export fn nan() f64:
+    return 0.0 / 0.0
+
+export fn sqrt(x f64) f64:
+    return c_sqrt(x)
+
+export fn floor(x f64) f64:
+    return c_floor(x)
+
+export fn ceil(x f64) f64:
+    return c_ceil(x)
+
+export fn abs(x f64) f64:
+    return c_abs(x)
+
+export fn sin(x f64) f64:
+    return c_sin(x)
+
+export fn cos(x f64) f64:
+    return c_cos(x)
+
+export fn tan(x f64) f64:
+    return c_tan(x)
+
+export fn asin(x f64) f64:
+    return c_asin(x)
+
+export fn acos(x f64) f64:
+    return c_acos(x)
+
+export fn atan(x f64) f64:
+    return c_atan(x)
+
+export fn atan2(y f64, x f64) f64:
+    return c_atan2(y, x)
+
+export fn sinh(x f64) f64:
+    return c_sinh(x)
+
+export fn cosh(x f64) f64:
+    return c_cosh(x)
+
+export fn tanh(x f64) f64:
+    return c_tanh(x)
+
+export fn asinh(x f64) f64:
+    return c_asinh(x)
+
+export fn acosh(x f64) f64:
+    return c_acosh(x)
+
+export fn atanh(x f64) f64:
+    return c_atanh(x)
+
+export fn exp(x f64) f64:
+    return c_exp(x)
+
+export fn exp2(x f64) f64:
+    return c_exp2(x)
+
+export fn expm1(x f64) f64:
+    return c_expm1(x)
+
+export fn log(x f64) f64:
+    return c_log(x)
+
+export fn log2(x f64) f64:
+    return c_log2(x)
+
+export fn log10(x f64) f64:
+    return c_log10(x)
+
+export fn log1p(x f64) f64:
+    return c_log1p(x)
+
+export fn log_base(x f64, base f64) f64:
+    return c_log(x) / c_log(base)
+
+export fn pow(x f64, y f64) f64:
+    return c_pow(x, y)
+
+export fn cbrt(x f64) f64:
+    return c_cbrt(x)
+
+export fn hypot(x f64, y f64) f64:
+    return c_hypot(x, y)
+
+export fn fmod(x f64, y f64) f64:
+    return c_fmod(x, y)
+
+export fn remainder(x f64, y f64) f64:
+    return c_remainder(x, y)
+
+export fn round(x f64) f64:
+    return c_round(x)
+
+export fn trunc(x f64) f64:
+    return c_trunc(x)
+
+export fn copysign(x f64, y f64) f64:
+    return c_copysign(x, y)
+
+export fn min_f64_value(x f64, y f64) f64:
+    return c_fmin(x, y)
+
+export fn max_f64_value(x f64, y f64) f64:
+    return c_fmax(x, y)
+
+export fn min_i32(x i32, y i32) i32:
+    if x < y:
+        return x
+    return y
+
+export fn max_i32(x i32, y i32) i32:
+    if x > y:
+        return x
+    return y
+
+export fn min_i64(x i64, y i64) i64:
+    if x < y:
+        return x
+    return y
+
+export fn max_i64(x i64, y i64) i64:
+    if x > y:
+        return x
+    return y
+
+export fn min_u64(x u64, y u64) u64:
+    if x < y:
+        return x
+    return y
+
+export fn max_u64(x u64, y u64) u64:
+    if x > y:
+        return x
+    return y
+
+export fn to_radians(degrees f64) f64:
+    return degrees * pi() / 180.0
+
+export fn to_degrees(radians f64) f64:
+    return radians * 180.0 / pi()
+
+export fn normalize_angle(radians f64) f64:
+    var value = c_fmod(radians, tau())
+    if value < 0.0:
+        value += tau()
+    return value
+
+export fn is_nan(x f64) bool:
+    return x != x
+
+export fn is_inf(x f64) bool:
+    return c_abs(x) == inf()
+
+export fn is_finite(x f64) bool:
+    return !is_nan(x) and !is_inf(x)
+
+export fn sign_f64(x f64) f64:
+    if x > 0.0:
+        return 1.0
+    if x < 0.0:
+        return 0.0 - 1.0
+    return 0.0
+
+export fn sign_i32(x i32) i32:
+    if x > 0:
+        return 1
+    if x < 0:
+        return 0 - 1
+    return 0
+
+export fn clamp(T)(x T, low T, high T) T:
+    if x < low:
+        return low
+    if x > high:
+        return high
+    return x
+
+export fn saturate(x f64) f64:
+    return clamp(x, 0.0, 1.0)
+
+export fn lerp(T)(a T, b T, t T) T:
+    return a + (b - a) * t
+
+export fn lerp_f64(a f64, b f64, t f64) f64:
+    return a + (b - a) * t
+
+export fn smoothstep(edge0 f64, edge1 f64, x f64) f64:
+    var t = clamp((x - edge0) / (edge1 - edge0), 0.0, 1.0)
+    return t * t * (3.0 - 2.0 * t)
+
+export fn approx_eq(a f64, b f64, tolerance f64) bool:
+    return c_abs(a - b) <= tolerance
+
+export fn gcd_i64(a i64, b i64) i64:
+    var x = a
+    var y = b
+    if x < 0:
+        x = 0 - x
+    if y < 0:
+        y = 0 - y
+    for y != 0:
+        var next = x % y
+        x = y
+        y = next
+    return x
+
+export fn lcm_i64(a i64, b i64) i64:
+    if a == 0 or b == 0:
+        return 0
+    var value = (a / gcd_i64(a, b)) * b
+    if value < 0:
+        return 0 - value
+    return value
+
+export fn factorial(n u32) u64:
+    var value u64 = 1
+    for i in range(1, n as usize + 1):
+        value *= i as u64
+    return value
+
+export fn is_power_of_two(n u64) bool:
+    if n == 0:
+        return false
+    return (n & (n - 1)) == 0
+
+export fn next_power_of_two(n u64) u64:
+    if n <= 1:
+        return 1
+    var value u64 = 1
+    for value < n:
+        value = value << 1
+    return value
+
+export fn is_prime(n u64) bool:
+    if n < 2:
+        return false
+    if n == 2:
+        return true
+    if n % 2 == 0:
+        return false
+    var d u64 = 3
+    for d * d <= n:
+        if n % d == 0:
+            return false
+        d += 2
+    return true

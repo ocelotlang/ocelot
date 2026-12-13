@@ -1,0 +1,284 @@
+use std/path
+use std/string
+
+export type Parameter:
+    name str
+    value str
+
+export type MediaType:
+    main_type str
+    subtype str
+    parameters vec(Parameter)
+
+fn strip_dot(ext str) str:
+    if ext.len > 0 and ext.ptr()[0] == 46:
+        return string.substring(ext, 1, ext.len)
+    return ext
+
+export fn lookup(ext str) Option(str):
+    var value = string.to_lower(strip_dot(string.trim(ext)))
+    if value == "html" or value == "htm":
+        return Some("text/html")
+    if value == "css":
+        return Some("text/css")
+    if value == "csv":
+        return Some("text/csv")
+    if value == "txt" or value == "text" or value == "log":
+        return Some("text/plain")
+    if value == "md" or value == "markdown":
+        return Some("text/markdown")
+    if value == "xml":
+        return Some("application/xml")
+    if value == "json":
+        return Some("application/json")
+    if value == "yaml" or value == "yml":
+        return Some("application/yaml")
+    if value == "toml":
+        return Some("application/toml")
+    if value == "ini":
+        return Some("text/plain")
+    if value == "js" or value == "mjs":
+        return Some("text/javascript")
+    if value == "ts":
+        return Some("text/typescript")
+    if value == "wasm":
+        return Some("application/wasm")
+    if value == "pdf":
+        return Some("application/pdf")
+    if value == "zip":
+        return Some("application/zip")
+    if value == "gz" or value == "gzip":
+        return Some("application/gzip")
+    if value == "tar":
+        return Some("application/x-tar")
+    if value == "bz2":
+        return Some("application/x-bzip2")
+    if value == "xz":
+        return Some("application/x-xz")
+    if value == "7z":
+        return Some("application/x-7z-compressed")
+    if value == "rar":
+        return Some("application/vnd.rar")
+    if value == "png":
+        return Some("image/png")
+    if value == "jpg" or value == "jpeg":
+        return Some("image/jpeg")
+    if value == "gif":
+        return Some("image/gif")
+    if value == "webp":
+        return Some("image/webp")
+    if value == "svg":
+        return Some("image/svg+xml")
+    if value == "ico":
+        return Some("image/x-icon")
+    if value == "bmp":
+        return Some("image/bmp")
+    if value == "tif" or value == "tiff":
+        return Some("image/tiff")
+    if value == "avif":
+        return Some("image/avif")
+    if value == "mp3":
+        return Some("audio/mpeg")
+    if value == "wav":
+        return Some("audio/wav")
+    if value == "ogg" or value == "oga":
+        return Some("audio/ogg")
+    if value == "flac":
+        return Some("audio/flac")
+    if value == "m4a":
+        return Some("audio/mp4")
+    if value == "mp4" or value == "m4v":
+        return Some("video/mp4")
+    if value == "webm":
+        return Some("video/webm")
+    if value == "avi":
+        return Some("video/x-msvideo")
+    if value == "mov":
+        return Some("video/quicktime")
+    if value == "mkv":
+        return Some("video/x-matroska")
+    if value == "woff":
+        return Some("font/woff")
+    if value == "woff2":
+        return Some("font/woff2")
+    if value == "ttf":
+        return Some("font/ttf")
+    if value == "otf":
+        return Some("font/otf")
+    if value == "otf":
+        return Some("font/otf")
+    if value == "eot":
+        return Some("application/vnd.ms-fontobject")
+    if value == "doc":
+        return Some("application/msword")
+    if value == "docx":
+        return Some("application/vnd.openxmlformats-officedocument.wordprocessingml.document")
+    if value == "xls":
+        return Some("application/vnd.ms-excel")
+    if value == "xlsx":
+        return Some("application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")
+    if value == "ppt":
+        return Some("application/vnd.ms-powerpoint")
+    if value == "pptx":
+        return Some("application/vnd.openxmlformats-officedocument.presentationml.presentation")
+    if value == "odt":
+        return Some("application/vnd.oasis.opendocument.text")
+    if value == "ods":
+        return Some("application/vnd.oasis.opendocument.spreadsheet")
+    if value == "rtf":
+        return Some("application/rtf")
+    if value == "epub":
+        return Some("application/epub+zip")
+    if value == "bin" or value == "exe" or value == "dll" or value == "so" or value == "dylib":
+        return Some("application/octet-stream")
+    return None
+
+export fn from_extension(ext str) str:
+    match lookup(ext):
+        Some(value):
+            return value
+        None:
+            return "application/octet-stream"
+
+export fn from_path(file_path str) str:
+    return from_extension(path.extension(file_path))
+
+export fn extension_for(mime str) str:
+    var value = string.to_lower(string.trim(mime))
+    var semi = string.index_of(value, ";")
+    match semi:
+        Some(at):
+            value = string.trim(string.substring(value, 0, at))
+        None:
+            value = string.trim(value)
+    if value == "text/html":
+        return "html"
+    if value == "text/css":
+        return "css"
+    if value == "text/csv":
+        return "csv"
+    if value == "text/plain":
+        return "txt"
+    if value == "text/markdown":
+        return "md"
+    if value == "application/json":
+        return "json"
+    if value == "application/xml" or value == "text/xml":
+        return "xml"
+    if value == "application/yaml":
+        return "yaml"
+    if value == "application/toml":
+        return "toml"
+    if value == "text/javascript":
+        return "js"
+    if value == "application/wasm":
+        return "wasm"
+    if value == "application/pdf":
+        return "pdf"
+    if value == "application/zip":
+        return "zip"
+    if value == "application/gzip":
+        return "gz"
+    if value == "image/png":
+        return "png"
+    if value == "image/jpeg":
+        return "jpg"
+    if value == "image/gif":
+        return "gif"
+    if value == "image/webp":
+        return "webp"
+    if value == "image/svg+xml":
+        return "svg"
+    if value == "audio/mpeg":
+        return "mp3"
+    if value == "audio/wav":
+        return "wav"
+    if value == "video/mp4":
+        return "mp4"
+    if value == "video/webm":
+        return "webm"
+    if value == "font/woff2":
+        return "woff2"
+    return ""
+
+export fn is_text(mime str) bool:
+    var value = string.to_lower(string.trim(mime))
+    if string.starts_with(value, "text/"):
+        return true
+    if string.contains(value, "json") or string.contains(value, "xml"):
+        return true
+    if string.contains(value, "javascript") or string.contains(value, "yaml"):
+        return true
+    if string.contains(value, "toml") or string.contains(value, "csv"):
+        return true
+    if string.contains(value, "svg") or string.contains(value, "markdown"):
+        return true
+    return false
+
+export fn charset(mime str) str:
+    if is_text(mime):
+        if string.contains(string.to_lower(mime), "charset="):
+            return ""
+        return "utf-8"
+    return ""
+
+export fn parse(text str) Result(MediaType, Err):
+    var parts = string.split(text, ";")
+    if parts.len == 0:
+        return Err.Message("empty media type")
+    var head = string.trim(parts[0])
+    if head.len == 0:
+        return Err.Message("empty media type")
+    var at usize = 0
+    match string.index_of(head, "/"):
+        Some(value):
+            at = value
+        None:
+            return Err.Message("media type is missing a slash")
+    var main = string.to_lower(string.trim(string.substring(head, 0, at)))
+    var sub = string.to_lower(string.trim(string.substring(head, at + 1, head.len)))
+    if main.len == 0 or sub.len == 0:
+        return Err.Message("invalid media type")
+    var parameters = vec(Parameter)(0)
+    for i in range(1, parts.len):
+        var item = string.trim(parts[i])
+        if item.len == 0:
+            continue
+        match string.index_of(item, "="):
+            Some(eq):
+                var name = string.to_lower(string.trim(string.substring(item, 0, eq)))
+                var value = string.trim(string.substring(item, eq + 1, item.len))
+                if value.len >= 2 and value.ptr()[0] == 34 and value.ptr()[value.len - 1] == 34:
+                    value = string.substring(value, 1, value.len - 1)
+                if name.len > 0:
+                    parameters.push(Parameter(name, value))
+            None:
+                return Err.Message("invalid media type parameter")
+    return Fine(MediaType(main, sub, parameters))
+
+export fn format(media MediaType) str:
+    var out = media.main_type + "/" + media.subtype
+    for i in range(media.parameters.len):
+        out = out + "; " + media.parameters[i].name + "=" + media.parameters[i].value
+    return out
+
+export fn parameter(media MediaType, name str) Option(str):
+    var key = string.to_lower(name)
+    for i in range(media.parameters.len):
+        if media.parameters[i].name == key:
+            return Some(media.parameters[i].value)
+    return None
+
+export fn with_parameter(media MediaType, name str, value str) MediaType:
+    var key = string.to_lower(name)
+    var params = vec(Parameter)(0)
+    var replaced = false
+    for i in range(media.parameters.len):
+        if media.parameters[i].name == key:
+            params.push(Parameter(key, value))
+            replaced = true
+        else:
+            params.push(media.parameters[i])
+    if !replaced:
+        params.push(Parameter(key, value))
+    return MediaType(media.main_type, media.subtype, params)

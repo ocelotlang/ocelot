@@ -1153,6 +1153,11 @@ impl<'a> Parser<'a> {
                 self.end_line();
                 Some(Stmt::Continue { span: start })
             }
+            TokenKind::Pass => {
+                self.bump();
+                self.end_line();
+                Some(Stmt::Pass { span: start })
+            }
             TokenKind::Assert => {
                 self.bump();
                 let cond = self.parse_expr();
@@ -1355,28 +1360,43 @@ impl<'a> Parser<'a> {
         }
         let (name, name_span) = self.expect_ident("pattern name");
         let mut bindings = Vec::new();
+        let mut nested: Option<Box<Pattern>> = None;
         let mut end = name_span;
         if self.eat(&TokenKind::LParen) {
-            while !self.at(&TokenKind::RParen) && !self.at(&TokenKind::Eof) {
-                let binding_span = self.span();
-                let binding = if self.eat(&TokenKind::Underscore) {
-                    "_".to_string()
-                } else {
-                    self.expect_ident("binding name").0
-                };
-                bindings.push((binding, binding_span));
-                end = binding_span;
-                if !self.eat(&TokenKind::Comma) {
-                    break;
+            let nested_payload = matches!(self.peek(), TokenKind::Ident(_))
+                && matches!(self.peek_at(1), TokenKind::Dot | TokenKind::LParen);
+            if nested_payload {
+                let inner = self.parse_pattern();
+                end = end.merge(self.span());
+                nested = Some(Box::new(inner));
+            } else {
+                while !self.at(&TokenKind::RParen) && !self.at(&TokenKind::Eof) {
+                    let binding_span = self.span();
+                    let binding = if self.eat(&TokenKind::Underscore) {
+                        "_".to_string()
+                    } else {
+                        self.expect_ident("binding name").0
+                    };
+                    bindings.push((binding, binding_span));
+                    end = binding_span;
+                    if !self.eat(&TokenKind::Comma) {
+                        break;
+                    }
                 }
             }
             self.expect(&TokenKind::RParen, "`)`");
             end = end.merge(self.span());
         }
+        if nested.is_none() && self.eat(&TokenKind::Dot) {
+            let inner = self.parse_pattern();
+            end = end.merge(self.span());
+            nested = Some(Box::new(inner));
+        }
         Pattern::Variant {
             name,
             name_span,
             bindings,
+            nested,
             span: start.merge(end),
         }
     }
@@ -1708,7 +1728,7 @@ impl<'a> Parser<'a> {
             TokenKind::Minus => Some(UnOp::Neg),
             TokenKind::Not => Some(UnOp::Not),
             TokenKind::Bang => Some(UnOp::Not),
-            TokenKind::Caret => Some(UnOp::BitNot),
+            TokenKind::Caret | TokenKind::Tilde => Some(UnOp::BitNot),
             _ => None,
         };
         if let Some(op) = op {
@@ -2227,6 +2247,8 @@ fn token_text(kind: &TokenKind) -> &'static str {
         TokenKind::Var => "var",
         TokenKind::Break => "break",
         TokenKind::Continue => "continue",
+        TokenKind::Pass => "pass",
+        TokenKind::Tilde => "~",
         TokenKind::Assert => "assert",
         TokenKind::Test => "test",
         TokenKind::Use => "use",

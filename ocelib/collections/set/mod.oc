@@ -1,0 +1,94 @@
+export type Set(T):
+    items vec(T)
+
+export fn new(T)() ref Set(T):
+    return make Set(T)(vec(T)(0))
+
+export fn with_capacity(T)(n usize) ref Set(T):
+    var data = vec(T)(n)
+    data.clear()
+    return make Set(T)(data)
+
+export fn from_vec(T)(values vec(T)) ref Set(T):
+    var set = new(T)()
+    for i in range(values.len):
+        insert(set, values[i])
+    return set
+
+export fn len(T)(set ref Set(T)) usize:
+    return set.items.len
+
+export fn is_empty(T)(set ref Set(T)) bool:
+    return set.items.len == 0
+
+export fn contains(T)(set ref Set(T), value T) bool:
+    for i in range(set.items.len):
+        if set.items[i] == value:
+            return true
+    return false
+
+export fn insert(T)(set ref Set(T), value T) bool:
+    if contains(set, value):
+        return false
+    set.items.push(value)
+    return true
+
+export fn remove(T)(set ref Set(T), value T) bool:
+    for i in range(set.items.len):
+        if set.items[i] == value:
+            set.items[i] = set.items[set.items.len - 1]
+            set.items.pop()
+            return true
+    return false
+
+export fn clear(T)(set ref Set(T)) void:
+    set.items.clear()
+
+export fn to_vec(T)(set ref Set(T)) vec(T):
+    var out = vec(T)(0)
+    for i in range(set.items.len):
+        out.push(set.items[i])
+    return out
+
+export fn union(T)(left ref Set(T), right ref Set(T)) ref Set(T):
+    var out = new(T)()
+    for i in range(left.items.len):
+        insert(out, left.items[i])
+    for i in range(right.items.len):
+        insert(out, right.items[i])
+    return out
+
+export fn intersection(T)(left ref Set(T), right ref Set(T)) ref Set(T):
+    var out = new(T)()
+    for i in range(left.items.len):
+        if contains(right, left.items[i]):
+            insert(out, left.items[i])
+    return out
+
+export fn difference(T)(left ref Set(T), right ref Set(T)) ref Set(T):
+    var out = new(T)()
+    for i in range(left.items.len):
+        if !contains(right, left.items[i]):
+            insert(out, left.items[i])
+    return out
+
+export fn symmetric_difference(T)(left ref Set(T), right ref Set(T)) ref Set(T):
+    var out = new(T)()
+    for i in range(left.items.len):
+        if !contains(right, left.items[i]):
+            insert(out, left.items[i])
+    for i in range(right.items.len):
+        if !contains(left, right.items[i]):
+            insert(out, right.items[i])
+    return out
+
+export fn is_subset(T)(left ref Set(T), right ref Set(T)) bool:
+    for i in range(left.items.len):
+        if !contains(right, left.items[i]):
+            return false
+    return true
+
+export fn equals(T)(left ref Set(T), right ref Set(T)) bool:
+    if left.items.len != right.items.len:
+        return false
+    return is_subset(left, right)

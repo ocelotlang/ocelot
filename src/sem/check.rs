@@ -104,6 +104,16 @@ fn add_builtin_enums(ast: &mut Module) {
             span,
         }));
     }
+    if !has(ast, "Err") {
+        builtins.push(Item::Enum(EnumItem {
+            name: "Err".into(),
+            name_span: span,
+            generics: Vec::new(),
+            variants: vec![variant("Message", Some(ty("str")))],
+            is_exported: false,
+            span,
+        }));
+    }
     for item in builtins.into_iter().rev() {
         ast.items.insert(0, item);
     }
@@ -1823,28 +1833,69 @@ impl<'c, 'a> FnChecker<'c, 'a> {
                     return;
                 };
                 let info = self.ck.program.enum_by_id(id).clone();
-                let mut checked_arms = Vec::new();
+                let mut groups: Vec<(String, Vec<&MatchArm>)> = Vec::new();
+                let mut wildcard: Option<&MatchArm> = None;
                 for arm in arms {
-                    let (variant, bindings) = match &arm.pattern {
-                        Pattern::Wildcard { .. } => (None, Vec::new()),
-                        Pattern::Variant {
-                            name,
-                            name_span,
-                            bindings,
-                            ..
-                        } => {
-                            let lookup = if info.name == "Result" && name == "Error" {
-                                "Err"
+                    match &arm.pattern {
+                        Pattern::Wildcard { .. } => {
+                            wildcard = Some(arm);
+                            break;
+                        }
+                        Pattern::Variant { name, .. } => {
+                            if let Some(group) = groups.iter_mut().find(|(n, _)| n == name) {
+                                group.1.push(arm);
                             } else {
-                                name.as_str()
-                            };
-                            let Some(v) = info.variants.iter().find(|v| v.name == lookup).cloned()
-                            else {
-                                self.ck.diags.items.push(Diagnostic::error(
-                                    "E0326",
-                                    format!("`{}` has no variant `{}`", info.name, name),
-                                    *name_span,
-                                ));
+                                groups.push((name.clone(), vec![arm]));
+                            }
+                        }
+                    }
+                }
+                let mut checked_arms = Vec::new();
+                for (variant_name, group_arms) in groups {
+                    let first = group_arms[0];
+                    let name_span = match &first.pattern {
+                        Pattern::Variant { name_span, .. } => *name_span,
+                        _ => first.span,
+                    };
+                    let Some(v) = info
+                        .variants
+                        .iter()
+                        .find(|v| v.name == variant_name)
+                        .cloned()
+                    else {
+                        self.ck.diags.items.push(Diagnostic::error(
+                            "E0326",
+                            format!("`{}` has no variant `{}`", info.name, variant_name),
+                            name_span,
+                        ));
+                        continue;
+                    };
+                    let has_nested = group_arms.iter().any(|arm| {
+                        matches!(
+                            &arm.pattern,
+                            Pattern::Variant {
+                                nested: Some(_),
+                                ..
+                            }
+                        )
+                    });
+                    let payload_is_enum = v
+                        .payload
+                        .as_ref()
+                        .map(|t| matches!(self.ck.resolve_ty(t), Ty::Enum(_)))
+                        .unwrap_or(false);
+                    if has_nested && !payload_is_enum {
+                        self.ck.diags.items.push(Diagnostic::error(
+                            "E0327",
+                            "nested patterns require an enum payload",
+                            name_span,
+                        ));
+                        continue;
+                    }
+                    let needs_inner = has_nested || (group_arms.len() > 1 && payload_is_enum);
+                    if !needs_inner {
+                        for arm in group_arms {
+                            let Pattern::Variant { bindings, .. } = &arm.pattern else {
                                 continue;
                             };
                             let bound = match &v.payload {
@@ -1854,25 +1905,26 @@ impl<'c, 'a> FnChecker<'c, 'a> {
                                             "E0327",
                                             format!(
                                                 "variant `{}` binds one value, found {}",
-                                                name,
+                                                variant_name,
                                                 bindings.len()
                                             ),
-                                            *name_span,
+                                            name_span,
                                         ));
                                         continue;
                                     }
-                                    let mut out = Vec::new();
                                     self.scopes.push(HashMap::new());
                                     let var = self.define(&bindings[0].0, payload_ty.clone());
-                                    out.push((var, payload_ty.clone()));
-                                    out
+                                    vec![(var, payload_ty.clone())]
                                 }
                                 None => {
                                     if !bindings.is_empty() {
                                         self.ck.diags.items.push(Diagnostic::error(
                                             "E0327",
-                                            format!("variant `{}` does not bind a value", name),
-                                            *name_span,
+                                            format!(
+                                                "variant `{}` does not bind a value",
+                                                variant_name
+                                            ),
+                                            name_span,
                                         ));
                                     }
                                     Vec::new()
@@ -1888,13 +1940,123 @@ impl<'c, 'a> FnChecker<'c, 'a> {
                                 body,
                                 span: arm.span,
                             });
-                            continue;
                         }
+                        continue;
+                    }
+                    let Some(payload_ty) = v.payload.clone() else {
+                        for arm in group_arms {
+                            let Pattern::Variant { bindings, .. } = &arm.pattern else {
+                                continue;
+                            };
+                            if !bindings.is_empty() {
+                                self.ck.diags.items.push(Diagnostic::error(
+                                    "E0327",
+                                    format!("variant `{}` does not bind a value", variant_name),
+                                    name_span,
+                                ));
+                                continue;
+                            }
+                            let body = self.check_stmts(&arm.body);
+                            checked_arms.push(TMatchArm {
+                                variant: Some(v.tag),
+                                bindings: Vec::new(),
+                                body,
+                                span: arm.span,
+                            });
+                        }
+                        continue;
                     };
+                    self.scopes.push(HashMap::new());
+                    let temp_name = format!("__oc_match_{}", self.ck.new_var());
+                    let var = self.define(&temp_name, payload_ty.clone());
+                    let mut inner_arms = Vec::new();
+                    for arm in group_arms {
+                        match &arm.pattern {
+                            Pattern::Variant {
+                                bindings,
+                                nested: Some(inner_pattern),
+                                ..
+                            } => {
+                                if !bindings.is_empty() {
+                                    self.ck.diags.items.push(Diagnostic::error(
+                                        "E0327",
+                                        "a nested pattern cannot bind the outer payload",
+                                        name_span,
+                                    ));
+                                    continue;
+                                }
+                                inner_arms.push(MatchArm {
+                                    pattern: (**inner_pattern).clone(),
+                                    body: arm.body.clone(),
+                                    span: arm.span,
+                                });
+                            }
+                            Pattern::Variant {
+                                bindings,
+                                nested: None,
+                                ..
+                            } => {
+                                if bindings.len() != 1 {
+                                    self.ck.diags.items.push(Diagnostic::error(
+                                        "E0327",
+                                        format!(
+                                            "variant `{}` binds one value, found {}",
+                                            variant_name,
+                                            bindings.len()
+                                        ),
+                                        name_span,
+                                    ));
+                                    continue;
+                                }
+                                let mut body = Vec::new();
+                                body.push(Stmt::Var {
+                                    name: bindings[0].0.clone(),
+                                    name_span: bindings[0].1,
+                                    ty: None,
+                                    value: Some(Expr {
+                                        kind: ExprKind::Var(temp_name.clone()),
+                                        span: bindings[0].1,
+                                    }),
+                                    else_body: None,
+                                    span: bindings[0].1,
+                                });
+                                body.extend(arm.body.iter().cloned());
+                                inner_arms.push(MatchArm {
+                                    pattern: Pattern::Wildcard { span: arm.span },
+                                    body,
+                                    span: arm.span,
+                                });
+                            }
+                            Pattern::Wildcard { .. } => {}
+                        }
+                    }
+                    inner_arms.push(MatchArm {
+                        pattern: Pattern::Wildcard { span: first.span },
+                        body: vec![Stmt::Pass { span: first.span }],
+                        span: first.span,
+                    });
+                    let inner_stmt = Stmt::Match {
+                        value: Expr {
+                            kind: ExprKind::Var(temp_name),
+                            span: first.span,
+                        },
+                        arms: inner_arms,
+                        span: first.span,
+                    };
+                    let body = self.check_stmts(&[inner_stmt]);
+                    self.scopes.pop();
+                    checked_arms.push(TMatchArm {
+                        variant: Some(v.tag),
+                        bindings: vec![(var, payload_ty)],
+                        body,
+                        span: first.span,
+                    });
+                }
+                if let Some(arm) = wildcard {
                     let body = self.check_stmts(&arm.body);
                     checked_arms.push(TMatchArm {
-                        variant,
-                        bindings,
+                        variant: None,
+                        bindings: Vec::new(),
                         body,
                         span: arm.span,
                     });
@@ -1926,6 +2088,7 @@ impl<'c, 'a> FnChecker<'c, 'a> {
                 }
                 out.push(TStmt::Continue { span: *span });
             }
+            Stmt::Pass { .. } => {}
             Stmt::Assert { cond, span } => {
                 let cond = self.check_expr(cond);
                 let cond = self.coerce(cond, &Ty::Bool, *span);
@@ -2552,12 +2715,43 @@ impl<'c, 'a> FnChecker<'c, 'a> {
         }
     }
 
+    fn check_err_message(&mut self, args: &[Expr], span: Span) -> TExpr {
+        let Some(error_idx) = self.ck.enum_names.get("Err").copied() else {
+            return self.error("E0328", "builtin `Error` is not available", span);
+        };
+        let Some(payload) = self.check_enum_variant(error_idx, "Message", args, span) else {
+            return self.error("E0321", "invalid `Err.Message` constructor", span);
+        };
+        let Some(result_idx) = self.ck.enum_names.get("Result").copied() else {
+            return self.error("E0328", "`Result` is not available", span);
+        };
+        let success = self.ck.fresh_infer();
+        let ty = self.ck.instantiate_enum(result_idx, vec![success, payload.ty.clone()]);
+        let Ty::Enum(id) = self.ck.resolve_ty(&ty) else {
+            return self.error("E0321", "invalid `Err.Message` constructor", span);
+        };
+        let info = self.ck.program.enum_by_id(id).clone();
+        let Some(variant) = info.variants.iter().find(|v| v.name == "Err").cloned() else {
+            return self.error("E0328", "`Result` has no `Err` variant", span);
+        };
+        TExpr {
+            kind: TExprKind::EnumNew {
+                enum_id: id,
+                variant: variant.tag,
+                payload: Some(Box::new(payload)),
+            },
+            ty: Ty::Enum(id),
+            span,
+            constant: None,
+        }
+    }
+
     fn check_variant_ctor(&mut self, name: &str, args: &[Expr], span: Span) -> Option<TExpr> {
         let (enum_name, variant_name, needs_payload) = match name {
             "Some" => ("Option", "Some", true),
             "None" => ("Option", "None", false),
             "Fine" => ("Result", "Fine", true),
-            "Err" | "Error" => ("Result", "Err", true),
+            "Err" => ("Result", "Err", true),
             _ => return None,
         };
         let def_idx = self.ck.enum_names.get(enum_name).copied()?;
@@ -2589,7 +2783,7 @@ impl<'c, 'a> FnChecker<'c, 'a> {
                 checked.as_ref().map(|e| e.ty.clone()).unwrap_or(Ty::Void),
                 self.ck.fresh_infer(),
             ],
-            "Err" | "Error" => vec![
+            "Err" => vec![
                 self.ck.fresh_infer(),
                 checked.as_ref().map(|e| e.ty.clone()).unwrap_or(Ty::Void),
             ],
@@ -3025,6 +3219,9 @@ impl<'c, 'a> FnChecker<'c, 'a> {
     fn check_call(&mut self, callee: &Expr, args: &[Expr], span: Span) -> TExpr {
         if let ExprKind::Member { base, name, .. } = &callee.kind {
             if let ExprKind::Var(root) = &base.kind {
+                if root == "Err" && name == "Message" {
+                    return self.check_err_message(args, span);
+                }
                 if let Some(def_idx) = self.ck.enum_names.get(root).copied() {
                     if let Some(ctor) = self.check_enum_variant(def_idx, name, args, span) {
                         return ctor;

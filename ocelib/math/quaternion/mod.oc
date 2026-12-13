@@ -1,0 +1,167 @@
+use std/math
+
+export type Vec3:
+    x f64
+    y f64
+    z f64
+
+export type Quat:
+    w f64
+    x f64
+    y f64
+    z f64
+
+export type AxisAngle:
+    axis Vec3
+    angle f64
+
+export fn vec3(x f64, y f64, z f64) Vec3:
+    return Vec3(x, y, z)
+
+export fn v_add(a Vec3, b Vec3) Vec3:
+    return Vec3(a.x + b.x, a.y + b.y, a.z + b.z)
+
+export fn v_sub(a Vec3, b Vec3) Vec3:
+    return Vec3(a.x - b.x, a.y - b.y, a.z - b.z)
+
+export fn v_scale(a Vec3, s f64) Vec3:
+    return Vec3(a.x * s, a.y * s, a.z * s)
+
+export fn v_negate(a Vec3) Vec3:
+    return Vec3(0.0 - a.x, 0.0 - a.y, 0.0 - a.z)
+
+export fn v_dot(a Vec3, b Vec3) f64:
+    return a.x * b.x + a.y * b.y + a.z * b.z
+
+export fn v_cross(a Vec3, b Vec3) Vec3:
+    return Vec3(a.y * b.z - a.z * b.y, a.z * b.x - a.x * b.z, a.x * b.y - a.y * b.x)
+
+export fn v_length_squared(a Vec3) f64:
+    return v_dot(a, a)
+
+export fn v_length(a Vec3) f64:
+    return math.sqrt(v_dot(a, a))
+
+export fn v_distance(a Vec3, b Vec3) f64:
+    return v_length(v_sub(a, b))
+
+export fn v_normalize(a Vec3) Vec3:
+    var length = v_length(a)
+    if length == 0.0:
+        return Vec3(0.0, 0.0, 0.0)
+    return v_scale(a, 1.0 / length)
+
+export fn v_lerp(a Vec3, b Vec3, t f64) Vec3:
+    var x = a.x + (b.x - a.x) * t
+    var y = a.y + (b.y - a.y) * t
+    var z = a.z + (b.z - a.z) * t
+    return Vec3(x, y, z)
+
+export fn identity() Quat:
+    return Quat(1.0, 0.0, 0.0, 0.0)
+
+export fn from_axis_angle(axis Vec3, angle f64) Quat:
+    var unit = v_normalize(axis)
+    var half = angle * 0.5
+    var s = math.sin(half)
+    return Quat(math.cos(half), unit.x * s, unit.y * s, unit.z * s)
+
+export fn from_euler(pitch f64, yaw f64, roll f64) Quat:
+    var cp = math.cos(pitch * 0.5)
+    var sp = math.sin(pitch * 0.5)
+    var cy = math.cos(yaw * 0.5)
+    var sy = math.sin(yaw * 0.5)
+    var cr = math.cos(roll * 0.5)
+    var sr = math.sin(roll * 0.5)
+    var w = cr * cp * cy + sr * sp * sy
+    var x = sr * cp * cy - cr * sp * sy
+    var y = cr * sp * cy + sr * cp * sy
+    var z = cr * cp * sy - sr * sp * cy
+    return Quat(w, x, y, z)
+
+export fn add(a Quat, b Quat) Quat:
+    return Quat(a.w + b.w, a.x + b.x, a.y + b.y, a.z + b.z)
+
+export fn sub(a Quat, b Quat) Quat:
+    return Quat(a.w - b.w, a.x - b.x, a.y - b.y, a.z - b.z)
+
+export fn scale(a Quat, s f64) Quat:
+    return Quat(a.w * s, a.x * s, a.y * s, a.z * s)
+
+export fn negate(a Quat) Quat:
+    return Quat(0.0 - a.w, 0.0 - a.x, 0.0 - a.y, 0.0 - a.z)
+
+export fn mul(a Quat, b Quat) Quat:
+    var w = a.w * b.w - a.x * b.x - a.y * b.y - a.z * b.z
+    var x = a.w * b.x + a.x * b.w + a.y * b.z - a.z * b.y
+    var y = a.w * b.y - a.x * b.z + a.y * b.w + a.z * b.x
+    var z = a.w * b.z + a.x * b.y - a.y * b.x + a.z * b.w
+    return Quat(w, x, y, z)
+
+export fn dot(a Quat, b Quat) f64:
+    return a.w * b.w + a.x * b.x + a.y * b.y + a.z * b.z
+
+export fn norm_squared(a Quat) f64:
+    return dot(a, a)
+
+export fn norm(a Quat) f64:
+    return math.sqrt(dot(a, a))
+
+export fn normalize(a Quat) Quat:
+    var length = norm(a)
+    if length == 0.0:
+        return identity()
+    return scale(a, 1.0 / length)
+
+export fn conjugate(a Quat) Quat:
+    return Quat(a.w, 0.0 - a.x, 0.0 - a.y, 0.0 - a.z)
+
+export fn inverse(a Quat) Quat:
+    var n = norm_squared(a)
+    if n == 0.0:
+        return identity()
+    return scale(conjugate(a), 1.0 / n)
+
+export fn rotate_vec3(q Quat, v Vec3) Vec3:
+    var unit = normalize(q)
+    var point = Quat(0.0, v.x, v.y, v.z)
+    var result = mul(mul(unit, point), conjugate(unit))
+    return Vec3(result.x, result.y, result.z)
+
+export fn slerp(a Quat, b Quat, t f64) Quat:
+    var left = normalize(a)
+    var right = normalize(b)
+    var cosine = dot(left, right)
+    if cosine < 0.0:
+        right = negate(right)
+        cosine = 0.0 - cosine
+    if cosine > 0.9995:
+        var w = left.w + (right.w - left.w) * t
+        var x = left.x + (right.x - left.x) * t
+        var y = left.y + (right.y - left.y) * t
+        var z = left.z + (right.z - left.z) * t
+        return normalize(Quat(w, x, y, z))
+    var theta = math.acos(math.clamp(cosine, 0.0 - 1.0, 1.0))
+    var sin_theta = math.sin(theta)
+    var wa = math.sin((1.0 - t) * theta) / sin_theta
+    var wb = math.sin(t * theta) / sin_theta
+    return add(scale(left, wa), scale(right, wb))
+
+export fn to_axis_angle(q Quat) AxisAngle:
+    var unit = normalize(q)
+    var angle = 2.0 * math.acos(math.clamp(unit.w, 0.0 - 1.0, 1.0))
+    var s = math.sqrt(1.0 - unit.w * unit.w)
+    if s < 0.000001:
+        return AxisAngle(Vec3(1.0, 0.0, 0.0), 0.0)
+    return AxisAngle(Vec3(unit.x / s, unit.y / s, unit.z / s), angle)
+
+export fn approx_eq(a Quat, b Quat, tolerance f64) bool:
+    if math.abs(a.w - b.w) > tolerance:
+        return false
+    if math.abs(a.x - b.x) > tolerance:
+        return false
+    if math.abs(a.y - b.y) > tolerance:
+        return false
+    if math.abs(a.z - b.z) > tolerance:
+        return false
+    return true

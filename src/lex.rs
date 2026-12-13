@@ -38,6 +38,7 @@ pub enum TokenKind {
     Var,
     Break,
     Continue,
+    Pass,
     Assert,
     Test,
     Use,
@@ -87,6 +88,7 @@ pub enum TokenKind {
     Amp,
     Pipe,
     Caret,
+    Tilde,
     Shl,
     Shr,
     Bang,
@@ -441,6 +443,7 @@ impl<'a> Lexer<'a> {
             "var" => TokenKind::Var,
             "break" => TokenKind::Break,
             "continue" => TokenKind::Continue,
+            "pass" => TokenKind::Pass,
             "assert" => TokenKind::Assert,
             "test" => TokenKind::Test,
             "use" => TokenKind::Use,
@@ -758,6 +761,10 @@ impl<'a> Lexer<'a> {
             b'^' => {
                 self.pos += 1;
                 TokenKind::Caret
+            }
+            b'~' => {
+                self.pos += 1;
+                TokenKind::Tilde
             }
             b';' => {
                 self.pos += 1;

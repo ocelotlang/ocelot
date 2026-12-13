@@ -1,0 +1,160 @@
+export type Node(T):
+    value T
+    left Option(ref Node(T))
+    right Option(ref Node(T))
+
+export type Tree(T):
+    root Option(ref Node(T))
+    count usize
+
+export fn new(T)() ref Tree(T):
+    return make Tree(T)(None, 0)
+
+export fn len(T)(tree ref Tree(T)) usize:
+    return tree.count
+
+export fn is_empty(T)(tree ref Tree(T)) bool:
+    return tree.count == 0
+
+export fn clear(T)(tree ref Tree(T)) void:
+    tree.root = None
+    tree.count = 0
+
+fn contains_node(T, F)(root Option(ref Node(T)), value T, less F) bool where F: fn(T, T) bool:
+    match root:
+        None:
+            return false
+        Some(node):
+            if less(value, node.value):
+                return contains_node(node.left, value, less)
+            if less(node.value, value):
+                return contains_node(node.right, value, less)
+            return true
+
+export fn contains(T, F)(tree ref Tree(T), value T, less F) bool where F: fn(T, T) bool:
+    return contains_node(tree.root, value, less)
+
+fn insert_node(T, F)(root Option(ref Node(T)), value T, less F) Option(ref Node(T)) where F: fn(T, T) bool:
+    match root:
+        None:
+            return Some(make Node(value, None, None))
+        Some(node):
+            if less(value, node.value):
+                node.left = insert_node(node.left, value, less)
+            elif less(node.value, value):
+                node.right = insert_node(node.right, value, less)
+            return Some(node)
+
+export fn insert(T, F)(tree ref Tree(T), value T, less F) bool where F: fn(T, T) bool:
+    if contains_node(tree.root, value, less):
+        return false
+    tree.root = insert_node(tree.root, value, less)
+    tree.count += 1
+    return true
+
+fn min_node(T)(root Option(ref Node(T))) Option(ref Node(T)):
+    var current = root
+    for:
+        match current:
+            Some(node):
+                match node.left:
+                    Some(left):
+                        current = Some(left)
+                    None:
+                        return Some(node)
+            None:
+                return None
+
+fn max_node(T)(root Option(ref Node(T))) Option(ref Node(T)):
+    var current = root
+    for:
+        match current:
+            Some(node):
+                match node.right:
+                    Some(right):
+                        current = Some(right)
+                    None:
+                        return Some(node)
+            None:
+                return None
+
+fn remove_node(T, F)(root Option(ref Node(T)), value T, less F) Option(ref Node(T)) where F: fn(T, T) bool:
+    match root:
+        None:
+            return None
+        Some(node):
+            if less(value, node.value):
+                node.left = remove_node(node.left, value, less)
+                return Some(node)
+            if less(node.value, value):
+                node.right = remove_node(node.right, value, less)
+                return Some(node)
+            match node.left:
+                None:
+                    return node.right
+                Some(_):
+                    match node.right:
+                        None:
+                            return node.left
+                        Some(_):
+                            match min_node(node.right):
+                                Some(successor):
+                                    node.value = successor.value
+                                    node.right = remove_node(node.right, successor.value, less)
+                                    return Some(node)
+                                None:
+                                    return node.left
+
+export fn remove(T, F)(tree ref Tree(T), value T, less F) bool where F: fn(T, T) bool:
+    if !contains_node(tree.root, value, less):
+        return false
+    tree.root = remove_node(tree.root, value, less)
+    tree.count -= 1
+    return true
+
+export fn min(T)(tree ref Tree(T), default T) T:
+    match min_node(tree.root):
+        Some(node):
+            return node.value
+        None:
+            return default
+
+export fn max(T)(tree ref Tree(T), default T) T:
+    match max_node(tree.root):
+        Some(node):
+            return node.value
+        None:
+            return default
+
+fn collect_into(T)(node Option(ref Node(T)), out vec(T)) vec(T):
+    match node:
+        Some(n):
+            var result = collect_into(n.left, out)
+            result.push(n.value)
+            result = collect_into(n.right, result)
+            return result
+        None:
+            return out
+
+export fn to_vec(T)(tree ref Tree(T)) vec(T):
+    return collect_into(tree.root, vec(T)(0))
+
+fn height_node(T)(node Option(ref Node(T))) usize:
+    match node:
+        Some(n):
+            var left = height_node(n.left)
+            var right = height_node(n.right)
+            if left > right:
+                return left + 1
+            return right + 1
+        None:
+            return 0
+
+export fn height(T)(tree ref Tree(T)) usize:
+    return height_node(tree.root)
+
+export fn from_vec(T, F)(items vec(T), less F) ref Tree(T) where F: fn(T, T) bool:
+    var tree = new(T)()
+    for i in range(items.len):
+        insert(tree, items[i], less)
+    return tree

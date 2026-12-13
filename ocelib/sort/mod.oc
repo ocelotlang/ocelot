@@ -1,0 +1,101 @@
+export fn less_i32(a i32, b i32) bool:
+    return a < b
+
+export fn less_i64(a i64, b i64) bool:
+    return a < b
+
+export fn less_u32(a u32, b u32) bool:
+    return a < b
+
+export fn less_u64(a u64, b u64) bool:
+    return a < b
+
+export fn less_usize(a usize, b usize) bool:
+    return a < b
+
+export fn less_f64(a f64, b f64) bool:
+    return a < b
+
+export fn less_str(a str, b str) bool:
+    return a < b
+
+fn merge(T, F)(left vec(T), right vec(T), less F) vec(T) where F: fn(T, T) bool:
+    var out = vec(T)(0)
+    var i usize = 0
+    var j usize = 0
+    for i < left.len or j < right.len:
+        if j >= right.len:
+            out.push(left[i])
+            i += 1
+        elif i >= left.len:
+            out.push(right[j])
+            j += 1
+        elif less(right[j], left[i]):
+            out.push(right[j])
+            j += 1
+        else:
+            out.push(left[i])
+            i += 1
+    return out
+
+export fn sort(T, F)(items vec(T), less F) vec(T) where F: fn(T, T) bool:
+    if items.len < 2:
+        var single = vec(T)(0)
+        for i in range(items.len):
+            single.push(items[i])
+        return single
+    var mid = items.len / 2
+    var left = vec(T)(0)
+    var right = vec(T)(0)
+    for i in range(mid):
+        left.push(items[i])
+    for i in range(mid, items.len):
+        right.push(items[i])
+    return merge(sort(left, less), sort(right, less), less)
+
+export fn sort_in_place(T, F)(items vec(T), less F) void where F: fn(T, T) bool:
+    var ordered = sort(items, less)
+    for i in range(items.len):
+        items[i] = ordered[i]
+
+export fn is_sorted(T, F)(items vec(T), less F) bool where F: fn(T, T) bool:
+    if items.len < 2:
+        return true
+    for i in range(1, items.len):
+        if less(items[i], items[i - 1]):
+            return false
+    return true
+
+export fn binary_search(T, F)(items vec(T), value T, less F) Option(usize) where F: fn(T, T) bool:
+    var low usize = 0
+    var high = items.len
+    for low < high:
+        var mid = low + (high - low) / 2
+        if less(items[mid], value):
+            low = mid + 1
+        elif less(value, items[mid]):
+            high = mid
+        else:
+            return Some(mid)
+    return None
+
+export fn sort_i32(items vec(i32)) vec(i32):
+    return sort(items, less_i32)
+
+export fn sort_i64(items vec(i64)) vec(i64):
+    return sort(items, less_i64)
+
+export fn sort_u32(items vec(u32)) vec(u32):
+    return sort(items, less_u32)
+
+export fn sort_u64(items vec(u64)) vec(u64):
+    return sort(items, less_u64)
+
+export fn sort_usize(items vec(usize)) vec(usize):
+    return sort(items, less_usize)
+
+export fn sort_f64(items vec(f64)) vec(f64):
+    return sort(items, less_f64)
+
+export fn sort_strings(items vec(str)) vec(str):
+    return sort(items, less_str)

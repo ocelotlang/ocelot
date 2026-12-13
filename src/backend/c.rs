@@ -1581,8 +1581,15 @@ fn const_c(value: &ConstValue, ty: &Ty, program: &Program) -> String {
             }
         }
         ConstValue::Float(v) => {
+            if v.is_nan() {
+                return format!("({})NAN", c_type(ty, program));
+            }
+            if v.is_infinite() {
+                let literal = if *v < 0.0 { "-INFINITY" } else { "INFINITY" };
+                return format!("({}){}", c_type(ty, program), literal);
+            }
             let mut s = format!("{}", v);
-            if !s.contains('.') && !s.contains('e') && !s.contains("inf") && !s.contains("NaN") {
+            if !s.contains('.') && !s.contains('e') {
                 s.push_str(".0");
             }
             format!("({}){}", c_type(ty, program), s)

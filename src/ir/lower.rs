@@ -11,6 +11,7 @@ struct LoopCtx {
     exit: BlockId,
     continue_block: BlockId,
     params: Vec<(VarId, ValueId)>,
+    exit_values: Vec<(VarId, ValueId)>,
 }
 
 struct Builder {
@@ -240,7 +241,12 @@ impl Builder {
             TStmt::Break { .. } => {
                 if let Some(ctx) = self.loops.last() {
                     let exit = ctx.exit;
-                    self.br(exit, Vec::new());
+                    let args = ctx
+                        .exit_values
+                        .iter()
+                        .map(|(var, default)| self.env.get(var).copied().unwrap_or(*default))
+                        .collect();
+                    self.br(exit, args);
                 }
             }
             TStmt::Continue { .. } => {
@@ -502,6 +508,49 @@ impl Builder {
         self.join_envs(&pre_env, live);
     }
 
+    fn lower_logical(&mut self, op: BinOp, lhs: &TExpr, rhs: &TExpr) -> ValueId {
+        let lhs_value = self.lower_expr(lhs);
+        let pre_env = self.env.clone();
+        let rhs_block = self.new_block();
+        let short_block = self.new_block();
+        let (then_block, else_block) = if op == BinOp::And {
+            (rhs_block, short_block)
+        } else {
+            (short_block, rhs_block)
+        };
+        self.cond_br(lhs_value, then_block, Vec::new(), else_block, Vec::new());
+
+        self.switch(rhs_block);
+        self.env = pre_env.clone();
+        let rhs_value = self.lower_expr(rhs);
+        let rhs_live = !self.terminated;
+        let rhs_end = self.current;
+
+        self.switch(short_block);
+        let short_value = self.const_value(ConstValue::Bool(op == BinOp::Or), Ty::Bool);
+        let short_live = !self.terminated;
+        let short_end = self.current;
+
+        let join_value = self.value(Ty::Bool);
+        let join = self.func.blocks.len() as BlockId;
+        self.func.blocks.push(Block {
+            params: vec![(join_value, Ty::Bool)],
+            insts: Vec::new(),
+            term: Terminator::Unreachable,
+        });
+        if rhs_live {
+            self.switch(rhs_end);
+            self.br(join, vec![rhs_value]);
+        }
+        if short_live {
+            self.switch(short_end);
+            self.br(join, vec![short_value]);
+        }
+        self.switch(join);
+        self.env = pre_env;
+        join_value
+    }
+
     fn lower_while(&mut self, cond: &TExpr, body: &[TStmt]) {
         let pre_env = self.env.clone();
         let keys = Builder::sorted_env_keys(&pre_env);
@@ -513,13 +562,15 @@ impl Builder {
         self.env = header_env.clone();
         let cond_v = self.lower_expr(cond);
         let body_block = self.new_block();
-        let exit = self.new_block();
-        self.cond_br(cond_v, body_block, Vec::new(), exit, Vec::new());
+        let (exit, exit_env, exit_params) = self.make_block_params(&keys, &header_env);
+        let exit_args: Vec<ValueId> = keys.iter().map(|k| header_env[k]).collect();
+        self.cond_br(cond_v, body_block, Vec::new(), exit, exit_args);
 
         self.loops.push(LoopCtx {
             exit,
             continue_block: header,
             params: header_params.clone(),
+            exit_values: exit_params,
         });
         self.switch(body_block);
         self.emit(Inst::Safepoint);
@@ -535,7 +586,7 @@ impl Builder {
         self.loops.pop();
 
         self.switch(exit);
-        self.env = header_env;
+        self.env = exit_env;
     }
 
     fn lower_loop_values(&mut self, var: VarId, lo: ValueId, hi: ValueId, body: &[TStmt]) {
@@ -562,14 +613,16 @@ impl Builder {
             rhs: hi,
         });
         let body_block = self.new_block();
-        let exit = self.new_block();
-        self.cond_br(cond, body_block, Vec::new(), exit, Vec::new());
+        let (exit, exit_env, exit_params) = self.make_block_params(&keys, &header_env);
+        let exit_args: Vec<ValueId> = keys.iter().map(|k| header_env[k]).collect();
+        self.cond_br(cond, body_block, Vec::new(), exit, exit_args);
         let (latch, latch_env, latch_params) = self.make_block_params(&keys, &header_env);
 
         self.loops.push(LoopCtx {
             exit,
             continue_block: latch,
             params: latch_params.clone(),
+            exit_values: exit_params,
         });
         self.switch(body_block);
         self.env = header_env.clone();
@@ -602,7 +655,7 @@ impl Builder {
         self.br(header, args);
 
         self.switch(exit);
-        self.env = header_env;
+        self.env = exit_env;
     }
 
     fn build_capture_ctx(&mut self, keys: &[VarId]) -> ValueId {
@@ -1283,6 +1336,9 @@ impl Builder {
                 dst
             }
             TExprKind::Binary(op, lhs, rhs) => {
+                if *op == BinOp::And || *op == BinOp::Or {
+                    return self.lower_logical(*op, lhs, rhs);
+                }
                 let a = self.lower_expr(lhs);
                 let b = self.lower_expr(rhs);
                 if lhs.ty == Ty::Str && *op == BinOp::Add {

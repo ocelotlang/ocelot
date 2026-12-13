@@ -1,0 +1,129 @@
+fn encode_char(index u8, url bool) u8:
+    if index < 26:
+        return 65 + index
+    if index < 52:
+        return 97 + (index - 26)
+    if index < 62:
+        return 48 + (index - 52)
+    if url:
+        if index == 62:
+            return 45
+        return 95
+    if index == 62:
+        return 43
+    return 47
+
+fn decode_char(c u8, url bool) u8:
+    if c >= 65 and c <= 90:
+        return c - 65
+    if c >= 97 and c <= 122:
+        return c - 97 + 26
+    if c >= 48 and c <= 57:
+        return c - 48 + 52
+    if c == 43:
+        return 62
+    if c == 47:
+        return 63
+    if url and c == 45:
+        return 62
+    if url and c == 95:
+        return 63
+    return 255
+
+fn is_space(c u8) bool:
+    return c == 32 or c == 9 or c == 10 or c == 13
+
+fn encode_impl(data vec(u8), url bool) str:
+    var out = vec(u8)(0)
+    var i usize = 0
+    for i < data.len:
+        var b0 = data[i]
+        var b1 u8 = 0
+        var b2 u8 = 0
+        if i + 1 < data.len:
+            b1 = data[i + 1]
+        if i + 2 < data.len:
+            b2 = data[i + 2]
+        out.push(encode_char(b0 >> 2, url))
+        out.push(encode_char(((b0 & 3) << 4) | (b1 >> 4), url))
+        if i + 1 < data.len:
+            out.push(encode_char(((b1 & 15) << 2) | (b2 >> 6), url))
+        else:
+            out.push(61)
+        if i + 2 < data.len:
+            out.push(encode_char(b2 & 63, url))
+        else:
+            out.push(61)
+        i += 3
+    return out.to_str()
+
+fn decode_impl(text str, url bool) Result(vec(u8), Err):
+    var out = vec(u8)(0)
+    var data = text.ptr()
+    var buffer u32 = 0
+    var bits u32 = 0
+    var pad usize = 0
+    var saw_pad = false
+    for i in range(text.len):
+        var c = data[i]
+        if is_space(c):
+            continue
+        if c == 61:
+            pad += 1
+            saw_pad = true
+            continue
+        if saw_pad:
+            return Err.Message("invalid base64 padding")
+        var value = decode_char(c, url)
+        if value == 255:
+            return Err.Message("invalid base64 character")
+        buffer = (buffer << 6) | (value as u32)
+        bits += 6
+        if bits >= 8:
+            bits -= 8
+            out.push(((buffer >> bits) & 0xFF) as u8)
+    if pad > 2:
+        return Err.Message("invalid base64 padding")
+    if bits >= 6:
+        return Err.Message("truncated base64 data")
+    return Fine(out)
+
+export fn encode(data vec(u8)) str:
+    return encode_impl(data, false)
+
+export fn encode_url(data vec(u8)) str:
+    return encode_impl(data, true)
+
+export fn decode(text str) Result(vec(u8), Err):
+    return decode_impl(text, false)
+
+export fn decode_url(text str) Result(vec(u8), Err):
+    return decode_impl(text, true)
+
+export fn encode_str(text str) str:
+    var data = vec(u8)(0)
+    var raw = text.ptr()
+    for i in range(text.len):
+        data.push(raw[i])
+    return encode(data)
+
+export fn encode_str_url(text str) str:
+    var data = vec(u8)(0)
+    var raw = text.ptr()
+    for i in range(text.len):
+        data.push(raw[i])
+    return encode_url(data)
+
+export fn decode_str(text str) Result(str, Err):
+    match decode(text):
+        Fine(data):
+            return Fine(data.to_str())
+        Err(e):
+            return Err(e)
+
+export fn decode_str_url(text str) Result(str, Err):
+    match decode_url(text):
+        Fine(data):
+            return Fine(data.to_str())
+        Err(e):
+            return Err(e)

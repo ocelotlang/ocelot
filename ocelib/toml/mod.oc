@@ -17,9 +17,6 @@ export enum Value:
     Bool(bool)
     Array(vec(Value))
 
-export enum Error:
-    Message(str)
-
 export type Document:
     root vec(Entry)
     tables vec(Table)
@@ -140,15 +137,15 @@ fn parse_int(text str) Option(i64):
         n = -n
     return Some(n)
 
-fn unquote(text str) Result(str, Error):
+fn unquote(text str) Result(str, Err):
     var data = text.ptr()
     if text.len < 2:
-        return Err(Error.Message("unterminated string"))
+        return Err.Message("unterminated string")
     var quote = data[0]
     if quote != 34 and quote != 39:
-        return Err(Error.Message("expected a string"))
+        return Err.Message("expected a string")
     if data[text.len - 1] != quote:
-        return Err(Error.Message("unterminated string"))
+        return Err.Message("unterminated string")
     if quote == 39:
         return Fine(slice_str(text, 1, text.len - 1))
     var out = vec(u8)(0)
@@ -173,9 +170,9 @@ fn unquote(text str) Result(str, Error):
             out.push(c)
     return Fine(out.to_str())
 
-fn parse_array(text str) Result(Value, Error):
+fn parse_array(text str) Result(Value, Err):
     if text.len < 2 or first(text) != 91 or last(text) != 93:
-        return Err(Error.Message("expected an array"))
+        return Err.Message("expected an array")
     var inner = slice_str(text, 1, text.len - 1)
     var data = inner.ptr()
     var items = vec(Value)(0)
@@ -210,10 +207,10 @@ fn numeric_start(text str) bool:
         c = data[1]
     return c >= 48 and c <= 57
 
-fn parse_value(text str) Result(Value, Error):
+fn parse_value(text str) Result(Value, Err):
     var value = trim(text)
     if value.len == 0:
-        return Err(Error.Message("missing value"))
+        return Err.Message("missing value")
     var c = first(value)
     if c == 34 or c == 39:
         var s = unquote(value)?
@@ -243,7 +240,7 @@ fn find_table(tables vec(Table), name str) i32:
             return i as i32
     return -1
 
-export fn parse(text str) Result(Document, Error):
+export fn parse(text str) Result(Document, Err):
     var lines = split_lines(text)
     var root = vec(Entry)(0)
     var tables = vec(Table)(0)
@@ -252,10 +249,10 @@ export fn parse(text str) Result(Document, Error):
         var line = lines[i].text
         if first(line) == 91:
             if last(line) != 93:
-                return Err(Error.Message("unterminated table"))
+                return Err.Message("unterminated table")
             var name = trim(slice_str(line, 1, line.len - 1))
             if name.len == 0:
-                return Err(Error.Message("empty table name"))
+                return Err.Message("empty table name")
             var found = find_table(tables, name)
             if found < 0:
                 tables.push(Table(name, vec(Entry)(0)))
@@ -265,11 +262,11 @@ export fn parse(text str) Result(Document, Error):
         else:
             var at = find_assign(line)
             if at < 0:
-                return Err(Error.Message("expected `key = value`"))
+                return Err.Message("expected `key = value`")
             var key = trim(slice_str(line, 0, at as usize))
             var value = parse_value(slice_str(line, (at as usize) + 1, line.len))?
             if key.len == 0:
-                return Err(Error.Message("empty key"))
+                return Err.Message("empty key")
             if current < 0:
                 root.push(Entry(key, value))
             else:

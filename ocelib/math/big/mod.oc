@@ -1,0 +1,417 @@
+const BASE = 1000000000
+
+export type Big:
+    negative bool
+    limbs vec(u32)
+
+export type DivMod:
+    quotient Big
+    remainder Big
+
+fn normalize(limbs vec(u32)) vec(u32):
+    for limbs.len > 0 and limbs[limbs.len - 1] == 0:
+        limbs.pop()
+    return limbs
+
+fn copy_limbs(limbs vec(u32)) vec(u32):
+    var out = vec(u32)(0)
+    for i in range(limbs.len):
+        out.push(limbs[i])
+    return out
+
+fn make_big(negative bool, limbs vec(u32)) Big:
+    var clean = normalize(limbs)
+    if clean.len == 0:
+        return Big(false, clean)
+    return Big(negative, clean)
+
+fn abs_cmp(a vec(u32), b vec(u32)) i32:
+    if a.len < b.len:
+        return -1
+    if a.len > b.len:
+        return 1
+    var i = a.len
+    for:
+        if i == 0:
+            break
+        i -= 1
+        if a[i] < b[i]:
+            return -1
+        if a[i] > b[i]:
+            return 1
+    return 0
+
+fn add_abs(a vec(u32), b vec(u32)) vec(u32):
+    var out = vec(u32)(0)
+    var carry u64 = 0
+    var n = a.len
+    if b.len > n:
+        n = b.len
+    for i in range(n):
+        var sum = carry
+        if i < a.len:
+            sum += a[i] as u64
+        if i < b.len:
+            sum += b[i] as u64
+        out.push((sum % (BASE as u64)) as u32)
+        carry = sum / (BASE as u64)
+    if carry > 0:
+        out.push(carry as u32)
+    return out
+
+fn sub_abs(a vec(u32), b vec(u32)) vec(u32):
+    var out = vec(u32)(0)
+    var borrow i64 = 0
+    for i in range(a.len):
+        var diff = (a[i] as i64) - borrow
+        if i < b.len:
+            diff -= b[i] as i64
+        if diff < 0:
+            diff += BASE as i64
+            borrow = 1
+        else:
+            borrow = 0
+        out.push(diff as u32)
+    return normalize(out)
+
+fn mul_small_abs(a vec(u32), m u32) vec(u32):
+    if a.len == 0 or m == 0:
+        return vec(u32)(0)
+    var out = vec(u32)(0)
+    var carry u64 = 0
+    for i in range(a.len):
+        var cur = (a[i] as u64) * (m as u64) + carry
+        out.push((cur % (BASE as u64)) as u32)
+        carry = cur / (BASE as u64)
+    if carry > 0:
+        out.push(carry as u32)
+    return out
+
+fn add_small_abs(a vec(u32), add u32) vec(u32):
+    var out = copy_limbs(a)
+    var carry = add as u64
+    var i usize = 0
+    for carry > 0 and i < out.len:
+        var cur = (out[i] as u64) + carry
+        out[i] = (cur % (BASE as u64)) as u32
+        carry = cur / (BASE as u64)
+        i += 1
+    if carry > 0:
+        out.push(carry as u32)
+    return out
+
+fn div_small_abs(a vec(u32), d u32) vec(u32):
+    var out = vec(u32)(a.len)
+    var rem u64 = 0
+    var i = a.len
+    for:
+        if i == 0:
+            break
+        i -= 1
+        var cur = rem * (BASE as u64) + (a[i] as u64)
+        out[i] = (cur / (d as u64)) as u32
+        rem = cur % (d as u64)
+    return normalize(out)
+
+fn mul_abs(a vec(u32), b vec(u32)) vec(u32):
+    if a.len == 0 or b.len == 0:
+        return vec(u32)(0)
+    var out = vec(u32)(a.len + b.len)
+    for i in range(a.len):
+        var carry u64 = 0
+        for j in range(b.len):
+            var cur = (out[i + j] as u64) + (a[i] as u64) * (b[j] as u64) + carry
+            out[i + j] = (cur % (BASE as u64)) as u32
+            carry = cur / (BASE as u64)
+        var k = i + b.len
+        for carry > 0 and k < out.len:
+            var cur = (out[k] as u64) + carry
+            out[k] = (cur % (BASE as u64)) as u32
+            carry = cur / (BASE as u64)
+            k += 1
+    return normalize(out)
+
+fn prepend(limb u32, limbs vec(u32)) vec(u32):
+    var out = vec(u32)(0)
+    out.push(limb)
+    for i in range(limbs.len):
+        out.push(limbs[i])
+    return out
+
+fn divmod_nonzero(a vec(u32), b vec(u32)) DivMod:
+    if abs_cmp(a, b) < 0:
+        return DivMod(make_big(false, vec(u32)(0)), make_big(false, copy_limbs(a)))
+    var qlen = a.len - b.len + 1
+    var quotient = vec(u32)(qlen)
+    var remainder = vec(u32)(0)
+    var i = a.len
+    for:
+        if i == 0:
+            break
+        i -= 1
+        remainder = normalize(prepend(a[i], remainder))
+        var lo u64 = 0
+        var hi u64 = (BASE as u64) - 1
+        for lo < hi:
+            var mid = (lo + hi + 1) / 2
+            var product = mul_small_abs(b, mid as u32)
+            if abs_cmp(product, remainder) <= 0:
+                lo = mid
+            else:
+                hi = mid - 1
+        var digit = lo as u32
+        if i < qlen:
+            quotient[i] = digit
+        var product = mul_small_abs(b, digit)
+        remainder = sub_abs(remainder, product)
+    return DivMod(make_big(false, quotient), make_big(false, remainder))
+
+export fn zero() Big:
+    return Big(false, vec(u32)(0))
+
+export fn one() Big:
+    var limbs = vec(u32)(0)
+    limbs.push(1)
+    return Big(false, limbs)
+
+export fn from_u64(value u64) Big:
+    var limbs = vec(u32)(0)
+    var v = value
+    for v > 0:
+        limbs.push((v % (BASE as u64)) as u32)
+        v = v / (BASE as u64)
+    return make_big(false, limbs)
+
+export fn from_i64(value i64) Big:
+    var negative = value < 0
+    var magnitude = value as u64
+    if negative:
+        magnitude = (0 as u64) - magnitude
+    var limbs = vec(u32)(0)
+    var v = magnitude
+    for v > 0:
+        limbs.push((v % (BASE as u64)) as u32)
+        v = v / (BASE as u64)
+    return make_big(negative, limbs)
+
+export fn from_u32(value u32) Big:
+    return from_u64(value as u64)
+
+export fn from_i32(value i32) Big:
+    return from_i64(value as i64)
+
+export fn from_str(text str) Result(Big, Err):
+    if text.len == 0:
+        return Err.Message("empty integer")
+    var data = text.ptr()
+    var i usize = 0
+    var negative = false
+    if data[0] == 45:
+        negative = true
+        i = 1
+    elif data[0] == 43:
+        i = 1
+    if i >= text.len:
+        return Err.Message("invalid integer")
+    var limbs = vec(u32)(0)
+    for:
+        if i >= text.len:
+            break
+        var c = data[i]
+        if c < 48 or c > 57:
+            return Err.Message("invalid integer")
+        limbs = mul_small_abs(limbs, 10)
+        limbs = add_small_abs(limbs, (c - 48) as u32)
+        i += 1
+    return Fine(make_big(negative, limbs))
+
+export fn is_zero(value Big) bool:
+    return value.limbs.len == 0
+
+export fn is_negative(value Big) bool:
+    return value.negative
+
+export fn sign(value Big) i32:
+    if value.limbs.len == 0:
+        return 0
+    if value.negative:
+        return 0 - 1
+    return 1
+
+export fn cmp(a Big, b Big) i32:
+    if a.negative != b.negative:
+        if a.negative:
+            return -1
+        return 1
+    var result = abs_cmp(a.limbs, b.limbs)
+    if a.negative:
+        return 0 - result
+    return result
+
+export fn equals(a Big, b Big) bool:
+    return cmp(a, b) == 0
+
+export fn neg(value Big) Big:
+    return make_big(!value.negative, copy_limbs(value.limbs))
+
+export fn abs(value Big) Big:
+    return make_big(false, copy_limbs(value.limbs))
+
+export fn add(a Big, b Big) Big:
+    if a.negative == b.negative:
+        return make_big(a.negative, add_abs(a.limbs, b.limbs))
+    var order = abs_cmp(a.limbs, b.limbs)
+    if order == 0:
+        return zero()
+    if order > 0:
+        return make_big(a.negative, sub_abs(a.limbs, b.limbs))
+    return make_big(b.negative, sub_abs(b.limbs, a.limbs))
+
+export fn sub(a Big, b Big) Big:
+    return add(a, neg(b))
+
+export fn mul(a Big, b Big) Big:
+    if is_zero(a) or is_zero(b):
+        return zero()
+    return make_big(a.negative != b.negative, mul_abs(a.limbs, b.limbs))
+
+export fn divmod(a Big, b Big) Result(DivMod, Err):
+    if is_zero(b):
+        return Err.Message("division by zero")
+    var result = divmod_nonzero(a.limbs, b.limbs)
+    var quotient = make_big(a.negative != b.negative, result.quotient.limbs)
+    var remainder = make_big(a.negative, result.remainder.limbs)
+    return Fine(DivMod(quotient, remainder))
+
+export fn div(a Big, b Big) Result(Big, Err):
+    match divmod(a, b):
+        Fine(result):
+            return Fine(result.quotient)
+        Err(e):
+            return Err(e)
+
+export fn mod(a Big, b Big) Result(Big, Err):
+    match divmod(a, b):
+        Fine(result):
+            return Fine(result.remainder)
+        Err(e):
+            return Err(e)
+
+export fn pow(value Big, exponent u32) Big:
+    var result = one()
+    var base = value
+    var e = exponent
+    for e > 0:
+        if (e & 1) == 1:
+            result = mul(result, base)
+        base = mul(base, base)
+        e = e >> 1
+    return result
+
+export fn gcd(a Big, b Big) Big:
+    var x = abs(a)
+    var y = abs(b)
+    for !is_zero(y):
+        var result = divmod_nonzero(x.limbs, y.limbs)
+        x = y
+        y = result.remainder
+    return x
+
+export fn lcm(a Big, b Big) Big:
+    if is_zero(a) or is_zero(b):
+        return zero()
+    var g = gcd(a, b)
+    var product = mul(abs(a), abs(b))
+    var result = divmod_nonzero(product.limbs, g.limbs)
+    return result.quotient
+
+export fn shl(value Big, bits u32) Big:
+    var limbs = copy_limbs(value.limbs)
+    for i in range(bits):
+        limbs = mul_small_abs(limbs, 2)
+    return make_big(value.negative, limbs)
+
+export fn shr(value Big, bits u32) Big:
+    var limbs = copy_limbs(value.limbs)
+    for i in range(bits):
+        limbs = div_small_abs(limbs, 2)
+    return make_big(value.negative, limbs)
+
+export fn square(value Big) Big:
+    return mul(value, value)
+
+export fn factorial(n u32) Big:
+    var result = one()
+    for i in range(2, n as usize + 1):
+        result = mul(result, from_u64(i as u64))
+    return result
+
+export fn to_i64(value Big) Option(i64):
+    var magnitude u64 = 0
+    var i = value.limbs.len
+    for:
+        if i == 0:
+            break
+        i -= 1
+        if magnitude > ((18446744073709551615 as u64) - (value.limbs[i] as u64)) / (BASE as u64):
+            return None
+        magnitude = magnitude * (BASE as u64) + (value.limbs[i] as u64)
+    if value.negative:
+        if magnitude > (9223372036854775808 as u64):
+            return None
+        if magnitude == (9223372036854775808 as u64):
+            return Some(0 - 9223372036854775807 - 1)
+        return Some(0 - (magnitude as i64))
+    if magnitude > (9223372036854775807 as u64):
+        return None
+    return Some(magnitude as i64)
+
+fn push_u32(out vec(u8), value u32) void:
+    if value == 0:
+        out.push(48)
+        return
+    var digits = vec(u8)(0)
+    var v = value
+    for v > 0:
+        digits.push((48 + ((v % 10) as u8)))
+        v = v / 10
+    var i = digits.len
+    for:
+        if i == 0:
+            break
+        i -= 1
+        out.push(digits[i])
+
+fn push_padded_u32(out vec(u8), value u32) void:
+    var divisor u32 = 100000000
+    for i in range(9):
+        out.push((48 + ((value / divisor) % 10)) as u8)
+        divisor = divisor / 10
+
+export fn to_str(value Big) str:
+    if value.limbs.len == 0:
+        return "0"
+    var out = vec(u8)(0)
+    if value.negative:
+        out.push(45)
+    var high = value.limbs.len - 1
+    push_u32(out, value.limbs[high])
+    var i = high
+    for:
+        if i == 0:
+            break
+        i -= 1
+        push_padded_u32(out, value.limbs[i])
+    return out.to_str()
+
+export fn to_f64(value Big) f64:
+    var result f64 = 0.0
+    var i = value.limbs.len
+    for:
+        if i == 0:
+            break
+        i -= 1
+        result = result * (BASE as f64) + (value.limbs[i] as f64)
+    if value.negative:
+        return 0.0 - result
+    return result

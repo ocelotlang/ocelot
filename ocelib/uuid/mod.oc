@@ -1,0 +1,155 @@
+use std/crypto
+use std/crypto/legacy/md5
+use std/crypto/legacy/sha1
+
+export type Uuid:
+    bytes vec(u8)
+
+fn hex_value(c u8) u8:
+    if c >= 48 and c <= 57:
+        return c - 48
+    if c >= 97 and c <= 102:
+        return c - 87
+    if c >= 65 and c <= 70:
+        return c - 55
+    return 255
+
+fn hex_digit(value u8) u8:
+    if value < 10:
+        return 48 + value
+    return 87 + value
+
+fn copy_bytes(data vec(u8)) vec(u8):
+    var out = vec(u8)(0)
+    for i in range(data.len):
+        out.push(data[i])
+    return out
+
+fn fixed(text str) Uuid:
+    var data = vec(u8)(0)
+    var raw = text.ptr()
+    var i usize = 0
+    for i < text.len:
+        var high = hex_value(raw[i])
+        var low = hex_value(raw[i + 1])
+        data.push((high << 4) | low)
+        i += 2
+    return Uuid(data)
+
+fn apply_version(value Uuid, version_number u8) Uuid:
+    value.bytes[6] = (value.bytes[6] & 0x0F) | (version_number << 4)
+    value.bytes[8] = (value.bytes[8] & 0x3F) | 0x80
+    return value
+
+export fn nil() Uuid:
+    var data = vec(u8)(0)
+    for i in range(16):
+        data.push(0)
+    return Uuid(data)
+
+export fn v4() Uuid:
+    return apply_version(Uuid(crypto.random_bytes(16)), 4)
+
+export fn from_bytes(data vec(u8)) Result(Uuid, Err):
+    if data.len != 16:
+        return Err.Message("UUID must be 16 bytes")
+    return Fine(Uuid(copy_bytes(data)))
+
+export fn parse(text str) Result(Uuid, Err):
+    var data = vec(u8)(0)
+    var raw = text.ptr()
+    var high i32 = -1
+    var count usize = 0
+    for i in range(text.len):
+        var c = raw[i]
+        if c == 45 or c == 123 or c == 125:
+            continue
+        var value = hex_value(c)
+        if value == 255:
+            return Err.Message("invalid UUID character")
+        if high < 0:
+            high = value as i32
+        else:
+            data.push(((high as u8) << 4) | value)
+            high = -1
+            count += 1
+    if high >= 0:
+        return Err.Message("UUID must contain an even number of hex digits")
+    if count != 16:
+        return Err.Message("UUID must contain 32 hex digits")
+    return Fine(Uuid(data))
+
+export fn to_string(value Uuid) str:
+    var out = vec(u8)(0)
+    for i in range(16):
+        if i == 4 or i == 6 or i == 8 or i == 10:
+            out.push(45)
+        out.push(hex_digit(value.bytes[i] / 16))
+        out.push(hex_digit(value.bytes[i] % 16))
+    return out.to_str()
+
+export fn bytes(value Uuid) vec(u8):
+    return copy_bytes(value.bytes)
+
+export fn version(value Uuid) u8:
+    return (value.bytes[6] >> 4) & 0x0F
+
+export fn variant(value Uuid) u8:
+    var top = value.bytes[8]
+    if (top & 0x80) == 0:
+        return 0
+    if (top & 0xC0) == 0x80:
+        return 2
+    if (top & 0xE0) == 0xC0:
+        return 3
+    return 4
+
+export fn is_rfc4122(value Uuid) bool:
+    return variant(value) == 2
+
+export fn is_nil(value Uuid) bool:
+    for i in range(16):
+        if value.bytes[i] != 0:
+            return false
+    return true
+
+export fn equals(a Uuid, b Uuid) bool:
+    for i in range(16):
+        if a.bytes[i] != b.bytes[i]:
+            return false
+    return true
+
+export fn namespace_dns() Uuid:
+    return fixed("6ba7b8109dad11d180b400c04fd430c8")
+
+export fn namespace_url() Uuid:
+    return fixed("6ba7b8119dad11d180b400c04fd430c8")
+
+export fn namespace_oid() Uuid:
+    return fixed("6ba7b8129dad11d180b400c04fd430c8")
+
+export fn namespace_x500() Uuid:
+    return fixed("6ba7b8149dad11d180b400c04fd430c8")
+
+fn name_bytes(namespace Uuid, name str) vec(u8):
+    var data = vec(u8)(0)
+    for i in range(16):
+        data.push(namespace.bytes[i])
+    var raw = name.ptr()
+    for i in range(name.len):
+        data.push(raw[i])
+    return data
+
+export fn v3(namespace Uuid, name str) Uuid:
+    var digest = md5.digest(name_bytes(namespace, name))
+    var data = vec(u8)(0)
+    for i in range(16):
+        data.push(digest[i])
+    return apply_version(Uuid(data), 3)
+
+export fn v5(namespace Uuid, name str) Uuid:
+    var digest = sha1.digest(name_bytes(namespace, name))
+    var data = vec(u8)(0)
+    for i in range(16):
+        data.push(digest[i])
+    return apply_version(Uuid(data), 5)

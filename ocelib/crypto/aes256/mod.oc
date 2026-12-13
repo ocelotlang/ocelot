@@ -1,0 +1,281 @@
+fn rotl8(value u8, count u32) u8:
+    var v = value as u32
+    return (((v << count) | (v >> (8 - count))) & 0xFF) as u8
+
+fn gmul(a u8, b u8) u8:
+    var x = a as u32
+    var y = b as u32
+    var result u32 = 0
+    for i in range(8):
+        if (y & 1) != 0:
+            result = result ^ x
+        var high = x & 0x80
+        x = (x << 1) & 0xFF
+        if high != 0:
+            x = x ^ 0x1B
+        y = y >> 1
+    return (result & 0xFF) as u8
+
+fn gpow(base u8, exponent u32) u8:
+    var result u8 = 1
+    var value = base
+    var e = exponent
+    for e > 0:
+        if (e & 1) == 1:
+            result = gmul(result, value)
+        value = gmul(value, value)
+        e = e >> 1
+    return result
+
+fn sbox(value u8) u8:
+    var inverse u8 = 0
+    if value != 0:
+        inverse = gpow(value, 254)
+    var v = inverse as u32
+    var result = v ^ (rotl8(inverse, 1) as u32) ^ (rotl8(inverse, 2) as u32) ^ (rotl8(inverse, 3) as u32) ^ (rotl8(inverse, 4) as u32) ^ 0x63
+    return (result & 0xFF) as u8
+
+fn inv_sbox(value u8) u8:
+    var v = value as u32
+    var result = (rotl8(value, 1) as u32) ^ (rotl8(value, 3) as u32) ^ (rotl8(value, 6) as u32) ^ 0x05
+    var inverse = (result & 0xFF) as u8
+    if inverse == 0:
+        return 0
+    return gpow(inverse, 254)
+
+fn sub_word(word u32) u32:
+    var b0 = sbox((word >> 24) as u8)
+    var b1 = sbox((word >> 16) as u8)
+    var b2 = sbox((word >> 8) as u8)
+    var b3 = sbox(word as u8)
+    return ((b0 as u32) << 24) | ((b1 as u32) << 16) | ((b2 as u32) << 8) | (b3 as u32)
+
+fn rot_word(word u32) u32:
+    return (word << 8) | (word >> 24)
+
+fn copy_bytes(data vec(u8)) vec(u8):
+    var out = vec(u8)(0)
+    for i in range(data.len):
+        out.push(data[i])
+    return out
+
+export fn expand_key(key vec(u8)) Result(vec(u32), Err):
+    if key.len != 16 and key.len != 24 and key.len != 32:
+        return Err.Message("AES key must be 16, 24 or 32 bytes")
+    var nk = key.len / 4
+    var rounds = nk + 6
+    var total = 4 * (rounds + 1)
+    var words = vec(u32)(0)
+    for i in range(nk):
+        var at = i * 4
+        var word = ((key[at] as u32) << 24) | ((key[at + 1] as u32) << 16) | ((key[at + 2] as u32) << 8) | (key[at + 3] as u32)
+        words.push(word)
+    var rcon u8 = 1
+    for i in range(nk, total):
+        var temp = words[i - 1]
+        if i % nk == 0:
+            temp = sub_word(rot_word(temp)) ^ ((rcon as u32) << 24)
+            rcon = gmul(rcon, 2)
+        elif nk > 6 and i % nk == 4:
+            temp = sub_word(temp)
+        words.push(words[i - nk] ^ temp)
+    return Fine(words)
+
+fn add_round_key(state vec(u8), round_keys vec(u32), round usize) void:
+    for i in range(16):
+        var word = round_keys[round * 4 + i / 4]
+        var shift = 24 - ((i % 4) * 8)
+        state[i] = state[i] ^ (((word >> shift) & 0xFF) as u8)
+
+fn sub_bytes(state vec(u8)) void:
+    for i in range(16):
+        state[i] = sbox(state[i])
+
+fn inv_sub_bytes(state vec(u8)) void:
+    for i in range(16):
+        state[i] = inv_sbox(state[i])
+
+fn shift_rows(state vec(u8)) void:
+    var temp = state[1]
+    state[1] = state[5]
+    state[5] = state[9]
+    state[9] = state[13]
+    state[13] = temp
+    var t0 = state[2]
+    var t1 = state[6]
+    state[2] = state[10]
+    state[6] = state[14]
+    state[10] = t0
+    state[14] = t1
+    temp = state[15]
+    state[15] = state[11]
+    state[11] = state[7]
+    state[7] = state[3]
+    state[3] = temp
+
+fn inv_shift_rows(state vec(u8)) void:
+    var temp = state[13]
+    state[13] = state[9]
+    state[9] = state[5]
+    state[5] = state[1]
+    state[1] = temp
+    var t0 = state[2]
+    var t1 = state[6]
+    state[2] = state[10]
+    state[6] = state[14]
+    state[10] = t0
+    state[14] = t1
+    temp = state[3]
+    state[3] = state[7]
+    state[7] = state[11]
+    state[11] = state[15]
+    state[15] = temp
+
+fn mix_columns(state vec(u8)) void:
+    for c in range(4):
+        var at = c * 4
+        var a0 = state[at]
+        var a1 = state[at + 1]
+        var a2 = state[at + 2]
+        var a3 = state[at + 3]
+        state[at] = gmul(a0, 2) ^ gmul(a1, 3) ^ a2 ^ a3
+        state[at + 1] = a0 ^ gmul(a1, 2) ^ gmul(a2, 3) ^ a3
+        state[at + 2] = a0 ^ a1 ^ gmul(a2, 2) ^ gmul(a3, 3)
+        state[at + 3] = gmul(a0, 3) ^ a1 ^ a2 ^ gmul(a3, 2)
+
+fn inv_mix_columns(state vec(u8)) void:
+    for c in range(4):
+        var at = c * 4
+        var a0 = state[at]
+        var a1 = state[at + 1]
+        var a2 = state[at + 2]
+        var a3 = state[at + 3]
+        state[at] = gmul(a0, 14) ^ gmul(a1, 11) ^ gmul(a2, 13) ^ gmul(a3, 9)
+        state[at + 1] = gmul(a0, 9) ^ gmul(a1, 14) ^ gmul(a2, 11) ^ gmul(a3, 13)
+        state[at + 2] = gmul(a0, 13) ^ gmul(a1, 9) ^ gmul(a2, 14) ^ gmul(a3, 11)
+        state[at + 3] = gmul(a0, 11) ^ gmul(a1, 13) ^ gmul(a2, 9) ^ gmul(a3, 14)
+
+fn encrypt_words(round_keys vec(u32), block vec(u8)) vec(u8):
+    var state = copy_bytes(block)
+    var rounds = round_keys.len / 4 - 1
+    add_round_key(state, round_keys, 0)
+    for round in range(1, rounds):
+        sub_bytes(state)
+        shift_rows(state)
+        mix_columns(state)
+        add_round_key(state, round_keys, round)
+    sub_bytes(state)
+    shift_rows(state)
+    add_round_key(state, round_keys, rounds)
+    return state
+
+fn decrypt_words(round_keys vec(u32), block vec(u8)) vec(u8):
+    var state = copy_bytes(block)
+    var rounds = round_keys.len / 4 - 1
+    add_round_key(state, round_keys, rounds)
+    var round = rounds
+    for:
+        if round <= 1:
+            break
+        round -= 1
+        inv_shift_rows(state)
+        inv_sub_bytes(state)
+        add_round_key(state, round_keys, round)
+        inv_mix_columns(state)
+    inv_shift_rows(state)
+    inv_sub_bytes(state)
+    add_round_key(state, round_keys, 0)
+    return state
+
+export fn encrypt_block(key vec(u8), block vec(u8)) Result(vec(u8), Err):
+    if block.len != 16:
+        return Err.Message("AES block must be 16 bytes")
+    match expand_key(key):
+        Fine(round_keys):
+            return Fine(encrypt_words(round_keys, block))
+        Err(e):
+            return Err(e)
+
+export fn decrypt_block(key vec(u8), block vec(u8)) Result(vec(u8), Err):
+    if block.len != 16:
+        return Err.Message("AES block must be 16 bytes")
+    match expand_key(key):
+        Fine(round_keys):
+            return Fine(decrypt_words(round_keys, block))
+        Err(e):
+            return Err(e)
+
+export fn encrypt_cbc(key vec(u8), iv vec(u8), plaintext vec(u8)) Result(vec(u8), Err):
+    if iv.len != 16:
+        return Err.Message("AES IV must be 16 bytes")
+    var round_keys = expand_key(key)?
+    var padding = 16 - (plaintext.len % 16)
+    var data = copy_bytes(plaintext)
+    for i in range(padding):
+        data.push(padding as u8)
+    var previous = copy_bytes(iv)
+    var out = vec(u8)(0)
+    var offset usize = 0
+    for offset < data.len:
+        var block = vec(u8)(0)
+        for j in range(16):
+            block.push(data[offset + j] ^ previous[j])
+        var encrypted = encrypt_words(round_keys, block)
+        for j in range(16):
+            out.push(encrypted[j])
+        previous = encrypted
+        offset += 16
+    return Fine(out)
+
+export fn decrypt_cbc(key vec(u8), iv vec(u8), ciphertext vec(u8)) Result(vec(u8), Err):
+    if iv.len != 16:
+        return Err.Message("AES IV must be 16 bytes")
+    if ciphertext.len == 0 or ciphertext.len % 16 != 0:
+        return Err.Message("AES ciphertext must be a non-zero multiple of 16 bytes")
+    var round_keys = expand_key(key)?
+    var previous = copy_bytes(iv)
+    var out = vec(u8)(0)
+    var offset usize = 0
+    for offset < ciphertext.len:
+        var block = vec(u8)(0)
+        for j in range(16):
+            block.push(ciphertext[offset + j])
+        var decrypted = decrypt_words(round_keys, block)
+        for j in range(16):
+            out.push(decrypted[j] ^ previous[j])
+        previous = block
+        offset += 16
+    var padding = out[out.len - 1] as usize
+    if padding == 0 or padding > 16 or padding > out.len:
+        return Err.Message("invalid AES padding")
+    for i in range(out.len - padding, out.len):
+        if out[i] != padding as u8:
+            return Err.Message("invalid AES padding")
+    var trimmed = vec(u8)(0)
+    for i in range(out.len - padding):
+        trimmed.push(out[i])
+    return Fine(trimmed)
+
+export fn encrypt_ctr(key vec(u8), nonce vec(u8), data vec(u8)) Result(vec(u8), Err):
+    if nonce.len != 16:
+        return Err.Message("AES CTR nonce must be 16 bytes")
+    var round_keys = expand_key(key)?
+    var counter = copy_bytes(nonce)
+    var out = vec(u8)(0)
+    var offset usize = 0
+    for offset < data.len:
+        var stream = encrypt_words(round_keys, counter)
+        var take = data.len - offset
+        if take > 16:
+            take = 16
+        for j in range(take):
+            out.push(data[offset + j] ^ stream[j])
+        var carry = true
+        var i usize = 16
+        for carry and i > 0:
+            i -= 1
+            var next = (counter[i] as u32) + 1
+            counter[i] = (next & 0xFF) as u8
+            carry = (next & 0x100) != 0
+        offset += take
+    return Fine(out)

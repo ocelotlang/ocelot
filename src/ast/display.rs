@@ -525,6 +525,7 @@ fn stmt_node(stmt: &Stmt, f: Fmt) -> Node {
         }
         Stmt::Break { .. } => Node::leaf(f.keyword("break")),
         Stmt::Continue { .. } => Node::leaf(f.keyword("continue")),
+        Stmt::Pass { .. } => Node::leaf(f.keyword("pass")),
         Stmt::Assert { cond, .. } => Node::branch(
             f.keyword("assert"),
             vec![labelled(f, "cond", expr_node(cond, f))],
