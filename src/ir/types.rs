@@ -2,6 +2,7 @@ use crate::ast::{BinOp, UnOp};
 use crate::sem::program::Program;
 use crate::sem::typed::Builtin;
 use crate::sem::types::{ConstValue, FnInstId, StructId, Ty};
+use crate::source::Span;
 
 pub type ValueId = u32;
 pub type BlockId = u32;
@@ -161,6 +162,7 @@ pub enum Inst {
     },
     Assert {
         cond: ValueId,
+        span: Span,
     },
     Safepoint,
     Spawn {

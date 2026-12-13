@@ -229,9 +229,12 @@ impl Builder {
                     self.lower_expr(task);
                 }
             }
-            TStmt::Assert { cond, .. } => {
+            TStmt::Assert { cond, span } => {
                 let c = self.lower_expr(cond);
-                self.emit(Inst::Assert { cond: c });
+                self.emit(Inst::Assert {
+                    cond: c,
+                    span: *span,
+                });
             }
             TStmt::Break { .. } => {
                 if let Some(ctx) = self.loops.last() {

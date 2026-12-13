@@ -5,6 +5,7 @@ use crate::ast::BinOp;
 use crate::ir::types::*;
 use crate::sem::program::Program;
 use crate::sem::types::*;
+use crate::source::SourceMap;
 
 #[derive(Clone)]
 enum Desc {
@@ -61,7 +62,7 @@ impl TypeTable {
     }
 }
 
-pub fn emit_c(program: &Program, ir: &IrModule, profile: bool) -> String {
+pub fn emit_c(program: &Program, ir: &IrModule, profile: bool, sources: &SourceMap) -> String {
     let table = TypeTable::build(program, ir);
     let mut out = String::new();
     out.push_str("#include <stdint.h>\n");
@@ -93,7 +94,7 @@ pub fn emit_c(program: &Program, ir: &IrModule, profile: bool) -> String {
     }
 
     for (idx, func) in ir.funcs.iter().enumerate() {
-        emit_function(program, &table, func, idx, profile, &mut out);
+        emit_function(program, &table, func, idx, profile, sources, &mut out);
         out.push('\n');
     }
 
@@ -331,6 +332,7 @@ fn emit_function(
     func: &Function,
     func_id: usize,
     profile: bool,
+    sources: &SourceMap,
     out: &mut String,
 ) {
     let params = func
@@ -436,7 +438,7 @@ fn emit_function(
             let _ = writeln!(out, "b{}:;", idx);
         }
         for inst in &block.insts {
-            emit_inst(program, table, func, inst, out);
+            emit_inst(program, table, func, inst, sources, out);
         }
         emit_term(program, func, func_id, profile, &block.term, out);
     }
@@ -470,7 +472,14 @@ fn root_type_id(ty: &Ty, program: &Program, table: &TypeTable) -> Option<String>
     }
 }
 
-fn emit_inst(program: &Program, table: &TypeTable, func: &Function, inst: &Inst, out: &mut String) {
+fn emit_inst(
+    program: &Program,
+    table: &TypeTable,
+    func: &Function,
+    inst: &Inst,
+    sources: &SourceMap,
+    out: &mut String,
+) {
     match inst {
         Inst::Const { dst, ty, value } => {
             let _ = writeln!(out, "  v{} = {};", dst, const_c(value, ty, program));
@@ -773,8 +782,22 @@ fn emit_inst(program: &Program, table: &TypeTable, func: &Function, inst: &Inst,
         Inst::VectorClear { vec } => {
             let _ = writeln!(out, "  oc_vec_clear(v{});", vec);
         }
-        Inst::Assert { cond } => {
-            let _ = writeln!(out, "  oc_assert(v{});", cond);
+        Inst::Assert { cond, span } => {
+            let (path, line, col) = match sources.files.get(span.file as usize) {
+                Some(file) => {
+                    let (line, col) = file.line_col(span.start);
+                    (file.path.display().to_string(), line, col)
+                }
+                None => (String::new(), 1, 1),
+            };
+            let _ = writeln!(
+                out,
+                "  oc_assert(v{}, {}, {}, {});",
+                cond,
+                escape_string(&path),
+                line,
+                col
+            );
         }
         Inst::Safepoint => {
             out.push_str("  oc_safepoint();\n");

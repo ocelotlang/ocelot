@@ -272,18 +272,18 @@ fn compile(opts: &Options, file: &Path) -> Result<i32, String> {
             Ok(0)
         }
         Cmd::EmitC => {
-            print!("{}", emit_c(&program, &ir, opts.profile));
+            print!("{}", emit_c(&program, &ir, opts.profile, &sources));
             Ok(0)
         }
-        Cmd::Jit => build(opts, &program, &ir, true),
-        Cmd::Run => build(opts, &program, &ir, true),
-        Cmd::Build => build(opts, &program, &ir, false),
+        Cmd::Jit => build(opts, &program, &ir, true, &sources),
+        Cmd::Run => build(opts, &program, &ir, true, &sources),
+        Cmd::Build => build(opts, &program, &ir, false, &sources),
         Cmd::Test => {
-            let code = build(opts, &program, &ir, true)?;
+            let code = build(opts, &program, &ir, true, &sources)?;
             test_note(color_enabled(opts), code == 0);
             Ok(code)
         }
-        Cmd::Prof => build(opts, &program, &ir, true),
+        Cmd::Prof => build(opts, &program, &ir, true, &sources),
         Cmd::Explain => Ok(0),
     }
 }
@@ -293,10 +293,11 @@ fn build(
     program: &crate::sem::program::Program,
     ir: &crate::ir::types::IrModule,
     run: bool,
+    sources: &SourceMap,
 ) -> Result<i32, String> {
     let dir = temp_dir();
     fs::create_dir_all(&dir).map_err(|e| format!("cannot create {}: {}", dir.display(), e))?;
-    let program_c = emit_c(program, ir, opts.profile);
+    let program_c = emit_c(program, ir, opts.profile, sources);
     fs::write(dir.join("program.c"), program_c)
         .map_err(|e| format!("cannot write program.c: {}", e))?;
     write_runtime(&dir)?;

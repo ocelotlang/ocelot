@@ -192,7 +192,7 @@ fn inst_text(inst: &Inst, _func: &Function) -> String {
             elem,
         } => format!("vec.set<{}>(v{}, v{}, v{})", elem, vec, index, value),
         Inst::VectorClear { vec } => format!("vec.clear(v{})", vec),
-        Inst::Assert { cond } => format!("assert v{}", cond),
+        Inst::Assert { cond, .. } => format!("assert v{}", cond),
         Inst::Safepoint => "safepoint".into(),
         Inst::Spawn {
             dst,

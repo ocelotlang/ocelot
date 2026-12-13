@@ -2098,7 +2098,7 @@ void oc_test_ok(void)
     oc_test_name = NULL;
 }
 
-void oc_assert(bool cond)
+void oc_assert(bool cond, const char *file, int line, int col)
 {
     if (!cond) {
         if (oc_test_name) {
@@ -2108,9 +2108,12 @@ void oc_assert(bool cond)
                 printf("[FAIL] %s\n", oc_test_name);
             }
             fflush(stdout);
+        }
+        fprintf(stderr, "ocelot: assertion failed at %s:%d:%d\n", file, line, col);
+        fflush(stderr);
+        if (oc_test_name) {
             exit(1);
         }
-        fprintf(stderr, "assertion failed\n");
         abort();
     }
 }
