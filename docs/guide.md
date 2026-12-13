@@ -658,7 +658,8 @@ ocelot doctor
 
 `lsp` runs the compiler's language server over stdin/stdout. It provides diagnostics, hover,
 signature help, go-to-definition (including module files from `use` directives), document
-outlines, and workspace symbols:
+outlines, workspace symbols, and code actions that extract a selection or expression into a new
+function:
 
 ```
 ocelot lsp

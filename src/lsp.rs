@@ -503,6 +503,10 @@ impl Server {
                 let result = self.workspace_symbols(&params);
                 response = Some(self.result(id, result));
             }
+            "textDocument/codeAction" => {
+                let result = self.code_action(&params);
+                response = Some(self.result(id, result));
+            }
             _ => {
                 if let Some(id) = id {
                     response = Some(object(vec![
@@ -585,6 +589,17 @@ impl Server {
                             ("definitionProvider", Json::Bool(true)),
                             ("documentSymbolProvider", Json::Bool(true)),
                             ("workspaceSymbolProvider", Json::Bool(true)),
+                            (
+                                "codeActionProvider",
+                                object(vec![(
+                                    "codeActionKinds",
+                                    Json::Array(vec![
+                                        Json::string("refactor.extract"),
+                                        Json::string("refactor.extract.function"),
+                                        Json::string("refactor.extract.expression"),
+                                    ]),
+                                )]),
+                            ),
                         ]),
                     ),
                     (
@@ -1026,6 +1041,50 @@ impl Server {
             }
         }
         Json::Array(out)
+    }
+
+    fn code_action(&mut self, params: &Json) -> Json {
+        let Some(uri) = params
+            .get("textDocument")
+            .and_then(|value| value.get("uri"))
+            .and_then(Json::as_str)
+            .map(str::to_string)
+        else {
+            return Json::Array(Vec::new());
+        };
+        self.ensure_document(&uri);
+        let Some(doc) = self.docs.get(&uri) else {
+            return Json::Array(Vec::new());
+        };
+        let Some(range) = params.get("range") else {
+            return Json::Array(Vec::new());
+        };
+        let (Some(start), Some(end)) = (
+            range
+                .get("start")
+                .and_then(|position| position_to_offset(&doc.text, position)),
+            range
+                .get("end")
+                .and_then(|position| position_to_offset(&doc.text, position)),
+        ) else {
+            return Json::Array(Vec::new());
+        };
+        if start > end {
+            return Json::Array(Vec::new());
+        }
+        let mut actions = Vec::new();
+        if kind_requested(params, "refactor.extract") {
+            if let Some(action) = extract_action(doc, &uri, start, end) {
+                let requested = action
+                    .get("kind")
+                    .and_then(Json::as_str)
+                    .is_some_and(|kind| kind_requested(params, kind));
+                if requested {
+                    actions.push(action);
+                }
+            }
+        }
+        Json::Array(actions)
     }
 }
 
@@ -1754,6 +1813,7 @@ fn builtin_help(name: &str) -> Option<String> {
 struct TypedIndex {
     vars: HashMap<VarId, (String, Ty)>,
     decls: HashMap<(FileId, u32, u32), String>,
+    types: HashMap<(FileId, u32, u32), String>,
     hints: Vec<Hint>,
 }
 
@@ -2044,6 +2104,12 @@ fn walk_typed_stmt(stmt: &TStmt, program: &Program, index: &mut TypedIndex) {
 }
 
 fn walk_typed_expr(expr: &TExpr, program: &Program, index: &mut TypedIndex) {
+    if !matches!(expr.ty, Ty::Infer(_) | Ty::Never) {
+        index.types.insert(
+            (expr.span.file, expr.span.start, expr.span.end),
+            ty_text(&expr.ty, program),
+        );
+    }
     match &expr.kind {
         TExprKind::Local(var) => {
             if let Some((name, ty)) = index.vars.get(var) {
@@ -2880,6 +2946,1485 @@ fn outline_symbol(
     object(items)
 }
 
+fn kind_requested(params: &Json, kind: &str) -> bool {
+    let Some(Json::Array(only)) = params
+        .get("context")
+        .and_then(|context| context.get("only"))
+    else {
+        return true;
+    };
+    if only.is_empty() {
+        return true;
+    }
+    only.iter().filter_map(Json::as_str).any(|requested| {
+        kind == requested
+            || kind.starts_with(&format!("{}.", requested))
+            || requested.starts_with(&format!("{}.", kind))
+    })
+}
+
+#[derive(Clone)]
+struct ExtractParam {
+    name: String,
+    ty: String,
+}
+
+#[derive(Clone)]
+struct ExtractOutput {
+    name: String,
+    ty: String,
+    declared_inside: bool,
+}
+
+fn extract_action(doc: &Document, uri: &str, start: usize, end: usize) -> Option<Json> {
+    let text = &doc.text;
+    if start >= end {
+        return None;
+    }
+    let start_line = line_of(text, start);
+    let raw_end_line = line_of(text, end);
+    let ended_at_line_start =
+        end > start && raw_end_line > start_line && end == line_start_offset(text, raw_end_line);
+    let end_line = if ended_at_line_start {
+        raw_end_line - 1
+    } else {
+        raw_end_line
+    };
+    let first = first_content_line(text, start_line, end_line)?;
+    let last = last_content_line(text, start_line, end_line)?;
+    if first > last {
+        return None;
+    }
+    let start_aligned = text[line_start_offset(text, start_line)..start]
+        .trim()
+        .is_empty();
+    let end_offset = end.min(text.len());
+    let line_end = line_end_offset(text, end_line).max(end_offset);
+    let end_aligned =
+        ended_at_line_start || text[end_offset.min(line_end)..line_end].trim().is_empty();
+    let aligned = start_aligned && end_aligned;
+    if aligned {
+        if let Some(action) = extract_statements(doc, uri, first, last) {
+            return Some(action);
+        }
+        return None;
+    }
+    extract_expression(doc, uri, start, end)
+}
+
+fn extract_statements(doc: &Document, uri: &str, first: usize, last: usize) -> Option<Json> {
+    let text = &doc.text;
+    let (block, selected) = find_selected_block(&doc.direct, text, first, last)?;
+    if selected.iter().any(|stmt| contains_control_flow(stmt)) {
+        return None;
+    }
+
+    let first_span = selected.first()?.span();
+    let last_span = selected.last()?.span();
+    let slice_start = line_start_offset(text, line_of(text, first_span.start as usize));
+    let slice_end = line_end_offset(
+        text,
+        statement_end_line(text, line_of(text, last_span.start as usize)),
+    );
+
+    let mut declared = Vec::new();
+    for stmt in selected.iter().copied() {
+        collect_declarations(stmt, &mut declared);
+    }
+    let declared_inside = |name: &str| declared.iter().any(|(declared, _)| declared == name);
+
+    let uses = scan_identifiers(text, slice_start, slice_end);
+    let scope = find_local_scope(&doc.direct, text, first, last)?;
+    if scope.generic {
+        return None;
+    }
+    let mut params: Vec<ExtractParam> = Vec::new();
+    for (name, use_span) in &uses {
+        if declared_inside(name) || !scope.visible(name, text, first) {
+            continue;
+        }
+        if params.iter().any(|param| param.name == *name) {
+            continue;
+        }
+        let ty = hint_type_at(&doc.analysis, use_span.start, use_span.end)?;
+        params.push(ExtractParam {
+            name: name.clone(),
+            ty,
+        });
+    }
+
+    let mut assigned = Vec::new();
+    for stmt in selected.iter().copied() {
+        collect_assignments(stmt, &mut assigned);
+    }
+    let block_end = block_end_line(block, text)
+        .map(|line| line_end_offset(text, line))
+        .unwrap_or(text.len());
+    let after_start = slice_end.min(block_end);
+    let after = &text[after_start..block_end.max(after_start).min(text.len())];
+
+    let mut outputs: Vec<ExtractOutput> = Vec::new();
+    for (name, span) in assigned {
+        if declared_inside(&name)
+            || !scope.visible(&name, text, first)
+            || outputs.iter().any(|output| output.name == name)
+        {
+            continue;
+        }
+        let ty = hint_type_at(&doc.analysis, span.start, span.end)?;
+        outputs.push(ExtractOutput {
+            name,
+            ty,
+            declared_inside: false,
+        });
+    }
+    for (name, name_span) in &declared {
+        if outputs.iter().any(|output| output.name == *name) || !uses_after(after, name) {
+            continue;
+        }
+        let ty = hint_type_at(&doc.analysis, name_span.start, name_span.end)?;
+        outputs.push(ExtractOutput {
+            name: name.clone(),
+            ty,
+            declared_inside: true,
+        });
+    }
+    if outputs.len() > 1 {
+        return None;
+    }
+
+    let output = outputs.first().cloned();
+    let name = unique_function_name(&doc.direct, "extracted");
+    let source = &text[slice_start..slice_end];
+    let mut body = String::new();
+    if let Some(output) = &output {
+        if !output.declared_inside && !params.iter().any(|param| param.name == output.name) {
+            body.push_str(&format!("    var {} {}\n", output.name, output.ty));
+        }
+    }
+    for line in dedent(source).split('\n') {
+        if line.trim().is_empty() {
+            body.push('\n');
+        } else {
+            body.push_str("    ");
+            body.push_str(line);
+            body.push('\n');
+        }
+    }
+    if let Some(output) = &output {
+        body.push_str(&format!("    return {}\n", output.name));
+    }
+
+    let mut signature = format!(
+        "{}fn {}({})",
+        scope_qualifier(&scope),
+        name,
+        params
+            .iter()
+            .map(|param| format!("{} {}", param.name, param.ty))
+            .collect::<Vec<_>>()
+            .join(", ")
+    );
+    if let Some(output) = &output {
+        signature.push(' ');
+        signature.push_str(&output.ty);
+    }
+    signature.push_str(":\n");
+    signature.push_str(body.trim_end_matches('\n'));
+
+    let call_args = params
+        .iter()
+        .map(|param| param.name.as_str())
+        .collect::<Vec<_>>()
+        .join(", ");
+    let call = format!("{}({})", name, call_args);
+    let replacement = match &output {
+        Some(output) if output.declared_inside => {
+            format!("var {} {} = {}", output.name, output.ty, call)
+        }
+        Some(output) => format!("{} = {}", output.name, call),
+        None => call,
+    };
+    let indent = leading_indent(&text[slice_start..]);
+    let replacement = format!("{}{}", indent, replacement);
+
+    let item = find_containing_item(&doc.direct, text, first, last);
+    let insert_at = item
+        .map(|item| insertion_offset(text, item))
+        .unwrap_or(text.len());
+    let insertion = insertion_text(text, insert_at, &signature);
+
+    Some(code_action(
+        uri,
+        format!("Extract selection into function `{}`", name),
+        "refactor.extract.function",
+        vec![
+            text_edit(
+                range_from_offsets(text, slice_start, slice_end),
+                replacement,
+            ),
+            text_edit(zero_range_at(text, insert_at), insertion),
+        ],
+    ))
+}
+
+fn extract_expression(doc: &Document, uri: &str, start: usize, end: usize) -> Option<Json> {
+    let text = &doc.text;
+    let (content_start, content_end) = trimmed_bounds(text, start, end);
+    if content_start >= content_end {
+        return None;
+    }
+    let span = find_expression_span(&doc.direct, content_start, content_end)?;
+    let file = doc.analysis.file?;
+    let ty = doc
+        .analysis
+        .typed
+        .types
+        .get(&(file, span.start, span.end))
+        .cloned()
+        .or_else(|| hint_type_at(&doc.analysis, span.start, span.end))?;
+    if ty == "void" {
+        return None;
+    }
+
+    let uses = scan_identifiers(text, content_start, content_end);
+    let scope = find_local_scope(
+        &doc.direct,
+        text,
+        line_of(text, content_start),
+        line_of(text, content_end.saturating_sub(1)),
+    )?;
+    if scope.generic {
+        return None;
+    }
+    let mut params: Vec<ExtractParam> = Vec::new();
+    for (name, use_span) in &uses {
+        if !scope.visible(name, text, line_of(text, content_start)) {
+            continue;
+        }
+        if params.iter().any(|param| param.name == *name) {
+            continue;
+        }
+        let ty = hint_type_at(&doc.analysis, use_span.start, use_span.end)?;
+        params.push(ExtractParam {
+            name: name.clone(),
+            ty,
+        });
+    }
+
+    let name = unique_function_name(&doc.direct, "extracted");
+    let mut signature = format!(
+        "{}fn {}({}) {}:\n",
+        scope_qualifier(&scope),
+        name,
+        params
+            .iter()
+            .map(|param| format!("{} {}", param.name, param.ty))
+            .collect::<Vec<_>>()
+            .join(", "),
+        ty
+    );
+    signature.push_str(&expression_body(
+        &text[span.start as usize..span.end as usize],
+    ));
+
+    let call_args = params
+        .iter()
+        .map(|param| param.name.as_str())
+        .collect::<Vec<_>>()
+        .join(", ");
+    let call = format!("{}({})", name, call_args);
+
+    let first = line_of(text, content_start);
+    let last = line_of(text, content_end.saturating_sub(1));
+    let item = find_containing_item(&doc.direct, text, first, last);
+    let insert_at = item
+        .map(|item| insertion_offset(text, item))
+        .unwrap_or(text.len());
+    let insertion = insertion_text(text, insert_at, &signature);
+
+    Some(code_action(
+        uri,
+        format!("Extract expression into function `{}`", name),
+        "refactor.extract.expression",
+        vec![
+            text_edit(range_from_offsets(text, content_start, content_end), call),
+            text_edit(zero_range_at(text, insert_at), insertion),
+        ],
+    ))
+}
+
+fn code_action(uri: &str, title: String, kind: &str, edits: Vec<Json>) -> Json {
+    object(vec![
+        ("title", Json::string(title)),
+        ("kind", Json::string(kind)),
+        (
+            "edit",
+            object(vec![(
+                "changes",
+                Json::Object(vec![(uri.to_string(), Json::Array(edits))]),
+            )]),
+        ),
+    ])
+}
+
+fn text_edit(range: Json, new_text: String) -> Json {
+    object(vec![("range", range), ("newText", Json::string(new_text))])
+}
+
+fn range_from_offsets(text: &str, start: usize, end: usize) -> Json {
+    object(vec![
+        ("start", offset_to_position(text, start)),
+        ("end", offset_to_position(text, end)),
+    ])
+}
+
+fn zero_range_at(text: &str, offset: usize) -> Json {
+    range_from_offsets(text, offset, offset)
+}
+
+fn inserted_separator_needed(prefix: &str) -> bool {
+    !prefix.is_empty() && !prefix.ends_with('\n')
+}
+
+fn insertion_text(text: &str, at: usize, code: &str) -> String {
+    let at = at.min(text.len());
+    let prefix = &text[..at];
+    let mut out = String::new();
+    if inserted_separator_needed(prefix) {
+        out.push('\n');
+    }
+    if !prefix.is_empty() && !prefix.ends_with("\n\n") {
+        out.push('\n');
+    }
+    out.push_str(code.trim_end());
+    out.push('\n');
+    out
+}
+
+fn insertion_offset(text: &str, item: &Item) -> usize {
+    line_start_offset(text, item_end_line(item, text) + 1)
+}
+
+fn find_containing_item<'a>(
+    module: &'a Module,
+    text: &str,
+    first: usize,
+    last: usize,
+) -> Option<&'a Item> {
+    module.items.iter().find(|item| {
+        let start = item_start_line(item, text);
+        let end = item_end_line(item, text);
+        start <= first && last <= end
+    })
+}
+
+fn type_expr_has_generic_name(ty: &TypeExpr) -> bool {
+    match &ty.kind {
+        TypeExprKind::Name(name, args) => {
+            is_generic_type_name(name) || args.iter().any(type_expr_has_generic_name)
+        }
+        TypeExprKind::Ref(inner) | TypeExprKind::Slice(inner) => type_expr_has_generic_name(inner),
+        TypeExprKind::Fn(params, ret) => {
+            params.iter().any(type_expr_has_generic_name)
+                || ret.as_deref().is_some_and(type_expr_has_generic_name)
+        }
+        TypeExprKind::Infer | TypeExprKind::Value(_) => false,
+    }
+}
+
+fn is_generic_type_name(name: &str) -> bool {
+    let mut chars = name.chars();
+    matches!(chars.next(), Some(ch) if ch.is_ascii_uppercase())
+        && chars.all(|ch| ch.is_ascii_digit())
+}
+
+fn item_start_line(item: &Item, text: &str) -> usize {
+    line_of(text, item_span(item).start as usize)
+}
+
+fn item_end_line(item: &Item, text: &str) -> usize {
+    let fallback = || line_of(text, item_span(item).end.saturating_sub(1) as usize);
+    match item {
+        Item::Fn(function) => function
+            .body
+            .as_ref()
+            .and_then(|body| block_end_line(body, text))
+            .unwrap_or_else(fallback),
+        Item::Test(test) => block_end_line(&test.body, text).unwrap_or_else(fallback),
+        Item::Trait(trait_item) => trait_item
+            .methods
+            .iter()
+            .filter_map(|method| {
+                method
+                    .body
+                    .as_ref()
+                    .and_then(|body| block_end_line(body, text))
+            })
+            .max()
+            .unwrap_or_else(fallback),
+        Item::Inst(inst) => inst
+            .methods
+            .iter()
+            .filter_map(|method| {
+                method
+                    .body
+                    .as_ref()
+                    .and_then(|body| block_end_line(body, text))
+            })
+            .max()
+            .unwrap_or_else(fallback),
+        Item::TopIf(top) => {
+            let mut end = None;
+            for (_, block) in &top.branches {
+                if let Some(line) = block_end_line(&block.stmts, text) {
+                    end = Some(end.map_or(line, |current: usize| current.max(line)));
+                }
+            }
+            if let Some(block) = &top.else_body {
+                if let Some(line) = block_end_line(&block.stmts, text) {
+                    end = Some(end.map_or(line, |current: usize| current.max(line)));
+                }
+            }
+            end.unwrap_or_else(fallback)
+        }
+        _ => fallback(),
+    }
+}
+
+fn block_end_line(stmts: &[Stmt], text: &str) -> Option<usize> {
+    let last = stmts.last()?;
+    Some(statement_end_line(
+        text,
+        line_of(text, last.span().start as usize),
+    ))
+}
+
+struct LocalScope<'a> {
+    params: Vec<(&'a str, Span)>,
+    body: &'a [Stmt],
+    generic: bool,
+    pure: bool,
+    is_static: bool,
+}
+
+impl LocalScope<'_> {
+    fn visible(&self, name: &str, text: &str, selection_line: usize) -> bool {
+        if self.params.iter().any(|(param, _)| *param == name) {
+            return true;
+        }
+        let mut declarations = Vec::new();
+        for stmt in self.body {
+            collect_declarations(stmt, &mut declarations);
+        }
+        declarations.iter().any(|(declared, span)| {
+            declared == name
+                && declaration_visible(text, line_of(text, span.start as usize), selection_line)
+        })
+    }
+}
+
+fn scope_qualifier(scope: &LocalScope<'_>) -> &'static str {
+    if scope.pure {
+        "pure "
+    } else if scope.is_static {
+        "static "
+    } else {
+        ""
+    }
+}
+
+fn find_local_scope<'a>(
+    module: &'a Module,
+    text: &str,
+    first: usize,
+    last: usize,
+) -> Option<LocalScope<'a>> {
+    if let Some(scope) = find_scope_in_items(&module.items, text, first, last) {
+        return Some(scope);
+    }
+    if block_covers(&module.stmts, text, first, last) {
+        return Some(LocalScope {
+            params: Vec::new(),
+            body: &module.stmts,
+            generic: false,
+            pure: false,
+            is_static: false,
+        });
+    }
+    None
+}
+
+fn find_scope_in_items<'a>(
+    items: &'a [Item],
+    text: &str,
+    first: usize,
+    last: usize,
+) -> Option<LocalScope<'a>> {
+    for item in items {
+        match item {
+            Item::Fn(function) => {
+                let Some(body) = &function.body else {
+                    continue;
+                };
+                if block_covers(body, text, first, last) {
+                    return Some(LocalScope {
+                        params: function
+                            .params
+                            .iter()
+                            .map(|param| (param.name.as_str(), param.name_span))
+                            .collect(),
+                        body,
+                        generic: !function.generics.is_empty()
+                            || !function.where_clauses.is_empty(),
+                        pure: function.is_pure,
+                        is_static: function.is_static,
+                    });
+                }
+            }
+            Item::Test(test) => {
+                if block_covers(&test.body, text, first, last) {
+                    return Some(LocalScope {
+                        params: Vec::new(),
+                        body: &test.body,
+                        generic: false,
+                        pure: false,
+                        is_static: false,
+                    });
+                }
+            }
+            Item::Trait(trait_item) => {
+                if let Some(scope) = find_scope_in_methods(
+                    &trait_item.methods,
+                    text,
+                    first,
+                    last,
+                    !trait_item.generics.is_empty(),
+                ) {
+                    return Some(scope);
+                }
+            }
+            Item::Inst(inst) => {
+                if let Some(scope) = find_scope_in_methods(
+                    &inst.methods,
+                    text,
+                    first,
+                    last,
+                    !inst.generics.is_empty()
+                        || !inst.where_clauses.is_empty()
+                        || type_expr_has_generic_name(&inst.target),
+                ) {
+                    return Some(scope);
+                }
+            }
+            Item::TopIf(top) => {
+                for (_, block) in &top.branches {
+                    if let Some(scope) = find_scope_in_items(&block.items, text, first, last) {
+                        return Some(scope);
+                    }
+                }
+                if let Some(block) = &top.else_body {
+                    if let Some(scope) = find_scope_in_items(&block.items, text, first, last) {
+                        return Some(scope);
+                    }
+                }
+                for (_, block) in &top.branches {
+                    if block_covers(&block.stmts, text, first, last) {
+                        return Some(LocalScope {
+                            params: Vec::new(),
+                            body: &block.stmts,
+                            generic: false,
+                            pure: false,
+                            is_static: false,
+                        });
+                    }
+                }
+                if let Some(block) = &top.else_body {
+                    if block_covers(&block.stmts, text, first, last) {
+                        return Some(LocalScope {
+                            params: Vec::new(),
+                            body: &block.stmts,
+                            generic: false,
+                            pure: false,
+                            is_static: false,
+                        });
+                    }
+                }
+            }
+            _ => {}
+        }
+    }
+    None
+}
+
+fn find_scope_in_methods<'a>(
+    methods: &'a [FnItem],
+    text: &str,
+    first: usize,
+    last: usize,
+    outer_generic: bool,
+) -> Option<LocalScope<'a>> {
+    for method in methods {
+        let Some(body) = &method.body else {
+            continue;
+        };
+        if block_covers(body, text, first, last) {
+            return Some(LocalScope {
+                params: method
+                    .params
+                    .iter()
+                    .map(|param| (param.name.as_str(), param.name_span))
+                    .collect(),
+                body,
+                generic: outer_generic
+                    || !method.generics.is_empty()
+                    || !method.where_clauses.is_empty(),
+                pure: method.is_pure,
+                is_static: method.is_static,
+            });
+        }
+    }
+    None
+}
+
+fn block_covers(stmts: &[Stmt], text: &str, first: usize, last: usize) -> bool {
+    block_line_range(stmts, text).is_some_and(|(start, end)| start <= first && last <= end)
+}
+
+fn declaration_visible(text: &str, declaration_line: usize, selection_line: usize) -> bool {
+    if declaration_line >= selection_line {
+        return false;
+    }
+    let declaration_indent = indentation_width(text_line(text, declaration_line));
+    if indentation_width(text_line(text, selection_line)) < declaration_indent {
+        return false;
+    }
+    for line in (declaration_line + 1)..selection_line {
+        let raw = text_line(text, line);
+        let trimmed = raw.trim();
+        if trimmed.is_empty() || trimmed.starts_with('#') {
+            continue;
+        }
+        if indentation_width(raw) < declaration_indent {
+            return false;
+        }
+    }
+    true
+}
+
+fn find_selected_block<'a>(
+    module: &'a Module,
+    text: &str,
+    first: usize,
+    last: usize,
+) -> Option<(&'a [Stmt], Vec<&'a Stmt>)> {
+    if let Some(block) = locate_block(&module.stmts, text, first, last) {
+        if let Some(selected) = select_in_block(block, text, first, last) {
+            return Some((block, selected));
+        }
+    }
+    for item in &module.items {
+        if let Some(found) = find_in_item(item, text, first, last) {
+            return Some(found);
+        }
+    }
+    None
+}
+
+fn find_in_item<'a>(
+    item: &'a Item,
+    text: &str,
+    first: usize,
+    last: usize,
+) -> Option<(&'a [Stmt], Vec<&'a Stmt>)> {
+    if let Item::TopIf(top) = item {
+        let mut blocks: Vec<&TopBlock> = top.branches.iter().map(|(_, block)| block).collect();
+        if let Some(block) = &top.else_body {
+            blocks.push(block);
+        }
+        for block in &blocks {
+            for inner in &block.items {
+                if let Some(found) = find_in_item(inner, text, first, last) {
+                    return Some(found);
+                }
+            }
+        }
+        for block in blocks {
+            if let Some(stmts) = locate_block(&block.stmts, text, first, last) {
+                if let Some(selected) = select_in_block(stmts, text, first, last) {
+                    return Some((stmts, selected));
+                }
+            }
+        }
+        return None;
+    }
+    for body in item_bodies(item) {
+        if let Some(stmts) = locate_block(body, text, first, last) {
+            if let Some(selected) = select_in_block(stmts, text, first, last) {
+                return Some((stmts, selected));
+            }
+        }
+    }
+    None
+}
+
+fn locate_block<'a>(
+    stmts: &'a [Stmt],
+    text: &str,
+    first: usize,
+    last: usize,
+) -> Option<&'a [Stmt]> {
+    for stmt in stmts {
+        for body in nested_blocks(stmt) {
+            if let Some((start, end)) = block_line_range(body, text) {
+                if start <= first && last <= end {
+                    if let Some(inner) = locate_block(body, text, first, last) {
+                        return Some(inner);
+                    }
+                    return Some(body);
+                }
+            }
+        }
+    }
+    let (start, end) = block_line_range(stmts, text)?;
+    if start <= first && last <= end {
+        Some(stmts)
+    } else {
+        None
+    }
+}
+
+fn select_in_block<'a>(
+    stmts: &'a [Stmt],
+    text: &str,
+    first: usize,
+    last: usize,
+) -> Option<Vec<&'a Stmt>> {
+    let mut selected = Vec::new();
+    for stmt in stmts {
+        let start = line_of(text, stmt.span().start as usize);
+        let end = statement_end_line(text, start);
+        if end < first || start > last {
+            continue;
+        }
+        if first <= start && end <= last {
+            selected.push(stmt);
+        } else {
+            return None;
+        }
+    }
+    if selected.is_empty() {
+        None
+    } else {
+        Some(selected)
+    }
+}
+
+fn block_line_range(stmts: &[Stmt], text: &str) -> Option<(usize, usize)> {
+    let first = stmts.first()?;
+    let last = stmts.last()?;
+    let start = line_of(text, first.span().start as usize);
+    let end = statement_end_line(text, line_of(text, last.span().start as usize));
+    Some((start, end))
+}
+
+fn item_bodies<'a>(item: &'a Item) -> Vec<&'a [Stmt]> {
+    match item {
+        Item::Fn(function) => function
+            .body
+            .as_ref()
+            .map(|body| vec![body.as_slice()])
+            .unwrap_or_default(),
+        Item::Test(test) => vec![test.body.as_slice()],
+        Item::Trait(trait_item) => trait_item
+            .methods
+            .iter()
+            .filter_map(|method| method.body.as_ref().map(|body| body.as_slice()))
+            .collect(),
+        Item::Inst(inst) => inst
+            .methods
+            .iter()
+            .filter_map(|method| method.body.as_ref().map(|body| body.as_slice()))
+            .collect(),
+        Item::TopIf(top) => {
+            let mut bodies: Vec<&[Stmt]> = top
+                .branches
+                .iter()
+                .map(|(_, block)| block.stmts.as_slice())
+                .collect();
+            if let Some(block) = &top.else_body {
+                bodies.push(block.stmts.as_slice());
+            }
+            bodies
+        }
+        _ => Vec::new(),
+    }
+}
+
+fn nested_blocks<'a>(stmt: &'a Stmt) -> Vec<&'a [Stmt]> {
+    match stmt {
+        Stmt::If {
+            branches,
+            else_body,
+            ..
+        }
+        | Stmt::StaticIf {
+            branches,
+            else_body,
+            ..
+        } => {
+            let mut bodies: Vec<&[Stmt]> =
+                branches.iter().map(|(_, body)| body.as_slice()).collect();
+            if let Some(body) = else_body {
+                bodies.push(body.as_slice());
+            }
+            bodies
+        }
+        Stmt::While { body, .. }
+        | Stmt::Defer { body, .. }
+        | Stmt::For { body, .. }
+        | Stmt::ParFor { body, .. }
+        | Stmt::StaticFor { body, .. }
+        | Stmt::With { body, .. } => vec![body.as_slice()],
+        Stmt::Match { arms, .. } => arms.iter().map(|arm| arm.body.as_slice()).collect(),
+        _ => Vec::new(),
+    }
+}
+
+fn contains_control_flow(stmt: &Stmt) -> bool {
+    match stmt {
+        Stmt::Return { .. } | Stmt::Break { .. } | Stmt::Continue { .. } => true,
+        Stmt::If {
+            branches,
+            else_body,
+            ..
+        }
+        | Stmt::StaticIf {
+            branches,
+            else_body,
+            ..
+        } => {
+            branches
+                .iter()
+                .any(|(_, body)| body.iter().any(contains_control_flow))
+                || else_body
+                    .as_ref()
+                    .is_some_and(|body| body.iter().any(contains_control_flow))
+        }
+        Stmt::While { body, .. }
+        | Stmt::Defer { body, .. }
+        | Stmt::For { body, .. }
+        | Stmt::ParFor { body, .. }
+        | Stmt::StaticFor { body, .. }
+        | Stmt::With { body, .. } => body.iter().any(contains_control_flow),
+        Stmt::Match { arms, .. } => arms
+            .iter()
+            .any(|arm| arm.body.iter().any(contains_control_flow)),
+        _ => false,
+    }
+}
+
+fn collect_declarations(stmt: &Stmt, out: &mut Vec<(String, Span)>) {
+    match stmt {
+        Stmt::Var {
+            name, name_span, ..
+        } => out.push((name.clone(), *name_span)),
+        Stmt::For {
+            var,
+            var_span,
+            body,
+            ..
+        }
+        | Stmt::ParFor {
+            var,
+            var_span,
+            body,
+            ..
+        }
+        | Stmt::StaticFor {
+            var,
+            var_span,
+            body,
+            ..
+        } => {
+            out.push((var.clone(), *var_span));
+            for stmt in body {
+                collect_declarations(stmt, out);
+            }
+        }
+        Stmt::With {
+            name,
+            name_span,
+            body,
+            ..
+        } => {
+            out.push((name.clone(), *name_span));
+            for stmt in body {
+                collect_declarations(stmt, out);
+            }
+        }
+        Stmt::If {
+            branches,
+            else_body,
+            ..
+        }
+        | Stmt::StaticIf {
+            branches,
+            else_body,
+            ..
+        } => {
+            for (_, body) in branches {
+                for stmt in body {
+                    collect_declarations(stmt, out);
+                }
+            }
+            if let Some(body) = else_body {
+                for stmt in body {
+                    collect_declarations(stmt, out);
+                }
+            }
+        }
+        Stmt::While { body, .. } | Stmt::Defer { body, .. } => {
+            for stmt in body {
+                collect_declarations(stmt, out);
+            }
+        }
+        Stmt::Match { arms, .. } => {
+            for arm in arms {
+                if let Pattern::Variant { bindings, .. } = &arm.pattern {
+                    for (name, span) in bindings {
+                        out.push((name.clone(), *span));
+                    }
+                }
+                for stmt in &arm.body {
+                    collect_declarations(stmt, out);
+                }
+            }
+        }
+        _ => {}
+    }
+}
+
+fn collect_assignments(stmt: &Stmt, out: &mut Vec<(String, Span)>) {
+    match stmt {
+        Stmt::Assign { target, .. } => {
+            if let Some((name, span)) = assignment_root(target) {
+                out.push((name.to_string(), span));
+            }
+        }
+        Stmt::If {
+            branches,
+            else_body,
+            ..
+        }
+        | Stmt::StaticIf {
+            branches,
+            else_body,
+            ..
+        } => {
+            for (_, body) in branches {
+                for stmt in body {
+                    collect_assignments(stmt, out);
+                }
+            }
+            if let Some(body) = else_body {
+                for stmt in body {
+                    collect_assignments(stmt, out);
+                }
+            }
+        }
+        Stmt::While { body, .. }
+        | Stmt::Defer { body, .. }
+        | Stmt::For { body, .. }
+        | Stmt::ParFor { body, .. }
+        | Stmt::StaticFor { body, .. }
+        | Stmt::With { body, .. } => {
+            for stmt in body {
+                collect_assignments(stmt, out);
+            }
+        }
+        Stmt::Match { arms, .. } => {
+            for arm in arms {
+                for stmt in &arm.body {
+                    collect_assignments(stmt, out);
+                }
+            }
+        }
+        _ => {}
+    }
+}
+
+fn assignment_root(expr: &Expr) -> Option<(&str, Span)> {
+    match &expr.kind {
+        ExprKind::Var(name) => Some((name.as_str(), expr.span)),
+        ExprKind::Member { base, .. } | ExprKind::Index { base, .. } => assignment_root(base),
+        _ => None,
+    }
+}
+
+fn scan_identifiers(text: &str, start: usize, end: usize) -> Vec<(String, Span)> {
+    let bytes = text.as_bytes();
+    let end = end.min(bytes.len());
+    let mut index = start.min(end);
+    let mut out = Vec::new();
+    while index < end {
+        match bytes[index] {
+            b'"' | b'\'' => {
+                let quote = bytes[index];
+                index += 1;
+                while index < end {
+                    if bytes[index] == b'\\' {
+                        index += 2;
+                    } else if bytes[index] == quote {
+                        index += 1;
+                        break;
+                    } else {
+                        index += 1;
+                    }
+                }
+            }
+            b'#' => {
+                while index < end && bytes[index] != b'\n' {
+                    index += 1;
+                }
+            }
+            byte if is_ident_byte(byte) => {
+                let begin = index;
+                while index < end && is_ident_byte(bytes[index]) {
+                    index += 1;
+                }
+                if bytes[begin].is_ascii_digit() {
+                    continue;
+                }
+                let mut cursor = begin;
+                while cursor > start && (bytes[cursor - 1] == b' ' || bytes[cursor - 1] == b'\t') {
+                    cursor -= 1;
+                }
+                if cursor > start && bytes[cursor - 1] == b'.' {
+                    continue;
+                }
+                out.push((
+                    text[begin..index].to_string(),
+                    Span::new(0, begin as u32, index as u32),
+                ));
+            }
+            _ => index += 1,
+        }
+    }
+    out
+}
+
+fn uses_after(text: &str, name: &str) -> bool {
+    scan_identifiers(text, 0, text.len())
+        .iter()
+        .any(|(used, _)| used == name)
+}
+
+fn hint_type_at(analysis: &Analysis, start: u32, end: u32) -> Option<String> {
+    let file = analysis.file?;
+    analysis
+        .typed
+        .hints
+        .iter()
+        .find(|hint| hint.span.file == file && hint.span.start == start && hint.span.end == end)
+        .and_then(|hint| parse_hint_type(&hint.text))
+}
+
+fn parse_hint_type(text: &str) -> Option<String> {
+    let body = text.strip_prefix("```ocelot\n")?;
+    let line = body.lines().next()?;
+    let (_, ty) = line.split_once(": ")?;
+    let ty = ty.trim();
+    if ty.is_empty() {
+        None
+    } else {
+        Some(ty.to_string())
+    }
+}
+
+fn unique_function_name(module: &Module, base: &str) -> String {
+    let mut names = Vec::new();
+    collect_function_names(&module.items, &mut names);
+    if !names.iter().any(|name| name == base) {
+        return base.to_string();
+    }
+    let mut index = 2usize;
+    loop {
+        let candidate = format!("{}{}", base, index);
+        if !names.iter().any(|name| name == &candidate) {
+            return candidate;
+        }
+        index += 1;
+    }
+}
+
+fn collect_function_names(items: &[Item], out: &mut Vec<String>) {
+    for item in items {
+        match item {
+            Item::Fn(function) => out.push(function.name.clone()),
+            Item::Extern(extern_item) => out.push(extern_item.name.clone()),
+            Item::Const(constant) => out.push(constant.name.clone()),
+            Item::Struct(structure) => out.push(structure.name.clone()),
+            Item::Enum(enumeration) => out.push(enumeration.name.clone()),
+            Item::Trait(trait_item) => {
+                out.push(trait_item.name.clone());
+                out.extend(trait_item.methods.iter().map(|method| method.name.clone()));
+            }
+            Item::Inst(inst) => out.extend(inst.methods.iter().map(|method| method.name.clone())),
+            Item::Test(test) => out.push(test.name.clone()),
+            Item::TopIf(top) => {
+                for (_, block) in &top.branches {
+                    collect_function_names(&block.items, out);
+                }
+                if let Some(block) = &top.else_body {
+                    collect_function_names(&block.items, out);
+                }
+            }
+            _ => {}
+        }
+    }
+}
+
+fn dedent(source: &str) -> String {
+    let min_indent = source
+        .lines()
+        .filter(|line| !line.trim().is_empty())
+        .map(|line| {
+            line.chars()
+                .take_while(|ch| *ch == ' ' || *ch == '\t')
+                .count()
+        })
+        .min()
+        .unwrap_or(0);
+    source
+        .lines()
+        .map(|line| {
+            if line.trim().is_empty() {
+                String::new()
+            } else {
+                line.chars().skip(min_indent).collect()
+            }
+        })
+        .collect::<Vec<_>>()
+        .join("\n")
+}
+
+fn leading_indent(line: &str) -> String {
+    line.chars()
+        .take_while(|ch| *ch == ' ' || *ch == '\t')
+        .collect()
+}
+
+fn expression_body(source: &str) -> String {
+    let mut lines = source.lines();
+    let first = lines.next().unwrap_or_default();
+    let mut body = format!("    return {}", first);
+    for line in lines {
+        body.push('\n');
+        if !line.trim().is_empty() {
+            body.push_str("        ");
+            body.push_str(line.trim_start());
+        }
+    }
+    body
+}
+
+fn trimmed_bounds(text: &str, start: usize, end: usize) -> (usize, usize) {
+    let end = end.min(text.len());
+    let start = start.min(end);
+    let slice = &text[start..end];
+    let lead = slice.len() - slice.trim_start().len();
+    let trail = slice.len() - slice.trim_end().len();
+    (start + lead, end - trail)
+}
+
+fn line_of(text: &str, offset: usize) -> usize {
+    text.as_bytes()[..offset.min(text.len())]
+        .iter()
+        .filter(|byte| **byte == b'\n')
+        .count()
+}
+
+fn line_start_offset(text: &str, line: usize) -> usize {
+    let mut current = 0;
+    let mut offset = 0;
+    for part in text.split_inclusive('\n') {
+        if current == line {
+            return offset;
+        }
+        offset += part.len();
+        current += 1;
+    }
+    text.len()
+}
+
+fn line_end_offset(text: &str, line: usize) -> usize {
+    let start = line_start_offset(text, line);
+    let rest = &text[start..];
+    match rest.find('\n') {
+        Some(index) => {
+            let mut end = start + index;
+            if end > start && text.as_bytes()[end - 1] == b'\r' {
+                end -= 1;
+            }
+            end
+        }
+        None => text.len(),
+    }
+}
+
+fn text_line(text: &str, line: usize) -> &str {
+    let start = line_start_offset(text, line);
+    let end = line_end_offset(text, line);
+    &text[start..end.max(start)]
+}
+
+fn line_is_content(text: &str, line: usize) -> bool {
+    let start = line_start_offset(text, line);
+    let end = line_end_offset(text, line);
+    let text = text[start..end].trim();
+    !text.is_empty() && !text.starts_with('#')
+}
+
+fn indentation_width(line: &str) -> usize {
+    let mut width = 0;
+    for ch in line.chars() {
+        match ch {
+            ' ' => width += 1,
+            '\t' => width += 4,
+            _ => break,
+        }
+    }
+    width
+}
+
+fn statement_end_line(text: &str, start_line: usize) -> usize {
+    let base_indent = indentation_width(text_line(text, start_line));
+    let mut depth = 0i32;
+    let mut end = start_line;
+    let mut line = start_line;
+    while line_start_offset(text, line) < text.len() {
+        let raw = text_line(text, line);
+        let trimmed = raw.trim();
+        if line > start_line && trimmed.is_empty() {
+            line += 1;
+            continue;
+        }
+        if line > start_line && !trimmed.starts_with('#') {
+            let indent = indentation_width(raw);
+            if depth == 0 && indent <= base_indent {
+                break;
+            }
+            end = line;
+        }
+        if !trimmed.is_empty() && !trimmed.starts_with('#') {
+            delimiter_depth(raw, &mut depth);
+        }
+        line += 1;
+    }
+    end
+}
+
+fn delimiter_depth(line: &str, depth: &mut i32) {
+    let bytes = line.as_bytes();
+    let mut index = 0;
+    while index < bytes.len() {
+        match bytes[index] {
+            b'"' | b'\'' => {
+                let quote = bytes[index];
+                index += 1;
+                while index < bytes.len() {
+                    if bytes[index] == b'\\' {
+                        index += 2;
+                    } else if bytes[index] == quote {
+                        index += 1;
+                        break;
+                    } else {
+                        index += 1;
+                    }
+                }
+            }
+            b'#' => break,
+            b'(' | b'[' | b'{' => {
+                *depth += 1;
+                index += 1;
+            }
+            b')' | b']' | b'}' => {
+                *depth -= 1;
+                index += 1;
+            }
+            _ => index += 1,
+        }
+    }
+}
+
+fn first_content_line(text: &str, start: usize, end: usize) -> Option<usize> {
+    (start..=end).find(|line| line_is_content(text, *line))
+}
+
+fn last_content_line(text: &str, start: usize, end: usize) -> Option<usize> {
+    (start..=end)
+        .rev()
+        .find(|line| line_is_content(text, *line))
+}
+
+fn find_expression_span(module: &Module, start: usize, end: usize) -> Option<Span> {
+    for item in &module.items {
+        if let Some(span) = find_expression_in_item(item, start, end) {
+            return Some(span);
+        }
+    }
+    find_expression_in_stmts(&module.stmts, start, end)
+}
+
+fn find_expression_in_item(item: &Item, start: usize, end: usize) -> Option<Span> {
+    match item {
+        Item::Fn(function) => function
+            .body
+            .as_ref()
+            .and_then(|body| find_expression_in_stmts(body, start, end)),
+        Item::Test(test) => find_expression_in_stmts(&test.body, start, end),
+        Item::Trait(trait_item) => trait_item.methods.iter().find_map(|method| {
+            method
+                .body
+                .as_ref()
+                .and_then(|body| find_expression_in_stmts(body, start, end))
+        }),
+        Item::Inst(inst) => inst.methods.iter().find_map(|method| {
+            method
+                .body
+                .as_ref()
+                .and_then(|body| find_expression_in_stmts(body, start, end))
+        }),
+        Item::TopIf(top) => {
+            for (_, block) in &top.branches {
+                if let Some(span) = find_expression_in_stmts(&block.stmts, start, end) {
+                    return Some(span);
+                }
+            }
+            top.else_body
+                .as_ref()
+                .and_then(|block| find_expression_in_stmts(&block.stmts, start, end))
+        }
+        _ => None,
+    }
+}
+
+fn find_expression_in_stmts(stmts: &[Stmt], start: usize, end: usize) -> Option<Span> {
+    stmts
+        .iter()
+        .find_map(|stmt| find_expression_in_stmt(stmt, start, end))
+}
+
+fn find_expression_in_stmt(stmt: &Stmt, start: usize, end: usize) -> Option<Span> {
+    match stmt {
+        Stmt::Var { value, .. } => value
+            .as_ref()
+            .and_then(|value| find_expression_in_expr(value, start, end)),
+        Stmt::Assign { target, value, .. } => find_expression_in_expr(target, start, end)
+            .or_else(|| find_expression_in_expr(value, start, end)),
+        Stmt::Expr(expr) => find_expression_in_expr(expr, start, end),
+        Stmt::Return { value, .. } => value
+            .as_ref()
+            .and_then(|value| find_expression_in_expr(value, start, end)),
+        Stmt::If {
+            branches,
+            else_body,
+            ..
+        } => {
+            for (cond, body) in branches {
+                if let Some(span) = find_expression_in_expr(cond, start, end) {
+                    return Some(span);
+                }
+                if let Some(span) = find_expression_in_stmts(body, start, end) {
+                    return Some(span);
+                }
+            }
+            else_body
+                .as_ref()
+                .and_then(|body| find_expression_in_stmts(body, start, end))
+        }
+        Stmt::StaticIf {
+            branches,
+            else_body,
+            ..
+        } => {
+            for (_, body) in branches {
+                if let Some(span) = find_expression_in_stmts(body, start, end) {
+                    return Some(span);
+                }
+            }
+            else_body
+                .as_ref()
+                .and_then(|body| find_expression_in_stmts(body, start, end))
+        }
+        Stmt::While { cond, body, .. } => find_expression_in_expr(cond, start, end)
+            .or_else(|| find_expression_in_stmts(body, start, end)),
+        Stmt::For { iter, body, .. } | Stmt::ParFor { iter, body, .. } => {
+            find_expression_in_expr(iter, start, end)
+                .or_else(|| find_expression_in_stmts(body, start, end))
+        }
+        Stmt::StaticFor { body, .. } => find_expression_in_stmts(body, start, end),
+        Stmt::ParBlock { tasks, .. } => tasks
+            .iter()
+            .find_map(|task| find_expression_in_expr(task, start, end)),
+        Stmt::With { lock, body, .. } => find_expression_in_expr(lock, start, end)
+            .or_else(|| find_expression_in_stmts(body, start, end)),
+        Stmt::Defer { body, .. } => find_expression_in_stmts(body, start, end),
+        Stmt::Match { value, arms, .. } => {
+            find_expression_in_expr(value, start, end).or_else(|| {
+                arms.iter()
+                    .find_map(|arm| find_expression_in_stmts(&arm.body, start, end))
+            })
+        }
+        Stmt::Assert { cond, .. } => find_expression_in_expr(cond, start, end),
+        Stmt::StaticAssert { .. } => None,
+        Stmt::Break { .. } | Stmt::Continue { .. } | Stmt::Pass { .. } => None,
+    }
+}
+
+fn find_expression_in_expr(expr: &Expr, start: usize, end: usize) -> Option<Span> {
+    if expr.span.start as usize == start && expr.span.end as usize == end {
+        return Some(expr.span);
+    }
+    match &expr.kind {
+        ExprKind::Unary(_, value)
+        | ExprKind::Spawn(value)
+        | ExprKind::Static(value)
+        | ExprKind::Try(value)
+        | ExprKind::Spread(value) => find_expression_in_expr(value, start, end),
+        ExprKind::Binary(_, left, right) => find_expression_in_expr(left, start, end)
+            .or_else(|| find_expression_in_expr(right, start, end)),
+        ExprKind::Call { callee, args } => {
+            find_expression_in_expr(callee, start, end).or_else(|| {
+                args.iter()
+                    .find_map(|arg| find_expression_in_expr(arg, start, end))
+            })
+        }
+        ExprKind::Make { args, .. } => args
+            .iter()
+            .find_map(|arg| find_expression_in_expr(arg, start, end)),
+        ExprKind::Index { base, index } => find_expression_in_expr(base, start, end)
+            .or_else(|| find_expression_in_expr(index, start, end)),
+        ExprKind::Member { base, .. } => find_expression_in_expr(base, start, end),
+        ExprKind::Cast { value, .. } => find_expression_in_expr(value, start, end),
+        ExprKind::List(items) => items
+            .iter()
+            .find_map(|item| find_expression_in_expr(item, start, end)),
+        ExprKind::VecLiteral { values, .. } => values
+            .iter()
+            .find_map(|value| find_expression_in_expr(value, start, end)),
+        ExprKind::ListComp { value, iter, .. } => find_expression_in_expr(value, start, end)
+            .or_else(|| find_expression_in_expr(iter, start, end)),
+        ExprKind::Int(_)
+        | ExprKind::Float(_)
+        | ExprKind::Str(_)
+        | ExprKind::Rune(_)
+        | ExprKind::Bool(_)
+        | ExprKind::Var(_) => None,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -2906,5 +4451,41 @@ mod tests {
         let call = call_at("foo(1, 2)", 8).unwrap();
         assert_eq!(call.name, "foo");
         assert_eq!(call.active, 1);
+    }
+
+    #[test]
+    fn statement_end_line_spans_compound_blocks() {
+        let text = "fn main():\n    if true:\n        print(1)\n    print(2)\n";
+        assert_eq!(statement_end_line(text, 1), 2);
+    }
+
+    #[test]
+    fn statement_end_line_spans_multiline_delimiters() {
+        let text =
+            "fn main():\n    var xs = vec(u32)[\n        1,\n        2,\n    ]\n    print(xs[0])\n";
+        assert_eq!(statement_end_line(text, 1), 4);
+    }
+
+    #[test]
+    fn finds_nested_block_and_visible_scope() {
+        let text =
+            "fn main():\n    var a = 1\n    if a > 0:\n        var b = a + 1\n        print(b)\n";
+        let module = parse_text(text);
+        let (_, selected) = find_selected_block(&module, text, 3, 4).unwrap();
+        assert_eq!(selected.len(), 2);
+        let scope = find_local_scope(&module, text, 3, 4).unwrap();
+        assert!(scope.visible("a", text, 3));
+        assert!(!scope.visible("b", text, 3));
+        assert!(!scope.visible("missing", text, 3));
+    }
+
+    #[test]
+    fn finds_exact_expression_selection() {
+        let text = "fn main():\n    var a = 1\n    var b = a + 1\n    print(b)\n";
+        let module = parse_text(text);
+        let start = text.find("a + 1").unwrap();
+        let span = find_expression_span(&module, start, start + "a + 1".len()).unwrap();
+        assert_eq!(span.start as usize, start);
+        assert_eq!(span.end as usize, start + "a + 1".len());
     }
 }
