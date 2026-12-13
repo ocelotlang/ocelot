@@ -282,7 +282,10 @@ impl<'a> Lexer<'a> {
             self.pos += 1;
         }
         if self.paren_depth == 0 {
-            if self.continues_with_dot() {
+            if self.continues_with_dot()
+                || self.continues_with_operator()
+                || self.ends_with_operator()
+            {
                 return;
             }
             if !self.last_is(&TokenKind::Newline) && !self.last_is(&TokenKind::Indent) {
@@ -298,6 +301,64 @@ impl<'a> Lexer<'a> {
             i += 1;
         }
         self.src.get(i) == Some(&b'.')
+    }
+
+    fn continues_with_operator(&self) -> bool {
+        let mut i = self.pos;
+        while i < self.src.len() && matches!(self.src[i], b' ' | b'\t') {
+            i += 1;
+        }
+        let Some(&first) = self.src.get(i) else {
+            return false;
+        };
+        match first {
+            b'+' | b'-' | b'*' | b'/' | b'%' | b'&' | b'|' | b'^' | b'<' | b'>' => true,
+            b'=' => self.src.get(i + 1) == Some(&b'='),
+            b'!' => self.src.get(i + 1) == Some(&b'='),
+            b'a' => self.word_at(i, b"and") || self.word_at(i, b"as"),
+            b'o' => self.word_at(i, b"or"),
+            b'i' => self.word_at(i, b"is"),
+            _ => false,
+        }
+    }
+
+    fn word_at(&self, at: usize, word: &[u8]) -> bool {
+        let end = at + word.len();
+        if end > self.src.len() || &self.src[at..end] != word {
+            return false;
+        }
+        match self.src.get(end) {
+            Some(&b) if b.is_ascii_alphanumeric() || b == b'_' => false,
+            _ => true,
+        }
+    }
+
+    fn ends_with_operator(&self) -> bool {
+        matches!(
+            self.tokens.last().map(|token| &token.kind),
+            Some(
+                TokenKind::Plus
+                    | TokenKind::Minus
+                    | TokenKind::Star
+                    | TokenKind::Slash
+                    | TokenKind::Percent
+                    | TokenKind::EqEq
+                    | TokenKind::NotEq
+                    | TokenKind::Lt
+                    | TokenKind::Le
+                    | TokenKind::Gt
+                    | TokenKind::Ge
+                    | TokenKind::Amp
+                    | TokenKind::Pipe
+                    | TokenKind::Caret
+                    | TokenKind::Shl
+                    | TokenKind::Shr
+                    | TokenKind::And
+                    | TokenKind::Or
+                    | TokenKind::As
+                    | TokenKind::Is
+            )
+        )
     }
 
     fn number(&mut self) {

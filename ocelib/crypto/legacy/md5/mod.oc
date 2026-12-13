@@ -105,7 +105,9 @@ export fn digest(data vec(u8)) vec(u8):
         var words = vec(u32)(0)
         for j in range(16):
             var at = offset + j * 4
-            var word = (message[at] as u32) | ((message[at + 1] as u32) << 8) | ((message[at + 2] as u32) << 16) | ((message[at + 3] as u32) << 24)
+            var word = (message[at] as u32) | ((message[at + 1] as u32) << 8)
+                | ((message[at + 2] as u32) << 16)
+                | ((message[at + 3] as u32) << 24)
             words.push(word)
         var a = a0
         var b = b0

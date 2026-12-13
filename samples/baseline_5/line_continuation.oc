@@ -1,0 +1,34 @@
+test "leading operator continuation":
+    var value = 1
+        + 2
+        * 3
+    assert value == 7
+
+    var mask = 0xF0
+        | 0x0F
+    assert mask == 0xFF
+
+    var both = true
+        and false
+    assert !both
+
+    var either = false
+        or true
+    assert either
+
+    assert value
+        > 5
+
+test "trailing operator continuation":
+    var total = 1 +
+        2 +
+        3
+    assert total == 6
+
+    var combined = 0x10 |
+        0x01
+    assert combined == 0x11
+
+    var checked = true and
+        false
+    assert !checked
