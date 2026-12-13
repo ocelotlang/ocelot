@@ -1,0 +1,37 @@
+type Labeled:
+    name str
+    value i32
+
+enum Message:
+    Literal(str)
+    Empty
+
+test "literal and heap strings in traced fields":
+    var dynamic = "alpha" + "beta"
+    var labels = vec(Labeled)(0)
+    labels.push(Labeled("alpha", 1))
+    labels.push(Labeled(dynamic, 2))
+    var message = Message.Literal("literal")
+    for round in range(50):
+        var junk = Labeled("junk" + "text", -1)
+        :immix.collect()
+        assert labels[0].name == "alpha"
+        assert labels[0].value == 1
+        assert labels[1].name == "alphabeta"
+        assert labels[1].value == 2
+        assert junk.value == -1
+        match message:
+            Literal(text):
+                assert text == "literal"
+            Empty:
+                assert false
+
+test "literal fields can be replaced safely":
+    var label = Labeled("first", 1)
+    for round in range(50):
+        label.name = "second"
+        :immix.collect()
+        assert label.name == "second"
+        label.name = "third" + "value"
+        :immix.collect()
+        assert label.name == "thirdvalue"

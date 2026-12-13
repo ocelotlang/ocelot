@@ -1405,6 +1405,20 @@ static int object_marked(void *p)
     return l && l->live;
 }
 
+static int traced_child_ok(void *child)
+{
+    if (in_heap(child)) {
+        void *start = resolve_start(child);
+        return start && object_marked(start);
+    }
+    LargeObj *large = large_find(child);
+    if (!large)
+        large = large_find_containing(child);
+    if (!large)
+        return 1;
+    return large->live;
+}
+
 static void verify_heap(void)
 {
     for (uint32_t b = 0; b < fresh_next; b++) {
@@ -1440,13 +1454,8 @@ static void verify_heap(void)
                     void *child = *(void **)(obj + d->offsets[j]);
                     if (!child)
                         continue;
-                    if (in_heap(child)) {
-                        void *start = resolve_start(child);
-                        if (!start || !object_marked(start))
-                            abort();
-                    } else if (!large_find(child) || !large_find(child)->live) {
+                    if (!traced_child_ok(child))
                         abort();
-                    }
                 }
             } else if (d->kind == OC_PTRARRAY || d->kind == OC_OBJARRAY) {
                 char *base = obj + OC_HEADER_SIZE;
@@ -1456,13 +1465,8 @@ static void verify_heap(void)
                         void *child = *(void **)(base + (size_t)j * d->stride);
                         if (!child)
                             continue;
-                        if (in_heap(child)) {
-                            void *start = resolve_start(child);
-                            if (!start || !object_marked(start))
-                                abort();
-                        } else if (!large_find(child) || !large_find(child)->live) {
+                        if (!traced_child_ok(child))
                             abort();
-                        }
                     }
                 } else if (d->elem_type < oc_types_len) {
                     const oc_type *e = &oc_types[d->elem_type];
@@ -1472,13 +1476,8 @@ static void verify_heap(void)
                             void *child = *(void **)(elem + e->offsets[k]);
                             if (!child)
                                 continue;
-                            if (in_heap(child)) {
-                                void *start = resolve_start(child);
-                                if (!start || !object_marked(start))
-                                    abort();
-                            } else if (!large_find(child) || !large_find(child)->live) {
+                            if (!traced_child_ok(child))
                                 abort();
-                            }
                         }
                     }
                 }
