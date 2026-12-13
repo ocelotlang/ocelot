@@ -1,3 +1,6 @@
+## SPDX-License-Identifier: GPL-3.0-only
+## (C) Navid Momtahen - 2026
+
 use std/fmt
 
 extern "C" fn oc_stdio_write(s str) bool :: "oc_stdio_write"

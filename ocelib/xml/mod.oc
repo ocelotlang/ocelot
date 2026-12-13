@@ -1,7 +1,11 @@
-# A small XML DOM parser and writer.
-#
-# Namespaces are preserved as written on element and attribute names; DTDs are
-# skipped rather than expanded, so external entities are never loaded.
+## A straightforward XML DOM parser and writer.
+##
+## Namespaces are preserved as written on element and attribute names; DTDs are
+## skipped rather than expanded, so external entities are never loaded.
+##
+## SPDX-License-Identifier: GPL-3.0-only
+## (C) Navid Momtahen - 2026
+
 use std/encoding/unicode
 
 export enum NodeKind:

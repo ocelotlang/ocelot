@@ -1,4 +1,7 @@
-# URL parsing, building, percent encoding, and query parameters.
+## URL parsing, building, percent encoding, and query parameters.
+##
+## SPDX-License-Identifier: GPL-3.0-only
+## (C) Navid Momtahen - 2026
 
 export type Url:
     scheme        str

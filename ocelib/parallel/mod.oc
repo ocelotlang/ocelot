@@ -1,3 +1,6 @@
+## SPDX-License-Identifier: GPL-3.0-only
+## (C) Navid Momtahen - 2026
+
 export fn for_each(T, F)(items vec(T), f F) where F: fn(T):
     par for i in range(items.len):
         f(items[i])

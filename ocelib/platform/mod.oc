@@ -1,4 +1,7 @@
-# Compile-time platform detection for the selected target.
+## Compile-time platform detection for the selected target.
+##
+## SPDX-License-Identifier: GPL-3.0-only
+## (C) Navid Momtahen - 2026
 
 export enum Platform:
     Linux
