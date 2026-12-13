@@ -34,6 +34,8 @@ enum Cmd {
     Fmt,
     Lint,
     Doc,
+    Ref,
+    Doctor,
 }
 
 struct Options {
@@ -154,6 +156,14 @@ fn execute(args: &[String]) -> Result<i32, String> {
             opts.cmd = Cmd::Doc;
             start = 1;
         }
+        "ref" => {
+            opts.cmd = Cmd::Ref;
+            start = 1;
+        }
+        "doctor" => {
+            opts.cmd = Cmd::Doctor;
+            start = 1;
+        }
         "-h" | "-help" | "help" => {
             usage();
             return Ok(0);
@@ -218,6 +228,18 @@ fn execute(args: &[String]) -> Result<i32, String> {
         println!("{}", explain(&code));
         return Ok(0);
     }
+    if opts.cmd == Cmd::Doctor {
+        if opts.file.is_some() {
+            return Err("`doctor` does not take an input file".into());
+        }
+        return Ok(crate::doctor::run());
+    }
+    if opts.cmd == Cmd::Ref {
+        if opts.file.is_some() {
+            return Err("`ref` does not take an input file".into());
+        }
+        return reference_path();
+    }
     let file = match &opts.file {
         Some(f) => f.clone(),
         None => {
@@ -243,6 +265,18 @@ fn execute(args: &[String]) -> Result<i32, String> {
 fn doc_path(opts: &Options, path: &Path) -> Result<i32, String> {
     let output = crate::doc::generate(path, opts.markdown)?;
     println!("wrote documentation to {}", output.display());
+    Ok(0)
+}
+
+fn reference_path() -> Result<i32, String> {
+    let cwd = std::env::current_dir()
+        .map_err(|e| format!("cannot determine current directory: {}", e))?;
+    let output = crate::reference::generate(&cwd)?;
+    println!("Generated OLR.");
+    match output.std_root {
+        Some(path) => println!("Active Standard Library: {}", path.display()),
+        None => println!("Active Standard Library: not found"),
+    }
     Ok(0)
 }
 
@@ -525,7 +559,7 @@ fn compile(opts: &Options, file: &Path) -> Result<i32, String> {
             Ok(code)
         }
         Cmd::Prof => build(opts, &program, &ir, true, &sources),
-        Cmd::Ast | Cmd::Explain | Cmd::Fmt | Cmd::Lint | Cmd::Doc => Ok(0),
+        Cmd::Ast | Cmd::Explain | Cmd::Fmt | Cmd::Lint | Cmd::Doc | Cmd::Ref | Cmd::Doctor => Ok(0),
     }
 }
 
@@ -874,7 +908,7 @@ fn temp_dir() -> PathBuf {
     }
 }
 
-fn cache_root() -> PathBuf {
+pub(crate) fn cache_root() -> PathBuf {
     let base = PathBuf::from("/tmp/opencode");
     if base.exists() {
         base.join("ocelot-cache")
@@ -1016,6 +1050,8 @@ fn usage() {
      fmt             format a source file, or a directory in place
      lint            report non-critical lint findings as JSON
      doc             write HTML documentation for a file or directory
+     ref             write the Ocelot language reference to the current directory
+     doctor          show detailed environment and toolchain information
 
  flags:
      -o  file        the output file

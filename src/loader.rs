@@ -453,28 +453,37 @@ fn module_path(mut path: PathBuf) -> PathBuf {
 }
 
 fn discover_std_root() -> Option<PathBuf> {
+    std_root_with_source().map(|(path, _)| path)
+}
+
+pub(crate) fn std_root_with_source() -> Option<(PathBuf, &'static str)> {
     if let Some(dir) = std::env::var_os("OCELIB") {
         let path = PathBuf::from(dir);
         if path.is_dir() {
-            return Some(path);
+            return Some((canonical(path), "OCELIB environment variable"));
         }
     }
     if let Ok(exe) = std::env::current_exe() {
         if let Some(parent) = exe.parent() {
             let path = parent.join("ocelib");
             if path.is_dir() {
-                return Some(path);
+                return Some((canonical(path), "beside the executable"));
             }
         }
     }
     if let Ok(cwd) = std::env::current_dir() {
         let path = cwd.join("ocelib");
         if path.is_dir() {
-            return Some(path);
+            return Some((canonical(path), "working directory"));
         }
     }
     let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("ocelib");
-    path.is_dir().then_some(path)
+    path.is_dir()
+        .then(|| (canonical(path), "compiler build tree"))
+}
+
+fn canonical(path: PathBuf) -> PathBuf {
+    fs::canonicalize(&path).unwrap_or(path)
 }
 
 struct Renamer<'d> {

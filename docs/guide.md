@@ -20,7 +20,7 @@ target/debug/ocelot run hello.oc
 target/debug/ocelot build hello.oc -o hello
 ```
 
-Commands are `run`, `build`, `test`, `jit`, `prof`, `emit-c`, `emit-ir`, `ast`, `fmt`, and `explain`. Flags use a single dash and take their value as the next argument:
+Commands are `run`, `build`, `test`, `jit`, `prof`, `emit-c`, `emit-ir`, `ast`, `fmt`, `lint`, `doc`, `ref`, `doctor`, and `explain`. Flags use a single dash and take their value as the next argument:
 
 ```
 ocelot build hello.oc -target linux/arm64 -o hello
@@ -481,6 +481,24 @@ ocelot fmt src/ -w
 ocelot ast hello.oc
 ocelot emit-ir hello.oc
 ocelot emit-c hello.oc -o hello.c
+```
+
+`doc` writes a static HTML documentation site for a file or directory, with a cross-module symbol search. `-md` also writes Markdown pages:
+
+```
+ocelot doc src/ -md
+```
+
+`ref` writes `OCELOT_LANGUAGE_REFERENCE.md` to the current directory and reports the active standard library:
+
+```
+ocelot ref
+```
+
+`doctor` prints the compiler build, host, memory, standard library, C toolchain, and Git environment:
+
+```
+ocelot doctor
 ```
 
 Tests are declared with `test`:

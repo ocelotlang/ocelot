@@ -30,6 +30,12 @@ ocelot fmt src/ -w</code></pre>
 <pre><code>ocelot ast hello.oc
 ocelot emit-ir hello.oc
 ocelot emit-c hello.oc -o hello.c</code></pre>
+<p><code>doc</code> writes a static HTML documentation site for a file or directory, with a cross-module symbol search. <code>-md</code> also writes Markdown pages:</p>
+<pre><code>ocelot doc src/ -md</code></pre>
+<p><code>ref</code> writes <code>OCELOT_LANGUAGE_REFERENCE.md</code> to the current directory and reports the active standard library:</p>
+<pre><code>ocelot ref</code></pre>
+<p><code>doctor</code> prints the compiler build, host, memory, standard library, C toolchain, and Git environment:</p>
+<pre><code>ocelot doctor</code></pre>
 <p>Tests are declared with <code>test</code>:</p>
 <pre><code>test &quot;addition&quot;:
     assert 1 + 1 == 2</code></pre>

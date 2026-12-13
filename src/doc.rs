@@ -82,15 +82,34 @@ struct DocComment {
 }
 
 pub fn generate(input: &Path, markdown: bool) -> Result<PathBuf, String> {
+    let modules = collect_modules(input)?;
+    let output = output_dir_for(input);
+    prepare_output(&output)?;
+
+    let site = doc_title(input);
+    write_index(&output, &site, &modules)?;
+    for module in &modules {
+        write_module(&output, &site, module, &modules)?;
+        if markdown {
+            write_markdown(&output, module)?;
+        }
+    }
+    write_search_index(&output, &modules)?;
+    fs::write(output.join("style.css"), STYLE)
+        .map_err(|e| format!("cannot write {}: {}", output.join("style.css").display(), e))?;
+    if markdown {
+        write_markdown_index(&output, &modules)?;
+    }
+    Ok(output)
+}
+
+fn collect_modules(input: &Path) -> Result<Vec<DocModule>, String> {
     if !input.exists() {
         return Err(format!(
             "cannot read {}: no such file or directory",
             input.display()
         ));
     }
-    let output = output_dir_for(input);
-    prepare_output(&output)?;
-
     let files = if input.is_dir() {
         let mut files = Vec::new();
         collect_source_files(input, &mut files)?;
@@ -106,7 +125,6 @@ pub fn generate(input: &Path, markdown: bool) -> Result<PathBuf, String> {
         return Err(format!("no .oc files found in {}", input.display()));
     }
 
-    let site = doc_title(input);
     let mut modules = Vec::new();
     let mut slugs = HashMap::new();
     for file in &files {
@@ -135,20 +153,28 @@ pub fn generate(input: &Path, markdown: bool) -> Result<PathBuf, String> {
             items,
         });
     }
+    Ok(modules)
+}
 
-    write_index(&output, &site, &modules)?;
+pub fn library_reference(input: &Path) -> Result<String, String> {
+    let mut modules = collect_modules(input)?;
+    modules.sort_by(|a, b| a.name.cmp(&b.name));
+    let mut text = String::from("# Standard Library\n\n");
+    text.push_str(
+        "This section documents the standard library that was active when the reference was generated.\n\n",
+    );
     for module in &modules {
-        write_module(&output, &site, module, &modules)?;
-        if markdown {
-            write_markdown(&output, module)?;
+        let display_path = Path::new(&module.display_path)
+            .strip_prefix(input)
+            .map(|path| path.display().to_string())
+            .unwrap_or_else(|_| module.display_path.clone());
+        text.push_str(&format!("## std/{}\n\n`{}`\n\n", module.name, display_path));
+        if !module.description.is_empty() {
+            text.push_str(&render_doc_markdown(&module.description));
         }
+        write_markdown_items(&mut text, &module.items, 3, false);
     }
-    fs::write(output.join("style.css"), STYLE)
-        .map_err(|e| format!("cannot write {}: {}", output.join("style.css").display(), e))?;
-    if markdown {
-        write_markdown_index(&output, &modules)?;
-    }
-    Ok(output)
+    Ok(text)
 }
 
 fn file_text(path: &Path) -> Result<String, String> {
@@ -973,7 +999,7 @@ fn render_page(
         }
     }
     format!(
-        "<!doctype html>\n<html lang=\"en\" data-theme=\"light\">\n<head>\n<meta charset=\"utf-8\">\n<meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">\n<title>{}</title>\n<link rel=\"stylesheet\" href=\"style.css\">\n<script>\n(function() {{\n  try {{\n    var root = document.documentElement;\n    var theme = localStorage.getItem('ocelot-docs-theme');\n    if (!theme) theme = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';\n    root.setAttribute('data-theme', theme);\n    if (localStorage.getItem('ocelot-docs-private') === 'hide') root.classList.add('hide-private');\n  }} catch (e) {{}}\n}})();\n</script>\n</head>\n<body>\n<div class=\"topbar\">\n  <a class=\"topbar-title\" href=\"index.html\">{}</a>\n  <div class=\"controls\">\n    <button type=\"button\" id=\"private-toggle\" class=\"toggle\" aria-pressed=\"false\">Hide private</button>\n    <button type=\"button\" id=\"theme-toggle\" class=\"toggle\" aria-label=\"Toggle color theme\">Dark mode</button>\n  </div>\n</div>\n<div class=\"layout\">\n<aside class=\"sidebar\">\n{}\n</aside>\n<main>\n{}\n{}\n</main>\n</div>\n<script>\n(function() {{\n  var root = document.documentElement;\n  var themeButton = document.getElementById('theme-toggle');\n  var privateButton = document.getElementById('private-toggle');\n  function applyTheme() {{\n    var dark = root.getAttribute('data-theme') === 'dark';\n    themeButton.textContent = dark ? 'Light mode' : 'Dark mode';\n  }}\n  function applyPrivate() {{\n    var hidden = root.classList.contains('hide-private');\n    privateButton.textContent = hidden ? 'Show private' : 'Hide private';\n    privateButton.setAttribute('aria-pressed', String(hidden));\n  }}\n  themeButton.addEventListener('click', function() {{\n    var next = root.getAttribute('data-theme') === 'dark' ? 'light' : 'dark';\n    root.setAttribute('data-theme', next);\n    try {{ localStorage.setItem('ocelot-docs-theme', next); }} catch (e) {{}}\n    applyTheme();\n  }});\n  privateButton.addEventListener('click', function() {{\n    root.classList.toggle('hide-private');\n    try {{ localStorage.setItem('ocelot-docs-private', root.classList.contains('hide-private') ? 'hide' : 'show'); }} catch (e) {{}}\n    applyPrivate();\n  }});\n  applyTheme();\n  applyPrivate();\n}})();\n</script>\n</body>\n</html>\n",
+        "<!doctype html>\n<html lang=\"en\" data-theme=\"light\">\n<head>\n<meta charset=\"utf-8\">\n<meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">\n<title>{}</title>\n<link rel=\"stylesheet\" href=\"style.css\">\n<script>\n(function() {{\n  try {{\n    var root = document.documentElement;\n    var theme = localStorage.getItem('ocelot-docs-theme');\n    if (!theme) theme = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';\n    root.setAttribute('data-theme', theme);\n    if (localStorage.getItem('ocelot-docs-private') === 'hide') root.classList.add('hide-private');\n  }} catch (e) {{}}\n}})();\n</script>\n</head>\n<body>\n<div class=\"topbar\">\n  <a class=\"topbar-title\" href=\"index.html\">{}</a>\n  <div class=\"search\">\n    <input id=\"symbol-search\" class=\"search-input\" type=\"search\" placeholder=\"Search symbols (/)\" autocomplete=\"off\" spellcheck=\"false\" aria-label=\"Search symbols\">\n    <div id=\"search-results\" class=\"search-results\" role=\"listbox\" hidden></div>\n  </div>\n  <div class=\"controls\">\n    <button type=\"button\" id=\"private-toggle\" class=\"toggle\" aria-pressed=\"false\">Hide private</button>\n    <button type=\"button\" id=\"theme-toggle\" class=\"toggle\" aria-label=\"Toggle color theme\">Dark mode</button>\n  </div>\n</div>\n<div class=\"layout\">\n<aside class=\"sidebar\">\n{}\n</aside>\n<main>\n{}\n{}\n</main>\n</div>\n<script>\n(function() {{\n  var root = document.documentElement;\n  var themeButton = document.getElementById('theme-toggle');\n  var privateButton = document.getElementById('private-toggle');\n  function applyTheme() {{\n    var dark = root.getAttribute('data-theme') === 'dark';\n    themeButton.textContent = dark ? 'Light mode' : 'Dark mode';\n  }}\n  function applyPrivate() {{\n    var hidden = root.classList.contains('hide-private');\n    privateButton.textContent = hidden ? 'Show private' : 'Hide private';\n    privateButton.setAttribute('aria-pressed', String(hidden));\n  }}\n  themeButton.addEventListener('click', function() {{\n    var next = root.getAttribute('data-theme') === 'dark' ? 'light' : 'dark';\n    root.setAttribute('data-theme', next);\n    try {{ localStorage.setItem('ocelot-docs-theme', next); }} catch (e) {{}}\n    applyTheme();\n  }});\n  privateButton.addEventListener('click', function() {{\n    root.classList.toggle('hide-private');\n    try {{ localStorage.setItem('ocelot-docs-private', root.classList.contains('hide-private') ? 'hide' : 'show'); }} catch (e) {{}}\n    applyPrivate();\n  }});\n  applyTheme();\n  applyPrivate();\n}})();\n</script>\n<script src=\"search-data.js\"></script>\n<script>\n{}\n</script>\n</body>\n</html>\n",
         escape_html(title),
         escape_html(site),
         nav,
@@ -982,7 +1008,8 @@ fn render_page(
             String::new()
         } else {
             format!("<p class=\"note\">{}</p>\n", escape_html(note))
-        }
+        },
+        SEARCH_JS
     )
 }
 
@@ -1142,12 +1169,15 @@ fn write_markdown(output: &Path, module: &DocModule) -> Result<(), String> {
     if !module.description.is_empty() {
         text.push_str(&render_doc_markdown(&module.description));
     }
-    write_markdown_items(&mut text, &module.items, 2);
+    write_markdown_items(&mut text, &module.items, 2, true);
     write_file(&output.join(format!("{}.md", module.slug)), &text)
 }
 
-fn write_markdown_items(out: &mut String, items: &[DocItem], level: usize) {
+fn write_markdown_items(out: &mut String, items: &[DocItem], level: usize, show_private: bool) {
     for item in items {
+        if !show_private && item.private {
+            continue;
+        }
         out.push_str(&format!(
             "{} {} {}\n\n",
             "#".repeat(level),
@@ -1176,7 +1206,7 @@ fn write_markdown_items(out: &mut String, items: &[DocItem], level: usize) {
             }
             out.push('\n');
         }
-        write_markdown_items(out, &item.children, level + 1);
+        write_markdown_items(out, &item.children, level + 1, show_private);
     }
 }
 
@@ -1190,6 +1220,64 @@ fn write_markdown_index(output: &Path, modules: &[DocModule]) -> Result<(), Stri
     }
     text.push('\n');
     write_file(&output.join("index.md"), &text)
+}
+
+fn write_search_index(output: &Path, modules: &[DocModule]) -> Result<(), String> {
+    let mut text = String::from("window.OCELOT_SEARCH = [\n");
+    let mut first = true;
+    for module in modules {
+        append_search_entries(&mut text, module, &module.items, &mut first);
+    }
+    text.push_str("];\n");
+    write_file(&output.join("search-data.js"), &text)
+}
+
+fn append_search_entries(
+    text: &mut String,
+    module: &DocModule,
+    items: &[DocItem],
+    first: &mut bool,
+) {
+    for item in items {
+        if !*first {
+            text.push_str(",\n");
+        }
+        *first = false;
+        text.push_str(&format!(
+            "  {{\"name\":{},\"kind\":{},\"short\":{},\"module\":{},\"slug\":{},\"anchor\":{},\"signature\":{},\"private\":{}}}",
+            js_string(&item.name),
+            js_string(item.kind.label()),
+            js_string(item.kind.initial()),
+            js_string(&module.name),
+            js_string(&module.slug),
+            js_string(&item.anchor),
+            js_string(&item.signature),
+            item.private
+        ));
+        append_search_entries(text, module, &item.children, first);
+    }
+}
+
+fn js_string(text: &str) -> String {
+    let mut out = String::with_capacity(text.len() + 2);
+    out.push('"');
+    for ch in text.chars() {
+        match ch {
+            '\\' => out.push_str("\\\\"),
+            '"' => out.push_str("\\\""),
+            '\n' => out.push_str("\\n"),
+            '\r' => out.push_str("\\r"),
+            '\t' => out.push_str("\\t"),
+            '\u{08}' => out.push_str("\\b"),
+            '\u{0c}' => out.push_str("\\f"),
+            '\u{2028}' => out.push_str("\\u2028"),
+            '\u{2029}' => out.push_str("\\u2029"),
+            ch if (ch as u32) < 0x20 => out.push_str(&format!("\\u{:04x}", ch as u32)),
+            ch => out.push(ch),
+        }
+    }
+    out.push('"');
+    out
 }
 
 fn write_file(path: &Path, text: &str) -> Result<(), String> {
@@ -1431,6 +1519,129 @@ fn escape_html(text: &str) -> String {
     out
 }
 
+const SEARCH_JS: &str = r#"(function () {
+  var input = document.getElementById('symbol-search');
+  var results = document.getElementById('search-results');
+  if (!input || !results) return;
+  var entries = window.OCELOT_SEARCH || [];
+  var matches = [];
+  var active = -1;
+
+  function hide() {
+    results.hidden = true;
+    results.textContent = '';
+    matches = [];
+    active = -1;
+  }
+
+  function setActive(index) {
+    if (matches.length === 0) {
+      active = -1;
+      return;
+    }
+    active = (index + matches.length) % matches.length;
+    var links = results.querySelectorAll('.search-result');
+    for (var i = 0; i < links.length; i++) {
+      var on = i === active;
+      links[i].classList.toggle('active', on);
+      if (on && links[i].scrollIntoView) links[i].scrollIntoView({ block: 'nearest' });
+    }
+  }
+
+  function resultLink(entry) {
+    var link = document.createElement('a');
+    link.className = 'search-result' + (entry.private ? ' private' : '');
+    link.href = entry.slug + '.html#' + entry.anchor;
+    link.setAttribute('role', 'option');
+    var kind = document.createElement('span');
+    kind.className = 'search-kind';
+    kind.textContent = entry.short;
+    var name = document.createElement('span');
+    name.className = 'search-name';
+    name.textContent = entry.name;
+    var module = document.createElement('span');
+    module.className = 'search-module';
+    module.textContent = entry.module;
+    link.appendChild(kind);
+    link.appendChild(name);
+    link.appendChild(module);
+    link.addEventListener('mousedown', function (event) { event.preventDefault(); });
+    return link;
+  }
+
+  function render() {
+    results.textContent = '';
+    if (matches.length === 0) {
+      var empty = document.createElement('div');
+      empty.className = 'search-empty';
+      empty.textContent = 'No symbols found.';
+      results.appendChild(empty);
+      results.hidden = false;
+      active = -1;
+      return;
+    }
+    for (var i = 0; i < matches.length; i++) {
+      results.appendChild(resultLink(matches[i]));
+    }
+    results.hidden = false;
+    setActive(0);
+  }
+
+  function search(query) {
+    var terms = query.trim().toLowerCase().split(/\s+/).filter(Boolean);
+    if (terms.length === 0) {
+      hide();
+      return;
+    }
+    var hidePrivate = document.documentElement.classList.contains('hide-private');
+    matches = entries.filter(function (entry) {
+      if (hidePrivate && entry.private) return false;
+      var haystack = [entry.name, entry.module, entry.slug, entry.kind, entry.signature].join(' ').toLowerCase();
+      return terms.every(function (term) { return haystack.indexOf(term) !== -1; });
+    }).slice(0, 80);
+    render();
+  }
+
+  var privateButton = document.getElementById('private-toggle');
+  if (privateButton) {
+    privateButton.addEventListener('click', function () {
+      if (input.value.trim()) search(input.value);
+      else hide();
+    });
+  }
+  input.addEventListener('input', function () { search(input.value); });
+  input.addEventListener('focus', function () { if (input.value.trim()) search(input.value); });
+  input.addEventListener('keydown', function (event) {
+    if (event.key === 'Escape') {
+      hide();
+      input.blur();
+      return;
+    }
+    if (event.key === 'ArrowDown') {
+      event.preventDefault();
+      setActive(active + 1);
+    } else if (event.key === 'ArrowUp') {
+      event.preventDefault();
+      setActive(active - 1);
+    } else if (event.key === 'Enter' && active >= 0 && matches[active]) {
+      event.preventDefault();
+      window.location.href = matches[active].slug + '.html#' + matches[active].anchor;
+    }
+  });
+  document.addEventListener('click', function (event) {
+    if (event.target.closest && event.target.closest('.controls')) return;
+    if (!results.hidden && !results.contains(event.target) && event.target !== input) hide();
+  });
+  document.addEventListener('keydown', function (event) {
+    var tag = document.activeElement && document.activeElement.tagName;
+    if (event.key === '/' && tag !== 'INPUT' && tag !== 'TEXTAREA') {
+      event.preventDefault();
+      input.focus();
+      input.select();
+    }
+  });
+})();"#;
+
 const STYLE: &str = r#":root {
     color-scheme: light;
     --bg: #f7f6f2;
@@ -1492,6 +1703,57 @@ a:hover { filter: brightness(0.9); }
 .topbar-title { color: var(--text); font-size: 0.92rem; font-weight: 700; letter-spacing: -0.01em; text-decoration: none; }
 .topbar-title:hover { color: var(--accent); }
 .controls { display: flex; flex-wrap: wrap; gap: 0.5rem; }
+.search { position: relative; flex: 1 1 18rem; max-width: 28rem; }
+.search-input {
+    width: 100%;
+    padding: 0.4rem 0.6rem;
+    border: 1px solid var(--line);
+    border-radius: 6px;
+    color: var(--text);
+    background: var(--panel);
+    font: inherit;
+    font-size: 0.86rem;
+}
+.search-input:focus { outline: 2px solid var(--accent-soft); border-color: var(--accent); }
+.search-results {
+    position: absolute;
+    top: calc(100% + 0.35rem);
+    left: 0;
+    right: 0;
+    z-index: 30;
+    max-height: min(70vh, 28rem);
+    overflow-y: auto;
+    border: 1px solid var(--line);
+    border-radius: 8px;
+    background: var(--bg);
+    box-shadow: 0 16px 36px rgba(0, 0, 0, 0.22);
+}
+.search-result {
+    display: flex;
+    align-items: baseline;
+    gap: 0.5rem;
+    padding: 0.42rem 0.65rem;
+    border-bottom: 1px solid var(--line);
+    color: var(--text);
+    text-decoration: none;
+}
+.search-result:last-child { border-bottom: 0; }
+.search-result:hover, .search-result.active { background: var(--accent-soft); }
+.search-result.private { opacity: 0.72; }
+.search-kind {
+    min-width: 2.2rem;
+    color: var(--muted);
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    font-size: 0.72rem;
+}
+.search-name { font-weight: 600; }
+.search-module {
+    margin-left: auto;
+    color: var(--muted);
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    font-size: 0.76rem;
+}
+.search-empty { padding: 0.65rem; color: var(--muted); font-size: 0.86rem; }
 .toggle {
     padding: 0.35rem 0.65rem;
     border: 1px solid var(--line);
@@ -1558,7 +1820,8 @@ pre code { padding: 0; background: transparent; }
     .sidebar { position: static; max-height: none; margin-bottom: 2rem; }
     nav { flex-direction: row; flex-wrap: wrap; gap: 0.18rem 1rem; padding-left: 0; border-left: 0; }
     .item-nav { display: none; }
-    .topbar { align-items: flex-start; }
+    .topbar { align-items: flex-start; flex-wrap: wrap; }
+    .search { order: 3; flex-basis: 100%; max-width: none; }
 }
 "#;
 
@@ -1692,6 +1955,13 @@ mod tests {
         assert!(!html.contains(">Ocelot docs</a>"));
         assert!(html.contains("<span class=\"tok-kw\">export</span>"));
         assert!(html.contains("<span class=\"tok-fn\">public_fn</span>"));
+        assert!(html.contains("id=\"symbol-search\""));
+        assert!(html.contains("search-data.js"));
+        let search = fs::read_to_string(output.join("search-data.js")).unwrap();
+        assert!(search.contains("\"name\":\"public_fn\""));
+        assert!(search.contains("\"module\":\"app\""));
+        assert!(search.contains("\"anchor\":\"fn-public_fn\""));
+        assert!(search.contains("\"signature\":\"export fn public_fn(value i32) i32\""));
         let markdown = fs::read_to_string(output.join("app.md")).unwrap();
         assert!(markdown.contains("# function public_fn"));
         assert!(markdown.contains("- one"));
@@ -1722,6 +1992,32 @@ mod tests {
         assert!(output.join("index.html").exists());
         assert!(output.join("a.html").exists());
         assert!(output.join("b.html").exists());
+        let _ = fs::remove_dir_all(root);
+    }
+
+    #[test]
+    fn renders_a_sorted_library_reference() {
+        let root = temp_dir("library");
+        fs::create_dir_all(root.join("widgets")).unwrap();
+        fs::create_dir_all(root.join("core")).unwrap();
+        fs::write(
+            root.join("widgets/mod.oc"),
+            "## Widget helpers.\n\nexport fn make_widget() i32:\n    return 1\n\nfn hidden_widget():\n    pass\n",
+        )
+        .unwrap();
+        fs::write(
+            root.join("core/mod.oc"),
+            "export fn core_value() i32:\n    return 0\n",
+        )
+        .unwrap();
+        let text = library_reference(&root).unwrap();
+        assert!(text.contains("# Standard Library"));
+        let core = text.find("## std/core").unwrap();
+        let widgets = text.find("## std/widgets").unwrap();
+        assert!(core < widgets);
+        assert!(text.contains("### function make_widget"));
+        assert!(text.contains("Widget helpers."));
+        assert!(!text.contains("hidden_widget"));
         let _ = fs::remove_dir_all(root);
     }
 }
