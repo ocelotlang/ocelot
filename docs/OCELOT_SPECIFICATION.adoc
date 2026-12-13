@@ -1759,6 +1759,7 @@ module into one flat program before checking.
 | `lint [file or dir]` | report lint findings as JSON
 | `doc [file or dir]` | write a static HTML documentation site; `-md` also writes Markdown
 | `ref` | write `OCELOT_LANGUAGE_REFERENCE.adoc` to the current directory
+| `lsp` | run the language server over stdin/stdout for editor integration
 | `doctor` | print compiler, host, memory, standard-library, C-toolchain, and Git information
 |===
 

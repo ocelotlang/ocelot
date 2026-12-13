@@ -43,6 +43,7 @@ enum Cmd {
     Lint,
     Doc,
     Ref,
+    Lsp,
     Doctor,
     Init,
     Add,
@@ -211,6 +212,10 @@ fn execute(args: &[String]) -> Result<i32, String> {
         }
         "ref" => {
             opts.cmd = Cmd::Ref;
+            start = 1;
+        }
+        "lsp" => {
+            opts.cmd = Cmd::Lsp;
             start = 1;
         }
         "doctor" => {
@@ -390,6 +395,12 @@ fn execute(args: &[String]) -> Result<i32, String> {
             return Err("`ref` does not take an input file".into());
         }
         return reference_path();
+    }
+    if opts.cmd == Cmd::Lsp {
+        if opts.file.is_some() {
+            return Err("`lsp` does not take an input file".into());
+        }
+        return crate::lsp::run();
     }
     if !opts.profile_set {
         opts.build_profile = match opts.cmd {
@@ -895,6 +906,7 @@ fn compile(opts: &Options, file: &Path) -> Result<i32, String> {
         | Cmd::Lint
         | Cmd::Doc
         | Cmd::Ref
+        | Cmd::Lsp
         | Cmd::Doctor
         | Cmd::Init
         | Cmd::Add
@@ -1586,6 +1598,7 @@ fn usage() {
      lint            report non-critical lint findings as JSON
      doc             write HTML documentation for a file or directory
      ref             write the Ocelot language reference to the current directory
+     lsp             run the language server over stdin/stdout
      doctor          show detailed environment and toolchain information
      init [dir]      create ocelot.toml and a starter source file
      add <url>       add a dependency, or `add ext <url>` for a C/C++/Obj-C package

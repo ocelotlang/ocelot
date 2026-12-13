@@ -1,4 +1,6 @@
-use crate::source::{SourceMap, Span};
+use std::collections::HashSet;
+
+use crate::source::{FileId, SourceMap, Span};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Severity {
@@ -136,6 +138,7 @@ pub fn render(diag: &Diagnostic, sources: &SourceMap, ascii: bool, color: bool) 
     out.push('\n');
 
     let (bar, corner) = if ascii { ("|", "\\") } else { ("│", "╰") };
+    let mut quoted: HashSet<(FileId, u32)> = HashSet::new();
 
     if let Some(span) = diag.primary {
         let file = sources.file(span.file);
@@ -161,6 +164,7 @@ pub fn render(diag: &Diagnostic, sources: &SourceMap, ascii: bool, color: bool) 
             " ".repeat(pad),
             "^".repeat(width)
         ));
+        quoted.insert((span.file, line));
     }
 
     for label in &diag.labels {
@@ -174,6 +178,9 @@ pub fn render(diag: &Diagnostic, sources: &SourceMap, ascii: bool, color: bool) 
             col,
             label.message
         ));
+        if !quoted.insert((label.span.file, line)) {
+            continue;
+        }
         let text = file.line_text(line);
         out.push_str(&format!("{:>4} {} {}\n", line, bar, text));
         let width = label
@@ -208,4 +215,25 @@ pub fn render(diag: &Diagnostic, sources: &SourceMap, ascii: bool, color: bool) 
         ));
     }
     out
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn labels_on_the_primary_line_do_not_repeat_the_source() {
+        let text = "fn main():\n    total += xs[i]\n";
+        let mut sources = SourceMap::default();
+        let file = sources.add("error.oc", text.to_string());
+        let start = text.find("total").unwrap() as u32;
+        let end = start + "total += xs[i]".len() as u32;
+        let span = Span::new(file, start, end);
+        let diagnostic = Diagnostic::error("E0412", "par for body writes to shared state", span)
+            .label(span, "every iteration accesses the same location");
+        let rendered = render(&diagnostic, &sources, true, false);
+        assert_eq!(rendered.matches("total += xs[i]").count(), 1);
+        assert!(rendered.contains("every iteration accesses the same location"));
+        assert!(!rendered.contains("-----"));
+    }
 }

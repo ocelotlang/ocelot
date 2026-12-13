@@ -20,7 +20,7 @@ target/debug/ocelot run hello.oc
 target/debug/ocelot build hello.oc -o hello
 ```
 
-Commands are `run`, `build`, `test`, `jit`, `prof`, `emit-c`, `emit-ir`, `ast`, `fmt`, `lint`, `doc`, `ref`, `doctor`, and `explain`. Flags use a single dash and take their value as the next argument:
+Commands are `run`, `build`, `test`, `jit`, `prof`, `emit-c`, `emit-ir`, `ast`, `fmt`, `lint`, `doc`, `ref`, `lsp`, `doctor`, and `explain`. Flags use a single dash and take their value as the next argument:
 
 ```
 ocelot build hello.oc -target linux/arm64 -o hello
@@ -650,6 +650,14 @@ ocelot ref
 
 ```
 ocelot doctor
+```
+
+`lsp` runs the compiler's language server over stdin/stdout. It provides diagnostics, hover,
+signature help, go-to-definition (including module files from `use` directives), document
+outlines, and workspace symbols:
+
+```
+ocelot lsp
 ```
 
 Tests are declared with `test`:

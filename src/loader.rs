@@ -66,6 +66,17 @@ pub fn load(
     target: Target,
     deps: &[DepRoot],
 ) -> Option<Module> {
+    load_with_overlay(entry, sources, diags, target, deps, &HashMap::new())
+}
+
+pub fn load_with_overlay(
+    entry: &Path,
+    sources: &mut SourceMap,
+    diags: &mut Diagnostics,
+    target: Target,
+    deps: &[DepRoot],
+    overlay: &HashMap<PathBuf, String>,
+) -> Option<Module> {
     let mut loader = Loader {
         sources,
         diags,
@@ -75,6 +86,7 @@ pub fn load(
         aliases: HashMap::new(),
         loading: Vec::new(),
         deps,
+        overlay,
     };
     loader.load_entry(entry)
 }
@@ -96,6 +108,7 @@ struct Loader<'a> {
     aliases: HashMap<String, PathBuf>,
     loading: Vec<PathBuf>,
     deps: &'a [DepRoot],
+    overlay: &'a HashMap<PathBuf, String>,
 }
 
 impl Loader<'_> {
@@ -333,11 +346,22 @@ impl Loader<'_> {
     }
 
     fn parse_file(&mut self, path: &Path) -> Option<Module> {
-        let text = fs::read_to_string(path).ok()?;
+        let text = self.overlay_text(path)?;
         let fid = self.sources.add(path, text.clone());
         let tokens = lex(fid, &text, self.diags);
         let module = parse(tokens, self.diags);
         Some(self.expand_module(module))
+    }
+
+    fn overlay_text(&self, path: &Path) -> Option<String> {
+        if let Some(text) = self.overlay.get(path) {
+            return Some(text.clone());
+        }
+        let canonical = fs::canonicalize(path).unwrap_or_else(|_| path.to_path_buf());
+        if let Some(text) = self.overlay.get(&canonical) {
+            return Some(text.clone());
+        }
+        fs::read_to_string(path).ok()
     }
 
     fn expand_module(&mut self, module: Module) -> Module {

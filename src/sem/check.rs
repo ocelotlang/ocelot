@@ -208,12 +208,33 @@ fn add_test_runner(ast: &mut Module, color: bool) {
 }
 
 pub fn check(
+    ast: Module,
+    module_name: &str,
+    target: Target,
+    diags: &mut Diagnostics,
+    run_tests: bool,
+    color: bool,
+) -> Program {
+    check_impl(ast, module_name, target, diags, run_tests, color, false)
+}
+
+pub fn check_document(
+    ast: Module,
+    module_name: &str,
+    target: Target,
+    diags: &mut Diagnostics,
+) -> Program {
+    check_impl(ast, module_name, target, diags, true, false, true)
+}
+
+fn check_impl(
     mut ast: Module,
     module_name: &str,
     target: Target,
     diags: &mut Diagnostics,
     run_tests: bool,
     color: bool,
+    check_all: bool,
 ) -> Program {
     add_builtin_enums(&mut ast);
     let has_main = ast
@@ -294,7 +315,11 @@ pub fn check(
     checker.check_externs();
     checker.check_consts();
     checker.check_static_asserts();
-    checker.check_entry();
+    if check_all {
+        checker.check_all_fns();
+    } else {
+        checker.check_entry();
+    }
     checker.program
 }
 
@@ -461,6 +486,19 @@ impl<'a> Checker<'a> {
         let asserts = std::mem::take(&mut self.static_asserts);
         let mut fc = FnChecker::new(self, HashMap::new(), Ty::Void, true);
         let _ = fc.check_stmts(&asserts);
+    }
+
+    fn check_all_fns(&mut self) {
+        let defs: Vec<usize> = self
+            .fn_defs
+            .iter()
+            .enumerate()
+            .filter(|(_, def)| def.generics.is_empty())
+            .map(|(index, _)| index)
+            .collect();
+        for def in defs {
+            let _ = self.instantiate_fn(def, Vec::new());
+        }
     }
 
     fn check_entry(&mut self) {
