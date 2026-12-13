@@ -457,12 +457,15 @@ fn build(
                 Ok(false) => {
                     vstage(opts, "tcc", "fallback", None);
                     let _ = fs::remove_file(dir.join("stdatomic.h"));
-                    eprintln!("oce: tcc compilation failed; falling back to {}", opts.cc);
+                    eprintln!(
+                        "ocelot: tcc compilation failed; falling back to {}",
+                        opts.cc
+                    );
                 }
                 Err(e) => {
                     vstage(opts, "tcc", "failed", Some(e.clone()));
                     let _ = fs::remove_file(dir.join("stdatomic.h"));
-                    eprintln!("oce: tcc failed ({}); falling back to {}", e, opts.cc);
+                    eprintln!("ocelot: tcc failed ({}); falling back to {}", e, opts.cc);
                 }
             }
         }
@@ -507,7 +510,7 @@ fn build(
     );
     if !status.success() {
         eprintln!(
-            "oce: C compilation failed; generated sources kept in {}",
+            "ocelot: C compilation failed; generated sources kept in {}",
             dir.display()
         );
         return Ok(1);
