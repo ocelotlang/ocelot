@@ -1,3 +1,6 @@
+## SPDX-License-Identifier: GPL-3.0-only
+## (C) Navid Momtahen - 2026
+
 extern "C" fn oc_time_now_secs() i64 :: "oc_time_now_secs"
 extern "C" fn oc_time_now_nanos() i32 :: "oc_time_now_nanos"
 extern "C" fn oc_time_monotonic_ns() i64 :: "oc_time_monotonic_ns"
