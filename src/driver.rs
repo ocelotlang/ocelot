@@ -58,6 +58,7 @@ struct Options {
     write: bool,
     fix: bool,
     markdown: bool,
+    version: bool,
     verbose: u8,
 }
 
@@ -83,6 +84,7 @@ impl Default for Options {
             write: false,
             fix: false,
             markdown: false,
+            version: false,
             verbose: 0,
         }
     }
@@ -209,9 +211,9 @@ fn execute(args: &[String]) -> Result<i32, String> {
                 "-w" => opts.write = true,
                 "-fix" => opts.fix = true,
                 "-md" => opts.markdown = true,
-                "-v" => opts.verbose = opts.verbose.max(1),
-                "-vv" => opts.verbose = opts.verbose.max(2),
-                "-vvv" => opts.verbose = opts.verbose.max(3),
+                "-v" | "-version" => opts.version = true,
+                "-vv" => opts.verbose = opts.verbose.max(1),
+                "-vvv" => opts.verbose = opts.verbose.max(2),
                 other => return Err(format!("unknown flag `{}`", other)),
             }
         } else if opts.cmd == Cmd::Explain && opts.explain.is_none() {
@@ -222,6 +224,10 @@ fn execute(args: &[String]) -> Result<i32, String> {
             return Err(format!("unexpected argument `{}`", arg));
         }
         i += 1;
+    }
+    if opts.version {
+        crate::version::print();
+        return Ok(0);
     }
     if opts.cmd == Cmd::Explain {
         let code = opts.explain.unwrap_or_default();
@@ -1070,7 +1076,8 @@ fn usage() {
      -w              write fmt output back to the source file
      -fix            apply lint fixes in place
      -md             also write Markdown documentation
-     -v, -vv         show compiler stage progress
+     -v              show the Ocelot version and git commit
+     -vv, -vvv       show compiler stage progress
         "#
     );
 }

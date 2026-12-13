@@ -13,3 +13,4 @@ pub mod parse;
 pub mod reference;
 pub mod sem;
 pub mod source;
+pub mod version;

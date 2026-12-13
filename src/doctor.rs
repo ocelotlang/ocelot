@@ -1,5 +1,6 @@
 use std::collections::HashSet;
 use std::fs;
+use std::io::{self, Write};
 use std::path::{Path, PathBuf};
 use std::process::Command;
 use std::time::UNIX_EPOCH;
@@ -7,8 +8,8 @@ use std::time::UNIX_EPOCH;
 const FIELD_WIDTH: usize = 20;
 
 pub fn run() -> i32 {
-    row("ocelot", &format!("v{}", env!("CARGO_PKG_VERSION")));
-    row("commit", &git_commit().unwrap_or_else(|| "unknown".into()));
+    row("ocelot", &format!("v{}", crate::version::VERSION));
+    row("ocelot commit", crate::version::commit());
     row(
         "build",
         if cfg!(debug_assertions) {
@@ -127,11 +128,15 @@ pub fn run() -> i32 {
 
 fn row(field: &str, value: &str) {
     let padding = FIELD_WIDTH.saturating_sub(field.chars().count());
-    println!("{}{}{}", field, " ".repeat(padding), value);
+    let stdout = io::stdout();
+    let mut out = stdout.lock();
+    let _ = writeln!(out, "{}{}{}", field, " ".repeat(padding), value);
 }
 
 fn blank() {
-    println!();
+    let stdout = io::stdout();
+    let mut out = stdout.lock();
+    let _ = writeln!(out);
 }
 
 fn cwd() -> PathBuf {

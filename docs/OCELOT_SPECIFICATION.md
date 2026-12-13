@@ -689,7 +689,8 @@ All flags use a single dash, and a flag's value is the next argument. Flags go b
 | `-errtrace`        | show full compile-time and instantiation traces                                                      |
 | `-werror`          | promote warnings to errors                                                                           |
 | `-keep`            | keep the generated C build directory                                                                 |
-| `-v`, `-vv`        | show compiler stage progress; `-vv` emits one structured JSON line per stage                          |
+| `-v`               | show the Ocelot version and the embedded git commit of the compiler                                  |
+| `-vv`, `-vvv`      | show compiler stage progress; `-vvv` emits one structured JSON line per stage                        |
 
 The emitted C uses `restrict` where aliasing is proven, `__builtin_expect` on poll and allocation slow paths, `noinline,cold` on slow paths, and `-fwrapv` or checked builtins per the overflow policy.
 
