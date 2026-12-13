@@ -1,5 +1,0 @@
-use std/fmt
-
-fn main():
-    print(fmt.format("{} {}", "hi", "world"))
-    print("Hello, world")
