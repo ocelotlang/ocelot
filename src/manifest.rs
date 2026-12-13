@@ -1031,7 +1031,7 @@ pub fn resolve_build_settings(
         settings.cxx = "c++".into();
         settings.objc = settings.cc.clone();
         settings.objcxx = settings.cxx.clone();
-        let opt = opt_override.unwrap_or(if profile == "dev" { 0 } else { 2 });
+        let opt = opt_override.unwrap_or(0);
         settings.opt = Some(opt);
         settings.cflags.push(format!("-O{}", opt));
         if profile == "dev" {
@@ -1098,7 +1098,7 @@ pub fn resolve_build_settings(
         .iter()
         .any(|flag| is_optimization_flag(flag))
     {
-        let level = if profile == "dev" { 0 } else { 2 };
+        let level = 0;
         settings.cflags.push(format!("-O{}", level));
         settings.opt = Some(level);
     }
@@ -1281,7 +1281,6 @@ opt = 0
 cflags = []
 
 [profile.release]
-opt = 2
 cflags = []
 
 [dependencies]
@@ -2103,6 +2102,27 @@ ldflags = ["-Lbuild", "-lsome"]
         assert!(settings.cflags.contains(&"-O2".into()));
         assert!(!settings.cflags.contains(&"-O3".into()));
         assert!(settings.cflags.contains(&"-march=native".into()));
+    }
+
+    #[test]
+    fn defaults_to_unoptimized_release_builds() {
+        let settings = resolve_build_settings(None, "release", None, None, false, false).unwrap();
+        assert_eq!(settings.opt, Some(0));
+        assert!(settings.cflags.contains(&"-O0".into()));
+
+        let manifest = Manifest::parse("[package]\nname = \"app\"\n").unwrap();
+        let settings =
+            resolve_build_settings(Some(&manifest), "release", None, None, false, false).unwrap();
+        assert_eq!(settings.opt, Some(0));
+        assert!(settings.cflags.contains(&"-O0".into()));
+    }
+
+    #[test]
+    fn explicit_optimization_level_is_used() {
+        let settings =
+            resolve_build_settings(None, "release", None, Some(2), false, false).unwrap();
+        assert_eq!(settings.opt, Some(2));
+        assert!(settings.cflags.contains(&"-O2".into()));
     }
 
     #[test]

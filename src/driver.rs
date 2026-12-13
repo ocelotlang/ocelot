@@ -1658,7 +1658,7 @@ fn usage() {
      -tag <tag>      pin a dependency to a tag
      -vcs <name>     VCS for an add: git, hg, svn, or veins
      -profile name   build profile: dev or release (release for build, dev for run/jit/test)
-     -opt [0-3]      optimization level; bare `-opt` means 2
+     -opt [0-3]      optimization level; default 0, bare `-opt` means 2
      -native         add -march=native to the C compiler
      -name name      package name for `init`
      -version ver    package version for `init`
