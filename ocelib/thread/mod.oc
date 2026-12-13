@@ -1,11 +1,5 @@
 ## Thread spawning, joining, and timed joins.
 ##
-## Binds the external `oc_time_sleep_ms` function.
-##
-## Binds the external `oc_time_sleep_ms` function.
-##
-## Binds the external `oc_time_sleep_ms` function.
-##
 ## SPDX-License-Identifier: GPL-3.0-only
 ## (C) Navid Momtahen - 2026
 

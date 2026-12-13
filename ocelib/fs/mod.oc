@@ -1,11 +1,5 @@
 ## Basic filesystem operations.
 ##
-## Binds the external `oc_fs_read` function.
-##
-## Binds the external `oc_fs_read` function.
-##
-## Binds the external `oc_fs_read` function.
-##
 ## SPDX-License-Identifier: GPL-3.0-only
 ## (C) Navid Momtahen - 2026
 

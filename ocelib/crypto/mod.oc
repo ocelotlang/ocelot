@@ -1,11 +1,5 @@
 ## Hashing, constant-time comparison, and secure random helpers.
 ##
-## Binds the external `oc_crypto_random_bytes` function.
-##
-## Binds the external `oc_crypto_random_bytes` function.
-##
-## Binds the external `oc_crypto_random_bytes` function.
-##
 ## SPDX-License-Identifier: GPL-3.0-only
 ## (C) Navid Momtahen - 2026
 

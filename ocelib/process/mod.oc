@@ -1,11 +1,5 @@
 ## Child process execution and output capture.
 ##
-## Binds the external `oc_process_run` function.
-##
-## Binds the external `oc_process_run` function.
-##
-## Binds the external `oc_process_run` function.
-##
 ## SPDX-License-Identifier: GPL-3.0-only
 ## (C) Navid Momtahen - 2026
 

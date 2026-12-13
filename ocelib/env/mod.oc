@@ -1,11 +1,5 @@
 ## Process environment variables.
 ##
-## Binds the external `oc_env_get` function.
-##
-## Binds the external `oc_env_get` function.
-##
-## Binds the external `oc_env_get` function.
-##
 ## SPDX-License-Identifier: GPL-3.0-only
 ## (C) Navid Momtahen - 2026
 

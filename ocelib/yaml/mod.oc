@@ -1,10 +1,4 @@
-## A small YAML subset parser and writer.
-##
-## Binds the external `strtod` function.
-##
-## Binds the external `strtod` function.
-##
-## Binds the external `strtod` function.
+## A straightforward YAML subset parser and writer.
 ##
 ## SPDX-License-Identifier: GPL-3.0-only
 ## (C) Navid Momtahen - 2026

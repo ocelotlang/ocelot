@@ -1,11 +1,5 @@
 ## Formatting and printing helpers for numbers, text, and custom types.
 ##
-## Binds the external `snprintf` function.
-##
-## Binds the external `snprintf` function.
-##
-## Binds the external `snprintf` function.
-##
 ## SPDX-License-Identifier: GPL-3.0-only
 ## (C) Navid Momtahen - 2026
 

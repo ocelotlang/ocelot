@@ -1,11 +1,5 @@
 ## TCP and UDP sockets built on the platform networking layer.
 ##
-## Binds the external `oc_net_init` function.
-##
-## Binds the external `oc_net_init` function.
-##
-## Binds the external `oc_net_init` function.
-##
 ## SPDX-License-Identifier: GPL-3.0-only
 ## (C) Navid Momtahen - 2026
 

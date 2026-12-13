@@ -1,7 +1,5 @@
 ## Clock, timestamp, sleep, and calendar helpers.
 ##
-## Binds the external `oc_time_now_secs` function.
-##
 ## SPDX-License-Identifier: GPL-3.0-only
 ## (C) Navid Momtahen - 2026
 

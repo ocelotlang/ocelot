@@ -1,11 +1,5 @@
 ## String inspection, searching, splitting, and building.
 ##
-## Binds the external `strtod` function.
-##
-## Binds the external `strtod` function.
-##
-## Binds the external `strtod` function.
-##
 ## SPDX-License-Identifier: GPL-3.0-only
 ## (C) Navid Momtahen - 2026
 

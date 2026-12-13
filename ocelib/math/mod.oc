@@ -1,11 +1,5 @@
 ## Mathematical constants, transcendental functions, and numeric helpers.
 ##
-## Binds the external `c_sqrt` function.
-##
-## Binds the external `c_sqrt` function.
-##
-## Binds the external `c_sqrt` function.
-##
 ## SPDX-License-Identifier: GPL-3.0-only
 ## (C) Navid Momtahen - 2026
 
