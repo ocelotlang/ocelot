@@ -1,0 +1,72 @@
+use std/parallel
+
+fn double(value i32) i32:
+    return value * 2
+
+fn even(value i32) bool:
+    return value % 2 == 0
+
+fn positive(value i32) bool:
+    return value > 0
+
+fn greater_than_two(value i32) bool:
+    return value > 2
+
+fn square(value i32) i32:
+    return value * value
+
+fn plus(a i32, b i32) i32:
+    return a + b
+
+type Pair:
+    value i32
+    total atomic(i32)
+
+fn add_pair(pair Pair):
+    pair.total.add(pair.value)
+
+test "parallel map and filter":
+    var items = vec(i32)[1, 2, 3, 4, 5]
+    var doubled = parallel.map(items, double)
+    assert doubled.len == 5
+    assert doubled[0] == 2
+    assert doubled[4] == 10
+    var evens = parallel.filter(items, even)
+    assert evens.len == 2
+    assert evens[0] == 2
+    assert evens[1] == 4
+
+test "parallel search and predicates":
+    var items = vec(i32)[1, 2, 3, 4]
+    assert parallel.any(items, even)
+    assert parallel.all(items, positive)
+    assert !parallel.all(items, even)
+    assert parallel.any(items, greater_than_two)
+    assert !parallel.any(vec(i32)[1, 2], greater_than_two)
+    assert parallel.count_if(items, even) == 2
+    match parallel.find_index(items, even):
+        Some(index):
+            assert index == 1
+        None:
+            assert false
+    match parallel.find(items, greater_than_two):
+        Some(value):
+            assert value == 3
+        None:
+            assert false
+
+test "parallel sums and map reduce":
+    var items = vec(i32)[1, 2, 3, 4, 5]
+    assert parallel.sum(items) == 15
+    assert parallel.product(items) == 120
+    assert parallel.map_reduce(items, 0, square, plus) == 55
+    var floats = vec(f64)[1.5, 2.5, 3.0]
+    assert parallel.sum(floats) == 7.0
+
+test "parallel for each":
+    var total = atomic(i32)(0)
+    var pairs = vec(Pair)(0)
+    for i in range(1, 101):
+        pairs.push(Pair(i, total))
+    parallel.for_each(pairs, add_pair)
+    assert total.load() == 5050

@@ -1,0 +1,165 @@
+export type Counter:
+    cell atomic(i64)
+
+export fn new_counter(start i64) ref Counter:
+    return make Counter(atomic(i64)(start))
+
+export fn increment(counter ref Counter) i64:
+    return counter.cell.add(1)
+
+export fn decrement(counter ref Counter) i64:
+    return counter.cell.add(-1)
+
+export fn add(counter ref Counter, delta i64) i64:
+    return counter.cell.add(delta)
+
+export fn get(counter ref Counter) i64:
+    return counter.cell.load()
+
+export fn set(counter ref Counter, value i64):
+    counter.cell.store(value)
+
+export fn reset(counter ref Counter):
+    counter.cell.store(0)
+
+export fn is_zero(counter ref Counter) bool:
+    return counter.cell.load() == 0
+
+export type Flag:
+    cell atomic(bool)
+
+export fn new_flag(value bool) ref Flag:
+    return make Flag(atomic(bool)(value))
+
+export fn flag_set(flag ref Flag):
+    flag.cell.store(true)
+
+export fn flag_clear(flag ref Flag):
+    flag.cell.store(false)
+
+export fn flag_get(flag ref Flag) bool:
+    return flag.cell.load()
+
+export fn flag_is_set(flag ref Flag) bool:
+    return flag.cell.load()
+
+export type Cell(T):
+    guard chan(bool)
+    value lock(T)
+
+fn take(token chan(bool)):
+    match token.recv():
+        Some(_):
+            return
+        None:
+            return
+
+fn give(token chan(bool)):
+    token.send(true)
+
+export fn new_cell(T)(value T) ref Cell(T):
+    var guard = chan(bool)(1)
+    guard.send(true)
+    return make Cell(T)(guard, lock(T)(value))
+
+export fn load(T)(cell ref Cell(T)) T:
+    return cell.value.get()
+
+export fn store(T)(cell ref Cell(T), value T):
+    cell.value.set(value)
+
+export fn update(T, F)(cell ref Cell(T), f F) T where F: fn(T) T:
+    take(cell.guard)
+    var next = f(cell.value.get())
+    cell.value.set(next)
+    give(cell.guard)
+    return next
+
+export fn swap(T)(cell ref Cell(T), value T) T:
+    take(cell.guard)
+    var previous = cell.value.get()
+    cell.value.set(value)
+    give(cell.guard)
+    return previous
+
+export fn compare_and_swap(T)(cell ref Cell(T), expected T, desired T, equal fn(T, T) bool) bool:
+    take(cell.guard)
+    var current = cell.value.get()
+    var matched = equal(current, expected)
+    if matched:
+        cell.value.set(desired)
+    give(cell.guard)
+    return matched
+
+fn eq_i64(a i64, b i64) bool:
+    return a == b
+
+fn eq_str(a str, b str) bool:
+    return a == b
+
+fn bump(value i64) i64:
+    return value + 1
+
+test "atomic counter":
+    var counter = new_counter(0)
+    assert get(counter) == 0
+    assert is_zero(counter)
+    assert increment(counter) == 1
+    assert increment(counter) == 2
+    assert decrement(counter) == 1
+    assert add(counter, 5) == 6
+    assert get(counter) == 6
+    set(counter, -3)
+    assert get(counter) == -3
+    assert !is_zero(counter)
+    reset(counter)
+    assert get(counter) == 0
+    assert is_zero(counter)
+
+test "atomic counter parallel increments":
+    var counter = new_counter(0)
+    par for i in range(10000):
+        increment(counter)
+    assert get(counter) == 10000
+
+test "atomic flag":
+    var flag = new_flag(false)
+    assert !flag_get(flag)
+    assert !flag_is_set(flag)
+    flag_set(flag)
+    assert flag_get(flag)
+    assert flag_is_set(flag)
+    flag_clear(flag)
+    assert !flag_get(flag)
+    var raised = new_flag(true)
+    assert flag_is_set(raised)
+
+test "guarded cell":
+    var cell = new_cell(i64)(10)
+    assert load(cell) == 10
+    store(cell, 20)
+    assert load(cell) == 20
+    assert update(cell, bump) == 21
+    assert load(cell) == 21
+    assert swap(cell, 7) == 21
+    assert load(cell) == 7
+    assert compare_and_swap(cell, 7, 9, eq_i64)
+    assert load(cell) == 9
+    assert !compare_and_swap(cell, 7, 11, eq_i64)
+    assert load(cell) == 9
+
+test "guarded cell parallel updates":
+    var cell = new_cell(i64)(0)
+    par for i in range(10000):
+        update(cell, bump)
+    assert load(cell) == 10000
+
+test "guarded cell holds strings":
+    var text = new_cell(str)("first")
+    assert load(text) == "first"
+    assert swap(text, "second") == "first"
+    assert load(text) == "second"
+    assert compare_and_swap(text, "second", "third", eq_str)
+    assert load(text) == "third"
+    assert !compare_and_swap(text, "second", "fourth", eq_str)
+    assert load(text) == "third"

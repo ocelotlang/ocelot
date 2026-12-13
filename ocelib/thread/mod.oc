@@ -1,0 +1,171 @@
+export type Thread(T):
+    future Future(T)
+
+fn call0(T)(f fn() T) T:
+    return f()
+
+fn call1(A, T)(f fn(A) T, a A) T:
+    return f(a)
+
+fn call2(A, B, T)(f fn(A, B) T, a A, b B) T:
+    return f(a, b)
+
+fn call3(A, B, C, T)(f fn(A, B, C) T, a A, b B, c C) T:
+    return f(a, b, c)
+
+fn call4(A, B, C, D, T)(f fn(A, B, C, D) T, a A, b B, c C, d D) T:
+    return f(a, b, c, d)
+
+fn call0_void(f fn()):
+    f()
+
+fn call1_void(A)(f fn(A), a A):
+    f(a)
+
+fn call2_void(A, B)(f fn(A, B), a A, b B):
+    f(a, b)
+
+fn call3_void(A, B, C)(f fn(A, B, C), a A, b B, c C):
+    f(a, b, c)
+
+fn call4_void(A, B, C, D)(f fn(A, B, C, D), a A, b B, c C, d D):
+    f(a, b, c, d)
+
+export fn start(T)(f fn() T) Thread(T):
+    return Thread(T)(spawn call0(f))
+
+export fn start1(A, T)(f fn(A) T, a A) Thread(T):
+    return Thread(T)(spawn call1(f, a))
+
+export fn start2(A, B, T)(f fn(A, B) T, a A, b B) Thread(T):
+    return Thread(T)(spawn call2(f, a, b))
+
+export fn start3(A, B, C, T)(f fn(A, B, C) T, a A, b B, c C) Thread(T):
+    return Thread(T)(spawn call3(f, a, b, c))
+
+export fn start4(A, B, C, D, T)(f fn(A, B, C, D) T, a A, b B, c C, d D) Thread(T):
+    return Thread(T)(spawn call4(f, a, b, c, d))
+
+export fn start_void(f fn()) Thread(void):
+    return Thread(void)(spawn call0_void(f))
+
+export fn start1_void(A)(f fn(A), a A) Thread(void):
+    return Thread(void)(spawn call1_void(f, a))
+
+export fn start2_void(A, B)(f fn(A, B), a A, b B) Thread(void):
+    return Thread(void)(spawn call2_void(f, a, b))
+
+export fn start3_void(A, B, C)(f fn(A, B, C), a A, b B, c C) Thread(void):
+    return Thread(void)(spawn call3_void(f, a, b, c))
+
+export fn start4_void(A, B, C, D)(f fn(A, B, C, D), a A, b B, c C, d D) Thread(void):
+    return Thread(void)(spawn call4_void(f, a, b, c, d))
+
+export fn join(T)(thread Thread(T)) T:
+    return thread.future.join()
+
+export fn join_all(T)(threads vec(Thread(T))) vec(T):
+    var out = vec(T)(threads.len)
+    for i in range(threads.len):
+        out[i] = join(threads[i])
+    return out
+
+export fn join_void(thread Thread(void)):
+    thread.future.join()
+
+export fn join_all_void(threads vec(Thread(void))):
+    for i in range(threads.len):
+        threads[i].future.join()
+
+fn zero() i32:
+    return 0
+
+fn twice(value i32) i32:
+    return value * 2
+
+fn add2(a i32, b i32) i32:
+    return a + b
+
+fn add3(a i32, b i32, c i32) i32:
+    return a + b + c
+
+fn add4(a i32, b i32, c i32, d i32) i32:
+    return a + b + c + d
+
+type Signal:
+    value atomic(bool)
+
+fn new_signal() ref Signal:
+    return make Signal(atomic(bool)(false))
+
+fn touch(signal ref Signal):
+    signal.value.store(true)
+
+fn touch2(signal ref Signal, value i32):
+    signal.value.store(value > 0)
+
+fn touch3(signal ref Signal, first i32, second i32):
+    signal.value.store(first + second > 0)
+
+fn touch4(signal ref Signal, first i32, second i32, third i32):
+    signal.value.store(first + second + third > 0)
+
+fn noop():
+    return
+
+test "thread start and join":
+    var thread = start(i32)(zero)
+    assert join(thread) == 0
+
+test "thread join method":
+    var thread = start(i32)(zero)
+    assert thread.join() == 0
+
+test "thread argument helpers":
+    assert join(start1(i32, i32)(twice, 21)) == 42
+    assert join(start2(i32, i32, i32)(add2, 1, 2)) == 3
+    assert join(start3(i32, i32, i32, i32)(add3, 1, 2, 3)) == 6
+    assert join(start4(i32, i32, i32, i32, i32)(add4, 1, 2, 3, 4)) == 10
+
+test "thread join all":
+    var threads = vec(Thread(i32))(0)
+    threads.push(start1(i32, i32)(twice, 1))
+    threads.push(start1(i32, i32)(twice, 2))
+    threads.push(start1(i32, i32)(twice, 3))
+    var results = join_all(threads)
+    assert results.len == 3
+    assert results[0] == 2
+    assert results[1] == 4
+    assert results[2] == 6
+
+test "thread side effects complete before join":
+    var signal = new_signal()
+    var thread = start1_void(ref Signal)(touch, signal)
+    join_void(thread)
+    assert signal.value.load()
+
+test "thread void join helpers":
+    var signal = new_signal()
+    var one = start1_void(ref Signal)(touch, signal)
+    var two = start1_void(ref Signal)(touch, signal)
+    join_void(one)
+    var threads = vec(Thread(void))(0)
+    threads.push(two)
+    join_all_void(threads)
+    assert signal.value.load()
+
+test "thread void argument helpers":
+    var second = new_signal()
+    var third = new_signal()
+    var fourth = new_signal()
+    join_void(start2_void(ref Signal, i32)(touch2, second, 1))
+    join_void(start3_void(ref Signal, i32, i32)(touch3, third, 1, 1))
+    join_void(start4_void(ref Signal, i32, i32, i32)(touch4, fourth, 1, 1, 1))
+    assert second.value.load()
+    assert third.value.load()
+    assert fourth.value.load()
+
+test "thread noop result":
+    var thread = start_void(noop)
+    join_void(thread)
+    assert true

@@ -1,0 +1,44 @@
+use std/thread
+
+fn zero() i32:
+    return 0
+
+fn twice(value i32) i32:
+    return value * 2
+
+fn add(a i32, b i32) i32:
+    return a + b
+
+type Signal:
+    value atomic(bool)
+
+fn new_signal() ref Signal:
+    return make Signal(atomic(bool)(false))
+
+fn touch(signal ref Signal):
+    signal.value.store(true)
+
+test "thread start and join":
+    var first = thread.start(i32)(zero)
+    assert thread.join(first) == 0
+    var second = thread.start1(i32, i32)(twice, 21)
+    assert second.join() == 42
+    var third = thread.start2(i32, i32, i32)(add, 20, 22)
+    assert thread.join(third) == 42
+
+test "thread join all":
+    var threads = vec(thread.Thread(i32))(0)
+    threads.push(thread.start1(i32, i32)(twice, 1))
+    threads.push(thread.start1(i32, i32)(twice, 2))
+    threads.push(thread.start1(i32, i32)(twice, 3))
+    var results = thread.join_all(threads)
+    assert results.len == 3
+    assert results[0] == 2
+    assert results[1] == 4
+    assert results[2] == 6
+
+test "thread void work":
+    var signal = new_signal()
+    var handle = thread.start1_void(ref Signal)(touch, signal)
+    thread.join_void(handle)
+    assert signal.value.load()

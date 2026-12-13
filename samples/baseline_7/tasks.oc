@@ -1,0 +1,51 @@
+use std/tasks
+
+fn double(value i32) i32:
+    return value * 2
+
+fn square(value i32) i32:
+    return value * value
+
+fn plus(a i32, b i32) i32:
+    return a + b
+
+fn even(value i32) bool:
+    return value % 2 == 0
+
+type Pair:
+    value i32
+    total atomic(i32)
+
+fn add_pair(pair Pair):
+    pair.total.add(pair.value)
+
+test "task map":
+    var items = vec(i32)(0)
+    for i in range(100):
+        items.push(i as i32)
+    var mapped = tasks.map(items, double, 4)
+    assert mapped.len == 100
+    for i in range(mapped.len):
+        assert mapped[i] == i as i32 * 2
+    assert tasks.map(vec(i32)(), double, 4).len == 0
+    assert tasks.map(vec(i32)[7], double, 64)[0] == 14
+
+test "task for each":
+    var total = atomic(i32)(0)
+    var pairs = vec(Pair)(0)
+    for i in range(1, 101):
+        pairs.push(Pair(i, total))
+    tasks.for_each(pairs, add_pair, 4)
+    assert total.load() == 5050
+    tasks.for_each(vec(Pair)(), add_pair, 4)
+
+test "task filter and reduce":
+    var items = vec(i32)(0)
+    for i in range(20):
+        items.push(i as i32)
+    var evens = tasks.filter(items, even, 4)
+    assert evens.len == 10
+    assert evens[0] == 0
+    assert evens[9] == 18
+    assert tasks.map_reduce(items, 0, square, plus, 4) == 2470
+    assert tasks.map_reduce(vec(i32)(), 7, square, plus, 4) == 7

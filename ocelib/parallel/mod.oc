@@ -1,0 +1,201 @@
+export fn for_each(T, F)(items vec(T), f F) where F: fn(T):
+    par for i in range(items.len):
+        f(items[i])
+
+export fn for_each_indexed(T, F)(items vec(T), f F) where F: fn(usize, T):
+    par for i in range(items.len):
+        f(i, items[i])
+
+export fn map(T, R, F)(items vec(T), f F) vec(R) where F: fn(T) R:
+    var out = vec(R)(items.len)
+    par for i in range(items.len):
+        out[i] = f(items[i])
+    return out
+
+export fn map_indexed(T, R, F)(items vec(T), f F) vec(R) where F: fn(usize, T) R:
+    var out = vec(R)(items.len)
+    par for i in range(items.len):
+        out[i] = f(i, items[i])
+    return out
+
+export fn filter(T, F)(items vec(T), pred F) vec(T) where F: fn(T) bool:
+    var keep = map(T, bool)(items, pred)
+    var out = vec(T)(0)
+    for i in range(items.len):
+        if keep[i]:
+            out.push(items[i])
+    return out
+
+export fn find_index(T, F)(items vec(T), pred F) Option(usize) where F: fn(T) bool:
+    var matches = map(T, bool)(items, pred)
+    for i in range(matches.len):
+        if matches[i]:
+            return Some(i)
+    return None
+
+export fn find(T, F)(items vec(T), pred F) Option(T) where F: fn(T) bool:
+    match find_index(items, pred):
+        Some(index):
+            return Some(items[index])
+        None:
+            return None
+
+export fn any(T, F)(items vec(T), pred F) bool where F: fn(T) bool:
+    var found = atomic(bool)(false)
+    par for i in range(items.len):
+        if pred(items[i]):
+            found.store(true)
+    return found.load()
+
+export fn all(T, F)(items vec(T), pred F) bool where F: fn(T) bool:
+    var valid = atomic(bool)(true)
+    par for i in range(items.len):
+        if !pred(items[i]):
+            valid.store(false)
+    return valid.load()
+
+export fn count_if(T, F)(items vec(T), pred F) usize where F: fn(T) bool:
+    var count = atomic(usize)(0)
+    par for i in range(items.len):
+        if pred(items[i]):
+            count.add(1)
+    return count.load()
+
+export fn sum(T)(items vec(T)) T where T: Num:
+    var total T = 0 as T
+    par for i in range(items.len) reduce(+: total):
+        total += items[i]
+    return total
+
+export fn product(T)(items vec(T)) T where T: Num:
+    var total T = 1 as T
+    par for i in range(items.len) reduce(*: total):
+        total *= items[i]
+    return total
+
+export fn map_reduce(T, R, F, G)(items vec(T), identity R, f F, combine G) R where F: fn(T) R, G: fn(R, R) R:
+    var mapped = map(T, R)(items, f)
+    var acc = identity
+    for i in range(mapped.len):
+        acc = combine(acc, mapped[i])
+    return acc
+
+fn double(value i32) i32:
+    return value * 2
+
+fn scale(index usize, value i32) i32:
+    return (index as i32 + 1) * value
+
+fn even(value i32) bool:
+    return value % 2 == 0
+
+fn positive(value i32) bool:
+    return value > 0
+
+fn greater_than_two(value i32) bool:
+    return value > 2
+
+fn square(value i32) i32:
+    return value * value
+
+fn plus(a i32, b i32) i32:
+    return a + b
+
+type Pair:
+    value i32
+    total atomic(i32)
+
+fn add_pair(pair Pair):
+    pair.total.add(pair.value)
+
+fn add_indexed_pair(index usize, pair Pair):
+    pair.total.add(pair.value + index as i32)
+
+test "parallel map":
+    var items = vec(i32)[1, 2, 3, 4, 5]
+    var doubled = map(items, double)
+    assert doubled.len == 5
+    assert doubled[0] == 2
+    assert doubled[2] == 6
+    assert doubled[4] == 10
+    var scaled = map_indexed(items, scale)
+    assert scaled[0] == 1
+    assert scaled[1] == 4
+    assert scaled[2] == 9
+    assert scaled[4] == 25
+
+test "parallel map preserves order":
+    var items = vec(i32)(1000)
+    for i in range(items.len):
+        items[i] = i as i32
+    var mapped = map(items, double)
+    assert mapped.len == 1000
+    for i in range(mapped.len):
+        assert mapped[i] == i as i32 * 2
+
+test "parallel for each":
+    var total = atomic(i32)(0)
+    var pairs = vec(Pair)(0)
+    pairs.push(Pair(1, total))
+    pairs.push(Pair(2, total))
+    pairs.push(Pair(3, total))
+    pairs.push(Pair(4, total))
+    for_each(pairs, add_pair)
+    assert total.load() == 10
+    var indexed = atomic(i32)(0)
+    var indexed_pairs = vec(Pair)(0)
+    indexed_pairs.push(Pair(1, indexed))
+    indexed_pairs.push(Pair(2, indexed))
+    indexed_pairs.push(Pair(3, indexed))
+    indexed_pairs.push(Pair(4, indexed))
+    for_each_indexed(indexed_pairs, add_indexed_pair)
+    assert indexed.load() == 16
+
+test "parallel filter and find":
+    var items = vec(i32)[1, 2, 3, 4, 5, 6]
+    var evens = filter(items, even)
+    assert evens.len == 3
+    assert evens[0] == 2
+    assert evens[2] == 6
+    match find_index(items, greater_than_two):
+        Some(index):
+            assert index == 2
+        None:
+            assert false
+    match find(items, even):
+        Some(value):
+            assert value == 2
+        None:
+            assert false
+    match find(items, positive):
+        Some(value):
+            assert value == 1
+        None:
+            assert false
+
+test "parallel any and all":
+    var items = vec(i32)[1, 2, 3, 4]
+    assert any(items, even)
+    assert !all(items, even)
+    assert all(items, positive)
+    assert !any(vec(i32)[], even)
+    assert all(vec(i32)[], even)
+    assert count_if(items, even) == 2
+    assert count_if(items, positive) == 4
+    assert count_if(vec(i32)[], even) == 0
+
+test "parallel sums and products":
+    var ints = vec(i32)[1, 2, 3, 4, 5]
+    assert sum(ints) == 15
+    assert product(ints) == 120
+    assert sum(vec(i32)[]) == 0
+    assert product(vec(i32)[]) == 1
+    var floats = vec(f64)[1.5, 2.5, 3.0]
+    assert sum(floats) == 7.0
+    assert product(vec(f64)[1.5, 2.0]) == 3.0
+
+test "parallel reduce":
+    var items = vec(i32)[1, 2, 3, 4]
+    assert map_reduce(items, 0, square, plus) == 30
+    assert map_reduce(vec(i32)[], 7, square, plus) == 7
+    assert map_reduce(items, 1, double, plus) == 21

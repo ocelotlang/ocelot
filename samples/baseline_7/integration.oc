@@ -1,0 +1,63 @@
+use std/atomics
+use std/parallel
+use std/sync
+use std/tasks
+use std/thread
+
+fn double(value i32) i32:
+    return value * 2
+
+fn square(value i32) i32:
+    return value * value
+
+fn even(value i32) bool:
+    return value % 2 == 0
+
+type Pair:
+    value i32
+    total atomic(i32)
+
+fn add_pair(pair Pair):
+    pair.total.add(pair.value)
+
+fn batch(wg ref sync.WaitGroup, counter ref atomics.Counter):
+    for i in range(1000):
+        atomics.increment(counter)
+    sync.waitgroup_done(wg)
+
+test "combined concurrency pipeline":
+    var items = vec(i32)(0)
+    for i in range(1, 51):
+        items.push(i as i32)
+    var squared = tasks.map(items, square, 4)
+    var evens = parallel.filter(squared, even)
+    assert evens.len == 25
+    assert parallel.sum(evens) == 22100
+    assert parallel.count_if(squared, even) == 25
+
+test "combined task side effects":
+    var total = atomic(i32)(0)
+    var pairs = vec(Pair)(0)
+    for i in range(1, 101):
+        pairs.push(Pair(i, total))
+    tasks.for_each(pairs, add_pair, 4)
+    assert total.load() == 5050
+
+test "combined wait group and atomics":
+    var wg = sync.new_wait_group()
+    var counter = atomics.new_counter(0)
+    sync.waitgroup_add(wg, 2)
+    var first = spawn batch(wg, counter)
+    var second = spawn batch(wg, counter)
+    sync.waitgroup_wait(wg)
+    first.join()
+    second.join()
+    assert atomics.get(counter) == 2000
+
+test "combined threads and parallel sum":
+    var threads = vec(thread.Thread(i32))(0)
+    for i in range(1, 5):
+        threads.push(thread.start1(i32, i32)(double, i as i32))
+    var doubled = thread.join_all(threads)
+    assert doubled.len == 4
+    assert parallel.sum(doubled) == 20

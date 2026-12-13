@@ -1,0 +1,49 @@
+use std/atomics
+
+fn bump(value i64) i64:
+    return value + 1
+
+fn same(a i64, b i64) bool:
+    return a == b
+
+test "atomic counter":
+    var counter = atomics.new_counter(0)
+    assert atomics.get(counter) == 0
+    assert atomics.increment(counter) == 1
+    assert atomics.decrement(counter) == 0
+    assert atomics.add(counter, 10) == 10
+    atomics.set(counter, -5)
+    assert atomics.get(counter) == -5
+    atomics.reset(counter)
+    assert atomics.is_zero(counter)
+
+test "atomic counter parallel":
+    var counter = atomics.new_counter(0)
+    par for i in range(20000):
+        atomics.increment(counter)
+    assert atomics.get(counter) == 20000
+
+test "atomic flag":
+    var flag = atomics.new_flag(false)
+    assert !atomics.flag_get(flag)
+    atomics.flag_set(flag)
+    assert atomics.flag_is_set(flag)
+    atomics.flag_clear(flag)
+    assert !atomics.flag_get(flag)
+
+test "guarded cell":
+    var cell = atomics.new_cell(i64)(1)
+    assert atomics.load(cell) == 1
+    atomics.store(cell, 2)
+    assert atomics.update(cell, bump) == 3
+    assert atomics.swap(cell, 10) == 3
+    assert atomics.compare_and_swap(cell, 10, 11, same)
+    assert atomics.load(cell) == 11
+    assert !atomics.compare_and_swap(cell, 10, 12, same)
+    assert atomics.load(cell) == 11
+
+test "guarded cell parallel":
+    var cell = atomics.new_cell(i64)(0)
+    par for i in range(20000):
+        atomics.update(cell, bump)
+    assert atomics.load(cell) == 20000

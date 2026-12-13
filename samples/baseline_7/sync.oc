@@ -1,0 +1,105 @@
+use std/sync
+
+type Count:
+    value atomic(i64)
+
+type Flag:
+    value atomic(bool)
+
+fn new_count(value i64) ref Count:
+    return make Count(atomic(i64)(value))
+
+fn new_flag(value bool) ref Flag:
+    return make Flag(atomic(bool)(value))
+
+fn flag_get(flag ref Flag) bool:
+    return flag.value.load()
+
+fn bump(value i32) i32:
+    return value + 1
+
+fn forty_two() i32:
+    return 42
+
+fn ninety_nine() i32:
+    return 99
+
+fn waitgroup_worker(wg ref sync.WaitGroup, flag ref Flag):
+    for i in range(2000):
+        flag.value.store(true)
+    sync.waitgroup_done(wg)
+
+fn barrier_worker(barrier ref sync.Barrier, count ref Count, ok ref Flag):
+    count.value.add(1)
+    sync.barrier_wait(barrier)
+    if count.value.load() != 4:
+        ok.value.store(false)
+
+fn semaphore_worker(semaphore ref sync.Semaphore, started chan(bool), passed ref Flag):
+    started.send(true)
+    sync.semaphore_acquire(semaphore)
+    passed.value.store(true)
+    sync.semaphore_release(semaphore)
+
+test "wait group":
+    var wg = sync.new_wait_group()
+    var flag = new_flag(false)
+    sync.waitgroup_add(wg, 1)
+    var thread = spawn waitgroup_worker(wg, flag)
+    sync.waitgroup_wait(wg)
+    assert flag_get(flag)
+    thread.join()
+    sync.waitgroup_add(wg, 1)
+    sync.waitgroup_done(wg)
+    sync.waitgroup_wait(wg)
+
+test "barrier":
+    var barrier = sync.new_barrier(4)
+    var count = new_count(0)
+    var ok = new_flag(true)
+    var first = spawn barrier_worker(barrier, count, ok)
+    var second = spawn barrier_worker(barrier, count, ok)
+    var third = spawn barrier_worker(barrier, count, ok)
+    count.value.add(1)
+    sync.barrier_wait(barrier)
+    assert count.value.load() == 4
+    first.join()
+    second.join()
+    third.join()
+    assert flag_get(ok)
+
+test "semaphore":
+    var semaphore = sync.new_semaphore(1)
+    var started = chan(bool)(1)
+    var passed = new_flag(false)
+    sync.semaphore_acquire(semaphore)
+    var thread = spawn semaphore_worker(semaphore, started, passed)
+    var began = started.recv() else:
+        assert false
+    assert began
+    assert !flag_get(passed)
+    sync.semaphore_release(semaphore)
+    thread.join()
+    assert flag_get(passed)
+    assert sync.semaphore_permits(semaphore) == 1
+
+test "mutex":
+    var mutex = sync.new_mutex(i32)(0)
+    assert sync.mutex_update(mutex, bump) == 1
+    assert sync.mutex_read(mutex, bump) == 2
+    assert sync.mutex_get(mutex) == 1
+    sync.mutex_set(mutex, 10)
+    assert sync.mutex_get(mutex) == 10
+
+test "mutex parallel":
+    var mutex = sync.new_mutex(i32)(0)
+    par for i in range(20000):
+        sync.mutex_update(mutex, bump)
+    assert sync.mutex_get(mutex) == 20000
+
+test "once":
+    var once = sync.new_once(i32)()
+    assert !sync.once_is_done(once)
+    assert sync.once_call(once, forty_two) == 42
+    assert sync.once_is_done(once)
+    assert sync.once_call(once, ninety_nine) == 42

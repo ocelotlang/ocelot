@@ -1,0 +1,151 @@
+type Handle:
+    future Future(void)
+
+type Indexed(T):
+    index usize
+    value T
+
+fn worker_count(requested usize, total usize) usize:
+    var workers = requested
+    if workers == 0:
+        workers = 1
+    if workers > total:
+        workers = total
+    return workers
+
+fn map_worker(T, R, F)(jobs chan(usize), results chan(Indexed(R)), items vec(T), f F) where F: fn(T) R:
+    for:
+        var index = jobs.recv() else:
+            return
+        results.send(Indexed(R)(index, f(items[index])))
+
+fn spawn_map_worker(T, R, F)(jobs chan(usize), results chan(Indexed(R)), items vec(T), f F) Handle where F: fn(T) R:
+    return Handle(spawn map_worker(jobs, results, items, f))
+
+export fn map(T, R, F)(items vec(T), f F, workers usize) vec(R) where F: fn(T) R:
+    var out = vec(R)(items.len)
+    if items.len == 0:
+        return out
+    var width = worker_count(workers, items.len)
+    var jobs = chan(usize)(width)
+    var results = chan(Indexed(R))(items.len)
+    var handles = vec(Handle)(0)
+    for i in range(width):
+        handles.push(spawn_map_worker(jobs, results, items, f))
+    for i in range(items.len):
+        jobs.send(i)
+    jobs.close()
+    for i in range(items.len):
+        var result = results.recv() else:
+            panic()
+        out[result.index] = result.value
+    for i in range(handles.len):
+        handles[i].future.join()
+    return out
+
+fn each_worker(T, F)(jobs chan(usize), items vec(T), f F) where F: fn(T):
+    for:
+        var index = jobs.recv() else:
+            return
+        f(items[index])
+
+fn spawn_each_worker(T, F)(jobs chan(usize), items vec(T), f F) Handle where F: fn(T):
+    return Handle(spawn each_worker(jobs, items, f))
+
+export fn for_each(T, F)(items vec(T), f F, workers usize) where F: fn(T):
+    if items.len == 0:
+        return
+    var width = worker_count(workers, items.len)
+    var jobs = chan(usize)(width)
+    var handles = vec(Handle)(0)
+    for i in range(width):
+        handles.push(spawn_each_worker(jobs, items, f))
+    for i in range(items.len):
+        jobs.send(i)
+    jobs.close()
+    for i in range(handles.len):
+        handles[i].future.join()
+
+export fn filter(T, F)(items vec(T), pred F, workers usize) vec(T) where F: fn(T) bool:
+    var keep = map(T, bool)(items, pred, workers)
+    var out = vec(T)(0)
+    for i in range(items.len):
+        if keep[i]:
+            out.push(items[i])
+    return out
+
+export fn map_reduce(T, R, F, G)(items vec(T), identity R, f F, combine G, workers usize) R where F: fn(T) R, G: fn(R, R) R:
+    var mapped = map(T, R)(items, f, workers)
+    var acc = identity
+    for i in range(mapped.len):
+        acc = combine(acc, mapped[i])
+    return acc
+
+type Pair:
+    value i32
+    total atomic(i32)
+
+fn double(value i32) i32:
+    return value * 2
+
+fn square(value i32) i32:
+    return value * value
+
+fn plus(a i32, b i32) i32:
+    return a + b
+
+fn even(value i32) bool:
+    return value % 2 == 0
+
+fn add_pair(pair Pair):
+    pair.total.add(pair.value)
+
+test "task map preserves order":
+    var items = vec(i32)(0)
+    for i in range(100):
+        items.push(i as i32)
+    var mapped = map(items, double, 4)
+    assert mapped.len == 100
+    for i in range(mapped.len):
+        assert mapped[i] == i as i32 * 2
+
+test "task map with one and many workers":
+    var items = vec(i32)[1, 2, 3, 4, 5]
+    var single = map(items, double, 1)
+    var many = map(items, double, 32)
+    for i in range(items.len):
+        assert single[i] == many[i]
+        assert many[i] == items[i] * 2
+
+test "task map edges":
+    var empty = vec(i32)(0)
+    assert map(empty, double, 4).len == 0
+    var one = vec(i32)[7]
+    assert map(one, double, 0)[0] == 14
+    assert map(one, double, 16).len == 1
+
+test "task for each":
+    var total = atomic(i32)(0)
+    var items = vec(Pair)(0)
+    for i in range(1, 101):
+        items.push(Pair(i, total))
+    for_each(items, add_pair, 4)
+    assert total.load() == 5050
+    for_each(vec(Pair)(), add_pair, 4)
+
+test "task filter":
+    var items = vec(i32)(0)
+    for i in range(20):
+        items.push(i as i32)
+    var evens = filter(items, even, 4)
+    assert evens.len == 10
+    for i in range(evens.len):
+        assert evens[i] == i as i32 * 2
+    assert filter(vec(i32)(), even, 4).len == 0
+    assert filter(items, even, 1).len == 10
+
+test "task map reduce":
+    var items = vec(i32)[1, 2, 3, 4]
+    assert map_reduce(items, 0, square, plus, 4) == 30
+    assert map_reduce(items, 1, double, plus, 2) == 21
+    assert map_reduce(vec(i32)(), 7, square, plus, 4) == 7

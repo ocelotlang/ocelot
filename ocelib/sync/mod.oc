@@ -1,0 +1,325 @@
+type WaitGroupState:
+    count i64
+    gate  chan(bool)
+
+export type WaitGroup:
+    guard chan(bool)
+    state lock(WaitGroupState)
+
+fn take(token chan(bool)):
+    match token.recv():
+        Some(_):
+            return
+        None:
+            return
+
+fn give(token chan(bool)):
+    token.send(true)
+
+fn new_token() chan(bool):
+    var token = chan(bool)(1)
+    token.send(true)
+    return token
+
+export fn new_wait_group() ref WaitGroup:
+    return make WaitGroup(new_token(), lock(WaitGroupState)(WaitGroupState(0, chan(bool)(0))))
+
+export fn waitgroup_add(wg ref WaitGroup, n usize):
+    take(wg.guard)
+    var state = wg.state.get()
+    if state.count == 0 and n > 0:
+        state.gate = chan(bool)(0)
+    state.count += n as i64
+    wg.state.set(state)
+    give(wg.guard)
+
+export fn waitgroup_done(wg ref WaitGroup):
+    take(wg.guard)
+    var state = wg.state.get()
+    if state.count > 0:
+        state.count -= 1
+        if state.count == 0:
+            state.gate.close()
+    wg.state.set(state)
+    give(wg.guard)
+
+export fn waitgroup_wait(wg ref WaitGroup):
+    take(wg.guard)
+    var state = wg.state.get()
+    var gate = state.gate
+    var count = state.count
+    give(wg.guard)
+    if count > 0:
+        match gate.recv():
+            Some(_):
+                return
+            None:
+                return
+
+export fn waitgroup_count(wg ref WaitGroup) i64:
+    take(wg.guard)
+    var count = wg.state.get().count
+    give(wg.guard)
+    return count
+
+type BarrierState:
+    arrived usize
+    parties usize
+    gate    chan(bool)
+
+export type Barrier:
+    guard chan(bool)
+    state lock(BarrierState)
+
+export fn new_barrier(parties usize) ref Barrier:
+    return make Barrier(new_token(), lock(BarrierState)(BarrierState(0, parties, chan(bool)(0))))
+
+export fn barrier_wait(barrier ref Barrier):
+    take(barrier.guard)
+    var state = barrier.state.get()
+    var gate = state.gate
+    state.arrived += 1
+    var trip = state.arrived >= state.parties
+    if trip:
+        state.arrived = 0
+        state.gate = chan(bool)(0)
+    barrier.state.set(state)
+    give(barrier.guard)
+    if trip:
+        gate.close()
+    else:
+        match gate.recv():
+            Some(_):
+                return
+            None:
+                return
+
+export fn barrier_parties(barrier ref Barrier) usize:
+    take(barrier.guard)
+    var parties = barrier.state.get().parties
+    give(barrier.guard)
+    return parties
+
+export type Semaphore:
+    tokens chan(bool)
+
+export fn new_semaphore(permits usize) ref Semaphore:
+    var capacity = permits
+    if capacity == 0:
+        capacity = 1
+    var tokens = chan(bool)(capacity)
+    for i in range(permits):
+        tokens.send(true)
+    return make Semaphore(tokens)
+
+export fn semaphore_acquire(semaphore ref Semaphore):
+    match semaphore.tokens.recv():
+        Some(_):
+            return
+        None:
+            return
+
+export fn semaphore_release(semaphore ref Semaphore):
+    semaphore.tokens.send(true)
+
+export fn semaphore_permits(semaphore ref Semaphore) usize:
+    return semaphore.tokens.len
+
+export type Mutex(T):
+    guard chan(bool)
+    value lock(T)
+
+export fn new_mutex(T)(value T) ref Mutex(T):
+    return make Mutex(T)(new_token(), lock(T)(value))
+
+export fn mutex_get(T)(mutex ref Mutex(T)) T:
+    take(mutex.guard)
+    var value = mutex.value.get()
+    give(mutex.guard)
+    return value
+
+export fn mutex_set(T)(mutex ref Mutex(T), value T):
+    take(mutex.guard)
+    mutex.value.set(value)
+    give(mutex.guard)
+
+export fn mutex_read(T, R, F)(mutex ref Mutex(T), f F) R where F: fn(T) R:
+    take(mutex.guard)
+    var out = f(mutex.value.get())
+    give(mutex.guard)
+    return out
+
+export fn mutex_update(T, F)(mutex ref Mutex(T), f F) T where F: fn(T) T:
+    take(mutex.guard)
+    var next = f(mutex.value.get())
+    mutex.value.set(next)
+    give(mutex.guard)
+    return next
+
+type OnceState(T):
+    done  bool
+    value Option(T)
+
+export type Once(T):
+    guard chan(bool)
+    state lock(OnceState(T))
+
+export fn new_once(T)() ref Once(T):
+    return make Once(T)(new_token(), lock(OnceState(T))(OnceState(T)(false, None)))
+
+export fn once_call(T, F)(once ref Once(T), init F) T where F: fn() T:
+    take(once.guard)
+    var state = once.state.get()
+    var value T
+    if state.done:
+        var stored = state.value else:
+            panic()
+        value = stored
+    else:
+        value = init()
+        once.state.set(OnceState(T)(true, Some(value)))
+    give(once.guard)
+    return value
+
+export fn once_is_done(T)(once ref Once(T)) bool:
+    take(once.guard)
+    var done = once.state.get().done
+    give(once.guard)
+    return done
+
+fn bump(value i32) i32:
+    return value + 1
+
+fn forty_two() i32:
+    return 42
+
+fn ninety_nine() i32:
+    return 99
+
+type Signal:
+    value atomic(i64)
+
+type Flag:
+    value atomic(bool)
+
+fn new_signal(value i64) ref Signal:
+    return make Signal(atomic(i64)(value))
+
+fn new_flag(value bool) ref Flag:
+    return make Flag(atomic(bool)(value))
+
+fn flag_get(flag ref Flag) bool:
+    return flag.value.load()
+
+fn waitgroup_worker(wg ref WaitGroup, state ref Flag):
+    for i in range(2000):
+        state.value.store(true)
+    waitgroup_done(wg)
+
+fn barrier_worker(barrier ref Barrier, count ref Signal, ok ref Flag):
+    count.value.add(1)
+    barrier_wait(barrier)
+    if count.value.load() != 4:
+        ok.value.store(false)
+
+fn semaphore_worker(semaphore ref Semaphore, started chan(bool), passed ref Flag):
+    started.send(true)
+    semaphore_acquire(semaphore)
+    passed.value.store(true)
+    semaphore_release(semaphore)
+
+test "wait group":
+    var wg = new_wait_group()
+    assert waitgroup_count(wg) == 0
+    waitgroup_wait(wg)
+    waitgroup_add(wg, 2)
+    assert waitgroup_count(wg) == 2
+    waitgroup_done(wg)
+    assert waitgroup_count(wg) == 1
+    waitgroup_done(wg)
+    assert waitgroup_count(wg) == 0
+    waitgroup_wait(wg)
+    waitgroup_add(wg, 1)
+    waitgroup_done(wg)
+    waitgroup_wait(wg)
+
+test "wait group waits for spawned work":
+    var wg = new_wait_group()
+    var state = new_flag(false)
+    waitgroup_add(wg, 1)
+    var thread = spawn waitgroup_worker(wg, state)
+    waitgroup_wait(wg)
+    assert flag_get(state)
+    thread.join()
+
+test "barrier":
+    var barrier = new_barrier(4)
+    assert barrier_parties(barrier) == 4
+    var count = new_signal(0)
+    var ok = new_flag(true)
+    var first = spawn barrier_worker(barrier, count, ok)
+    var second = spawn barrier_worker(barrier, count, ok)
+    var third = spawn barrier_worker(barrier, count, ok)
+    count.value.add(1)
+    barrier_wait(barrier)
+    assert count.value.load() == 4
+    first.join()
+    second.join()
+    third.join()
+    assert flag_get(ok)
+
+test "single party barrier":
+    var barrier = new_barrier(1)
+    barrier_wait(barrier)
+    barrier_wait(barrier)
+    assert barrier_parties(barrier) == 1
+
+test "semaphore":
+    var semaphore = new_semaphore(2)
+    assert semaphore_permits(semaphore) == 2
+    semaphore_acquire(semaphore)
+    assert semaphore_permits(semaphore) == 1
+    semaphore_acquire(semaphore)
+    assert semaphore_permits(semaphore) == 0
+    semaphore_release(semaphore)
+    assert semaphore_permits(semaphore) == 1
+    semaphore_release(semaphore)
+    assert semaphore_permits(semaphore) == 2
+
+test "semaphore blocks until released":
+    var semaphore = new_semaphore(1)
+    var started = chan(bool)(1)
+    var passed = new_flag(false)
+    semaphore_acquire(semaphore)
+    var thread = spawn semaphore_worker(semaphore, started, passed)
+    var began = started.recv() else:
+        assert false
+    assert began
+    assert !flag_get(passed)
+    semaphore_release(semaphore)
+    thread.join()
+    assert flag_get(passed)
+    assert semaphore_permits(semaphore) == 1
+
+test "mutex":
+    var mutex = new_mutex(i32)(1)
+    assert mutex_get(mutex) == 1
+    mutex_set(mutex, 5)
+    assert mutex_get(mutex) == 5
+    assert mutex_update(mutex, bump) == 6
+    assert mutex_read(mutex, bump) == 7
+    assert mutex_get(mutex) == 6
+
+test "mutex serialises parallel updates":
+    var mutex = new_mutex(i32)(0)
+    par for i in range(10000):
+        mutex_update(mutex, bump)
+    assert mutex_get(mutex) == 10000
+
+test "once":
+    var once = new_once(i32)()
+    assert !once_is_done(once)
+    assert once_call(once, forty_two) == 42
+    assert once_is_done(once)
+    assert once_call(once, ninety_nine) == 42
+    assert once_call(once, forty_two) == 42
