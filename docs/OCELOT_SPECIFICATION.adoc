@@ -640,15 +640,19 @@ fn read_value(path str) Result(i32, str):
     return parse_int(text)
 ----
 
-`var x = value else:` unwraps an `Option`. When the value is `None`, the indented `else` block
-runs. The block should diverge, normally by `return` or `break`, because otherwise no value is
-bound to `x`:
+`var x = value else:` unwraps an `Option` or `Result`. For an `Option`, `Some` binds and `None`
+runs the indented `else` block. For a `Result`, `Fine` binds and `Err` runs the `else` block. The
+block should diverge, normally by `return` or `break`, because otherwise no value is bound to
+`x`:
 
 [source,ocelot]
 ----
 var value = maybe() else:
     return Err("missing")
 print(value)
+
+var listener = listen("127.0.0.1", 8080) else:
+    return
 ----
 
 `Err.Message("bad input")` builds the prelude `Err.Message` error for a `Result(T, Err)`.
@@ -1761,6 +1765,10 @@ module into one flat program before checking.
 `build` writes its executable to `-o` when given; otherwise it places it inside the temporary
 build directory, which is deleted at the end unless `-keep` is used. `emit-c` and `emit-ir`
 print to standard output and ignore `-o`.
+
+`lint` reports L001 for verbose matches, L002 for redundant `void` return types, and L003 for
+nested `Option`/`Result` matches that can use guard-style `else` unwrapping. `-fix` applies the
+safe rewrites in place.
 
 `ref` reports the active standard library and writes a self-contained AsciiDoc reference. The
 file begins with a document header and copies of this specification's chapters, followed by a

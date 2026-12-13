@@ -343,7 +343,7 @@ fn half(n i32) Result(i32, str):
     return Fine(n / 2)
 ```
 
-`var x = value else:` unwraps an `Option`, running the `else` block on `None`. `?` propagates an `Err` from a `Result`; the current function must return a `Result` with the same error type.
+`var x = value else:` unwraps an `Option` or `Result`. For an `Option`, `Some` binds and `None` runs the `else` block. For a `Result`, `Fine` binds and `Err` runs the `else` block. `?` propagates an `Err` from a `Result`; the current function must return a `Result` with the same error type.
 
 ## References and pointers
 

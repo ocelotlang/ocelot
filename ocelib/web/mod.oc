@@ -145,44 +145,40 @@ fn parse_request(text str) Option(Request):
 fn read_request(socket net.Socket) Option(Request):
     var text = ""
     for:
-        match net.recv(socket, 4096):
-            Fine(chunk):
-                if chunk.len == 0:
+        var chunk = net.recv(socket, 4096) else:
+            return None
+        if chunk.len == 0:
+            return None
+        text = text + chunk.to_str()
+        match parse_request(text):
+            Some(request):
+                var content_length usize = 0
+                for i in range(request.headers.len):
+                    var line = request.headers[i]
+                    match string.index_of(line, ":"):
+                        Some(colon):
+                            var name = string.trim(string.substring(line, 0, colon))
+                            if string.equals_ignore_case(name, "Content-Length"):
+                                var value = string.trim(string.substring(line, colon + 1, line.len))
+                                match string.parse_u64(value):
+                                    Fine(length):
+                                        content_length = length as usize
+                                    Err(_):
+                                        pass
+                        None:
+                            pass
+                for request.body.len < content_length:
+                    var more = net.recv(socket, 4096) else:
+                        return None
+                    if more.len == 0:
+                        break
+                    request.body = request.body + more.to_str()
+                if request.body.len > content_length:
+                    request.body = string.substring(request.body, 0, content_length)
+                return Some(request)
+            None:
+                if text.len > 1_048_576:
                     return None
-                text = text + chunk.to_str()
-                match parse_request(text):
-                    Some(request):
-                        var content_length usize = 0
-                        for i in range(request.headers.len):
-                            var line = request.headers[i]
-                            match string.index_of(line, ":"):
-                                Some(colon):
-                                    var name = string.trim(string.substring(line, 0, colon))
-                                    if string.equals_ignore_case(name, "Content-Length"):
-                                        var value = string.trim(string.substring(line, colon + 1, line.len))
-                                        match string.parse_u64(value):
-                                            Fine(length):
-                                                content_length = length as usize
-                                            Err(_):
-                                                pass
-                                None:
-                                    pass
-                        for request.body.len < content_length:
-                            match net.recv(socket, 4096):
-                                Fine(more):
-                                    if more.len == 0:
-                                        break
-                                    request.body = request.body + more.to_str()
-                                Err(_):
-                                    return None
-                        if request.body.len > content_length:
-                            request.body = string.substring(request.body, 0, content_length)
-                        return Some(request)
-                    None:
-                        if text.len > 1_048_576:
-                            return None
-            Err(_):
-                return None
 
 fn response_text(value Response) str:
     return fmt.format(
@@ -220,20 +216,16 @@ export fn serve(router ref Router, listener net.Socket) bool:
     return true
 
 export fn serve_once(router ref Router, listener net.Socket) bool:
-    match net.accept(listener):
-        Fine(socket):
-            return handle(router, socket)
-        Err(_):
-            return false
+    var socket = net.accept(listener) else:
+        return false
+    return handle(router, socket)
 
 export fn serve_address(router ref Router, host str, port i32) bool:
-    match net.tcp_listen(host, port):
-        Fine(listener):
-            var result = serve(router, listener)
-            net.close(listener)
-            return result
-        Err(_):
-            return false
+    var listener = net.tcp_listen(host, port) else:
+        return false
+    var result = serve(router, listener)
+    net.close(listener)
+    return result
 
 fn hello(request Request) Response:
     return text("hello " + request.query)
@@ -250,27 +242,19 @@ test "router dispatch":
 test "http server":
     var router = new_router()
     get(router, "/hello", hello)
-    match listen("127.0.0.1", 0):
-        Fine(listener):
-            var port = net.local_port(listener)
-            var server = spawn serve_once(router, listener)
-            match net.tcp_connect("127.0.0.1", port):
-                Fine(client):
-                    var request = "GET /hello?ocelot HTTP/1.1\r\nHost: localhost\r\nConnection: close\r\n\r\n"
-                    match net.send_text(client, request):
-                        Fine(_):
-                            match net.recv_text(client, 4096):
-                                Fine(response):
-                                    assert string.contains(response, "200 OK")
-                                    assert string.contains(response, "hello ocelot")
-                                Err(_):
-                                    assert false
-                        Err(_):
-                            assert false
-                    net.close(client)
-                Err(_):
-                    assert false
-            assert server.join()
-            net.close(listener)
-        Err(_):
-            assert false
+    var listener = listen("127.0.0.1", 0) else:
+        assert false
+    var port = net.local_port(listener)
+    var server = spawn serve_once(router, listener)
+    var client = net.tcp_connect("127.0.0.1", port) else:
+        assert false
+    var request = "GET /hello?ocelot HTTP/1.1\r\nHost: localhost\r\nConnection: close\r\n\r\n"
+    if net.send_text(client, request) is Err(_):
+        assert false
+    var response = net.recv_text(client, 4096) else:
+        assert false
+    assert string.contains(response, "200 OK")
+    assert string.contains(response, "hello ocelot")
+    net.close(client)
+    assert server.join()
+    net.close(listener)

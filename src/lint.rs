@@ -1,9 +1,12 @@
+use std::collections::HashSet;
+
 use crate::ast::*;
 use crate::diag::Diagnostics;
 use crate::source::{FileId, Span};
 
 const LINT_MATCH: &str = "L001";
 const LINT_VOID: &str = "L002";
+const LINT_UNWRAP: &str = "L003";
 
 pub struct Finding {
     pub code: &'static str,
@@ -187,11 +190,139 @@ fn trailing_comment(line: &str) -> Option<&str> {
     None
 }
 
+fn local_names(stmts: &[Stmt]) -> HashSet<String> {
+    fn walk(stmts: &[Stmt], out: &mut HashSet<String>) {
+        for stmt in stmts {
+            match stmt {
+                Stmt::Var {
+                    name, else_body, ..
+                } => {
+                    out.insert(name.clone());
+                    if let Some(body) = else_body {
+                        walk(body, out);
+                    }
+                }
+                Stmt::If {
+                    branches,
+                    else_body,
+                    ..
+                }
+                | Stmt::StaticIf {
+                    branches,
+                    else_body,
+                    ..
+                } => {
+                    for (_, body) in branches {
+                        walk(body, out);
+                    }
+                    if let Some(body) = else_body {
+                        walk(body, out);
+                    }
+                }
+                Stmt::While { body, .. } | Stmt::Defer { body, .. } => walk(body, out),
+                Stmt::For {
+                    var, body, ..
+                }
+                | Stmt::StaticFor {
+                    var, body, ..
+                } => {
+                    out.insert(var.clone());
+                    walk(body, out);
+                }
+                Stmt::ParFor {
+                    var, body, ..
+                } => {
+                    out.insert(var.clone());
+                    walk(body, out);
+                }
+                Stmt::With {
+                    name, body, ..
+                } => {
+                    out.insert(name.clone());
+                    walk(body, out);
+                }
+                Stmt::Match { arms, .. } => {
+                    for arm in arms {
+                        walk(&arm.body, out);
+                    }
+                }
+                Stmt::Assign { .. }
+                | Stmt::Expr(_)
+                | Stmt::Return { .. }
+                | Stmt::ParBlock { .. }
+                | Stmt::Break { .. }
+                | Stmt::Continue { .. }
+                | Stmt::Pass { .. }
+                | Stmt::Assert { .. }
+                | Stmt::StaticAssert { .. } => {}
+            }
+        }
+    }
+    let mut out = HashSet::new();
+    walk(stmts, &mut out);
+    out
+}
+
+fn stmt_diverges(stmt: &Stmt) -> bool {
+    match stmt {
+        Stmt::Return { .. } | Stmt::Break { .. } | Stmt::Continue { .. } => true,
+        Stmt::Assert { cond, .. } => matches!(cond.kind, ExprKind::Bool(false)),
+        Stmt::Expr(expr) => matches!(
+            &expr.kind,
+            ExprKind::Call { callee, .. }
+                if matches!(&callee.kind, ExprKind::Var(name) if name == "panic")
+        ),
+        _ => false,
+    }
+}
+
+fn body_diverges(body: &[Stmt]) -> bool {
+    body.last().map(stmt_diverges).unwrap_or(false)
+}
+
+enum UnwrapRole {
+    Success(Option<String>),
+    Failure,
+}
+
+fn classify_unwrap_arm(pattern: &Pattern) -> Option<(bool, UnwrapRole)> {
+    let Pattern::Variant {
+        name,
+        bindings,
+        nested: None,
+        ..
+    } = pattern
+    else {
+        return None;
+    };
+    let (is_result, success) = match name.as_str() {
+        "Some" => (false, true),
+        "None" => (false, false),
+        "Fine" => (true, true),
+        "Err" => (true, false),
+        _ => return None,
+    };
+    if success {
+        let binding = match bindings.as_slice() {
+            [] => None,
+            [(name, _)] if name == "_" => None,
+            [(name, _)] => Some(name.clone()),
+            _ => return None,
+        };
+        Some((is_result, UnwrapRole::Success(binding)))
+    } else if bindings.is_empty() || (bindings.len() == 1 && bindings[0].0 == "_") {
+        Some((is_result, UnwrapRole::Failure))
+    } else {
+        None
+    }
+}
+
 struct Collector<'a> {
     text: &'a str,
     lines: Vec<Line>,
     newline: &'a str,
     items: Vec<LintItem>,
+    local_decls: Vec<HashSet<String>>,
 }
 
 impl<'a> Collector<'a> {
@@ -202,6 +333,7 @@ impl<'a> Collector<'a> {
             lines: build_lines(text),
             newline,
             items: Vec::new(),
+            local_decls: Vec::new(),
         }
     }
 
@@ -214,7 +346,11 @@ impl<'a> Collector<'a> {
         for item in &module.items {
             self.item(item);
         }
-        self.stmts(&module.stmts);
+        if !module.stmts.is_empty() {
+            self.local_decls.push(local_names(&module.stmts));
+            self.stmts(&module.stmts);
+            self.local_decls.pop();
+        }
     }
 
     fn item(&mut self, item: &Item) {
@@ -230,7 +366,11 @@ impl<'a> Collector<'a> {
                     self.function(method);
                 }
             }
-            Item::Test(test) => self.stmts(&test.body),
+            Item::Test(test) => {
+                self.local_decls.push(local_names(&test.body));
+                self.stmts(&test.body);
+                self.local_decls.pop();
+            }
             Item::TopIf(top) => {
                 for (_, block) in &top.branches {
                     self.block(block);
@@ -247,13 +387,19 @@ impl<'a> Collector<'a> {
         for item in &block.items {
             self.item(item);
         }
-        self.stmts(&block.stmts);
+        if !block.stmts.is_empty() {
+            self.local_decls.push(local_names(&block.stmts));
+            self.stmts(&block.stmts);
+            self.local_decls.pop();
+        }
     }
 
     fn function(&mut self, function: &FnItem) {
         self.void_return(function);
         if let Some(body) = &function.body {
+            self.local_decls.push(local_names(body));
             self.stmts(body);
+            self.local_decls.pop();
         }
     }
 
@@ -351,19 +497,210 @@ impl<'a> Collector<'a> {
     }
 
     fn match_stmt(&mut self, value: &Expr, arms: &[MatchArm], span: Span) {
-        let Some(edit) = self.match_edit(value, arms, span) else {
+        let (code, message, edit) = if let Some(edit) = self.unwrap_match_edit(value, arms, span) {
+            (
+                LINT_UNWRAP,
+                "nested Option/Result `match` can use guard-style unwrapping",
+                edit,
+            )
+        } else if let Some(edit) = self.match_edit(value, arms, span) {
+            (
+                LINT_MATCH,
+                "verbose `match` can be replaced with an `if ... is ...` chain",
+                edit,
+            )
+        } else {
             return;
         };
         let (line, column) = position(&self.lines, span.start);
         self.items.push(LintItem {
             finding: Finding {
-                code: LINT_MATCH,
-                message: "verbose `match` can be replaced with an `if ... is ...` chain".into(),
+                code,
+                message: message.into(),
                 line,
                 column,
             },
             edit,
         });
+    }
+
+    fn unwrap_match_edit(&self, value: &Expr, arms: &[MatchArm], span: Span) -> Option<Edit> {
+        if arms.len() != 2 {
+            return None;
+        }
+        let start = span.start as usize;
+        if !self.text.get(start..)?.starts_with("match") {
+            return None;
+        }
+        if self.text[start + 5..]
+            .chars()
+            .next()
+            .map(|ch| ch.is_ascii_alphanumeric() || ch == '_')
+            .unwrap_or(false)
+        {
+            return None;
+        }
+        let match_line = line_of(&self.lines, span.start);
+        let line = &self.lines[match_line];
+        if !self.text[line.start..start].trim().is_empty() {
+            return None;
+        }
+        let match_indent = line.indent;
+        let value_text = match_value_text(&self.text[line.start..line.end])?;
+
+        let mut header_lines = Vec::new();
+        let mut header_indent = None;
+        for arm in arms {
+            let pattern = pattern_span(&arm.pattern);
+            let pattern_line = line_of(&self.lines, pattern.start);
+            if pattern_line != line_of(&self.lines, pattern.end.saturating_sub(1)) {
+                return None;
+            }
+            let indent = self.lines[pattern_line].indent;
+            if indent <= match_indent {
+                return None;
+            }
+            if let Some(previous) = header_indent {
+                if previous != indent {
+                    return None;
+                }
+            } else {
+                header_indent = Some(indent);
+            }
+            if !self.text[self.lines[pattern_line].start..pattern.start as usize]
+                .trim()
+                .is_empty()
+            {
+                return None;
+            }
+            if trailing_comment(
+                &self.text[self.lines[pattern_line].start..self.lines[pattern_line].end],
+            )
+            .is_some()
+            {
+                return None;
+            }
+            if arm.body.is_empty() {
+                return None;
+            }
+            header_lines.push(pattern_line);
+        }
+        let header_indent = header_indent?;
+        let unit = header_indent.checked_sub(match_indent)?;
+        if unit == 0 {
+            return None;
+        }
+        let block_end = self.block_end(match_line, match_indent);
+        if block_end <= match_line + 1 {
+            return None;
+        }
+        let mut previous = match_line;
+        for &header in &header_lines {
+            if header <= previous || header >= block_end {
+                return None;
+            }
+            previous = header;
+        }
+
+        let mut result_kind = None;
+        let mut success: Option<(usize, Option<String>)> = None;
+        let mut failure: Option<(usize, Pattern)> = None;
+        for (index, arm) in arms.iter().enumerate() {
+            let Some((is_result, role)) = classify_unwrap_arm(&arm.pattern) else {
+                return None;
+            };
+            match result_kind {
+                Some(previous) if previous != is_result => return None,
+                _ => result_kind = Some(is_result),
+            }
+            match role {
+                UnwrapRole::Success(binding) => {
+                    if success.is_some() {
+                        return None;
+                    }
+                    success = Some((index, binding));
+                }
+                UnwrapRole::Failure => {
+                    if failure.is_some() {
+                        return None;
+                    }
+                    failure = Some((index, arm.pattern.clone()));
+                }
+            }
+        }
+        let (success_index, binding) = success?;
+        let (failure_index, failure_pattern) = failure?;
+        if !body_diverges(&arms[failure_index].body) {
+            return None;
+        }
+        if let Some(binding) = &binding {
+            if self
+                .local_decls
+                .last()
+                .map(|names| names.contains(binding))
+                .unwrap_or(false)
+            {
+                return None;
+            }
+        }
+
+        let mut bodies = Vec::new();
+        for index in 0..arms.len() {
+            let body_start = header_lines[index] + 1;
+            let body_end = if index + 1 < arms.len() {
+                header_lines[index + 1]
+            } else {
+                block_end
+            };
+            if body_start >= body_end {
+                return None;
+            }
+            bodies.push((body_start, body_end));
+        }
+        let (success_start, success_end) = bodies[success_index];
+        let (failure_start, failure_end) = bodies[failure_index];
+
+        let value_text = if needs_parens(value) {
+            format!("({})", value_text)
+        } else {
+            value_text.to_string()
+        };
+
+        let mut out = String::new();
+        if let Some(comment) = trailing_comment(self.text[line.start..line.end].trim_end()) {
+            out.push_str(&" ".repeat(match_indent));
+            out.push_str(comment);
+            out.push_str(self.newline);
+        }
+        out.push_str(&" ".repeat(match_indent));
+        if let Some(binding) = &binding {
+            out.push_str("var ");
+            out.push_str(binding);
+            out.push_str(" = ");
+            out.push_str(&value_text);
+            out.push_str(" else:");
+        } else {
+            out.push_str("if ");
+            out.push_str(&value_text);
+            out.push_str(" is ");
+            out.push_str(&render_pattern(&failure_pattern, false));
+            out.push(':');
+        }
+        out.push_str(self.newline);
+        self.dedent_into(&mut out, failure_start, failure_end, unit);
+        self.dedent_into(&mut out, success_start, success_end, unit * 2);
+
+        let edit_start = line.start;
+        let edit_end = if block_end < self.lines.len() {
+            self.lines[block_end].start
+        } else {
+            self.text.len()
+        };
+        Some(Edit {
+            start: edit_start as u32,
+            end: edit_end as u32,
+            replacement: out,
+        })
     }
 
     fn match_edit(&self, value: &Expr, arms: &[MatchArm], span: Span) -> Option<Edit> {
@@ -689,6 +1026,53 @@ mod tests {
     #[test]
     fn skips_impure_multi_arm_match() {
         let source = "enum E:\n    A\n    B\n\nfn get() E:\n    return E.A\n\nfn f():\n    match get():\n        A:\n            pass\n        B:\n            pass\n";
+        let findings = findings(source);
+        assert!(findings.is_empty());
+        assert_eq!(fixed(source), source);
+    }
+
+    #[test]
+    fn fixes_result_unwrap_match() {
+        let source = "fn get() Result(i32, Err):\n    return Fine(1)\n\nfn f() Result(i32, Err):\n    match get():\n        Fine(v):\n            return v\n        Err(_):\n            return Err.Message(\"bad\")\n";
+        let findings = findings(source);
+        assert_eq!(findings.len(), 1);
+        assert_eq!(findings[0].code, LINT_UNWRAP);
+        let out = fixed(source);
+        assert!(out.contains("var v = get() else:"));
+        assert!(out.contains("return v"));
+        assert_eq!(fixed(&out), out);
+    }
+
+    #[test]
+    fn fixes_option_unwrap_match() {
+        let source = "fn f(o Option(i32)) i32:\n    match o:\n        Some(v):\n            return v\n        None:\n            return 0\n";
+        let findings = findings(source);
+        assert_eq!(findings.len(), 1);
+        assert_eq!(findings[0].code, LINT_UNWRAP);
+        let out = fixed(source);
+        assert!(out.contains("var v = o else:"));
+        assert!(out.contains("return v"));
+    }
+
+    #[test]
+    fn fixes_wildcard_success_unwrap_match() {
+        let source = "fn get() Result(i32, Err):\n    return Fine(1)\n\nfn f() i32:\n    match get():\n        Fine(_):\n            return 0\n        Err(_):\n            return 1\n";
+        let out = fixed(source);
+        assert!(out.contains("if get() is Err(_):"));
+        assert!(!out.contains("match get()"));
+    }
+
+    #[test]
+    fn skips_unwrap_when_failure_does_not_diverge() {
+        let source = "fn get() Result(i32, Err):\n    return Fine(1)\n\nfn f() i32:\n    match get():\n        Fine(v):\n            return v\n        Err(_):\n            print(\"bad\")\n    return 0\n";
+        let findings = findings(source);
+        assert!(findings.is_empty());
+        assert_eq!(fixed(source), source);
+    }
+
+    #[test]
+    fn skips_unwrap_when_binding_name_collides() {
+        let source = "fn get() Result(i32, Err):\n    return Fine(1)\n\nfn f() i32:\n    var v = 9\n    match get():\n        Fine(v):\n            return v\n        Err(_):\n            return 0\n    return v\n";
         let findings = findings(source);
         assert!(findings.is_empty());
         assert_eq!(fixed(source), source);

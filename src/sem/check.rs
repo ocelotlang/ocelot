@@ -1578,27 +1578,31 @@ impl<'c, 'a> FnChecker<'c, 'a> {
                     let Ty::Enum(id) = value_ty else {
                         self.ck.diags.items.push(Diagnostic::error(
                             "E0324",
-                            "`else` unwrapping expects an `Option(T)` value",
+                            "`else` unwrapping expects an `Option(T)` or `Result(T, E)` value",
                             *span,
                         ));
                         return;
                     };
                     let info = self.ck.program.enum_by_id(id).clone();
-                    if info.name != "Option" {
-                        self.ck.diags.items.push(Diagnostic::error(
-                            "E0324",
-                            "`else` unwrapping expects an `Option(T)` value",
-                            *span,
-                        ));
-                        return;
-                    }
-                    let Some(some) = info.variants.iter().find(|v| v.name == "Some") else {
+                    let (ok_name, err_name) = match info.name.as_str() {
+                        "Option" => ("Some", "None"),
+                        "Result" => ("Fine", "Err"),
+                        _ => {
+                            self.ck.diags.items.push(Diagnostic::error(
+                                "E0324",
+                                "`else` unwrapping expects an `Option(T)` or `Result(T, E)` value",
+                                *span,
+                            ));
+                            return;
+                        }
+                    };
+                    let Some(ok_variant) = info.variants.iter().find(|v| v.name == ok_name) else {
                         return;
                     };
-                    let Some(none) = info.variants.iter().find(|v| v.name == "None") else {
+                    let Some(err_variant) = info.variants.iter().find(|v| v.name == err_name) else {
                         return;
                     };
-                    let payload_ty = some.payload.clone().unwrap_or(Ty::Void);
+                    let payload_ty = ok_variant.payload.clone().unwrap_or(Ty::Void);
                     let final_ty = if let Some(t) = &declared {
                         self.ck.unify(t, &payload_ty, *span);
                         self.ck.resolve_ty(t)
@@ -1615,8 +1619,8 @@ impl<'c, 'a> FnChecker<'c, 'a> {
                         value: Some(checked_value),
                         unwrap: Some(TUnwrap {
                             enum_id: id,
-                            ok_variant: some.tag,
-                            err_variant: none.tag,
+                            ok_variant: ok_variant.tag,
+                            err_variant: err_variant.tag,
                             payload_ty,
                             else_body: else_checked,
                         }),

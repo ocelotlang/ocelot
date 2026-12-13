@@ -1,0 +1,17 @@
+fn ok() Result(i32, Err):
+    return Fine(7)
+
+fn bad() Result(i32, Err):
+    return Err.Message("bad")
+
+test "result else binds Fine":
+    var value = ok() else:
+        assert false
+        return
+    assert value == 7
+
+test "result else runs on Err":
+    var value = bad() else:
+        assert true
+        return
+    assert false

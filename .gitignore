@@ -1,3 +1,13 @@
-.DS_Store
-*-docs
-/target
+all: let result be used with the guard syntax
+# Please enter the commit message for your changes. Lines starting
+# with '#' will be ignored, and an empty message aborts the commit.
+#
+# On branch master
+# Changes to be committed:
+#	modified:   docs/OCELOT_SPECIFICATION.adoc
+#	modified:   docs/guide.md
+#	modified:   ocelib/web/mod.oc
+#	new file:   samples/baseline_8/result_else.oc
+#	modified:   src/lint.rs
+#	modified:   src/sem/check.rs
+#
