@@ -57,12 +57,80 @@ struct DocItem {
     start_line: u32,
 }
 
+#[derive(Clone, Default)]
+struct ModuleDoc {
+    description: Vec<String>,
+    license: Option<String>,
+    copyright: Option<String>,
+}
+
+impl ModuleDoc {
+    fn is_empty(&self) -> bool {
+        self.description.is_empty() && self.license.is_none() && self.copyright.is_none()
+    }
+
+    fn html(&self) -> String {
+        let mut out = String::from("<header class=\"module-header\">\n");
+        if !self.description.is_empty() {
+            out.push_str("<div class=\"module-doc prose\">");
+            out.push_str(&render_doc_html(&self.description));
+            out.push_str("</div>\n");
+        }
+        if self.license.is_some() || self.copyright.is_some() {
+            out.push_str("<div class=\"module-meta\">\n");
+            if let Some(license) = &self.license {
+                out.push_str(&format!(
+                    "<span class=\"module-license\">{}</span>\n",
+                    escape_html(license)
+                ));
+            }
+            if let Some(copyright) = &self.copyright {
+                out.push_str(&format!(
+                    "<span class=\"module-copyright\">{}</span>\n",
+                    escape_html(copyright)
+                ));
+            }
+            out.push_str("</div>\n");
+        }
+        out.push_str("</header>\n");
+        out
+    }
+
+    fn markdown(&self) -> String {
+        let mut out = String::new();
+        if !self.description.is_empty() {
+            out.push_str(&render_doc_markdown(&self.description));
+        }
+        if let Some(license) = &self.license {
+            out.push_str(&format!("`{}`\n\n", license.replace('`', "'")));
+        }
+        if let Some(copyright) = &self.copyright {
+            out.push_str(&format!("*{}*\n\n", copyright));
+        }
+        out
+    }
+
+    fn adoc(&self) -> String {
+        let mut out = String::new();
+        if !self.description.is_empty() {
+            out.push_str(&render_doc_adoc(&self.description));
+        }
+        if let Some(license) = &self.license {
+            out.push_str(&format!("`{}`\n\n", license));
+        }
+        if let Some(copyright) = &self.copyright {
+            out.push_str(&format!("_{}_\n\n", copyright));
+        }
+        out
+    }
+}
+
 #[derive(Clone)]
 struct DocModule {
     name: String,
     display_path: String,
     slug: String,
-    description: Vec<String>,
+    doc: ModuleDoc,
     items: Vec<DocItem>,
 }
 
@@ -149,7 +217,7 @@ fn collect_modules(input: &Path) -> Result<Vec<DocModule>, String> {
             name,
             display_path,
             slug,
-            description: assigned.module.clone(),
+            doc: parse_module_doc(&assigned.module),
             items,
         });
     }
@@ -169,9 +237,7 @@ pub fn library_reference(input: &Path) -> Result<String, String> {
             .map(|path| path.display().to_string())
             .unwrap_or_else(|_| module.display_path.clone());
         text.push_str(&format!("## std/{}\n\n`{}`\n\n", module.name, display_path));
-        if !module.description.is_empty() {
-            text.push_str(&render_doc_markdown(&module.description));
-        }
+        text.push_str(&module.doc.markdown());
         write_markdown_items(&mut text, &module.items, 3, false);
     }
     Ok(text)
@@ -193,9 +259,7 @@ pub fn library_reference_adoc(input: &Path) -> Result<String, String> {
             "[[std-{}]]\n=== std/{}\n\n`{}`\n\n",
             module.slug, module.name, display_path
         ));
-        if !module.description.is_empty() {
-            text.push_str(&render_doc_adoc(&module.description));
-        }
+        text.push_str(&module.doc.adoc());
         write_adoc_items(&mut text, &module.items, 4, false);
     }
     Ok(text)
@@ -244,7 +308,12 @@ fn build_items(
                 for field in &structure.fields {
                     details.push((field.name.clone(), type_text(&field.ty)));
                 }
-                out.push(simple_item(
+                let start_line = line_of(structure.span, sources);
+                let body_first_line = structure
+                    .fields
+                    .first()
+                    .map(|field| line_of(field.span, sources));
+                let item = simple_item(
                     ItemKind::Type,
                     &structure.name,
                     format!(
@@ -255,9 +324,11 @@ fn build_items(
                     ),
                     details,
                     !structure.is_exported,
-                    line_of(structure.span, sources),
+                    start_line,
                     next_id,
-                ));
+                );
+                push_header(headers, item.id, start_line, body_first_line, lines);
+                out.push(item);
             }
             Item::Enum(enumeration) => {
                 let mut details = Vec::new();
@@ -269,7 +340,12 @@ fn build_items(
                     }
                     details.push((variant.name.clone(), text));
                 }
-                out.push(simple_item(
+                let start_line = line_of(enumeration.span, sources);
+                let body_first_line = enumeration
+                    .variants
+                    .first()
+                    .map(|variant| line_of(variant.span, sources));
+                let item = simple_item(
                     ItemKind::Enum,
                     &enumeration.name,
                     format!(
@@ -280,9 +356,11 @@ fn build_items(
                     ),
                     details,
                     !enumeration.is_exported,
-                    line_of(enumeration.span, sources),
+                    start_line,
                     next_id,
-                ));
+                );
+                push_header(headers, item.id, start_line, body_first_line, lines);
+                out.push(item);
             }
             Item::Trait(trait_item) => {
                 let children = trait_item
@@ -299,8 +377,15 @@ fn build_items(
                         )
                     })
                     .collect();
+                let id = take_id(next_id);
+                let start_line = line_of(trait_item.span, sources);
+                let body_first_line = trait_item
+                    .methods
+                    .first()
+                    .map(|method| line_of(method.span, sources));
+                push_header(headers, id, start_line, body_first_line, lines);
                 out.push(DocItem {
-                    id: take_id(next_id),
+                    id,
                     kind: ItemKind::Trait,
                     name: trait_item.name.clone(),
                     signature: format!(
@@ -313,7 +398,7 @@ fn build_items(
                     children,
                     private: !trait_item.is_exported,
                     anchor: String::new(),
-                    start_line: line_of(trait_item.span, sources),
+                    start_line,
                 });
             }
             Item::Inst(instance) => {
@@ -332,8 +417,15 @@ fn build_items(
                     signature.push_str(" where ");
                     signature.push_str(&where_text);
                 }
+                let id = take_id(next_id);
+                let start_line = line_of(instance.span, sources);
+                let body_first_line = instance
+                    .methods
+                    .first()
+                    .map(|method| line_of(method.span, sources));
+                push_header(headers, id, start_line, body_first_line, lines);
                 out.push(DocItem {
-                    id: take_id(next_id),
+                    id,
                     kind: ItemKind::Implementation,
                     name: format!(
                         "{} for {}",
@@ -345,7 +437,7 @@ fn build_items(
                     children,
                     private: false,
                     anchor: String::new(),
-                    start_line: line_of(instance.span, sources),
+                    start_line,
                 });
             }
             Item::Const(constant) => {
@@ -354,18 +446,22 @@ fn build_items(
                     signature.push(' ');
                     signature.push_str(&type_text(ty));
                 }
-                out.push(simple_item(
+                let start_line = line_of(constant.span, sources);
+                let item = simple_item(
                     ItemKind::Constant,
                     &constant.name,
                     signature,
                     Vec::new(),
                     false,
-                    line_of(constant.span, sources),
+                    start_line,
                     next_id,
-                ));
+                );
+                push_header(headers, item.id, start_line, None, lines);
+                out.push(item);
             }
             Item::Extern(external) => {
-                out.push(simple_item(
+                let start_line = line_of(external.span, sources);
+                let item = simple_item(
                     ItemKind::External,
                     &external.name,
                     format!(
@@ -382,9 +478,11 @@ fn build_items(
                     ),
                     Vec::new(),
                     !external.is_exported,
-                    line_of(external.span, sources),
+                    start_line,
                     next_id,
-                ));
+                );
+                push_header(headers, item.id, start_line, None, lines);
+                out.push(item);
             }
             Item::TopIf(top_if) => {
                 let mut branch_items = Vec::new();
@@ -456,12 +554,7 @@ fn function_item(
         signature.push_str(" where ");
         signature.push_str(&where_text);
     }
-    headers.push(HeaderInfo {
-        id,
-        start_line,
-        body_first_line,
-        header_indent: indent_of(lines, start_line),
-    });
+    push_header(headers, id, start_line, body_first_line, lines);
     DocItem {
         id,
         kind: ItemKind::Function,
@@ -501,6 +594,21 @@ fn take_id(next_id: &mut usize) -> usize {
     let id = *next_id;
     *next_id += 1;
     id
+}
+
+fn push_header(
+    headers: &mut Vec<HeaderInfo>,
+    id: usize,
+    start_line: u32,
+    body_first_line: Option<u32>,
+    lines: &[&str],
+) {
+    headers.push(HeaderInfo {
+        id,
+        start_line,
+        body_first_line,
+        header_indent: indent_of(lines, start_line),
+    });
 }
 
 fn assign_anchors(items: &mut [DocItem]) {
@@ -550,6 +658,15 @@ fn assign_comments(
         .min()
         .unwrap_or(u32::MAX);
     for comment in comments {
+        let before_first_item = comment.start_line < first_item_line;
+        let separated = comment.end_line + 1 < first_item_line;
+        if before_first_item && (separated || has_module_metadata(comment)) {
+            if !assigned.module.is_empty() {
+                assigned.module.push(String::new());
+            }
+            assigned.module.extend(comment.lines.clone());
+            continue;
+        }
         if let Some(id) = body_owner(comment, headers) {
             append_doc(&mut assigned, id, comment);
             continue;
@@ -568,6 +685,54 @@ fn assign_comments(
     assigned
 }
 
+fn has_module_metadata(comment: &DocComment) -> bool {
+    comment.lines.iter().any(|line| {
+        let line = line.trim_start();
+        line.starts_with("SPDX-License-Identifier:")
+            || line.starts_with("(C)")
+            || line.starts_with("©")
+            || line.starts_with("Copyright")
+    })
+}
+
+fn parse_module_doc(lines: &[String]) -> ModuleDoc {
+    let mut doc = ModuleDoc::default();
+    for raw in lines {
+        let trimmed = raw.trim();
+        if trimmed.is_empty() {
+            doc.description.push(String::new());
+            continue;
+        }
+        if trimmed.starts_with("SPDX-License-Identifier:") {
+            doc.license = Some(trimmed.to_string());
+            continue;
+        }
+        if trimmed.starts_with("(C)")
+            || trimmed.starts_with("©")
+            || trimmed.starts_with("Copyright")
+        {
+            doc.copyright = Some(trimmed.to_string());
+            continue;
+        }
+        doc.description.push(raw.trim_end().to_string());
+    }
+    while doc
+        .description
+        .last()
+        .is_some_and(|line| line.trim().is_empty())
+    {
+        doc.description.pop();
+    }
+    while doc
+        .description
+        .first()
+        .is_some_and(|line| line.trim().is_empty())
+    {
+        doc.description.remove(0);
+    }
+    doc
+}
+
 fn append_doc(assigned: &mut AssignedComments, id: usize, comment: &DocComment) {
     let lines = assigned.items.entry(id).or_insert_with(Vec::new);
     if !lines.is_empty() {
@@ -577,6 +742,12 @@ fn append_doc(assigned: &mut AssignedComments, id: usize, comment: &DocComment) 
 }
 
 fn body_owner(comment: &DocComment, headers: &[HeaderInfo]) -> Option<usize> {
+    if headers
+        .iter()
+        .any(|header| header.start_line == comment.end_line + 1)
+    {
+        return None;
+    }
     headers
         .iter()
         .filter(|header| {
@@ -913,10 +1084,8 @@ fn write_module(
         "<p class=\"source-path\">{}</p>\n",
         escape_html(&module.display_path)
     ));
-    if !module.description.is_empty() {
-        body.push_str("<div class=\"module-doc prose\">");
-        body.push_str(&render_doc_html(&module.description));
-        body.push_str("</div>\n");
+    if !module.doc.is_empty() {
+        body.push_str(&module.doc.html());
     }
     body.push_str("<div class=\"items\">\n");
     for item in &module.items {
@@ -1255,9 +1424,7 @@ fn write_adoc_items(out: &mut String, items: &[DocItem], level: usize, show_priv
 
 fn write_markdown(output: &Path, module: &DocModule) -> Result<(), String> {
     let mut text = format!("# {}\n\n`{}`\n\n", module.name, module.display_path);
-    if !module.description.is_empty() {
-        text.push_str(&render_doc_markdown(&module.description));
-    }
+    text.push_str(&module.doc.markdown());
     write_markdown_items(&mut text, &module.items, 2, true);
     write_file(&output.join(format!("{}.md", module.slug)), &text)
 }
@@ -1891,6 +2058,11 @@ main h2 { margin: 2.4rem 0 0.55rem; padding-bottom: 0.3rem; border-bottom: 1px s
 main h3 { margin: 1.75rem 0 0.45rem; font-size: 1.08rem; }
 .lead, .note, .source-path, .path { color: var(--muted); }
 .source-path { margin: 0 0 2.2rem; font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 0.86rem; }
+.module-header { margin: 0 0 2.2rem; padding-bottom: 1.1rem; border-bottom: 1px solid var(--line); }
+.module-header .module-meta { display: flex; flex-wrap: wrap; gap: 0.35rem 1.1rem; margin-top: 0.9rem; color: var(--muted); font-size: 0.82rem; }
+.module-meta .module-license, .module-meta .module-copyright { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
+.module-doc > :first-child { margin-top: 0; }
+.module-doc > :last-child { margin-bottom: 0; }
 .module-list { padding-left: 0; list-style: none; }
 .module-list li { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0.5rem 1rem; padding: 0.55rem 0; border-bottom: 1px solid var(--line); }
 .module-list .path { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 0.82rem; }
@@ -2097,6 +2269,57 @@ mod tests {
         assert!(output.join("index.html").exists());
         assert!(output.join("a.html").exists());
         assert!(output.join("b.html").exists());
+        let _ = fs::remove_dir_all(root);
+    }
+
+    #[test]
+    fn renders_file_metadata_above_items() {
+        let root = temp_dir("metadata");
+        let source = root.join("app.oc");
+        fs::write(
+            &source,
+            "## A small module.\n##\n## SPDX-License-Identifier: GPL-3.0-only\n## (C) Alice, Bob - 2026\n\nexport type Widget:\n    ## A documented type.\n    name str\n\n## Doubles a value.\nexport fn double(value i32) i32:\n    return value * 2\n",
+        )
+        .unwrap();
+        let output = generate(&source, true).unwrap();
+        let html = fs::read_to_string(output.join("app.html")).unwrap();
+        let header = html.find("<header class=\"module-header\">").unwrap();
+        let first_item = html.find("<div class=\"items\">").unwrap();
+        assert!(header < first_item);
+        assert!(html.contains("<p>A small module.</p>"));
+        assert!(html.contains("<span class=\"module-license\">SPDX-License-Identifier: GPL-3.0-only</span>"));
+        assert!(html.contains("<span class=\"module-copyright\">(C) Alice, Bob - 2026</span>"));
+        let double = html.find("id=\"fn-double\"").unwrap();
+        let type_doc = html.find("<p>A documented type.</p>").unwrap();
+        assert!(type_doc < double);
+        assert!(!html[double..].contains("A small module."));
+        let markdown = fs::read_to_string(output.join("app.md")).unwrap();
+        assert!(markdown.contains("`SPDX-License-Identifier: GPL-3.0-only`"));
+        assert!(markdown.contains("*(C) Alice, Bob - 2026*"));
+        assert!(markdown.contains("A documented type."));
+        let reference = library_reference(&root).unwrap();
+        assert!(reference.contains("`SPDX-License-Identifier: GPL-3.0-only`"));
+        assert!(reference.contains("A documented type."));
+        let _ = fs::remove_dir_all(root);
+    }
+
+    #[test]
+    fn keeps_trait_and_method_docs_separate() {
+        let root = temp_dir("trait-docs");
+        let source = root.join("app.oc");
+        fs::write(
+            &source,
+            "export trait Show:\n    ## Values that can be shown.\n\n    ## Formats a value.\n    fn show(x Self) i32\n",
+        )
+        .unwrap();
+        let output = generate(&source, false).unwrap();
+        let html = fs::read_to_string(output.join("app.html")).unwrap();
+        let trait_at = html.find("id=\"trait-show\"").unwrap();
+        let method_at = html.find("id=\"fn-show\"").unwrap();
+        let trait_text = &html[trait_at..method_at];
+        assert!(trait_text.contains("Values that can be shown."));
+        assert!(!trait_text.contains("Formats a value."));
+        assert!(html[method_at..].contains("Formats a value."));
         let _ = fs::remove_dir_all(root);
     }
 

@@ -1,14 +1,19 @@
+## Task-parallel map, for-each, filter, and reduction helpers.
+##
 ## SPDX-License-Identifier: GPL-3.0-only
 ## (C) Navid Momtahen - 2026
 
 type Handle:
+    ## Represents a `Handle` value.
     future Future(void)
 
 type Indexed(T):
+    ## Represents a `Indexed` value.
     index usize
     value T
 
 fn worker_count(requested usize, total usize) usize:
+    ## Returns `worker_count`.
     var workers = requested
     if workers == 0:
         workers = 1
@@ -17,15 +22,18 @@ fn worker_count(requested usize, total usize) usize:
     return workers
 
 fn map_worker(T, R, F)(jobs chan(usize), results chan(Indexed(R)), items vec(T), f F) where F: fn(T) R:
+    ## Returns `map_worker`.
     for:
         var index = jobs.recv() else:
             return
         results.send(Indexed(R)(index, f(items[index])))
 
 fn spawn_map_worker(T, R, F)(jobs chan(usize), results chan(Indexed(R)), items vec(T), f F) Handle where F: fn(T) R:
+    ## Returns `spawn_map_worker`.
     return Handle(spawn map_worker(jobs, results, items, f))
 
 export fn map(T, R, F)(items vec(T), f F, workers usize) vec(R) where F: fn(T) R:
+    ## Applies a function to every element.
     var out = vec(R)(items.len)
     if items.len == 0:
         return out
@@ -47,15 +55,18 @@ export fn map(T, R, F)(items vec(T), f F, workers usize) vec(R) where F: fn(T) R
     return out
 
 fn each_worker(T, F)(jobs chan(usize), items vec(T), f F) where F: fn(T):
+    ## Runs `each_worker`.
     for:
         var index = jobs.recv() else:
             return
         f(items[index])
 
 fn spawn_each_worker(T, F)(jobs chan(usize), items vec(T), f F) Handle where F: fn(T):
+    ## Runs `spawn_each_worker`.
     return Handle(spawn each_worker(jobs, items, f))
 
 export fn for_each(T, F)(items vec(T), f F, workers usize) where F: fn(T):
+    ## Runs a function for every element in parallel.
     if items.len == 0:
         return
     var width = worker_count(workers, items.len)
@@ -70,6 +81,7 @@ export fn for_each(T, F)(items vec(T), f F, workers usize) where F: fn(T):
         handles[i].future.join()
 
 export fn filter(T, F)(items vec(T), pred F, workers usize) vec(T) where F: fn(T) bool:
+    ## Keeps the elements that match a predicate.
     var keep = map(T, bool)(items, pred, workers)
     var out = vec(T)(0)
     for i in range(items.len):
@@ -78,6 +90,7 @@ export fn filter(T, F)(items vec(T), pred F, workers usize) vec(T) where F: fn(T
     return out
 
 export fn map_reduce(T, R, F, G)(items vec(T), identity R, f F, combine G, workers usize) R where F: fn(T) R, G: fn(R, R) R:
+    ## Maps every element and reduces the results.
     var mapped = map(T, R)(items, f, workers)
     var acc = identity
     for i in range(mapped.len):
@@ -85,22 +98,28 @@ export fn map_reduce(T, R, F, G)(items vec(T), identity R, f F, combine G, worke
     return acc
 
 type Pair:
+    ## Represents a `Pair` value.
     value i32
     total atomic(i32)
 
 fn double(value i32) i32:
+    ## Doubles the input value.
     return value * 2
 
 fn square(value i32) i32:
+    ## Squares the input value.
     return value * value
 
 fn plus(a i32, b i32) i32:
+    ## Adds two values.
     return a + b
 
 fn even(value i32) bool:
+    ## Reports whether a value is even.
     return value % 2 == 0
 
 fn add_pair(pair Pair):
+    ## Adds a pair of values.
     pair.total.add(pair.value)
 
 test "task map preserves order":

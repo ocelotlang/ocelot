@@ -1,3 +1,5 @@
+## A tiny HTTP router and server built on std/net.
+##
 ## SPDX-License-Identifier: GPL-3.0-only
 ## (C) Navid Momtahen - 2026
 
@@ -7,6 +9,7 @@ use std/net/loop
 use std/string
 
 export type Request:
+    ## Represents a `Request` value.
     method  str
     path    str
     query   str
@@ -15,20 +18,24 @@ export type Request:
     body    str
 
 export type Response:
+    ## Represents a `Response` value.
     status       i32
     content_type str
     body         str
 
 export type Route:
+    ## Represents a `Route` value.
     method  str
     path    str
     handler fn(Request) Response
 
 export type Router:
+    ## Represents a `Router` value.
     routes    vec(Route)
     not_found Response
 
 fn reason(status i32) str:
+    ## Returns `reason`.
     if status == 200:
         return "OK"
     elif status == 201:
@@ -62,38 +69,49 @@ fn reason(status i32) str:
     return "Unknown"
 
 export fn text(body str) Response:
+    ## Returns `text`.
     return Response(200, "text/plain; charset=utf-8", body)
 
 export fn html(body str) Response:
+    ## Returns `html`.
     return Response(200, "text/html; charset=utf-8", body)
 
 export fn json(body str) Response:
+    ## Returns `json`.
     return Response(200, "application/json; charset=utf-8", body)
 
 export fn status(code i32, body str) Response:
+    ## Returns `status`.
     return Response(code, "text/plain; charset=utf-8", body)
 
 export fn new_router() ref Router:
+    ## Creates router.
     return make Router(
         vec(Route)(0),
         Response(404, "text/plain; charset=utf-8", "not found"))
 
 export fn route(router ref Router, method str, path str, handler fn(Request) Response):
+    ## Runs `route`.
     router.routes.push(Route(method, path, handler))
 
 export fn get(router ref Router, path str, handler fn(Request) Response):
+    ## Returns the requested value.
     route(router, "GET", path, handler)
 
 export fn post(router ref Router, path str, handler fn(Request) Response):
+    ## Runs `post`.
     route(router, "POST", path, handler)
 
 export fn put(router ref Router, path str, handler fn(Request) Response):
+    ## Appends a value to the destination.
     route(router, "PUT", path, handler)
 
 export fn delete(router ref Router, path str, handler fn(Request) Response):
+    ## Runs `delete`.
     route(router, "DELETE", path, handler)
 
 export fn dispatch(router ref Router, request Request) Response:
+    ## Returns `dispatch`.
     for i in range(router.routes.len):
         var item = router.routes[i]
         if item.method == request.method and item.path == request.path:
@@ -101,6 +119,7 @@ export fn dispatch(router ref Router, request Request) Response:
     return router.not_found
 
 fn parse_request(text str) Option(Request):
+    ## Parses request.
     var marker = string.index_of(text, "\r\n\r\n") else:
         return None
     var header_end = marker + 4
@@ -147,6 +166,7 @@ fn parse_request(text str) Option(Request):
     return Some(Request(method, path, query, version, headers, body))
 
 fn read_request(socket net.Socket) Option(Request):
+    ## Reads request.
     var text = ""
     for:
         var chunk = net.recv(socket, 4096) else:
@@ -185,6 +205,7 @@ fn read_request(socket net.Socket) Option(Request):
                     return None
 
 fn response_text(value Response) str:
+    ## Returns `response_text`.
     return fmt.format(
         "HTTP/1.1 {} {}\r\nContent-Type: {}\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{}",
         value.status,
@@ -194,6 +215,7 @@ fn response_text(value Response) str:
         value.body)
 
 fn handle(router ref Router, socket net.Socket) bool:
+    ## Reports whether `handle` holds.
     var request = read_request(socket) else:
         net.close(socket)
         return false
@@ -208,6 +230,7 @@ fn handle(router ref Router, socket net.Socket) bool:
     return true
 
 export type Server:
+    ## Represents a `Server` value.
     router   ref Router
     listener net.Socket
     loop     ref loop.Loop
@@ -215,15 +238,18 @@ export type Server:
     limit    usize
 
 type Job:
+    ## Represents a `Job` value.
     server ref Server
     socket net.Socket
 
 fn serve_job(raw ptr(void)):
+    ## Serves job.
     var job = raw as ref Job
     handle(job.server.router, job.socket)
     job.server.active.add(-1)
 
 fn accept_ready(raw ptr(void)):
+    ## Runs `accept_ready`.
     var server = raw as ref Server
     if server.active.load() >= server.limit as i64:
         loop.after_ms(server.loop, 1, accept_ready, raw)
@@ -244,18 +270,22 @@ export fn serve_with(event_loop ref loop.Loop, router ref Router, listener net.S
     return loop.run(event_loop)
 
 export fn listen(host str, port i32) Result(net.Socket, Err):
+    ## Starts listening for connections.
     return net.tcp_listen(host, port)
 
 export fn serve(router ref Router, listener net.Socket) bool:
+    ## Reports whether `serve` holds.
     var event_loop = loop.new()
     return serve_with(event_loop, router, listener)
 
 export fn serve_once(router ref Router, listener net.Socket) bool:
+    ## Serves once.
     var socket = net.accept(listener) else:
         return false
     return handle(router, socket)
 
 export fn serve_address(router ref Router, host str, port i32) bool:
+    ## Serves address.
     var listener = net.tcp_listen(host, port) else:
         return false
     var result = serve(router, listener)
@@ -263,9 +293,11 @@ export fn serve_address(router ref Router, host str, port i32) bool:
     return result
 
 fn hello(request Request) Response:
+    ## Returns `hello`.
     return text("hello " + request.query)
 
 fn stop_loop(raw ptr(void)):
+    ## Stops loop.
     var event_loop = raw as ref loop.Loop
     loop.stop(event_loop)
 

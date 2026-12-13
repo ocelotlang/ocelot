@@ -1,27 +1,34 @@
+## Parallel map, filter, and reduction helpers.
+##
 ## SPDX-License-Identifier: GPL-3.0-only
 ## (C) Navid Momtahen - 2026
 
 export fn for_each(T, F)(items vec(T), f F) where F: fn(T):
+    ## Runs a function for every element in parallel.
     par for i in range(items.len):
         f(items[i])
 
 export fn for_each_indexed(T, F)(items vec(T), f F) where F: fn(usize, T):
+    ## Runs `for_each_indexed`.
     par for i in range(items.len):
         f(i, items[i])
 
 export fn map(T, R, F)(items vec(T), f F) vec(R) where F: fn(T) R:
+    ## Applies a function to every element.
     var out = vec(R)(items.len)
     par for i in range(items.len):
         out[i] = f(items[i])
     return out
 
 export fn map_indexed(T, R, F)(items vec(T), f F) vec(R) where F: fn(usize, T) R:
+    ## Returns `map_indexed`.
     var out = vec(R)(items.len)
     par for i in range(items.len):
         out[i] = f(i, items[i])
     return out
 
 export fn filter(T, F)(items vec(T), pred F) vec(T) where F: fn(T) bool:
+    ## Keeps the elements that match a predicate.
     var keep = map(T, bool)(items, pred)
     var out = vec(T)(0)
     for i in range(items.len):
@@ -30,6 +37,7 @@ export fn filter(T, F)(items vec(T), pred F) vec(T) where F: fn(T) bool:
     return out
 
 export fn find_index(T, F)(items vec(T), pred F) Option(usize) where F: fn(T) bool:
+    ## Returns the index of the first match, or -1.
     var matches = map(T, bool)(items, pred)
     for i in range(matches.len):
         if matches[i]:
@@ -37,11 +45,13 @@ export fn find_index(T, F)(items vec(T), pred F) Option(usize) where F: fn(T) bo
     return None
 
 export fn find(T, F)(items vec(T), pred F) Option(T) where F: fn(T) bool:
+    ## Returns the first matching element, if any.
     var index = find_index(items, pred) else:
         return None
     return Some(items[index])
 
 export fn any(T, F)(items vec(T), pred F) bool where F: fn(T) bool:
+    ## Reports whether at least one value matches.
     var found = atomic(bool)(false)
     par for i in range(items.len):
         if pred(items[i]):
@@ -49,6 +59,7 @@ export fn any(T, F)(items vec(T), pred F) bool where F: fn(T) bool:
     return found.load()
 
 export fn all(T, F)(items vec(T), pred F) bool where F: fn(T) bool:
+    ## Reports whether every value matches.
     var valid = atomic(bool)(true)
     par for i in range(items.len):
         if !pred(items[i]):
@@ -56,6 +67,7 @@ export fn all(T, F)(items vec(T), pred F) bool where F: fn(T) bool:
     return valid.load()
 
 export fn count_if(T, F)(items vec(T), pred F) usize where F: fn(T) bool:
+    ## Counts if.
     var count = atomic(usize)(0)
     par for i in range(items.len):
         if pred(items[i]):
@@ -63,18 +75,21 @@ export fn count_if(T, F)(items vec(T), pred F) usize where F: fn(T) bool:
     return count.load()
 
 export fn sum(T)(items vec(T)) T where T: Num:
+    ## Returns `sum`.
     var total T = 0 as T
     par for i in range(items.len) reduce(+: total):
         total += items[i]
     return total
 
 export fn product(T)(items vec(T)) T where T: Num:
+    ## Returns `product`.
     var total T = 1 as T
     par for i in range(items.len) reduce(*: total):
         total *= items[i]
     return total
 
 export fn map_reduce(T, R, F, G)(items vec(T), identity R, f F, combine G) R where F: fn(T) R, G: fn(R, R) R:
+    ## Maps every element and reduces the results.
     var mapped = map(T, R)(items, f)
     var acc = identity
     for i in range(mapped.len):
@@ -82,34 +97,44 @@ export fn map_reduce(T, R, F, G)(items vec(T), identity R, f F, combine G) R whe
     return acc
 
 fn double(value i32) i32:
+    ## Doubles the input value.
     return value * 2
 
 fn scale(index usize, value i32) i32:
+    ## Returns `scale`.
     return (index as i32 + 1) * value
 
 fn even(value i32) bool:
+    ## Reports whether a value is even.
     return value % 2 == 0
 
 fn positive(value i32) bool:
+    ## Reports whether `positive` holds.
     return value > 0
 
 fn greater_than_two(value i32) bool:
+    ## Reports whether `greater_than_two` holds.
     return value > 2
 
 fn square(value i32) i32:
+    ## Squares the input value.
     return value * value
 
 fn plus(a i32, b i32) i32:
+    ## Adds two values.
     return a + b
 
 type Pair:
+    ## Represents a `Pair` value.
     value i32
     total atomic(i32)
 
 fn add_pair(pair Pair):
+    ## Adds a pair of values.
     pair.total.add(pair.value)
 
 fn add_indexed_pair(index usize, pair Pair):
+    ## Adds indexed pair.
     pair.total.add(pair.value + index as i32)
 
 test "parallel map":

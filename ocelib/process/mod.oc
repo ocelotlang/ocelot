@@ -1,34 +1,57 @@
+## Child process execution and output capture.
+##
+## Binds the external `oc_process_run` function.
+##
+## Binds the external `oc_process_run` function.
+##
+## Binds the external `oc_process_run` function.
+##
+## SPDX-License-Identifier: GPL-3.0-only
+## (C) Navid Momtahen - 2026
+
+## Binds the external `oc_process_run` function.
 extern "C" fn oc_process_run(command str) i32 :: "oc_process_run"
+## Binds the external `oc_process_output` function.
 extern "C" fn oc_process_output(command str, status ptr(i32)) str :: "oc_process_output"
+## Binds the external `oc_process_spawn` function.
 extern "C" fn oc_process_spawn(command str) isize :: "oc_process_spawn"
+## Binds the external `oc_process_wait` function.
 extern "C" fn oc_process_wait(pid isize) i32 :: "oc_process_wait"
+## Binds the external `oc_process_try_wait` function.
 extern "C" fn oc_process_try_wait(pid isize, status ptr(i32)) i32 :: "oc_process_try_wait"
 
 export type Output:
+    ## Represents a `Output` value.
     status i32
     text   str
 
 export type Child:
+    ## Represents a `Child` value.
     id isize
 
 export enum WaitState:
+    ## Represents a `WaitState` value.
     Running
     Exited(i32)
     Failed
 
 export fn run(command str) i32:
+    ## Runs the operation.
     return oc_process_run(command)
 
 export fn run_checked(command str) Result(i32, Err):
+    ## Runs `run_checked`.
     var code = run(command)
     if code < 0:
         return Err.Message("could not run command")
     return Fine(code)
 
 export fn success(code i32) bool:
+    ## Reports whether `success` holds.
     return code == 0
 
 export fn output(command str) Result(Output, Err):
+    ## Runs `output`.
     var status = vec(i32)(0)
     status.push(0)
     var text = oc_process_output(command, status.ptr())
@@ -37,6 +60,7 @@ export fn output(command str) Result(Output, Err):
     return Fine(Output(status[0], text))
 
 export fn output_text(command str) Result(str, Err):
+    ## Runs `output_text`.
     match output(command):
         Fine(value):
             return Fine(value.text)
@@ -44,24 +68,29 @@ export fn output_text(command str) Result(str, Err):
             return Err(e)
 
 export fn start(command str) Result(Child, Err):
+    ## Starts the operation.
     var id = oc_process_spawn(command)
     if id < 0:
         return Err.Message("could not spawn process")
     return Fine(Child(id))
 
 export fn id(child Child) isize:
+    ## Returns `id`.
     return child.id
 
 export fn wait(child Child) i32:
+    ## Waits for completion.
     return oc_process_wait(child.id)
 
 export fn wait_checked(child Child) Result(i32, Err):
+    ## Runs `wait_checked`.
     var code = wait(child)
     if code < 0:
         return Err.Message("could not wait for process")
     return Fine(code)
 
 export fn try_wait(child Child) Option(i32):
+    ## Runs `try_wait`.
     var status = vec(i32)(0)
     status.push(0)
     var result = oc_process_try_wait(child.id, status.ptr())
@@ -70,6 +99,7 @@ export fn try_wait(child Child) Option(i32):
     return Some(status[0])
 
 export fn poll(child Child) WaitState:
+    ## Processes pending work.
     var status = vec(i32)(0)
     status.push(0)
     var result = oc_process_try_wait(child.id, status.ptr())
@@ -80,6 +110,7 @@ export fn poll(child Child) WaitState:
     return WaitState.Exited(status[0])
 
 fn t_process_status(state WaitState) str:
+    ## Test helper for process status.
     if state is Running:
         return "running"
     elif state is Exited(code):

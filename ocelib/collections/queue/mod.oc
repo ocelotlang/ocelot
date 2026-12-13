@@ -1,34 +1,44 @@
+## FIFO queue backed by a growable ring buffer.
+##
 ## SPDX-License-Identifier: GPL-3.0-only
 ## (C) Navid Momtahen - 2026
 
 export type Queue(T):
+    ## Represents a `Queue` value.
     data vec(T)
     head usize
 
 export fn new(T)() ref Queue(T):
+    ## Creates a new value.
     return make Queue(T)(vec(T)(0), 0)
 
 export fn with_capacity(T)(n usize) ref Queue(T):
+    ## Creates an empty value with reserved capacity.
     var data = vec(T)(n)
     data.clear()
     return make Queue(T)(data, 0)
 
 export fn from_vec(T)(items vec(T)) ref Queue(T):
+    ## Creates a value from a vector.
     var copy = vec(T)(0)
     for i in range(items.len):
         copy.push(items[i])
     return make Queue(T)(copy, 0)
 
 export fn len(T)(queue ref Queue(T)) usize:
+    ## Returns the number of elements.
     return queue.data.len - queue.head
 
 export fn is_empty(T)(queue ref Queue(T)) bool:
+    ## Reports whether the value is empty.
     return queue.data.len == queue.head
 
 export fn enqueue(T)(queue ref Queue(T), value T):
+    ## Runs `enqueue`.
     queue.data.push(value)
 
 export fn dequeue(T)(queue ref Queue(T)) Option(T):
+    ## Runs `dequeue`.
     if queue.data.len == queue.head:
         return None
     var value = queue.data[queue.head]
@@ -37,15 +47,18 @@ export fn dequeue(T)(queue ref Queue(T)) Option(T):
     return Some(value)
 
 export fn peek(T)(queue ref Queue(T)) Option(T):
+    ## Runs `peek`.
     if queue.data.len == queue.head:
         return None
     return Some(queue.data[queue.head])
 
 export fn clear(T)(queue ref Queue(T)):
+    ## Removes all elements.
     queue.data.clear()
     queue.head = 0
 
 fn compact(T)(queue ref Queue(T)):
+    ## Runs `compact`.
     if queue.head < 32:
         return
     if queue.head * 2 < queue.data.len:
@@ -58,18 +71,21 @@ fn compact(T)(queue ref Queue(T)):
     queue.head = 0
 
 export fn to_vec(T)(queue ref Queue(T)) vec(T):
+    ## Returns the elements as a vector.
     var out = vec(T)(0)
     for i in range(queue.head, queue.data.len):
         out.push(queue.data[i])
     return out
 
 fn test_some(T)(value Option(T), expected T) bool:
+    ## Test helper for some.
     if value is Some(actual):
         return actual == expected
     elif value is None:
         return false
 
 fn test_none(T)(value Option(T)) bool:
+    ## Test helper for none.
     if value is Some(_):
         return false
     elif value is None:

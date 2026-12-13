@@ -1,165 +1,215 @@
+## Thread spawning, joining, and timed joins.
+##
+## Binds the external `oc_time_sleep_ms` function.
+##
+## Binds the external `oc_time_sleep_ms` function.
+##
+## Binds the external `oc_time_sleep_ms` function.
+##
 ## SPDX-License-Identifier: GPL-3.0-only
 ## (C) Navid Momtahen - 2026
 
+## Binds the external `oc_time_sleep_ms` function.
 extern "C" fn oc_time_sleep_ms(ms i64) void :: "oc_time_sleep_ms"
 
 export type Thread(T):
+    ## Represents a `Thread` value.
     future Future(T)
 
 export type TimedThread(T):
+    ## Represents a `TimedThread` value.
     future Future(void)
     done   atomic(bool)
     result lock(Option(T))
 
 export type TimedVoidThread:
+    ## Represents a `TimedVoidThread` value.
     future Future(void)
     done   atomic(bool)
 
 export fn sleep_ms(ms i64):
+    ## Sleeps for the given number of milliseconds.
     oc_time_sleep_ms(ms)
 
 fn call0(T)(f fn() T) T:
+    ## Returns `call0`.
     return f()
 
 fn call1(A, T)(f fn(A) T, a A) T:
+    ## Returns `call1`.
     return f(a)
 
 fn call2(A, B, T)(f fn(A, B) T, a A, b B) T:
+    ## Returns `call2`.
     return f(a, b)
 
 fn call3(A, B, C, T)(f fn(A, B, C) T, a A, b B, c C) T:
+    ## Returns `call3`.
     return f(a, b, c)
 
 fn call4(A, B, C, D, T)(f fn(A, B, C, D) T, a A, b B, c C, d D) T:
+    ## Returns `call4`.
     return f(a, b, c, d)
 
 fn call0_void(f fn()):
+    ## Runs `call0_void`.
     f()
 
 fn call1_void(A)(f fn(A), a A):
+    ## Runs `call1_void`.
     f(a)
 
 fn call2_void(A, B)(f fn(A, B), a A, b B):
+    ## Runs `call2_void`.
     f(a, b)
 
 fn call3_void(A, B, C)(f fn(A, B, C), a A, b B, c C):
+    ## Runs `call3_void`.
     f(a, b, c)
 
 fn call4_void(A, B, C, D)(f fn(A, B, C, D), a A, b B, c C, d D):
+    ## Runs `call4_void`.
     f(a, b, c, d)
 
 export fn start(T)(f fn() T) Thread(T):
+    ## Starts the operation.
     return Thread(T)(spawn call0(f))
 
 export fn start1(A, T)(f fn(A) T, a A) Thread(T):
+    ## Runs `start1`.
     return Thread(T)(spawn call1(f, a))
 
 export fn start2(A, B, T)(f fn(A, B) T, a A, b B) Thread(T):
+    ## Runs `start2`.
     return Thread(T)(spawn call2(f, a, b))
 
 export fn start3(A, B, C, T)(f fn(A, B, C) T, a A, b B, c C) Thread(T):
+    ## Runs `start3`.
     return Thread(T)(spawn call3(f, a, b, c))
 
 export fn start4(A, B, C, D, T)(f fn(A, B, C, D) T, a A, b B, c C, d D) Thread(T):
+    ## Runs `start4`.
     return Thread(T)(spawn call4(f, a, b, c, d))
 
 fn timed0(T)(f fn() T, result lock(Option(T)), done atomic(bool)):
+    ## Runs `timed0`.
     var value = f()
     result.set(Some(value))
     done.store(true)
 
 fn timed1(A, T)(f fn(A) T, a A, result lock(Option(T)), done atomic(bool)):
+    ## Runs `timed1`.
     var value = f(a)
     result.set(Some(value))
     done.store(true)
 
 fn timed2(A, B, T)(f fn(A, B) T, a A, b B, result lock(Option(T)), done atomic(bool)):
+    ## Runs `timed2`.
     var value = f(a, b)
     result.set(Some(value))
     done.store(true)
 
 fn timed3(A, B, C, T)(f fn(A, B, C) T, a A, b B, c C, result lock(Option(T)), done atomic(bool)):
+    ## Runs `timed3`.
     var value = f(a, b, c)
     result.set(Some(value))
     done.store(true)
 
 fn timed4(A, B, C, D, T)(f fn(A, B, C, D) T, a A, b B, c C, d D, result lock(Option(T)), done atomic(bool)):
+    ## Runs `timed4`.
     var value = f(a, b, c, d)
     result.set(Some(value))
     done.store(true)
 
 fn timed0_void(f fn(), done atomic(bool)):
+    ## Runs `timed0_void`.
     f()
     done.store(true)
 
 fn timed1_void(A)(f fn(A), a A, done atomic(bool)):
+    ## Runs `timed1_void`.
     f(a)
     done.store(true)
 
 fn timed2_void(A, B)(f fn(A, B), a A, b B, done atomic(bool)):
+    ## Runs `timed2_void`.
     f(a, b)
     done.store(true)
 
 fn timed3_void(A, B, C)(f fn(A, B, C), a A, b B, c C, done atomic(bool)):
+    ## Runs `timed3_void`.
     f(a, b, c)
     done.store(true)
 
 fn timed4_void(A, B, C, D)(f fn(A, B, C, D), a A, b B, c C, d D, done atomic(bool)):
+    ## Runs `timed4_void`.
     f(a, b, c, d)
     done.store(true)
 
 export fn start_timed(T)(f fn() T) TimedThread(T):
+    ## Starts timed.
     var cell = lock(Option(T))(None)
     var flag = atomic(bool)(false)
     return TimedThread(T)(spawn timed0(f, cell, flag), flag, cell)
 
 export fn start_timed1(A, T)(f fn(A) T, a A) TimedThread(T):
+    ## Starts timed1.
     var cell = lock(Option(T))(None)
     var flag = atomic(bool)(false)
     return TimedThread(T)(spawn timed1(f, a, cell, flag), flag, cell)
 
 export fn start_timed2(A, B, T)(f fn(A, B) T, a A, b B) TimedThread(T):
+    ## Starts timed2.
     var cell = lock(Option(T))(None)
     var flag = atomic(bool)(false)
     return TimedThread(T)(spawn timed2(f, a, b, cell, flag), flag, cell)
 
 export fn start_timed3(A, B, C, T)(f fn(A, B, C) T, a A, b B, c C) TimedThread(T):
+    ## Starts timed3.
     var cell = lock(Option(T))(None)
     var flag = atomic(bool)(false)
     return TimedThread(T)(spawn timed3(f, a, b, c, cell, flag), flag, cell)
 
 export fn start_timed4(A, B, C, D, T)(f fn(A, B, C, D) T, a A, b B, c C, d D) TimedThread(T):
+    ## Starts timed4.
     var cell = lock(Option(T))(None)
     var flag = atomic(bool)(false)
     return TimedThread(T)(spawn timed4(f, a, b, c, d, cell, flag), flag, cell)
 
 export fn start_timed_void(f fn()) TimedVoidThread:
+    ## Starts timed void.
     var flag = atomic(bool)(false)
     return TimedVoidThread(spawn timed0_void(f, flag), flag)
 
 export fn start_timed1_void(A)(f fn(A), a A) TimedVoidThread:
+    ## Starts timed1 void.
     var flag = atomic(bool)(false)
     return TimedVoidThread(spawn timed1_void(f, a, flag), flag)
 
 export fn start_timed2_void(A, B)(f fn(A, B), a A, b B) TimedVoidThread:
+    ## Starts timed2 void.
     var flag = atomic(bool)(false)
     return TimedVoidThread(spawn timed2_void(f, a, b, flag), flag)
 
 export fn start_timed3_void(A, B, C)(f fn(A, B, C), a A, b B, c C) TimedVoidThread:
+    ## Starts timed3 void.
     var flag = atomic(bool)(false)
     return TimedVoidThread(spawn timed3_void(f, a, b, c, flag), flag)
 
 export fn start_timed4_void(A, B, C, D)(f fn(A, B, C, D), a A, b B, c C, d D) TimedVoidThread:
+    ## Starts timed4 void.
     var flag = atomic(bool)(false)
     return TimedVoidThread(spawn timed4_void(f, a, b, c, d, flag), flag)
 
 export fn timed_join(T)(thread TimedThread(T)) T:
+    ## Returns `timed_join`.
     thread.future.join()
     var value = thread.result.get() else:
         panic("timed thread has no result")
     return value
 
 export fn timed_join_timeout(T)(thread TimedThread(T), timeout_ms i64) Option(T):
+    ## Runs `timed_join_timeout`.
     if timeout_ms <= 0:
         if thread.done.load():
             return Some(timed_join(thread))
@@ -175,9 +225,11 @@ export fn timed_join_timeout(T)(thread TimedThread(T), timeout_ms i64) Option(T)
     return None
 
 export fn timed_join_void(thread TimedVoidThread):
+    ## Runs `timed_join_void`.
     thread.future.join()
 
 export fn timed_join_void_timeout(thread TimedVoidThread, timeout_ms i64) bool:
+    ## Reports whether `timed_join_void_timeout` holds.
     if timeout_ms <= 0:
         if thread.done.load():
             thread.future.join()
@@ -196,70 +248,91 @@ export fn timed_join_void_timeout(thread TimedVoidThread, timeout_ms i64) bool:
     return false
 
 export fn start_void(f fn()) Thread(void):
+    ## Starts void.
     return Thread(void)(spawn call0_void(f))
 
 export fn start1_void(A)(f fn(A), a A) Thread(void):
+    ## Runs `start1_void`.
     return Thread(void)(spawn call1_void(f, a))
 
 export fn start2_void(A, B)(f fn(A, B), a A, b B) Thread(void):
+    ## Runs `start2_void`.
     return Thread(void)(spawn call2_void(f, a, b))
 
 export fn start3_void(A, B, C)(f fn(A, B, C), a A, b B, c C) Thread(void):
+    ## Runs `start3_void`.
     return Thread(void)(spawn call3_void(f, a, b, c))
 
 export fn start4_void(A, B, C, D)(f fn(A, B, C, D), a A, b B, c C, d D) Thread(void):
+    ## Runs `start4_void`.
     return Thread(void)(spawn call4_void(f, a, b, c, d))
 
 export fn join(T)(thread Thread(T)) T:
+    ## Joins the parts into one value.
     return thread.future.join()
 
 export fn join_all(T)(threads vec(Thread(T))) vec(T):
+    ## Runs `join_all`.
     var out = vec(T)(threads.len)
     for i in range(threads.len):
         out[i] = join(threads[i])
     return out
 
 export fn join_void(thread Thread(void)):
+    ## Runs `join_void`.
     thread.future.join()
 
 export fn join_all_void(threads vec(Thread(void))):
+    ## Runs `join_all_void`.
     for i in range(threads.len):
         threads[i].future.join()
 
 fn zero() i32:
+    ## Returns zero.
     return 0
 
 fn twice(value i32) i32:
+    ## Runs the callback twice.
     return value * 2
 
 fn add2(a i32, b i32) i32:
+    ## Adds two arguments.
     return a + b
 
 fn add3(a i32, b i32, c i32) i32:
+    ## Adds three arguments.
     return a + b + c
 
 fn add4(a i32, b i32, c i32, d i32) i32:
+    ## Adds four arguments.
     return a + b + c + d
 
 type Signal:
+    ## Represents a `Signal` value.
     value atomic(bool)
 
 fn new_signal() ref Signal:
+    ## Creates signal.
     return make Signal(atomic(bool)(false))
 
 fn touch(signal ref Signal):
+    ## Runs `touch`.
     signal.value.store(true)
 
 fn touch2(signal ref Signal, value i32):
+    ## Runs `touch2`.
     signal.value.store(value > 0)
 
 fn touch3(signal ref Signal, first i32, second i32):
+    ## Runs `touch3`.
     signal.value.store(first + second > 0)
 
 fn touch4(signal ref Signal, first i32, second i32, third i32):
+    ## Runs `touch4`.
     signal.value.store(first + second + third > 0)
 
 fn noop():
+    ## Does nothing.
     return
 
 test "thread start and join":
@@ -320,13 +393,16 @@ test "thread noop result":
     assert true
 
 fn quick_value() i32:
+    ## Returns `quick_value`.
     return 9
 
 fn slow_value() i32:
+    ## Returns `slow_value`.
     sleep_ms(100)
     return 7
 
 fn slow_noop():
+    ## Runs `slow_noop`.
     sleep_ms(100)
 
 test "timed thread result":

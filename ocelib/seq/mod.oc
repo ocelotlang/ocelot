@@ -1,13 +1,17 @@
+## Functional sequence helpers over vectors.
+##
 ## SPDX-License-Identifier: GPL-3.0-only
 ## (C) Navid Momtahen - 2026
 
 export fn map(T, U, F)(xs vec(T), f F) vec(U) where F: fn(T) U:
+    ## Applies a function to every element.
     var out = vec(U)(0)
     for i in range(xs.len):
         out.push(f(xs[i]))
     return out
 
 export fn filter(T, F)(xs vec(T), pred F) vec(T) where F: fn(T) bool:
+    ## Keeps the elements that match a predicate.
     var out = vec(T)(0)
     for i in range(xs.len):
         if pred(xs[i]):
@@ -15,12 +19,14 @@ export fn filter(T, F)(xs vec(T), pred F) vec(T) where F: fn(T) bool:
     return out
 
 export fn fold(T, A, F)(xs vec(T), init A, f F) A where F: fn(A, T) A:
+    ## Folds the elements from the left.
     var acc = init
     for i in range(xs.len):
         acc = f(acc, xs[i])
     return acc
 
 export fn fold_right(T, A, F)(xs vec(T), init A, f F) A where F: fn(T, A) A:
+    ## Folds the elements from the right.
     var acc = init
     var i = xs.len
     for:
@@ -31,22 +37,26 @@ export fn fold_right(T, A, F)(xs vec(T), init A, f F) A where F: fn(T, A) A:
     return acc
 
 export fn each(T, F)(xs vec(T), f F) where F: fn(T) void:
+    ## Runs a function for every element.
     for i in range(xs.len):
         f(xs[i])
 
 export fn any(T, F)(xs vec(T), pred F) bool where F: fn(T) bool:
+    ## Reports whether at least one value matches.
     for i in range(xs.len):
         if pred(xs[i]):
             return true
     return false
 
 export fn all(T, F)(xs vec(T), pred F) bool where F: fn(T) bool:
+    ## Reports whether every value matches.
     for i in range(xs.len):
         if !pred(xs[i]):
             return false
     return true
 
 export fn count(T, F)(xs vec(T), pred F) usize where F: fn(T) bool:
+    ## Returns the number of matching elements.
     var total usize = 0
     for i in range(xs.len):
         if pred(xs[i]):
@@ -54,18 +64,21 @@ export fn count(T, F)(xs vec(T), pred F) usize where F: fn(T) bool:
     return total
 
 export fn find(T, F)(xs vec(T), pred F) Option(T) where F: fn(T) bool:
+    ## Returns the first matching element, if any.
     for i in range(xs.len):
         if pred(xs[i]):
             return Some(xs[i])
     return None
 
 export fn find_index(T, F)(xs vec(T), pred F) Option(usize) where F: fn(T) bool:
+    ## Returns the index of the first match, or -1.
     for i in range(xs.len):
         if pred(xs[i]):
             return Some(i)
     return None
 
 export fn take(T)(xs vec(T), n usize) vec(T):
+    ## Returns the first few elements.
     var limit = n
     if limit > xs.len:
         limit = xs.len
@@ -75,6 +88,7 @@ export fn take(T)(xs vec(T), n usize) vec(T):
     return out
 
 export fn skip(T)(xs vec(T), n usize) vec(T):
+    ## Returns all but the first few elements.
     var start = n
     if start > xs.len:
         start = xs.len
@@ -84,6 +98,7 @@ export fn skip(T)(xs vec(T), n usize) vec(T):
     return out
 
 export fn concat(T)(a vec(T), b vec(T)) vec(T):
+    ## Concatenates two sequences.
     var out = vec(T)(0)
     for i in range(a.len):
         out.push(a[i])
@@ -92,6 +107,7 @@ export fn concat(T)(a vec(T), b vec(T)) vec(T):
     return out
 
 export fn reverse(T)(xs vec(T)) vec(T):
+    ## Reverses the order of elements.
     var out = vec(T)(0)
     var i = xs.len
     for:
@@ -102,21 +118,27 @@ export fn reverse(T)(xs vec(T)) vec(T):
     return out
 
 fn seq_test_square(value i32) i32:
+    ## Test helper for square.
     return value * value
 
 fn seq_test_even(value i32) bool:
+    ## Test helper for even.
     return value % 2 == 0
 
 fn seq_test_add(a i32, b i32) i32:
+    ## Test helper for add.
     return a + b
 
 fn seq_test_prepend(value str, acc str) str:
+    ## Test helper for prepend.
     return acc + value
 
 fn seq_test_append_right(acc str, value str) str:
+    ## Test helper for append right.
     return acc + value
 
 fn seq_test_positive(value i32):
+    ## Test helper for positive.
     assert value > 0
 
 test "seq map filter fold":

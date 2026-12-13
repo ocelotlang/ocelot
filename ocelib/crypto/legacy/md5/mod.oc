@@ -4,6 +4,7 @@
 ## (C) Navid Momtahen - 2026
 
 fn bytes_of(text str) vec(u8):
+    ## Copies the bytes of a string.
     var out = vec(u8)(0)
     var data = text.ptr()
     for i in range(text.len):
@@ -11,9 +12,11 @@ fn bytes_of(text str) vec(u8):
     return out
 
 fn rotl(x u32, n u32) u32:
+    ## Rotates bits to the left.
     return (x << n) | (x >> (32 - n))
 
 fn k_table() vec(u32):
+    ## Runs `k_table`.
     return vec(u32)[
         0xd76aa478,
         0xe8c7b756,
@@ -82,6 +85,7 @@ fn k_table() vec(u32):
     ]
 
 fn s_table() vec(u32):
+    ## Runs `s_table`.
     return vec(u32)[
         7, 12, 17, 22, 7, 12, 17, 22, 7, 12, 17, 22, 7, 12, 17, 22,
         5, 9, 14, 20, 5, 9, 14, 20, 5, 9, 14, 20, 5, 9, 14, 20,
@@ -90,6 +94,7 @@ fn s_table() vec(u32):
     ]
 
 export fn digest(data vec(u8)) vec(u8):
+    ## Returns the raw digest of the data.
     var message = vec(u8)(0)
     for i in range(data.len):
         message.push(data[i])
@@ -158,14 +163,17 @@ export fn digest(data vec(u8)) vec(u8):
     return out
 
 export fn digest_str(text str) vec(u8):
+    ## Returns the raw digest of text.
     return digest(bytes_of(text))
 
 fn hex_digit(value u8) u8:
+    ## Returns the hexadecimal character for a nibble.
     if value < 10:
         return 48 + value
     return 87 + value
 
 export fn hash_bytes(data vec(u8)) str:
+    ## Returns the hexadecimal hash of the data.
     var bytes = digest(data)
     var out = vec(u8)(0)
     for i in range(bytes.len):
@@ -174,6 +182,7 @@ export fn hash_bytes(data vec(u8)) str:
     return out.to_str()
 
 export fn hash(text str) str:
+    ## Returns the hexadecimal hash of text.
     return hash_bytes(bytes_of(text))
 
 test "md5 known vectors":
@@ -190,6 +199,7 @@ test "md5 known vectors":
     assert digest(empty_bytes()).len == 16
 
 fn empty_bytes() vec(u8):
+    ## Returns an empty byte vector.
     return vec(u8)(0)
 
 test "md5 digest helpers":

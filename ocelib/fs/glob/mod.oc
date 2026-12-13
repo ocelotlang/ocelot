@@ -1,3 +1,5 @@
+## Glob pattern matching and filesystem expansion.
+##
 ## SPDX-License-Identifier: GPL-3.0-only
 ## (C) Navid Momtahen - 2026
 
@@ -6,14 +8,19 @@ use std/path
 use std/sort
 use std/string
 
+## Binds the external `oc_fs_list_dir` function.
 extern "C" fn oc_fs_list_dir(path str) ptr(ptr(u8)) :: "oc_fs_list_dir"
+## Binds the external `oc_fs_free_list` function.
 extern "C" fn oc_fs_free_list(list ptr(ptr(u8))) void :: "oc_fs_free_list"
+## Binds the external `oc_fs_is_dir` function.
 extern "C" fn oc_fs_is_dir(path str) bool :: "oc_fs_is_dir"
 
 fn is_sep(c u8) bool:
+    ## Reports whether a byte is a path separator.
     return c == 47 or c == 92
 
 fn cstr_len(value ptr(u8)) usize:
+    ## Returns `cstr_len`.
     var n usize = 0
     for:
         if value[n] == 0:
@@ -22,6 +29,7 @@ fn cstr_len(value ptr(u8)) usize:
     return n
 
 fn cstr_to_str(value ptr(u8)) str:
+    ## Returns `cstr_to_str`.
     var out = vec(u8)(0)
     var n = cstr_len(value)
     for i in range(n):
@@ -29,6 +37,7 @@ fn cstr_to_str(value ptr(u8)) str:
     return out.to_str()
 
 fn list_dir(directory str) vec(str):
+    ## Runs `list_dir`.
     var out = vec(str)(0)
     var list = oc_fs_list_dir(directory)
     if list == 0 as ptr(ptr(u8)):
@@ -43,6 +52,7 @@ fn list_dir(directory str) vec(str):
     return out
 
 fn normalize_seps(text str) str:
+    ## Returns `normalize_seps`.
     var data = text.ptr()
     var out = vec(u8)(0)
     for i in range(text.len):
@@ -53,6 +63,7 @@ fn normalize_seps(text str) str:
     return out.to_str()
 
 fn has_meta(text str) bool:
+    ## Reports whether the value has meta.
     var data = text.ptr()
     for i in range(text.len):
         var c = data[i]
@@ -61,6 +72,7 @@ fn has_meta(text str) bool:
     return false
 
 fn class_match(pattern str, lo usize, hi usize, value u8) bool:
+    ## Reports whether a byte belongs to a character class.
     var data = pattern.ptr()
     var i = lo
     var negate = false
@@ -82,6 +94,7 @@ fn class_match(pattern str, lo usize, hi usize, value u8) bool:
     return matched
 
 fn match_from(pattern str, pi usize, text str, ti usize) bool:
+    ## Reports whether text matches the pattern at a position.
     if pi == pattern.len:
         return ti == text.len
     var data = pattern.ptr()
@@ -133,12 +146,15 @@ fn match_from(pattern str, pi usize, text str, ti usize) bool:
     return match_from(pattern, pi + 1, text, ti + 1)
 
 export fn matches(pattern str, text str) bool:
+    ## Reports whether the value matches.
     return match_from(normalize_seps(pattern), 0, normalize_seps(text), 0)
 
 fn match_name(pattern str, name str) bool:
+    ## Reports whether a name matches the pattern.
     return match_from(pattern, 0, name, 0)
 
 fn split_segments(pattern str, start usize) vec(str):
+    ## Runs `split_segments`.
     var out = vec(str)(0)
     var data = pattern.ptr()
     var i = start
@@ -156,6 +172,7 @@ fn split_segments(pattern str, start usize) vec(str):
     return out
 
 fn walk(directory str, prefix str, segments vec(str), index usize, out vec(str)):
+    ## Runs `walk`.
     if index >= segments.len:
         return
     var segment = segments[index]
@@ -184,6 +201,7 @@ fn walk(directory str, prefix str, segments vec(str), index usize, out vec(str))
                 walk(child, display, segments, index + 1, out)
 
 export fn glob(pattern str) vec(str):
+    ## Runs `glob`.
     var out = vec(str)(0)
     if pattern.len == 0:
         return out

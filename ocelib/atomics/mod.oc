@@ -4,74 +4,96 @@
 ## (C) Navid Momtahen - 2026
 
 export type Counter:
+    ## Represents a `Counter` value.
     cell atomic(i64)
 
 export fn new_counter(start i64) ref Counter:
+    ## Creates counter.
     return make Counter(atomic(i64)(start))
 
 export fn increment(counter ref Counter) i64:
+    ## Returns `increment`.
     return counter.cell.add(1)
 
 export fn decrement(counter ref Counter) i64:
+    ## Returns `decrement`.
     return counter.cell.add(-1)
 
 export fn add(counter ref Counter, delta i64) i64:
+    ## Returns `add`.
     return counter.cell.add(delta)
 
 export fn get(counter ref Counter) i64:
+    ## Returns the requested value.
     return counter.cell.load()
 
 export fn set(counter ref Counter, value i64):
+    ## Stores the requested value.
     counter.cell.store(value)
 
 export fn reset(counter ref Counter):
+    ## Resets the value to its initial state.
     counter.cell.store(0)
 
 export fn is_zero(counter ref Counter) bool:
+    ## Reports whether zero.
     return counter.cell.load() == 0
 
 export type Flag:
+    ## Represents a `Flag` value.
     cell atomic(bool)
 
 export fn new_flag(value bool) ref Flag:
+    ## Creates flag.
     return make Flag(atomic(bool)(value))
 
 export fn flag_set(flag ref Flag):
+    ## Runs `flag_set`.
     flag.cell.store(true)
 
 export fn flag_clear(flag ref Flag):
+    ## Runs `flag_clear`.
     flag.cell.store(false)
 
 export fn flag_get(flag ref Flag) bool:
+    ## Reports whether `flag_get` holds.
     return flag.cell.load()
 
 export fn flag_is_set(flag ref Flag) bool:
+    ## Reports whether `flag_is_set` holds.
     return flag.cell.load()
 
 export type Cell(T):
+    ## Represents a `Cell` value.
     guard chan(bool)
     value lock(T)
 
 fn take(token chan(bool)):
+    ## Acquires the cell guard.
     if token.recv() is None:
         return
     return
 
 fn give(token chan(bool)):
+    ## Releases the cell guard.
     token.send(true)
 
 export fn new_cell(T)(value T) ref Cell(T):
+    ## Creates cell.
     var guard = chan(bool)(1)
     guard.send(true)
     return make Cell(T)(guard, lock(T)(value))
 
 export fn load(T)(cell ref Cell(T)) T:
+    ## Returns `load`.
     return cell.value.get()
 
 export fn store(T)(cell ref Cell(T), value T):
+    ## Runs `store`.
     cell.value.set(value)
 
 export fn update(T, F)(cell ref Cell(T), f F) T where F: fn(T) T:
+    ## Updates the value.
     take(cell.guard)
     var next = f(cell.value.get())
     cell.value.set(next)
@@ -79,6 +101,7 @@ export fn update(T, F)(cell ref Cell(T), f F) T where F: fn(T) T:
     return next
 
 export fn swap(T)(cell ref Cell(T), value T) T:
+    ## Returns `swap`.
     take(cell.guard)
     var previous = cell.value.get()
     cell.value.set(value)
@@ -86,6 +109,7 @@ export fn swap(T)(cell ref Cell(T), value T) T:
     return previous
 
 export fn compare_and_swap(T)(cell ref Cell(T), expected T, desired T, equal fn(T, T) bool) bool:
+    ## Reports whether `compare_and_swap` holds.
     take(cell.guard)
     var current = cell.value.get()
     var matched = equal(current, expected)
@@ -95,12 +119,15 @@ export fn compare_and_swap(T)(cell ref Cell(T), expected T, desired T, equal fn(
     return matched
 
 fn eq_i64(a i64, b i64) bool:
+    ## Reports whether `eq_i64` holds.
     return a == b
 
 fn eq_str(a str, b str) bool:
+    ## Reports whether `eq_str` holds.
     return a == b
 
 fn bump(value i64) i64:
+    ## Returns `bump`.
     return value + 1
 
 test "atomic counter":

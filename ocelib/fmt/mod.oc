@@ -1,12 +1,25 @@
+## Formatting and printing helpers for numbers, text, and custom types.
+##
+## Binds the external `snprintf` function.
+##
+## Binds the external `snprintf` function.
+##
+## Binds the external `snprintf` function.
+##
 ## SPDX-License-Identifier: GPL-3.0-only
 ## (C) Navid Momtahen - 2026
 
+## Binds the external `snprintf` function.
 extern "C" fn snprintf(buf ptr(u8), n usize, fmt str, ...) i32 :: "snprintf"
+## Binds the external `oc_fmt_i64` function.
 extern "C" fn oc_fmt_i64(v i64) str :: "oc_fmt_i64"
+## Binds the external `oc_fmt_u64` function.
 extern "C" fn oc_fmt_u64(v u64) str :: "oc_fmt_u64"
+## Binds the external `oc_fmt_f64` function.
 extern "C" fn oc_fmt_f64(v f64) str :: "oc_fmt_f64"
 
 export type Arg:
+    ## Represents a `Arg` value.
     text str
     kind i32
     ival i64
@@ -14,9 +27,13 @@ export type Arg:
     real f64
 
 export trait Format:
+    ## Types that implement `Format`.
+
+    ## Formats a value for display.
     fn show(x Self) Arg
 
 fn rune_text(value rune) str:
+    ## Encodes a rune as UTF-8 text.
     var cp = value as u32
     var out = vec(u8)(4)
     out.clear()
@@ -41,106 +58,134 @@ fn rune_text(value rune) str:
     return out.to_str()
 
 export fn int(value i64) str:
+    ## Formats a signed integer as text.
     return oc_fmt_i64(value)
 
 export fn uint(value u64) str:
+    ## Formats an unsigned integer as text.
     return oc_fmt_u64(value)
 
 export fn float(value f64) str:
+    ## Formats a floating-point number as text.
     return oc_fmt_f64(value)
 
 export fn boolean(value bool) str:
+    ## Formats a boolean as text.
     if value:
         return "true"
     return "false"
 
 export fn character(value rune) str:
+    ## Formats a rune as UTF-8 text.
     return rune_text(value)
 
 export fn string(value str) str:
+    ## Returns the text unchanged.
     return value
 
 export fn arg_str(value str) Arg:
+    ## Wraps text as a formatting argument.
     return Arg(value, 0, 0, 0 as u64, 0.0)
 
 export fn arg_int(value i64) Arg:
+    ## Wraps a signed integer as a formatting argument.
     return Arg(oc_fmt_i64(value), 1, value, 0 as u64, 0.0)
 
 export fn arg_uint(value u64) Arg:
+    ## Wraps an unsigned integer as a formatting argument.
     return Arg(oc_fmt_u64(value), 2, 0, value, 0.0)
 
 export fn arg_float(value f64) Arg:
+    ## Wraps a floating-point number as a formatting argument.
     return Arg(oc_fmt_f64(value), 3, 0, 0 as u64, value)
 
 export fn arg_bool(value bool) Arg:
+    ## Wraps a boolean as a formatting argument.
     if value:
         return Arg("true", 4, 1, 0 as u64, 0.0)
     return Arg("false", 4, 0, 0 as u64, 0.0)
 
 export fn arg_rune(value rune) Arg:
+    ## Wraps a rune as a formatting argument.
     return Arg(rune_text(value), 5, value as i64, 0 as u64, 0.0)
 
 inst Format of i8:
     fn show(x i8) Arg:
+        ## Formats a value for display.
         return arg_int(x as i64)
 
 inst Format of i16:
     fn show(x i16) Arg:
+        ## Formats a value for display.
         return arg_int(x as i64)
 
 inst Format of i32:
     fn show(x i32) Arg:
+        ## Formats a value for display.
         return arg_int(x as i64)
 
 inst Format of i64:
     fn show(x i64) Arg:
+        ## Formats a value for display.
         return arg_int(x)
 
 inst Format of isize:
     fn show(x isize) Arg:
+        ## Formats a value for display.
         return arg_int(x as i64)
 
 inst Format of u8:
     fn show(x u8) Arg:
+        ## Formats a value for display.
         return arg_uint(x as u64)
 
 inst Format of u16:
     fn show(x u16) Arg:
+        ## Formats a value for display.
         return arg_uint(x as u64)
 
 inst Format of u32:
     fn show(x u32) Arg:
+        ## Formats a value for display.
         return arg_uint(x as u64)
 
 inst Format of u64:
     fn show(x u64) Arg:
+        ## Formats a value for display.
         return arg_uint(x)
 
 inst Format of usize:
     fn show(x usize) Arg:
+        ## Formats a value for display.
         return arg_uint(x as u64)
 
 inst Format of f32:
     fn show(x f32) Arg:
+        ## Formats a value for display.
         return arg_float(x as f64)
 
 inst Format of f64:
     fn show(x f64) Arg:
+        ## Formats a value for display.
         return arg_float(x)
 
 inst Format of bool:
     fn show(x bool) Arg:
+        ## Formats a value for display.
         return arg_bool(x)
 
 inst Format of rune:
     fn show(x rune) Arg:
+        ## Formats a value for display.
         return arg_rune(x)
 
 inst Format of str:
     fn show(x str) Arg:
+        ## Formats a value for display.
         return arg_str(x)
 
 type Spec:
+    ## Represents a `Spec` value.
     align     i32
     fill      u8
     plus      bool
@@ -155,27 +200,34 @@ type Spec:
     end       usize
 
 fn spec_new() Spec:
+    ## Returns `spec_new`.
     return Spec(-1, 32 as u8, false, false, false, false, 0, -1, 0 as u8, -1, false, 0)
 
 fn is_digit(c u8) bool:
+    ## Reports whether a byte is a decimal digit.
     return c >= 48 and c <= 57
 
 fn push_text(out vec(u8), text str):
+    ## Adds text.
     var data = text.ptr()
     for i in range(text.len):
         out.push(data[i])
 
 fn push_repeat(out vec(u8), ch u8, count usize):
+    ## Adds repeat.
     for i in range(count):
         out.push(ch)
 
 fn push_usize(out vec(u8), value usize):
+    ## Adds usize.
     push_text(out, oc_fmt_u64(value as u64))
 
 fn size_hint(template str, count usize) usize:
+    ## Returns `size_hint`.
     return template.len + count * 8 + 16
 
 fn spec_text(spec Spec, length str) str:
+    ## Returns `spec_text`.
     var out = vec(u8)(16)
     out.clear()
     out.push(37)
@@ -200,6 +252,7 @@ fn spec_text(spec Spec, length str) str:
     return out.to_str()
 
 fn snprintf_i64(value i64, spec str) str:
+    ## Returns `snprintf_i64`.
     var n = snprintf(0 as ptr(u8), 0, spec, value)
     if n <= 0:
         return ""
@@ -211,6 +264,7 @@ fn snprintf_i64(value i64, spec str) str:
     return out.to_str()
 
 fn snprintf_u64(value u64, spec str) str:
+    ## Returns `snprintf_u64`.
     var n = snprintf(0 as ptr(u8), 0, spec, value)
     if n <= 0:
         return ""
@@ -222,6 +276,7 @@ fn snprintf_u64(value u64, spec str) str:
     return out.to_str()
 
 fn snprintf_f64(value f64, spec str) str:
+    ## Returns `snprintf_f64`.
     var n = snprintf(0 as ptr(u8), 0, spec, value)
     if n <= 0:
         return ""
@@ -233,6 +288,7 @@ fn snprintf_f64(value f64, spec str) str:
     return out.to_str()
 
 fn pad_value(text str, spec Spec, numeric bool) str:
+    ## Returns `pad_value`.
     var limit = text.len
     if !numeric and spec.precision >= 0 and (spec.precision as usize) < limit:
         limit = spec.precision as usize
@@ -275,6 +331,7 @@ fn pad_value(text str, spec Spec, numeric bool) str:
     return out.to_str()
 
 fn binary_text(arg Arg) str:
+    ## Returns `binary_text`.
     var value u64 = 0
     if arg.kind == 2:
         value = arg.uval
@@ -300,9 +357,11 @@ fn binary_text(arg Arg) str:
     return out.to_str()
 
 fn emit_text(out vec(u8), text str, spec Spec, numeric bool):
+    ## Emits text.
     push_text(out, pad_value(text, spec, numeric))
 
 fn emit_integer(out vec(u8), arg Arg, spec Spec, conv u8):
+    ## Emits an integer.
     var unsigned_conv = conv == 117 or conv == 111 or conv == 120 or conv == 88
     var text = ""
     if arg.kind == 0:
@@ -329,6 +388,7 @@ fn emit_integer(out vec(u8), arg Arg, spec Spec, conv u8):
     push_text(out, text)
 
 fn formatted_int(value i64, spec Spec, conv u8) str:
+    ## Returns `formatted_int`.
     var local = spec
     var pad_after = local.align == 2 or (local.fill != 32 and !local.zero)
     if pad_after:
@@ -342,6 +402,7 @@ fn formatted_int(value i64, spec Spec, conv u8) str:
     return text
 
 fn formatted_uint(value u64, spec Spec, conv u8) str:
+    ## Returns `formatted_uint`.
     var local = spec
     var pad_after = local.align == 2 or (local.fill != 32 and !local.zero)
     if pad_after:
@@ -355,6 +416,7 @@ fn formatted_uint(value u64, spec Spec, conv u8) str:
     return text
 
 fn emit_float(out vec(u8), arg Arg, spec Spec, conv u8):
+    ## Emits a floating-point value.
     var value f64 = 0.0
     if arg.kind == 3:
         value = arg.real
@@ -378,6 +440,7 @@ fn emit_float(out vec(u8), arg Arg, spec Spec, conv u8):
     push_text(out, text)
 
 fn quoted_text(text str) str:
+    ## Returns `quoted_text`.
     var out = vec(u8)(0)
     out.push(34)
     var data = text.ptr()
@@ -404,6 +467,7 @@ fn quoted_text(text str) str:
     return out.to_str()
 
 fn emit_arg(out vec(u8), arg Arg, spec Spec):
+    ## Runs `emit_arg`.
     var conv = spec.conv
     if conv == 0:
         if arg.kind == 1 or arg.kind == 2 or arg.kind == 5:
@@ -459,6 +523,7 @@ fn emit_arg(out vec(u8), arg Arg, spec Spec):
         push_text(out, arg.text)
 
 fn parse_brace_spec(template str, start usize, end usize) Spec:
+    ## Parses brace spec.
     var spec = spec_new()
     spec.end = end + 1
     var data = template.ptr()
@@ -527,6 +592,7 @@ fn parse_brace_spec(template str, start usize, end usize) Spec:
     return spec
 
 fn parse_percent_spec(template str, start usize) Spec:
+    ## Parses percent spec.
     var spec = spec_new()
     spec.align = 1
     var data = template.ptr()
@@ -576,6 +642,7 @@ fn parse_percent_spec(template str, start usize) Spec:
     return spec
 
 fn percent_known(conv u8) bool:
+    ## Reports whether `percent_known` holds.
     if conv == 100 or conv == 105 or conv == 117 or conv == 111 or conv == 120 or conv == 88:
         return true
     if conv == 102 or conv == 70 or conv == 101 or conv == 69 or conv == 103 or conv == 71 or conv == 97 or conv == 65:
@@ -585,6 +652,7 @@ fn percent_known(conv u8) bool:
     return false
 
 export fn render(template str, args vec(Arg)) str:
+    ## Returns `render`.
     var out = vec(u8)(size_hint(template, args.len))
     out.clear()
     var data = template.ptr()
@@ -644,12 +712,15 @@ export fn render(template str, args vec(Arg)) str:
     return out.to_str()
 
 export fn to_text(T)(value T) str where T: Format:
+    ## Converts the value to text.
     return value.show().text
 
 export fn format_value(T)(value T) str where T: Format:
+    ## Formats value.
     return value.show().text
 
 export fn format(T ...)(template str, args T ...) str where T ...: Format:
+    ## Formats a value as text.
     var values = vec(Arg)(args.len)
     values.clear()
     static for i in range(args.len):

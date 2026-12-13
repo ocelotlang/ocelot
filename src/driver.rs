@@ -302,9 +302,7 @@ fn execute(args: &[String]) -> Result<i32, String> {
                                 .parse()
                                 .map_err(|_| "invalid optimization level".to_string())?;
                             if level > 3 {
-                                return Err(
-                                    "`-opt` level must be between 0 and 3".to_string()
-                                );
+                                return Err("`-opt` level must be between 0 and 3".to_string());
                             }
                             opts.opt = Some(level);
                         }
@@ -795,13 +793,7 @@ fn compile(opts: &Options, file: &Path) -> Result<i32, String> {
         .unwrap_or_default();
     vstage(opts, "load", "begin", Some(file.display().to_string()));
     let start = Instant::now();
-    let ast = crate::loader::load(
-        file,
-        &mut sources,
-        &mut diags,
-        target.clone(),
-        &dep_roots,
-    );
+    let ast = crate::loader::load(file, &mut sources, &mut diags, target.clone(), &dep_roots);
     vstage(
         opts,
         "load",
@@ -978,12 +970,9 @@ fn build(
             .map_err(|error| format!("cannot create {}: {}", parent.display(), error))?;
     }
     let external_args = match &opts.project {
-        Some(project) => package::external_link_args(
-            project,
-            &opts.build_profile,
-            &opts.target,
-            settings,
-        )?,
+        Some(project) => {
+            package::external_link_args(project, &opts.build_profile, &opts.target, settings)?
+        }
         None => Vec::new(),
     };
 
@@ -1024,7 +1013,10 @@ fn build(
                 Err(e) => {
                     vstage(opts, "tcc", "failed", Some(e.clone()));
                     let _ = fs::remove_file(dir.join("stdatomic.h"));
-                    eprintln!("ocelot: tcc failed ({}); falling back to {}", e, settings.cc);
+                    eprintln!(
+                        "ocelot: tcc failed ({}); falling back to {}",
+                        e, settings.cc
+                    );
                 }
             }
         }
@@ -1319,7 +1311,11 @@ fn runtime_cache_key(
     }
     hash = fnv1a(
         hash,
-        &[opts.gc_verify as u8, opts.deterministic as u8, needs_http as u8],
+        &[
+            opts.gc_verify as u8,
+            opts.deterministic as u8,
+            needs_http as u8,
+        ],
     );
     hash
 }
@@ -1376,7 +1372,7 @@ fn extern_libs(program: &crate::sem::program::Program) -> Vec<String> {
 }
 
 fn temp_dir() -> PathBuf {
-    let base = PathBuf::from("/tmp/opencode");
+    let base = PathBuf::from("/tmp/ocelot");
     if base.exists() {
         let nanos = SystemTime::now()
             .duration_since(UNIX_EPOCH)
@@ -1389,7 +1385,7 @@ fn temp_dir() -> PathBuf {
 }
 
 pub(crate) fn cache_root() -> PathBuf {
-    let base = PathBuf::from("/tmp/opencode");
+    let base = PathBuf::from("/tmp/ocelot");
     if base.exists() {
         base.join("ocelot-cache")
     } else {
@@ -1430,12 +1426,7 @@ fn print_diagnostics_stderr(opts: &Options, diags: &Diagnostics, sources: &Sourc
     print_diagnostics_impl(opts, diags, sources, true);
 }
 
-fn print_diagnostics_impl(
-    opts: &Options,
-    diags: &Diagnostics,
-    sources: &SourceMap,
-    stderr: bool,
-) {
+fn print_diagnostics_impl(opts: &Options, diags: &Diagnostics, sources: &SourceMap, stderr: bool) {
     if diags.items.is_empty() {
         return;
     }

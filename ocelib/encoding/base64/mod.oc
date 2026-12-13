@@ -1,7 +1,10 @@
+## Base64 and URL-safe Base64 encoding and decoding.
+##
 ## SPDX-License-Identifier: GPL-3.0-only
 ## (C) Navid Momtahen - 2026
 
 fn encode_char(index u8, url bool) u8:
+    ## Encodes char.
     if index < 26:
         return 65 + index
     if index < 52:
@@ -17,6 +20,7 @@ fn encode_char(index u8, url bool) u8:
     return 47
 
 fn decode_char(c u8, url bool) u8:
+    ## Decodes char.
     if c >= 65 and c <= 90:
         return c - 65
     if c >= 97 and c <= 122:
@@ -34,9 +38,11 @@ fn decode_char(c u8, url bool) u8:
     return 255
 
 fn is_space(c u8) bool:
+    ## Reports whether a byte is whitespace.
     return c == 32 or c == 9 or c == 10 or c == 13
 
 fn encode_impl(data vec(u8), url bool) str:
+    ## Encodes impl.
     var out = vec(u8)(0)
     var i usize = 0
     for i < data.len:
@@ -61,6 +67,7 @@ fn encode_impl(data vec(u8), url bool) str:
     return out.to_str()
 
 fn decode_impl(text str, url bool) Result(vec(u8), Err):
+    ## Decodes impl.
     var out = vec(u8)(0)
     var data = text.ptr()
     var buffer u32 = 0
@@ -102,18 +109,23 @@ fn decode_impl(text str, url bool) Result(vec(u8), Err):
     return Fine(out)
 
 export fn encode(data vec(u8)) str:
+    ## Encodes the data.
     return encode_impl(data, false)
 
 export fn encode_url(data vec(u8)) str:
+    ## Encodes url.
     return encode_impl(data, true)
 
 export fn decode(text str) Result(vec(u8), Err):
+    ## Decodes the data.
     return decode_impl(text, false)
 
 export fn decode_url(text str) Result(vec(u8), Err):
+    ## Decodes url.
     return decode_impl(text, true)
 
 export fn encode_str(text str) str:
+    ## Encodes text.
     var data = vec(u8)(0)
     var raw = text.ptr()
     for i in range(text.len):
@@ -121,6 +133,7 @@ export fn encode_str(text str) str:
     return encode(data)
 
 export fn encode_str_url(text str) str:
+    ## Encodes str url.
     var data = vec(u8)(0)
     var raw = text.ptr()
     for i in range(text.len):
@@ -128,6 +141,7 @@ export fn encode_str_url(text str) str:
     return encode_url(data)
 
 export fn decode_str(text str) Result(str, Err):
+    ## Decodes text to a string.
     match decode(text):
         Fine(data):
             return Fine(data.to_str())
@@ -135,6 +149,7 @@ export fn decode_str(text str) Result(str, Err):
             return Err(e)
 
 export fn decode_str_url(text str) Result(str, Err):
+    ## Decodes str url.
     match decode_url(text):
         Fine(data):
             return Fine(data.to_str())

@@ -18,6 +18,7 @@ const:
     DERIVE_KEY_MATERIAL = 64
 
 type Output:
+    ## Represents a `Output` value.
     input_cv    vec(u32)
     block_words vec(u32)
     counter     u64
@@ -25,10 +26,12 @@ type Output:
     flags       u32
 
 type Stack:
+    ## Represents a `Stack` value.
     items vec(vec(u32))
     depth usize
 
 export type Hasher:
+    ## Represents a `Hasher` value.
     key           vec(u32)
     flags         u32
     chunk         vec(u8)
@@ -36,6 +39,7 @@ export type Hasher:
     stack         ref Stack
 
 fn iv() vec(u32):
+    ## Runs `iv`.
     return vec(u32)[
         0x6A09E667,
         0xBB67AE85,
@@ -48,9 +52,11 @@ fn iv() vec(u32):
     ]
 
 fn rotr(value u32, count u32) u32:
+    ## Rotates bits to the right.
     return (value >> count) | (value << (32 - count))
 
 fn g(state vec(u32), a usize, b usize, c usize, d usize, mx u32, my u32):
+    ## Runs `g`.
     state[a] = state[a] + state[b] + mx
     state[d] = rotr(state[d] ^ state[a], 16)
     state[c] = state[c] + state[d]
@@ -61,6 +67,7 @@ fn g(state vec(u32), a usize, b usize, c usize, d usize, mx u32, my u32):
     state[b] = rotr(state[b] ^ state[c], 7)
 
 fn round(state vec(u32), m vec(u32)):
+    ## Runs `round`.
     g(state, 0, 4, 8, 12, m[0], m[1])
     g(state, 1, 5, 9, 13, m[2], m[3])
     g(state, 2, 6, 10, 14, m[4], m[5])
@@ -71,6 +78,7 @@ fn round(state vec(u32), m vec(u32)):
     g(state, 3, 4, 9, 14, m[14], m[15])
 
 fn permute(m vec(u32)) vec(u32):
+    ## Runs `permute`.
     return vec(u32)[
         m[2],
         m[6],
@@ -96,6 +104,7 @@ fn compress(
     counter u64,
     block_len u32,
     flags u32) vec(u32):
+    ## Compresses the data.
     var state = vec(u32)(16)
     for i in range(8):
         state[i] = cv[i]
@@ -120,6 +129,7 @@ fn compress(
     return state
 
 fn word_at(data vec(u8), at usize, length usize) u32:
+    ## Returns `word_at`.
     var value u32 = 0
     for i in range(4):
         var offset = at + i
@@ -128,18 +138,21 @@ fn word_at(data vec(u8), at usize, length usize) u32:
     return value
 
 fn block_words(data vec(u8), start usize, length usize) vec(u32):
+    ## Runs `block_words`.
     var out = vec(u32)(16)
     for i in range(16):
         out[i] = word_at(data, start + i * 4, length)
     return out
 
 fn copy_words(values vec(u32), start usize, count usize) vec(u32):
+    ## Copies words.
     var out = vec(u32)(0)
     for i in range(count):
         out.push(values[start + i])
     return out
 
 fn chunk_output(chunk vec(u8), counter u64, key vec(u32), flags u32) Output:
+    ## Returns `chunk_output`.
     var blocks = 1
     if chunk.len > 0:
         blocks = (chunk.len + BLOCK_LEN - 1) / BLOCK_LEN
@@ -161,10 +174,12 @@ fn chunk_output(chunk vec(u8), counter u64, key vec(u32), flags u32) Output:
     return Output(cv, block_words(chunk, 0, chunk.len), counter, 0, flags | CHUNK_START | CHUNK_END)
 
 fn chaining_value(output Output) vec(u32):
+    ## Runs `chaining_value`.
     var state = compress(output.input_cv, output.block_words, output.counter, output.block_len, output.flags)
     return copy_words(state, 0, 8)
 
 fn words_to_bytes(words vec(u32), out vec(u8), limit usize):
+    ## Runs `words_to_bytes`.
     for i in range(words.len):
         if out.len >= limit:
             return
@@ -175,6 +190,7 @@ fn words_to_bytes(words vec(u32), out vec(u8), limit usize):
             out.push(((value >> (j * 8)) & 0xFF) as u8)
 
 fn root_bytes(output Output, length usize) vec(u8):
+    ## Runs `root_bytes`.
     var out = vec(u8)(0)
     var counter u64 = 0
     for out.len < length:
@@ -186,6 +202,7 @@ fn root_bytes(output Output, length usize) vec(u8):
     return out
 
 fn parent_output(left vec(u32), right vec(u32), key vec(u32), flags u32) Output:
+    ## Returns `parent_output`.
     var words = vec(u32)(16)
     for i in range(8):
         words[i] = left[i]
@@ -193,12 +210,15 @@ fn parent_output(left vec(u32), right vec(u32), key vec(u32), flags u32) Output:
     return Output(key, words, 0, BLOCK_LEN as u32, flags | PARENT)
 
 fn parent_cv(left vec(u32), right vec(u32), key vec(u32), flags u32) vec(u32):
+    ## Runs `parent_cv`.
     return chaining_value(parent_output(left, right, key, flags))
 
 fn new_stack() ref Stack:
+    ## Creates stack.
     return make Stack(vec(vec(u32))(0), 0)
 
 fn add_chunk(stack ref Stack, cv vec(u32), total_chunks u64, key vec(u32), flags u32):
+    ## Adds chunk.
     var value = cv
     var total = total_chunks
     for total & 1 == 0 and stack.depth > 0:
@@ -213,12 +233,15 @@ fn add_chunk(stack ref Stack, cv vec(u32), total_chunks u64, key vec(u32), flags
     stack.depth += 1
 
 fn make_hasher(key vec(u32), flags u32) ref Hasher:
+    ## Builds hasher.
     return make Hasher(key, flags, vec(u8)(0), 0, new_stack())
 
 export fn new() ref Hasher:
+    ## Creates a new value.
     return make_hasher(iv(), 0)
 
 export fn new_keyed(key vec(u8)) Result(ref Hasher, Err):
+    ## Creates keyed.
     if key.len != OUT_LEN:
         return Err.Message("blake3 key must be 32 bytes")
     var words = vec(u32)(8)
@@ -227,6 +250,7 @@ export fn new_keyed(key vec(u8)) Result(ref Hasher, Err):
     return Fine(make_hasher(words, KEYED_HASH))
 
 export fn new_derive(context str) Result(ref Hasher, Err):
+    ## Creates derive.
     var context_data = bytes_of(context)
     var context_hash = hash_flags(context_data, iv(), DERIVE_KEY_CONTEXT)
     var words = vec(u32)(8)
@@ -235,6 +259,7 @@ export fn new_derive(context str) Result(ref Hasher, Err):
     return Fine(make_hasher(words, DERIVE_KEY_MATERIAL))
 
 export fn update(hasher ref Hasher, data vec(u8)):
+    ## Updates the value.
     var at usize = 0
     for at < data.len:
         var room = CHUNK_LEN - hasher.chunk.len
@@ -252,6 +277,7 @@ export fn update(hasher ref Hasher, data vec(u8)):
             hasher.chunk.clear()
 
 fn hasher_output(hasher ref Hasher) Output:
+    ## Returns `hasher_output`.
     var output = chunk_output(hasher.chunk, hasher.chunk_counter, hasher.key, hasher.flags)
     var i = hasher.stack.depth
     for i > 0:
@@ -260,55 +286,69 @@ fn hasher_output(hasher ref Hasher) Output:
     return output
 
 export fn finalize(hasher ref Hasher) vec(u8):
+    ## Runs `finalize`.
     return root_bytes(hasher_output(hasher), OUT_LEN)
 
 export fn finalize_xof(hasher ref Hasher, length usize) vec(u8):
+    ## Runs `finalize_xof`.
     return root_bytes(hasher_output(hasher), length)
 
 fn hash_flags(data vec(u8), key vec(u32), flags u32) vec(u8):
+    ## Computes the hash of flags.
     var hasher = make_hasher(key, flags)
     update(hasher, data)
     return finalize(hasher)
 
 export fn digest(data vec(u8)) vec(u8):
+    ## Returns the raw digest of the data.
     return hash_flags(data, iv(), 0)
 
 export fn digest_str(text str) vec(u8):
+    ## Returns the raw digest of text.
     return digest(bytes_of(text))
 
 export fn xof(data vec(u8), length usize) vec(u8):
+    ## Runs `xof`.
     var hasher = new()
     update(hasher, data)
     return finalize_xof(hasher, length)
 
 export fn xof_str(text str, length usize) vec(u8):
+    ## Runs `xof_str`.
     return xof(bytes_of(text), length)
 
 export fn keyed_hash(key vec(u8), data vec(u8)) Result(vec(u8), Err):
+    ## Runs `keyed_hash`.
     var hasher = new_keyed(key) else:
         return Err.Message("invalid blake3 key")
     update(hasher, data)
     return Fine(finalize(hasher))
 
 export fn keyed_hash_str(key str, data str) Result(vec(u8), Err):
+    ## Runs `keyed_hash_str`.
     return keyed_hash(bytes_of(key), bytes_of(data))
 
 export fn derive_key(context str, material vec(u8)) Result(vec(u8), Err):
+    ## Runs `derive_key`.
     var hasher = new_derive(context) else:
         return Err.Message("invalid blake3 derivation context")
     update(hasher, material)
     return Fine(finalize(hasher))
 
 export fn derive_key_str(context str, material str) Result(vec(u8), Err):
+    ## Runs `derive_key_str`.
     return derive_key(context, bytes_of(material))
 
 export fn hash_bytes(data vec(u8)) str:
+    ## Returns the hexadecimal hash of the data.
     return hex.encode(digest(data))
 
 export fn hash(text str) str:
+    ## Returns the hexadecimal hash of text.
     return hash_bytes(bytes_of(text))
 
 fn bytes_of(text str) vec(u8):
+    ## Copies the bytes of a string.
     var out = vec(u8)(0)
     var raw = text.ptr()
     for i in range(text.len):
@@ -316,12 +356,14 @@ fn bytes_of(text str) vec(u8):
     return out
 
 fn test_input(length usize) vec(u8):
+    ## Test helper for input.
     var out = vec(u8)(0)
     for i in range(length):
         out.push((i % 251) as u8)
     return out
 
 fn expect_hex(actual vec(u8), expected str) bool:
+    ## Reports whether `expect_hex` holds.
     var decoded = hex.decode(expected) else:
         return false
     if actual.len != decoded.len:

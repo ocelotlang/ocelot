@@ -4,6 +4,7 @@
 ## (C) Navid Momtahen - 2026
 
 export type Url:
+    ## Represents a `Url` value.
     scheme        str
     username      str
     password      str
@@ -15,13 +16,16 @@ export type Url:
     has_authority bool
 
 export type Param:
+    ## Represents a `Param` value.
     name  str
     value str
 
 fn byte_at(text str, at usize) u8:
+    ## Returns the byte at an index.
     return text.ptr()[at]
 
 fn find_byte(text str, start usize, target u8) i32:
+    ## Finds byte.
     var raw = text.ptr()
     var i = start
     for i < text.len:
@@ -31,6 +35,7 @@ fn find_byte(text str, start usize, target u8) i32:
     return -1
 
 fn last_byte(text str, target u8) i32:
+    ## Returns `last_byte`.
     var raw = text.ptr()
     var i = text.len
     for:
@@ -42,6 +47,7 @@ fn last_byte(text str, target u8) i32:
     return -1
 
 fn slice(text str, start usize, end usize) str:
+    ## Returns `slice`.
     var limit = end
     if limit > text.len:
         limit = text.len
@@ -54,6 +60,7 @@ fn slice(text str, start usize, end usize) str:
     return out.to_str()
 
 fn lower(text str) str:
+    ## Returns `lower`.
     var out = vec(u8)(0)
     var raw = text.ptr()
     for i in range(text.len):
@@ -65,15 +72,19 @@ fn lower(text str) str:
     return out.to_str()
 
 fn is_alpha(byte u8) bool:
+    ## Reports whether a byte is alphabetic.
     return (byte >= 65 and byte <= 90) or (byte >= 97 and byte <= 122)
 
 fn is_digit(byte u8) bool:
+    ## Reports whether a byte is a decimal digit.
     return byte >= 48 and byte <= 57
 
 fn is_scheme_char(byte u8) bool:
+    ## Reports whether scheme char.
     return is_alpha(byte) or is_digit(byte) or byte == 43 or byte == 45 or byte == 46
 
 fn valid_scheme(text str) bool:
+    ## Reports whether `valid_scheme` holds.
     if text.len == 0:
         return false
     var raw = text.ptr()
@@ -85,6 +96,7 @@ fn valid_scheme(text str) bool:
     return true
 
 fn parse_port(text str) Result(i32, Err):
+    ## Parses port.
     if text.len == 0:
         return Err.Message("empty url port")
     var raw = text.ptr()
@@ -170,6 +182,7 @@ export fn parse(text str) Result(Url, Err):
     return Fine(Url(scheme, username, password, host, port, path, query, fragment, authority))
 
 export fn default_port(url Url) i32:
+    ## Returns `default_port`.
     if url.scheme == "http" or url.scheme == "ws":
         return 80
     if url.scheme == "https" or url.scheme == "wss":
@@ -181,11 +194,13 @@ export fn default_port(url Url) i32:
     return -1
 
 export fn effective_port(url Url) i32:
+    ## Returns `effective_port`.
     if url.port >= 0:
         return url.port
     return default_port(url)
 
 fn int_text(value i32) str:
+    ## Returns `int_text`.
     if value == 0:
         return "0"
     var out = vec(u8)(0)
@@ -242,6 +257,7 @@ export fn to_str(url Url) str:
     return out.to_str()
 
 fn is_unreserved(byte u8) bool:
+    ## Reports whether unreserved.
     return (byte >= 65 and byte <= 90)
         or (byte >= 97 and byte <= 122)
         or (byte >= 48 and byte <= 57)
@@ -251,11 +267,13 @@ fn is_unreserved(byte u8) bool:
         or byte == 126
 
 fn hex_digit(value u8) u8:
+    ## Returns the hexadecimal character for a nibble.
     if value < 10:
         return 48 + value
     return 55 + value
 
 fn hex_value(byte u8) i32:
+    ## Returns the value of a hexadecimal character.
     if byte >= 48 and byte <= 57:
         return (byte - 48) as i32
     if byte >= 65 and byte <= 70:
@@ -265,6 +283,7 @@ fn hex_value(byte u8) i32:
     return -1
 
 fn encode_impl(text str, keep_slash bool, form bool) str:
+    ## Encodes impl.
     var out = vec(u8)(0)
     var raw = text.ptr()
     for i in range(text.len):
@@ -292,6 +311,7 @@ export fn encode_form(text str) str:
     return encode_impl(text, false, true)
 
 fn decode_impl(text str, form bool) Result(str, Err):
+    ## Decodes impl.
     var out = vec(u8)(0)
     var raw = text.ptr()
     var i usize = 0
@@ -315,9 +335,11 @@ fn decode_impl(text str, form bool) Result(str, Err):
     return Fine(out.to_str())
 
 export fn decode(text str) Result(str, Err):
+    ## Decodes the data.
     return decode_impl(text, false)
 
 export fn decode_form(text str) Result(str, Err):
+    ## Decodes form.
     return decode_impl(text, true)
 
 export fn parse_query(text str) Result(vec(Param), Err):
@@ -346,9 +368,11 @@ export fn parse_query(text str) Result(vec(Param), Err):
     return Fine(out)
 
 fn raw_byte(text str, at usize) u8:
+    ## Returns `raw_byte`.
     return text.ptr()[at]
 
 export fn query_param(url Url, name str) Option(str):
+    ## Runs `query_param`.
     var params = parse_query(url.query) else:
         return None
     for i in range(params.len):
@@ -357,11 +381,13 @@ export fn query_param(url Url, name str) Option(str):
     return None
 
 export fn query_params(url Url) vec(Param):
+    ## Runs `query_params`.
     var params = parse_query(url.query) else:
         return vec(Param)(0)
     return params
 
 export fn encode_query_params(params vec(Param)) str:
+    ## Encodes query params.
     var out = vec(u8)(0)
     for i in range(params.len):
         if i > 0:
@@ -374,11 +400,13 @@ export fn encode_query_params(params vec(Param)) str:
     return out.to_str()
 
 fn append_text(out vec(u8), text str):
+    ## Appends text.
     var raw = text.ptr()
     for i in range(text.len):
         out.push(raw[i])
 
 export fn segments(url Url) vec(str):
+    ## Runs `segments`.
     var out = vec(str)(0)
     var path = url.path
     if path.len == 0:
@@ -393,6 +421,7 @@ export fn segments(url Url) vec(str):
     return out
 
 fn remove_dot_segments(path str) str:
+    ## Removes dot segments.
     var parts = segments(Url("", "", "", "", -1, path, "", "", false))
     var stack = vec(str)(0)
     var depth usize = 0
@@ -422,6 +451,7 @@ fn remove_dot_segments(path str) str:
     return out.to_str()
 
 fn merge_path(base Url, reference str) str:
+    ## Returns `merge_path`.
     if base.path.len == 0:
         return "/" + reference
     var slash = last_byte(base.path, 47)

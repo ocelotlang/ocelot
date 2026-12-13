@@ -1,77 +1,106 @@
+## Standard input, output, and error helpers.
+##
 ## SPDX-License-Identifier: GPL-3.0-only
 ## (C) Navid Momtahen - 2026
 
 use std/fmt
 
+## Binds the external `oc_stdio_write` function.
 extern "C" fn oc_stdio_write(s str) bool :: "oc_stdio_write"
+## Binds the external `oc_stdio_writeln` function.
 extern "C" fn oc_stdio_writeln(s str) bool :: "oc_stdio_writeln"
+## Binds the external `oc_stdio_ewrite` function.
 extern "C" fn oc_stdio_ewrite(s str) bool :: "oc_stdio_ewrite"
+## Binds the external `oc_stdio_ewriteln` function.
 extern "C" fn oc_stdio_ewriteln(s str) bool :: "oc_stdio_ewriteln"
+## Binds the external `oc_stdio_flush` function.
 extern "C" fn oc_stdio_flush() void :: "oc_stdio_flush"
+## Binds the external `oc_stdio_read_line` function.
 extern "C" fn oc_stdio_read_line() str :: "oc_stdio_read_line"
+## Binds the external `oc_stdio_read_all` function.
 extern "C" fn oc_stdio_read_all() str :: "oc_stdio_read_all"
 
 export fn write(text str) bool:
+    ## Writes the value.
     return oc_stdio_write(text)
 
 export fn writeln(text str) bool:
+    ## Reports whether `writeln` holds.
     return oc_stdio_writeln(text)
 
 export fn ewrite(text str) bool:
+    ## Reports whether `ewrite` holds.
     return oc_stdio_ewrite(text)
 
 export fn ewriteln(text str) bool:
+    ## Reports whether `ewriteln` holds.
     return oc_stdio_ewriteln(text)
 
 export fn flush():
+    ## Flushes buffered output.
     oc_stdio_flush()
 
 export fn read_line() Option(str):
+    ## Reads line.
     var line = oc_stdio_read_line()
     if line.ptr() == 0 as ptr(u8):
         return None
     return Some(line)
 
 export fn read_all() str:
+    ## Reads all.
     return oc_stdio_read_all()
 
 export fn format(T ...)(template str, args T ...) str where T ...: fmt.Format:
+    ## Formats a value as text.
     return fmt.format(template, args ...)
 
 export fn printf(T ...)(template str, args T ...) bool where T ...: fmt.Format:
+    ## Returns `printf`.
     return write(fmt.format(template, args ...))
 
 export fn writef(T ...)(template str, args T ...) bool where T ...: fmt.Format:
+    ## Returns `writef`.
     return write(fmt.format(template, args ...))
 
 export fn printfln(T ...)(template str, args T ...) bool where T ...: fmt.Format:
+    ## Returns `printfln`.
     return writeln(fmt.format(template, args ...))
 
 export fn writelnf(T ...)(template str, args T ...) bool where T ...: fmt.Format:
+    ## Returns `writelnf`.
     return writeln(fmt.format(template, args ...))
 
 export fn println(T ...)(template str, args T ...) bool where T ...: fmt.Format:
+    ## Returns `println`.
     return writeln(fmt.format(template, args ...))
 
 export fn print(T ...)(template str, args T ...) bool where T ...: fmt.Format:
+    ## Returns `print`.
     return writeln(fmt.format(template, args ...))
 
 export fn eprintf(T ...)(template str, args T ...) bool where T ...: fmt.Format:
+    ## Returns `eprintf`.
     return ewrite(fmt.format(template, args ...))
 
 export fn ewritef(T ...)(template str, args T ...) bool where T ...: fmt.Format:
+    ## Returns `ewritef`.
     return ewrite(fmt.format(template, args ...))
 
 export fn eprintfln(T ...)(template str, args T ...) bool where T ...: fmt.Format:
+    ## Returns `eprintfln`.
     return ewriteln(fmt.format(template, args ...))
 
 export fn ewritelnf(T ...)(template str, args T ...) bool where T ...: fmt.Format:
+    ## Returns `ewritelnf`.
     return ewriteln(fmt.format(template, args ...))
 
 export fn eprintln(T ...)(template str, args T ...) bool where T ...: fmt.Format:
+    ## Returns `eprintln`.
     return ewriteln(fmt.format(template, args ...))
 
 export fn eprint(T ...)(template str, args T ...) bool where T ...: fmt.Format:
+    ## Returns `eprint`.
     return ewriteln(fmt.format(template, args ...))
 
 test "stdio writes and formats":

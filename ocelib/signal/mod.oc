@@ -1,88 +1,128 @@
+## Portable signal handling.
+##
 ## SPDX-License-Identifier: GPL-3.0-only
 ## (C) Navid Momtahen - 2026
 
 use std/time
 
+## Binds the external `oc_signal_install` function.
 extern "C" fn oc_signal_install(sig i32, handler fn(i32)) i32 :: "oc_signal_install"
+## Binds the external `oc_signal_install_data` function.
 extern "C" fn oc_signal_install_data(sig i32, handler fn(i32, ptr(void)), data ptr(void)) i32 :: "oc_signal_install_data"
+## Binds the external `oc_signal_reset` function.
 extern "C" fn oc_signal_reset(sig i32) i32 :: "oc_signal_reset"
+## Binds the external `oc_signal_ignore` function.
 extern "C" fn oc_signal_ignore(sig i32) i32 :: "oc_signal_ignore"
+## Binds the external `oc_signal_raise` function.
 extern "C" fn oc_signal_raise(sig i32) i32 :: "oc_signal_raise"
 
+## Binds the external `oc_signal_sigint` function.
 extern "C" fn oc_signal_sigint() i32 :: "oc_signal_sigint"
+## Binds the external `oc_signal_sigterm` function.
 extern "C" fn oc_signal_sigterm() i32 :: "oc_signal_sigterm"
+## Binds the external `oc_signal_sigabrt` function.
 extern "C" fn oc_signal_sigabrt() i32 :: "oc_signal_sigabrt"
+## Binds the external `oc_signal_sigfpe` function.
 extern "C" fn oc_signal_sigfpe() i32 :: "oc_signal_sigfpe"
+## Binds the external `oc_signal_sigill` function.
 extern "C" fn oc_signal_sigill() i32 :: "oc_signal_sigill"
+## Binds the external `oc_signal_sigsegv` function.
 extern "C" fn oc_signal_sigsegv() i32 :: "oc_signal_sigsegv"
+## Binds the external `oc_signal_sighup` function.
 extern "C" fn oc_signal_sighup() i32 :: "oc_signal_sighup"
+## Binds the external `oc_signal_sigquit` function.
 extern "C" fn oc_signal_sigquit() i32 :: "oc_signal_sigquit"
+## Binds the external `oc_signal_sigtrap` function.
 extern "C" fn oc_signal_sigtrap() i32 :: "oc_signal_sigtrap"
+## Binds the external `oc_signal_sigusr1` function.
 extern "C" fn oc_signal_sigusr1() i32 :: "oc_signal_sigusr1"
+## Binds the external `oc_signal_sigusr2` function.
 extern "C" fn oc_signal_sigusr2() i32 :: "oc_signal_sigusr2"
+## Binds the external `oc_signal_sigbus` function.
 extern "C" fn oc_signal_sigbus() i32 :: "oc_signal_sigbus"
 
 export fn install(sig i32, handler fn(i32)) bool:
+    ## Reports whether `install` holds.
     return oc_signal_install(sig, handler) == 0
 
 export fn install_data(sig i32, handler fn(i32, ptr(void)), data ptr(void)) bool:
+    ## Installs data.
     return oc_signal_install_data(sig, handler, data) == 0
 
 export fn on(handler fn(i32)) bool:
+    ## Reports whether `on` holds.
     return install(sigint(), handler)
 
 export fn on_data(handler fn(i32, ptr(void)), data ptr(void)) bool:
+    ## Reports whether `on_data` holds.
     return install_data(sigint(), handler, data)
 
 export fn reset(sig i32) bool:
+    ## Resets the value to its initial state.
     return oc_signal_reset(sig) == 0
 
 export fn ignore(sig i32) bool:
+    ## Reports whether `ignore` holds.
     return oc_signal_ignore(sig) == 0
 
 export fn raise(sig i32) bool:
+    ## Reports whether `raise` holds.
     return oc_signal_raise(sig) == 0
 
 export fn sigint() i32:
+    ## Returns `sigint`.
     return oc_signal_sigint()
 
 export fn sigterm() i32:
+    ## Returns `sigterm`.
     return oc_signal_sigterm()
 
 export fn sigabrt() i32:
+    ## Returns `sigabrt`.
     return oc_signal_sigabrt()
 
 export fn sigfpe() i32:
+    ## Returns `sigfpe`.
     return oc_signal_sigfpe()
 
 export fn sigill() i32:
+    ## Returns `sigill`.
     return oc_signal_sigill()
 
 export fn sigsegv() i32:
+    ## Returns `sigsegv`.
     return oc_signal_sigsegv()
 
 export fn sighup() i32:
+    ## Returns `sighup`.
     return oc_signal_sighup()
 
 export fn sigquit() i32:
+    ## Returns `sigquit`.
     return oc_signal_sigquit()
 
 export fn sigtrap() i32:
+    ## Returns `sigtrap`.
     return oc_signal_sigtrap()
 
 export fn sigusr1() i32:
+    ## Returns `sigusr1`.
     return oc_signal_sigusr1()
 
 export fn sigusr2() i32:
+    ## Returns `sigusr2`.
     return oc_signal_sigusr2()
 
 export fn sigbus() i32:
+    ## Returns `sigbus`.
     return oc_signal_sigbus()
 
 type Flag:
+    ## Represents a `Flag` value.
     value atomic(bool)
 
 fn set_flag(sig i32, data ptr(void)):
+    ## Sets flag.
     var flag = data as ref Flag
     flag.value.store(true)
 

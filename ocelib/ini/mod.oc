@@ -1,19 +1,25 @@
+## INI document parsing and writing.
+##
 ## SPDX-License-Identifier: GPL-3.0-only
 ## (C) Navid Momtahen - 2026
 
 export type Entry:
+    ## Represents a `Entry` value.
     key   str
     value str
 
 export type Section:
+    ## Represents a `Section` value.
     name    str
     entries vec(Entry)
 
 export type Document:
+    ## Represents a `Document` value.
     globals  vec(Entry)
     sections vec(Section)
 
 fn slice_str(text str, start usize, end usize) str:
+    ## Copies the bytes in the given range.
     var out = vec(u8)(0)
     var data = text.ptr()
     for i in range(start, end):
@@ -21,14 +27,17 @@ fn slice_str(text str, start usize, end usize) str:
     return out.to_str()
 
 fn put(out vec(u8), text str):
+    ## Appends a value to the destination.
     var data = text.ptr()
     for i in range(text.len):
         out.push(data[i])
 
 fn is_space(c u8) bool:
+    ## Reports whether a byte is whitespace.
     return c == 32 or c == 9
 
 fn trim(text str) str:
+    ## Removes surrounding whitespace.
     var data = text.ptr()
     var start usize = 0
     var end = text.len
@@ -43,6 +52,7 @@ fn trim(text str) str:
     return slice_str(text, start, end)
 
 fn find_assign(text str) i32:
+    ## Finds assign.
     var data = text.ptr()
     for i in range(text.len):
         if data[i] == 61:
@@ -50,12 +60,14 @@ fn find_assign(text str) i32:
     return -1
 
 fn find_section(doc Document, name str) i32:
+    ## Finds section.
     for i in range(doc.sections.len):
         if doc.sections[i].name == name:
             return i as i32
     return -1
 
 export fn parse(text str) Result(Document, Err):
+    ## Parses a value from text.
     var doc = Document(vec(Entry)(0), vec(Section)(0))
     var data = text.ptr()
     var start usize = 0
@@ -111,6 +123,7 @@ export fn parse(text str) Result(Document, Err):
     return Fine(doc)
 
 fn emit_entries(out vec(u8), entries vec(Entry)):
+    ## Runs `emit_entries`.
     for i in range(entries.len):
         put(out, entries[i].key)
         put(out, " = ")
@@ -118,6 +131,7 @@ fn emit_entries(out vec(u8), entries vec(Entry)):
         out.push(10)
 
 export fn stringify(doc Document) str:
+    ## Serializes the value to text.
     var out = vec(u8)(0)
     emit_entries(out, doc.globals)
     for i in range(doc.sections.len):
@@ -131,6 +145,7 @@ export fn stringify(doc Document) str:
     return out.to_str()
 
 export fn get(doc Document, section str, key str) Option(str):
+    ## Returns the requested value.
     if section.len == 0:
         for i in range(doc.globals.len):
             if doc.globals[i].key == key:
@@ -146,6 +161,7 @@ export fn get(doc Document, section str, key str) Option(str):
     return None
 
 export fn set(doc Document, section str, key str, value str) Document:
+    ## Stores a value for the given key.
     if section.len == 0:
         for i in range(doc.globals.len):
             if doc.globals[i].key == key:

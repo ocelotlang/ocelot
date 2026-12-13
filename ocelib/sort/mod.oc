@@ -4,27 +4,35 @@
 ## (C) Navid Momtahen - 2026
 
 export fn less_i32(a i32, b i32) bool:
+    ## Reports whether `less_i32` holds.
     return a < b
 
 export fn less_i64(a i64, b i64) bool:
+    ## Reports whether `less_i64` holds.
     return a < b
 
 export fn less_u32(a u32, b u32) bool:
+    ## Reports whether `less_u32` holds.
     return a < b
 
 export fn less_u64(a u64, b u64) bool:
+    ## Reports whether `less_u64` holds.
     return a < b
 
 export fn less_usize(a usize, b usize) bool:
+    ## Reports whether `less_usize` holds.
     return a < b
 
 export fn less_f64(a f64, b f64) bool:
+    ## Reports whether `less_f64` holds.
     return a < b
 
 export fn less_str(a str, b str) bool:
+    ## Reports whether `less_str` holds.
     return a < b
 
 fn merge(T, F)(left vec(T), right vec(T), less F) vec(T) where F: fn(T, T) bool:
+    ## Reports whether `merge` holds.
     var out = vec(T)(0)
     var i usize = 0
     var j usize = 0
@@ -44,6 +52,7 @@ fn merge(T, F)(left vec(T), right vec(T), less F) vec(T) where F: fn(T, T) bool:
     return out
 
 export fn sort(T, F)(items vec(T), less F) vec(T) where F: fn(T, T) bool:
+    ## Reports whether `sort` holds.
     if items.len < 2:
         var single = vec(T)(0)
         for i in range(items.len):
@@ -59,11 +68,13 @@ export fn sort(T, F)(items vec(T), less F) vec(T) where F: fn(T, T) bool:
     return merge(sort(left, less), sort(right, less), less)
 
 export fn sort_in_place(T, F)(items vec(T), less F) where F: fn(T, T) bool:
+    ## Reports whether `sort_in_place` holds.
     var ordered = sort(items, less)
     for i in range(items.len):
         items[i] = ordered[i]
 
 export fn is_sorted(T, F)(items vec(T), less F) bool where F: fn(T, T) bool:
+    ## Reports whether sorted.
     if items.len < 2:
         return true
     for i in range(1, items.len):
@@ -72,6 +83,7 @@ export fn is_sorted(T, F)(items vec(T), less F) bool where F: fn(T, T) bool:
     return true
 
 export fn binary_search(T, F)(items vec(T), value T, less F) Option(usize) where F: fn(T, T) bool:
+    ## Reports whether `binary_search` holds.
     var low usize = 0
     var high = items.len
     for low < high:
@@ -85,31 +97,40 @@ export fn binary_search(T, F)(items vec(T), value T, less F) Option(usize) where
     return None
 
 export fn sort_i32(items vec(i32)) vec(i32):
+    ## Runs `sort_i32`.
     return sort(items, less_i32)
 
 export fn sort_i64(items vec(i64)) vec(i64):
+    ## Runs `sort_i64`.
     return sort(items, less_i64)
 
 export fn sort_u32(items vec(u32)) vec(u32):
+    ## Runs `sort_u32`.
     return sort(items, less_u32)
 
 export fn sort_u64(items vec(u64)) vec(u64):
+    ## Runs `sort_u64`.
     return sort(items, less_u64)
 
 export fn sort_usize(items vec(usize)) vec(usize):
+    ## Runs `sort_usize`.
     return sort(items, less_usize)
 
 export fn sort_f64(items vec(f64)) vec(f64):
+    ## Runs `sort_f64`.
     return sort(items, less_f64)
 
 export fn sort_strings(items vec(str)) vec(str):
+    ## Runs `sort_strings`.
     return sort(items, less_str)
 
 type SortItem:
+    ## Represents a `SortItem` value.
     key   i32
     order i32
 
 fn less_item(a SortItem, b SortItem) bool:
+    ## Reports whether `less_item` holds.
     return a.key < b.key
 
 test "sort numbers and strings":

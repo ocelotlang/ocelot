@@ -31,15 +31,18 @@ const I_MATCH = 11
 const CHAR_NEWLINE = 10
 
 export type CharClass:
+    ## Represents a `CharClass` value.
     negated bool
     ranges  vec(i32)
 
 type Inst:
+    ## Represents a `Inst` value.
     op i32
     a  i32
     b  i32
 
 type Node:
+    ## Represents a `Node` value.
     kind  i32
     value i32
     min   i32
@@ -47,51 +50,62 @@ type Node:
     kids  vec(ref Node)
 
 export type Regex:
+    ## Represents a `Regex` value.
     pattern str
     prog    vec(Inst)
     classes vec(CharClass)
     groups  usize
 
 export type Match:
+    ## Represents a `Match` value.
     start  usize
     end    usize
     groups vec(str)
 
 type Parser:
+    ## Represents a `Parser` value.
     pattern str
     pos     usize
     classes vec(CharClass)
     groups  usize
 
 type Compiler:
+    ## Represents a `Compiler` value.
     prog vec(Inst)
 
 type Thread:
+    ## Represents a `Thread` value.
     pc    i32
     slots vec(i32)
 
 type ThreadList:
+    ## Represents a `ThreadList` value.
     items   vec(Thread)
     visited vec(bool)
 
 type RepeatSpec:
+    ## Represents a `RepeatSpec` value.
     ok  bool
     bad bool
     min i32
     max i32
 
 fn at_end(p ref Parser) bool:
+    ## Reports whether `at_end` holds.
     return p.pos >= p.pattern.len
 
 fn byte_at(text str, at usize) u8:
+    ## Returns the byte at an index.
     return text.ptr()[at]
 
 fn peek(p ref Parser) i32:
+    ## Returns `peek`.
     if p.pos < p.pattern.len:
         return p.pattern.ptr()[p.pos] as i32
     return -1
 
 fn advance(p ref Parser) i32:
+    ## Returns `advance`.
     if p.pos >= p.pattern.len:
         return -1
     var value = p.pattern.ptr()[p.pos] as i32
@@ -99,32 +113,40 @@ fn advance(p ref Parser) i32:
     return value
 
 fn literal_node(value i32) ref Node:
+    ## Returns `literal_node`.
     return make Node(N_LITERAL, value, 0, 0, vec(ref Node)(0))
 
 fn class_node(index i32) ref Node:
+    ## Returns `class_node`.
     return make Node(N_CLASS, index, 0, 0, vec(ref Node)(0))
 
 fn simple_node(kind i32) ref Node:
+    ## Returns `simple_node`.
     return make Node(kind, 0, 0, 0, vec(ref Node)(0))
 
 fn add_range(ranges vec(i32), low i32, high i32):
+    ## Adds range.
     ranges.push(low)
     ranges.push(high)
 
 fn add_digit(ranges vec(i32)):
+    ## Adds digit.
     add_range(ranges, 48, 57)
 
 fn add_word(ranges vec(i32)):
+    ## Adds word.
     add_range(ranges, 48, 57)
     add_range(ranges, 65, 90)
     add_range(ranges, 95, 95)
     add_range(ranges, 97, 122)
 
 fn add_space(ranges vec(i32)):
+    ## Adds space.
     add_range(ranges, 9, 13)
     add_range(ranges, 32, 32)
 
 fn hex_digit(value i32) i32:
+    ## Returns the hexadecimal character for a nibble.
     if value >= 48 and value <= 57:
         return value - 48
     if value >= 65 and value <= 70:
@@ -134,6 +156,7 @@ fn hex_digit(value i32) i32:
     return -1
 
 fn escape_byte(p ref Parser, marker i32) i32:
+    ## Returns `escape_byte`.
     if marker == 110:
         return 10
     if marker == 114:
@@ -155,6 +178,7 @@ fn escape_byte(p ref Parser, marker i32) i32:
     return marker
 
 fn escape_node(p ref Parser) Result(ref Node, Err):
+    ## Runs `escape_node`.
     var marker = advance(p)
     if marker == 100:
         var ranges = vec(i32)(0)
@@ -196,6 +220,7 @@ fn escape_node(p ref Parser) Result(ref Node, Err):
     return Fine(literal_node(value))
 
 fn parse_class(p ref Parser) Result(ref Node, Err):
+    ## Parses class.
     advance(p)
     var negated = false
     if peek(p) == 94:
@@ -251,6 +276,7 @@ fn parse_class(p ref Parser) Result(ref Node, Err):
     return Fine(class_node((p.classes.len - 1) as i32))
 
 fn parse_atom(p ref Parser) Result(ref Node, Err):
+    ## Parses atom.
     var current = peek(p)
     if current < 0:
         return Err.Message("unexpected end of pattern")
@@ -298,6 +324,7 @@ fn parse_atom(p ref Parser) Result(ref Node, Err):
     return Fine(literal_node(current))
 
 fn parse_spec(p ref Parser) RepeatSpec:
+    ## Parses spec.
     var start = p.pos
     if peek(p) != 123:
         return RepeatSpec(false, false, 0, 0)
@@ -330,6 +357,7 @@ fn parse_spec(p ref Parser) RepeatSpec:
     return RepeatSpec(true, false, minimum, maximum)
 
 fn parse_repeat(p ref Parser) Result(ref Node, Err):
+    ## Parses repeat.
     var node = parse_atom(p) else:
         return Err.Message("invalid pattern atom")
     var current = peek(p)
@@ -373,6 +401,7 @@ fn parse_repeat(p ref Parser) Result(ref Node, Err):
     return Fine(make Node(N_REPEAT, flag, minimum, maximum, kids))
 
 fn parse_concatenation(p ref Parser) Result(ref Node, Err):
+    ## Parses concatenation.
     var kids = vec(ref Node)(0)
     for:
         var current = peek(p)
@@ -384,6 +413,7 @@ fn parse_concatenation(p ref Parser) Result(ref Node, Err):
     return Fine(make Node(N_CONCAT, 0, 0, 0, kids))
 
 fn parse_alternation(p ref Parser) Result(ref Node, Err):
+    ## Parses alternation.
     var branches = vec(ref Node)(0)
     var first = parse_concatenation(p) else:
         return Err.Message("invalid pattern")
@@ -398,10 +428,12 @@ fn parse_alternation(p ref Parser) Result(ref Node, Err):
     return Fine(make Node(N_ALT, 0, 0, 0, branches))
 
 fn emit(c ref Compiler, op i32, a i32, b i32) i32:
+    ## Emits a value.
     c.prog.push(Inst(op, a, b))
     return (c.prog.len - 1) as i32
 
 fn compile_repeat(c ref Compiler, node ref Node):
+    ## Runs `compile_repeat`.
     var kid = node.kids[0]
     var minimum = node.min
     var maximum = node.max
@@ -437,6 +469,7 @@ fn compile_repeat(c ref Compiler, node ref Node):
                 c.prog[split as usize].a = c.prog.len as i32
 
 fn compile_node(c ref Compiler, node ref Node):
+    ## Runs `compile_node`.
     var kind = node.kind
     if kind == N_LITERAL:
         emit(c, I_CHAR, node.value, c.prog.len as i32 + 1)
@@ -493,6 +526,7 @@ export fn compile(pattern str) Result(ref Regex, Err):
     return Fine(make Regex(pattern, compiler.prog, parser.classes, parser.groups))
 
 fn class_match(value CharClass, byte u8) bool:
+    ## Reports whether a byte belongs to a character class.
     var hit = false
     var count = value.ranges.len / 2
     for i in range(count):
@@ -506,31 +540,37 @@ fn class_match(value CharClass, byte u8) bool:
     return hit
 
 fn is_word(byte u8) bool:
+    ## Reports whether word.
     return (byte >= 48 and byte <= 57)
         or (byte >= 65 and byte <= 90)
         or byte == 95
         or (byte >= 97 and byte <= 122)
 
 fn word_before(text str, pos usize) bool:
+    ## Reports whether `word_before` holds.
     if pos == 0:
         return false
     return is_word(byte_at(text, pos - 1))
 
 fn word_here(text str, pos usize) bool:
+    ## Reports whether `word_here` holds.
     if pos >= text.len:
         return false
     return is_word(byte_at(text, pos))
 
 fn make_list(size usize) ref ThreadList:
+    ## Builds list.
     return make ThreadList(vec(Thread)(0), vec(bool)(size))
 
 fn copy_slots(slots vec(i32)) vec(i32):
+    ## Copies slots.
     var out = vec(i32)(0)
     for i in range(slots.len):
         out.push(slots[i])
     return out
 
 fn start_slots(groups usize) vec(i32):
+    ## Starts slots.
     var out = vec(i32)((groups + 1) * 2)
     for i in range(out.len):
         out[i] = -1
@@ -543,6 +583,7 @@ fn add_thread(
     slots vec(i32),
     text str,
     pos usize):
+    ## Adds thread.
     var stack = vec(Thread)(0)
     stack.push(Thread(pc, slots))
     for stack.len > 0:
@@ -586,6 +627,7 @@ fn search_at(
     regex ref Regex,
     text str,
     start usize) Option(vec(i32)):
+    ## Runs `search_at`.
     var clist = make_list(regex.prog.len)
     add_thread(regex.prog, clist, 0, start_slots(regex.groups), text, start)
     var pos = start
@@ -630,6 +672,7 @@ fn search_at(
     return None
 
 fn slice_text(text str, start usize, end usize) str:
+    ## Returns `slice_text`.
     if start >= end or start >= text.len:
         return ""
     var limit = end
@@ -642,6 +685,7 @@ fn slice_text(text str, start usize, end usize) str:
     return out.to_str()
 
 fn build_match(regex ref Regex, text str, slots vec(i32)) Match:
+    ## Returns `build_match`.
     var groups = vec(str)(0)
     for group in range(regex.groups + 1):
         var slot = group * 2
@@ -672,12 +716,15 @@ export fn find_from(regex ref Regex, text str, from usize) Option(Match):
     return None
 
 export fn find(regex ref Regex, text str) Option(Match):
+    ## Returns the first matching element, if any.
     return find_from(regex, text, 0)
 
 export fn captures(regex ref Regex, text str) Option(Match):
+    ## Runs `captures`.
     return find(regex, text)
 
 export fn is_match(regex ref Regex, text str) bool:
+    ## Reports whether match.
     if find(regex, text) is Some(_):
         return true
     return false
@@ -689,6 +736,7 @@ export fn matches(regex ref Regex, text str) bool:
     return found.start == 0 and found.end == text.len
 
 export fn find_all(regex ref Regex, text str) vec(Match):
+    ## Finds all.
     var out = vec(Match)(0)
     var at usize = 0
     for at <= text.len:
@@ -702,9 +750,11 @@ export fn find_all(regex ref Regex, text str) vec(Match):
     return out
 
 export fn count(regex ref Regex, text str) usize:
+    ## Returns the number of matching elements.
     return find_all(regex, text).len
 
 fn append_text(out vec(u8), text str, start usize, end usize):
+    ## Appends text.
     var limit = end
     if limit > text.len:
         limit = text.len
@@ -713,11 +763,13 @@ fn append_text(out vec(u8), text str, start usize, end usize):
         out.push(raw[i])
 
 fn append_string(out vec(u8), text str):
+    ## Appends string.
     var raw = text.ptr()
     for i in range(text.len):
         out.push(raw[i])
 
 export fn replace_first(regex ref Regex, text str, replacement str) str:
+    ## Returns `replace_first`.
     var out = vec(u8)(0)
     var found = find(regex, text) else:
         return text
@@ -727,6 +779,7 @@ export fn replace_first(regex ref Regex, text str, replacement str) str:
     return out.to_str()
 
 export fn replace_all(regex ref Regex, text str, replacement str) str:
+    ## Replaces every match.
     var out = vec(u8)(0)
     var at usize = 0
     for at <= text.len:
@@ -745,6 +798,7 @@ export fn replace_all(regex ref Regex, text str, replacement str) str:
     return out.to_str()
 
 export fn split(regex ref Regex, text str) vec(str):
+    ## Splits the value into parts.
     var out = vec(str)(0)
     var at usize = 0
     for at <= text.len:

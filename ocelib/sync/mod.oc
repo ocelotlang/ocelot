@@ -1,31 +1,40 @@
+## Wait groups, barriers, semaphores, mutexes, and once cells.
+##
 ## SPDX-License-Identifier: GPL-3.0-only
 ## (C) Navid Momtahen - 2026
 
 type WaitGroupState:
+    ## Represents a `WaitGroupState` value.
     count i64
     gate  chan(bool)
 
 export type WaitGroup:
+    ## Represents a `WaitGroup` value.
     guard chan(bool)
     state lock(WaitGroupState)
 
 fn take(token chan(bool)):
+    ## Returns the first few elements.
     if token.recv() is None:
         return
     return
 
 fn give(token chan(bool)):
+    ## Stores a value.
     token.send(true)
 
 fn new_token() chan(bool):
+    ## Creates token.
     var token = chan(bool)(1)
     token.send(true)
     return token
 
 export fn new_wait_group() ref WaitGroup:
+    ## Creates wait group.
     return make WaitGroup(new_token(), lock(WaitGroupState)(WaitGroupState(0, chan(bool)(0))))
 
 export fn waitgroup_add(wg ref WaitGroup, n usize):
+    ## Runs `waitgroup_add`.
     take(wg.guard)
     var state = wg.state.get()
     if state.count == 0 and n > 0:
@@ -35,6 +44,7 @@ export fn waitgroup_add(wg ref WaitGroup, n usize):
     give(wg.guard)
 
 export fn waitgroup_done(wg ref WaitGroup):
+    ## Runs `waitgroup_done`.
     take(wg.guard)
     var state = wg.state.get()
     if state.count > 0:
@@ -45,6 +55,7 @@ export fn waitgroup_done(wg ref WaitGroup):
     give(wg.guard)
 
 export fn waitgroup_wait(wg ref WaitGroup):
+    ## Runs `waitgroup_wait`.
     take(wg.guard)
     var state = wg.state.get()
     var gate = state.gate
@@ -56,24 +67,29 @@ export fn waitgroup_wait(wg ref WaitGroup):
         return
 
 export fn waitgroup_count(wg ref WaitGroup) i64:
+    ## Returns `waitgroup_count`.
     take(wg.guard)
     var count = wg.state.get().count
     give(wg.guard)
     return count
 
 type BarrierState:
+    ## Represents a `BarrierState` value.
     arrived usize
     parties usize
     gate    chan(bool)
 
 export type Barrier:
+    ## Represents a `Barrier` value.
     guard chan(bool)
     state lock(BarrierState)
 
 export fn new_barrier(parties usize) ref Barrier:
+    ## Creates barrier.
     return make Barrier(new_token(), lock(BarrierState)(BarrierState(0, parties, chan(bool)(0))))
 
 export fn barrier_wait(barrier ref Barrier):
+    ## Runs `barrier_wait`.
     take(barrier.guard)
     var state = barrier.state.get()
     var gate = state.gate
@@ -92,15 +108,18 @@ export fn barrier_wait(barrier ref Barrier):
         return
 
 export fn barrier_parties(barrier ref Barrier) usize:
+    ## Returns `barrier_parties`.
     take(barrier.guard)
     var parties = barrier.state.get().parties
     give(barrier.guard)
     return parties
 
 export type Semaphore:
+    ## Represents a `Semaphore` value.
     tokens chan(bool)
 
 export fn new_semaphore(permits usize) ref Semaphore:
+    ## Creates semaphore.
     var capacity = permits
     if capacity == 0:
         capacity = 1
@@ -110,41 +129,50 @@ export fn new_semaphore(permits usize) ref Semaphore:
     return make Semaphore(tokens)
 
 export fn semaphore_acquire(semaphore ref Semaphore):
+    ## Runs `semaphore_acquire`.
     if semaphore.tokens.recv() is None:
         return
     return
 
 export fn semaphore_release(semaphore ref Semaphore):
+    ## Runs `semaphore_release`.
     semaphore.tokens.send(true)
 
 export fn semaphore_permits(semaphore ref Semaphore) usize:
+    ## Returns `semaphore_permits`.
     return semaphore.tokens.len
 
 export type Mutex(T):
+    ## Represents a `Mutex` value.
     guard chan(bool)
     value lock(T)
 
 export fn new_mutex(T)(value T) ref Mutex(T):
+    ## Creates mutex.
     return make Mutex(T)(new_token(), lock(T)(value))
 
 export fn mutex_get(T)(mutex ref Mutex(T)) T:
+    ## Returns `mutex_get`.
     take(mutex.guard)
     var value = mutex.value.get()
     give(mutex.guard)
     return value
 
 export fn mutex_set(T)(mutex ref Mutex(T), value T):
+    ## Runs `mutex_set`.
     take(mutex.guard)
     mutex.value.set(value)
     give(mutex.guard)
 
 export fn mutex_read(T, R, F)(mutex ref Mutex(T), f F) R where F: fn(T) R:
+    ## Returns `mutex_read`.
     take(mutex.guard)
     var out = f(mutex.value.get())
     give(mutex.guard)
     return out
 
 export fn mutex_update(T, F)(mutex ref Mutex(T), f F) T where F: fn(T) T:
+    ## Returns `mutex_update`.
     take(mutex.guard)
     var next = f(mutex.value.get())
     mutex.value.set(next)
@@ -152,17 +180,21 @@ export fn mutex_update(T, F)(mutex ref Mutex(T), f F) T where F: fn(T) T:
     return next
 
 type OnceState(T):
+    ## Represents a `OnceState` value.
     done  bool
     value Option(T)
 
 export type Once(T):
+    ## Represents a `Once` value.
     guard chan(bool)
     state lock(OnceState(T))
 
 export fn new_once(T)() ref Once(T):
+    ## Creates once.
     return make Once(T)(new_token(), lock(OnceState(T))(OnceState(T)(false, None)))
 
 export fn once_call(T, F)(once ref Once(T), init F) T where F: fn() T:
+    ## Returns `once_call`.
     take(once.guard)
     var state = once.state.get()
     var value T
@@ -177,47 +209,59 @@ export fn once_call(T, F)(once ref Once(T), init F) T where F: fn() T:
     return value
 
 export fn once_is_done(T)(once ref Once(T)) bool:
+    ## Reports whether `once_is_done` holds.
     take(once.guard)
     var done = once.state.get().done
     give(once.guard)
     return done
 
 fn bump(value i32) i32:
+    ## Returns `bump`.
     return value + 1
 
 fn forty_two() i32:
+    ## Returns forty-two.
     return 42
 
 fn ninety_nine() i32:
+    ## Returns ninety-nine.
     return 99
 
 type Signal:
+    ## Represents a `Signal` value.
     value atomic(i64)
 
 type Flag:
+    ## Represents a `Flag` value.
     value atomic(bool)
 
 fn new_signal(value i64) ref Signal:
+    ## Creates signal.
     return make Signal(atomic(i64)(value))
 
 fn new_flag(value bool) ref Flag:
+    ## Creates flag.
     return make Flag(atomic(bool)(value))
 
 fn flag_get(flag ref Flag) bool:
+    ## Reports whether `flag_get` holds.
     return flag.value.load()
 
 fn waitgroup_worker(wg ref WaitGroup, state ref Flag):
+    ## Runs `waitgroup_worker`.
     for i in range(2000):
         state.value.store(true)
     waitgroup_done(wg)
 
 fn barrier_worker(barrier ref Barrier, count ref Signal, ok ref Flag):
+    ## Runs `barrier_worker`.
     count.value.add(1)
     barrier_wait(barrier)
     if count.value.load() != 4:
         ok.value.store(false)
 
 fn semaphore_worker(semaphore ref Semaphore, started chan(bool), passed ref Flag):
+    ## Runs `semaphore_worker`.
     started.send(true)
     semaphore_acquire(semaphore)
     passed.value.store(true)

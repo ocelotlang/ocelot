@@ -1,15 +1,20 @@
+## LEB128 variable-length integer encoding.
+##
 ## SPDX-License-Identifier: GPL-3.0-only
 ## (C) Navid Momtahen - 2026
 
 export type U64Result:
+    ## Represents a `U64Result` value.
     value u64
     next  usize
 
 export type I64Result:
+    ## Represents a `I64Result` value.
     value i64
     next  usize
 
 export fn append_u64(out vec(u8), value u64):
+    ## Appends u64.
     var v = value
     for:
         var byte = (v & 0x7f) as u8
@@ -21,6 +26,7 @@ export fn append_u64(out vec(u8), value u64):
             break
 
 export fn append_i64(out vec(u8), value i64):
+    ## Appends i64.
     var v = value
     for:
         var byte = (v & 0x7f) as u8
@@ -32,16 +38,19 @@ export fn append_i64(out vec(u8), value i64):
         out.push(byte | 0x80)
 
 export fn encode_u64(value u64) vec(u8):
+    ## Encodes u64.
     var out = vec(u8)(0)
     append_u64(out, value)
     return out
 
 export fn encode_i64(value i64) vec(u8):
+    ## Encodes i64.
     var out = vec(u8)(0)
     append_i64(out, value)
     return out
 
 export fn encoded_len_u64(value u64) usize:
+    ## Returns `encoded_len_u64`.
     var v = value
     var n usize = 1
     for:
@@ -52,6 +61,7 @@ export fn encoded_len_u64(value u64) usize:
     return n
 
 export fn decode_u64(data vec(u8), offset usize) Result(U64Result, Err):
+    ## Decodes u64.
     var result u64 = 0
     var shift u32 = 0
     var pos = offset
@@ -77,6 +87,7 @@ export fn decode_u64(data vec(u8), offset usize) Result(U64Result, Err):
     return Fine(U64Result(result, pos))
 
 export fn decode_i64(data vec(u8), offset usize) Result(I64Result, Err):
+    ## Decodes i64.
     var result u64 = 0
     var shift u32 = 0
     var pos = offset
@@ -106,6 +117,7 @@ export fn decode_i64(data vec(u8), offset usize) Result(I64Result, Err):
     return Fine(I64Result(result as i64, pos))
 
 export fn decode_u32(data vec(u8), offset usize) Result(U64Result, Err):
+    ## Decodes u32.
     match decode_u64(data, offset):
         Fine(decoded):
             if decoded.value > 4294967295:
@@ -115,6 +127,7 @@ export fn decode_u32(data vec(u8), offset usize) Result(U64Result, Err):
             return Err(e)
 
 export fn decode_i32(data vec(u8), offset usize) Result(I64Result, Err):
+    ## Decodes i32.
     match decode_i64(data, offset):
         Fine(decoded):
             if decoded.value < 0 - 2147483648 or decoded.value > 2147483647:
@@ -124,6 +137,7 @@ export fn decode_i32(data vec(u8), offset usize) Result(I64Result, Err):
             return Err(e)
 
 fn t_leb_bytes_eq(actual vec(u8), expected vec(u8)) bool:
+    ## Test helper for leb bytes eq.
     if actual.len != expected.len:
         return false
     for i in range(actual.len):
@@ -132,6 +146,7 @@ fn t_leb_bytes_eq(actual vec(u8), expected vec(u8)) bool:
     return true
 
 fn t_leb_u64(value u64, expected vec(u8)):
+    ## Test helper for leb u64.
     var encoded = encode_u64(value)
     assert t_leb_bytes_eq(encoded, expected)
     var decoded = decode_u64(encoded, 0) else:
@@ -140,6 +155,7 @@ fn t_leb_u64(value u64, expected vec(u8)):
     assert decoded.next == encoded.len
 
 fn t_leb_i64(value i64, expected vec(u8)):
+    ## Test helper for leb i64.
     var encoded = encode_i64(value)
     assert t_leb_bytes_eq(encoded, expected)
     var decoded = decode_i64(encoded, 0) else:

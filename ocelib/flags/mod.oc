@@ -12,6 +12,7 @@
 use std/string
 
 export type Spec:
+    ## Represents a `Spec` value.
     short_name  str
     long_name   str
     value_name  str
@@ -20,22 +21,26 @@ export type Spec:
     multiple    bool
 
 export type Occurrence:
+    ## Represents a `Occurrence` value.
     name       str
     short_name str
     long_name  str
     value      str
 
 export type Parsed:
+    ## Represents a `Parsed` value.
     occurrences vec(Occurrence)
     positional  vec(str)
     errors      vec(str)
     help        bool
 
 export enum Style:
+    ## Represents a `Style` value.
     Plan9
     Gnu
 
 type Step:
+    ## Represents a `Step` value.
     index  usize
     parsed Parsed
 
@@ -52,70 +57,83 @@ export fn switch(short_name str, long_name str, help str) Spec:
     return Spec(short_name, long_name, "", help, false, false)
 
 fn new_parsed() Parsed:
+    ## Creates parsed.
     return Parsed(vec(Occurrence)(0), vec(str)(0), vec(str)(0), false)
 
 fn put(out vec(u8), text str):
+    ## Appends a value to the destination.
     var data = text.ptr()
     for i in range(text.len):
         out.push(data[i])
 
 fn name_of(spec Spec) str:
+    ## Returns `name_of`.
     if spec.long_name.len > 0:
         return spec.long_name
     return spec.short_name
 
 fn is_gnu(style Style) bool:
+    ## Reports whether gnu.
     if style is Gnu:
         return true
     elif style is Plan9:
         return false
 
 fn find_long(specs vec(Spec), name str) i32:
+    ## Finds long.
     for i in range(specs.len):
         if specs[i].long_name.len > 0 and specs[i].long_name == name:
             return i as i32
     return -1
 
 fn find_short(specs vec(Spec), name str) i32:
+    ## Finds short.
     for i in range(specs.len):
         if specs[i].short_name.len > 0 and specs[i].short_name == name:
             return i as i32
     return -1
 
 fn find_name(specs vec(Spec), name str) i32:
+    ## Finds name.
     var index = find_long(specs, name)
     if index >= 0:
         return index
     return find_short(specs, name)
 
 fn add(parsed Parsed, specs vec(Spec), index i32, value str) Parsed:
+    ## Returns `add`.
     var spec = specs[index as usize]
     parsed.occurrences.push(Occurrence(name_of(spec), spec.short_name, spec.long_name, value))
     return parsed
 
 fn fail(parsed Parsed, message str) Parsed:
+    ## Returns `fail`.
     parsed.errors.push(message)
     return parsed
 
 fn is_long(arg str) bool:
+    ## Reports whether long.
     if arg.len < 2:
         return false
     var data = arg.ptr()
     return data[0] == 45 and data[1] == 45
 
 fn is_short(arg str) bool:
+    ## Reports whether short.
     if arg.len < 2:
         return false
     var data = arg.ptr()
     return data[0] == 45 and data[1] != 45
 
 fn is_negative_number(arg str) bool:
+    ## Reports whether negative number.
     if arg.len < 2 or arg.ptr()[0] != 45:
         return false
     var c = arg.ptr()[1]
     return (c >= 48 and c <= 57) or c == 46
 
 fn parse_plan9(specs vec(Spec), args vec(str), at usize, parsed Parsed) Step:
+    ## Parses plan9.
     var arg = args[at]
     var body = string.substring(arg, 1, arg.len)
     var name = body
@@ -153,6 +171,7 @@ fn parse_plan9(specs vec(Spec), args vec(str), at usize, parsed Parsed) Step:
     return parse_short(specs, args, at, parsed)
 
 fn parse_gnu_long(specs vec(Spec), args vec(str), at usize, parsed Parsed) Step:
+    ## Parses gnu long.
     var arg = args[at]
     var body = string.substring(arg, 2, arg.len)
     var name = body
@@ -184,6 +203,7 @@ fn parse_gnu_long(specs vec(Spec), args vec(str), at usize, parsed Parsed) Step:
     return Step(at + 1, parsed)
 
 fn parse_short(specs vec(Spec), args vec(str), at usize, parsed Parsed) Step:
+    ## Parses short.
     var arg = args[at]
     var pos usize = 1
     for pos < arg.len:
@@ -294,6 +314,7 @@ export fn parse_env_style(specs vec(Spec), style Style) Parsed:
     return parse_style(specs, :io.argv(), style)
 
 fn matches(occurrence Occurrence, name str) bool:
+    ## Reports whether the value matches.
     if occurrence.name == name:
         return true
     if occurrence.short_name.len > 0 and occurrence.short_name == name:
@@ -330,6 +351,7 @@ export fn get_all(parsed Parsed, name str) vec(str):
     return values
 
 export fn count(parsed Parsed, name str) usize:
+    ## Returns the number of matching elements.
     var total usize = 0
     for i in range(parsed.occurrences.len):
         if matches(parsed.occurrences[i], name):
@@ -438,6 +460,7 @@ export fn usage_gnu(program str, specs vec(Spec)) str:
     return usage_style(program, specs, Style.Gnu)
 
 fn t_value(parsed Parsed, name str) str:
+    ## Test helper for value.
     var value = get(parsed, name)
     if value is Some(text):
         return text

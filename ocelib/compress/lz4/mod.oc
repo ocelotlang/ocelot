@@ -14,27 +14,33 @@ const MFLIMIT = 12
 const BLOCK_MAX = 65536
 
 fn read_u32(data vec(u8), at usize) u32:
+    ## Reads a 32-bit integer in little-endian order.
     return (data[at] as u32)
         | ((data[at + 1] as u32) << 8)
         | ((data[at + 2] as u32) << 16)
         | ((data[at + 3] as u32) << 24)
 
 fn read_u16(data vec(u8), at usize) u16:
+    ## Reads a 16-bit integer in little-endian order.
     return (data[at] as u16) | ((data[at + 1] as u16) << 8)
 
 fn write_u32(out vec(u8), value u32):
+    ## Writes a 32-bit integer in little-endian order.
     out.push((value & 0xFF) as u8)
     out.push(((value >> 8) & 0xFF) as u8)
     out.push(((value >> 16) & 0xFF) as u8)
     out.push(((value >> 24) & 0xFF) as u8)
 
 fn rotl32(value u32, count u32) u32:
+    ## Rotates a 32-bit value to the left.
     return (value << count) | (value >> (32 - count))
 
 fn hash4(data vec(u8), at usize) u32:
+    ## Returns `hash4`.
     return (read_u32(data, at) * (2654435761 as u32)) >> (32 - HASH_LOG)
 
 fn sequence(out vec(u8), literals vec(u8), start usize, finish usize, offset usize, match_len usize):
+    ## Runs `sequence`.
     var lit_len = finish - start
     var token u8 = 0
     if lit_len < 15:
@@ -115,10 +121,12 @@ export fn compress(src vec(u8)) vec(u8):
     return out
 
 type Length:
+    ## Represents a `Length` value.
     at    usize
     value usize
 
 fn read_extended(src vec(u8), cursor usize, base usize) Result(Length, Err):
+    ## Reads extended.
     var at = cursor
     var total = base
     for:
@@ -132,6 +140,7 @@ fn read_extended(src vec(u8), cursor usize, base usize) Result(Length, Err):
     return Err.Message("corrupt lz4 length")
 
 fn decompress_impl(src vec(u8), limit usize) Result(vec(u8), Err):
+    ## Decompresses impl.
     var out = vec(u8)(0)
     var at usize = 0
     for at < src.len:
@@ -177,9 +186,11 @@ export fn decompress(src vec(u8)) Result(vec(u8), Err):
     return decompress_impl(src, 256 * 1024 * 1024)
 
 export fn decompress_limit(src vec(u8), limit usize) Result(vec(u8), Err):
+    ## Decompresses limit.
     return decompress_impl(src, limit)
 
 fn round32(value u32) u32:
+    ## Returns `round32`.
     var v = value * (2246822519 as u32)
     v = rotl32(v, 13)
     return v * (2654435761 as u32)
@@ -250,6 +261,7 @@ export fn compress_frame(src vec(u8)) vec(u8):
     return out
 
 export fn decompress_frame(src vec(u8)) Result(vec(u8), Err):
+    ## Decompresses frame.
     if src.len < 7:
         return Err.Message("truncated lz4 frame")
     if read_u32(src, 0) != FRAME_MAGIC:

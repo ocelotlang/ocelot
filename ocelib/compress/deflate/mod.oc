@@ -10,11 +10,13 @@ const MAX_MATCH = 258
 const MIN_MATCH = 3
 
 type BitWriter:
+    ## Represents a `BitWriter` value.
     data  vec(u8)
     bits  u32
     count u32
 
 type BitReader:
+    ## Represents a `BitReader` value.
     data  vec(u8)
     at    usize
     bits  u32
@@ -22,26 +24,32 @@ type BitReader:
     error bool
 
 type Token:
+    ## Represents a `Token` value.
     sym      i32
     length   usize
     distance usize
 
 type Huffman:
+    ## Represents a `Huffman` value.
     counts  vec(u16)
     symbols vec(u16)
 
 type Rle:
+    ## Represents a `Rle` value.
     symbols vec(u8)
     extra   vec(u8)
 
 type Cursor:
+    ## Represents a `Cursor` value.
     leaf     usize
     internal usize
 
 fn bw_new() ref BitWriter:
+    ## Returns `bw_new`.
     return make BitWriter(vec(u8)(0), 0, 0)
 
 fn write_bits(bw ref BitWriter, value u32, count u32):
+    ## Writes bits.
     if count == 0:
         return
     var mask = ((1 as u32) << count) - 1
@@ -53,12 +61,14 @@ fn write_bits(bw ref BitWriter, value u32, count u32):
         bw.count -= 8
 
 fn align_writer(bw ref BitWriter):
+    ## Runs `align_writer`.
     if bw.count > 0:
         bw.data.push((bw.bits & 0xFF) as u8)
         bw.bits = 0
         bw.count = 0
 
 fn write_code(bw ref BitWriter, code u32, length u32):
+    ## Writes code.
     var value = code
     var reversed u32 = 0
     var i u32 = 0
@@ -69,6 +79,7 @@ fn write_code(bw ref BitWriter, code u32, length u32):
     write_bits(bw, reversed, length)
 
 fn read_bits(br ref BitReader, count u32) u32:
+    ## Reads bits.
     for br.count < count:
         var byte u32 = 0
         if br.at < br.data.len:
@@ -85,10 +96,12 @@ fn read_bits(br ref BitReader, count u32) u32:
     return value
 
 fn align_reader(br ref BitReader):
+    ## Runs `align_reader`.
     br.bits = 0
     br.count = 0
 
 fn length_extra(code i32) u32:
+    ## Returns `length_extra`.
     if code < 8:
         return 0
     if code == 28:
@@ -96,6 +109,7 @@ fn length_extra(code i32) u32:
     return ((code - 4) / 4) as u32
 
 fn length_base(code i32) i32:
+    ## Returns `length_base`.
     if code < 8:
         return code + 3
     if code == 28:
@@ -112,11 +126,13 @@ fn length_base(code i32) i32:
     return base + offset * (1 << group)
 
 fn distance_extra(code i32) u32:
+    ## Returns `distance_extra`.
     if code < 4:
         return 0
     return ((code - 2) / 2) as u32
 
 fn distance_base(code i32) i32:
+    ## Returns `distance_base`.
     if code < 4:
         return code + 1
     var group = (code - 4) / 2 + 1
@@ -131,6 +147,7 @@ fn distance_base(code i32) i32:
     return base + offset * (1 << group)
 
 fn length_code(length usize) i32:
+    ## Returns `length_code`.
     var value = length as i32
     if value == 258:
         return 28
@@ -143,6 +160,7 @@ fn length_code(length usize) i32:
     return 28
 
 fn distance_code(distance usize) i32:
+    ## Returns `distance_code`.
     var value = distance as i32
     var code i32 = 0
     for code < 30:
@@ -153,12 +171,14 @@ fn distance_code(distance usize) i32:
     return 29
 
 fn hash3(data vec(u8), at usize) u32:
+    ## Returns `hash3`.
     var value = (data[at] as u32)
         | ((data[at + 1] as u32) << 8)
         | ((data[at + 2] as u32) << 16)
     return ((value * (2654435761 as u32)) >> 16) & (HASH_SIZE - 1)
 
 fn tokenize(src vec(u8)) vec(Token):
+    ## Runs `tokenize`.
     var tokens = vec(Token)(0)
     var n = src.len
     if n == 0:
@@ -210,6 +230,7 @@ fn tokenize(src vec(u8)) vec(Token):
     return tokens
 
 fn build_huffman(lengths vec(u8)) Huffman:
+    ## Returns `build_huffman`.
     var counts = vec(u16)(16)
     for i in range(lengths.len):
         var length = lengths[i]
@@ -231,6 +252,7 @@ fn build_huffman(lengths vec(u8)) Huffman:
     return Huffman(counts, symbols)
 
 fn decode_symbol(br ref BitReader, table Huffman) i32:
+    ## Decodes symbol.
     var code i32 = 0
     var first i32 = 0
     var index i32 = 0
@@ -245,6 +267,7 @@ fn decode_symbol(br ref BitReader, table Huffman) i32:
     return -1
 
 fn build_codes(lengths vec(u8)) vec(u32):
+    ## Runs `build_codes`.
     var counts = vec(i32)(16)
     for i in range(lengths.len):
         var length = lengths[i] as usize
@@ -264,6 +287,7 @@ fn build_codes(lengths vec(u8)) vec(u32):
     return codes
 
 fn pick_node(weight vec(u64), cursor ref Cursor, leaves usize, next usize) i32:
+    ## Returns `pick_node`.
     var leaf i64 = -1
     var internal i64 = -1
     if cursor.leaf < leaves:
@@ -285,6 +309,7 @@ fn pick_node(weight vec(u64), cursor ref Cursor, leaves usize, next usize) i32:
     return (leaves + internal) as i32
 
 fn huffman_lengths(freq vec(u32), max_bits i32) Option(vec(u8)):
+    ## Runs `huffman_lengths`.
     var n = freq.len
     var lengths = vec(u8)(n)
     var used = vec(i32)(0)
@@ -341,6 +366,7 @@ fn huffman_lengths(freq vec(u32), max_bits i32) Option(vec(u8)):
     return Some(lengths)
 
 fn rle_lengths(lengths vec(u8)) Rle:
+    ## Returns `rle_lengths`.
     var symbols = vec(u8)(0)
     var extra = vec(u8)(0)
     var i usize = 0
@@ -389,6 +415,7 @@ fn emit_tokens(
     lit_codes vec(u32),
     dist_lengths vec(u8),
     dist_codes vec(u32)):
+    ## Runs `emit_tokens`.
     for i in range(tokens.len):
         var token = tokens[i]
         write_code(bw, lit_codes[token.sym as usize], lit_lengths[token.sym as usize] as u32)
@@ -406,6 +433,7 @@ fn emit_tokens(
     write_code(bw, lit_codes[256], lit_lengths[256] as u32)
 
 fn fixed_lengths() vec(u8):
+    ## Runs `fixed_lengths`.
     var lengths = vec(u8)(288)
     for i in range(144):
         lengths[i] = 8
@@ -418,12 +446,14 @@ fn fixed_lengths() vec(u8):
     return lengths
 
 fn fixed_distance_lengths() vec(u8):
+    ## Runs `fixed_distance_lengths`.
     var lengths = vec(u8)(32)
     for i in range(32):
         lengths[i] = 5
     return lengths
 
 fn encode_fixed(tokens vec(Token)) vec(u8):
+    ## Encodes fixed.
     var lit_lengths = fixed_lengths()
     var dist_lengths = fixed_distance_lengths()
     var lit_codes = build_codes(lit_lengths)
@@ -436,6 +466,7 @@ fn encode_fixed(tokens vec(Token)) vec(u8):
     return bw.data
 
 fn encode_dynamic(tokens vec(Token)) Option(vec(u8)):
+    ## Encodes dynamic.
     var lit_freq = vec(u32)(286)
     var dist_freq = vec(u32)(30)
     for i in range(tokens.len):
@@ -494,6 +525,7 @@ fn encode_dynamic(tokens vec(Token)) Option(vec(u8)):
     return Some(bw.data)
 
 fn encode_stored(src vec(u8)) vec(u8):
+    ## Encodes stored.
     var bw = bw_new()
     var at usize = 0
     for:
@@ -533,6 +565,7 @@ export fn compress(src vec(u8)) vec(u8):
     return best
 
 fn inflate_stored(br ref BitReader, out vec(u8), limit usize) Result(bool, Err):
+    ## Runs `inflate_stored`.
     align_reader(br)
     var length = read_bits(br, 16) as usize
     var complement = read_bits(br, 16)
@@ -554,6 +587,7 @@ fn inflate_codes(
     lit Huffman,
     dist Huffman,
     limit usize) Result(bool, Err):
+    ## Runs `inflate_codes`.
     for:
         var symbol = decode_symbol(br, lit)
         if br.error:
@@ -587,6 +621,7 @@ fn inflate_codes(
     return Fine(true)
 
 fn inflate(src vec(u8), limit usize) Result(vec(u8), Err):
+    ## Runs `inflate`.
     var br = make BitReader(src, 0, 0, 0, false)
     var out = vec(u8)(0)
     var lit_lengths = fixed_lengths()
@@ -669,9 +704,11 @@ export fn decompress(src vec(u8)) Result(vec(u8), Err):
     return inflate(src, 256 * 1024 * 1024)
 
 export fn decompress_limit(src vec(u8), limit usize) Result(vec(u8), Err):
+    ## Decompresses limit.
     return inflate(src, limit)
 
 fn bytes_from_hex(text str) vec(u8):
+    ## Decodes hexadecimal text to bytes.
     var out = vec(u8)(0)
     var data = text.ptr()
     var i usize = 0
@@ -693,6 +730,7 @@ fn bytes_from_hex(text str) vec(u8):
     return out
 
 fn expect_text(packed str, expected str) bool:
+    ## Checks that bytes decode to the expected text.
     var data = bytes_from_hex(packed)
     var text = decompress(data) else:
         return false

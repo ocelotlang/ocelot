@@ -7,6 +7,7 @@ const LOWER = "0123456789abcdef"
 const UPPER = "0123456789ABCDEF"
 
 fn hex_value(byte u8) i32:
+    ## Returns the value of a hexadecimal character.
     if byte >= 48 and byte <= 57:
         return (byte - 48) as i32
     if byte >= 65 and byte <= 70:
@@ -16,9 +17,11 @@ fn hex_value(byte u8) i32:
     return -1
 
 fn is_space(byte u8) bool:
+    ## Reports whether a byte is whitespace.
     return byte == 32 or byte == 9 or byte == 10 or byte == 13
 
 fn encode_with(data vec(u8), alphabet str) str:
+    ## Encodes with.
     var out = vec(u8)(0)
     var digits = alphabet.ptr()
     for i in range(data.len):
@@ -36,6 +39,7 @@ export fn encode_upper(data vec(u8)) str:
     return encode_with(data, UPPER)
 
 export fn encode_str(text str) str:
+    ## Encodes text.
     var data = vec(u8)(0)
     var raw = text.ptr()
     for i in range(text.len):
@@ -64,11 +68,13 @@ export fn decode(text str) Result(vec(u8), Err):
     return Fine(out)
 
 export fn decode_str(text str) Result(str, Err):
+    ## Decodes text to a string.
     var data = decode(text) else:
         return Err.Message("invalid hexadecimal input")
     return Fine(data.to_str())
 
 export fn is_hex(text str) bool:
+    ## Reports whether hex.
     var raw = text.ptr()
     var digits usize = 0
     for i in range(text.len):
@@ -80,6 +86,7 @@ export fn is_hex(text str) bool:
     return digits % 2 == 0
 
 fn bytes_from_hex(text str) vec(u8):
+    ## Decodes hexadecimal text to bytes.
     var out = vec(u8)(0)
     var raw = text.ptr()
     var i usize = 0

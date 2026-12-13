@@ -1,18 +1,35 @@
+## String inspection, searching, splitting, and building.
+##
+## Binds the external `strtod` function.
+##
+## Binds the external `strtod` function.
+##
+## Binds the external `strtod` function.
+##
+## SPDX-License-Identifier: GPL-3.0-only
+## (C) Navid Momtahen - 2026
+
+## Binds the external `strtod` function.
 extern "C" fn strtod(s str, end ptr(u8)) f64 :: "strtod"
+## Binds the external `oc_fmt_f64` function.
 extern "C" fn oc_fmt_f64(v f64) str :: "oc_fmt_f64"
 
 export type StringBuilder:
+    ## Represents a `StringBuilder` value.
     data vec(u8)
 
 fn is_space(c u8) bool:
+    ## Reports whether a byte is whitespace.
     return c == 32 or c == 9 or c == 10 or c == 13 or c == 11 or c == 12
 
 fn put_text(out vec(u8), text str):
+    ## Appends text to a byte vector.
     var data = text.ptr()
     for i in range(text.len):
         out.push(data[i])
 
 export fn push_rune(out vec(u8), value rune):
+    ## Adds rune.
     var cp = value as u32
     if cp < 0x80:
         out.push(cp as u8)
@@ -30,31 +47,39 @@ export fn push_rune(out vec(u8), value rune):
         out.push((0x80 | (cp & 0x3F)) as u8)
 
 export fn len(text str) usize:
+    ## Returns the number of elements.
     return text.len
 
 export fn is_empty(text str) bool:
+    ## Reports whether the value is empty.
     return text.len == 0
 
 export fn rune_len(text str) usize:
+    ## Returns `rune_len`.
     return text.rune_len()
 
 export fn rune_at(text str, index usize) rune:
+    ## Returns `rune_at`.
     return text.rune_at(index)
 
 export fn bytes_of(text str) vec(u8):
+    ## Copies the bytes of a string.
     var out = vec(u8)(0)
     put_text(out, text)
     return out
 
 export fn from_bytes(data vec(u8)) str:
+    ## Creates a value from bytes.
     return data.to_str()
 
 export fn from_rune(value rune) str:
+    ## Creates a value from rune.
     var out = vec(u8)(0)
     push_rune(out, value)
     return out.to_str()
 
 export fn compare(a str, b str) i32:
+    ## Compares two values.
     var ad = a.ptr()
     var bd = b.ptr()
     var n = a.len
@@ -72,6 +97,7 @@ export fn compare(a str, b str) i32:
     return 0
 
 export fn trim_start(text str) str:
+    ## Returns `trim_start`.
     var data = text.ptr()
     var start usize = 0
     for:
@@ -81,6 +107,7 @@ export fn trim_start(text str) str:
     return substring(text, start, text.len)
 
 export fn trim_end(text str) str:
+    ## Returns `trim_end`.
     var data = text.ptr()
     var end = text.len
     for:
@@ -90,14 +117,17 @@ export fn trim_end(text str) str:
     return substring(text, 0, end)
 
 export fn trim(text str) str:
+    ## Removes surrounding whitespace.
     return trim_end(trim_start(text))
 
 export fn contains(text str, needle str) bool:
+    ## Reports whether the value is present.
     if index_of(text, needle) is None:
         return false
     return true
 
 export fn starts_with(text str, prefix str) bool:
+    ## Reports whether `starts_with` holds.
     if prefix.len > text.len:
         return false
     var a = text.ptr()
@@ -108,6 +138,7 @@ export fn starts_with(text str, prefix str) bool:
     return true
 
 export fn ends_with(text str, suffix str) bool:
+    ## Reports whether `ends_with` holds.
     if suffix.len > text.len:
         return false
     var a = text.ptr()
@@ -119,6 +150,7 @@ export fn ends_with(text str, suffix str) bool:
     return true
 
 fn matches_at(text str, needle str, at usize) bool:
+    ## Reports whether `matches_at` holds.
     if at + needle.len > text.len:
         return false
     var a = text.ptr()
@@ -129,9 +161,11 @@ fn matches_at(text str, needle str, at usize) bool:
     return true
 
 export fn index_of(text str, needle str) Option(usize):
+    ## Returns the index of a value, or -1 when absent.
     return index_of_from(text, needle, 0)
 
 export fn index_of_from(text str, needle str, start usize) Option(usize):
+    ## Runs `index_of_from`.
     if needle.len == 0:
         if start <= text.len:
             return Some(start)
@@ -147,6 +181,7 @@ export fn index_of_from(text str, needle str, start usize) Option(usize):
     return None
 
 export fn last_index_of(text str, needle str) Option(usize):
+    ## Runs `last_index_of`.
     if needle.len == 0:
         return Some(text.len)
     if needle.len > text.len:
@@ -161,6 +196,7 @@ export fn last_index_of(text str, needle str) Option(usize):
     return None
 
 export fn substring(text str, start usize, end usize) str:
+    ## Returns `substring`.
     var from = start
     var to = end
     if from > text.len:
@@ -176,22 +212,27 @@ export fn substring(text str, start usize, end usize) str:
     return out.to_str()
 
 export fn take(text str, n usize) str:
+    ## Returns the first few elements.
     return substring(text, 0, n)
 
 export fn skip(text str, n usize) str:
+    ## Returns all but the first few elements.
     return substring(text, n, text.len)
 
 export fn strip_prefix(text str, prefix str) Option(str):
+    ## Runs `strip_prefix`.
     if !starts_with(text, prefix):
         return None
     return Some(substring(text, prefix.len, text.len))
 
 export fn strip_suffix(text str, suffix str) Option(str):
+    ## Runs `strip_suffix`.
     if !ends_with(text, suffix):
         return None
     return Some(substring(text, 0, text.len - suffix.len))
 
 export fn split(text str, separator str) vec(str):
+    ## Splits the value into parts.
     var out = vec(str)(0)
     if separator.len == 0:
         out.push(text)
@@ -206,6 +247,7 @@ export fn split(text str, separator str) vec(str):
     return out
 
 export fn splitn(text str, separator str, limit usize) vec(str):
+    ## Runs `splitn`.
     var out = vec(str)(0)
     if limit == 0:
         return out
@@ -222,6 +264,7 @@ export fn splitn(text str, separator str, limit usize) vec(str):
     return out
 
 export fn lines(text str) vec(str):
+    ## Runs `lines`.
     var out = vec(str)(0)
     if text.len == 0:
         return out
@@ -239,6 +282,7 @@ export fn lines(text str) vec(str):
     return out
 
 export fn split_whitespace(text str) vec(str):
+    ## Runs `split_whitespace`.
     var out = vec(str)(0)
     var data = text.ptr()
     var i usize = 0
@@ -255,6 +299,7 @@ export fn split_whitespace(text str) vec(str):
     return out
 
 export fn join(parts vec(str), separator str) str:
+    ## Joins the parts into one value.
     var out = vec(u8)(0)
     for i in range(parts.len):
         if i > 0:
@@ -263,9 +308,11 @@ export fn join(parts vec(str), separator str) str:
     return out.to_str()
 
 export fn concat(parts vec(str)) str:
+    ## Concatenates two sequences.
     return join(parts, "")
 
 export fn replace(text str, from str, to str) str:
+    ## Replaces matching text.
     if from.len == 0:
         return text
     var at = index_of(text, from) else:
@@ -277,6 +324,7 @@ export fn replace(text str, from str, to str) str:
     return out.to_str()
 
 export fn replace_all(text str, from str, to str) str:
+    ## Replaces every match.
     if from.len == 0:
         return text
     var out = vec(u8)(0)
@@ -291,12 +339,14 @@ export fn replace_all(text str, from str, to str) str:
     return out.to_str()
 
 export fn repeat(text str, count usize) str:
+    ## Repeats the value.
     var out = vec(u8)(0)
     for i in range(count):
         put_text(out, text)
     return out.to_str()
 
 export fn reverse(text str) str:
+    ## Reverses the order of elements.
     var out = vec(u8)(0)
     var i = text.rune_len()
     for:
@@ -307,6 +357,7 @@ export fn reverse(text str) str:
     return out.to_str()
 
 export fn to_upper(text str) str:
+    ## Converts the value to upper.
     var out = vec(u8)(0)
     var data = text.ptr()
     for i in range(text.len):
@@ -317,6 +368,7 @@ export fn to_upper(text str) str:
     return out.to_str()
 
 export fn to_lower(text str) str:
+    ## Converts the value to lower.
     var out = vec(u8)(0)
     var data = text.ptr()
     for i in range(text.len):
@@ -327,6 +379,7 @@ export fn to_lower(text str) str:
     return out.to_str()
 
 export fn capitalize(text str) str:
+    ## Returns `capitalize`.
     if text.len == 0:
         return text
     var out = vec(u8)(0)
@@ -340,6 +393,7 @@ export fn capitalize(text str) str:
     return out.to_str()
 
 export fn count(text str, needle str) usize:
+    ## Returns the number of matching elements.
     if needle.len == 0:
         return text.len + 1
     var total usize = 0
@@ -352,6 +406,7 @@ export fn count(text str, needle str) usize:
     return total
 
 export fn pad_left(text str, width usize, fill rune) str:
+    ## Returns `pad_left`.
     var out = vec(u8)(0)
     var pad usize = 0
     if text.rune_len() < width:
@@ -362,6 +417,7 @@ export fn pad_left(text str, width usize, fill rune) str:
     return out.to_str()
 
 export fn pad_right(text str, width usize, fill rune) str:
+    ## Returns `pad_right`.
     var out = vec(u8)(0)
     put_text(out, text)
     var pad usize = 0
@@ -372,6 +428,7 @@ export fn pad_right(text str, width usize, fill rune) str:
     return out.to_str()
 
 export fn pad_center(text str, width usize, fill rune) str:
+    ## Returns `pad_center`.
     var out = vec(u8)(0)
     var length = text.rune_len()
     if length >= width:
@@ -387,6 +444,7 @@ export fn pad_center(text str, width usize, fill rune) str:
     return out.to_str()
 
 export fn equals_ignore_case(a str, b str) bool:
+    ## Reports whether `equals_ignore_case` holds.
     if a.len != b.len:
         return false
     var ad = a.ptr()
@@ -403,6 +461,7 @@ export fn equals_ignore_case(a str, b str) bool:
     return true
 
 export fn is_ascii(text str) bool:
+    ## Reports whether ascii.
     var data = text.ptr()
     for i in range(text.len):
         if data[i] >= 128:
@@ -410,6 +469,7 @@ export fn is_ascii(text str) bool:
     return true
 
 export fn parse_i64(text str) Result(i64, Err):
+    ## Parses a signed integer.
     var data = text.ptr()
     var i usize = 0
     if text.len == 0:
@@ -444,6 +504,7 @@ export fn parse_i64(text str) Result(i64, Err):
     return Fine(value as i64)
 
 export fn parse_u64(text str) Result(u64, Err):
+    ## Parses an unsigned integer.
     var data = text.ptr()
     var i usize = 0
     if text.len == 0:
@@ -468,6 +529,7 @@ export fn parse_u64(text str) Result(u64, Err):
     return Fine(value)
 
 export fn parse_f64(text str) Result(f64, Err):
+    ## Parses a floating-point number.
     if text.len == 0:
         return Err.Message("empty float")
     var data = text.ptr()
@@ -500,24 +562,30 @@ export fn parse_f64(text str) Result(f64, Err):
     return Fine(strtod(text, 0 as ptr(u8)))
 
 export fn builder() ref StringBuilder:
+    ## Returns `builder`.
     return make StringBuilder(vec(u8)(0))
 
 export fn builder_with_capacity(n usize) ref StringBuilder:
+    ## Returns `builder_with_capacity`.
     var data = vec(u8)(n)
     data.clear()
     return make StringBuilder(data)
 
 export fn append(sb ref StringBuilder, text str):
+    ## Appends a value.
     put_text(sb.data, text)
 
 export fn append_rune(sb ref StringBuilder, value rune):
+    ## Appends rune.
     push_rune(sb.data, value)
 
 export fn append_repeat(sb ref StringBuilder, text str, count usize):
+    ## Appends repeat.
     for i in range(count):
         put_text(sb.data, text)
 
 export fn append_i64(sb ref StringBuilder, value i64):
+    ## Appends i64.
     var v = value
     if v < 0:
         sb.data.push(45)
@@ -540,6 +608,7 @@ export fn append_i64(sb ref StringBuilder, value i64):
         sb.data.push(digits[i])
 
 export fn append_u64(sb ref StringBuilder, value u64):
+    ## Appends u64.
     var v = value
     if v == 0:
         sb.data.push(48)
@@ -556,40 +625,49 @@ export fn append_u64(sb ref StringBuilder, value u64):
         sb.data.push(digits[i])
 
 export fn append_f64(sb ref StringBuilder, value f64):
+    ## Appends f64.
     put_text(sb.data, oc_fmt_f64(value))
 
 export fn append_bool(sb ref StringBuilder, value bool):
+    ## Appends bool.
     if value:
         put_text(sb.data, "true")
     else:
         put_text(sb.data, "false")
 
 export fn append_line(sb ref StringBuilder, text str):
+    ## Appends line.
     put_text(sb.data, text)
     sb.data.push(10)
 
 export fn sb_len(sb ref StringBuilder) usize:
+    ## Returns `sb_len`.
     return sb.data.len
 
 export fn sb_clear(sb ref StringBuilder):
+    ## Runs `sb_clear`.
     sb.data.clear()
 
 export fn build(sb ref StringBuilder) str:
+    ## Returns `build`.
     return sb.data.to_str()
 
 fn t_opt_str(value Option(str)) str:
+    ## Test helper for opstr.
     if value is Some(found):
         return found
     elif value is None:
         return "<none>"
 
 fn t_opt_usize(value Option(usize)) str:
+    ## Test helper for opusize.
     if value is Some(found):
         return "[" + fmt_usize(found) + "]"
     elif value is None:
         return "<none>"
 
 fn fmt_usize(value usize) str:
+    ## Returns `fmt_usize`.
     var sb = builder()
     append_u64(sb, value as u64)
     return build(sb)

@@ -1,3 +1,5 @@
+## MIME type lookup, parsing, and formatting.
+##
 ## SPDX-License-Identifier: GPL-3.0-only
 ## (C) Navid Momtahen - 2026
 
@@ -5,20 +7,24 @@ use std/path
 use std/string
 
 export type Parameter:
+    ## Represents a `Parameter` value.
     name  str
     value str
 
 export type MediaType:
+    ## Represents a `MediaType` value.
     main_type  str
     subtype    str
     parameters vec(Parameter)
 
 fn strip_dot(ext str) str:
+    ## Returns `strip_dot`.
     if ext.len > 0 and ext.ptr()[0] == 46:
         return string.substring(ext, 1, ext.len)
     return ext
 
 export fn lookup(ext str) Option(str):
+    ## Runs `lookup`.
     var value = string.to_lower(strip_dot(string.trim(ext)))
     if value == "html" or value == "htm":
         return Some("text/html")
@@ -137,14 +143,17 @@ export fn lookup(ext str) Option(str):
     return None
 
 export fn from_extension(ext str) str:
+    ## Creates a value from extension.
     var value = lookup(ext) else:
         return "application/octet-stream"
     return value
 
 export fn from_path(file_path str) str:
+    ## Creates a value from path.
     return from_extension(path.extension(file_path))
 
 export fn extension_for(mime str) str:
+    ## Returns `extension_for`.
     var value = string.to_lower(string.trim(mime))
     var semi = string.index_of(value, ";")
     if semi is Some(at):
@@ -202,6 +211,7 @@ export fn extension_for(mime str) str:
     return ""
 
 export fn is_text(mime str) bool:
+    ## Reports whether text.
     var value = string.to_lower(string.trim(mime))
     if string.starts_with(value, "text/"):
         return true
@@ -216,6 +226,7 @@ export fn is_text(mime str) bool:
     return false
 
 export fn charset(mime str) str:
+    ## Returns `charset`.
     if is_text(mime):
         if string.contains(string.to_lower(mime), "charset="):
             return ""
@@ -223,6 +234,7 @@ export fn charset(mime str) str:
     return ""
 
 fn unquote_parameter(value str) str:
+    ## Returns `unquote_parameter`.
     if value.len < 2 or value.ptr()[0] != 34 or value.ptr()[value.len - 1] != 34:
         return value
     var raw = string.substring(value, 1, value.len - 1)
@@ -239,6 +251,7 @@ fn unquote_parameter(value str) str:
     return out.to_str()
 
 fn split_semicolons(text str) vec(str):
+    ## Runs `split_semicolons`.
     var out = vec(str)(0)
     var data = text.ptr()
     var start usize = 0
@@ -259,6 +272,7 @@ fn split_semicolons(text str) vec(str):
     return out
 
 export fn parse(text str) Result(MediaType, Err):
+    ## Parses a value from text.
     var parts = split_semicolons(text)
     if parts.len == 0:
         return Err.Message("empty media type")
@@ -291,6 +305,7 @@ export fn parse(text str) Result(MediaType, Err):
     return Fine(MediaType(main, sub, parameters))
 
 fn parameter_text(value str) str:
+    ## Returns `parameter_text`.
     var needs_quote = value.len == 0
     var data = value.ptr()
     for i in range(value.len):
@@ -310,12 +325,14 @@ fn parameter_text(value str) str:
     return out.to_str()
 
 export fn format(media MediaType) str:
+    ## Formats a value as text.
     var out = media.main_type + "/" + media.subtype
     for i in range(media.parameters.len):
         out = out + "; " + media.parameters[i].name + "=" + parameter_text(media.parameters[i].value)
     return out
 
 export fn parameter(media MediaType, name str) Option(str):
+    ## Runs `parameter`.
     var key = string.to_lower(name)
     for i in range(media.parameters.len):
         if media.parameters[i].name == key:
@@ -323,6 +340,7 @@ export fn parameter(media MediaType, name str) Option(str):
     return None
 
 export fn with_parameter(media MediaType, name str, value str) MediaType:
+    ## Returns `with_parameter`.
     var key = string.to_lower(name)
     var params = vec(Parameter)(0)
     var replaced = false
@@ -337,12 +355,14 @@ export fn with_parameter(media MediaType, name str, value str) MediaType:
     return MediaType(media.main_type, media.subtype, params)
 
 fn t_mime_ok(text str) MediaType:
+    ## Test helper for mime ok.
     var media = parse(text) else:
         assert false
         return MediaType("", "", vec(Parameter)(0))
     return media
 
 fn t_mime_err(text str):
+    ## Test helper for mime err.
     match parse(text):
         Fine(_):
             assert false

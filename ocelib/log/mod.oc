@@ -1,39 +1,50 @@
+## Leveled logging to standard error.
+##
 ## SPDX-License-Identifier: GPL-3.0-only
 ## (C) Navid Momtahen - 2026
 
 use std/fmt
 use std/stdio
 
+## Binds the external `time` function.
 extern "C" fn time(value ptr(i64)) i64 :: "time"
 
 export enum Level:
+    ## Represents a `Level` value.
     Debug
     Info
     Warn
     Error
 
 export type Logger:
+    ## Represents a `Logger` value.
     name       str
     minimum    Level
     to_stderr  bool
     timestamps bool
 
 export fn new(name str) ref Logger:
+    ## Creates a new value.
     return make Logger(name, Level.Info, true, false)
 
 export fn with_level(name str, minimum Level) ref Logger:
+    ## Returns `with_level`.
     return make Logger(name, minimum, true, false)
 
 export fn set_level(logger ref Logger, minimum Level):
+    ## Sets level.
     logger.minimum = minimum
 
 export fn set_stderr(logger ref Logger, enabled bool):
+    ## Sets stderr.
     logger.to_stderr = enabled
 
 export fn set_timestamps(logger ref Logger, enabled bool):
+    ## Sets timestamps.
     logger.timestamps = enabled
 
 export fn level_rank(level Level) i32:
+    ## Returns `level_rank`.
     if level is Debug:
         return 0
     elif level is Info:
@@ -44,6 +55,7 @@ export fn level_rank(level Level) i32:
         return 3
 
 export fn level_text(level Level) str:
+    ## Returns `level_text`.
     if level is Debug:
         return "DEBUG"
     elif level is Info:
@@ -54,9 +66,11 @@ export fn level_text(level Level) str:
         return "ERROR"
 
 export fn enabled(logger ref Logger, level Level) bool:
+    ## Reports whether `enabled` holds.
     return level_rank(level) >= level_rank(logger.minimum)
 
 export fn log(logger ref Logger, level Level, message str):
+    ## Runs `log`.
     if !enabled(logger, level):
         return
     var line = ""
@@ -71,33 +85,43 @@ export fn log(logger ref Logger, level Level, message str):
         stdio.writeln(line)
 
 export fn debug(logger ref Logger, message str):
+    ## Runs `debug`.
     log(logger, Level.Debug, message)
 
 export fn info(logger ref Logger, message str):
+    ## Runs `info`.
     log(logger, Level.Info, message)
 
 export fn warn(logger ref Logger, message str):
+    ## Runs `warn`.
     log(logger, Level.Warn, message)
 
 export fn error(logger ref Logger, message str):
+    ## Runs `error`.
     log(logger, Level.Error, message)
 
 export fn logf(T ...)(logger ref Logger, level Level, template str, args T ...) where T ...: fmt.Format:
+    ## Runs `logf`.
     log(logger, level, fmt.format(template, args ...))
 
 export fn debugf(T ...)(logger ref Logger, template str, args T ...) where T ...: fmt.Format:
+    ## Runs `debugf`.
     logf(logger, Level.Debug, template, args ...)
 
 export fn infof(T ...)(logger ref Logger, template str, args T ...) where T ...: fmt.Format:
+    ## Runs `infof`.
     logf(logger, Level.Info, template, args ...)
 
 export fn warnf(T ...)(logger ref Logger, template str, args T ...) where T ...: fmt.Format:
+    ## Runs `warnf`.
     logf(logger, Level.Warn, template, args ...)
 
 export fn errorf(T ...)(logger ref Logger, template str, args T ...) where T ...: fmt.Format:
+    ## Runs `errorf`.
     logf(logger, Level.Error, template, args ...)
 
 export fn flush():
+    ## Flushes buffered output.
     stdio.flush()
 
 test "log levels":

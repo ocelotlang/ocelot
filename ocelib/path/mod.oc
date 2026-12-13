@@ -1,21 +1,32 @@
+## Path inspection and manipulation.
+##
+## SPDX-License-Identifier: GPL-3.0-only
+## (C) Navid Momtahen - 2026
+
 use std/string
 
+## Binds the external `oc_fs_cwd` function.
 extern "C" fn oc_fs_cwd() str :: "oc_fs_cwd"
+## Binds the external `oc_fs_temp_dir` function.
 extern "C" fn oc_fs_temp_dir() str :: "oc_fs_temp_dir"
 
 export fn separator() str:
+    ## Returns `separator`.
     static if target.os == "windows":
         return "\\"
     else:
         return "/"
 
 fn is_sep(c u8) bool:
+    ## Reports whether a byte is a path separator.
     return c == 47 or c == 92
 
 export fn is_separator(c u8) bool:
+    ## Reports whether a byte is a path separator.
     return is_sep(c)
 
 export fn is_absolute(path str) bool:
+    ## Reports whether absolute.
     if path.len == 0:
         return false
     var data = path.ptr()
@@ -26,18 +37,22 @@ export fn is_absolute(path str) bool:
     return false
 
 export fn has_drive(path str) bool:
+    ## Reports whether the value has drive.
     if path.len < 2:
         return false
     var data = path.ptr()
     return data[1] == 58
 
 export fn current_dir() str:
+    ## Returns `current_dir`.
     return oc_fs_cwd()
 
 export fn temp_dir() str:
+    ## Returns `temp_dir`.
     return oc_fs_temp_dir()
 
 fn last_separator_before(path str, end usize) i32:
+    ## Returns `last_separator_before`.
     var data = path.ptr()
     var i = end
     for:
@@ -49,6 +64,7 @@ fn last_separator_before(path str, end usize) i32:
     return -1
 
 export fn basename(path str) str:
+    ## Returns `basename`.
     if path.len == 0:
         return ""
     var data = path.ptr()
@@ -61,6 +77,7 @@ export fn basename(path str) str:
     return string.substring(path, (at as usize) + 1, end)
 
 export fn dirname(path str) str:
+    ## Returns `dirname`.
     if path.len == 0:
         return "."
     var data = path.ptr()
@@ -79,6 +96,7 @@ export fn dirname(path str) str:
     return "."
 
 fn extension_dot(path str) i32:
+    ## Returns `extension_dot`.
     var data = path.ptr()
     var i = path.len
     for:
@@ -96,21 +114,25 @@ fn extension_dot(path str) i32:
     return -1
 
 export fn extension(path str) str:
+    ## Returns `extension`.
     var dot = extension_dot(path)
     if dot < 0:
         return ""
     return string.substring(path, (dot as usize) + 1, path.len)
 
 export fn stem(path str) str:
+    ## Returns `stem`.
     var dot = extension_dot(path)
     if dot < 0:
         return path
     return string.substring(path, 0, dot as usize)
 
 export fn file_stem(path str) str:
+    ## Returns `file_stem`.
     return stem(basename(path))
 
 export fn with_extension(path str, extension_value str) str:
+    ## Returns `with_extension`.
     var dot = extension_dot(path)
     var end = path.len
     if dot >= 0:
@@ -124,6 +146,7 @@ export fn with_extension(path str, extension_value str) str:
     return base + "." + ext
 
 export fn join(left str, right str) str:
+    ## Joins the parts into one value.
     if left.len == 0:
         return right
     if right.len == 0:
@@ -147,12 +170,14 @@ export fn join(left str, right str) str:
     return base + separator() + rest
 
 export fn join_all(parts vec(str)) str:
+    ## Returns `join_all`.
     var out = ""
     for i in range(parts.len):
         out = join(out, parts[i])
     return out
 
 export fn to_slash(path str) str:
+    ## Converts the value to slash.
     var data = path.ptr()
     var out = vec(u8)(0)
     for i in range(path.len):
@@ -163,6 +188,7 @@ export fn to_slash(path str) str:
     return out.to_str()
 
 export fn from_slash(path str) str:
+    ## Creates a value from slash.
     var data = path.ptr()
     var out = vec(u8)(0)
     var sep = separator()
@@ -175,6 +201,7 @@ export fn from_slash(path str) str:
     return out.to_str()
 
 export fn normalize(path str) str:
+    ## Returns `normalize`.
     if path.len == 0:
         return "."
     var data = path.ptr()
@@ -231,11 +258,13 @@ export fn normalize(path str) str:
     return out
 
 export fn absolute(path str) str:
+    ## Returns `absolute`.
     if is_absolute(path):
         return normalize(path)
     return normalize(join(current_dir(), path))
 
 export fn components(path str) vec(str):
+    ## Runs `components`.
     var out = vec(str)(0)
     if path.len == 0:
         return out

@@ -1,3 +1,5 @@
+## Temporary file creation and cleanup.
+##
 ## SPDX-License-Identifier: GPL-3.0-only
 ## (C) Navid Momtahen - 2026
 
@@ -6,14 +8,17 @@ use std/fs
 use std/path
 
 export type TempFile:
+    ## Represents a `TempFile` value.
     path str
 
 fn hex_digit(value u8) u8:
+    ## Returns the hexadecimal character for a nibble.
     if value < 10:
         return 48 + value
     return 87 + value
 
 fn random_text() str:
+    ## Returns `random_text`.
     var bytes = crypto.random_bytes(12)
     var out = vec(u8)(0)
     for i in range(bytes.len):
@@ -22,12 +27,15 @@ fn random_text() str:
     return out.to_str()
 
 export fn create(prefix str) Result(TempFile, Err):
+    ## Runs `create`.
     return create_with_suffix(prefix, ".tmp")
 
 export fn create_with_suffix(prefix str, suffix str) Result(TempFile, Err):
+    ## Creates with suffix.
     return create_in(path.temp_dir(), prefix, suffix)
 
 export fn create_in(directory str, prefix str, suffix str) Result(TempFile, Err):
+    ## Creates in.
     var name_prefix = prefix
     if name_prefix.len == 0:
         name_prefix = "ocelot"
@@ -42,6 +50,7 @@ export fn create_in(directory str, prefix str, suffix str) Result(TempFile, Err)
     return Err.Message("could not find a unique temporary file name")
 
 export fn create_path(prefix str) Result(str, Err):
+    ## Creates path.
     match create(prefix):
         Fine(value):
             return Fine(value.path)
@@ -49,21 +58,27 @@ export fn create_path(prefix str) Result(str, Err):
             return Err(e)
 
 export fn path_of(value TempFile) str:
+    ## Returns `path_of`.
     return value.path
 
 export fn write(value TempFile, text str) bool:
+    ## Writes the value.
     return fs.write_text(value.path, text)
 
 export fn append(value TempFile, text str) bool:
+    ## Appends a value.
     return fs.append_text(value.path, text)
 
 export fn read(value TempFile) Option(str):
+    ## Reads a value.
     return fs.read_text(value.path)
 
 export fn exists(value TempFile) bool:
+    ## Reports whether `exists` holds.
     return fs.exists(value.path)
 
 export fn remove(value TempFile) bool:
+    ## Removes the requested value.
     return fs.remove(value.path)
 
 test "temporary files":

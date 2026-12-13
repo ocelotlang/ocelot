@@ -1,15 +1,28 @@
+## A small YAML subset parser and writer.
+##
+## Binds the external `strtod` function.
+##
+## Binds the external `strtod` function.
+##
+## Binds the external `strtod` function.
+##
 ## SPDX-License-Identifier: GPL-3.0-only
 ## (C) Navid Momtahen - 2026
 
+## Binds the external `strtod` function.
 extern "C" fn strtod(s str, end ptr(u8)) f64 :: "strtod"
+## Binds the external `oc_fmt_i64` function.
 extern "C" fn oc_fmt_i64(v i64) str :: "oc_fmt_i64"
+## Binds the external `oc_fmt_f64` function.
 extern "C" fn oc_fmt_f64(v f64) str :: "oc_fmt_f64"
 
 export type Entry:
+    ## Represents a `Entry` value.
     key   str
     value Value
 
 export enum Value:
+    ## Represents a `Value` value.
     Null
     Bool(bool)
     Int(i64)
@@ -19,14 +32,17 @@ export enum Value:
     Map(vec(Entry))
 
 type Line:
+    ## Represents a `Line` value.
     indent usize
     text   str
 
 type Parser:
+    ## Represents a `Parser` value.
     lines vec(Line)
     pos   usize
 
 fn slice_str(text str, start usize, end usize) str:
+    ## Copies the bytes in the given range.
     var out = vec(u8)(0)
     var data = text.ptr()
     for i in range(start, end):
@@ -34,14 +50,17 @@ fn slice_str(text str, start usize, end usize) str:
     return out.to_str()
 
 fn put(out vec(u8), text str):
+    ## Appends a value to the destination.
     var data = text.ptr()
     for i in range(text.len):
         out.push(data[i])
 
 fn is_space(c u8) bool:
+    ## Reports whether a byte is whitespace.
     return c == 32 or c == 9
 
 fn trim(text str) str:
+    ## Removes surrounding whitespace.
     var data = text.ptr()
     var start usize = 0
     var end = text.len
@@ -56,6 +75,7 @@ fn trim(text str) str:
     return slice_str(text, start, end)
 
 fn add_line(out vec(Line), text str):
+    ## Adds line.
     var data = text.ptr()
     var start usize = 0
     var end = text.len
@@ -92,6 +112,7 @@ fn add_line(out vec(Line), text str):
     out.push(Line(start, content))
 
 fn split_lines(text str) vec(Line):
+    ## Runs `split_lines`.
     var out = vec(Line)(0)
     var data = text.ptr()
     var start usize = 0
@@ -103,14 +124,17 @@ fn split_lines(text str) vec(Line):
     return out
 
 fn first(text str) u8:
+    ## Returns the first element.
     return text.ptr()[0]
 
 fn is_list_item(text str) bool:
+    ## Reports whether list item.
     if text.len == 0 or first(text) != 45:
         return false
     return text.len == 1 or is_space(text.ptr()[1])
 
 fn find_colon(text str) i32:
+    ## Finds colon.
     var data = text.ptr()
     var in_single = false
     var in_double = false
@@ -125,6 +149,7 @@ fn find_colon(text str) i32:
     return -1
 
 fn parse_int(text str) Option(i64):
+    ## Parses an integer from text.
     if text.len == 0:
         return None
     var data = text.ptr()
@@ -149,6 +174,7 @@ fn parse_int(text str) Option(i64):
     return Some(n)
 
 fn numeric_start(text str) bool:
+    ## Reports whether a byte can start a number.
     if text.len == 0:
         return false
     var data = text.ptr()
@@ -160,6 +186,7 @@ fn numeric_start(text str) bool:
     return c >= 48 and c <= 57
 
 fn parse_scalar(text str) Result(Value, Err):
+    ## Parses scalar.
     var value = trim(text)
     if value.len == 0:
         return Fine(Value.Null)
@@ -211,6 +238,7 @@ fn parse_scalar(text str) Result(Value, Err):
     return Fine(Value.Str(value))
 
 fn parse_block(p ref Parser, indent usize) Result(Value, Err):
+    ## Parses block.
     if p.pos >= p.lines.len:
         return Fine(Value.Null)
     if p.lines[p.pos].indent < indent:
@@ -224,6 +252,7 @@ fn parse_block(p ref Parser, indent usize) Result(Value, Err):
     return parse_map(p, p.lines[p.pos].indent)
 
 fn parse_list(p ref Parser, indent usize) Result(Value, Err):
+    ## Parses list.
     var items = vec(Value)(0)
     for:
         if p.pos >= p.lines.len:
@@ -247,6 +276,7 @@ fn parse_list(p ref Parser, indent usize) Result(Value, Err):
     return Fine(Value.List(items))
 
 fn parse_map(p ref Parser, indent usize) Result(Value, Err):
+    ## Parses map.
     var entries = vec(Entry)(0)
     for:
         if p.pos >= p.lines.len:
@@ -284,6 +314,7 @@ fn parse_map(p ref Parser, indent usize) Result(Value, Err):
     return Fine(Value.Map(entries))
 
 export fn parse(text str) Result(Value, Err):
+    ## Parses a value from text.
     var p = make Parser(split_lines(text), 0)
     if p.lines.len == 0:
         return Fine(Value.Null)
@@ -295,10 +326,12 @@ export fn parse(text str) Result(Value, Err):
     return Fine(value)
 
 fn indent(out vec(u8), depth usize):
+    ## Runs `indent`.
     for i in range(depth * 2):
         out.push(32)
 
 fn emit_scalar(out vec(u8), value Value):
+    ## Runs `emit_scalar`.
     if value is Null:
         put(out, "null")
     elif value is Bool(v):
@@ -333,6 +366,7 @@ fn emit_scalar(out vec(u8), value Value):
         put(out, "{}")
 
 fn emit_list(out vec(u8), items vec(Value), depth usize):
+    ## Runs `emit_list`.
     if items.len == 0:
         put(out, "[]")
         return
@@ -357,6 +391,7 @@ fn emit_list(out vec(u8), items vec(Value), depth usize):
             emit_scalar(out, items[i])
 
 fn emit_map(out vec(u8), entries vec(Entry), depth usize):
+    ## Runs `emit_map`.
     if entries.len == 0:
         put(out, "{}")
         return
@@ -383,6 +418,7 @@ fn emit_map(out vec(u8), entries vec(Entry), depth usize):
             emit_scalar(out, entries[i].value)
 
 fn emit(out vec(u8), value Value, depth usize):
+    ## Emits a value.
     if value is List(items):
         emit_list(out, items, depth)
     elif value is Map(entries):
@@ -391,11 +427,13 @@ fn emit(out vec(u8), value Value, depth usize):
         emit_scalar(out, value)
 
 export fn stringify(value Value) str:
+    ## Serializes the value to text.
     var out = vec(u8)(0)
     emit(out, value, 0)
     return out.to_str()
 
 export fn get(value Value, key str) Option(Value):
+    ## Returns the requested value.
     if value is Map(entries):
         for i in range(entries.len):
             if entries[i].key == key:
@@ -405,6 +443,7 @@ export fn get(value Value, key str) Option(Value):
         return None
 
 export fn index(value Value, at usize) Option(Value):
+    ## Returns the element at an index.
     if value is List(items):
         if at < items.len:
             return Some(items[at])
@@ -413,12 +452,14 @@ export fn index(value Value, at usize) Option(Value):
         return None
 
 fn t_yaml_ok(text str) Value:
+    ## Test helper for yaml ok.
     var value = parse(text) else:
         assert false
         return Value.Null
     return value
 
 fn t_yaml_err(text str):
+    ## Test helper for yaml err.
     match parse(text):
         Fine(_):
             assert false
@@ -426,6 +467,7 @@ fn t_yaml_err(text str):
             assert true
 
 fn t_yaml_get(value Value, key str) str:
+    ## Test helper for yaml get.
     var found = get(value, key) else:
         return "<missing>"
     return stringify(found)

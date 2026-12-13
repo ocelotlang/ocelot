@@ -1,12 +1,28 @@
+## JSON parsing, building, and serialization.
+##
+## Binds the external `strtod` function.
+##
+## Binds the external `strtod` function.
+##
+## Binds the external `strtod` function.
+##
+## SPDX-License-Identifier: GPL-3.0-only
+## (C) Navid Momtahen - 2026
+
+## Binds the external `strtod` function.
 extern "C" fn strtod(s str, end ptr(u8)) f64 :: "strtod"
+## Binds the external `oc_fmt_i64` function.
 extern "C" fn oc_fmt_i64(v i64) str :: "oc_fmt_i64"
+## Binds the external `oc_fmt_f64` function.
 extern "C" fn oc_fmt_f64(v f64) str :: "oc_fmt_f64"
 
 export type Field:
+    ## Represents a `Field` value.
     key   str
     value Value
 
 export enum Value:
+    ## Represents a `Value` value.
     Null
     Bool(bool)
     Int(i64)
@@ -16,15 +32,18 @@ export enum Value:
     Object(vec(Field))
 
 type Parser:
+    ## Represents a `Parser` value.
     text str
     data ptr(u8)
     len  usize
     pos  usize
 
 fn parser(text str) ref Parser:
+    ## Returns `parser`.
     return make Parser(text, text.ptr(), text.len, 0)
 
 fn skip_ws(p ref Parser):
+    ## Runs `skip_ws`.
     for:
         if p.pos >= p.len:
             break
@@ -35,6 +54,7 @@ fn skip_ws(p ref Parser):
             break
 
 fn slice_str(text str, start usize, end usize) str:
+    ## Copies the bytes in the given range.
     var out = vec(u8)(0)
     var data = text.ptr()
     for i in range(start, end):
@@ -42,21 +62,25 @@ fn slice_str(text str, start usize, end usize) str:
     return out.to_str()
 
 fn put(out vec(u8), text str):
+    ## Appends a value to the destination.
     var data = text.ptr()
     for i in range(text.len):
         out.push(data[i])
 
 fn newline_indent(out vec(u8), indent usize):
+    ## Runs `newline_indent`.
     out.push(10)
     for i in range(indent * 4):
         out.push(32)
 
 fn hex_char(value u8) u8:
+    ## Returns `hex_char`.
     if value < 10:
         return 48 + value
     return 87 + value
 
 fn hex_digit(c u8) u8:
+    ## Returns the hexadecimal character for a nibble.
     if c >= 48 and c <= 57:
         return c - 48
     if c >= 97 and c <= 102:
@@ -66,6 +90,7 @@ fn hex_digit(c u8) u8:
     return 255
 
 fn parse_hex4(p ref Parser) Result(u32, Err):
+    ## Parses hex4.
     if p.pos + 4 > p.len:
         return Err.Message("incomplete unicode escape")
     var value u32 = 0
@@ -78,6 +103,7 @@ fn parse_hex4(p ref Parser) Result(u32, Err):
     return Fine(value)
 
 fn push_utf8(out vec(u8), cp u32):
+    ## Adds utf8.
     if cp < 0x80:
         out.push(cp as u8)
     elif cp < 0x800:
@@ -94,6 +120,7 @@ fn push_utf8(out vec(u8), cp u32):
         out.push((0x80 | (cp & 0x3F)) as u8)
 
 fn parse_string(p ref Parser) Result(str, Err):
+    ## Parses string.
     if p.pos >= p.len or p.data[p.pos] != 34:
         return Err.Message("expected a string")
     p.pos += 1
@@ -152,6 +179,7 @@ fn parse_string(p ref Parser) Result(str, Err):
     return Err.Message("unterminated string")
 
 fn parse_number(p ref Parser) Result(Value, Err):
+    ## Parses number.
     var start = p.pos
     if p.data[p.pos] == 45:
         p.pos += 1
@@ -218,6 +246,7 @@ fn parse_number(p ref Parser) Result(Value, Err):
     return Fine(Value.Int(magnitude as i64))
 
 fn parse_array(p ref Parser, depth usize) Result(Value, Err):
+    ## Parses an array value.
     p.pos += 1
     var items = vec(Value)(0)
     skip_ws(p)
@@ -240,6 +269,7 @@ fn parse_array(p ref Parser, depth usize) Result(Value, Err):
         return Err.Message("expected `,` or `]`")
 
 fn parse_object(p ref Parser, depth usize) Result(Value, Err):
+    ## Parses object.
     p.pos += 1
     var fields = vec(Field)(0)
     skip_ws(p)
@@ -270,6 +300,7 @@ fn parse_object(p ref Parser, depth usize) Result(Value, Err):
         return Err.Message("expected `,` or `}`")
 
 fn parse_literal(p ref Parser, literal str) bool:
+    ## Parses literal.
     if p.pos + literal.len > p.len:
         return false
     var data = literal.ptr()
@@ -280,6 +311,7 @@ fn parse_literal(p ref Parser, literal str) bool:
     return true
 
 fn parse_value(p ref Parser, depth usize) Result(Value, Err):
+    ## Parses one value.
     if depth > 256:
         return Err.Message("nesting is too deep")
     skip_ws(p)
@@ -310,6 +342,7 @@ fn parse_value(p ref Parser, depth usize) Result(Value, Err):
     return Err.Message("expected a value")
 
 export fn parse(text str) Result(Value, Err):
+    ## Parses a value from text.
     var p = parser(text)
     var value = parse_value(p, 0)?
     skip_ws(p)
@@ -318,6 +351,7 @@ export fn parse(text str) Result(Value, Err):
     return Fine(value)
 
 fn put_json_str(out vec(u8), text str):
+    ## Runs `put_json_str`.
     out.push(34)
     var data = text.ptr()
     for i in range(text.len):
@@ -349,6 +383,7 @@ fn put_json_str(out vec(u8), text str):
     out.push(34)
 
 fn emit(out vec(u8), value Value, pretty bool, indent usize):
+    ## Emits a value.
     if value is Null:
         put(out, "null")
     elif value is Bool(v):
@@ -396,16 +431,19 @@ fn emit(out vec(u8), value Value, pretty bool, indent usize):
         out.push(125)
 
 export fn stringify(value Value) str:
+    ## Serializes the value to text.
     var out = vec(u8)(0)
     emit(out, value, false, 0)
     return out.to_str()
 
 export fn pretty(value Value) str:
+    ## Returns `pretty`.
     var out = vec(u8)(0)
     emit(out, value, true, 0)
     return out.to_str()
 
 export fn get(value Value, key str) Option(Value):
+    ## Returns the requested value.
     if value is Object(fields):
         for i in range(fields.len):
             if fields[i].key == key:
@@ -415,6 +453,7 @@ export fn get(value Value, key str) Option(Value):
         return None
 
 export fn index(value Value, at usize) Option(Value):
+    ## Returns the element at an index.
     if value is Array(items):
         if at < items.len:
             return Some(items[at])
@@ -423,24 +462,28 @@ export fn index(value Value, at usize) Option(Value):
         return None
 
 export fn as_str(value Value) Option(str):
+    ## Runs `as_str`.
     if value is Str(v):
         return Some(v)
     else:
         return None
 
 export fn as_int(value Value) Option(i64):
+    ## Runs `as_int`.
     if value is Int(v):
         return Some(v)
     else:
         return None
 
 export fn as_float(value Value) Option(f64):
+    ## Runs `as_float`.
     if value is Float(v):
         return Some(v)
     else:
         return None
 
 export fn as_bool(value Value) Option(bool):
+    ## Runs `as_bool`.
     if value is Bool(v):
         return Some(v)
     else:
@@ -460,12 +503,14 @@ test "json parse and stringify":
     assert stringify(item) == "2"
 
 fn t_json_ok(text str) Value:
+    ## Test helper for json ok.
     var value = parse(text) else:
         assert false
         return Value.Null
     return value
 
 fn t_json_err(text str):
+    ## Test helper for json err.
     match parse(text):
         Fine(_):
             assert false
@@ -473,6 +518,7 @@ fn t_json_err(text str):
             assert true
 
 fn t_json_str(value Value) str:
+    ## Test helper for json str.
     return stringify(value)
 
 test "json pretty and accessors":

@@ -1,69 +1,104 @@
+## TCP and UDP sockets built on the platform networking layer.
+##
+## Binds the external `oc_net_init` function.
+##
+## Binds the external `oc_net_init` function.
+##
+## Binds the external `oc_net_init` function.
+##
+## SPDX-License-Identifier: GPL-3.0-only
+## (C) Navid Momtahen - 2026
+
+## Binds the external `oc_net_init` function.
 extern "C" fn oc_net_init() i32 :: "oc_net_init"
+## Binds the external `oc_net_tcp_listen` function.
 extern "C" fn oc_net_tcp_listen(host str, port i32, backlog i32) isize :: "oc_net_tcp_listen"
+## Binds the external `oc_net_tcp_connect` function.
 extern "C" fn oc_net_tcp_connect(host str, port i32) isize :: "oc_net_tcp_connect"
+## Binds the external `oc_net_udp_bind` function.
 extern "C" fn oc_net_udp_bind(host str, port i32) isize :: "oc_net_udp_bind"
+## Binds the external `oc_net_udp_connect` function.
 extern "C" fn oc_net_udp_connect(host str, port i32) isize :: "oc_net_udp_connect"
+## Binds the external `oc_net_accept` function.
 extern "C" fn oc_net_accept(handle isize) isize :: "oc_net_accept"
+## Binds the external `oc_net_send` function.
 extern "C" fn oc_net_send(handle isize, data ptr(u8), len usize) isize :: "oc_net_send"
+## Binds the external `oc_net_recv` function.
 extern "C" fn oc_net_recv(handle isize, data ptr(u8), cap usize) isize :: "oc_net_recv"
+## Binds the external `oc_net_close` function.
 extern "C" fn oc_net_close(handle isize) void :: "oc_net_close"
+## Binds the external `oc_net_shutdown` function.
 extern "C" fn oc_net_shutdown(handle isize, how i32) i32 :: "oc_net_shutdown"
+## Binds the external `oc_net_set_timeout` function.
 extern "C" fn oc_net_set_timeout(handle isize, ms i32) i32 :: "oc_net_set_timeout"
+## Binds the external `oc_net_local_port` function.
 extern "C" fn oc_net_local_port(handle isize) i32 :: "oc_net_local_port"
+## Binds the external `oc_net_last_error` function.
 extern "C" fn oc_net_last_error() i32 :: "oc_net_last_error"
 
 export type Socket:
+    ## Represents a `Socket` value.
     handle isize
 
 export fn init() bool:
+    ## Reports whether `init` holds.
     return oc_net_init() == 0
 
 export fn tcp_listen(host str, port i32) Result(Socket, Err):
+    ## Runs `tcp_listen`.
     var handle = oc_net_tcp_listen(host, port, 128)
     if handle < 0:
         return Err.Message("could not listen")
     return Fine(Socket(handle))
 
 export fn tcp_connect(host str, port i32) Result(Socket, Err):
+    ## Runs `tcp_connect`.
     var handle = oc_net_tcp_connect(host, port)
     if handle < 0:
         return Err.Message("could not connect")
     return Fine(Socket(handle))
 
 export fn udp_bind(host str, port i32) Result(Socket, Err):
+    ## Runs `udp_bind`.
     var handle = oc_net_udp_bind(host, port)
     if handle < 0:
         return Err.Message("could not bind")
     return Fine(Socket(handle))
 
 export fn udp_connect(host str, port i32) Result(Socket, Err):
+    ## Runs `udp_connect`.
     var handle = oc_net_udp_connect(host, port)
     if handle < 0:
         return Err.Message("could not connect")
     return Fine(Socket(handle))
 
 export fn accept(listener Socket) Result(Socket, Err):
+    ## Accepts a connection.
     var handle = oc_net_accept(listener.handle)
     if handle < 0:
         return Err.Message("could not accept")
     return Fine(Socket(handle))
 
 export fn send(socket Socket, data vec(u8)) Result(usize, Err):
+    ## Sends data.
     var sent = oc_net_send(socket.handle, data.ptr(), data.len)
     if sent < 0:
         return Err.Message("could not send")
     return Fine(sent as usize)
 
 export fn send_bytes(socket Socket, data ptr(u8), length usize) Result(usize, Err):
+    ## Runs `send_bytes`.
     var sent = oc_net_send(socket.handle, data, length)
     if sent < 0:
         return Err.Message("could not send")
     return Fine(sent as usize)
 
 export fn send_text(socket Socket, text str) Result(usize, Err):
+    ## Runs `send_text`.
     return send_bytes(socket, text.ptr(), text.len)
 
 export fn recv(socket Socket, capacity usize) Result(vec(u8), Err):
+    ## Receives data.
     var buffer = vec(u8)(capacity)
     var count = oc_net_recv(socket.handle, buffer.ptr(), capacity)
     if count < 0:
@@ -74,6 +109,7 @@ export fn recv(socket Socket, capacity usize) Result(vec(u8), Err):
     return Fine(out)
 
 export fn recv_text(socket Socket, capacity usize) Result(str, Err):
+    ## Runs `recv_text`.
     match recv(socket, capacity):
         Fine(data):
             return Fine(data.to_str())
@@ -81,24 +117,31 @@ export fn recv_text(socket Socket, capacity usize) Result(str, Err):
             return Err(e)
 
 export fn recv_into(socket Socket, buffer ptr(u8), capacity usize) isize:
+    ## Returns `recv_into`.
     return oc_net_recv(socket.handle, buffer, capacity)
 
 export fn close(socket Socket):
+    ## Closes the handle.
     oc_net_close(socket.handle)
 
 export fn shutdown(socket Socket, how i32) bool:
+    ## Reports whether `shutdown` holds.
     return oc_net_shutdown(socket.handle, how) == 0
 
 export fn set_timeout(socket Socket, ms i32) bool:
+    ## Sets timeout.
     return oc_net_set_timeout(socket.handle, ms) == 0
 
 export fn local_port(socket Socket) i32:
+    ## Returns `local_port`.
     return oc_net_local_port(socket.handle)
 
 export fn last_error() i32:
+    ## Returns `last_error`.
     return oc_net_last_error()
 
 fn serve_once(listener Socket) i32:
+    ## Serves once.
     var client = accept(listener) else:
         return -1
     match recv(client, 64):

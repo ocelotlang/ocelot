@@ -1,0 +1,378 @@
+## WebSocket client handshakes and message framing.
+##
+## The client side performs the RFC 6455 HTTP upgrade and masks outgoing frames.
+## The server side accepts an upgraded connection and replies with unmasked
+## frames. Secure WebSockets (`wss`) are not supported by `std/net`.
+##
+## SPDX-License-Identifier: GPL-3.0-only
+## (C) Navid Momtahen - 2026
+
+use std/crypto
+use std/crypto/legacy/sha1
+use std/encoding/base64
+use std/fmt
+use std/net
+use std/string
+use std/url
+
+const GUID = "258EAFA5-E914-47DA-95CA-C5AB0DC85B11"
+
+export type Frame:
+    ## One WebSocket frame.
+    fin     bool
+    opcode  u8
+    payload vec(u8)
+
+export type Client:
+    ## A connected, upgraded WebSocket endpoint.
+    socket net.Socket
+    buffer vec(u8)
+    closed bool
+    mask   bool
+
+export enum Message:
+    ## A decoded WebSocket message.
+    Text(str)
+    Binary(vec(u8))
+    Close(str)
+    Ping(vec(u8))
+    Pong(vec(u8))
+
+fn bytes_of(text str) vec(u8):
+    ## Copies the bytes of a string.
+    var out = vec(u8)(0)
+    var data = text.ptr()
+    for i in range(text.len):
+        out.push(data[i])
+    return out
+
+fn bytes_to_str(data vec(u8), start usize, end usize) str:
+    ## Copies a byte range to a string.
+    var out = vec(u8)(0)
+    for i in range(start, end):
+        out.push(data[i])
+    return out.to_str()
+
+fn consume(client ref Client, count usize):
+    ## Drops consumed bytes from the front of the buffer.
+    var kept = vec(u8)(0)
+    for i in range(count, client.buffer.len):
+        kept.push(client.buffer[i])
+    client.buffer.clear()
+    for i in range(kept.len):
+        client.buffer.push(kept[i])
+
+fn fill(client ref Client, needed usize) bool:
+    ## Reads until the buffer contains at least `needed` bytes.
+    for client.buffer.len < needed:
+        var chunk = net.recv(client.socket, 4096) else:
+            return false
+        if chunk.len == 0:
+            return false
+        for i in range(chunk.len):
+            client.buffer.push(chunk[i])
+    return true
+
+fn header_end(client ref Client) i32:
+    ## Finds the end of an HTTP header block in the buffer.
+    if client.buffer.len < 4:
+        return -1
+    for i in range(client.buffer.len - 3):
+        if client.buffer[i] == 13
+            and client.buffer[i + 1] == 10
+            and client.buffer[i + 2] == 13
+            and client.buffer[i + 3] == 10:
+            return (i + 4) as i32
+    return -1
+
+fn read_head(client ref Client) Result(str, Err):
+    ## Reads and consumes an HTTP request or response head.
+    for:
+        var end = header_end(client)
+        if end >= 0:
+            var head = bytes_to_str(client.buffer, 0, end as usize)
+            consume(client, end as usize)
+            return Fine(head)
+        var chunk = net.recv(client.socket, 4096) else:
+            return Err.Message("could not receive handshake data")
+        if chunk.len == 0:
+            return Err.Message("connection closed during handshake")
+        for i in range(chunk.len):
+            client.buffer.push(chunk[i])
+
+fn accept_key(key str) str:
+    ## Computes the `Sec-WebSocket-Accept` value for a client key.
+    return base64.encode(sha1.digest_str(key + GUID))
+
+fn header_value(head str, name str) Option(str):
+    ## Returns a case-insensitive HTTP header value.
+    var lines = string.split(head, "\r\n")
+    var prefix = string.to_lower(name) + ":"
+    for i in range(lines.len):
+        var lower = string.to_lower(lines[i])
+        if string.starts_with(lower, prefix):
+            return Some(string.trim(string.substring(lines[i], prefix.len, lines[i].len)))
+    return None
+
+fn send_all(socket net.Socket, data vec(u8)) Result(usize, Err):
+    ## Sends every byte, retrying partial writes.
+    var at usize = 0
+    for at < data.len:
+        var part = vec(u8)(0)
+        for i in range(at, data.len):
+            part.push(data[i])
+        var sent = net.send(socket, part) else:
+            return Err.Message("could not send websocket frame")
+        if sent == 0:
+            return Err.Message("connection closed while sending")
+        at += sent
+    return Fine(at)
+
+export fn connect(host str, port i32, path str, headers vec(str)) Result(ref Client, Err):
+    ## Connects and performs the client WebSocket handshake.
+    var socket = net.tcp_connect(host, port) else:
+        return Err.Message("could not connect")
+    var key = base64.encode(crypto.random_bytes(16))
+    var request = "GET " + path + " HTTP/1.1\r\n"
+    request = request + "Host: " + host + ":" + fmt.int(port as i64) + "\r\n"
+    request = request + "Upgrade: websocket\r\n"
+    request = request + "Connection: Upgrade\r\n"
+    request = request + "Sec-WebSocket-Key: " + key + "\r\n"
+    request = request + "Sec-WebSocket-Version: 13\r\n"
+    for i in range(headers.len):
+        request = request + headers[i] + "\r\n"
+    request = request + "\r\n"
+    match net.send_text(socket, request):
+        Fine(_):
+            pass
+        Err(e):
+            net.close(socket)
+            return Err(e)
+    var client = make Client(socket, vec(u8)(0), false, true)
+    var head = read_head(client) else:
+        net.close(socket)
+        return Err.Message("websocket handshake failed")
+    if !string.starts_with(head, "HTTP/1.1 101")
+        and !string.starts_with(head, "HTTP/1.0 101"):
+        net.close(socket)
+        return Err.Message("websocket handshake failed")
+    var expected = accept_key(key)
+    var actual = header_value(head, "Sec-WebSocket-Accept") else:
+        net.close(socket)
+        return Err.Message("missing websocket accept header")
+    if actual != expected:
+        net.close(socket)
+        return Err.Message("invalid websocket accept header")
+    return Fine(client)
+
+export fn connect_url(address str, headers vec(str)) Result(ref Client, Err):
+    ## Connects to a `ws://` URL.
+    var parsed = url.parse(address) else:
+        return Err.Message("invalid websocket URL")
+    if parsed.scheme != "ws" and parsed.scheme != "wss":
+        return Err.Message("unsupported websocket scheme")
+    if parsed.scheme == "wss":
+        return Err.Message("secure websockets are not supported")
+    var port = parsed.port
+    if port < 0:
+        port = 80
+    var path = parsed.path
+    if path.len == 0:
+        path = "/"
+    if parsed.query.len > 0:
+        path = path + "?" + parsed.query
+    return connect(parsed.host, port, path, headers)
+
+export fn accept(socket net.Socket) Result(ref Client, Err):
+    ## Accepts a client WebSocket handshake on an upgraded HTTP connection.
+    var client = make Client(socket, vec(u8)(0), false, false)
+    var head = read_head(client) else:
+        return Err.Message("websocket handshake failed")
+    if !string.starts_with(head, "GET "):
+        return Err.Message("not a websocket request")
+    var key = header_value(head, "Sec-WebSocket-Key") else:
+        return Err.Message("missing websocket key")
+    var response = "HTTP/1.1 101 Switching Protocols\r\n"
+    response = response + "Upgrade: websocket\r\n"
+    response = response + "Connection: Upgrade\r\n"
+    response = response + "Sec-WebSocket-Accept: " + accept_key(key) + "\r\n\r\n"
+    match net.send_text(socket, response):
+        Fine(_):
+            pass
+        Err(e):
+            return Err(e)
+    return Fine(client)
+
+export fn accept_listener(listener net.Socket) Result(ref Client, Err):
+    ## Accepts a TCP connection and then its WebSocket handshake.
+    var socket = net.accept(listener) else:
+        return Err(e)
+    return accept(socket)
+
+export fn read_frame(client ref Client) Result(Frame, Err):
+    ## Reads one WebSocket frame.
+    if client.closed:
+        return Err.Message("websocket is closed")
+    if !fill(client, 2):
+        return Err.Message("connection closed while reading frame")
+    var first = client.buffer[0]
+    var second = client.buffer[1]
+    var fin = (first & 0x80) != 0
+    var opcode = first & 0x0F
+    var masked = (second & 0x80) != 0
+    var length = (second & 0x7F) as usize
+    var at usize = 2
+    if length == 126:
+        if !fill(client, at + 2):
+            return Err.Message("connection closed while reading frame length")
+        length = ((client.buffer[at] as usize) << 8) | (client.buffer[at + 1] as usize)
+        at += 2
+    elif length == 127:
+        if !fill(client, at + 8):
+            return Err.Message("connection closed while reading frame length")
+        length = 0
+        for i in range(8):
+            length = (length << 8) | (client.buffer[at + i] as usize)
+        at += 8
+    var mask = vec(u8)(0)
+    if masked:
+        if !fill(client, at + 4):
+            return Err.Message("connection closed while reading frame mask")
+        for i in range(4):
+            mask.push(client.buffer[at + i])
+        at += 4
+    if !fill(client, at + length):
+        return Err.Message("connection closed while reading frame payload")
+    var payload = vec(u8)(0)
+    for i in range(length):
+        var value = client.buffer[at + i]
+        if masked:
+            value = value ^ mask[i % 4]
+        payload.push(value)
+    consume(client, at + length)
+    if opcode == 8:
+        client.closed = true
+    return Fine(Frame(fin, opcode, payload))
+
+fn write_frame(client ref Client, opcode u8, payload vec(u8)) Result(usize, Err):
+    ## Writes one masked client frame.
+    var header = vec(u8)(0)
+    header.push(opcode | 0x80)
+    var mask_bit u8 = 0
+    if client.mask:
+        mask_bit = 0x80
+    var length = payload.len
+    if length < 126:
+        header.push(mask_bit | (length as u8))
+    elif length <= 0xFFFF:
+        header.push(mask_bit | 126)
+        header.push(((length >> 8) & 0xFF) as u8)
+        header.push((length & 0xFF) as u8)
+    else:
+        header.push(mask_bit | 127)
+        var size = length as u64
+        var i = 8
+        for:
+            if i == 0:
+                break
+            i -= 1
+            header.push(((size >> (i * 8)) & 0xFF) as u8)
+    var mask = vec(u8)(0)
+    if client.mask:
+        mask = crypto.random_bytes(4)
+        for i in range(4):
+            header.push(mask[i])
+    var frame = vec(u8)(0)
+    for i in range(header.len):
+        frame.push(header[i])
+    for i in range(payload.len):
+        if client.mask:
+            frame.push(payload[i] ^ mask[i % 4])
+        else:
+            frame.push(payload[i])
+    return send_all(client.socket, frame)
+
+export fn send_text(client ref Client, text str) Result(usize, Err):
+    ## Sends a text message.
+    return write_frame(client, 1, bytes_of(text))
+
+export fn send_binary(client ref Client, data vec(u8)) Result(usize, Err):
+    ## Sends a binary message.
+    return write_frame(client, 2, data)
+
+export fn send_ping(client ref Client, data vec(u8)) Result(usize, Err):
+    ## Sends a ping control frame.
+    return write_frame(client, 9, data)
+
+export fn send_pong(client ref Client, data vec(u8)) Result(usize, Err):
+    ## Sends a pong control frame.
+    return write_frame(client, 10, data)
+
+export fn send_close(client ref Client, reason str) Result(usize, Err):
+    ## Sends a close control frame and marks the client closed.
+    var result = write_frame(client, 8, bytes_of(reason))
+    client.closed = true
+    return result
+
+export fn recv(client ref Client) Result(Message, Err):
+    ## Reads and decodes one WebSocket frame.
+    var frame = read_frame(client) else:
+        return Err.Message("could not read websocket frame")
+    if frame.opcode == 1:
+        return Fine(Message.Text(frame.payload.to_str()))
+    if frame.opcode == 2:
+        return Fine(Message.Binary(frame.payload))
+    if frame.opcode == 8:
+        return Fine(Message.Close(frame.payload.to_str()))
+    if frame.opcode == 9:
+        return Fine(Message.Ping(frame.payload))
+    if frame.opcode == 10:
+        return Fine(Message.Pong(frame.payload))
+    return Err.Message("unknown websocket opcode")
+
+export fn close(client ref Client):
+    ## Sends a close frame and closes the socket.
+    if !client.closed:
+        send_close(client, "")
+    net.close(client.socket)
+    client.closed = true
+
+fn serve_once(listener net.Socket) i32:
+    ## Serves once.
+    var socket = net.accept(listener) else:
+        return -1
+    var client = accept(socket) else:
+        net.close(socket)
+        return -1
+    var message = recv(client) else:
+        net.close(socket)
+        return -1
+    if message is Text(text):
+        send_text(client, "echo:" + text)
+    close(client)
+    return 0
+
+test "websocket accept key":
+    assert accept_key("dGhlIHNhbXBsZSBub25jZQ==") == "s3pPLMBiTxaQ9kYGzzhZRbK+xOo="
+
+test "websocket echo":
+    var listener = net.tcp_listen("127.0.0.1", 0) else:
+        assert false
+    var port = net.local_port(listener)
+    var server = spawn serve_once(listener)
+    var client = connect("127.0.0.1", port, "/echo", vec(str)(0)) else:
+        assert false
+    match send_text(client, "hello"):
+        Fine(_):
+            pass
+        Err(_):
+            assert false
+    var message = recv(client) else:
+        assert false
+    if message is Text(text):
+        assert text == "echo:hello"
+    else:
+        assert false
+    close(client)
+    assert server.join() == 0
+    net.close(listener)

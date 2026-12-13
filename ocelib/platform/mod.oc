@@ -4,6 +4,7 @@
 ## (C) Navid Momtahen - 2026
 
 export enum Platform:
+    ## Represents a `Platform` value.
     Linux
     Windows
     MacOS
@@ -16,6 +17,7 @@ export enum Platform:
     Unknown
 
 export enum Architecture:
+    ## Represents a `Architecture` value.
     X86_64
     Arm64
     X86
@@ -29,11 +31,13 @@ export enum Architecture:
     Unknown
 
 export enum Family:
+    ## Represents a `Family` value.
     Unix
     Windows
     Unknown
 
 export enum Endian:
+    ## Represents a `Endian` value.
     Little
     Big
 
@@ -86,6 +90,7 @@ export fn architecture() Architecture:
         return Architecture.Unknown
 
 export fn family() Family:
+    ## Returns `family`.
     static if target.os == "windows":
         return Family.Windows
     elif target.os == "linux"
@@ -102,6 +107,7 @@ export fn family() Family:
         return Family.Unknown
 
 export fn endian() Endian:
+    ## Returns `endian`.
     static if target.arch == "s390x"
         or target.arch == "powerpc"
         or target.arch == "powerpc64"
@@ -114,51 +120,61 @@ export fn endian() Endian:
         return Endian.Little
 
 export fn is_unix() bool:
+    ## Reports whether unix.
     if family() is Unix:
         return true
     return false
 
 export fn is_windows() bool:
+    ## Reports whether windows.
     if family() is Windows:
         return true
     return false
 
 export fn is_linux() bool:
+    ## Reports whether linux.
     if platform() is Linux:
         return true
     return false
 
 export fn is_macos() bool:
+    ## Reports whether macos.
     if platform() is MacOS:
         return true
     return false
 
 export fn is_bsd() bool:
+    ## Reports whether bsd.
     if platform() is FreeBSD or platform() is OpenBSD or platform() is NetBSD or platform() is DragonFly:
         return true
     return false
 
 export fn is_android() bool:
+    ## Reports whether android.
     if platform() is Android:
         return true
     return false
 
 export fn is_ios() bool:
+    ## Reports whether ios.
     if platform() is IOS:
         return true
     return false
 
 export fn is_wasm() bool:
+    ## Reports whether wasm.
     if architecture() is Wasm32 or architecture() is Wasm64:
         return true
     return false
 
 export fn is_mobile() bool:
+    ## Reports whether mobile.
     if is_android() or is_ios():
         return true
     return false
 
 export fn pointer_bits() usize:
+    ## Returns `pointer_bits`.
     static if target.arch == "x86_64"
         or target.arch == "amd64"
         or target.arch == "arm64"
@@ -173,6 +189,7 @@ export fn pointer_bits() usize:
         return 32
 
 export fn is_64_bit() bool:
+    ## Reports whether 64 bit.
     return pointer_bits() == 64
 
 export fn os_name() str:
@@ -184,6 +201,7 @@ export fn arch_name() str:
     return target.arch
 
 export fn platform_name() str:
+    ## Returns `platform_name`.
     var value = platform()
     if value is Linux:
         return "linux"
@@ -207,6 +225,7 @@ export fn platform_name() str:
         return "unknown"
 
 export fn architecture_name() str:
+    ## Returns `architecture_name`.
     var value = architecture()
     if value is X86_64:
         return "x86_64"
@@ -236,24 +255,28 @@ export fn name() str:
     return platform_name() + "/" + architecture_name()
 
 export fn path_separator() str:
+    ## Returns `path_separator`.
     static if target.os == "windows":
         return "\\"
     else:
         return "/"
 
 export fn line_ending() str:
+    ## Returns `line_ending`.
     static if target.os == "windows":
         return "\r\n"
     else:
         return "\n"
 
 export fn executable_suffix() str:
+    ## Returns `executable_suffix`.
     static if target.os == "windows":
         return ".exe"
     else:
         return ""
 
 export fn shared_library_suffix() str:
+    ## Returns `shared_library_suffix`.
     static if target.os == "windows":
         return ".dll"
     elif target.os == "darwin" or target.os == "macos":

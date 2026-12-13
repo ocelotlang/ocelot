@@ -4,25 +4,31 @@
 ## (C) Navid Momtahen - 2026
 
 export type Table:
+    ## Represents a `Table` value.
     headers vec(str)
     rows    vec(vec(str))
 
 export type Reader:
+    ## Represents a `Reader` value.
     text      str
     at        usize
     delimiter u8
     quote     u8
 
 export fn new_reader(text str) ref Reader:
+    ## Creates reader.
     return make Reader(text, 0, 44, 34)
 
 export fn new_reader_with(text str, delimiter rune, quote rune) ref Reader:
+    ## Creates reader with.
     return make Reader(text, 0, delimiter as u8, quote as u8)
 
 fn finished(reader ref Reader) bool:
+    ## Reports whether `finished` holds.
     return reader.at >= reader.text.len
 
 fn push_slice(fields vec(str), text str, start usize, end usize):
+    ## Adds slice.
     var out = vec(u8)(0)
     var raw = text.ptr()
     for i in range(start, end):
@@ -30,6 +36,7 @@ fn push_slice(fields vec(str), text str, start usize, end usize):
     fields.push(out.to_str())
 
 fn parse_quoted(reader ref Reader) Result(str, Err):
+    ## Parses quoted.
     var out = vec(u8)(0)
     var raw = reader.text.ptr()
     for:
@@ -103,6 +110,7 @@ export fn parse(text str) Result(vec(vec(str)), Err):
     return parse_with(text, ',', '"')
 
 export fn parse_with(text str, delimiter rune, quote rune) Result(vec(vec(str)), Err):
+    ## Parses with.
     var reader = new_reader_with(text, delimiter, quote)
     var rows = vec(vec(str))(0)
     for:
@@ -126,12 +134,14 @@ export fn parse_table(text str) Result(Table, Err):
     return Fine(Table(headers, body))
 
 export fn header_index(table Table, name str) Option(usize):
+    ## Runs `header_index`.
     for i in range(table.headers.len):
         if table.headers[i] == name:
             return Some(i)
     return None
 
 export fn column(table Table, name str) Option(vec(str)):
+    ## Runs `column`.
     var index = header_index(table, name) else:
         return None
     var out = vec(str)(0)
@@ -143,6 +153,7 @@ export fn column(table Table, name str) Option(vec(str)):
     return Some(out)
 
 fn needs_quote(field str, delimiter u8, quote u8) bool:
+    ## Reports whether `needs_quote` holds.
     if field.len == 0:
         return false
     var raw = field.ptr()
@@ -155,6 +166,7 @@ fn needs_quote(field str, delimiter u8, quote u8) bool:
     return false
 
 fn append(out vec(u8), text str):
+    ## Appends a value.
     var raw = text.ptr()
     for i in range(text.len):
         out.push(raw[i])
@@ -187,6 +199,7 @@ export fn write(rows vec(vec(str))) str:
     return out.to_str()
 
 export fn write_with(rows vec(vec(str)), delimiter rune, quote rune, newline str) str:
+    ## Writes with.
     var delim = delimiter as u8
     var mark = quote as u8
     var out = vec(u8)(0)
@@ -210,6 +223,7 @@ export fn write_with(rows vec(vec(str)), delimiter rune, quote rune, newline str
     return out.to_str()
 
 fn find_header(table Table, name str) bool:
+    ## Finds header.
     if header_index(table, name) is Some(_):
         return true
     return false

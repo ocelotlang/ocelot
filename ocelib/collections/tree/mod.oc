@@ -1,29 +1,38 @@
+## Unbalanced binary search tree.
+##
 ## SPDX-License-Identifier: GPL-3.0-only
 ## (C) Navid Momtahen - 2026
 
 export type Node(T):
+    ## Represents a `Node` value.
     value T
     left  Option(ref Node(T))
     right Option(ref Node(T))
 
 export type Tree(T):
+    ## Represents a `Tree` value.
     root  Option(ref Node(T))
     count usize
 
 export fn new(T)() ref Tree(T):
+    ## Creates a new value.
     return make Tree(T)(None, 0)
 
 export fn len(T)(tree ref Tree(T)) usize:
+    ## Returns the number of elements.
     return tree.count
 
 export fn is_empty(T)(tree ref Tree(T)) bool:
+    ## Reports whether the value is empty.
     return tree.count == 0
 
 export fn clear(T)(tree ref Tree(T)):
+    ## Removes all elements.
     tree.root = None
     tree.count = 0
 
 fn contains_node(T, F)(root Option(ref Node(T)), value T, less F) bool where F: fn(T, T) bool:
+    ## Reports whether `contains_node` holds.
     if root is None:
         return false
     elif root is Some(node):
@@ -34,9 +43,11 @@ fn contains_node(T, F)(root Option(ref Node(T)), value T, less F) bool where F: 
         return true
 
 export fn contains(T, F)(tree ref Tree(T), value T, less F) bool where F: fn(T, T) bool:
+    ## Reports whether the value is present.
     return contains_node(tree.root, value, less)
 
 fn insert_node(T, F)(root Option(ref Node(T)), value T, less F) Option(ref Node(T)) where F: fn(T, T) bool:
+    ## Reports whether `insert_node` holds.
     if root is None:
         return Some(make Node(value, None, None))
     elif root is Some(node):
@@ -47,6 +58,7 @@ fn insert_node(T, F)(root Option(ref Node(T)), value T, less F) Option(ref Node(
         return Some(node)
 
 export fn insert(T, F)(tree ref Tree(T), value T, less F) bool where F: fn(T, T) bool:
+    ## Inserts a value.
     if contains_node(tree.root, value, less):
         return false
     tree.root = insert_node(tree.root, value, less)
@@ -54,6 +66,7 @@ export fn insert(T, F)(tree ref Tree(T), value T, less F) bool where F: fn(T, T)
     return true
 
 fn min_node(T)(root Option(ref Node(T))) Option(ref Node(T)):
+    ## Runs `min_node`.
     var current = root
     for:
         if current is Some(node):
@@ -65,6 +78,7 @@ fn min_node(T)(root Option(ref Node(T))) Option(ref Node(T)):
             return None
 
 fn max_node(T)(root Option(ref Node(T))) Option(ref Node(T)):
+    ## Runs `max_node`.
     var current = root
     for:
         if current is Some(node):
@@ -76,6 +90,7 @@ fn max_node(T)(root Option(ref Node(T))) Option(ref Node(T)):
             return None
 
 fn remove_node(T, F)(root Option(ref Node(T)), value T, less F) Option(ref Node(T)) where F: fn(T, T) bool:
+    ## Removes node.
     if root is None:
         return None
     elif root is Some(node):
@@ -98,6 +113,7 @@ fn remove_node(T, F)(root Option(ref Node(T)), value T, less F) Option(ref Node(
                 return Some(node)
 
 export fn remove(T, F)(tree ref Tree(T), value T, less F) bool where F: fn(T, T) bool:
+    ## Removes the requested value.
     if !contains_node(tree.root, value, less):
         return false
     tree.root = remove_node(tree.root, value, less)
@@ -105,16 +121,19 @@ export fn remove(T, F)(tree ref Tree(T), value T, less F) bool where F: fn(T, T)
     return true
 
 export fn min(T)(tree ref Tree(T), default T) T:
+    ## Returns `min`.
     var node = min_node(tree.root) else:
         return default
     return node.value
 
 export fn max(T)(tree ref Tree(T), default T) T:
+    ## Returns `max`.
     var node = max_node(tree.root) else:
         return default
     return node.value
 
 fn collect_into(T)(node Option(ref Node(T)), out vec(T)) vec(T):
+    ## Runs `collect_into`.
     if node is Some(n):
         var result = collect_into(n.left, out)
         result.push(n.value)
@@ -124,9 +143,11 @@ fn collect_into(T)(node Option(ref Node(T)), out vec(T)) vec(T):
         return out
 
 export fn to_vec(T)(tree ref Tree(T)) vec(T):
+    ## Returns the elements as a vector.
     return collect_into(tree.root, vec(T)(0))
 
 fn height_node(T)(node Option(ref Node(T))) usize:
+    ## Returns `height_node`.
     if node is Some(n):
         var left = height_node(n.left)
         var right = height_node(n.right)
@@ -137,15 +158,18 @@ fn height_node(T)(node Option(ref Node(T))) usize:
         return 0
 
 export fn height(T)(tree ref Tree(T)) usize:
+    ## Returns `height`.
     return height_node(tree.root)
 
 export fn from_vec(T, F)(items vec(T), less F) ref Tree(T) where F: fn(T, T) bool:
+    ## Creates a value from a vector.
     var tree = new(T)()
     for i in range(items.len):
         insert(tree, items[i], less)
     return tree
 
 fn tree_test_less(a i32, b i32) bool:
+    ## Reports whether `tree_test_less` holds.
     return a < b
 
 test "tree operations":

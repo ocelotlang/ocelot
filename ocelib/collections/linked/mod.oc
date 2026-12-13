@@ -1,31 +1,40 @@
+## Singly linked list.
+##
 ## SPDX-License-Identifier: GPL-3.0-only
 ## (C) Navid Momtahen - 2026
 
 export type Node(T):
+    ## Represents a `Node` value.
     value T
     next  Option(ref Node(T))
 
 export type List(T):
+    ## Represents a `List` value.
     head Option(ref Node(T))
     tail Option(ref Node(T))
     size usize
 
 export fn new(T)() ref List(T):
+    ## Creates a new value.
     return make List(T)(None, None, 0)
 
 export fn from_vec(T)(items vec(T)) ref List(T):
+    ## Creates a value from a vector.
     var list = new(T)()
     for i in range(items.len):
         push_back(list, items[i])
     return list
 
 export fn len(T)(list ref List(T)) usize:
+    ## Returns the number of elements.
     return list.size
 
 export fn is_empty(T)(list ref List(T)) bool:
+    ## Reports whether the value is empty.
     return list.size == 0
 
 export fn push_front(T)(list ref List(T), value T):
+    ## Adds front.
     var node = make Node(value, list.head)
     list.head = Some(node)
     if list.tail is None:
@@ -33,6 +42,7 @@ export fn push_front(T)(list ref List(T), value T):
     list.size += 1
 
 export fn push_back(T)(list ref List(T), value T):
+    ## Adds back.
     var node = make Node(value, None)
     if list.tail is Some(tail):
         tail.next = Some(node)
@@ -42,6 +52,7 @@ export fn push_back(T)(list ref List(T), value T):
     list.size += 1
 
 export fn pop_front(T)(list ref List(T)) Option(T):
+    ## Removes and returns front.
     if list.head is None:
         return None
     elif list.head is Some(node):
@@ -55,6 +66,7 @@ export fn pop_front(T)(list ref List(T)) Option(T):
         return Some(node.value)
 
 export fn pop_back(T)(list ref List(T)) Option(T):
+    ## Removes and returns back.
     if list.size == 0:
         return None
     if list.size == 1:
@@ -76,18 +88,21 @@ export fn pop_back(T)(list ref List(T)) Option(T):
     return Some(value)
 
 export fn peek_front(T)(list ref List(T)) Option(T):
+    ## Returns front without removing it.
     if list.head is Some(node):
         return Some(node.value)
     elif list.head is None:
         return None
 
 export fn peek_back(T)(list ref List(T)) Option(T):
+    ## Returns back without removing it.
     if list.tail is Some(node):
         return Some(node.value)
     elif list.tail is None:
         return None
 
 fn node_at(T)(list ref List(T), index usize) Option(ref Node(T)):
+    ## Runs `node_at`.
     if index >= list.size:
         return None
     var current = list.head
@@ -102,17 +117,20 @@ fn node_at(T)(list ref List(T), index usize) Option(ref Node(T)):
             return None
 
 export fn get(T)(list ref List(T), index usize) Option(T):
+    ## Returns the requested value.
     var node = node_at(list, index) else:
         return None
     return Some(node.value)
 
 export fn set(T)(list ref List(T), index usize, value T) bool:
+    ## Replaces the element at `list`.
     var node = node_at(list, index) else:
         return false
     node.value = value
     return true
 
 export fn insert(T)(list ref List(T), index usize, value T) bool:
+    ## Inserts a value.
     if index > list.size:
         return false
     if index == 0:
@@ -129,6 +147,7 @@ export fn insert(T)(list ref List(T), index usize, value T) bool:
     return true
 
 export fn remove(T)(list ref List(T), index usize) Option(T):
+    ## Removes the requested value.
     if index >= list.size:
         return None
     if index == 0:
@@ -146,11 +165,13 @@ export fn remove(T)(list ref List(T), index usize) Option(T):
         return None
 
 export fn clear(T)(list ref List(T)):
+    ## Removes all elements.
     list.head = None
     list.tail = None
     list.size = 0
 
 export fn index_of(T)(list ref List(T), value T) Option(usize):
+    ## Returns the index of a value, or -1 when absent.
     var current = list.head
     var i usize = 0
     for:
@@ -163,11 +184,13 @@ export fn index_of(T)(list ref List(T), value T) Option(usize):
             return None
 
 export fn contains(T)(list ref List(T), value T) bool:
+    ## Reports whether the value is present.
     if index_of(list, value) is None:
         return false
     return true
 
 export fn reverse(T)(list ref List(T)):
+    ## Reverses the order of elements.
     var old_head = list.head
     var prev Option(ref Node(T)) = None
     var current = list.head
@@ -183,6 +206,7 @@ export fn reverse(T)(list ref List(T)):
     list.tail = old_head
 
 export fn to_vec(T)(list ref List(T)) vec(T):
+    ## Returns the elements as a vector.
     var out = vec(T)(0)
     var current = list.head
     for:
@@ -194,12 +218,14 @@ export fn to_vec(T)(list ref List(T)) vec(T):
     return out
 
 fn test_some(T)(value Option(T), expected T) bool:
+    ## Test helper for some.
     if value is Some(actual):
         return actual == expected
     elif value is None:
         return false
 
 fn test_none(T)(value Option(T)) bool:
+    ## Test helper for none.
     if value is Some(_):
         return false
     elif value is None:

@@ -2,6 +2,7 @@
 ##
 ## SPDX-License-Identifier: GPL-3.0-only
 ## (C) Navid Momtahen - 2026
+
 use std/compress/deflate
 
 const FLAG_TEXT = 0x01
@@ -12,18 +13,21 @@ const FLAG_COMMENT = 0x10
 const FLAG_RESERVED = 0xE0
 
 fn write_u32(out vec(u8), value u32):
+    ## Writes a 32-bit integer in little-endian order.
     out.push((value & 0xFF) as u8)
     out.push(((value >> 8) & 0xFF) as u8)
     out.push(((value >> 16) & 0xFF) as u8)
     out.push(((value >> 24) & 0xFF) as u8)
 
 fn read_u32(data vec(u8), at usize) u32:
+    ## Reads a 32-bit integer in little-endian order.
     return (data[at] as u32)
         | ((data[at + 1] as u32) << 8)
         | ((data[at + 2] as u32) << 16)
         | ((data[at + 3] as u32) << 24)
 
 fn read_u16(data vec(u8), at usize) u16:
+    ## Reads a 16-bit integer in little-endian order.
     return (data[at] as u16) | ((data[at + 1] as u16) << 8)
 
 export fn crc32(data vec(u8)) u32:
@@ -56,6 +60,7 @@ export fn compress(data vec(u8)) vec(u8):
     return out
 
 export fn compress_str(text str) vec(u8):
+    ## Compresses text.
     var data = vec(u8)(0)
     var raw = text.ptr()
     for i in range(text.len):
@@ -63,6 +68,7 @@ export fn compress_str(text str) vec(u8):
     return compress(data)
 
 export fn decompress(data vec(u8)) Result(vec(u8), Err):
+    ## Decompresses the data.
     if data.len < 18:
         return Err.Message("truncated gzip stream")
     if data[0] != 0x1F or data[1] != 0x8B:
@@ -118,11 +124,13 @@ export fn decompress(data vec(u8)) Result(vec(u8), Err):
     return Fine(out)
 
 export fn decompress_str(data vec(u8)) Result(str, Err):
+    ## Decompresses data to text.
     var out = decompress(data) else:
         return Err.Message("corrupt gzip stream")
     return Fine(out.to_str())
 
 fn bytes_from_hex(text str) vec(u8):
+    ## Decodes hexadecimal text to bytes.
     var out = vec(u8)(0)
     var data = text.ptr()
     var i usize = 0
@@ -144,6 +152,7 @@ fn bytes_from_hex(text str) vec(u8):
     return out
 
 fn expect_text(packed str, expected str) bool:
+    ## Checks that bytes decode to the expected text.
     var data = bytes_from_hex(packed)
     var text = decompress(data) else:
         return false

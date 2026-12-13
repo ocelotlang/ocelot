@@ -1,222 +1,324 @@
+## Mathematical constants, transcendental functions, and numeric helpers.
+##
+## Binds the external `c_sqrt` function.
+##
+## Binds the external `c_sqrt` function.
+##
+## Binds the external `c_sqrt` function.
+##
+## SPDX-License-Identifier: GPL-3.0-only
+## (C) Navid Momtahen - 2026
+
+## Binds the external `c_sqrt` function.
 extern "C" fn c_sqrt(x f64) f64 :: "sqrt"
+## Binds the external `c_floor` function.
 extern "C" fn c_floor(x f64) f64 :: "floor"
+## Binds the external `c_ceil` function.
 extern "C" fn c_ceil(x f64) f64 :: "ceil"
+## Binds the external `c_abs` function.
 extern "C" fn c_abs(x f64) f64 :: "fabs"
+## Binds the external `c_sin` function.
 extern "C" fn c_sin(x f64) f64 :: "sin"
+## Binds the external `c_cos` function.
 extern "C" fn c_cos(x f64) f64 :: "cos"
+## Binds the external `c_tan` function.
 extern "C" fn c_tan(x f64) f64 :: "tan"
+## Binds the external `c_asin` function.
 extern "C" fn c_asin(x f64) f64 :: "asin"
+## Binds the external `c_acos` function.
 extern "C" fn c_acos(x f64) f64 :: "acos"
+## Binds the external `c_atan` function.
 extern "C" fn c_atan(x f64) f64 :: "atan"
+## Binds the external `c_atan2` function.
 extern "C" fn c_atan2(y f64, x f64) f64 :: "atan2"
+## Binds the external `c_sinh` function.
 extern "C" fn c_sinh(x f64) f64 :: "sinh"
+## Binds the external `c_cosh` function.
 extern "C" fn c_cosh(x f64) f64 :: "cosh"
+## Binds the external `c_tanh` function.
 extern "C" fn c_tanh(x f64) f64 :: "tanh"
+## Binds the external `c_asinh` function.
 extern "C" fn c_asinh(x f64) f64 :: "asinh"
+## Binds the external `c_acosh` function.
 extern "C" fn c_acosh(x f64) f64 :: "acosh"
+## Binds the external `c_atanh` function.
 extern "C" fn c_atanh(x f64) f64 :: "atanh"
+## Binds the external `c_exp` function.
 extern "C" fn c_exp(x f64) f64 :: "exp"
+## Binds the external `c_exp2` function.
 extern "C" fn c_exp2(x f64) f64 :: "exp2"
+## Binds the external `c_expm1` function.
 extern "C" fn c_expm1(x f64) f64 :: "expm1"
+## Binds the external `c_log` function.
 extern "C" fn c_log(x f64) f64 :: "log"
+## Binds the external `c_log2` function.
 extern "C" fn c_log2(x f64) f64 :: "log2"
+## Binds the external `c_log10` function.
 extern "C" fn c_log10(x f64) f64 :: "log10"
+## Binds the external `c_log1p` function.
 extern "C" fn c_log1p(x f64) f64 :: "log1p"
+## Binds the external `c_pow` function.
 extern "C" fn c_pow(x f64, y f64) f64 :: "pow"
+## Binds the external `c_cbrt` function.
 extern "C" fn c_cbrt(x f64) f64 :: "cbrt"
+## Binds the external `c_hypot` function.
 extern "C" fn c_hypot(x f64, y f64) f64 :: "hypot"
+## Binds the external `c_fmod` function.
 extern "C" fn c_fmod(x f64, y f64) f64 :: "fmod"
+## Binds the external `c_remainder` function.
 extern "C" fn c_remainder(x f64, y f64) f64 :: "remainder"
+## Binds the external `c_round` function.
 extern "C" fn c_round(x f64) f64 :: "round"
+## Binds the external `c_trunc` function.
 extern "C" fn c_trunc(x f64) f64 :: "trunc"
+## Binds the external `c_copysign` function.
 extern "C" fn c_copysign(x f64, y f64) f64 :: "copysign"
+## Binds the external `c_fmin` function.
 extern "C" fn c_fmin(x f64, y f64) f64 :: "fmin"
+## Binds the external `c_fmax` function.
 extern "C" fn c_fmax(x f64, y f64) f64 :: "fmax"
 
 export fn pi() f64:
+    ## Returns the constant pi.
     return 3.14159265358979323846
 
 export fn e() f64:
+    ## Returns Euler's number.
     return 2.71828182845904523536
 
 export fn tau() f64:
+    ## Returns the constant tau.
     return 6.28318530717958647692
 
 export fn phi() f64:
+    ## Returns the golden ratio.
     return 1.61803398874989484820
 
 export fn epsilon() f64:
+    ## Returns the machine epsilon for `f64`.
     return 0.0000000000000002220446049250313
 
 export fn max_f64() f64:
+    ## Returns the largest finite `f64` value.
     return 1.79769313486231570815e308
 
 export fn min_f64() f64:
+    ## Returns the smallest finite `f64` value.
     return -1.79769313486231570815e308
 
 export fn inf() f64:
+    ## Returns positive infinity.
     return 1.0 / 0.0
 
 export fn nan() f64:
+    ## Returns a quiet NaN.
     return 0.0 / 0.0
 
 export fn sqrt(x f64) f64:
+    ## Returns the square root.
     return c_sqrt(x)
 
 export fn floor(x f64) f64:
+    ## Rounds down to the nearest integer.
     return c_floor(x)
 
 export fn ceil(x f64) f64:
+    ## Rounds up to the nearest integer.
     return c_ceil(x)
 
 export fn abs(x f64) f64:
+    ## Returns the absolute value.
     return c_abs(x)
 
 export fn sin(x f64) f64:
+    ## Returns the sine.
     return c_sin(x)
 
 export fn cos(x f64) f64:
+    ## Returns the cosine.
     return c_cos(x)
 
 export fn tan(x f64) f64:
+    ## Returns the tangent.
     return c_tan(x)
 
 export fn asin(x f64) f64:
+    ## Returns the arcsine.
     return c_asin(x)
 
 export fn acos(x f64) f64:
+    ## Returns the arccosine.
     return c_acos(x)
 
 export fn atan(x f64) f64:
+    ## Returns the arctangent.
     return c_atan(x)
 
 export fn atan2(y f64, x f64) f64:
+    ## Returns the arctangent of `y / x`.
     return c_atan2(y, x)
 
 export fn sinh(x f64) f64:
+    ## Returns the hyperbolic sine.
     return c_sinh(x)
 
 export fn cosh(x f64) f64:
+    ## Returns the hyperbolic cosine.
     return c_cosh(x)
 
 export fn tanh(x f64) f64:
+    ## Returns the hyperbolic tangent.
     return c_tanh(x)
 
 export fn asinh(x f64) f64:
+    ## Returns the inverse hyperbolic sine.
     return c_asinh(x)
 
 export fn acosh(x f64) f64:
+    ## Returns the inverse hyperbolic cosine.
     return c_acosh(x)
 
 export fn atanh(x f64) f64:
+    ## Returns the inverse hyperbolic tangent.
     return c_atanh(x)
 
 export fn exp(x f64) f64:
+    ## Returns `e` raised to the given power.
     return c_exp(x)
 
 export fn exp2(x f64) f64:
+    ## Returns two raised to the given power.
     return c_exp2(x)
 
 export fn expm1(x f64) f64:
+    ## Returns `exp(x) - 1` accurately for small values.
     return c_expm1(x)
 
 export fn log(x f64) f64:
+    ## Returns the natural logarithm.
     return c_log(x)
 
 export fn log2(x f64) f64:
+    ## Returns the base-2 logarithm.
     return c_log2(x)
 
 export fn log10(x f64) f64:
+    ## Returns the base-10 logarithm.
     return c_log10(x)
 
 export fn log1p(x f64) f64:
+    ## Returns `log(1 + x)` accurately for small values.
     return c_log1p(x)
 
 export fn log_base(x f64, base f64) f64:
+    ## Returns the logarithm in the given base.
     return c_log(x) / c_log(base)
 
 export fn pow(x f64, y f64) f64:
+    ## Raises a value to a power.
     return c_pow(x, y)
 
 export fn cbrt(x f64) f64:
+    ## Returns the cube root.
     return c_cbrt(x)
 
 export fn hypot(x f64, y f64) f64:
+    ## Returns the length of the hypotenuse.
     return c_hypot(x, y)
 
 export fn fmod(x f64, y f64) f64:
+    ## Returns the floating-point remainder.
     return c_fmod(x, y)
 
 export fn remainder(x f64, y f64) f64:
+    ## Returns the IEEE remainder.
     return c_remainder(x, y)
 
 export fn round(x f64) f64:
+    ## Rounds to the nearest integer.
     return c_round(x)
 
 export fn trunc(x f64) f64:
+    ## Truncates toward zero.
     return c_trunc(x)
 
 export fn copysign(x f64, y f64) f64:
+    ## Copies the sign of one value to another.
     return c_copysign(x, y)
 
 export fn min_f64_value(x f64, y f64) f64:
+    ## Returns the smaller of two `f64` values.
     return c_fmin(x, y)
 
 export fn max_f64_value(x f64, y f64) f64:
+    ## Returns the larger of two `f64` values.
     return c_fmax(x, y)
 
 export fn min_i32(x i32, y i32) i32:
+    ## Returns the smaller of two `i32` values.
     if x < y:
         return x
     return y
 
 export fn max_i32(x i32, y i32) i32:
+    ## Returns the larger of two `i32` values.
     if x > y:
         return x
     return y
 
 export fn min_i64(x i64, y i64) i64:
+    ## Returns the smaller of two `i64` values.
     if x < y:
         return x
     return y
 
 export fn max_i64(x i64, y i64) i64:
+    ## Returns the larger of two `i64` values.
     if x > y:
         return x
     return y
 
 export fn min_u64(x u64, y u64) u64:
+    ## Returns the smaller of two `u64` values.
     if x < y:
         return x
     return y
 
 export fn max_u64(x u64, y u64) u64:
+    ## Returns the larger of two `u64` values.
     if x > y:
         return x
     return y
 
 export fn to_radians(degrees f64) f64:
+    ## Converts degrees to radians.
     return degrees * pi() / 180.0
 
 export fn to_degrees(radians f64) f64:
+    ## Converts radians to degrees.
     return radians * 180.0 / pi()
 
 export fn normalize_angle(radians f64) f64:
+    ## Wraps an angle into the range 0 through tau.
     var value = c_fmod(radians, tau())
     if value < 0.0:
         value += tau()
     return value
 
 export fn is_nan(x f64) bool:
+    ## Reports whether the value is NaN.
     return x != x
 
 export fn is_inf(x f64) bool:
+    ## Reports whether the value is infinite.
     return c_abs(x) == inf()
 
 export fn is_finite(x f64) bool:
+    ## Reports whether the value is finite.
     return !is_nan(x) and !is_inf(x)
 
 export fn sign_f64(x f64) f64:
+    ## Returns the sign of an `f64` value.
     if x > 0.0:
         return 1.0
     if x < 0.0:
@@ -224,6 +326,7 @@ export fn sign_f64(x f64) f64:
     return 0.0
 
 export fn sign_i32(x i32) i32:
+    ## Returns the sign of an `i32` value.
     if x > 0:
         return 1
     if x < 0:
@@ -231,6 +334,7 @@ export fn sign_i32(x i32) i32:
     return 0
 
 export fn clamp(T)(x T, low T, high T) T:
+    ## Limits a value to a range.
     if x < low:
         return low
     if x > high:
@@ -238,22 +342,28 @@ export fn clamp(T)(x T, low T, high T) T:
     return x
 
 export fn saturate(x f64) f64:
+    ## Clamps the value to the range 0 through 1.
     return clamp(x, 0.0, 1.0)
 
 export fn lerp(T)(a T, b T, t T) T:
+    ## Linearly interpolates between two values.
     return a + (b - a) * t
 
 export fn lerp_f64(a f64, b f64, t f64) f64:
+    ## Linearly interpolates between two `f64` values.
     return a + (b - a) * t
 
 export fn smoothstep(edge0 f64, edge1 f64, x f64) f64:
+    ## Returns a smooth Hermite interpolation.
     var t = clamp((x - edge0) / (edge1 - edge0), 0.0, 1.0)
     return t * t * (3.0 - 2.0 * t)
 
 export fn approx_eq(a f64, b f64, tolerance f64) bool:
+    ## Reports whether two values are approximately equal.
     return c_abs(a - b) <= tolerance
 
 export fn gcd_i64(a i64, b i64) i64:
+    ## Returns the greatest common divisor of two `i64` values.
     var x = a
     var y = b
     if x < 0:
@@ -267,6 +377,7 @@ export fn gcd_i64(a i64, b i64) i64:
     return x
 
 export fn lcm_i64(a i64, b i64) i64:
+    ## Returns the least common multiple of two `i64` values.
     if a == 0 or b == 0:
         return 0
     var value = (a / gcd_i64(a, b)) * b
@@ -275,17 +386,20 @@ export fn lcm_i64(a i64, b i64) i64:
     return value
 
 export fn factorial(n u32) u64:
+    ## Returns the factorial.
     var value u64 = 1
     for i in range(1, n as usize + 1):
         value *= i as u64
     return value
 
 export fn is_power_of_two(n u64) bool:
+    ## Reports whether a number is a power of two.
     if n == 0:
         return false
     return (n & (n - 1)) == 0
 
 export fn next_power_of_two(n u64) u64:
+    ## Returns the smallest power of two at least as large as the input.
     if n <= 1:
         return 1
     var value u64 = 1
@@ -296,6 +410,7 @@ export fn next_power_of_two(n u64) u64:
     return value
 
 export fn is_prime(n u64) bool:
+    ## Reports whether a number is prime.
     if n < 2:
         return false
     if n == 2:
@@ -310,6 +425,7 @@ export fn is_prime(n u64) bool:
     return true
 
 fn math_close(a f64, b f64) bool:
+    ## Reports whether two values are close enough for tests.
     return abs(a - b) < 0.000001
 
 test "math constants":

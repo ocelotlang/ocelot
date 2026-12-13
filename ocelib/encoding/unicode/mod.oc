@@ -7,6 +7,7 @@
 ## (C) Navid Momtahen - 2026
 
 export type Decoded:
+    ## Represents a `Decoded` value.
     value  rune
     length usize
 
@@ -48,6 +49,7 @@ export fn utf16_len(value rune) usize:
     return 1
 
 export fn encode_utf8(value rune) Result(vec(u8), Err):
+    ## Encodes utf8.
     if !is_scalar(value):
         return Err.Message("invalid unicode scalar value")
     var out = vec(u8)(0)
@@ -69,6 +71,7 @@ export fn encode_utf8(value rune) Result(vec(u8), Err):
     return Fine(out)
 
 fn continuation(byte u8) bool:
+    ## Reports whether `continuation` holds.
     return byte >= 0x80 and byte <= 0xBF
 
 export fn next_rune(data vec(u8), at usize) Result(Decoded, Err):
@@ -118,6 +121,7 @@ export fn next_rune(data vec(u8), at usize) Result(Decoded, Err):
     return Err.Message("invalid utf-8 leading byte")
 
 export fn decode_utf8(data vec(u8)) Result(vec(rune), Err):
+    ## Decodes utf8.
     var out = vec(rune)(0)
     var at usize = 0
     for at < data.len:
@@ -128,6 +132,7 @@ export fn decode_utf8(data vec(u8)) Result(vec(rune), Err):
     return Fine(out)
 
 export fn decode_utf8_str(text str) Result(vec(rune), Err):
+    ## Decodes utf8 str.
     var data = vec(u8)(0)
     var raw = text.ptr()
     for i in range(text.len):
@@ -135,6 +140,7 @@ export fn decode_utf8_str(text str) Result(vec(rune), Err):
     return decode_utf8(data)
 
 export fn validate_utf8(data vec(u8)) bool:
+    ## Reports whether utf8 is valid.
     var at usize = 0
     for at < data.len:
         var next = next_rune(data, at) else:
@@ -143,6 +149,7 @@ export fn validate_utf8(data vec(u8)) bool:
     return true
 
 export fn validate_utf8_str(text str) bool:
+    ## Reports whether utf8 str is valid.
     var raw = text.ptr()
     var at usize = 0
     for at < text.len:
@@ -182,6 +189,7 @@ export fn decode_utf8_lossy(data vec(u8)) vec(rune):
     return out
 
 export fn encode_utf16(value rune, big_endian bool) Result(vec(u8), Err):
+    ## Encodes utf16.
     if !is_scalar(value):
         return Err.Message("invalid unicode scalar value")
     var out = vec(u8)(0)
@@ -210,17 +218,21 @@ export fn encode_utf16(value rune, big_endian bool) Result(vec(u8), Err):
     return Fine(out)
 
 export fn encode_utf16le(value rune) Result(vec(u8), Err):
+    ## Encodes utf16le.
     return encode_utf16(value, false)
 
 export fn encode_utf16be(value rune) Result(vec(u8), Err):
+    ## Encodes utf16be.
     return encode_utf16(value, true)
 
 fn read_unit(data vec(u8), at usize, big_endian bool) u16:
+    ## Reads unit.
     if big_endian:
         return ((data[at] as u16) << 8) | (data[at + 1] as u16)
     return (data[at] as u16) | ((data[at + 1] as u16) << 8)
 
 export fn decode_utf16(data vec(u8), big_endian bool) Result(vec(rune), Err):
+    ## Decodes utf16.
     if data.len % 2 != 0:
         return Err.Message("truncated utf-16 input")
     var out = vec(rune)(0)
@@ -246,9 +258,11 @@ export fn decode_utf16(data vec(u8), big_endian bool) Result(vec(rune), Err):
     return Fine(out)
 
 export fn decode_utf16le(data vec(u8)) Result(vec(rune), Err):
+    ## Decodes utf16le.
     return decode_utf16(data, false)
 
 export fn decode_utf16be(data vec(u8)) Result(vec(rune), Err):
+    ## Decodes utf16be.
     return decode_utf16(data, true)
 
 export fn decode_utf16_auto(data vec(u8)) Result(vec(rune), Err):
@@ -260,6 +274,7 @@ export fn decode_utf16_auto(data vec(u8)) Result(vec(rune), Err):
     return decode_utf16le(data)
 
 export fn encode_utf32(value rune, big_endian bool) Result(vec(u8), Err):
+    ## Encodes utf32.
     if !is_scalar(value):
         return Err.Message("invalid unicode scalar value")
     var out = vec(u8)(0)
@@ -277,6 +292,7 @@ export fn encode_utf32(value rune, big_endian bool) Result(vec(u8), Err):
     return Fine(out)
 
 export fn decode_utf32(data vec(u8), big_endian bool) Result(vec(rune), Err):
+    ## Decodes utf32.
     if data.len % 4 != 0:
         return Err.Message("truncated utf-32 input")
     var out = vec(rune)(0)
@@ -315,6 +331,7 @@ export fn from_codepoints(values vec(rune)) Result(str, Err):
     return Fine(out.to_str())
 
 fn subvec(data vec(u8), start usize, end usize) vec(u8):
+    ## Runs `subvec`.
     var out = vec(u8)(0)
     var limit = end
     if limit > data.len:
@@ -324,18 +341,23 @@ fn subvec(data vec(u8), start usize, end usize) vec(u8):
     return out
 
 export fn bom_utf8() vec(u8):
+    ## Runs `bom_utf8`.
     return vec(u8)[0xEF, 0xBB, 0xBF]
 
 export fn bom_utf16le() vec(u8):
+    ## Runs `bom_utf16le`.
     return vec(u8)[0xFF, 0xFE]
 
 export fn bom_utf16be() vec(u8):
+    ## Runs `bom_utf16be`.
     return vec(u8)[0xFE, 0xFF]
 
 export fn bom_utf32le() vec(u8):
+    ## Runs `bom_utf32le`.
     return vec(u8)[0xFF, 0xFE, 0x00, 0x00]
 
 export fn bom_utf32be() vec(u8):
+    ## Runs `bom_utf32be`.
     return vec(u8)[0x00, 0x00, 0xFE, 0xFF]
 
 export fn strip_bom(data vec(u8)) vec(u8):
@@ -355,6 +377,7 @@ export fn strip_bom(data vec(u8)) vec(u8):
     return subvec(data, 0, data.len)
 
 fn bytes_from_hex(text str) vec(u8):
+    ## Decodes hexadecimal text to bytes.
     var out = vec(u8)(0)
     var raw = text.ptr()
     var i usize = 0

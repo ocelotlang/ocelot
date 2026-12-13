@@ -1,15 +1,33 @@
+## Clock, timestamp, sleep, and calendar helpers.
+##
+## Binds the external `oc_time_now_secs` function.
+##
 ## SPDX-License-Identifier: GPL-3.0-only
 ## (C) Navid Momtahen - 2026
 
+## Binds the external `oc_time_now_secs` function.
 extern "C" fn oc_time_now_secs() i64 :: "oc_time_now_secs"
+
+## Binds the external `oc_time_now_nanos` function.
 extern "C" fn oc_time_now_nanos() i32 :: "oc_time_now_nanos"
+
+## Binds the external `oc_time_monotonic_ns` function.
 extern "C" fn oc_time_monotonic_ns() i64 :: "oc_time_monotonic_ns"
+
+## Binds the external `oc_time_parts` function.
 extern "C" fn oc_time_parts(secs i64, nanos i32, utc i32, out ptr(i32)) void :: "oc_time_parts"
+
+## Binds the external `oc_time_from_parts` function.
 extern "C" fn oc_time_from_parts(parts ptr(i32), utc i32) i64 :: "oc_time_from_parts"
+
+## Binds the external `oc_time_format` function.
 extern "C" fn oc_time_format(secs i64, nanos i32, utc i32, layout str) str :: "oc_time_format"
+
+## Binds the external `oc_time_sleep_ms` function.
 extern "C" fn oc_time_sleep_ms(ms i64) void :: "oc_time_sleep_ms"
 
 export type DateTime:
+    ## The `DateTime` type.
     year           i32
     month          i32
     day            i32
@@ -24,6 +42,7 @@ export type DateTime:
     utc            bool
 
 fn from_parts(parts vec(i32), utc bool) DateTime:
+    ## Creates a value from parts.
     return DateTime(
         parts[0],
         parts[1],
@@ -39,34 +58,43 @@ fn from_parts(parts vec(i32), utc bool) DateTime:
         utc)
 
 fn utc_flag(utc bool) i32:
+    ## Returns `utc_flag`.
     if utc:
         return 1
     return 0
 
 fn from_epoch_at(seconds i64, nanos i32, utc bool) DateTime:
+    ## Creates a value from epoch at.
     var parts = vec(i32)(11)
     oc_time_parts(seconds, nanos, utc_flag(utc), parts.ptr())
     return from_parts(parts, utc)
 
 export fn from_epoch(seconds i64) DateTime:
+    ## Creates a value from epoch.
     return from_epoch_at(seconds, 0, false)
 
 export fn from_epoch_utc(seconds i64) DateTime:
+    ## Creates a value from epoch utc.
     return from_epoch_at(seconds, 0, true)
 
 export fn from_epoch_nanos(seconds i64, nanos i32) DateTime:
+    ## Creates a value from epoch nanos.
     return from_epoch_at(seconds, nanos, false)
 
 export fn from_epoch_nanos_utc(seconds i64, nanos i32) DateTime:
+    ## Creates a value from epoch nanos utc.
     return from_epoch_at(seconds, nanos, true)
 
 export fn now() DateTime:
+    ## Returns the current time.
     return from_epoch_at(oc_time_now_secs(), oc_time_now_nanos(), false)
 
 export fn now_utc() DateTime:
+    ## Returns `now_utc`.
     return from_epoch_at(oc_time_now_secs(), oc_time_now_nanos(), true)
 
 export fn to_epoch(value DateTime) i64:
+    ## Converts the value to epoch.
     var parts = vec(i32)(6)
     parts[0] = value.year
     parts[1] = value.month
@@ -77,30 +105,39 @@ export fn to_epoch(value DateTime) i64:
     return oc_time_from_parts(parts.ptr(), utc_flag(value.utc))
 
 export fn to_epoch_nanos(value DateTime) i64:
+    ## Converts the value to epoch nanos.
     return to_epoch(value) * 1_000_000_000 + value.nanosecond as i64
 
 export fn timestamp() i64:
+    ## Returns `timestamp`.
     return oc_time_now_secs()
 
 export fn timestamp_nanos() i64:
+    ## Returns `timestamp_nanos`.
     return oc_time_now_secs() * 1_000_000_000 + oc_time_now_nanos() as i64
 
 export fn monotonic_ns() i64:
+    ## Returns `monotonic_ns`.
     return oc_time_monotonic_ns()
 
 export fn sleep_ms(ms i64):
+    ## Sleeps for the given number of milliseconds.
     oc_time_sleep_ms(ms)
 
 export fn format(value DateTime, layout str) str:
+    ## Formats a value as text.
     return oc_time_format(to_epoch(value), value.nanosecond, utc_flag(value.utc), layout)
 
 export fn iso8601(value DateTime) str:
+    ## Returns `iso8601`.
     return format(value, "%Y-%m-%dT%H:%M:%S")
 
 export fn date(value DateTime) str:
+    ## Returns `date`.
     return format(value, "%Y-%m-%d")
 
 export fn clock(value DateTime) str:
+    ## Returns `clock`.
     return format(value, "%H:%M:%S")
 
 test "epoch conversion":

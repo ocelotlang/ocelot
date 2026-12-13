@@ -1,14 +1,18 @@
+## A small event loop with task and timer scheduling.
+##
 ## SPDX-License-Identifier: GPL-3.0-only
 ## (C) Navid Momtahen - 2026
 
 use std/time
 
 export type Task:
+    ## Represents a `Task` value.
     id   usize
     run  fn(ptr(void))
     data ptr(void)
 
 export type Timer:
+    ## Represents a `Timer` value.
     id       usize
     deadline i64
     interval i64
@@ -16,6 +20,7 @@ export type Timer:
     data     ptr(void)
 
 export type Loop:
+    ## Represents a `Loop` value.
     ready     vec(Task)
     head      usize
     timers    vec(Timer)
@@ -55,6 +60,7 @@ export fn set_budget(loop ref Loop, tasks usize):
         loop.budget = tasks
 
 export fn budget(loop ref Loop) usize:
+    ## Returns `budget`.
     return loop.budget
 
 export fn set_wake_slice_ns(loop ref Loop, slice_ns i64):
@@ -66,6 +72,7 @@ export fn wake(loop ref Loop):
     loop.wake_flag.store(true)
 
 fn take_ready(loop ref Loop) Option(Task):
+    ## Runs `take_ready`.
     if loop.head >= loop.ready.len:
         if loop.head > 0:
             loop.ready.clear()
@@ -83,19 +90,23 @@ fn take_ready(loop ref Loop) Option(Task):
     return Some(entry)
 
 fn has_ready(loop ref Loop) bool:
+    ## Reports whether the value has ready.
     return loop.head < loop.ready.len
 
 fn timer_less(a Timer, b Timer) bool:
+    ## Reports whether `timer_less` holds.
     if a.deadline != b.deadline:
         return a.deadline < b.deadline
     return a.id < b.id
 
 fn timer_swap(loop ref Loop, a usize, b usize):
+    ## Runs `timer_swap`.
     var value = loop.timers[a]
     loop.timers[a] = loop.timers[b]
     loop.timers[b] = value
 
 fn heap_push(loop ref Loop, timer Timer):
+    ## Runs `heap_push`.
     loop.timers.push(timer)
     var i = loop.timers.len - 1
     for i > 0:
@@ -106,6 +117,7 @@ fn heap_push(loop ref Loop, timer Timer):
         i = parent
 
 fn heap_pop(loop ref Loop) Timer:
+    ## Returns `heap_pop`.
     var top = loop.timers[0]
     var last = loop.timers.len - 1
     loop.timers[0] = loop.timers[last]
@@ -127,12 +139,14 @@ fn heap_pop(loop ref Loop) Timer:
     return top
 
 fn is_cancelled(loop ref Loop, id usize) bool:
+    ## Reports whether cancelled.
     for i in range(loop.cancelled.len):
         if loop.cancelled[i] == id:
             return true
     return false
 
 fn purge_cancelled(loop ref Loop):
+    ## Runs `purge_cancelled`.
     if loop.cancelled.len == 0:
         return
     var kept_ready = vec(Task)(0)
@@ -173,6 +187,7 @@ export fn after(loop ref Loop, delay_ns i64, run fn(ptr(void)), data ptr(void)) 
     return id
 
 export fn after_ms(loop ref Loop, delay_ms i64, run fn(ptr(void)), data ptr(void)) usize:
+    ## Returns `after_ms`.
     return after(loop, delay_ms * 1_000_000, run, data)
 
 export fn every(loop ref Loop, interval_ns i64, run fn(ptr(void)), data ptr(void)) usize:
@@ -189,6 +204,7 @@ export fn every(loop ref Loop, interval_ns i64, run fn(ptr(void)), data ptr(void
     return id
 
 export fn every_ms(loop ref Loop, interval_ms i64, run fn(ptr(void)), data ptr(void)) usize:
+    ## Returns `every_ms`.
     return every(loop, interval_ms * 1_000_000, run, data)
 
 export fn cancel(loop ref Loop, id usize) bool:
@@ -197,6 +213,7 @@ export fn cancel(loop ref Loop, id usize) bool:
     return true
 
 fn take_due_timer(loop ref Loop) Option(Timer):
+    ## Runs `take_due_timer`.
     for loop.timers.len > 0:
         var top = loop.timers[0]
         if is_cancelled(loop, top.id):
@@ -208,6 +225,7 @@ fn take_due_timer(loop ref Loop) Option(Timer):
     return None
 
 fn next_wait(loop ref Loop, timeout_ns i64) i64:
+    ## Returns `next_wait`.
     var wait = timeout_ns
     for loop.timers.len > 0:
         var top = loop.timers[0]
@@ -223,6 +241,7 @@ fn next_wait(loop ref Loop, timeout_ns i64) i64:
     return wait
 
 fn sleep_for(loop ref Loop, wait_ns i64):
+    ## Sleeps for for.
     if wait_ns <= 0:
         return
     var span = wait_ns
@@ -237,6 +256,7 @@ fn sleep_for(loop ref Loop, wait_ns i64):
     loop.now_ns = time.monotonic_ns()
 
 export fn pending(loop ref Loop) usize:
+    ## Returns `pending`.
     var total = loop.ready.len - loop.head
     for i in range(loop.timers.len):
         if !is_cancelled(loop, loop.timers[i].id):
@@ -317,25 +337,32 @@ export fn run_for(loop ref Loop, duration_ns i64) bool:
     return true
 
 export fn run_for_ms(loop ref Loop, duration_ms i64) bool:
+    ## Reports whether `run_for_ms` holds.
     return run_for(loop, duration_ms * 1_000_000)
 
 export fn stop(loop ref Loop):
+    ## Stops the operation.
     loop.running = false
 
 export fn is_running(loop ref Loop) bool:
+    ## Reports whether running.
     return loop.running
 
 type Counter:
+    ## Represents a `Counter` value.
     hits usize
 
 type Clock:
+    ## Represents a `Clock` value.
     seen vec(i64)
 
 fn count(raw ptr(void)):
+    ## Returns the number of matching elements.
     var counter = raw as ref Counter
     counter.hits += 1
 
 fn stamp(raw ptr(void)):
+    ## Runs `stamp`.
     var clock = raw as ref Clock
     clock.seen.push(time.monotonic_ns())
 

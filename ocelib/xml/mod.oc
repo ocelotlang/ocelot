@@ -9,16 +9,19 @@
 use std/encoding/unicode
 
 export enum NodeKind:
+    ## Represents a `NodeKind` value.
     Element
     Text
     Comment
     CData
 
 export type Attribute:
+    ## Represents a `Attribute` value.
     name  str
     value str
 
 export type Node:
+    ## Represents a `Node` value.
     kind       NodeKind
     name       str
     text       str
@@ -26,22 +29,27 @@ export type Node:
     children   vec(ref Node)
 
 export type Document:
+    ## Represents a `Document` value.
     root       Option(ref Node)
     version    str
     encoding   str
     standalone str
 
 type Parser:
+    ## Represents a `Parser` value.
     text str
     at   usize
 
 fn byte_at(text str, at usize) u8:
+    ## Returns the byte at an index.
     return text.ptr()[at]
 
 fn is_space(byte u8) bool:
+    ## Reports whether a byte is whitespace.
     return byte == 32 or byte == 9 or byte == 10 or byte == 13
 
 fn is_name_start(byte u8) bool:
+    ## Reports whether name start.
     return (byte >= 65 and byte <= 90)
         or (byte >= 97 and byte <= 122)
         or byte == 95
@@ -49,16 +57,19 @@ fn is_name_start(byte u8) bool:
         or byte >= 0x80
 
 fn is_name_char(byte u8) bool:
+    ## Reports whether name char.
     return is_name_start(byte)
         or (byte >= 48 and byte <= 57)
         or byte == 45
         or byte == 46
 
 fn skip_space(parser ref Parser):
+    ## Runs `skip_space`.
     for parser.at < parser.text.len and is_space(byte_at(parser.text, parser.at)):
         parser.at += 1
 
 fn starts_with(parser ref Parser, marker str) bool:
+    ## Reports whether `starts_with` holds.
     if parser.at + marker.len > parser.text.len:
         return false
     var raw = parser.text.ptr()
@@ -69,12 +80,14 @@ fn starts_with(parser ref Parser, marker str) bool:
     return true
 
 fn expect(parser ref Parser, marker str) Result(bool, Err):
+    ## Runs `expect`.
     if !starts_with(parser, marker):
         return Err.Message("unexpected XML token")
     parser.at += marker.len
     return Fine(true)
 
 fn parse_name(parser ref Parser) Result(str, Err):
+    ## Parses name.
     if parser.at >= parser.text.len or !is_name_start(byte_at(parser.text, parser.at)):
         return Err.Message("expected XML name")
     var start = parser.at
@@ -88,6 +101,7 @@ fn parse_name(parser ref Parser) Result(str, Err):
     return Fine(out.to_str())
 
 fn append_rune(out vec(u8), value rune) bool:
+    ## Appends rune.
     var encoded = unicode.encode_utf8(value) else:
         return false
     for i in range(encoded.len):
@@ -95,6 +109,7 @@ fn append_rune(out vec(u8), value rune) bool:
     return true
 
 fn decode_text(text str) Result(str, Err):
+    ## Decodes text.
     var out = vec(u8)(0)
     var raw = text.ptr()
     var at usize = 0
@@ -162,15 +177,19 @@ fn decode_text(text str) Result(str, Err):
     return Fine(out.to_str())
 
 fn text_node(text str) ref Node:
+    ## Returns `text_node`.
     return make Node(NodeKind.Text, "", text, vec(Attribute)(0), vec(ref Node)(0))
 
 fn comment_node(text str) ref Node:
+    ## Returns `comment_node`.
     return make Node(NodeKind.Comment, "", text, vec(Attribute)(0), vec(ref Node)(0))
 
 fn cdata_node(text str) ref Node:
+    ## Returns `cdata_node`.
     return make Node(NodeKind.CData, "", text, vec(Attribute)(0), vec(ref Node)(0))
 
 fn skip_comment(parser ref Parser) Result(str, Err):
+    ## Runs `skip_comment`.
     var start = parser.at
     for parser.at < parser.text.len:
         if starts_with(parser, "-->"):
@@ -184,6 +203,7 @@ fn skip_comment(parser ref Parser) Result(str, Err):
     return Err.Message("unterminated XML comment")
 
 fn skip_processing_instruction(parser ref Parser) Result(str, Err):
+    ## Runs `skip_processing_instruction`.
     var start = parser.at
     for parser.at < parser.text.len:
         if starts_with(parser, "?>"):
@@ -197,6 +217,7 @@ fn skip_processing_instruction(parser ref Parser) Result(str, Err):
     return Err.Message("unterminated XML processing instruction")
 
 fn skip_doctype(parser ref Parser) Result(bool, Err):
+    ## Runs `skip_doctype`.
     var depth = 0
     var quote u8 = 0
     for parser.at < parser.text.len:
@@ -217,6 +238,7 @@ fn skip_doctype(parser ref Parser) Result(bool, Err):
     return Err.Message("unterminated XML doctype")
 
 fn parse_attributes(parser ref Parser) Result(vec(Attribute), Err):
+    ## Parses attributes.
     var attributes = vec(Attribute)(0)
     for:
         skip_space(parser)
@@ -252,6 +274,7 @@ fn parse_attributes(parser ref Parser) Result(vec(Attribute), Err):
         attributes.push(Attribute(name, value))
 
 fn parse_element(parser ref Parser) Result(ref Node, Err):
+    ## Parses element.
     if expect(parser, "<") is Err(_):
         return Err.Message("expected XML element")
     var name = parse_name(parser) else:
@@ -325,6 +348,7 @@ fn parse_element(parser ref Parser) Result(ref Node, Err):
     return Err.Message("unclosed XML element")
 
 fn declaration_value(declaration str, key str) str:
+    ## Returns `declaration_value`.
     var raw = declaration.ptr()
     var i usize = 0
     for i + key.len <= declaration.len:
@@ -355,6 +379,7 @@ fn declaration_value(declaration str, key str) str:
     return ""
 
 fn at_xml_declaration(parser ref Parser) bool:
+    ## Reports whether `at_xml_declaration` holds.
     if !starts_with(parser, "<?xml"):
         return false
     var after = parser.at + 5
@@ -431,40 +456,48 @@ export fn parse(text str) Result(ref Node, Err):
     return Fine(root)
 
 fn is_element_kind(kind NodeKind) bool:
+    ## Reports whether element kind.
     if kind is Element:
         return true
     return false
 
 fn is_text_kind(kind NodeKind) bool:
+    ## Reports whether text kind.
     if kind is Text:
         return true
     return false
 
 fn is_cdata_kind(kind NodeKind) bool:
+    ## Reports whether cdata kind.
     if kind is CData:
         return true
     return false
 
 export fn is_element(node ref Node) bool:
+    ## Reports whether element.
     return is_element_kind(node.kind)
 
 export fn element_name(node ref Node) Option(str):
+    ## Runs `element_name`.
     if node.kind is Element:
         return Some(node.name)
     return None
 
 export fn attribute(node ref Node, name str) Option(str):
+    ## Runs `attribute`.
     for i in range(node.attributes.len):
         if node.attributes[i].name == name:
             return Some(node.attributes[i].value)
     return None
 
 export fn has_attribute(node ref Node, name str) bool:
+    ## Reports whether the value has attribute.
     if attribute(node, name) is Some(_):
         return true
     return false
 
 export fn child(node ref Node, name str) Option(ref Node):
+    ## Runs `child`.
     for i in range(node.children.len):
         var item = node.children[i]
         if is_element_kind(item.kind) and item.name == name:
@@ -472,6 +505,7 @@ export fn child(node ref Node, name str) Option(ref Node):
     return None
 
 export fn children(node ref Node, name str) vec(ref Node):
+    ## Runs `children`.
     var out = vec(ref Node)(0)
     for i in range(node.children.len):
         var item = node.children[i]
@@ -480,6 +514,7 @@ export fn children(node ref Node, name str) vec(ref Node):
     return out
 
 fn collect_text(node ref Node, out vec(u8)):
+    ## Runs `collect_text`.
     if is_text_kind(node.kind) or is_cdata_kind(node.kind):
         var raw = node.text.ptr()
         for i in range(node.text.len):
@@ -489,11 +524,13 @@ fn collect_text(node ref Node, out vec(u8)):
         collect_text(node.children[i], out)
 
 export fn text_content(node ref Node) str:
+    ## Returns `text_content`.
     var out = vec(u8)(0)
     collect_text(node, out)
     return out.to_str()
 
 export fn find(node ref Node, name str) Option(ref Node):
+    ## Returns the first matching element, if any.
     if is_element_kind(node.kind) and node.name == name:
         return Some(node)
     for i in range(node.children.len):
@@ -503,17 +540,20 @@ export fn find(node ref Node, name str) Option(ref Node):
     return None
 
 fn find_all_into(node ref Node, name str, out vec(ref Node)):
+    ## Finds all into.
     if is_element_kind(node.kind) and node.name == name:
         out.push(node)
     for i in range(node.children.len):
         find_all_into(node.children[i], name, out)
 
 export fn find_all(node ref Node, name str) vec(ref Node):
+    ## Finds all.
     var out = vec(ref Node)(0)
     find_all_into(node, name, out)
     return out
 
 export fn local_name(name str) str:
+    ## Returns `local_name`.
     var raw = name.ptr()
     for i in range(name.len):
         if raw[i] == 58:
@@ -524,6 +564,7 @@ export fn local_name(name str) str:
     return name
 
 export fn prefix(name str) str:
+    ## Returns `prefix`.
     var raw = name.ptr()
     for i in range(name.len):
         if raw[i] == 58:
@@ -534,11 +575,13 @@ export fn prefix(name str) str:
     return ""
 
 fn append(out vec(u8), text str):
+    ## Appends a value.
     var raw = text.ptr()
     for i in range(text.len):
         out.push(raw[i])
 
 export fn escape_text(text str) str:
+    ## Returns `escape_text`.
     var out = vec(u8)(0)
     var raw = text.ptr()
     for i in range(text.len):
@@ -554,6 +597,7 @@ export fn escape_text(text str) str:
     return out.to_str()
 
 export fn escape_attribute(text str) str:
+    ## Returns `escape_attribute`.
     var out = vec(u8)(0)
     var raw = text.ptr()
     for i in range(text.len):
@@ -573,6 +617,7 @@ export fn escape_attribute(text str) str:
     return out.to_str()
 
 fn render_node(node ref Node, out vec(u8)):
+    ## Runs `render_node`.
     if node.kind is Text:
         append(out, escape_text(node.text))
         return
@@ -611,6 +656,7 @@ export fn render(node ref Node) str:
     return out.to_str()
 
 export fn render_document(document Document) str:
+    ## Returns `render_document`.
     var out = vec(u8)(0)
     if document.version.len > 0:
         append(out, "<?xml version=\"")
@@ -631,6 +677,7 @@ export fn render_document(document Document) str:
     return out.to_str()
 
 fn text_of(node ref Node) str:
+    ## Returns `text_of`.
     return text_content(node)
 
 test "xml parsing":

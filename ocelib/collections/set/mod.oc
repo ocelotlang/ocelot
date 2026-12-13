@@ -1,42 +1,53 @@
+## Insertion-ordered set with linear lookup.
+##
 ## SPDX-License-Identifier: GPL-3.0-only
 ## (C) Navid Momtahen - 2026
 
 export type Set(T):
+    ## Represents a `Set` value.
     items vec(T)
 
 export fn new(T)() ref Set(T):
+    ## Creates a new value.
     return make Set(T)(vec(T)(0))
 
 export fn with_capacity(T)(n usize) ref Set(T):
+    ## Creates an empty value with reserved capacity.
     var data = vec(T)(n)
     data.clear()
     return make Set(T)(data)
 
 export fn from_vec(T)(values vec(T)) ref Set(T):
+    ## Creates a value from a vector.
     var set = new(T)()
     for i in range(values.len):
         insert(set, values[i])
     return set
 
 export fn len(T)(set ref Set(T)) usize:
+    ## Returns the number of elements.
     return set.items.len
 
 export fn is_empty(T)(set ref Set(T)) bool:
+    ## Reports whether the value is empty.
     return set.items.len == 0
 
 export fn contains(T)(set ref Set(T), value T) bool:
+    ## Reports whether the value is present.
     for i in range(set.items.len):
         if set.items[i] == value:
             return true
     return false
 
 export fn insert(T)(set ref Set(T), value T) bool:
+    ## Inserts a value.
     if contains(set, value):
         return false
     set.items.push(value)
     return true
 
 export fn remove(T)(set ref Set(T), value T) bool:
+    ## Removes the requested value.
     for i in range(set.items.len):
         if set.items[i] == value:
             set.items[i] = set.items[set.items.len - 1]
@@ -45,15 +56,18 @@ export fn remove(T)(set ref Set(T), value T) bool:
     return false
 
 export fn clear(T)(set ref Set(T)):
+    ## Removes all elements.
     set.items.clear()
 
 export fn to_vec(T)(set ref Set(T)) vec(T):
+    ## Returns the elements as a vector.
     var out = vec(T)(0)
     for i in range(set.items.len):
         out.push(set.items[i])
     return out
 
 export fn union(T)(left ref Set(T), right ref Set(T)) ref Set(T):
+    ## Runs `union`.
     var out = new(T)()
     for i in range(left.items.len):
         insert(out, left.items[i])
@@ -62,6 +76,7 @@ export fn union(T)(left ref Set(T), right ref Set(T)) ref Set(T):
     return out
 
 export fn intersection(T)(left ref Set(T), right ref Set(T)) ref Set(T):
+    ## Runs `intersection`.
     var out = new(T)()
     for i in range(left.items.len):
         if contains(right, left.items[i]):
@@ -69,6 +84,7 @@ export fn intersection(T)(left ref Set(T), right ref Set(T)) ref Set(T):
     return out
 
 export fn difference(T)(left ref Set(T), right ref Set(T)) ref Set(T):
+    ## Runs `difference`.
     var out = new(T)()
     for i in range(left.items.len):
         if !contains(right, left.items[i]):
@@ -76,6 +92,7 @@ export fn difference(T)(left ref Set(T), right ref Set(T)) ref Set(T):
     return out
 
 export fn symmetric_difference(T)(left ref Set(T), right ref Set(T)) ref Set(T):
+    ## Runs `symmetric_difference`.
     var out = new(T)()
     for i in range(left.items.len):
         if !contains(right, left.items[i]):
@@ -86,12 +103,14 @@ export fn symmetric_difference(T)(left ref Set(T), right ref Set(T)) ref Set(T):
     return out
 
 export fn is_subset(T)(left ref Set(T), right ref Set(T)) bool:
+    ## Reports whether subset.
     for i in range(left.items.len):
         if !contains(right, left.items[i]):
             return false
     return true
 
 export fn equals(T)(left ref Set(T), right ref Set(T)) bool:
+    ## Reports whether two values are equal.
     if left.items.len != right.items.len:
         return false
     return is_subset(left, right)

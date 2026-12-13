@@ -1,19 +1,32 @@
 ## Process environment variables.
 ##
+## Binds the external `oc_env_get` function.
+##
+## Binds the external `oc_env_get` function.
+##
+## Binds the external `oc_env_get` function.
+##
 ## SPDX-License-Identifier: GPL-3.0-only
 ## (C) Navid Momtahen - 2026
 
+## Binds the external `oc_env_get` function.
 extern "C" fn oc_env_get(name str) str :: "oc_env_get"
+## Binds the external `oc_env_has` function.
 extern "C" fn oc_env_has(name str) bool :: "oc_env_has"
+## Binds the external `oc_env_set` function.
 extern "C" fn oc_env_set(name str, value str) bool :: "oc_env_set"
+## Binds the external `oc_env_unset` function.
 extern "C" fn oc_env_unset(name str) bool :: "oc_env_unset"
+## Binds the external `oc_env_all` function.
 extern "C" fn oc_env_all() str :: "oc_env_all"
 
 export type Variable:
+    ## Represents a `Variable` value.
     name  str
     value str
 
 fn valid_name(name str) bool:
+    ## Reports whether a name is valid.
     if name.len == 0:
         return false
     var data = name.ptr()
@@ -29,11 +42,13 @@ export fn get(name str) Option(str):
     return Some(oc_env_get(name))
 
 export fn get_or(name str, fallback str) str:
+    ## Returns or.
     var value = get(name) else:
         return fallback
     return value
 
 export fn has(name str) bool:
+    ## Reports whether `has` holds.
     return oc_env_has(name)
 
 export fn set(name str, value str) bool:
@@ -92,6 +107,7 @@ export fn all() vec(Variable):
     return out
 
 export fn keys() vec(str):
+    ## Runs `keys`.
     var out = vec(str)(0)
     var variables = all()
     for i in range(variables.len):
@@ -99,11 +115,13 @@ export fn keys() vec(str):
     return out
 
 export fn home() Option(str):
+    ## Runs `home`.
     var value = get("HOME") else:
         return get("USERPROFILE")
     return Some(value)
 
 export fn temp() Option(str):
+    ## Runs `temp`.
     var value = get("TMPDIR") else:
         var fallback = get("TEMP") else:
             return get("TMP")
@@ -115,6 +133,7 @@ export fn args() vec(str):
     return :io.argv()
 
 fn substring(text str, start usize, end usize) str:
+    ## Returns `substring`.
     var limit = end
     if limit > text.len:
         limit = text.len

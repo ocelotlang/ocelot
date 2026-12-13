@@ -1,11 +1,15 @@
+## AES-256 block cipher with CBC and CTR modes.
+##
 ## SPDX-License-Identifier: GPL-3.0-only
 ## (C) Navid Momtahen - 2026
 
 fn rotl8(value u8, count u32) u8:
+    ## Rotates an 8-bit value to the left.
     var v = value as u32
     return (((v << count) | (v >> (8 - count))) & 0xFF) as u8
 
 fn gmul(a u8, b u8) u8:
+    ## Returns `gmul`.
     var x = a as u32
     var y = b as u32
     var result u32 = 0
@@ -20,6 +24,7 @@ fn gmul(a u8, b u8) u8:
     return (result & 0xFF) as u8
 
 fn gpow(base u8, exponent u32) u8:
+    ## Returns `gpow`.
     var result u8 = 1
     var value = base
     var e = exponent
@@ -31,6 +36,7 @@ fn gpow(base u8, exponent u32) u8:
     return result
 
 fn sbox(value u8) u8:
+    ## Returns `sbox`.
     var inverse u8 = 0
     if value != 0:
         inverse = gpow(value, 254)
@@ -39,6 +45,7 @@ fn sbox(value u8) u8:
     return (result & 0xFF) as u8
 
 fn inv_sbox(value u8) u8:
+    ## Returns `inv_sbox`.
     var v = value as u32
     var result = (rotl8(value, 1) as u32) ^ (rotl8(value, 3) as u32) ^ (rotl8(value, 6) as u32) ^ 0x05
     var inverse = (result & 0xFF) as u8
@@ -47,6 +54,7 @@ fn inv_sbox(value u8) u8:
     return gpow(inverse, 254)
 
 fn sub_word(word u32) u32:
+    ## Returns `sub_word`.
     var b0 = sbox((word >> 24) as u8)
     var b1 = sbox((word >> 16) as u8)
     var b2 = sbox((word >> 8) as u8)
@@ -54,15 +62,18 @@ fn sub_word(word u32) u32:
     return ((b0 as u32) << 24) | ((b1 as u32) << 16) | ((b2 as u32) << 8) | (b3 as u32)
 
 fn rot_word(word u32) u32:
+    ## Returns `rot_word`.
     return (word << 8) | (word >> 24)
 
 fn copy_bytes(data vec(u8)) vec(u8):
+    ## Copies bytes.
     var out = vec(u8)(0)
     for i in range(data.len):
         out.push(data[i])
     return out
 
 export fn expand_key(key vec(u8)) Result(vec(u32), Err):
+    ## Runs `expand_key`.
     if key.len != 16 and key.len != 24 and key.len != 32:
         return Err.Message("AES key must be 16, 24 or 32 bytes")
     var nk = key.len / 4
@@ -85,20 +96,24 @@ export fn expand_key(key vec(u8)) Result(vec(u32), Err):
     return Fine(words)
 
 fn add_round_key(state vec(u8), round_keys vec(u32), round usize):
+    ## Adds round key.
     for i in range(16):
         var word = round_keys[round * 4 + i / 4]
         var shift = 24 - ((i % 4) * 8)
         state[i] = state[i] ^ (((word >> shift) & 0xFF) as u8)
 
 fn sub_bytes(state vec(u8)):
+    ## Runs `sub_bytes`.
     for i in range(16):
         state[i] = sbox(state[i])
 
 fn inv_sub_bytes(state vec(u8)):
+    ## Runs `inv_sub_bytes`.
     for i in range(16):
         state[i] = inv_sbox(state[i])
 
 fn shift_rows(state vec(u8)):
+    ## Runs `shift_rows`.
     var temp = state[1]
     state[1] = state[5]
     state[5] = state[9]
@@ -117,6 +132,7 @@ fn shift_rows(state vec(u8)):
     state[3] = temp
 
 fn inv_shift_rows(state vec(u8)):
+    ## Runs `inv_shift_rows`.
     var temp = state[13]
     state[13] = state[9]
     state[9] = state[5]
@@ -135,6 +151,7 @@ fn inv_shift_rows(state vec(u8)):
     state[15] = temp
 
 fn mix_columns(state vec(u8)):
+    ## Runs `mix_columns`.
     for c in range(4):
         var at = c * 4
         var a0 = state[at]
@@ -147,6 +164,7 @@ fn mix_columns(state vec(u8)):
         state[at + 3] = gmul(a0, 3) ^ a1 ^ a2 ^ gmul(a3, 2)
 
 fn inv_mix_columns(state vec(u8)):
+    ## Runs `inv_mix_columns`.
     for c in range(4):
         var at = c * 4
         var a0 = state[at]
@@ -159,6 +177,7 @@ fn inv_mix_columns(state vec(u8)):
         state[at + 3] = gmul(a0, 11) ^ gmul(a1, 13) ^ gmul(a2, 9) ^ gmul(a3, 14)
 
 fn encrypt_words(round_keys vec(u32), block vec(u8)) vec(u8):
+    ## Runs `encrypt_words`.
     var state = copy_bytes(block)
     var rounds = round_keys.len / 4 - 1
     add_round_key(state, round_keys, 0)
@@ -173,6 +192,7 @@ fn encrypt_words(round_keys vec(u32), block vec(u8)) vec(u8):
     return state
 
 fn decrypt_words(round_keys vec(u32), block vec(u8)) vec(u8):
+    ## Runs `decrypt_words`.
     var state = copy_bytes(block)
     var rounds = round_keys.len / 4 - 1
     add_round_key(state, round_keys, rounds)
@@ -191,6 +211,7 @@ fn decrypt_words(round_keys vec(u32), block vec(u8)) vec(u8):
     return state
 
 export fn encrypt_block(key vec(u8), block vec(u8)) Result(vec(u8), Err):
+    ## Runs `encrypt_block`.
     if block.len != 16:
         return Err.Message("AES block must be 16 bytes")
     match expand_key(key):
@@ -200,6 +221,7 @@ export fn encrypt_block(key vec(u8), block vec(u8)) Result(vec(u8), Err):
             return Err(e)
 
 export fn decrypt_block(key vec(u8), block vec(u8)) Result(vec(u8), Err):
+    ## Runs `decrypt_block`.
     if block.len != 16:
         return Err.Message("AES block must be 16 bytes")
     match expand_key(key):
@@ -209,6 +231,7 @@ export fn decrypt_block(key vec(u8), block vec(u8)) Result(vec(u8), Err):
             return Err(e)
 
 export fn encrypt_cbc(key vec(u8), iv vec(u8), plaintext vec(u8)) Result(vec(u8), Err):
+    ## Runs `encrypt_cbc`.
     if iv.len != 16:
         return Err.Message("AES IV must be 16 bytes")
     var round_keys = expand_key(key)?
@@ -231,6 +254,7 @@ export fn encrypt_cbc(key vec(u8), iv vec(u8), plaintext vec(u8)) Result(vec(u8)
     return Fine(out)
 
 export fn decrypt_cbc(key vec(u8), iv vec(u8), ciphertext vec(u8)) Result(vec(u8), Err):
+    ## Runs `decrypt_cbc`.
     if iv.len != 16:
         return Err.Message("AES IV must be 16 bytes")
     if ciphertext.len == 0 or ciphertext.len % 16 != 0:
@@ -260,6 +284,7 @@ export fn decrypt_cbc(key vec(u8), iv vec(u8), ciphertext vec(u8)) Result(vec(u8
     return Fine(trimmed)
 
 export fn encrypt_ctr(key vec(u8), nonce vec(u8), data vec(u8)) Result(vec(u8), Err):
+    ## Runs `encrypt_ctr`.
     if nonce.len != 16:
         return Err.Message("AES CTR nonce must be 16 bytes")
     var round_keys = expand_key(key)?
@@ -284,6 +309,7 @@ export fn encrypt_ctr(key vec(u8), nonce vec(u8), data vec(u8)) Result(vec(u8), 
     return Fine(out)
 
 fn test_hex_value(c u8) u8:
+    ## Test helper for hex value.
     if c >= 48 and c <= 57:
         return c - 48
     if c >= 97 and c <= 102:
@@ -293,6 +319,7 @@ fn test_hex_value(c u8) u8:
     return 0
 
 fn test_from_hex(text str) vec(u8):
+    ## Test helper for from hex.
     var out = vec(u8)(0)
     var data = text.ptr()
     var i usize = 0
@@ -302,6 +329,7 @@ fn test_from_hex(text str) vec(u8):
     return out
 
 fn test_to_hex(data vec(u8)) str:
+    ## Test helper for to hex.
     var out = vec(u8)(0)
     for i in range(data.len):
         var value = data[i]

@@ -1,52 +1,70 @@
+## Generic list and pair collections.
+##
+## SPDX-License-Identifier: GPL-3.0-only
+## (C) Navid Momtahen - 2026
+
 export type Pair(A, B):
+    ## Represents a `Pair` value.
     first  A
     second B
 
 export type List(T):
+    ## Represents a `List` value.
     data vec(T)
 
 type NestedPair:
+    ## Represents a `NestedPair` value.
     inner Pair(i32, str)
     tag   i32
 
 export fn new(T)() ref List(T):
+    ## Creates a new value.
     return make List(vec(T)(0))
 
 export fn with_capacity(T)(n usize) ref List(T):
+    ## Creates an empty value with reserved capacity.
     var data = vec(T)(n)
     data.clear()
     return make List(data)
 
 export fn from_vec(T)(items vec(T)) ref List(T):
+    ## Creates a value from a vector.
     var copy = vec(T)(0)
     for i in range(items.len):
         copy.push(items[i])
     return make List(copy)
 
 export fn len(T)(list ref List(T)) usize:
+    ## Returns the number of elements.
     return list.data.len
 
 export fn is_empty(T)(list ref List(T)) bool:
+    ## Reports whether the value is empty.
     return list.data.len == 0
 
 export fn push(T)(list ref List(T), value T):
+    ## Runs `push`.
     list.data.push(value)
 
 export fn pop(T)(list ref List(T)) Option(T):
+    ## Runs `pop`.
     if list.data.len == 0:
         return None
     return Some(list.data.pop())
 
 export fn get(T)(list ref List(T), index usize) Option(T):
+    ## Returns the requested value.
     return list.data.get(index)
 
 export fn set(T)(list ref List(T), index usize, value T) bool:
+    ## Replaces the element at `list`.
     if index >= list.data.len:
         return false
     list.data[index] = value
     return true
 
 export fn insert(T)(list ref List(T), index usize, value T) bool:
+    ## Inserts a value.
     if index > list.data.len:
         return false
     var last = list.data.len
@@ -61,6 +79,7 @@ export fn insert(T)(list ref List(T), index usize, value T) bool:
     return true
 
 export fn remove(T)(list ref List(T), index usize) Option(T):
+    ## Removes the requested value.
     if index >= list.data.len:
         return None
     var value = list.data[index]
@@ -74,31 +93,37 @@ export fn remove(T)(list ref List(T), index usize) Option(T):
     return Some(value)
 
 export fn clear(T)(list ref List(T)):
+    ## Removes all elements.
     list.data.clear()
 
 export fn first(T)(list ref List(T)) Option(T):
+    ## Returns the first element.
     if list.data.len == 0:
         return None
     return Some(list.data[0])
 
 export fn last(T)(list ref List(T)) Option(T):
+    ## Returns the last element.
     if list.data.len == 0:
         return None
     return Some(list.data[list.data.len - 1])
 
 export fn index_of(T)(list ref List(T), value T) Option(usize):
+    ## Returns the index of a value, or -1 when absent.
     for i in range(list.data.len):
         if list.data[i] == value:
             return Some(i)
     return None
 
 export fn contains(T)(list ref List(T), value T) bool:
+    ## Reports whether the value is present.
     for i in range(list.data.len):
         if list.data[i] == value:
             return true
     return false
 
 export fn reverse(T)(list ref List(T)):
+    ## Reverses the order of elements.
     if list.data.len < 2:
         return
     var i usize = 0
@@ -111,24 +136,28 @@ export fn reverse(T)(list ref List(T)):
         j -= 1
 
 export fn to_vec(T)(list ref List(T)) vec(T):
+    ## Returns the elements as a vector.
     var out = vec(T)(0)
     for i in range(list.data.len):
         out.push(list.data[i])
     return out
 
 export fn vec_contains(T)(items vec(T), value T) bool:
+    ## Reports whether `vec_contains` holds.
     for i in range(items.len):
         if items[i] == value:
             return true
     return false
 
 export fn vec_index_of(T)(items vec(T), value T) Option(usize):
+    ## Runs `vec_index_of`.
     for i in range(items.len):
         if items[i] == value:
             return Some(i)
     return None
 
 export fn vec_reverse(T)(items vec(T)) vec(T):
+    ## Runs `vec_reverse`.
     var out = vec(T)(0)
     var i = items.len
     for:
@@ -139,6 +168,7 @@ export fn vec_reverse(T)(items vec(T)) vec(T):
     return out
 
 export fn unique(T)(items vec(T)) vec(T):
+    ## Removes duplicate elements.
     var out = vec(T)(0)
     for i in range(items.len):
         if !vec_contains(out, items[i]):
@@ -146,6 +176,7 @@ export fn unique(T)(items vec(T)) vec(T):
     return out
 
 export fn chunk(T)(items vec(T), size usize) vec(vec(T)):
+    ## Splits the elements into fixed-size chunks.
     var out = vec(vec(T))(0)
     if size == 0:
         return out
@@ -162,6 +193,7 @@ export fn chunk(T)(items vec(T), size usize) vec(vec(T)):
     return out
 
 export fn windows(T)(items vec(T), size usize) vec(vec(T)):
+    ## Returns overlapping windows over the elements.
     var out = vec(vec(T))(0)
     if size == 0 or size > items.len:
         return out
@@ -175,6 +207,7 @@ export fn windows(T)(items vec(T), size usize) vec(vec(T)):
     return out
 
 export fn zip(A, B)(left vec(A), right vec(B)) vec(Pair(A, B)):
+    ## Pairs elements from two sequences.
     var n = left.len
     if right.len < n:
         n = right.len
@@ -184,12 +217,14 @@ export fn zip(A, B)(left vec(A), right vec(B)) vec(Pair(A, B)):
     return out
 
 fn test_some(T)(value Option(T), expected T) bool:
+    ## Test helper for some.
     if value is Some(actual):
         return actual == expected
     elif value is None:
         return false
 
 fn test_none(T)(value Option(T)) bool:
+    ## Test helper for none.
     if value is Some(_):
         return false
     elif value is None:
