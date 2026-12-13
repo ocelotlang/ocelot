@@ -108,7 +108,12 @@ export fn swap(T)(cell ref Cell(T), value T) T:
     give(cell.guard)
     return previous
 
-export fn compare_and_swap(T)(cell ref Cell(T), expected T, desired T, equal fn(T, T) bool) bool:
+export fn compare_and_swap(T)(
+    cell     ref Cell(T),
+    expected T,
+    desired  T,
+    equal    fn(T, T) bool
+) bool:
     ## Reports whether `compare_and_swap` holds.
     take(cell.guard)
     var current = cell.value.get()

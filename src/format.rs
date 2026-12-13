@@ -184,6 +184,7 @@ pub fn format_source(text: &str) -> String {
     align_fields(&mut lines);
 
     let mut out = emit_lines(&lines, &toks);
+    align_signature_parameters(&mut out);
     separate_functions(&mut out);
 
     let mut result = String::new();
@@ -1160,6 +1161,98 @@ fn is_field_group_line(line: &Line) -> bool {
         && line.assign_byte.is_none()
 }
 
+fn align_signature_parameters(out: &mut [OutLine]) {
+    let mut index = 0;
+    while index < out.len() {
+        if !is_signature_opener(&out[index].text) {
+            index += 1;
+            continue;
+        }
+        let opener_indent = leading_width(&out[index].text);
+        let mut params = Vec::new();
+        let mut parameter_indent = None;
+        let mut end = index + 1;
+        while end < out.len() {
+            if out[end].blank || out[end].comment_only {
+                end += 1;
+                continue;
+            }
+            let indent = leading_width(&out[end].text);
+            if indent <= opener_indent {
+                break;
+            }
+            let indent = parameter_indent.get_or_insert(indent);
+            if indent == &leading_width(&out[end].text) {
+                if let Some((name_len, name_end)) = parameter_name(&out[end].text) {
+                    params.push((end, name_len, name_end));
+                }
+            }
+            end += 1;
+        }
+        if let Some(target) = params.iter().map(|(_, name_len, _)| *name_len).max() {
+            for (line_index, name_len, name_end) in params {
+                if name_len < target {
+                    let line = &mut out[line_index];
+                    let indent = " ".repeat(leading_width(&line.text));
+                    let trimmed = line.text.trim_start();
+                    let rest = trimmed[name_end..].trim_start();
+                    line.text = format!(
+                        "{}{}{}{}",
+                        indent,
+                        &trimmed[..name_end],
+                        " ".repeat(target - name_len + 1),
+                        rest
+                    );
+                }
+            }
+        }
+        index = end.max(index + 1);
+    }
+}
+
+fn is_signature_opener(text: &str) -> bool {
+    let trimmed = text.trim_start();
+    if trimmed.starts_with(")(") && trimmed.ends_with('(') {
+        return true;
+    }
+    if !trimmed.ends_with('(') {
+        return false;
+    }
+    let mut words = trimmed.split_whitespace();
+    loop {
+        match words.next() {
+            Some("export" | "pure" | "static") => continue,
+            Some("fn") => return true,
+            _ => return false,
+        }
+    }
+}
+
+fn parameter_name(text: &str) -> Option<(usize, usize)> {
+    let trimmed = text.trim_start();
+    let bytes = trimmed.as_bytes();
+    let mut end = 0;
+    while let Some(&byte) = bytes.get(end) {
+        if byte.is_ascii_alphanumeric() || byte == b'_' {
+            end += 1;
+        } else {
+            break;
+        }
+    }
+    if end == 0 {
+        return None;
+    }
+    let after = trimmed.get(end..)?;
+    if !after.starts_with(' ') && !after.starts_with('\t') {
+        return None;
+    }
+    let rest = after.trim_start();
+    if rest.is_empty() || rest.starts_with(',') || rest.starts_with('#') {
+        return None;
+    }
+    Some((trimmed[..end].chars().count(), end))
+}
+
 fn separate_functions(out: &mut Vec<OutLine>) {
     let indices: Vec<usize> = out
         .iter()
@@ -1464,8 +1557,28 @@ mod tests {
     #[test]
     fn folds_long_function_signatures() {
         let source = "fn checker_new(d ref diag.Diags, ts ref types.TypeStore, module str, os str, arch str, run_tests bool, color bool) ref Checker:\n    return 0\n";
-        let expected = "fn checker_new(\n    d ref diag.Diags,\n    ts ref types.TypeStore,\n    module str,\n    os str,\n    arch str,\n    run_tests bool,\n    color bool\n) ref Checker:\n    return 0\n";
+        let expected = "fn checker_new(\n    d         ref diag.Diags,\n    ts        ref types.TypeStore,\n    module    str,\n    os        str,\n    arch      str,\n    run_tests bool,\n    color     bool\n) ref Checker:\n    return 0\n";
         assert_format(source, expected);
+    }
+
+    #[test]
+    fn aligns_folded_function_signature_parameters() {
+        let source = "export fn compare_and_swap(T)(cell ref Cell(T), expected T, desired T, equal fn(T, T) bool) bool:\n    ## Reports whether `compare_and_swap` holds.\n    take(cell.guard)\n    var current = cell.value.get()\n    var matched = equal(current, expected)\n    if matched:\n        cell.value.set(desired)\n    give(cell.guard)\n    return matched\n";
+        let expected = "export fn compare_and_swap(T)(\n    cell     ref Cell(T),\n    expected T,\n    desired  T,\n    equal    fn(T, T) bool\n) bool:\n    ## Reports whether `compare_and_swap` holds.\n    take(cell.guard)\n    var current = cell.value.get()\n    var matched = equal(current, expected)\n    if matched:\n        cell.value.set(desired)\n    give(cell.guard)\n    return matched\n";
+        assert_format(source, expected);
+    }
+
+    #[test]
+    fn aligns_parameters_after_folded_generic_lists() {
+        let source = "export fn map_reduce(T, R, F, G)(items vec(T), identity R, f F, combine G, workers usize) R where F: fn(T) R, G: fn(R, R) R:\n    return identity\n";
+        let expected = "export fn map_reduce(\n    T,\n    R,\n    F,\n    G\n)(\n    items    vec(T),\n    identity R,\n    f        F,\n    combine  G,\n    workers  usize\n) R where F: fn(T) R, G: fn(R, R) R:\n    return identity\n";
+        assert_format(source, expected);
+    }
+
+    #[test]
+    fn does_not_align_call_arguments_like_parameters() {
+        let source = "fn main():\n    print(some_function(\n        first,\n        second\n    ))\n";
+        assert_format(source, source);
     }
 
     #[test]
