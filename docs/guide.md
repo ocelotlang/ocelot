@@ -1,8 +1,8 @@
 # Ocelot
 
-Ocelot is a memory-safe systems language with Python-style indentation, static types, compile-time evaluation, and a small runtime. It compiles to C and supports threads, channels, and a tracing garbage collector without a heavyweight object model.
+Ocelot is a memory-safe systems programming language centred around seamless concurrency and developer ergonomics. It adopts a Pythonic syntax, alongside static types, CTFE, and a highly optimized runtime. It supports threads, channels, and tracing Immix collection without a heavyweight object model.
 
-This guide is the practical manual. It covers the language, the module system, and the first standard library. The exact design notes live in `docs/OCELOT_SPECIFICATION.md`.
+This guide is the practical manual. It covers the language, the module system, and other miscellaneous aspects of the Ocelot core.
 
 ```
 fn main():
@@ -32,11 +32,11 @@ On Linux the default concurrency backend uses native threads. The `none` backend
 
 # Language tour
 
-Ocelot has no semicolons and no braces. Indentation opens blocks, just like Python. Comments start with `#`.
+Ocelot has no semicolons and no braces. Indentation opens blocks, just like Python. Comments start with `#`. Docstrings are the first line of the function body and begin with two hashes, as demonstrated below:
 
 ```
-# A function with two parameters and a return type.
 fn add(a i32, b i32) i32:
+    ## A function with two parameters and a return type.
     return a + b
 
 fn main():
@@ -357,34 +357,6 @@ use shapes/circle      # shapes/circle.oc
 
 Module paths resolve relative to the importing file. `std` is reserved: `use std/...` always resolves against the compiler's bundled standard library.
 
-## The standard library layout
-
-The standard library is a directory named `ocelib` beside the compiler executable. Each module is a folder with a `mod.oc` entry point:
-
-```
-ocelib/
-    stdio/mod.oc
-    fs/mod.oc
-    json/mod.oc
-    yaml/mod.oc
-    toml/mod.oc
-    ini/mod.oc
-    fastrand/mod.oc
-    crypto/mod.oc
-```
-
-`use std/json` loads `ocelib/json/mod.oc`. Submodules are ordinary files or folders:
-
-```
-use std/json          # ocelib/json/mod.oc
-use std/json/pretty   # ocelib/json/pretty.oc
-use std/json/query    # ocelib/json/query/mod.oc
-```
-
-The qualifier is still the last segment. `use std/json` is called as `json.parse(...)`. `use std/json/pretty` is called as `pretty.format(...)`.
-
-If the compiler cannot find `ocelib` beside itself, it also checks the current directory and the source tree it was built from. Set `OCELIB` to override the location.
-
 # Compile-time evaluation
 
 `const` declarations, `pure fn`, `static fn`, `static if`, and `static for` run before emission.
@@ -472,202 +444,6 @@ var args = :io.argv()
 var text = :io.file("input.txt")
 var stdin = :io.stdin()
 ```
-
-# Standard library
-
-The first standard library is deliberately small. All modules are written in Ocelot and live under `ocelib/`.
-
-## std/stdio
-
-```
-use std/stdio
-
-stdio.write("no newline")
-stdio.writeln("one line")
-stdio.ewrite("to stderr")
-stdio.ewriteln("stderr line")
-stdio.flush()
-
-match stdio.read_line():
-    Some(line):
-        print(line)
-    None:
-        print("end of input")
-
-var all = stdio.read_all()
-```
-
-`read_line` strips the newline and returns `None` at end of input. `read_all` reads the rest of stdin.
-
-## std/fs
-
-```
-use std/fs
-
-if fs.exists("data.txt"):
-    match fs.read_text("data.txt"):
-        Some(text):
-            print(text)
-        None:
-            print("cannot read")
-
-fs.write_text("out.txt", "hello\n")
-fs.append_text("out.txt", "again\n")
-fs.rename("out.txt", "final.txt")
-fs.remove("final.txt")
-```
-
-All functions return `bool` except `read_text`, which returns `Option(str)`.
-
-## std/json
-
-```
-use std/json
-
-var text = "{\"name\":\"ocelot\",\"items\":[1,2,3]}"
-
-match json.parse(text):
-    Fine(value):
-        print(json.stringify(value))
-        print(json.pretty(value))
-        match json.get(value, "name"):
-            Some(name):
-                print(json.stringify(name))
-            None:
-                print("missing")
-    Err(error):
-        match error:
-            Message(msg):
-                print(msg)
-```
-
-Types are `json.Value`, `json.Field`, and `json.Error`. `Value` is `Null`, `Bool`, `Int`, `Float`, `Str`, `Array`, or `Object`. Helpers are `get`, `index`, `as_str`, `as_int`, `as_float`, `as_bool`, `stringify`, and `pretty`.
-
-## std/yaml
-
-```
-use std/yaml
-
-var doc = "name: ocelot\nitems:\n  - one\n  - two\n"
-
-match yaml.parse(doc):
-    Fine(value):
-        print(yaml.stringify(value))
-    Err(error):
-        match error:
-            Message(msg):
-                print(msg)
-```
-
-The YAML reader supports mappings, indentation-based lists, comments, quoted strings, booleans, null, integers, and floats. It does not support anchors, tags, multiline scalars, or flow collections.
-
-## std/toml
-
-```
-use std/toml
-
-var doc = "title = \"demo\"\n[server]\nhost = \"localhost\"\nport = 8080\n"
-
-match toml.parse(doc):
-    Fine(document):
-        match toml.table(document, "server"):
-            Some(server):
-                match toml.get(server, "host"):
-                    Some(host):
-                        print(toml.stringify_value(host))
-                    None:
-                        print("missing host")
-            None:
-                print("missing table")
-    Err(error):
-        match error:
-            Message(msg):
-                print(msg)
-```
-
-The TOML reader supports basic tables, keys, strings, integers, floats, booleans, and flat arrays. Dates and inline tables are read as strings or rejected by context.
-
-## std/ini
-
-```
-use std/ini
-
-var doc = "; comment\nroot = yes\n[server]\nhost = localhost\n"
-
-match ini.parse(doc):
-    Fine(document):
-        print(ini.stringify(document))
-        match ini.get(document, "server", "host"):
-            Some(value):
-                print(value)
-            None:
-                print("missing")
-    Err(error):
-        match error:
-            Message(msg):
-                print(msg)
-```
-
-INI values are strings. Sections and global keys keep their order.
-
-## std/fastrand
-
-`fastrand` is a fast, non-cryptographic xorshift-style generator. It is not suitable for secrets.
-
-```
-use std/fastrand
-
-var rng = fastrand.new(42)
-print(fastrand.next_u64(rng))
-print(fastrand.next_u32(rng))
-print(fastrand.below(rng, 100))
-print(fastrand.float(rng))
-```
-
-Create one `Rng` and pass it to every call. The generator advances in place.
-
-## std/crypto
-
-`crypto` provides FNV-1a hashing and OS-backed secure random values.
-
-```
-use std/crypto
-
-print(crypto.fnv1a32("hello"))
-print(crypto.fnv1a64("hello"))
-print(crypto.random_u64())
-print(crypto.random_u32())
-print(crypto.random_below(100))
-
-var bytes = crypto.random_bytes(32)
-```
-
-`random_bytes` returns `vec(u8)`. Randomness comes from the operating system: `getrandom` or `/dev/urandom` on Linux, `arc4random_buf` on macOS, and the system RNG on Windows.
-
-# Patterns and limits
-
-Prefer values and vectors over hidden global state. A `type` is copied; a `vec` is a traced handle, so passing a struct containing a vector shares the underlying storage.
-
-```
-type Builder:
-    bytes vec(u8)
-
-fn put(builder Builder, text str) void:
-    var data = text.ptr()
-    for i in range(text.len):
-        builder.bytes.push(data[i])
-```
-
-`Builder` is copied, but `builder.bytes` points at the same vector, so `put` can append without returning a new value. Scalar state such as an RNG needs a `ref` so mutations survive the call.
-
-Known limits of this first version:
-
-- No `while` keyword. Use `for <condition>:` or `for:`.
-- No string interpolation or slicing syntax. Use builders and `rune_at`.
-- No maps or sets in the language or standard library yet.
-- No pattern matching on structs or literal patterns.
-- No dynamic traits. Trait dispatch is static and monomorphized.
-- The YAML, TOML, and INI readers implement a common subset, not their full specifications.
 
 # Tooling
 

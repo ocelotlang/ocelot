@@ -18,17 +18,14 @@
 <a href="05-compile-time-evaluation.html">Compile-time evaluation</a>
 <a href="06-concurrency.html">Concurrency</a>
 <a href="07-memory-and-ffi.html">Memory and FFI</a>
-<a href="08-standard-library.html">Standard library</a>
-<a href="09-patterns-and-limits.html">Patterns and limits</a>
-<a href="10-tooling.html">Tooling</a>
-<a href="11-building-this-documentation.html">Building this documentation</a>
+<a href="08-tooling.html">Tooling</a>
 </nav>
 </aside>
 <main>
 <h1 id="language-tour">Language tour</h1>
-<p>Ocelot has no semicolons and no braces. Indentation opens blocks, just like Python. Comments start with <code>#</code>.</p>
-<pre><code># A function with two parameters and a return type.
-fn add(a i32, b i32) i32:
+<p>Ocelot has no semicolons and no braces. Indentation opens blocks, just like Python. Comments start with <code>#</code>. Docstrings are the first line of the function body and begin with two hashes, as demonstrated below:</p>
+<pre><code>fn add(a i32, b i32) i32:
+    ## A function with two parameters and a return type.
     return a + b
 
 fn main():

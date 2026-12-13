@@ -18,10 +18,7 @@
 <a href="05-compile-time-evaluation.html">Compile-time evaluation</a>
 <a href="06-concurrency.html">Concurrency</a>
 <a href="07-memory-and-ffi.html">Memory and FFI</a>
-<a href="08-standard-library.html">Standard library</a>
-<a href="09-patterns-and-limits.html">Patterns and limits</a>
-<a href="10-tooling.html">Tooling</a>
-<a href="11-building-this-documentation.html">Building this documentation</a>
+<a href="08-tooling.html">Tooling</a>
 </nav>
 </aside>
 <main>
@@ -41,23 +38,6 @@ fn main():
 <pre><code>use shapes             # shapes/mod.oc
 use shapes/circle      # shapes/circle.oc</code></pre>
 <p>Module paths resolve relative to the importing file. <code>std</code> is reserved: <code>use std/...</code> always resolves against the compiler's bundled standard library.</p>
-<h2 id="the-standard-library-layout">The standard library layout</h2>
-<p>The standard library is a directory named <code>ocelib</code> beside the compiler executable. Each module is a folder with a <code>mod.oc</code> entry point:</p>
-<pre><code>ocelib/
-    stdio/mod.oc
-    fs/mod.oc
-    json/mod.oc
-    yaml/mod.oc
-    toml/mod.oc
-    ini/mod.oc
-    fastrand/mod.oc
-    crypto/mod.oc</code></pre>
-<p><code>use std/json</code> loads <code>ocelib/json/mod.oc</code>. Submodules are ordinary files or folders:</p>
-<pre><code>use std/json          # ocelib/json/mod.oc
-use std/json/pretty   # ocelib/json/pretty.oc
-use std/json/query    # ocelib/json/query/mod.oc</code></pre>
-<p>The qualifier is still the last segment. <code>use std/json</code> is called as <code>json.parse(...)</code>. <code>use std/json/pretty</code> is called as <code>pretty.format(...)</code>.</p>
-<p>If the compiler cannot find <code>ocelib</code> beside itself, it also checks the current directory and the source tree it was built from. Set <code>OCELIB</code> to override the location.</p>
 </main>
 </div>
 </body>
