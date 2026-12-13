@@ -2833,6 +2833,7 @@ uint32_t oc_str_rune_at(const char *s, size_t index)
     }
     fprintf(stderr, "ocelot: rune index %zu out of bounds\n", index);
     abort();
+    return 0;
 }
 
 void oc_print_i8(int8_t v) { printf("%d\n", (int)v); }
