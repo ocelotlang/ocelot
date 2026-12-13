@@ -205,9 +205,62 @@ fn execute(args: &[String]) -> Result<i32, String> {
         }
     };
     if opts.cmd == Cmd::Fmt {
-        return format_file(&opts, &file);
+        return format_path(&opts, &file);
     }
     compile(&opts, &file)
+}
+
+fn format_path(opts: &Options, path: &Path) -> Result<i32, String> {
+    if path.is_dir() {
+        if opts.output.is_some() {
+            return Err("`-o` cannot be used when formatting a directory".into());
+        }
+        format_tree(path)
+    } else {
+        format_file(opts, path)
+    }
+}
+
+fn format_tree(dir: &Path) -> Result<i32, String> {
+    let mut files = Vec::new();
+    collect_source_files(dir, &mut files)?;
+    files.sort();
+    let mut failed = false;
+    for file in &files {
+        match fs::read_to_string(file) {
+            Ok(text) => {
+                let formatted = crate::format::format_source(&text);
+                if formatted != text {
+                    if let Err(e) = fs::write(file, formatted) {
+                        eprintln!("oce: cannot write {}: {}", file.display(), e);
+                        failed = true;
+                    }
+                }
+            }
+            Err(e) => {
+                eprintln!("oce: cannot read {}: {}", file.display(), e);
+                failed = true;
+            }
+        }
+    }
+    Ok(if failed { 1 } else { 0 })
+}
+
+fn collect_source_files(dir: &Path, files: &mut Vec<PathBuf>) -> Result<(), String> {
+    let entries = fs::read_dir(dir).map_err(|e| format!("cannot read {}: {}", dir.display(), e))?;
+    for entry in entries {
+        let entry = entry.map_err(|e| format!("cannot read {}: {}", dir.display(), e))?;
+        let path = entry.path();
+        let file_type = entry
+            .file_type()
+            .map_err(|e| format!("cannot read {}: {}", path.display(), e))?;
+        if file_type.is_dir() {
+            collect_source_files(&path, files)?;
+        } else if file_type.is_file() && path.extension().and_then(|s| s.to_str()) == Some("oc") {
+            files.push(path);
+        }
+    }
+    Ok(())
 }
 
 fn format_file(opts: &Options, file: &Path) -> Result<i32, String> {
@@ -814,7 +867,7 @@ fn usage() {
      emit-c          emit the generated code for the program
      emit-ir         emit the generated IR code for the program
      explain         explain a given error message
-     fmt             format the ocelot source file
+     fmt             format a source file, or a directory in place
 
  flags:
      -o  file        the output file
