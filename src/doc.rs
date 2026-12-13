@@ -106,6 +106,7 @@ pub fn generate(input: &Path, markdown: bool) -> Result<PathBuf, String> {
         return Err(format!("no .oc files found in {}", input.display()));
     }
 
+    let site = doc_title(input);
     let mut modules = Vec::new();
     let mut slugs = HashMap::new();
     for file in &files {
@@ -135,9 +136,9 @@ pub fn generate(input: &Path, markdown: bool) -> Result<PathBuf, String> {
         });
     }
 
-    write_index(&output, &modules)?;
+    write_index(&output, &site, &modules)?;
     for module in &modules {
-        write_module(&output, module, &modules)?;
+        write_module(&output, &site, module, &modules)?;
         if markdown {
             write_markdown(&output, module)?;
         }
@@ -746,6 +747,14 @@ fn module_name(input: &Path, file: &Path) -> String {
     }
 }
 
+fn doc_title(input: &Path) -> String {
+    input
+        .file_name()
+        .map(|name| name.to_string_lossy().into_owned())
+        .filter(|name| !name.is_empty())
+        .unwrap_or_else(|| "Ocelot docs".into())
+}
+
 pub fn output_dir_for(input: &Path) -> PathBuf {
     let name = if input.is_dir() {
         input
@@ -826,7 +835,7 @@ fn slugify(text: &str) -> String {
     out.trim_matches('-').to_string()
 }
 
-fn write_index(output: &Path, modules: &[DocModule]) -> Result<(), String> {
+fn write_index(output: &Path, site: &str, modules: &[DocModule]) -> Result<(), String> {
     let mut body = String::new();
     body.push_str("<h1>Ocelot documentation</h1>\n");
     body.push_str(
@@ -842,11 +851,16 @@ fn write_index(output: &Path, modules: &[DocModule]) -> Result<(), String> {
         ));
     }
     body.push_str("</ul>\n");
-    let page = render_page("Ocelot documentation", None, modules, &body, "");
+    let page = render_page("Ocelot documentation", site, None, modules, &body, "");
     write_file(&output.join("index.html"), &page)
 }
 
-fn write_module(output: &Path, module: &DocModule, modules: &[DocModule]) -> Result<(), String> {
+fn write_module(
+    output: &Path,
+    site: &str,
+    module: &DocModule,
+    modules: &[DocModule],
+) -> Result<(), String> {
     let mut body = String::new();
     body.push_str(&format!("<h1>{}</h1>\n", escape_html(&module.name)));
     body.push_str(&format!(
@@ -865,6 +879,7 @@ fn write_module(output: &Path, module: &DocModule, modules: &[DocModule]) -> Res
     body.push_str("</div>\n");
     let page = render_page(
         &format!("{} — Ocelot docs", module.name),
+        site,
         Some(module),
         modules,
         &body,
@@ -897,7 +912,7 @@ fn render_item(item: &DocItem) -> String {
     }
     out.push_str(&format!(
         "<pre class=\"signature\"><code>{}</code></pre>\n",
-        escape_html(&item.signature)
+        highlight_code(&item.signature)
     ));
     if let Some((_, doc)) = item.details.iter().find(|(key, _)| key == "__doc__") {
         out.push_str("<div class=\"prose\">");
@@ -931,13 +946,13 @@ fn render_item(item: &DocItem) -> String {
 
 fn render_page(
     title: &str,
+    site: &str,
     current: Option<&DocModule>,
     modules: &[DocModule],
     body: &str,
     note: &str,
 ) -> String {
     let mut nav = String::new();
-    nav.push_str("<a class=\"brand\" href=\"index.html\">Ocelot docs</a>\n");
     nav.push_str("<nav class=\"file-nav\">\n");
     for module in modules {
         let active = current.map(|c| c.slug == module.slug).unwrap_or(false);
@@ -958,8 +973,9 @@ fn render_page(
         }
     }
     format!(
-        "<!doctype html>\n<html lang=\"en\" data-theme=\"light\">\n<head>\n<meta charset=\"utf-8\">\n<meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">\n<title>{}</title>\n<link rel=\"stylesheet\" href=\"style.css\">\n<script>\n(function() {{\n  try {{\n    var root = document.documentElement;\n    var theme = localStorage.getItem('ocelot-docs-theme');\n    if (!theme) theme = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';\n    root.setAttribute('data-theme', theme);\n    if (localStorage.getItem('ocelot-docs-private') === 'hide') root.classList.add('hide-private');\n  }} catch (e) {{}}\n}})();\n</script>\n</head>\n<body>\n<div class=\"topbar\">\n  <span class=\"topbar-title\">Docs</span>\n  <div class=\"controls\">\n    <button type=\"button\" id=\"private-toggle\" class=\"toggle\" aria-pressed=\"false\">Hide private</button>\n    <button type=\"button\" id=\"theme-toggle\" class=\"toggle\" aria-label=\"Toggle color theme\">Dark mode</button>\n  </div>\n</div>\n<div class=\"layout\">\n<aside class=\"sidebar\">\n{}\n</aside>\n<main>\n{}\n{}\n</main>\n</div>\n<script>\n(function() {{\n  var root = document.documentElement;\n  var themeButton = document.getElementById('theme-toggle');\n  var privateButton = document.getElementById('private-toggle');\n  function applyTheme() {{\n    var dark = root.getAttribute('data-theme') === 'dark';\n    themeButton.textContent = dark ? 'Light mode' : 'Dark mode';\n  }}\n  function applyPrivate() {{\n    var hidden = root.classList.contains('hide-private');\n    privateButton.textContent = hidden ? 'Show private' : 'Hide private';\n    privateButton.setAttribute('aria-pressed', String(hidden));\n  }}\n  themeButton.addEventListener('click', function() {{\n    var next = root.getAttribute('data-theme') === 'dark' ? 'light' : 'dark';\n    root.setAttribute('data-theme', next);\n    try {{ localStorage.setItem('ocelot-docs-theme', next); }} catch (e) {{}}\n    applyTheme();\n  }});\n  privateButton.addEventListener('click', function() {{\n    root.classList.toggle('hide-private');\n    try {{ localStorage.setItem('ocelot-docs-private', root.classList.contains('hide-private') ? 'hide' : 'show'); }} catch (e) {{}}\n    applyPrivate();\n  }});\n  applyTheme();\n  applyPrivate();\n}})();\n</script>\n</body>\n</html>\n",
+        "<!doctype html>\n<html lang=\"en\" data-theme=\"light\">\n<head>\n<meta charset=\"utf-8\">\n<meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">\n<title>{}</title>\n<link rel=\"stylesheet\" href=\"style.css\">\n<script>\n(function() {{\n  try {{\n    var root = document.documentElement;\n    var theme = localStorage.getItem('ocelot-docs-theme');\n    if (!theme) theme = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';\n    root.setAttribute('data-theme', theme);\n    if (localStorage.getItem('ocelot-docs-private') === 'hide') root.classList.add('hide-private');\n  }} catch (e) {{}}\n}})();\n</script>\n</head>\n<body>\n<div class=\"topbar\">\n  <a class=\"topbar-title\" href=\"index.html\">{}</a>\n  <div class=\"controls\">\n    <button type=\"button\" id=\"private-toggle\" class=\"toggle\" aria-pressed=\"false\">Hide private</button>\n    <button type=\"button\" id=\"theme-toggle\" class=\"toggle\" aria-label=\"Toggle color theme\">Dark mode</button>\n  </div>\n</div>\n<div class=\"layout\">\n<aside class=\"sidebar\">\n{}\n</aside>\n<main>\n{}\n{}\n</main>\n</div>\n<script>\n(function() {{\n  var root = document.documentElement;\n  var themeButton = document.getElementById('theme-toggle');\n  var privateButton = document.getElementById('private-toggle');\n  function applyTheme() {{\n    var dark = root.getAttribute('data-theme') === 'dark';\n    themeButton.textContent = dark ? 'Light mode' : 'Dark mode';\n  }}\n  function applyPrivate() {{\n    var hidden = root.classList.contains('hide-private');\n    privateButton.textContent = hidden ? 'Show private' : 'Hide private';\n    privateButton.setAttribute('aria-pressed', String(hidden));\n  }}\n  themeButton.addEventListener('click', function() {{\n    var next = root.getAttribute('data-theme') === 'dark' ? 'light' : 'dark';\n    root.setAttribute('data-theme', next);\n    try {{ localStorage.setItem('ocelot-docs-theme', next); }} catch (e) {{}}\n    applyTheme();\n  }});\n  privateButton.addEventListener('click', function() {{\n    root.classList.toggle('hide-private');\n    try {{ localStorage.setItem('ocelot-docs-private', root.classList.contains('hide-private') ? 'hide' : 'show'); }} catch (e) {{}}\n    applyPrivate();\n  }});\n  applyTheme();\n  applyPrivate();\n}})();\n</script>\n</body>\n</html>\n",
         escape_html(title),
+        escape_html(site),
         nav,
         body,
         if note.is_empty() {
@@ -1012,7 +1028,7 @@ fn render_doc_html(lines: &[String]) -> String {
             }
             DocBlock::Code(lines) => {
                 out.push_str("<pre><code>");
-                out.push_str(&escape_html(&lines.join("\n")));
+                out.push_str(&highlight_code(&lines.join("\n")));
                 out.push_str("</code></pre>\n");
             }
         }
@@ -1060,7 +1076,12 @@ fn doc_blocks(lines: &[String]) -> Vec<DocBlock> {
             if !paragraph.is_empty() || !bullets.is_empty() {
                 flush(&mut blocks, &mut paragraph, &mut bullets, &mut code);
             }
-            code.push(trimmed.to_string());
+            let code_line = if let Some(rest) = line.strip_prefix("    ") {
+                rest
+            } else {
+                line.strip_prefix('\t').unwrap_or(line)
+            };
+            code.push(code_line.to_string());
         } else {
             if !bullets.is_empty() || !code.is_empty() {
                 flush(&mut blocks, &mut paragraph, &mut bullets, &mut code);
@@ -1175,6 +1196,226 @@ fn write_file(path: &Path, text: &str) -> Result<(), String> {
     fs::write(path, text).map_err(|e| format!("cannot write {}: {}", path.display(), e))
 }
 
+fn highlight_code(text: &str) -> String {
+    let chars: Vec<char> = text.chars().collect();
+    let mut out = String::with_capacity(text.len() + text.len() / 2);
+    let mut i = 0;
+    let mut after_fn = false;
+    while i < chars.len() {
+        let ch = chars[i];
+        if ch == '#' {
+            let start = i;
+            while i < chars.len() && chars[i] != '\n' {
+                i += 1;
+            }
+            push_token(&mut out, "com", &chars[start..i]);
+            after_fn = false;
+        } else if ch == '"' || ch == '\'' {
+            let start = i;
+            i += 1;
+            while i < chars.len() {
+                if chars[i] == '\\' {
+                    i = (i + 2).min(chars.len());
+                } else if chars[i] == ch {
+                    i += 1;
+                    break;
+                } else if chars[i] == '\n' {
+                    break;
+                } else {
+                    i += 1;
+                }
+            }
+            push_token(&mut out, "str", &chars[start..i]);
+            after_fn = false;
+        } else if ch.is_ascii_digit() {
+            let start = i;
+            i += 1;
+            while i < chars.len()
+                && (chars[i].is_ascii_alphanumeric()
+                    || chars[i] == '_'
+                    || (chars[i] == '.'
+                        && chars.get(i + 1).is_some_and(|next| next.is_ascii_digit())))
+            {
+                i += 1;
+            }
+            push_token(&mut out, "num", &chars[start..i]);
+            after_fn = false;
+        } else if is_ident_start(ch) {
+            let start = i;
+            i += 1;
+            while i < chars.len() && is_ident_continue(chars[i]) {
+                i += 1;
+            }
+            let word: String = chars[start..i].iter().collect();
+            let class = if is_keyword(&word) {
+                after_fn = word == "fn";
+                "kw"
+            } else if after_fn {
+                after_fn = false;
+                "fn"
+            } else if is_type_name(&word) {
+                after_fn = false;
+                "type"
+            } else if next_non_space(&chars, i) == Some('(') {
+                after_fn = false;
+                "fn"
+            } else {
+                after_fn = false;
+                ""
+            };
+            push_token(&mut out, class, &chars[start..i]);
+        } else if ch.is_whitespace() {
+            out.push(ch);
+            i += 1;
+        } else {
+            let start = i;
+            i += 1;
+            while i < chars.len() && is_operator(chars[i]) {
+                i += 1;
+            }
+            push_token(&mut out, "op", &chars[start..i]);
+            after_fn = false;
+        }
+    }
+    out
+}
+
+fn push_token(out: &mut String, class: &str, chars: &[char]) {
+    let text: String = chars.iter().collect();
+    if class.is_empty() {
+        out.push_str(&escape_html(&text));
+        return;
+    }
+    out.push_str("<span class=\"tok-");
+    out.push_str(class);
+    out.push_str("\">");
+    out.push_str(&escape_html(&text));
+    out.push_str("</span>");
+}
+
+fn is_ident_start(ch: char) -> bool {
+    ch.is_alphabetic() || ch == '_'
+}
+
+fn is_ident_continue(ch: char) -> bool {
+    ch.is_alphanumeric() || ch == '_'
+}
+
+fn next_non_space(chars: &[char], mut i: usize) -> Option<char> {
+    while let Some(ch) = chars.get(i) {
+        if !ch.is_whitespace() {
+            return Some(*ch);
+        }
+        i += 1;
+    }
+    None
+}
+
+fn is_operator(ch: char) -> bool {
+    matches!(
+        ch,
+        '+' | '-'
+            | '*'
+            | '/'
+            | '%'
+            | '='
+            | '!'
+            | '<'
+            | '>'
+            | '&'
+            | '|'
+            | '^'
+            | '~'
+            | '?'
+            | ':'
+            | ';'
+            | ','
+            | '.'
+            | '('
+            | ')'
+            | '['
+            | ']'
+            | '{'
+            | '}'
+    )
+}
+
+fn is_keyword(word: &str) -> bool {
+    matches!(
+        word,
+        "fn" | "pure"
+            | "static"
+            | "const"
+            | "type"
+            | "enum"
+            | "trait"
+            | "inst"
+            | "return"
+            | "if"
+            | "elif"
+            | "else"
+            | "for"
+            | "in"
+            | "match"
+            | "par"
+            | "spawn"
+            | "task"
+            | "reduce"
+            | "as"
+            | "where"
+            | "Self"
+            | "ref"
+            | "var"
+            | "break"
+            | "continue"
+            | "pass"
+            | "assert"
+            | "test"
+            | "use"
+            | "export"
+            | "import"
+            | "extern"
+            | "true"
+            | "false"
+            | "and"
+            | "or"
+            | "not"
+            | "make"
+            | "alloc"
+            | "alloc_uninit"
+            | "is"
+            | "comptime"
+    )
+}
+
+fn is_type_name(word: &str) -> bool {
+    if word.chars().next().is_some_and(char::is_uppercase) {
+        return true;
+    }
+    matches!(
+        word,
+        "i8" | "i16"
+            | "i32"
+            | "i64"
+            | "i128"
+            | "isize"
+            | "u8"
+            | "u16"
+            | "u32"
+            | "u64"
+            | "u128"
+            | "usize"
+            | "f32"
+            | "f64"
+            | "bool"
+            | "str"
+            | "rune"
+            | "unit"
+            | "ptr"
+            | "vec"
+    )
+}
+
 fn escape_html(text: &str) -> String {
     let mut out = String::with_capacity(text.len());
     for ch in text.chars() {
@@ -1202,19 +1443,26 @@ const STYLE: &str = r#":root {
     --code-bg: #202522;
     --code-text: #e8eee9;
     --topbar: rgba(247, 246, 242, 0.94);
+    --syn-kw: #ff9e64;
+    --syn-type: #82c7ff;
+    --syn-fn: #e5c07b;
+    --syn-str: #9ece6a;
+    --syn-num: #f2b48c;
+    --syn-com: #8a7d72;
+    --syn-op: #b3a69a;
 }
 html[data-theme="dark"] {
     color-scheme: dark;
-    --bg: #141816;
-    --panel: #1b211e;
-    --text: #e5ebe6;
-    --muted: #9aa79e;
-    --line: #303a34;
-    --accent: #7bc5a5;
-    --accent-soft: #21362c;
-    --code-bg: #0d100f;
-    --code-text: #dce7df;
-    --topbar: rgba(20, 24, 22, 0.94);
+    --bg: #16120f;
+    --panel: #1d1815;
+    --text: #ece5de;
+    --muted: #a99c90;
+    --line: #362c24;
+    --accent: #e9a06b;
+    --accent-soft: #3a2a1d;
+    --code-bg: #100d0b;
+    --code-text: #ece1d7;
+    --topbar: rgba(22, 18, 15, 0.94);
 }
 * { box-sizing: border-box; }
 html { background: var(--bg); }
@@ -1241,7 +1489,8 @@ a:hover { filter: brightness(0.9); }
     background: var(--topbar);
     backdrop-filter: blur(8px);
 }
-.topbar-title { font-size: 0.85rem; font-weight: 650; letter-spacing: 0.04em; text-transform: uppercase; color: var(--muted); }
+.topbar-title { color: var(--text); font-size: 0.92rem; font-weight: 700; letter-spacing: -0.01em; text-decoration: none; }
+.topbar-title:hover { color: var(--accent); }
 .controls { display: flex; flex-wrap: wrap; gap: 0.5rem; }
 .toggle {
     padding: 0.35rem 0.65rem;
@@ -1263,7 +1512,6 @@ a:hover { filter: brightness(0.9); }
     padding: 2.1rem 1.5rem 5rem;
 }
 .sidebar { position: sticky; top: 4.4rem; align-self: start; max-height: calc(100vh - 5rem); overflow-y: auto; }
-.brand { display: block; margin-bottom: 1.1rem; color: var(--text); font-size: 1.08rem; font-weight: 700; letter-spacing: -0.02em; text-decoration: none; }
 nav { display: flex; flex-direction: column; gap: 0.12rem; padding-left: 0.8rem; border-left: 1px solid var(--line); }
 nav a { padding: 0.18rem 0; color: var(--muted); font-size: 0.9rem; text-decoration: none; }
 nav a:hover { color: var(--text); }
@@ -1285,11 +1533,19 @@ main h3 { margin: 1.75rem 0 0.45rem; font-size: 1.08rem; }
 .doc-item.private h2 { opacity: 0.84; }
 .kind { color: var(--muted); font-size: 0.72rem; font-weight: 500; letter-spacing: 0.05em; text-transform: uppercase; }
 .badge { display: inline-block; margin: -0.2rem 0 0.65rem; padding: 0.08rem 0.38rem; border: 1px solid var(--line); border-radius: 999px; color: var(--muted); font-size: 0.72rem; }
-.signature { margin: 0.7rem 0; padding: 0.8rem 0.95rem; overflow-x: auto; border-radius: 6px; background: var(--code-bg); color: var(--code-text); font-size: 0.88rem; }
+pre { margin: 0.8rem 0; padding: 0.8rem 0.95rem; overflow-x: auto; border-radius: 6px; background: var(--code-bg); color: var(--code-text); font-size: 0.88rem; }
+.signature { margin: 0.7rem 0; }
 .signature code { padding: 0; background: transparent; color: inherit; }
 code, pre, .member-name { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace; }
 code { padding: 0.1em 0.28em; border-radius: 3px; background: var(--accent-soft); font-size: 0.9em; }
 pre code { padding: 0; background: transparent; }
+.tok-kw { color: var(--syn-kw); }
+.tok-type { color: var(--syn-type); }
+.tok-fn { color: var(--syn-fn); }
+.tok-str { color: var(--syn-str); }
+.tok-num { color: var(--syn-num); }
+.tok-com { color: var(--syn-com); font-style: italic; }
+.tok-op { color: var(--syn-op); }
 .prose p, .prose ul { margin: 0.8rem 0; }
 .prose li { margin: 0.25rem 0; }
 .members { padding-left: 0; list-style: none; }
@@ -1351,6 +1607,32 @@ mod tests {
     }
 
     #[test]
+    fn renders_code_blocks_with_highlighting_and_indentation() {
+        let lines = vec![
+            "Example:".to_string(),
+            String::new(),
+            "    fn f(x i32) i32:".to_string(),
+            "        return x + 1".to_string(),
+        ];
+        let html = render_doc_html(&lines);
+        assert!(html.contains("<pre><code>"));
+        assert!(html.contains("<span class=\"tok-fn\">f</span>"));
+        assert!(html.contains("\n    <span class=\"tok-kw\">return</span>"));
+    }
+
+    #[test]
+    fn highlights_ocelot_tokens() {
+        let html =
+            highlight_code("export fn f(x i32) bool:\n    # note\n    return x == 42 and true");
+        assert!(html.contains("<span class=\"tok-kw\">export</span>"));
+        assert!(html.contains("<span class=\"tok-fn\">f</span>"));
+        assert!(html.contains("<span class=\"tok-type\">i32</span>"));
+        assert!(html.contains("<span class=\"tok-com\"># note</span>"));
+        assert!(html.contains("<span class=\"tok-num\">42</span>"));
+        assert!(html.contains("<span class=\"tok-op\">==</span>"));
+    }
+
+    #[test]
     fn extracts_only_doc_comments() {
         let source =
             "## Module docs\n# ordinary comment\nfn a():\n    ## Body docs\n    print(1)\n";
@@ -1406,6 +1688,10 @@ mod tests {
         assert!(html.contains("ocelot-docs-theme"));
         assert!(html.contains("ocelot-docs-private"));
         assert!(html.contains("hide-private"));
+        assert!(html.contains("<a class=\"topbar-title\" href=\"index.html\">app.oc</a>"));
+        assert!(!html.contains(">Ocelot docs</a>"));
+        assert!(html.contains("<span class=\"tok-kw\">export</span>"));
+        assert!(html.contains("<span class=\"tok-fn\">public_fn</span>"));
         let markdown = fs::read_to_string(output.join("app.md")).unwrap();
         assert!(markdown.contains("# function public_fn"));
         assert!(markdown.contains("- one"));
