@@ -98,11 +98,109 @@ fn add_builtin_enums(ast: &mut Module) {
     }
 }
 
+fn add_test_runner(ast: &mut Module) {
+    let tests: Vec<(String, Vec<Stmt>, Span)> = ast
+        .items
+        .iter()
+        .filter_map(|item| match item {
+            Item::Test(test) => Some((test.name.clone(), test.body.clone(), test.span)),
+            _ => None,
+        })
+        .collect();
+    if tests.is_empty() {
+        return;
+    }
+    let print_stmt = |text: String, span: Span| {
+        let callee = Expr {
+            kind: ExprKind::Var("print".into()),
+            span,
+        };
+        let arg = Expr {
+            kind: ExprKind::Str(text),
+            span,
+        };
+        Stmt::Expr(Expr {
+            kind: ExprKind::Call {
+                callee: Box::new(callee),
+                args: vec![arg],
+            },
+            span,
+        })
+    };
+    let call_stmt = |name: &str, span: Span| {
+        let callee = Expr {
+            kind: ExprKind::Var(name.into()),
+            span,
+        };
+        Stmt::Expr(Expr {
+            kind: ExprKind::Call {
+                callee: Box::new(callee),
+                args: Vec::new(),
+            },
+            span,
+        })
+    };
+
+    let count = tests.len();
+    let mut runner = Vec::new();
+    for (index, (name, body, span)) in tests.into_iter().enumerate() {
+        let fn_name = format!("__oc_test_{}", index);
+        ast.items.push(Item::Fn(FnItem {
+            name: fn_name.clone(),
+            name_span: span,
+            generics: Vec::new(),
+            params: Vec::new(),
+            ret: None,
+            where_clauses: Vec::new(),
+            body: Some(body),
+            is_pure: false,
+            is_static: false,
+            is_exported: false,
+            span,
+        }));
+        runner.push(print_stmt(format!("test {} ...", name), span));
+        runner.push(call_stmt(&fn_name, span));
+        runner.push(print_stmt("ok".into(), span));
+    }
+    let label = if count == 1 { "test" } else { "tests" };
+    runner.push(print_stmt(
+        format!("{} {} passed", count, label),
+        Span::default(),
+    ));
+
+    let main = ast.items.iter_mut().find_map(|item| match item {
+        Item::Fn(f) if f.name == "main" => Some(f),
+        _ => None,
+    });
+    if let Some(main) = main {
+        match &mut main.body {
+            Some(body) => body.extend(runner),
+            None => main.body = Some(runner),
+        }
+    } else {
+        let span = Span::default();
+        ast.items.push(Item::Fn(FnItem {
+            name: "main".into(),
+            name_span: span,
+            generics: Vec::new(),
+            params: Vec::new(),
+            ret: None,
+            where_clauses: Vec::new(),
+            body: Some(runner),
+            is_pure: false,
+            is_static: false,
+            is_exported: false,
+            span,
+        }));
+    }
+}
+
 pub fn check(
     mut ast: Module,
     module_name: &str,
     target: Target,
     diags: &mut Diagnostics,
+    run_tests: bool,
 ) -> Program {
     add_builtin_enums(&mut ast);
     let has_main = ast
@@ -134,6 +232,9 @@ pub fn check(
                 span,
             }));
         }
+    }
+    if run_tests {
+        add_test_runner(&mut ast);
     }
     let mut checker = Checker {
         ast: &ast,

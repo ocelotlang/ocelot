@@ -1,0 +1,4 @@
+pure fn add(x, y i32) i32 => x + y
+
+test "add works":
+    assert add(1, 1) == 2

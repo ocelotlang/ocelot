@@ -25,6 +25,7 @@ enum Cmd {
     Jit,
     Run,
     Build,
+    Test,
     Prof,
     EmitC,
     EmitIr,
@@ -102,6 +103,10 @@ fn execute(args: &[String]) -> Result<i32, String> {
         }
         "build" => {
             opts.cmd = Cmd::Build;
+            start = 1;
+        }
+        "test" => {
+            opts.cmd = Cmd::Test;
             start = 1;
         }
         "prof" => {
@@ -214,7 +219,7 @@ fn compile(opts: &Options, file: &Path) -> Result<i32, String> {
             .unwrap_or("program"),
     );
     let mut program = match ast {
-        Some(ast) => check(ast, &module, target, &mut diags),
+        Some(ast) => check(ast, &module, target, &mut diags, opts.cmd == Cmd::Test),
         None => crate::sem::program::Program {
             module: module.clone(),
             ..Default::default()
@@ -266,6 +271,7 @@ fn compile(opts: &Options, file: &Path) -> Result<i32, String> {
         Cmd::Jit => build(opts, &program, &ir, true),
         Cmd::Run => build(opts, &program, &ir, true),
         Cmd::Build => build(opts, &program, &ir, false),
+        Cmd::Test => build(opts, &program, &ir, true),
         Cmd::Prof => build(opts, &program, &ir, true),
         Cmd::Explain => Ok(0),
     }
@@ -630,6 +636,7 @@ fn usage() {
      jit             compile quickly and run the ocelot program (default)
      run             compile and run the ocelot program
      build           build the program into an executable
+     test            compile and run all `test` blocks
      prof            compile, run and profile every function
      emit-c          emit the generated code for the program
      emit-ir         emit the generated IR code for the program

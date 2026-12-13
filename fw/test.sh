@@ -63,7 +63,11 @@ for dir in "${BASELINES[@]}"; do
 		name="$(basename -- "$file")"
 		detail="$TMP/$index.log"
 
-		run_with_timeout "$BIN" build "$file" -diag short -color never >"$detail" 2>&1
+		if grep -qE '^[[:space:]]*test([[:space:]]|$)' "$file"; then
+			run_with_timeout "$BIN" test "$file" -diag short -color never >"$detail" 2>&1
+		else
+			run_with_timeout "$BIN" build "$file" -diag short -color never >"$detail" 2>&1
+		fi
 		status=$?
 
 		expect=success

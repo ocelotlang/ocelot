@@ -607,6 +607,10 @@ impl<'a> Lexer<'a> {
                 self.pos += 1;
                 TokenKind::Percent
             }
+            b'=' if b1 == b'>' => {
+                self.pos += 2;
+                TokenKind::Arrow
+            }
             b'=' if b1 == b'=' => {
                 self.pos += 2;
                 TokenKind::EqEq

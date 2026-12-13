@@ -727,6 +727,7 @@ impl<'a> Parser<'a> {
             }
         }
         let ret = if self.at(&TokenKind::Colon)
+            || self.at(&TokenKind::Arrow)
             || self.at(&TokenKind::Where)
             || self.at(&TokenKind::Newline)
             || self.at(&TokenKind::Eof)
@@ -740,7 +741,15 @@ impl<'a> Parser<'a> {
         } else {
             Vec::new()
         };
-        let body = if self.eat(&TokenKind::Colon) {
+        let body = if self.eat(&TokenKind::Arrow) {
+            let expr = self.parse_expr();
+            let span = expr.span;
+            self.end_line();
+            Some(vec![Stmt::Return {
+                value: Some(expr),
+                span,
+            }])
+        } else if self.eat(&TokenKind::Colon) {
             Some(self.parse_indented_block())
         } else {
             None
@@ -762,22 +771,34 @@ impl<'a> Parser<'a> {
 
     fn raw_to_params(&mut self, raw: Vec<RawParam>) -> Vec<Param> {
         let mut params = Vec::new();
+        let mut pending: Vec<(String, Span, Span)> = Vec::new();
         for p in raw {
             match p.ty {
-                Some(ty) => params.push(Param {
-                    name: p.name,
-                    name_span: p.name_span,
-                    ty,
-                    span: p.span,
-                }),
-                None => {
-                    self.diags.items.push(crate::diag::Diagnostic::error(
-                        "E0103",
-                        format!("parameter `{}` is missing a type", p.name),
-                        p.name_span,
-                    ));
+                Some(ty) => {
+                    for (name, name_span, span) in pending.drain(..) {
+                        params.push(Param {
+                            name,
+                            name_span,
+                            ty: ty.clone(),
+                            span,
+                        });
+                    }
+                    params.push(Param {
+                        name: p.name,
+                        name_span: p.name_span,
+                        ty,
+                        span: p.span,
+                    });
                 }
+                None => pending.push((p.name, p.name_span, p.span)),
             }
+        }
+        for (name, name_span, _) in pending {
+            self.diags.items.push(crate::diag::Diagnostic::error(
+                "E0103",
+                format!("parameter `{}` is missing a type", name),
+                name_span,
+            ));
         }
         params
     }
