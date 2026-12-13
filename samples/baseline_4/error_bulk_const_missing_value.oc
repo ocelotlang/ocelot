@@ -1,0 +1,5 @@
+const:
+    A =
+
+fn main():
+    print(A)

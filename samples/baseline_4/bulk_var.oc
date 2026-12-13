@@ -1,0 +1,105 @@
+pure fn first_block() i32:
+    var:
+        a = 3
+        b = 4
+    return a + b
+
+pure fn sum_squares(n i32) i32:
+    var total = 0
+    for i in range(n):
+        var:
+            one = i + 1
+            square i32 = one * one
+        total += square
+    return total
+
+pure fn with_branches(seed i32) i32:
+    var result = seed
+    if seed > 0:
+        var:
+            inner = seed + 1
+            doubled = inner * 2
+        result = doubled
+    else:
+        var:
+            inner = -seed
+            tripled = inner * 3
+        result = tripled
+    return result
+
+pure fn uninitialized() i32:
+    var:
+        a i32
+        b i32
+    a = 4
+    b = a * 2
+    return a + b
+
+pure fn shadowing() i32:
+    var x = 1
+    var:
+        x = 10
+        y = x + 1
+    return x + y
+
+pure fn nested_blocks() i32:
+    var:
+        a = 1
+        var:
+            b = 2
+            c = b + 1
+        d = a + c
+    return d
+
+pure fn maybe(n i32) Option(i32):
+    if n > 0:
+        return Some(n)
+    return None
+
+pure fn unwrap_bulk(n i32) i32:
+    var:
+        found = maybe(n) else:
+            return -100
+        offset = 10
+    return found + offset
+
+pure fn match_bulk(value Option(i32)) i32:
+    match value:
+        Some(v):
+            var:
+                a = v
+                b = v + 1
+            return a + b
+        None:
+            var:
+                a = 0
+                b = 1
+            return a + b
+
+test "a bulk var block can be the first statement":
+    assert first_block() == 7
+
+test "bulk var in loops":
+    assert sum_squares(3) == 14
+    assert sum_squares(0) == 0
+
+test "bulk var in branches":
+    assert with_branches(2) == 6
+    assert with_branches(-2) == 6
+
+test "bulk var supports typed, inferred and uninitialized locals":
+    assert uninitialized() == 12
+
+test "bulk var follows normal shadowing rules":
+    assert shadowing() == 21
+
+test "bulk var blocks can be nested":
+    assert nested_blocks() == 4
+
+test "bulk var supports option unwrapping with else":
+    assert unwrap_bulk(5) == 15
+    assert unwrap_bulk(-1) == -100
+
+test "bulk var works inside match arms":
+    assert match_bulk(Some(4)) == 9
+    assert match_bulk(None) == 1

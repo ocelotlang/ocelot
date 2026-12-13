@@ -1,0 +1,30 @@
+const OUTSIDE = 5
+
+static if false:
+    const:
+        VALUE = 0
+        HIDDEN = 99
+elif true:
+    const:
+        VALUE = 2
+        DOUBLED = VALUE * 2
+        const:
+            NESTED = DOUBLED + 1
+        FINAL = OUTSIDE + NESTED
+else:
+    const:
+        VALUE = 3
+
+static if false:
+    const:
+        GONE = 1
+
+test "bulk constants inside selected static if branches":
+    assert VALUE == 2
+    assert DOUBLED == 4
+    assert NESTED == 5
+    assert FINAL == 10
+
+test "bulk constant expressions still fold":
+    static assert VALUE + DOUBLED == 6
+    assert FINAL == 10

@@ -1,0 +1,37 @@
+const:
+    BASE = 10
+    STEP i32 = 2
+    LIMIT = BASE * 5
+    NEXT = LIMIT + STEP
+    FORWARD = LATER + 1
+    LATER = 41
+    HALF = LIMIT / 2
+    MASK = (1 << 4) | 1
+    NAME = "ocelot"
+    GREETING = NAME + "!"
+    ENABLED = true
+    SCALE = 1.5
+
+pure fn add(a i32, b i32) i32 => a + b
+
+test "bulk constants keep their values and types":
+    assert BASE == 10
+    assert STEP == 2
+    assert LIMIT == 50
+    assert NEXT == 52
+    assert FORWARD == 42
+    assert LATER == 41
+    assert HALF == 25
+    assert MASK == 17
+    assert GREETING == "ocelot!"
+    assert ENABLED
+    assert SCALE > 1.0
+
+test "bulk declarations are available in ordinary expressions":
+    assert add(BASE, STEP) == 12
+    assert add(LIMIT, FORWARD) == 92
+    var:
+        sum = add(BASE, STEP)
+        scaled = sum * STEP
+    assert sum == 12
+    assert scaled == 24

@@ -1,0 +1,14 @@
+var:
+   x = 10
+   y = 20
+
+const:
+   z = 30
+   a = 40
+
+assert x + y == 30
+assert z + a == 70
+assert x + y + z + a == 100
+
+test "the documented top-level form works":
+    assert z + a == 70

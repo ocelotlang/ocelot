@@ -1,0 +1,8 @@
+fn value() i32:
+    return 3
+
+const:
+    X = value()
+
+fn main():
+    print(X)

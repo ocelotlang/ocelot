@@ -172,6 +172,14 @@ impl<'a> Parser<'a> {
             }
             _ => {}
         }
+        if self.is_bulk_const_start() {
+            items.extend(self.parse_bulk_const().into_iter().map(Item::Const));
+            return;
+        }
+        if self.is_bulk_var_start() {
+            stmts.extend(self.parse_bulk_var());
+            return;
+        }
         if starts_item(self.peek(), self.peek_at(1)) {
             if let Some(item) = self.parse_item() {
                 items.push(item);
@@ -448,6 +456,10 @@ impl<'a> Parser<'a> {
     fn parse_const(&mut self) -> Option<ConstItem> {
         let start = self.span();
         self.expect(&TokenKind::Const, "`const`");
+        Some(self.parse_const_decl(start))
+    }
+
+    fn parse_const_decl(&mut self, start: Span) -> ConstItem {
         let (name, name_span) = self.expect_ident("constant name");
         let ty = if self.at(&TokenKind::Assign) || self.at(&TokenKind::Newline) {
             None
@@ -458,13 +470,54 @@ impl<'a> Parser<'a> {
         let value = self.parse_expr();
         let span = start.merge(value.span);
         self.end_line();
-        Some(ConstItem {
+        ConstItem {
             name,
             name_span,
             ty,
             value,
             span,
-        })
+        }
+    }
+
+    fn is_bulk_const_start(&self) -> bool {
+        self.at(&TokenKind::Const) && self.peek_at(1) == &TokenKind::Colon
+    }
+
+    fn is_bulk_var_start(&self) -> bool {
+        matches!(self.peek(), TokenKind::Let | TokenKind::Var)
+            && self.peek_at(1) == &TokenKind::Colon
+    }
+
+    fn parse_bulk_const(&mut self) -> Vec<ConstItem> {
+        self.expect(&TokenKind::Const, "`const`");
+        self.expect(&TokenKind::Colon, "`:`");
+        let mut out = Vec::new();
+        if !self.expect(&TokenKind::Newline, "newline") {
+            return out;
+        }
+        self.skip_newlines();
+        if !self.expect(&TokenKind::Indent, "indented `const` block") {
+            return out;
+        }
+        loop {
+            self.skip_newlines();
+            if self.at(&TokenKind::Dedent) || self.at(&TokenKind::Eof) {
+                break;
+            }
+            let before = self.pos;
+            if self.is_bulk_const_start() {
+                out.extend(self.parse_bulk_const());
+            } else {
+                let start = self.span();
+                out.push(self.parse_const_decl(start));
+            }
+            if self.pos == before {
+                self.bump();
+            }
+            self.skip_newlines();
+        }
+        self.eat(&TokenKind::Dedent);
+        out
     }
 
     fn parse_use(&mut self) -> Option<UseItem> {
@@ -908,7 +961,9 @@ impl<'a> Parser<'a> {
                 break;
             }
             let before = self.pos;
-            if let Some(stmt) = self.parse_stmt() {
+            if self.is_bulk_var_start() {
+                stmts.extend(self.parse_bulk_var());
+            } else if let Some(stmt) = self.parse_stmt() {
                 stmts.push(stmt);
             }
             if self.pos == before {
@@ -929,40 +984,76 @@ impl<'a> Parser<'a> {
         }
     }
 
+    fn parse_let_decl(&mut self, start: Span) -> Stmt {
+        let (name, name_span) = self.expect_ident("variable name");
+        let ty = if self.at(&TokenKind::Assign) || self.at(&TokenKind::Newline) {
+            None
+        } else {
+            Some(self.parse_type_expr())
+        };
+        let value = if self.eat(&TokenKind::Assign) {
+            Some(self.parse_expr())
+        } else {
+            None
+        };
+        let else_body = if self.at(&TokenKind::Else) {
+            self.bump();
+            self.expect(&TokenKind::Colon, "`:`");
+            Some(self.parse_indented_block())
+        } else {
+            None
+        };
+        if else_body.is_none() {
+            self.end_line();
+        }
+        Stmt::Let {
+            name,
+            name_span,
+            ty,
+            value,
+            else_body,
+            span: start,
+        }
+    }
+
+    fn parse_bulk_var(&mut self) -> Vec<Stmt> {
+        self.bump();
+        self.expect(&TokenKind::Colon, "`:`");
+        let mut out = Vec::new();
+        if !self.expect(&TokenKind::Newline, "newline") {
+            return out;
+        }
+        self.skip_newlines();
+        if !self.expect(&TokenKind::Indent, "indented `var` block") {
+            return out;
+        }
+        loop {
+            self.skip_newlines();
+            if self.at(&TokenKind::Dedent) || self.at(&TokenKind::Eof) {
+                break;
+            }
+            let before = self.pos;
+            if self.is_bulk_var_start() {
+                out.extend(self.parse_bulk_var());
+            } else {
+                let start = self.span();
+                out.push(self.parse_let_decl(start));
+            }
+            if self.pos == before {
+                self.bump();
+            }
+            self.skip_newlines();
+        }
+        self.eat(&TokenKind::Dedent);
+        out
+    }
+
     fn parse_stmt(&mut self) -> Option<Stmt> {
         let start = self.span();
         match self.peek().clone() {
             TokenKind::Let | TokenKind::Var => {
                 self.bump();
-                let (name, name_span) = self.expect_ident("variable name");
-                let ty = if self.at(&TokenKind::Assign) || self.at(&TokenKind::Newline) {
-                    None
-                } else {
-                    Some(self.parse_type_expr())
-                };
-                let value = if self.eat(&TokenKind::Assign) {
-                    Some(self.parse_expr())
-                } else {
-                    None
-                };
-                let else_body = if self.at(&TokenKind::Else) {
-                    self.bump();
-                    self.expect(&TokenKind::Colon, "`:`");
-                    Some(self.parse_indented_block())
-                } else {
-                    None
-                };
-                if else_body.is_none() {
-                    self.end_line();
-                }
-                Some(Stmt::Let {
-                    name,
-                    name_span,
-                    ty,
-                    value,
-                    else_body,
-                    span: start,
-                })
+                Some(self.parse_let_decl(start))
             }
             TokenKind::Return => {
                 self.bump();
