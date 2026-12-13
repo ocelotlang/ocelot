@@ -1,0 +1,406 @@
+use std/time
+
+export type Task:
+    id   usize
+    run  fn(ptr(void))
+    data ptr(void)
+
+export type Timer:
+    id       usize
+    deadline i64
+    interval i64
+    run      fn(ptr(void))
+    data     ptr(void)
+
+export type Loop:
+    ready     vec(Task)
+    head      usize
+    timers    vec(Timer)
+    cancelled vec(usize)
+    next_id   usize
+    running   bool
+    ticks     usize
+    now_ns    i64
+    budget    usize
+    slice_ns  i64
+    wake_flag atomic(bool)
+
+export fn new() ref Loop:
+    ## Create an empty event loop.
+    return make Loop(
+        vec(Task)(0),
+        0,
+        vec(Timer)(0),
+        vec(usize)(0),
+        1,
+        false,
+        0,
+        0,
+        1024,
+        0,
+        atomic(bool)(false))
+
+export fn now(loop ref Loop) i64:
+    ## Monotonic clock cached by the current tick.
+    return loop.now_ns
+
+export fn set_budget(loop ref Loop, tasks usize):
+    ## Maximum number of callbacks run before `poll` returns to its caller.
+    if tasks == 0:
+        loop.budget = 1
+    else:
+        loop.budget = tasks
+
+export fn budget(loop ref Loop) usize:
+    return loop.budget
+
+export fn set_wake_slice_ns(loop ref Loop, slice_ns i64):
+    ## Bound a single idle sleep so another thread can call `wake`.
+    loop.slice_ns = slice_ns
+
+export fn wake(loop ref Loop):
+    ## Mark the loop awake. Sleeping loops honor this on the next wake slice.
+    loop.wake_flag.store(true)
+
+fn take_ready(loop ref Loop) Option(Task):
+    if loop.head >= loop.ready.len:
+        if loop.head > 0:
+            loop.ready.clear()
+            loop.head = 0
+        return None
+    var entry = loop.ready[loop.head]
+    loop.head += 1
+    if loop.head >= 64 and loop.head * 2 >= loop.ready.len:
+        var start = loop.head
+        var kept = vec(Task)(0)
+        for i in range(start, loop.ready.len):
+            kept.push(loop.ready[i])
+        loop.ready = kept
+        loop.head = 0
+    return Some(entry)
+
+fn has_ready(loop ref Loop) bool:
+    return loop.head < loop.ready.len
+
+fn timer_less(a Timer, b Timer) bool:
+    if a.deadline != b.deadline:
+        return a.deadline < b.deadline
+    return a.id < b.id
+
+fn timer_swap(loop ref Loop, a usize, b usize):
+    var value = loop.timers[a]
+    loop.timers[a] = loop.timers[b]
+    loop.timers[b] = value
+
+fn heap_push(loop ref Loop, timer Timer):
+    loop.timers.push(timer)
+    var i = loop.timers.len - 1
+    for i > 0:
+        var parent = (i - 1) / 2
+        if !timer_less(loop.timers[i], loop.timers[parent]):
+            break
+        timer_swap(loop, i, parent)
+        i = parent
+
+fn heap_pop(loop ref Loop) Timer:
+    var top = loop.timers[0]
+    var last = loop.timers.len - 1
+    loop.timers[0] = loop.timers[last]
+    loop.timers.pop()
+    var n = loop.timers.len
+    var i usize = 0
+    for:
+        var left = i * 2 + 1
+        if left >= n:
+            break
+        var right = left + 1
+        var smallest = left
+        if right < n and timer_less(loop.timers[right], loop.timers[left]):
+            smallest = right
+        if !timer_less(loop.timers[smallest], loop.timers[i]):
+            break
+        timer_swap(loop, i, smallest)
+        i = smallest
+    return top
+
+fn is_cancelled(loop ref Loop, id usize) bool:
+    for i in range(loop.cancelled.len):
+        if loop.cancelled[i] == id:
+            return true
+    return false
+
+fn purge_cancelled(loop ref Loop):
+    if loop.cancelled.len == 0:
+        return
+    var kept_ready = vec(Task)(0)
+    for i in range(loop.head, loop.ready.len):
+        var entry = loop.ready[i]
+        if !is_cancelled(loop, entry.id):
+            kept_ready.push(entry)
+    loop.ready = kept_ready
+    loop.head = 0
+    var kept_timers = vec(Timer)(0)
+    for i in range(loop.timers.len):
+        var timer = loop.timers[i]
+        if !is_cancelled(loop, timer.id):
+            kept_timers.push(timer)
+    loop.timers.clear()
+    for i in range(kept_timers.len):
+        heap_push(loop, kept_timers[i])
+    loop.cancelled.clear()
+
+export fn post(loop ref Loop, run fn(ptr(void)), data ptr(void)) usize:
+    ## Queue a callback for the next tick.
+    var id = loop.next_id
+    loop.next_id += 1
+    loop.ready.push(Task(id, run, data))
+    return id
+
+export fn after(loop ref Loop, delay_ns i64, run fn(ptr(void)), data ptr(void)) usize:
+    ## Queue a callback to run after `delay_ns` nanoseconds.
+    var id = loop.next_id
+    loop.next_id += 1
+    var delay = delay_ns
+    if delay < 0:
+        delay = 0
+    var deadline = loop.now_ns + delay
+    if loop.now_ns == 0:
+        deadline = time.monotonic_ns() + delay
+    heap_push(loop, Timer(id, deadline, 0, run, data))
+    return id
+
+export fn after_ms(loop ref Loop, delay_ms i64, run fn(ptr(void)), data ptr(void)) usize:
+    return after(loop, delay_ms * 1_000_000, run, data)
+
+export fn every(loop ref Loop, interval_ns i64, run fn(ptr(void)), data ptr(void)) usize:
+    ## Queue a repeating callback. The first run happens after one interval.
+    var step = interval_ns
+    if step < 1_000_000:
+        step = 1_000_000
+    var id = loop.next_id
+    loop.next_id += 1
+    var base = loop.now_ns
+    if base == 0:
+        base = time.monotonic_ns()
+    heap_push(loop, Timer(id, base + step, step, run, data))
+    return id
+
+export fn every_ms(loop ref Loop, interval_ms i64, run fn(ptr(void)), data ptr(void)) usize:
+    return every(loop, interval_ms * 1_000_000, run, data)
+
+export fn cancel(loop ref Loop, id usize) bool:
+    ## Cancel a pending callback. Running callbacks are unaffected.
+    loop.cancelled.push(id)
+    return true
+
+fn take_due_timer(loop ref Loop) Option(Timer):
+    for loop.timers.len > 0:
+        var top = loop.timers[0]
+        if is_cancelled(loop, top.id):
+            heap_pop(loop)
+            continue
+        if top.deadline > loop.now_ns:
+            return None
+        return Some(heap_pop(loop))
+    return None
+
+fn next_wait(loop ref Loop, timeout_ns i64) i64:
+    var wait = timeout_ns
+    for loop.timers.len > 0:
+        var top = loop.timers[0]
+        if is_cancelled(loop, top.id):
+            heap_pop(loop)
+            continue
+        var delta = top.deadline - loop.now_ns
+        if delta < 0:
+            delta = 0
+        if wait < 0 or delta < wait:
+            wait = delta
+        break
+    return wait
+
+fn sleep_for(loop ref Loop, wait_ns i64):
+    if wait_ns <= 0:
+        return
+    var span = wait_ns
+    if loop.slice_ns > 0 and span > loop.slice_ns:
+        span = loop.slice_ns
+    var ms = span / 1_000_000
+    if ms * 1_000_000 < span:
+        ms += 1
+    if loop.slice_ns > 0:
+        loop.wake_flag.store(false)
+    time.sleep_ms(ms)
+    loop.now_ns = time.monotonic_ns()
+
+export fn pending(loop ref Loop) usize:
+    var total = loop.ready.len - loop.head
+    for i in range(loop.timers.len):
+        if !is_cancelled(loop, loop.timers[i].id):
+            total += 1
+    return total
+
+export fn next_timeout_ns(loop ref Loop) i64:
+    ## Time until the earliest pending timer, or -1 when there is none.
+    for loop.timers.len > 0:
+        var top = loop.timers[0]
+        if is_cancelled(loop, top.id):
+            heap_pop(loop)
+            continue
+        var delta = top.deadline - loop.now_ns
+        if delta < 0:
+            return 0
+        return delta
+    return -1
+
+export fn poll(loop ref Loop, timeout_ns i64) usize:
+    ## Run one turn: due timers first, then queued tasks, then sleep if idle.
+    loop.now_ns = time.monotonic_ns()
+    if loop.cancelled.len >= 64:
+        purge_cancelled(loop)
+    if loop.wake_flag.load():
+        loop.wake_flag.store(false)
+    var ran usize = 0
+    var limit = loop.budget
+    for ran < limit:
+        var due = take_due_timer(loop) else:
+            break
+        var timer = due
+        timer.run(timer.data)
+        ran += 1
+        if timer.interval > 0 and !is_cancelled(loop, timer.id):
+            timer.deadline = timer.deadline + timer.interval
+            if timer.deadline <= loop.now_ns:
+                timer.deadline = loop.now_ns + timer.interval
+            heap_push(loop, timer)
+    for ran < limit:
+        var entry = take_ready(loop) else:
+            break
+        if !is_cancelled(loop, entry.id):
+            entry.run(entry.data)
+            ran += 1
+    loop.ticks += 1
+    if ran > 0:
+        return ran
+    var wait = next_wait(loop, timeout_ns)
+    if wait != 0 and !loop.wake_flag.load():
+        sleep_for(loop, wait)
+    return 0
+
+export fn step(loop ref Loop) usize:
+    ## Run one non-blocking turn.
+    return poll(loop, 0)
+
+export fn run(loop ref Loop) bool:
+    ## Run until `stop` is called or no work remains.
+    loop.running = true
+    for loop.running:
+        if !has_ready(loop) and loop.timers.len == 0:
+            break
+        poll(loop, -1)
+    loop.running = false
+    return true
+
+export fn run_for(loop ref Loop, duration_ns i64) bool:
+    ## Run for at most `duration_ns` wall-clock nanoseconds.
+    var deadline = time.monotonic_ns() + duration_ns
+    loop.running = true
+    for loop.running:
+        var left = deadline - time.monotonic_ns()
+        if left <= 0:
+            break
+        poll(loop, left)
+    loop.running = false
+    return true
+
+export fn run_for_ms(loop ref Loop, duration_ms i64) bool:
+    return run_for(loop, duration_ms * 1_000_000)
+
+export fn stop(loop ref Loop):
+    loop.running = false
+
+export fn is_running(loop ref Loop) bool:
+    return loop.running
+
+type Counter:
+    hits usize
+
+type Clock:
+    seen vec(i64)
+
+fn count(raw ptr(void)):
+    var counter = raw as ref Counter
+    counter.hits += 1
+
+fn stamp(raw ptr(void)):
+    var clock = raw as ref Clock
+    clock.seen.push(time.monotonic_ns())
+
+test "post and timers":
+    var loop = new()
+    var counter = make Counter(0)
+    post(loop, count, counter as ptr(void))
+    assert step(loop) == 1
+    assert counter.hits == 1
+    assert after_ms(loop, 1, count, counter as ptr(void)) > 0
+    assert pending(loop) == 1
+    run_for_ms(loop, 30)
+    assert counter.hits >= 2
+    assert next_timeout_ns(loop) == -1
+
+test "timer order and cancellation":
+    var loop = new()
+    var clock = make Clock(vec(i64)(0))
+    var late = after_ms(loop, 4, stamp, clock as ptr(void))
+    var early = after_ms(loop, 1, stamp, clock as ptr(void))
+    assert early != late
+    run_for_ms(loop, 20)
+    assert clock.seen.len == 2
+    assert clock.seen[0] <= clock.seen[1]
+    var cancelled = after_ms(loop, 1, count, clock as ptr(void))
+    assert cancel(loop, cancelled)
+    run_for_ms(loop, 10)
+    assert clock.seen.len == 2
+
+test "periodic timers":
+    var loop = new()
+    var counter = make Counter(0)
+    var tick = every_ms(loop, 1, count, counter as ptr(void))
+    run_for_ms(loop, 15)
+    var seen = counter.hits
+    assert seen >= 1
+    assert cancel(loop, tick)
+    run_for_ms(loop, 5)
+    assert counter.hits >= seen
+
+test "run stops when idle":
+    var loop = new()
+    var counter = make Counter(0)
+    post(loop, count, counter as ptr(void))
+    assert run(loop)
+    assert counter.hits == 1
+    assert !is_running(loop)
+
+test "cancel purge":
+    var loop = new()
+    var counter = make Counter(0)
+    var ids = vec(usize)(0)
+    for i in range(100):
+        ids.push(post(loop, count, counter as ptr(void)))
+    for i in range(ids.len):
+        cancel(loop, ids[i])
+    var timer = after_ms(loop, 1, count, counter as ptr(void))
+    cancel(loop, timer)
+    run_for_ms(loop, 10)
+    assert counter.hits == 0
+    post(loop, count, counter as ptr(void))
+    step(loop)
+    assert counter.hits == 1
+
+test "nested posting":
+    var loop = new()
+    var counter = make Counter(0)
+    post(loop, count, counter as ptr(void))
+    for i in range(8):
+        step(loop)
+    assert counter.hits == 1

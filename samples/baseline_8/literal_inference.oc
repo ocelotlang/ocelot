@@ -1,0 +1,29 @@
+test "integer literals follow the typed operand":
+    var hash u32 = 2654435761
+    assert hash * 2654435761 == 4293315681
+    assert hash + 2654435761 == 1013904226
+    var big u32 = 3000000000
+    assert big + 2000000000 == 705032704
+    assert big > 2999999999
+    var small u8 = 100
+    assert small * 3 == 44
+    var count u16 = 0
+    assert count - 1 == 65535
+    var ratio u32 = 4000000000
+    assert ratio * 2 == 3705032704
+
+test "explicit casts still win over literal inference":
+    var value u32 = 2654435761
+    var wide = (value as u64) * 2654435761
+    assert wide == 7046029209275649121
+    var signed = (value as i64) - 1
+    assert signed == 2654435760
+    assert value * (2654435761 as u64) == 7046029209275649121
+
+test "float literals follow the typed operand":
+    var single f32 = 16777216.0
+    assert single + 1.0 == 16777216.0
+    var wide = (single as f64) + 1.0
+    assert wide == 16777217.0
+    var narrow = single * 2.0
+    assert narrow == 33554432.0

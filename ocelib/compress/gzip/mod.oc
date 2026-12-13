@@ -1,0 +1,196 @@
+# gzip container (RFC 1952) on top of the pure Ocelot DEFLATE codec.
+use std/compress/deflate
+
+const FLAG_TEXT = 0x01
+const FLAG_HEADER_CRC = 0x02
+const FLAG_EXTRA = 0x04
+const FLAG_NAME = 0x08
+const FLAG_COMMENT = 0x10
+const FLAG_RESERVED = 0xE0
+
+fn write_u32(out vec(u8), value u32):
+    out.push((value & 0xFF) as u8)
+    out.push(((value >> 8) & 0xFF) as u8)
+    out.push(((value >> 16) & 0xFF) as u8)
+    out.push(((value >> 24) & 0xFF) as u8)
+
+fn read_u32(data vec(u8), at usize) u32:
+    return (data[at] as u32)
+        | ((data[at + 1] as u32) << 8)
+        | ((data[at + 2] as u32) << 16)
+        | ((data[at + 3] as u32) << 24)
+
+fn read_u16(data vec(u8), at usize) u16:
+    return (data[at] as u16) | ((data[at + 1] as u16) << 8)
+
+export fn crc32(data vec(u8)) u32:
+    ## CRC-32/ISO-HDLC, the checksum used by gzip.
+    var crc u32 = 0xFFFF_FFFF
+    for i in range(data.len):
+        crc = crc ^ (data[i] as u32)
+        for bit in range(8):
+            if (crc & 1) != 0:
+                crc = (crc >> 1) ^ (0xEDB8_8320 as u32)
+            else:
+                crc = crc >> 1
+    return crc ^ 0xFFFF_FFFF
+
+export fn compress(data vec(u8)) vec(u8):
+    ## Build a gzip member with a zero timestamp.
+    var out = vec(u8)(0)
+    out.push(0x1F)
+    out.push(0x8B)
+    out.push(8)
+    out.push(0)
+    write_u32(out, 0)
+    out.push(0)
+    out.push(255)
+    var body = deflate.compress(data)
+    for i in range(body.len):
+        out.push(body[i])
+    write_u32(out, crc32(data))
+    write_u32(out, (data.len as u32))
+    return out
+
+export fn compress_str(text str) vec(u8):
+    var data = vec(u8)(0)
+    var raw = text.ptr()
+    for i in range(text.len):
+        data.push(raw[i])
+    return compress(data)
+
+export fn decompress(data vec(u8)) Result(vec(u8), Err):
+    if data.len < 18:
+        return Err.Message("truncated gzip stream")
+    if data[0] != 0x1F or data[1] != 0x8B:
+        return Err.Message("invalid gzip magic")
+    if data[2] != 8:
+        return Err.Message("unsupported gzip method")
+    var flags = data[3]
+    if (flags & FLAG_RESERVED) != 0:
+        return Err.Message("invalid gzip flags")
+    var at usize = 10
+    if (flags & FLAG_EXTRA) != 0:
+        if at + 2 > data.len:
+            return Err.Message("truncated gzip header")
+        var size = read_u16(data, at) as usize
+        at += 2
+        if at + size > data.len:
+            return Err.Message("truncated gzip header")
+        at += size
+    if (flags & FLAG_NAME) != 0:
+        for:
+            if at >= data.len:
+                return Err.Message("truncated gzip header")
+            var byte = data[at]
+            at += 1
+            if byte == 0:
+                break
+    if (flags & FLAG_COMMENT) != 0:
+        for:
+            if at >= data.len:
+                return Err.Message("truncated gzip header")
+            var byte = data[at]
+            at += 1
+            if byte == 0:
+                break
+    if (flags & FLAG_HEADER_CRC) != 0:
+        if at + 2 > data.len:
+            return Err.Message("truncated gzip header")
+        at += 2
+    if at + 8 > data.len:
+        return Err.Message("truncated gzip stream")
+    var payload = vec(u8)(0)
+    for i in range(at, data.len):
+        payload.push(data[i])
+    var out = deflate.decompress(payload) else:
+        return Err.Message("corrupt gzip deflate payload")
+    var trailer = data.len - 8
+    var expected_crc = read_u32(data, trailer)
+    var expected_size = read_u32(data, trailer + 4)
+    if crc32(out) != expected_crc:
+        return Err.Message("gzip checksum mismatch")
+    if (out.len as u32) != expected_size:
+        return Err.Message("gzip size mismatch")
+    return Fine(out)
+
+export fn decompress_str(data vec(u8)) Result(str, Err):
+    var out = decompress(data) else:
+        return Err.Message("corrupt gzip stream")
+    return Fine(out.to_str())
+
+fn bytes_from_hex(text str) vec(u8):
+    var out = vec(u8)(0)
+    var data = text.ptr()
+    var i usize = 0
+    for i + 1 < text.len:
+        var high = data[i]
+        var low = data[i + 1]
+        var a u32 = 0
+        var b u32 = 0
+        if high >= 48 and high <= 57:
+            a = (high - 48) as u32
+        elif high >= 97 and high <= 102:
+            a = (high - 87) as u32
+        if low >= 48 and low <= 57:
+            b = (low - 48) as u32
+        elif low >= 97 and low <= 102:
+            b = (low - 87) as u32
+        out.push(((a << 4) | b) as u8)
+        i += 2
+    return out
+
+fn expect_text(packed str, expected str) bool:
+    var data = bytes_from_hex(packed)
+    var text = decompress(data) else:
+        return false
+    if text.len != expected.len:
+        return false
+    for i in range(text.len):
+        if text[i] != expected.ptr()[i]:
+            return false
+    return true
+
+test "gzip checksum":
+    var digits = vec(u8)[49, 50, 51, 52, 53, 54, 55, 56, 57]
+    assert crc32(digits) == 0xCBF4_3926
+    assert crc32(vec(u8)(0)) == 0
+
+test "gzip known vectors":
+    assert expect_text("1f8b080000000000020303000000000000000000", "")
+    assert expect_text("1f8b08000000000002034b040043beb7e801000000", "a")
+    assert expect_text(
+        "1f8b0800000000000203cb48cdc9c957c8402701e3513d8d17000000",
+        "hello hello hello hello")
+
+test "gzip roundtrip":
+    var source = vec(u8)(0)
+    for i in range(4096):
+        source.push((i * 11) as u8)
+    var packed = compress(source)
+    assert packed.len > 18
+    var unpacked = decompress(packed) else:
+        assert false
+    assert unpacked.len == source.len
+    for i in range(source.len):
+        assert unpacked[i] == source[i]
+    var text = decompress_str(compress_str("ocelot gzip")) else:
+        assert false
+    assert text == "ocelot gzip"
+
+test "gzip rejects corruption":
+    var good = compress_str("checksum")
+    var bad = vec(u8)(0)
+    for i in range(good.len):
+        bad.push(good[i])
+    bad[bad.len - 6] = bad[bad.len - 6] ^ 1
+    match decompress(bad):
+        Fine(_):
+            assert false
+        Err(_):
+            assert true
+    match decompress(vec(u8)[0x1F, 0x8B]):
+        Fine(_):
+            assert false
+        Err(_):
+            assert true

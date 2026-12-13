@@ -1,5 +1,6 @@
 use std/fmt
 use std/net
+use std/net/loop
 use std/string
 
 export type Request:
@@ -203,17 +204,48 @@ fn handle(router ref Router, socket net.Socket) bool:
     net.close(socket)
     return true
 
+export type Server:
+    router   ref Router
+    listener net.Socket
+    loop     ref loop.Loop
+    active   atomic(i64)
+    limit    usize
+
+type Job:
+    server ref Server
+    socket net.Socket
+
+fn serve_job(raw ptr(void)):
+    var job = raw as ref Job
+    handle(job.server.router, job.socket)
+    job.server.active.add(-1)
+
+fn accept_ready(raw ptr(void)):
+    var server = raw as ref Server
+    if server.active.load() >= server.limit as i64:
+        loop.after_ms(server.loop, 1, accept_ready, raw)
+        return
+    var socket = net.accept(server.listener) else:
+        loop.after_ms(server.loop, 1, accept_ready, raw)
+        return
+    server.active.add(1)
+    var job = make Job(server, socket)
+    spawn serve_job(job as ptr(void))
+    loop.post(server.loop, accept_ready, raw)
+
+export fn serve_with(event_loop ref loop.Loop, router ref Router, listener net.Socket) bool:
+    ## Serve using a caller-owned event loop, so timers and tasks keep running.
+    var server = make Server(router, listener, event_loop, atomic(i64)(0), 1024)
+    net.set_timeout(listener, 2)
+    loop.post(event_loop, accept_ready, server as ptr(void))
+    return loop.run(event_loop)
+
 export fn listen(host str, port i32) Result(net.Socket, Err):
     return net.tcp_listen(host, port)
 
 export fn serve(router ref Router, listener net.Socket) bool:
-    for:
-        match net.accept(listener):
-            Fine(socket):
-                handle(router, socket)
-            Err(_):
-                pass
-    return true
+    var event_loop = loop.new()
+    return serve_with(event_loop, router, listener)
 
 export fn serve_once(router ref Router, listener net.Socket) bool:
     var socket = net.accept(listener) else:
@@ -229,6 +261,10 @@ export fn serve_address(router ref Router, host str, port i32) bool:
 
 fn hello(request Request) Response:
     return text("hello " + request.query)
+
+fn stop_loop(raw ptr(void)):
+    var event_loop = raw as ref loop.Loop
+    loop.stop(event_loop)
 
 test "router dispatch":
     var router = new_router()
@@ -255,6 +291,28 @@ test "http server":
         assert false
     assert string.contains(response, "200 OK")
     assert string.contains(response, "hello ocelot")
+    net.close(client)
+    assert server.join()
+    net.close(listener)
+
+test "event loop http server":
+    var router = new_router()
+    get(router, "/hello", hello)
+    var listener = listen("127.0.0.1", 0) else:
+        assert false
+    var port = net.local_port(listener)
+    var event_loop = loop.new()
+    var server = spawn serve_with(event_loop, router, listener)
+    loop.after_ms(event_loop, 250, stop_loop, event_loop as ptr(void))
+    var client = net.tcp_connect("127.0.0.1", port) else:
+        assert false
+    var request = "GET /hello?loop HTTP/1.1\r\nHost: localhost\r\nConnection: close\r\n\r\n"
+    if net.send_text(client, request) is Err(_):
+        assert false
+    var response = net.recv_text(client, 4096) else:
+        assert false
+    assert string.contains(response, "200 OK")
+    assert string.contains(response, "hello loop")
     net.close(client)
     assert server.join()
     net.close(listener)

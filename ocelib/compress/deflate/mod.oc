@@ -1,0 +1,764 @@
+# Raw DEFLATE (RFC 1951) encoder and decoder written in Ocelot.
+
+const WINDOW = 32768
+const HASH_SIZE = 32768
+const MAX_CHAIN = 96
+const MAX_MATCH = 258
+const MIN_MATCH = 3
+
+type BitWriter:
+    data  vec(u8)
+    bits  u32
+    count u32
+
+type BitReader:
+    data  vec(u8)
+    at    usize
+    bits  u32
+    count u32
+    error bool
+
+type Token:
+    sym      i32
+    length   usize
+    distance usize
+
+type Huffman:
+    counts  vec(u16)
+    symbols vec(u16)
+
+type Rle:
+    symbols vec(u8)
+    extra   vec(u8)
+
+type Cursor:
+    leaf     usize
+    internal usize
+
+fn bw_new() ref BitWriter:
+    return make BitWriter(vec(u8)(0), 0, 0)
+
+fn write_bits(bw ref BitWriter, value u32, count u32):
+    if count == 0:
+        return
+    var mask = ((1 as u32) << count) - 1
+    bw.bits = bw.bits | ((value & mask) << bw.count)
+    bw.count += count
+    for bw.count >= 8:
+        bw.data.push((bw.bits & 0xFF) as u8)
+        bw.bits = bw.bits >> 8
+        bw.count -= 8
+
+fn align_writer(bw ref BitWriter):
+    if bw.count > 0:
+        bw.data.push((bw.bits & 0xFF) as u8)
+        bw.bits = 0
+        bw.count = 0
+
+fn write_code(bw ref BitWriter, code u32, length u32):
+    var value = code
+    var reversed u32 = 0
+    var i u32 = 0
+    for i < length:
+        reversed = (reversed << 1) | (value & 1)
+        value = value >> 1
+        i += 1
+    write_bits(bw, reversed, length)
+
+fn read_bits(br ref BitReader, count u32) u32:
+    for br.count < count:
+        var byte u32 = 0
+        if br.at < br.data.len:
+            byte = br.data[br.at] as u32
+        else:
+            br.error = true
+        br.at += 1
+        br.bits = br.bits | (byte << br.count)
+        br.count += 8
+    var mask = ((1 as u32) << count) - 1
+    var value = br.bits & mask
+    br.bits = br.bits >> count
+    br.count -= count
+    return value
+
+fn align_reader(br ref BitReader):
+    br.bits = 0
+    br.count = 0
+
+fn length_extra(code i32) u32:
+    if code < 8:
+        return 0
+    if code == 28:
+        return 0
+    return ((code - 4) / 4) as u32
+
+fn length_base(code i32) i32:
+    if code < 8:
+        return code + 3
+    if code == 28:
+        return 258
+    var group = (code - 8) / 4 + 1
+    var base = 11
+    var step = 8
+    var k = 1
+    for k < group:
+        base += step
+        step *= 2
+        k += 1
+    var offset = (code - 8) % 4
+    return base + offset * (1 << group)
+
+fn distance_extra(code i32) u32:
+    if code < 4:
+        return 0
+    return ((code - 2) / 2) as u32
+
+fn distance_base(code i32) i32:
+    if code < 4:
+        return code + 1
+    var group = (code - 4) / 2 + 1
+    var base = 5
+    var step = 4
+    var k = 1
+    for k < group:
+        base += step
+        step *= 2
+        k += 1
+    var offset = (code - 4) % 2
+    return base + offset * (1 << group)
+
+fn length_code(length usize) i32:
+    var value = length as i32
+    if value == 258:
+        return 28
+    var code i32 = 0
+    for code < 28:
+        var span = 1 << length_extra(code)
+        if value < length_base(code) + span:
+            return code
+        code += 1
+    return 28
+
+fn distance_code(distance usize) i32:
+    var value = distance as i32
+    var code i32 = 0
+    for code < 30:
+        var span = 1 << distance_extra(code)
+        if value < distance_base(code) + span:
+            return code
+        code += 1
+    return 29
+
+fn hash3(data vec(u8), at usize) u32:
+    var value = (data[at] as u32)
+        | ((data[at + 1] as u32) << 8)
+        | ((data[at + 2] as u32) << 16)
+    return ((value * (2654435761 as u32)) >> 16) & (HASH_SIZE - 1)
+
+fn tokenize(src vec(u8)) vec(Token):
+    var tokens = vec(Token)(0)
+    var n = src.len
+    if n == 0:
+        return tokens
+    var head = vec(i32)(HASH_SIZE)
+    var prev = vec(i32)(n)
+    var i usize = 0
+    for i < n:
+        var best_len usize = 0
+        var best_distance usize = 0
+        if i + MIN_MATCH <= n:
+            var slot = hash3(src, i) as usize
+            var candidate = head[slot] as i64 - 1
+            head[slot] = (i + 1) as i32
+            var chain usize = 0
+            var max_len = n - i
+            if max_len > MAX_MATCH:
+                max_len = MAX_MATCH
+            for candidate >= 0 and chain < MAX_CHAIN:
+                var at = candidate as usize
+                if i - at > WINDOW:
+                    break
+                if best_len < max_len and src[at] == src[i]:
+                    var length usize = 0
+                    for length < max_len:
+                        if src[at + length] != src[i + length]:
+                            break
+                        length += 1
+                    if length > best_len:
+                        best_len = length
+                        best_distance = i - at
+                        if best_len >= max_len:
+                            break
+                candidate = prev[at] as i64 - 1
+                chain += 1
+        if best_len >= MIN_MATCH:
+            var symbol = length_code(best_len) + 257
+            tokens.push(Token(symbol, best_len, best_distance))
+            var end = i + best_len
+            for j in range(i + 1, end):
+                if j + MIN_MATCH <= n:
+                    var slot = hash3(src, j) as usize
+                    prev[j] = head[slot]
+                    head[slot] = (j + 1) as i32
+            i = end
+        else:
+            tokens.push(Token(src[i] as i32, 0, 0))
+            i += 1
+    return tokens
+
+fn build_huffman(lengths vec(u8)) Huffman:
+    var counts = vec(u16)(16)
+    for i in range(lengths.len):
+        var length = lengths[i]
+        if length > 0 and length < 16:
+            counts[length as usize] += 1
+    counts[0] = 0
+    var offsets = vec(u16)(16)
+    var total u16 = 0
+    for length in range(1, 16):
+        offsets[length] = total
+        total += counts[length]
+    var symbols = vec(u16)(total as usize)
+    for symbol in range(lengths.len):
+        var length = lengths[symbol]
+        if length > 0 and length < 16:
+            var slot = offsets[length as usize] as usize
+            symbols[slot] = symbol as u16
+            offsets[length as usize] += 1
+    return Huffman(counts, symbols)
+
+fn decode_symbol(br ref BitReader, table Huffman) i32:
+    var code i32 = 0
+    var first i32 = 0
+    var index i32 = 0
+    for length in range(1, 16):
+        code = code | (read_bits(br, 1) as i32)
+        var count = table.counts[length] as i32
+        if code - first < count:
+            return table.symbols[(index + code - first) as usize] as i32
+        index += count
+        first = (first + count) << 1
+        code = code << 1
+    return -1
+
+fn build_codes(lengths vec(u8)) vec(u32):
+    var counts = vec(i32)(16)
+    for i in range(lengths.len):
+        var length = lengths[i] as usize
+        if length > 0 and length < 16:
+            counts[length] += 1
+    var next = vec(u32)(16)
+    var code u32 = 0
+    for bits in range(1, 16):
+        code = (code + counts[bits - 1] as u32) << 1
+        next[bits] = code
+    var codes = vec(u32)(lengths.len)
+    for i in range(lengths.len):
+        var length = lengths[i] as usize
+        if length > 0 and length < 16:
+            codes[i] = next[length]
+            next[length] += 1
+    return codes
+
+fn pick_node(weight vec(u64), cursor ref Cursor, leaves usize, next usize) i32:
+    var leaf i64 = -1
+    var internal i64 = -1
+    if cursor.leaf < leaves:
+        leaf = cursor.leaf as i64
+    if leaves + cursor.internal < next:
+        internal = cursor.internal as i64
+    if leaf < 0:
+        cursor.internal += 1
+        return (leaves + internal) as i32
+    if internal < 0:
+        cursor.leaf += 1
+        return leaf as i32
+    var leaf_weight = weight[leaf as usize]
+    var internal_weight = weight[leaves + internal as usize]
+    if leaf_weight <= internal_weight:
+        cursor.leaf += 1
+        return leaf as i32
+    cursor.internal += 1
+    return (leaves + internal) as i32
+
+fn huffman_lengths(freq vec(u32), max_bits i32) Option(vec(u8)):
+    var n = freq.len
+    var lengths = vec(u8)(n)
+    var used = vec(i32)(0)
+    for i in range(n):
+        if freq[i] > 0:
+            used.push(i as i32)
+    if used.len == 0:
+        lengths[0] = 1
+        if n > 1:
+            lengths[1] = 1
+        return Some(lengths)
+    if used.len == 1:
+        var only = used[0]
+        lengths[only as usize] = 1
+        var other = 0
+        if only == 0:
+            other = 1
+        lengths[other] = 1
+        return Some(lengths)
+    var order = used
+    for i in range(1, order.len):
+        var key = order[i]
+        var j = i
+        for j > 0 and freq[order[j - 1] as usize] > freq[key as usize]:
+            order[j] = order[j - 1]
+            j -= 1
+        order[j] = key
+    var m = order.len
+    var total = 2 * m - 1
+    var weight = vec(u64)(total)
+    var parent = vec(i32)(total)
+    for i in range(total):
+        parent[i] = -1
+    for i in range(m):
+        weight[i] = freq[order[i] as usize] as u64
+    var cursor = make Cursor(0, 0)
+    var next = m
+    for i in range(m - 1):
+        var a = pick_node(weight, cursor, m, next)
+        var b = pick_node(weight, cursor, m, next)
+        weight[next] = weight[a as usize] + weight[b as usize]
+        parent[a as usize] = next as i32
+        parent[b as usize] = next as i32
+        next += 1
+    for i in range(m):
+        var depth = 0
+        var node = parent[i]
+        for node >= 0:
+            depth += 1
+            node = parent[node as usize]
+        if depth > max_bits:
+            return None
+        lengths[order[i] as usize] = depth as u8
+    return Some(lengths)
+
+fn rle_lengths(lengths vec(u8)) Rle:
+    var symbols = vec(u8)(0)
+    var extra = vec(u8)(0)
+    var i usize = 0
+    for i < lengths.len:
+        var value = lengths[i]
+        var run usize = 1
+        for i + run < lengths.len and lengths[i + run] == value:
+            run += 1
+        if value == 0:
+            var left = run
+            for left >= 11:
+                var chunk = left
+                if chunk > 138:
+                    chunk = 138
+                symbols.push(18)
+                extra.push((chunk - 11) as u8)
+                left -= chunk
+            if left >= 3:
+                symbols.push(17)
+                extra.push((left - 3) as u8)
+            else:
+                for k in range(left):
+                    symbols.push(0)
+                    extra.push(0)
+        else:
+            symbols.push(value)
+            extra.push(0)
+            var left = run - 1
+            for left >= 3:
+                var chunk = left
+                if chunk > 6:
+                    chunk = 6
+                symbols.push(16)
+                extra.push((chunk - 3) as u8)
+                left -= chunk
+            for k in range(left):
+                symbols.push(value)
+                extra.push(0)
+        i += run
+    return Rle(symbols, extra)
+
+fn emit_tokens(
+    bw ref BitWriter,
+    tokens vec(Token),
+    lit_lengths vec(u8),
+    lit_codes vec(u32),
+    dist_lengths vec(u8),
+    dist_codes vec(u32)):
+    for i in range(tokens.len):
+        var token = tokens[i]
+        write_code(bw, lit_codes[token.sym as usize], lit_lengths[token.sym as usize] as u32)
+        if token.length == 0:
+            continue
+        var code = token.sym - 257
+        var extra_bits = length_extra(code)
+        write_bits(bw, (token.length - length_base(code) as usize) as u32, extra_bits)
+        var dcode = distance_code(token.distance)
+        write_code(bw, dist_codes[dcode as usize], dist_lengths[dcode as usize] as u32)
+        write_bits(
+            bw,
+            (token.distance - distance_base(dcode) as usize) as u32,
+            distance_extra(dcode))
+    write_code(bw, lit_codes[256], lit_lengths[256] as u32)
+
+fn fixed_lengths() vec(u8):
+    var lengths = vec(u8)(288)
+    for i in range(144):
+        lengths[i] = 8
+    for i in range(144, 256):
+        lengths[i] = 9
+    for i in range(256, 280):
+        lengths[i] = 7
+    for i in range(280, 288):
+        lengths[i] = 8
+    return lengths
+
+fn fixed_distance_lengths() vec(u8):
+    var lengths = vec(u8)(32)
+    for i in range(32):
+        lengths[i] = 5
+    return lengths
+
+fn encode_fixed(tokens vec(Token)) vec(u8):
+    var lit_lengths = fixed_lengths()
+    var dist_lengths = fixed_distance_lengths()
+    var lit_codes = build_codes(lit_lengths)
+    var dist_codes = build_codes(dist_lengths)
+    var bw = bw_new()
+    write_bits(bw, 1, 1)
+    write_bits(bw, 1, 2)
+    emit_tokens(bw, tokens, lit_lengths, lit_codes, dist_lengths, dist_codes)
+    align_writer(bw)
+    return bw.data
+
+fn encode_dynamic(tokens vec(Token)) Option(vec(u8)):
+    var lit_freq = vec(u32)(286)
+    var dist_freq = vec(u32)(30)
+    for i in range(tokens.len):
+        var token = tokens[i]
+        lit_freq[token.sym as usize] += 1
+        if token.length > 0:
+            dist_freq[distance_code(token.distance) as usize] += 1
+    lit_freq[256] += 1
+    var lit_lengths = huffman_lengths(lit_freq, 15) else:
+        return None
+    var dist_lengths = huffman_lengths(dist_freq, 15) else:
+        return None
+    var lit_count = 286
+    for lit_count > 257 and lit_lengths[lit_count - 1] == 0:
+        lit_count -= 1
+    var dist_count = 30
+    for dist_count > 1 and dist_lengths[dist_count - 1] == 0:
+        dist_count -= 1
+    var combined = vec(u8)(0)
+    for i in range(lit_count):
+        combined.push(lit_lengths[i])
+    for i in range(dist_count):
+        combined.push(dist_lengths[i])
+    var rle = rle_lengths(combined)
+    var cl_freq = vec(u32)(19)
+    for i in range(rle.symbols.len):
+        cl_freq[rle.symbols[i] as usize] += 1
+    var cl_lengths = huffman_lengths(cl_freq, 7) else:
+        return None
+    var cl_codes = build_codes(cl_lengths)
+    var lit_codes = build_codes(lit_lengths)
+    var dist_codes = build_codes(dist_lengths)
+    var order = vec(i32)[16, 17, 18, 0, 8, 7, 9, 6, 10, 5, 11, 4, 12, 3, 13, 2, 14, 1, 15]
+    var cl_count = 19
+    for cl_count > 4 and cl_lengths[order[cl_count - 1] as usize] == 0:
+        cl_count -= 1
+    var bw = bw_new()
+    write_bits(bw, 1, 1)
+    write_bits(bw, 2, 2)
+    write_bits(bw, (lit_count - 257) as u32, 5)
+    write_bits(bw, (dist_count - 1) as u32, 5)
+    write_bits(bw, (cl_count - 4) as u32, 4)
+    for i in range(cl_count):
+        write_bits(bw, cl_lengths[order[i] as usize] as u32, 3)
+    for i in range(rle.symbols.len):
+        var symbol = rle.symbols[i]
+        write_code(bw, cl_codes[symbol as usize], cl_lengths[symbol as usize] as u32)
+        if symbol == 16:
+            write_bits(bw, rle.extra[i] as u32, 2)
+        elif symbol == 17:
+            write_bits(bw, rle.extra[i] as u32, 3)
+        elif symbol == 18:
+            write_bits(bw, rle.extra[i] as u32, 7)
+    emit_tokens(bw, tokens, lit_lengths, lit_codes, dist_lengths, dist_codes)
+    align_writer(bw)
+    return Some(bw.data)
+
+fn encode_stored(src vec(u8)) vec(u8):
+    var bw = bw_new()
+    var at usize = 0
+    for:
+        var count = src.len - at
+        if count > 65535:
+            count = 65535
+        var last = at + count == src.len
+        if last:
+            write_bits(bw, 1, 1)
+        else:
+            write_bits(bw, 0, 1)
+        write_bits(bw, 0, 2)
+        align_writer(bw)
+        write_bits(bw, count as u32, 16)
+        write_bits(bw, ((count as u32) ^ 0xFFFF) & 0xFFFF, 16)
+        for i in range(at, at + count):
+            write_bits(bw, src[i] as u32, 8)
+        at += count
+        if last:
+            break
+    align_writer(bw)
+    return bw.data
+
+export fn compress(src vec(u8)) vec(u8):
+    ## Compress a buffer into a raw DEFLATE stream.
+    var tokens = tokenize(src)
+    var best = encode_stored(src)
+    var fixed = encode_fixed(tokens)
+    if fixed.len < best.len:
+        best = fixed
+    match encode_dynamic(tokens):
+        Some(dynamic):
+            if dynamic.len < best.len:
+                best = dynamic
+        None:
+            pass
+    return best
+
+fn inflate_stored(br ref BitReader, out vec(u8), limit usize) Result(bool, Err):
+    align_reader(br)
+    var length = read_bits(br, 16) as usize
+    var complement = read_bits(br, 16)
+    if br.error:
+        return Err.Message("truncated deflate stored block")
+    if ((((length as u32) ^ 0xFFFF) & 0xFFFF) != complement):
+        return Err.Message("invalid deflate stored length")
+    if limit > 0 and out.len + length > limit:
+        return Err.Message("deflate output limit exceeded")
+    for i in range(length):
+        out.push(read_bits(br, 8) as u8)
+    if br.error:
+        return Err.Message("truncated deflate stored block")
+    return Fine(true)
+
+fn inflate_codes(
+    br ref BitReader,
+    out vec(u8),
+    lit Huffman,
+    dist Huffman,
+    limit usize) Result(bool, Err):
+    for:
+        var symbol = decode_symbol(br, lit)
+        if br.error:
+            return Err.Message("truncated deflate stream")
+        if symbol < 0:
+            return Err.Message("invalid deflate literal code")
+        if symbol < 256:
+            if limit > 0 and out.len >= limit:
+                return Err.Message("deflate output limit exceeded")
+            out.push(symbol as u8)
+        elif symbol == 256:
+            return Fine(true)
+        else:
+            var code = symbol - 257
+            if code >= 29:
+                return Err.Message("invalid deflate length code")
+            var length = length_base(code) + read_bits(br, length_extra(code)) as i32
+            var dcode = decode_symbol(br, dist)
+            if dcode < 0 or dcode >= 30:
+                return Err.Message("invalid deflate distance code")
+            var distance = distance_base(dcode) + read_bits(br, distance_extra(dcode)) as i32
+            if br.error:
+                return Err.Message("truncated deflate stream")
+            if distance <= 0 or distance as usize > out.len:
+                return Err.Message("invalid deflate distance")
+            if limit > 0 and out.len + length as usize > limit:
+                return Err.Message("deflate output limit exceeded")
+            var start = out.len - distance as usize
+            for i in range(length as usize):
+                out.push(out[start + i])
+    return Fine(true)
+
+fn inflate(src vec(u8), limit usize) Result(vec(u8), Err):
+    var br = make BitReader(src, 0, 0, 0, false)
+    var out = vec(u8)(0)
+    var lit_lengths = fixed_lengths()
+    var dist_lengths = fixed_distance_lengths()
+    var lit = build_huffman(lit_lengths)
+    var dist = build_huffman(dist_lengths)
+    for:
+        var last = read_bits(br, 1)
+        var kind = read_bits(br, 2)
+        if br.error:
+            return Err.Message("truncated deflate stream")
+        if kind == 0:
+            var ok = inflate_stored(br, out, limit) else:
+                return Err.Message("corrupt deflate stored block")
+        elif kind == 1:
+            var ok = inflate_codes(br, out, lit, dist, limit) else:
+                return Err.Message("corrupt deflate fixed block")
+        elif kind == 2:
+            var hlit = read_bits(br, 5) as usize + 257
+            var hdist = read_bits(br, 5) as usize + 1
+            var hclen = read_bits(br, 4) as usize + 4
+            if br.error:
+                return Err.Message("truncated deflate header")
+            if hlit > 286 or hdist > 30:
+                return Err.Message("invalid deflate table sizes")
+            var order = vec(i32)[16, 17, 18, 0, 8, 7, 9, 6, 10, 5, 11, 4, 12, 3, 13, 2, 14, 1, 15]
+            var cl_lengths = vec(u8)(19)
+            for i in range(hclen):
+                cl_lengths[order[i] as usize] = read_bits(br, 3) as u8
+            var cl = build_huffman(cl_lengths)
+            var lengths = vec(u8)(0)
+            var total = hlit + hdist
+            for lengths.len < total:
+                var symbol = decode_symbol(br, cl)
+                if br.error:
+                    return Err.Message("truncated deflate header")
+                if symbol < 0:
+                    return Err.Message("invalid deflate code length")
+                if symbol < 16:
+                    lengths.push(symbol as u8)
+                elif symbol == 16:
+                    if lengths.len == 0:
+                        return Err.Message("invalid deflate repeat")
+                    var previous = lengths[lengths.len - 1]
+                    var repeat = read_bits(br, 2) as usize + 3
+                    for i in range(repeat):
+                        lengths.push(previous)
+                elif symbol == 17:
+                    var repeat = read_bits(br, 3) as usize + 3
+                    for i in range(repeat):
+                        lengths.push(0)
+                else:
+                    var repeat = read_bits(br, 7) as usize + 11
+                    for i in range(repeat):
+                        lengths.push(0)
+                if br.error:
+                    return Err.Message("truncated deflate header")
+            if lengths.len != total:
+                return Err.Message("invalid deflate code lengths")
+            var lit_vec = vec(u8)(hlit)
+            for i in range(hlit):
+                lit_vec[i] = lengths[i]
+            var dist_vec = vec(u8)(hdist)
+            for i in range(hdist):
+                dist_vec[i] = lengths[hlit + i]
+            var lit_table = build_huffman(lit_vec)
+            var dist_table = build_huffman(dist_vec)
+            var ok = inflate_codes(br, out, lit_table, dist_table, limit) else:
+                return Err.Message("corrupt deflate dynamic block")
+        else:
+            return Err.Message("invalid deflate block type")
+        if last == 1:
+            break
+    if br.error:
+        return Err.Message("truncated deflate stream")
+    return Fine(out)
+
+export fn decompress(src vec(u8)) Result(vec(u8), Err):
+    ## Decompress a raw DEFLATE stream with a 256 MiB safety limit.
+    return inflate(src, 256 * 1024 * 1024)
+
+export fn decompress_limit(src vec(u8), limit usize) Result(vec(u8), Err):
+    return inflate(src, limit)
+
+fn bytes_from_hex(text str) vec(u8):
+    var out = vec(u8)(0)
+    var data = text.ptr()
+    var i usize = 0
+    for i + 1 < text.len:
+        var high = data[i]
+        var low = data[i + 1]
+        var a u32 = 0
+        var b u32 = 0
+        if high >= 48 and high <= 57:
+            a = (high - 48) as u32
+        elif high >= 97 and high <= 102:
+            a = (high - 87) as u32
+        if low >= 48 and low <= 57:
+            b = (low - 48) as u32
+        elif low >= 97 and low <= 102:
+            b = (low - 87) as u32
+        out.push(((a << 4) | b) as u8)
+        i += 2
+    return out
+
+fn expect_text(packed str, expected str) bool:
+    var data = bytes_from_hex(packed)
+    var text = decompress(data) else:
+        return false
+    if text.len != expected.len:
+        return false
+    for i in range(text.len):
+        if text[i] != expected.ptr()[i]:
+            return false
+    return true
+
+test "deflate known vectors":
+    assert expect_text("0300", "")
+    assert expect_text("4b0400", "a")
+    assert expect_text("cb48cdc9c957c8402701", "hello hello hello hello")
+    assert expect_text(
+        "2bc94855282ccd4cce56482aca2fcf5348cbaf50c82acd2d2856c82f4b2d5228014ae72456552aa4e4a78339a36a47d58eaa255f2d00",
+        "the quick brown fox jumps over the lazy dog the quick brown fox jumps over the lazy dog the quick brown fox jumps over the lazy dog the quick brown fox jumps over the lazy dog the quick brown fox jumps over the lazy dog the quick brown fox jumps over the lazy dog the quick brown fox jumps over the lazy dog the quick brown fox jumps over the lazy dog the quick brown fox jumps over the lazy dog the quick brown fox jumps over the lazy dog the quick brown fox jumps over the lazy dog the quick brown fox jumps over the lazy dog the quick brown fox jumps over the lazy dog the quick brown fox jumps over the lazy dog the quick brown fox jumps over the lazy dog the quick brown fox jumps over the lazy dog the quick brown fox jumps over the lazy dog the quick brown fox jumps over the lazy dog the quick brown fox jumps over the lazy dog the quick brown fox jumps over the lazy dog ")
+
+test "deflate roundtrip":
+    var source = vec(u8)(0)
+    for i in range(4096):
+        source.push((i * 13 + 7) as u8)
+    var packed = compress(source)
+    var unpacked = decompress(packed) else:
+        assert false
+    assert unpacked.len == source.len
+    for i in range(source.len):
+        assert unpacked[i] == source[i]
+
+test "deflate compresses repetition":
+    var source = vec(u8)(0)
+    var pattern = "abcdefghijklmnopqrstuvwxyz0123456789"
+    var raw = pattern.ptr()
+    for i in range(2000):
+        for j in range(pattern.len):
+            source.push(raw[j])
+    var packed = compress(source)
+    assert packed.len < source.len / 4
+    var unpacked = decompress(packed) else:
+        assert false
+    assert unpacked.len == source.len
+    for i in range(source.len):
+        assert unpacked[i] == source[i]
+
+test "deflate stored fallback":
+    var source = vec(u8)(0)
+    for i in range(200_000):
+        source.push((i * 37) as u8)
+    var packed = compress(source)
+    assert packed.len < source.len + 16
+    var unpacked = decompress(packed) else:
+        assert false
+    assert unpacked.len == source.len
+    for i in range(source.len):
+        assert unpacked[i] == source[i]
+
+test "deflate rejects corrupt input":
+    match decompress(vec(u8)[7]):
+        Fine(_):
+            assert false
+        Err(_):
+            assert true
+    match decompress(vec(u8)[0x03, 0x00, 0x00, 0x00]):
+        Fine(data):
+            assert data.len == 0
+        Err(_):
+            assert true
+    match decompress_limit(bytes_from_hex("cb48cdc9c957c8402701"), 4):
+        Fine(_):
+            assert false
+        Err(_):
+            assert true

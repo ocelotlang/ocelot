@@ -38,6 +38,51 @@ export fn random_below(limit u64) u64:
         if value >= threshold:
             return value % limit
 
+export fn constant_time_eq(a vec(u8), b vec(u8)) bool:
+    ## Compare two byte strings without an early exit.
+    var diff u64 = (a.len ^ b.len) as u64
+    var n = a.len
+    if b.len > n:
+        n = b.len
+    for i in range(n):
+        var left u8 = 0
+        var right u8 = 0
+        if i < a.len:
+            left = a[i]
+        if i < b.len:
+            right = b[i]
+        diff = diff | ((left ^ right) as u64)
+    return diff == 0
+
+export fn constant_time_eq_str(a str, b str) bool:
+    ## Compare two texts without an early exit.
+    var diff u64 = (a.len ^ b.len) as u64
+    var n = a.len
+    if b.len > n:
+        n = b.len
+    var left = a.ptr()
+    var right = b.ptr()
+    for i in range(n):
+        var x u8 = 0
+        var y u8 = 0
+        if i < a.len:
+            x = left[i]
+        if i < b.len:
+            y = right[i]
+        diff = diff | ((x ^ y) as u64)
+    return diff == 0
+
+export fn constant_time_eq_u64(a u64, b u64) bool:
+    ## Compare two words without an early exit.
+    var diff = a ^ b
+    var folded = (diff >> 32) ^ (diff & 0xFFFF_FFFF)
+    folded = (folded >> 16) ^ (folded & 0xFFFF)
+    folded = (folded >> 8) ^ (folded & 0xFF)
+    folded = (folded >> 4) ^ (folded & 0xF)
+    folded = (folded >> 2) ^ (folded & 0x3)
+    folded = (folded >> 1) ^ (folded & 0x1)
+    return folded == 0
+
 test "fnv1a hashing":
     assert fnv1a32("hello") == 0x4F9F2CAB
     assert fnv1a64("hello") == 11831194018420276491
@@ -47,6 +92,25 @@ test "secure random":
     assert random_below(10) < 10
     assert random_below(1) == 0
     assert random_bytes(0).len == 0
+
+test "constant time comparison":
+    assert constant_time_eq_str("", "")
+    assert constant_time_eq_str("secret", "secret")
+    assert !constant_time_eq_str("secret", "secreu")
+    assert !constant_time_eq_str("secret", "secre")
+    assert !constant_time_eq_str("secre", "secret")
+    assert !constant_time_eq_str("a", "b")
+    var a = vec(u8)[1, 2, 3, 4]
+    var b = vec(u8)[1, 2, 3, 4]
+    var c = vec(u8)[1, 2, 3, 5]
+    assert constant_time_eq(a, b)
+    assert !constant_time_eq(a, c)
+    assert !constant_time_eq(a, vec(u8)[1, 2, 3])
+    assert constant_time_eq(vec(u8)(0), vec(u8)(0))
+    assert constant_time_eq_u64(0, 0)
+    assert constant_time_eq_u64(0xDEAD_BEEF_CAFE_BABE, 0xDEAD_BEEF_CAFE_BABE)
+    assert !constant_time_eq_u64(0xDEAD_BEEF_CAFE_BABE, 0xDEAD_BEEF_CAFE_BABF)
+    assert !constant_time_eq_u64(1, 1 << 63)
 
 test "fnv edge vectors":
     assert fnv1a32("") == 0x811C9DC5

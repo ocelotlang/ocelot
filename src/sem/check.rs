@@ -1524,6 +1524,43 @@ impl<'c, 'a> FnChecker<'c, 'a> {
         expr
     }
 
+    fn anchor_int_literal(
+        &mut self,
+        literal: &Expr,
+        checked: TExpr,
+        anchor: &Ty,
+        span: Span,
+    ) -> TExpr {
+        let Some(value) = int_literal_value(literal) else {
+            return checked;
+        };
+        let anchor = self.ck.resolve_ty(anchor);
+        let Ty::Int(kind) = anchor else {
+            return checked;
+        };
+        if !int_fits(&kind, value) {
+            return checked;
+        }
+        self.coerce(checked, &Ty::Int(kind), span)
+    }
+
+    fn anchor_float_literal(
+        &mut self,
+        literal: &Expr,
+        checked: TExpr,
+        anchor: &Ty,
+        span: Span,
+    ) -> TExpr {
+        if float_literal_value(literal).is_none() {
+            return checked;
+        }
+        let anchor = self.ck.resolve_ty(anchor);
+        let Ty::Float(kind) = anchor else {
+            return checked;
+        };
+        self.coerce(checked, &Ty::Float(kind), span)
+    }
+
     fn common_expr_ty(&self, a: &TExpr, b: &TExpr) -> Option<Ty> {
         let at = self.ck.resolve_ty(&a.ty);
         let bt = self.ck.resolve_ty(&b.ty);
@@ -3075,8 +3112,24 @@ impl<'c, 'a> FnChecker<'c, 'a> {
                 constant: Some(c),
             };
         }
-        let a = self.check_expr(lhs);
-        let b = self.check_expr(rhs);
+        let mut a = self.check_expr(lhs);
+        let mut b = self.check_expr(rhs);
+        if int_literal_value(rhs).is_some() {
+            let anchor = a.ty.clone();
+            b = self.anchor_int_literal(rhs, b, &anchor, span);
+        }
+        if int_literal_value(lhs).is_some() {
+            let anchor = b.ty.clone();
+            a = self.anchor_int_literal(lhs, a, &anchor, span);
+        }
+        if float_literal_value(rhs).is_some() {
+            let anchor = a.ty.clone();
+            b = self.anchor_float_literal(rhs, b, &anchor, span);
+        }
+        if float_literal_value(lhs).is_some() {
+            let anchor = b.ty.clone();
+            a = self.anchor_float_literal(lhs, a, &anchor, span);
+        }
         let at = self.ck.resolve_ty(&a.ty);
         let bt = self.ck.resolve_ty(&b.ty);
         if matches!(at, Ty::Ptr(_)) && bt.is_int() && matches!(op, BinOp::Add | BinOp::Sub) {
@@ -5476,6 +5529,28 @@ fn sanitize(name: &str) -> String {
         out.push('_');
     }
     out
+}
+
+fn int_literal_value(expr: &Expr) -> Option<i128> {
+    match &expr.kind {
+        ExprKind::Int(value) => Some(*value),
+        ExprKind::Unary(UnOp::Neg, inner) => match &inner.kind {
+            ExprKind::Int(value) => value.checked_neg(),
+            _ => None,
+        },
+        _ => None,
+    }
+}
+
+fn float_literal_value(expr: &Expr) -> Option<f64> {
+    match &expr.kind {
+        ExprKind::Float(value) => Some(*value),
+        ExprKind::Unary(UnOp::Neg, inner) => match &inner.kind {
+            ExprKind::Float(value) => Some(-*value),
+            _ => None,
+        },
+        _ => None,
+    }
 }
 
 fn default_int_ty(value: i128) -> Option<Ty> {
