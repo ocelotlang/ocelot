@@ -173,6 +173,11 @@ impl<'a> Parser<'a> {
                 items.extend(self.parse_extern_items(false));
                 return;
             }
+            TokenKind::Export if self.peek_at(1) == &TokenKind::Extern => {
+                self.bump();
+                items.extend(self.parse_extern_items(true));
+                return;
+            }
             TokenKind::Static if self.peek_at(1) == &TokenKind::If => {
                 items.push(Item::TopIf(self.parse_top_if()));
                 return;

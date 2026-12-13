@@ -460,7 +460,7 @@ fn build_items(
                 out.push(item);
             }
             Item::Extern(external) => {
-                let start_line = line_of(external.span, sources);
+                let start_line = line_of(external.name_span, sources);
                 let item = simple_item(
                     ItemKind::External,
                     &external.name,
@@ -2327,6 +2327,68 @@ mod tests {
         assert!(trait_text.contains("Values that can be shown."));
         assert!(!trait_text.contains("Formats a value."));
         assert!(html[method_at..].contains("Formats a value."));
+        let _ = fs::remove_dir_all(root);
+    }
+
+    #[test]
+    fn documents_externs_and_respects_their_visibility() {
+        let root = temp_dir("externs");
+        let source = root.join("ffi.oc");
+        fs::write(
+            &source,
+            r#"## Foreign bindings.
+
+## Raw puts binding.
+extern "C" fn puts(s str) i32 :: "puts"
+
+extern "C":
+    ## Square root.
+    fn sqrt(x f64) f64 :: "sqrt"
+
+    ## Cosine.
+    fn cos(x f64) f64 :: "cos"
+
+## Exported binding.
+export extern "C" fn exported_one(x i32) i32 :: "exported_one"
+
+export extern "C":
+    ## Exported foo.
+    fn exported_foo(x i32) i32 :: "exported_foo"
+
+    ## Exported bar.
+    fn exported_bar(x i32) i32 :: "exported_bar"
+"#,
+        )
+        .unwrap();
+        let output = generate(&source, true).unwrap();
+        let html = fs::read_to_string(output.join("ffi.html")).unwrap();
+        let section = |anchor: &str| {
+            let id_at = html.find(&format!("id=\"{}\"", anchor)).unwrap();
+            let start = html[..id_at].rfind("<section").unwrap();
+            let end = html[start..]
+                .find("</section>")
+                .map(|offset| start + offset)
+                .unwrap_or(html.len());
+            &html[start..end]
+        };
+
+        assert!(section("fn-puts").contains("Raw puts binding."));
+        assert!(section("fn-sqrt").contains("Square root."));
+        assert!(!section("fn-sqrt").contains("Cosine."));
+        assert!(section("fn-cos").contains("Cosine."));
+        assert!(section("fn-puts").contains("doc-item private"));
+        assert!(section("fn-sqrt").contains("doc-item private"));
+        assert!(section("fn-exported_one").contains("Exported binding."));
+        assert!(!section("fn-exported_one").contains("doc-item private"));
+        assert!(section("fn-exported_foo").contains("Exported foo."));
+        assert!(section("fn-exported_bar").contains("Exported bar."));
+        assert!(!section("fn-exported_foo").contains("doc-item private"));
+        assert!(!section("fn-exported_bar").contains("doc-item private"));
+
+        let markdown = fs::read_to_string(output.join("ffi.md")).unwrap();
+        assert!(markdown.contains("## external function puts"));
+        assert!(markdown.contains("_private_"));
+        assert!(markdown.contains("Raw puts binding."));
         let _ = fs::remove_dir_all(root);
     }
 
