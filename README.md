@@ -21,6 +21,7 @@ fn main():
         xs[i] = sqrt(i as f64)
 
     var total = 0.0
+
     for i in range(10):
         total += xs[i]
 
@@ -39,14 +40,15 @@ fn worker(jobs chan(i32), results chan(i32)):
         results.send(job * job)
 
 fn main():
-    var jobs = chan(i32)(16)
-    var results = chan(i32)(16)
-
-    var a = spawn worker(jobs, results)
-    var b = spawn worker(jobs, results)
+    var:
+        jobs = chan(i32)(16)
+        results = chan(i32)(16)
+        a = spawn worker(jobs, results)
+        b = spawn worker(jobs, results)
 
     for i in range(8):
         jobs.send(i)
+
     jobs.close()
 
     var total = 0
