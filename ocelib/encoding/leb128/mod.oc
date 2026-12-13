@@ -56,14 +56,20 @@ export fn decode_u64(data vec(u8), offset usize) Result(U64Result, Err):
     for more:
         if pos >= data.len:
             return Err.Message("unexpected end of LEB128 data")
+        if shift >= 70:
+            return Err.Message("LEB128 value overflows u64")
         var byte = data[pos]
         pos += 1
-        if shift >= 64 and (byte & 0x7f) != 0:
+        var payload = (byte & 0x7f) as u64
+        if shift < 64:
+            result = result | (payload << shift)
+        elif payload != 0:
             return Err.Message("LEB128 value overflows u64")
-        result = result | (((byte & 0x7f) as u64) << shift)
+        if shift == 63 and payload > 1:
+            return Err.Message("LEB128 value overflows u64")
         more = (byte & 0x80) != 0
         shift += 7
-        if more and shift >= 70:
+        if more and shift > 70:
             return Err.Message("LEB128 value overflows u64")
     return Fine(U64Result(result, pos))
 
@@ -76,18 +82,24 @@ export fn decode_i64(data vec(u8), offset usize) Result(I64Result, Err):
     for more:
         if pos >= data.len:
             return Err.Message("unexpected end of LEB128 data")
+        if shift >= 70:
+            return Err.Message("LEB128 value overflows i64")
         var byte = data[pos]
         last = byte
         pos += 1
-        if shift >= 64 and (byte & 0x7f) != 0:
+        var payload = (byte & 0x7f) as u64
+        if shift < 64:
+            result = result | (payload << shift)
+        elif payload != 0 and payload != 0x7f:
             return Err.Message("LEB128 value overflows i64")
-        result = result | (((byte & 0x7f) as u64) << shift)
+        if shift == 63 and payload != 0 and payload != 0x7f:
+            return Err.Message("LEB128 value overflows i64")
         more = (byte & 0x80) != 0
         shift += 7
-        if more and shift >= 70:
+        if more and shift > 70:
             return Err.Message("LEB128 value overflows i64")
-    if shift <= 71 and (last & 0x40) != 0:
-        result = result | ((~(0 as u64)) << (shift - 7))
+    if shift < 64 and (last & 0x40) != 0:
+        result = result | ((~(0 as u64)) << shift)
     return Fine(I64Result(result as i64, pos))
 
 export fn decode_u32(data vec(u8), offset usize) Result(U64Result, Err):
@@ -107,6 +119,34 @@ export fn decode_i32(data vec(u8), offset usize) Result(I64Result, Err):
             return Fine(decoded)
         Err(e):
             return Err(e)
+
+fn t_leb_bytes_eq(actual vec(u8), expected vec(u8)) bool:
+    if actual.len != expected.len:
+        return false
+    for i in range(actual.len):
+        if actual[i] != expected[i]:
+            return false
+    return true
+
+fn t_leb_u64(value u64, expected vec(u8)) void:
+    var encoded = encode_u64(value)
+    assert t_leb_bytes_eq(encoded, expected)
+    match decode_u64(encoded, 0):
+        Fine(decoded):
+            assert decoded.value == value
+            assert decoded.next == encoded.len
+        Err(_):
+            assert false
+
+fn t_leb_i64(value i64, expected vec(u8)) void:
+    var encoded = encode_i64(value)
+    assert t_leb_bytes_eq(encoded, expected)
+    match decode_i64(encoded, 0):
+        Fine(decoded):
+            assert decoded.value == value
+            assert decoded.next == encoded.len
+        Err(_):
+            assert false
 
 test "leb128 unsigned":
     var bytes = encode_u64(300)
@@ -133,3 +173,120 @@ test "leb128 signed":
             assert false
         Err(_):
             assert true
+
+test "leb128 known encodings":
+    t_leb_u64(0, vec(u8)[0])
+    t_leb_u64(1, vec(u8)[1])
+    t_leb_u64(127, vec(u8)[127])
+    t_leb_u64(128, vec(u8)[128, 1])
+    t_leb_u64(300, vec(u8)[172, 2])
+    t_leb_u64(624485, vec(u8)[229, 142, 38])
+    t_leb_u64(18446744073709551615, vec(u8)[255, 255, 255, 255, 255, 255, 255, 255, 255, 1])
+    t_leb_i64(0, vec(u8)[0])
+    t_leb_i64(1, vec(u8)[1])
+    t_leb_i64(0 - 1, vec(u8)[127])
+    t_leb_i64(63, vec(u8)[63])
+    t_leb_i64(64, vec(u8)[192, 0])
+    t_leb_i64(0 - 64, vec(u8)[64])
+    t_leb_i64(0 - 65, vec(u8)[191, 127])
+    t_leb_i64(127, vec(u8)[255, 0])
+    t_leb_i64(0 - 128, vec(u8)[128, 127])
+    t_leb_i64(9223372036854775807, vec(u8)[255, 255, 255, 255, 255, 255, 255, 255, 255, 0])
+    t_leb_i64(0 - 9223372036854775807 - 1, vec(u8)[128, 128, 128, 128, 128, 128, 128, 128, 128, 127])
+    var appended_u = vec(u8)(0)
+    append_u64(appended_u, 300)
+    assert t_leb_bytes_eq(appended_u, vec(u8)[172, 2])
+    var appended_i = vec(u8)(0)
+    append_i64(appended_i, 0 - 64)
+    assert t_leb_bytes_eq(appended_i, vec(u8)[64])
+
+test "leb128 all i64 roundtrip":
+    var values = vec(i64)(0)
+    values.push(0)
+    values.push(1)
+    values.push(0 - 1)
+    values.push(2)
+    values.push(0 - 2)
+    values.push(127)
+    values.push(0 - 127)
+    values.push(128)
+    values.push(0 - 128)
+    values.push(8191)
+    values.push(0 - 8192)
+    values.push(2147483647)
+    values.push(0 - 2147483648)
+    values.push(9223372036854775807)
+    values.push(0 - 9223372036854775807 - 1)
+    for i in range(values.len):
+        var encoded = encode_i64(values[i])
+        match decode_i64(encoded, 0):
+            Fine(decoded):
+                assert decoded.value == values[i]
+                assert decoded.next == encoded.len
+            Err(_):
+                assert false
+
+test "leb128 bounds and errors":
+    match decode_u32(encode_u64(4294967295), 0):
+        Fine(decoded):
+            assert decoded.value == 4294967295
+        Err(_):
+            assert false
+    match decode_u32(encode_u64(4294967296), 0):
+        Fine(_):
+            assert false
+        Err(_):
+            assert true
+    match decode_i32(encode_i64(2147483647), 0):
+        Fine(decoded):
+            assert decoded.value == 2147483647
+        Err(_):
+            assert false
+    match decode_i32(encode_i64(0 - 2147483648), 0):
+        Fine(decoded):
+            assert decoded.value == 0 - 2147483648
+        Err(_):
+            assert false
+    match decode_i32(encode_i64(2147483648), 0):
+        Fine(_):
+            assert false
+        Err(_):
+            assert true
+    match decode_i32(encode_i64(0 - 2147483649), 0):
+        Fine(_):
+            assert false
+        Err(_):
+            assert true
+    match decode_u64(vec(u8)(0), 0):
+        Fine(_):
+            assert false
+        Err(_):
+            assert true
+    match decode_u64(vec(u8)[128], 0):
+        Fine(_):
+            assert false
+        Err(_):
+            assert true
+    match decode_u64(vec(u8)[255, 255, 255, 255, 255, 255, 255, 255, 255, 2], 0):
+        Fine(_):
+            assert false
+        Err(_):
+            assert true
+    match decode_u64(vec(u8)[128, 128, 128, 128, 128, 128, 128, 128, 128, 128, 0], 0):
+        Fine(_):
+            assert false
+        Err(_):
+            assert true
+    match decode_i64(vec(u8)[128], 0):
+        Fine(_):
+            assert false
+        Err(_):
+            assert true
+    var encoded = encode_u64(300)
+    match decode_u64(encoded, 5):
+        Fine(_):
+            assert false
+        Err(_):
+            assert true
+    assert encoded_len_u64(18446744073709551615) == 10
+    assert encoded_len_u64(128) == 2

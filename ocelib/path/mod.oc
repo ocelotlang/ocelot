@@ -266,3 +266,96 @@ test "path manipulation":
     assert components("a/b/c").len == 3
     assert current_dir().len > 0
     assert temp_dir().len > 0
+
+test "path predicates":
+    assert separator().len == 1
+    assert is_separator(47)
+    assert is_separator(92)
+    assert !is_separator(97)
+    assert is_absolute("/a")
+    assert is_absolute("C:/a")
+    assert !is_absolute("")
+    assert !is_absolute("a/b")
+    assert has_drive("C:")
+    assert has_drive("C:/a")
+    assert !has_drive("")
+    assert !has_drive("a")
+    assert !has_drive("a/b")
+
+test "path basename and dirname":
+    assert basename("") == ""
+    assert basename("a") == "a"
+    assert basename("a/b") == "b"
+    assert basename("a/b/") == "b"
+    assert basename("/") == ""
+    assert basename("///") == ""
+    assert basename("/a") == "a"
+    assert basename("a\\b") == "b"
+    assert dirname("") == "."
+    assert dirname("a") == "."
+    assert dirname("a/b") == "a"
+    assert dirname("a/b/") == "a"
+    assert dirname("/a") == "/"
+    assert dirname("/") == "/"
+    assert dirname("a/b/c") == "a/b"
+
+test "path extension and stem":
+    assert extension("") == ""
+    assert extension("a") == ""
+    assert extension(".bashrc") == ""
+    assert extension("a.txt") == "txt"
+    assert extension("a.tar.gz") == "gz"
+    assert extension("dir.d/file") == ""
+    assert extension("a.") == ""
+    assert stem("a") == "a"
+    assert stem("a.txt") == "a"
+    assert stem("a/b/c.txt") == "a/b/c"
+    assert stem(".bashrc") == ".bashrc"
+    assert file_stem("a/b/c.txt") == "c"
+    assert file_stem("a/b/c") == "c"
+    assert with_extension("a.txt", "md") == "a.md"
+    assert with_extension("a", "md") == "a.md"
+    assert with_extension("a.tar.gz", "zip") == "a.tar.zip"
+    assert with_extension("a.txt", "") == "a"
+    assert with_extension("a", ".md") == "a.md"
+    assert with_extension(".bashrc", "txt") == ".bashrc.txt"
+
+test "path joining and separators":
+    assert join("a", "b") == "a" + separator() + "b"
+    assert join("a/", "b/") == "a" + separator() + "b/"
+    assert join("a//", "b") == "a" + separator() + "b"
+    assert join("a", "//b") == "//b"
+    assert join("a", "/b") == "/b"
+    assert join("", "b") == "b"
+    assert join("a", "") == "a"
+    assert join("", "") == ""
+    assert join("/", "a") == "/a"
+    assert join_all(vec(str)(0)) == ""
+    assert join_all(vec(str)["a", "b", "c"]) == "a" + separator() + "b" + separator() + "c"
+    assert to_slash("a\\b\\c") == "a/b/c"
+    assert to_slash("a/b") == "a/b"
+    assert from_slash("a/b") == "a" + separator() + "b"
+    assert from_slash(to_slash("a" + separator() + "b")) == "a" + separator() + "b"
+
+test "path normalize and components":
+    assert normalize("") == "."
+    assert normalize(".") == "."
+    assert normalize("./") == "."
+    assert normalize("a/./b") == "a" + separator() + "b"
+    assert normalize("a/../b") == "b"
+    assert normalize("a/b/..") == "a"
+    assert normalize("a////b") == "a" + separator() + "b"
+    assert normalize("../a") == ".." + separator() + "a"
+    assert normalize("a/../../b") == ".." + separator() + "b"
+    assert normalize("../../a") == ".." + separator() + ".." + separator() + "a"
+    assert normalize("/a/../b") == "/b"
+    assert normalize("/..") == "/"
+    assert normalize("a/..") == "."
+    assert absolute("/a/../b") == "/b"
+    assert absolute("a").len > 0
+    assert components("").len == 0
+    assert components("/a/b").len == 2
+    assert components("/a/b")[0] == "a"
+    assert components("a//b").len == 2
+    assert components("a/b/").len == 2
+    assert components("C:/a").len == 2

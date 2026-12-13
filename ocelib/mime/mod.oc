@@ -222,8 +222,44 @@ export fn charset(mime str) str:
         return "utf-8"
     return ""
 
+fn unquote_parameter(value str) str:
+    if value.len < 2 or value.ptr()[0] != 34 or value.ptr()[value.len - 1] != 34:
+        return value
+    var raw = string.substring(value, 1, value.len - 1)
+    var data = raw.ptr()
+    var out = vec(u8)(0)
+    var i usize = 0
+    for i < raw.len:
+        var c = data[i]
+        if c == 92 and i + 1 < raw.len:
+            i += 1
+            c = data[i]
+        out.push(c)
+        i += 1
+    return out.to_str()
+
+fn split_semicolons(text str) vec(str):
+    var out = vec(str)(0)
+    var data = text.ptr()
+    var start usize = 0
+    var in_quotes = false
+    var i usize = 0
+    for i < text.len:
+        var c = data[i]
+        if c == 92 and in_quotes and i + 1 < text.len:
+            i += 2
+            continue
+        if c == 34:
+            in_quotes = !in_quotes
+        elif c == 59 and !in_quotes:
+            out.push(string.substring(text, start, i))
+            start = i + 1
+        i += 1
+    out.push(string.substring(text, start, text.len))
+    return out
+
 export fn parse(text str) Result(MediaType, Err):
-    var parts = string.split(text, ";")
+    var parts = split_semicolons(text)
     if parts.len == 0:
         return Err.Message("empty media type")
     var head = string.trim(parts[0])
@@ -248,18 +284,37 @@ export fn parse(text str) Result(MediaType, Err):
             Some(eq):
                 var name = string.to_lower(string.trim(string.substring(item, 0, eq)))
                 var value = string.trim(string.substring(item, eq + 1, item.len))
-                if value.len >= 2 and value.ptr()[0] == 34 and value.ptr()[value.len - 1] == 34:
-                    value = string.substring(value, 1, value.len - 1)
-                if name.len > 0:
-                    parameters.push(Parameter(name, value))
+                value = unquote_parameter(value)
+                if name.len == 0:
+                    return Err.Message("invalid media type parameter")
+                parameters.push(Parameter(name, value))
             None:
                 return Err.Message("invalid media type parameter")
     return Fine(MediaType(main, sub, parameters))
 
+fn parameter_text(value str) str:
+    var needs_quote = value.len == 0
+    var data = value.ptr()
+    for i in range(value.len):
+        var c = data[i]
+        if c == 32 or c == 9 or c == 59 or c == 34 or c == 92 or c == 44 or c == 61:
+            needs_quote = true
+    if !needs_quote:
+        return value
+    var out = vec(u8)(0)
+    out.push(34)
+    for i in range(value.len):
+        var c = data[i]
+        if c == 34 or c == 92:
+            out.push(92)
+        out.push(c)
+    out.push(34)
+    return out.to_str()
+
 export fn format(media MediaType) str:
     var out = media.main_type + "/" + media.subtype
     for i in range(media.parameters.len):
-        out = out + "; " + media.parameters[i].name + "=" + media.parameters[i].value
+        out = out + "; " + media.parameters[i].name + "=" + parameter_text(media.parameters[i].value)
     return out
 
 export fn parameter(media MediaType, name str) Option(str):
@@ -282,6 +337,21 @@ export fn with_parameter(media MediaType, name str, value str) MediaType:
     if !replaced:
         params.push(Parameter(key, value))
     return MediaType(media.main_type, media.subtype, params)
+
+fn t_mime_ok(text str) MediaType:
+    match parse(text):
+        Fine(media):
+            return media
+        Err(_):
+            assert false
+            return MediaType("", "", vec(Parameter)(0))
+
+fn t_mime_err(text str) void:
+    match parse(text):
+        Fine(_):
+            assert false
+        Err(_):
+            assert true
 
 test "mime lookup":
     assert from_path("file.html") == "text/html"
@@ -315,3 +385,128 @@ test "mime parsing":
             assert false
         Err(_):
             assert true
+
+test "mime known mappings":
+    assert from_extension("html") == "text/html"
+    assert from_extension(".htm") == "text/html"
+    assert from_extension("css") == "text/css"
+    assert from_extension("csv") == "text/csv"
+    assert from_extension("txt") == "text/plain"
+    assert from_extension("md") == "text/markdown"
+    assert from_extension("json") == "application/json"
+    assert from_extension("xml") == "application/xml"
+    assert from_extension("yaml") == "application/yaml"
+    assert from_extension("yml") == "application/yaml"
+    assert from_extension("toml") == "application/toml"
+    assert from_extension("js") == "text/javascript"
+    assert from_extension("mjs") == "text/javascript"
+    assert from_extension("ts") == "text/typescript"
+    assert from_extension("wasm") == "application/wasm"
+    assert from_extension("pdf") == "application/pdf"
+    assert from_extension("zip") == "application/zip"
+    assert from_extension("gz") == "application/gzip"
+    assert from_extension("tar") == "application/x-tar"
+    assert from_extension("7z") == "application/x-7z-compressed"
+    assert from_extension("png") == "image/png"
+    assert from_extension("jpg") == "image/jpeg"
+    assert from_extension("jpeg") == "image/jpeg"
+    assert from_extension("svg") == "image/svg+xml"
+    assert from_extension("mp3") == "audio/mpeg"
+    assert from_extension("mp4") == "video/mp4"
+    assert from_extension("woff2") == "font/woff2"
+    assert from_extension("exe") == "application/octet-stream"
+    assert from_extension("unknown") == "application/octet-stream"
+    assert from_path("dir/file.JSON") == "application/json"
+    assert from_path("dir/file") == "application/octet-stream"
+    assert extension_for("text/html") == "html"
+    assert extension_for("TEXT/CSS; charset=utf-8") == "css"
+    assert extension_for("text/plain") == "txt"
+    assert extension_for("text/markdown") == "md"
+    assert extension_for("application/json") == "json"
+    assert extension_for("application/xml") == "xml"
+    assert extension_for("text/xml") == "xml"
+    assert extension_for("application/yaml") == "yaml"
+    assert extension_for("application/toml") == "toml"
+    assert extension_for("text/javascript") == "js"
+    assert extension_for("image/jpeg") == "jpg"
+    assert extension_for("image/svg+xml") == "svg"
+    assert extension_for("audio/mpeg") == "mp3"
+    assert extension_for("video/webm") == "webm"
+    assert extension_for("font/woff2") == "woff2"
+    assert extension_for("application/octet-stream") == ""
+    assert extension_for("unknown/type") == ""
+
+test "mime text detection and charset":
+    assert is_text("text/plain")
+    assert is_text("text/html")
+    assert is_text("application/json")
+    assert is_text("application/xml")
+    assert is_text("text/javascript")
+    assert is_text("application/yaml")
+    assert is_text("application/toml")
+    assert is_text("text/csv")
+    assert is_text("image/svg+xml")
+    assert is_text("text/markdown")
+    assert !is_text("image/png")
+    assert !is_text("application/octet-stream")
+    assert !is_text("video/mp4")
+    assert charset("text/plain") == "utf-8"
+    assert charset("application/json") == "utf-8"
+    assert charset("text/plain; charset=utf-8") == ""
+    assert charset("image/png") == ""
+    assert charset("application/octet-stream") == ""
+
+test "mime parse and parameters":
+    var media = t_mime_ok("Text/HTML; Charset=UTF-8; Boundary=\"a;b\"")
+    assert media.main_type == "text"
+    assert media.subtype == "html"
+    assert media.parameters.len == 2
+    match parameter(media, "charset"):
+        Some(value):
+            assert value == "UTF-8"
+        None:
+            assert false
+    match parameter(media, "boundary"):
+        Some(value):
+            assert value == "a;b"
+        None:
+            assert false
+    match parameter(media, "missing"):
+        Some(_):
+            assert false
+        None:
+            assert true
+    assert format(media) == "text/html; charset=UTF-8; boundary=\"a;b\""
+    var updated = with_parameter(media, "charset", "ascii")
+    match parameter(updated, "charset"):
+        Some(value):
+            assert value == "ascii"
+        None:
+            assert false
+    assert updated.parameters.len == 2
+    var added = with_parameter(updated, "format", "flowed")
+    assert added.parameters.len == 3
+    match parameter(added, "format"):
+        Some(value):
+            assert value == "flowed"
+        None:
+            assert false
+    assert format(t_mime_ok("application/json")) == "application/json"
+    assert format(t_mime_ok(" text/plain ; charset = utf-8 ")) == "text/plain; charset=utf-8"
+    var escaped = t_mime_ok("text/plain; name=\"a\\\"b\"")
+    match parameter(escaped, "name"):
+        Some(value):
+            assert value == "a\"b"
+        None:
+            assert false
+    assert format(escaped) == "text/plain; name=\"a\\\"b\""
+
+test "mime errors":
+    t_mime_err("")
+    t_mime_err("   ")
+    t_mime_err("invalid")
+    t_mime_err("/")
+    t_mime_err("text/")
+    t_mime_err("/plain")
+    t_mime_err("text/plain; charset")
+    t_mime_err("text/plain; =value")

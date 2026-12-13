@@ -79,6 +79,15 @@ export fn poll(child Child) WaitState:
         return WaitState.Running
     return WaitState.Exited(status[0])
 
+fn t_process_status(state WaitState) str:
+    match state:
+        Running:
+            return "running"
+        Exited(code):
+            return "exited"
+        Failed:
+            return "failed"
+
 test "process execution":
     assert run("exit 0") == 0
     assert run("exit 3") == 3
@@ -99,5 +108,75 @@ test "process execution":
         Fine(child):
             assert id(child) >= 0
             assert wait(child) == 0
+        Err(_):
+            assert false
+
+test "process output and checks":
+    assert run("exit 0") == 0
+    assert run("exit 7") == 7
+    match run_checked("exit 7"):
+        Fine(code):
+            assert code == 7
+        Err(_):
+            assert false
+    match output("echo hello"):
+        Fine(value):
+            assert value.status == 0
+            assert value.text.len >= 5
+        Err(_):
+            assert false
+    match output("printf abc"):
+        Fine(value):
+            assert value.status == 0
+            assert value.text == "abc"
+        Err(_):
+            assert false
+    match output("exit 4"):
+        Fine(value):
+            assert value.status == 4
+        Err(_):
+            assert false
+    match output_text("echo text"):
+        Fine(text):
+            assert text.len >= 4
+        Err(_):
+            assert false
+
+
+test "process waiting":
+    match start("exit 5"):
+        Fine(child):
+            match wait_checked(child):
+                Fine(code):
+                    assert code == 5
+                Err(_):
+                    assert false
+        Err(_):
+            assert false
+    match start("exit 0"):
+        Fine(child):
+            match try_wait(child):
+                Some(code):
+                    assert code == 0
+                None:
+                    assert wait(child) == 0
+        Err(_):
+            assert false
+    match start("sleep 0.02"):
+        Fine(child):
+            var state = poll(child)
+            match state:
+                Running:
+                    assert true
+                Exited(_):
+                    assert true
+                Failed:
+                    assert false
+            match wait_checked(child):
+                Fine(code):
+                    assert code == 0
+                Err(_):
+                    assert false
+            assert t_process_status(poll(child)) != "running"
         Err(_):
             assert false

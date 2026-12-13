@@ -291,6 +291,8 @@ export fn next_power_of_two(n u64) u64:
     var value u64 = 1
     for value < n:
         value = value << 1
+        if value == 0:
+            return 0
     return value
 
 export fn is_prime(n u64) bool:
@@ -306,6 +308,9 @@ export fn is_prime(n u64) bool:
             return false
         d += 2
     return true
+
+fn math_close(a f64, b f64) bool:
+    return abs(a - b) < 0.000001
 
 test "math constants":
     assert abs(pi() - 3.141592653589793) < 0.0000001
@@ -338,3 +343,114 @@ test "math functions":
     assert is_prime(97)
     assert !is_prime(91)
     assert to_degrees(pi()) == 180.0
+
+test "math constants and predicates":
+    assert math_close(tau(), pi() * 2.0)
+    assert math_close(phi(), (1.0 + sqrt(5.0)) / 2.0)
+    assert epsilon() > 0.0 and epsilon() < 0.000001
+    assert max_f64() > 0.0
+    assert min_f64() < 0.0
+    assert is_nan(nan())
+    assert is_inf(inf())
+    assert is_inf(0.0 - inf())
+    assert !is_inf(1.0)
+    assert !is_nan(1.0)
+    assert is_finite(0.0)
+    assert is_finite(0.0 - 123.5)
+    assert !is_finite(nan())
+    assert math_close(abs(0.0 - 3.5), 3.5)
+
+test "math transcendental functions":
+    assert math_close(sin(pi() / 2.0), 1.0)
+    assert math_close(cos(pi()), 0.0 - 1.0)
+    assert math_close(tan(0.0), 0.0)
+    assert math_close(asin(1.0), pi() / 2.0)
+    assert math_close(acos(1.0), 0.0)
+    assert math_close(atan(1.0), pi() / 4.0)
+    assert math_close(atan2(1.0, 1.0), pi() / 4.0)
+    assert math_close(sinh(0.0), 0.0)
+    assert math_close(cosh(0.0), 1.0)
+    assert math_close(tanh(0.0), 0.0)
+    assert math_close(asinh(0.0), 0.0)
+    assert math_close(acosh(1.0), 0.0)
+    assert math_close(atanh(0.0), 0.0)
+    assert math_close(exp(0.0), 1.0)
+    assert math_close(exp2(3.0), 8.0)
+    assert math_close(expm1(0.0), 0.0)
+    assert math_close(log(e()), 1.0)
+    assert math_close(log2(8.0), 3.0)
+    assert math_close(log10(1000.0), 3.0)
+    assert math_close(log1p(0.0), 0.0)
+    assert math_close(log_base(8.0, 2.0), 3.0)
+    assert math_close(pow(9.0, 0.5), 3.0)
+    assert math_close(cbrt(27.0), 3.0)
+    assert math_close(hypot(3.0, 4.0), 5.0)
+
+test "math rounding and helpers":
+    assert floor(0.0 - 1.2) == 0.0 - 2.0
+    assert ceil(0.0 - 1.2) == 0.0 - 1.0
+    assert round(0.0 - 2.5) == 0.0 - 3.0
+    assert trunc(0.0 - 2.9) == 0.0 - 2.0
+    assert math_close(fmod(7.0, 3.0), 1.0)
+    assert math_close(remainder(7.0, 3.0), 1.0)
+    assert math_close(copysign(2.0, 0.0 - 2.0), 0.0 - 2.0)
+    assert math_close(min_f64_value(2.0, 3.0), 2.0)
+    assert math_close(max_f64_value(2.0, 3.0), 3.0)
+    assert min_i32(2, 3) == 2
+    assert max_i32(2, 3) == 3
+    assert min_i64(2, 3) == 2
+    assert max_i64(2, 3) == 3
+    assert min_u64(2, 3) == 2
+    assert max_u64(2, 3) == 3
+    assert math_close(to_radians(180.0), pi())
+    assert math_close(to_degrees(pi()), 180.0)
+    assert math_close(normalize_angle(0.0), 0.0)
+    assert math_close(normalize_angle(tau() + 1.0), 1.0)
+    assert math_close(normalize_angle(0.0 - 1.0), tau() - 1.0)
+    assert sign_f64(5.0) == 1.0
+    assert sign_f64(0.0 - 5.0) == 0.0 - 1.0
+    assert sign_f64(0.0) == 0.0
+    assert sign_i32(5) == 1
+    assert sign_i32(0 - 5) == 0 - 1
+    assert sign_i32(0) == 0
+    assert clamp(5, 1, 3) == 3
+    assert clamp(0, 1, 3) == 1
+    assert clamp(2, 1, 3) == 2
+    assert saturate(1.5) == 1.0
+    assert saturate(0.0 - 1.5) == 0.0
+    assert math_close(lerp_f64(0.0, 10.0, 0.25), 2.5)
+    assert math_close(smoothstep(0.0, 1.0, 0.5), 0.5)
+    assert smoothstep(0.0, 1.0, 0.0 - 1.0) == 0.0
+    assert smoothstep(0.0, 1.0, 2.0) == 1.0
+    assert approx_eq(1.0, 1.0001, 0.001)
+    assert !approx_eq(1.0, 1.1, 0.001)
+
+test "math integer helpers":
+    assert gcd_i64(48, 18) == 6
+    assert gcd_i64(0 - 48, 18) == 6
+    assert gcd_i64(0, 5) == 5
+    assert gcd_i64(0, 0) == 0
+    assert lcm_i64(4, 6) == 12
+    assert lcm_i64(0 - 4, 6) == 12
+    assert lcm_i64(0, 6) == 0
+    assert factorial(0) == 1
+    assert factorial(1) == 1
+    assert factorial(10) == 3628800
+    assert !is_power_of_two(0)
+    assert is_power_of_two(1)
+    assert is_power_of_two(1024)
+    assert !is_power_of_two(1000)
+    assert next_power_of_two(0) == 1
+    assert next_power_of_two(1) == 1
+    assert next_power_of_two(2) == 2
+    assert next_power_of_two(3) == 4
+    assert next_power_of_two(1025) == 2048
+    assert next_power_of_two(18446744073709551615) == 0
+    assert !is_prime(0)
+    assert !is_prime(1)
+    assert is_prime(2)
+    assert is_prime(3)
+    assert !is_prime(4)
+    assert !is_prime(9)
+    assert !is_prime(25)
+    assert is_prime(97)

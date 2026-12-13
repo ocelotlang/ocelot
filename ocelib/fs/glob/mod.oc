@@ -85,6 +85,9 @@ fn match_from(pattern str, pi usize, text str, ti usize) bool:
     var c = data[pi]
     if c == 42:
         if pi + 1 < pattern.len and data[pi + 1] == 42:
+            if pi + 2 < pattern.len and data[pi + 2] == 47:
+                if match_from(pattern, pi + 3, text, ti):
+                    return true
             var k = ti
             for k <= text.len:
                 if match_from(pattern, pi + 2, text, k):
@@ -215,3 +218,51 @@ test "glob pattern matching":
     assert !matches("[ab].txt", "c.txt")
     assert matches("[!ab].txt", "c.txt")
     assert matches("dir/**/x", "dir/a/b/x")
+
+test "glob pattern edges":
+    assert matches("", "")
+    assert !matches("", "x")
+    assert matches("*", "")
+    assert matches("*", "abc")
+    assert !matches("*", "a/b")
+    assert matches("**", "a/b/c")
+    assert matches("**/x", "x")
+    assert matches("**/x", "a/x")
+    assert matches("a/**/b", "a/b")
+    assert matches("a/**/b", "a/x/b")
+    assert matches("a/**/b", "a/x/y/b")
+    assert matches("a/**", "a/b/c")
+    assert matches("?.txt", "a.txt")
+    assert !matches("?.txt", "ab.txt")
+    assert !matches("?", "/")
+    assert matches("file[0-9]", "file0")
+    assert matches("file[0-9]", "file9")
+    assert !matches("file[0-9]", "filea")
+    assert matches("[a-cx-z].txt", "y.txt")
+    assert !matches("[a-c].txt", "d.txt")
+    assert matches("[!a-c].txt", "d.txt")
+    assert !matches("[!a-c].txt", "b.txt")
+    assert matches("a*b*c", "axxbyyc")
+    assert matches("literal.name", "literal.name")
+    assert !matches("literal.name", "literalXname")
+    assert matches("a/b/**/c", "a/b/c")
+    assert matches("a/b/**/c", "a/b/x/y/c")
+
+test "glob filesystem lookup":
+    var path_a = "ocelib-glob-test-a.txt"
+    var path_b = "ocelib-glob-test-b.txt"
+    fs.remove(path_a)
+    fs.remove(path_b)
+    assert fs.write_text(path_a, "a")
+    assert fs.write_text(path_b, "b")
+    var found = glob("ocelib-glob-test-*.txt")
+    assert found.len == 2
+    assert found[0] == path_a
+    assert found[1] == path_b
+    var exact = glob(path_a)
+    assert exact.len == 1 and exact[0] == path_a
+    assert glob("ocelib-glob-test-*.nomatch").len == 0
+    assert glob("").len == 0
+    assert glob("ocelib-glob-missing-file.tmp").len == 0
+    assert fs.remove(path_a)
+    assert fs.remove(path_b)

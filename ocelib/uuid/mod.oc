@@ -173,6 +173,27 @@ test "uuid parse and format":
         Err(_):
             assert true
 
+fn t_uuid_bytes(value u8) vec(u8):
+    var data = vec(u8)(0)
+    for i in range(16):
+        data.push(value)
+    return data
+
+fn t_uuid_ok(text str) Uuid:
+    match parse(text):
+        Fine(value):
+            return value
+        Err(_):
+            assert false
+            return nil()
+
+fn t_uuid_err(text str) void:
+    match parse(text):
+        Fine(_):
+            assert false
+        Err(_):
+            assert true
+
 test "uuid generation and namespaces":
     var value = v4()
     assert to_string(value).len == 36
@@ -183,3 +204,90 @@ test "uuid generation and namespaces":
     assert to_string(namespace_dns()) == "6ba7b810-9dad-11d1-80b4-00c04fd430c8"
     assert to_string(v5(namespace_dns(), "www.example.com")) == "2ed6657d-e927-568b-95e1-2665a8aea6a2"
     assert to_string(v3(namespace_dns(), "www.example.com")) == "5df41881-3aed-3515-88a7-2f4a814cf09e"
+
+test "uuid construction and bytes":
+    var zero = nil()
+    assert is_nil(zero)
+    assert version(zero) == 0
+    assert !is_rfc4122(zero)
+    assert to_string(zero) == "00000000-0000-0000-0000-000000000000"
+    match from_bytes(t_uuid_bytes(7)):
+        Fine(value):
+            assert bytes(value).len == 16
+            assert bytes(value)[0] == 7
+            var copy = bytes(value)
+            copy[0] = 8
+            assert bytes(value)[0] == 7
+        Err(_):
+            assert false
+    match from_bytes(vec(u8)(0)):
+        Fine(_):
+            assert false
+        Err(_):
+            assert true
+    match from_bytes(t_uuid_bytes(0)):
+        Fine(value):
+            assert is_nil(value)
+        Err(_):
+            assert false
+    var sized = vec(u8)(0)
+    for i in range(15):
+        sized.push(0)
+    match from_bytes(sized):
+        Fine(_):
+            assert false
+        Err(_):
+            assert true
+
+test "uuid parsing variants":
+    var hyphenated = t_uuid_ok("6ba7b810-9dad-11d1-80b4-00c04fd430c8")
+    assert to_string(hyphenated) == "6ba7b810-9dad-11d1-80b4-00c04fd430c8"
+    assert version(hyphenated) == 1
+    assert variant(hyphenated) == 2
+    assert is_rfc4122(hyphenated)
+    assert to_string(t_uuid_ok("6BA7B8109DAD11D180B400C04FD430C8")) == "6ba7b810-9dad-11d1-80b4-00c04fd430c8"
+    assert to_string(t_uuid_ok("{6ba7b810-9dad-11d1-80b4-00c04fd430c8}")) == "6ba7b810-9dad-11d1-80b4-00c04fd430c8"
+    t_uuid_err("")
+    t_uuid_err("not-a-uuid")
+    t_uuid_err("6ba7b810-9dad-11d1-80b4-00c04fd430c")
+    t_uuid_err("6ba7b810-9dad-11d1-80b4-00c04fd430c8x")
+    t_uuid_err("6ba7b8109dad11d180b400c04fd430c")
+    t_uuid_err("6ba7b8109dad11d180b400c04fd430c88")
+
+test "uuid variants and equality":
+    var with_version = t_uuid_ok("00000000-0000-4000-0000-000000000000")
+    assert version(with_version) == 4
+    var variant_zero = t_uuid_ok("00000000-0000-0000-0000-000000000000")
+    assert variant(variant_zero) == 0
+    assert !is_rfc4122(variant_zero)
+    var variant_two = t_uuid_ok("00000000-0000-0000-8000-000000000000")
+    assert variant(variant_two) == 2
+    assert is_rfc4122(variant_two)
+    var variant_three = t_uuid_ok("00000000-0000-0000-c000-000000000000")
+    assert variant(variant_three) == 3
+    var variant_four = t_uuid_ok("00000000-0000-0000-e000-000000000000")
+    assert variant(variant_four) == 4
+    assert equals(hyphenated_constant(), hyphenated_constant())
+    assert !equals(hyphenated_constant(), variant_two)
+
+fn hyphenated_constant() Uuid:
+    return t_uuid_ok("6ba7b810-9dad-11d1-80b4-00c04fd430c8")
+
+test "uuid namespace generation":
+    assert to_string(namespace_dns()) == "6ba7b810-9dad-11d1-80b4-00c04fd430c8"
+    assert to_string(namespace_url()) == "6ba7b811-9dad-11d1-80b4-00c04fd430c8"
+    assert to_string(namespace_oid()) == "6ba7b812-9dad-11d1-80b4-00c04fd430c8"
+    assert to_string(namespace_x500()) == "6ba7b814-9dad-11d1-80b4-00c04fd430c8"
+    var v3_dns = v3(namespace_dns(), "www.example.com")
+    var v5_dns = v5(namespace_dns(), "www.example.com")
+    assert version(v3_dns) == 3
+    assert version(v5_dns) == 5
+    assert is_rfc4122(v3_dns)
+    assert is_rfc4122(v5_dns)
+    assert !equals(v3_dns, v5_dns)
+    assert !equals(v3(namespace_dns(), "a"), v3(namespace_url(), "a"))
+    assert equals(v5(namespace_dns(), "a"), v5(namespace_dns(), "a"))
+    var first = v4()
+    var second = v4()
+    assert !equals(first, second)
+    assert version(first) == 4 and version(second) == 4

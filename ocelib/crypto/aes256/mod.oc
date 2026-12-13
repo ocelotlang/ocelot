@@ -338,6 +338,62 @@ test "aes block vectors":
         Err(_):
             assert false
 
+test "aes key expansion and errors":
+    var key128 = test_from_hex("000102030405060708090a0b0c0d0e0f")
+    var key192 = test_from_hex("000102030405060708090a0b0c0d0e0f1011121314151617")
+    var key256 = test_from_hex("000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f")
+    match expand_key(key128):
+        Fine(words):
+            assert words.len == 44
+        Err(_):
+            assert false
+    match expand_key(key192):
+        Fine(words):
+            assert words.len == 52
+        Err(_):
+            assert false
+    match expand_key(key256):
+        Fine(words):
+            assert words.len == 60
+        Err(_):
+            assert false
+    match expand_key(vec(u8)(0)):
+        Fine(_):
+            assert false
+        Err(_):
+            assert true
+    match expand_key(test_from_hex("000102030405060708090a0b0c0d0e")) :
+        Fine(_):
+            assert false
+        Err(_):
+            assert true
+    match expand_key(test_from_hex("000102030405060708090a0b0c0d0e0f10")) :
+        Fine(_):
+            assert false
+        Err(_):
+            assert true
+    var cipher = test_from_hex("69c4e0d86a7b0430d8cdb78070b4c55a")
+    match decrypt_block(key128, cipher):
+        Fine(decrypted):
+            assert test_to_hex(decrypted) == "00112233445566778899aabbccddeeff"
+        Err(_):
+            assert false
+    match encrypt_block(key128, vec(u8)(0)):
+        Fine(_):
+            assert false
+        Err(_):
+            assert true
+    match encrypt_block(key128, test_from_hex("00112233445566778899aabbccddee")):
+        Fine(_):
+            assert false
+        Err(_):
+            assert true
+    match decrypt_block(key128, vec(u8)(0)):
+        Fine(_):
+            assert false
+        Err(_):
+            assert true
+
 test "aes cbc and ctr":
     var key = test_from_hex("000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f")
     var iv = test_from_hex("000102030405060708090a0b0c0d0e0f")
@@ -356,6 +412,79 @@ test "aes cbc and ctr":
             match encrypt_ctr(key, iv, ciphertext):
                 Fine(decrypted):
                     assert test_to_hex(decrypted) == test_to_hex(plaintext)
+                Err(_):
+                    assert false
+        Err(_):
+            assert false
+
+test "aes known cbc and ctr vectors":
+    var key = test_from_hex("2b7e151628aed2a6abf7158809cf4f3c")
+    var iv = test_from_hex("000102030405060708090a0b0c0d0e0f")
+    var block = test_from_hex("6bc1bee22e409f96e93d7e117393172a")
+    match encrypt_cbc(key, iv, block):
+        Fine(ciphertext):
+            assert ciphertext.len == 32
+            assert test_to_hex(ciphertext).len == 64
+            assert test_to_hex(ciphertext).ptr()[0] == 55
+            var first = vec(u8)(0)
+            for i in range(16):
+                first.push(ciphertext[i])
+            assert test_to_hex(first) == "7649abac8119b246cee98e9b12e9197d"
+        Err(_):
+            assert false
+    var counter = test_from_hex("f0f1f2f3f4f5f6f7f8f9fafbfcfdfeff")
+    match encrypt_ctr(key, counter, block):
+        Fine(ciphertext):
+            assert test_to_hex(ciphertext) == "874d6191b620e3261bef6864990db6ce"
+        Err(_):
+            assert false
+
+test "aes cbc and ctr edges":
+    var key = test_from_hex("000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f")
+    var iv = test_from_hex("000102030405060708090a0b0c0d0e0f")
+    match encrypt_cbc(key, iv, vec(u8)(0)):
+        Fine(ciphertext):
+            assert ciphertext.len == 16
+            match decrypt_cbc(key, iv, ciphertext):
+                Fine(plain):
+                    assert plain.len == 0
+                Err(_):
+                    assert false
+        Err(_):
+            assert false
+    match decrypt_cbc(key, iv, vec(u8)(0)):
+        Fine(_):
+            assert false
+        Err(_):
+            assert true
+    match decrypt_cbc(key, iv, vec(u8)(1)):
+        Fine(_):
+            assert false
+        Err(_):
+            assert true
+    match encrypt_cbc(key, vec(u8)(0), vec(u8)(0)):
+        Fine(_):
+            assert false
+        Err(_):
+            assert true
+    match encrypt_ctr(key, vec(u8)(0), vec(u8)(0)):
+        Fine(_):
+            assert false
+        Err(_):
+            assert true
+    match encrypt_ctr(key, iv, vec(u8)(0)):
+        Fine(ciphertext):
+            assert ciphertext.len == 0
+        Err(_):
+            assert false
+    var wrap_nonce = test_from_hex("ffffffffffffffffffffffffffffffff")
+    var long_data = test_from_hex("000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f20")
+    match encrypt_ctr(key, wrap_nonce, long_data):
+        Fine(ciphertext):
+            assert ciphertext.len == long_data.len
+            match encrypt_ctr(key, wrap_nonce, ciphertext):
+                Fine(plain):
+                    assert test_to_hex(plain) == test_to_hex(long_data)
                 Err(_):
                     assert false
         Err(_):

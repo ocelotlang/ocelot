@@ -1577,6 +1577,9 @@ fn const_c(value: &ConstValue, ty: &Ty, program: &Program) -> String {
                     Ty::Int(IntKind::I64) => "ll",
                     _ => "",
                 };
+                if matches!(ty, Ty::Int(IntKind::I64)) && *v == i64::MIN as i128 {
+                    return format!("({})(-9223372036854775807ll - 1)", c_type(ty, program));
+                }
                 format!("({}){}{}", c_type(ty, program), v, suffix)
             }
         }

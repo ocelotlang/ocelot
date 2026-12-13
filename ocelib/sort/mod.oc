@@ -100,6 +100,13 @@ export fn sort_f64(items vec(f64)) vec(f64):
 export fn sort_strings(items vec(str)) vec(str):
     return sort(items, less_str)
 
+type SortItem:
+    key i32
+    order i32
+
+fn less_item(a SortItem, b SortItem) bool:
+    return a.key < b.key
+
 test "sort numbers and strings":
     var numbers = vec(i32)(0)
     numbers.push(5)
@@ -126,3 +133,67 @@ test "sort numbers and strings":
     floats.push(1.25)
     floats.push(2.0)
     assert sort_f64(floats)[0] == 1.25
+
+test "sort edges and stability":
+    assert less_i32(1, 2) and !less_i32(2, 1)
+    assert less_i64(1, 2) and !less_i64(2, 1)
+    assert less_u32(1, 2) and !less_u32(2, 1)
+    assert less_u64(1, 2) and !less_u64(2, 1)
+    assert less_usize(1, 2) and !less_usize(2, 1)
+    assert less_f64(1.0, 2.0) and !less_f64(2.0, 1.0)
+    assert less_str("a", "b") and !less_str("b", "a")
+    var empty = vec(i32)(0)
+    assert sort_i32(empty).len == 0
+    assert is_sorted(empty, less_i32)
+    match binary_search(empty, 1, less_i32):
+        Some(_):
+            assert false
+        None:
+            assert true
+    assert sort_i32(vec(i32)[5]).len == 1
+
+    var unsorted = vec(i32)[3, 1, 2, 1, 3]
+    var ordered = sort_i32(unsorted)
+    assert ordered.len == 5
+    assert ordered[0] == 1 and ordered[1] == 1 and ordered[2] == 2
+    assert is_sorted(ordered, less_i32)
+    assert !is_sorted(unsorted, less_i32)
+    match binary_search(ordered, 2, less_i32):
+        Some(at):
+            assert at == 2
+        None:
+            assert false
+    match binary_search(ordered, 9, less_i32):
+        Some(_):
+            assert false
+        None:
+            assert true
+    match binary_search(ordered, 1, less_i32):
+        Some(at):
+            assert at == 0 or at == 1
+        None:
+            assert false
+
+    var stable = vec(SortItem)(0)
+    stable.push(SortItem(2, 0))
+    stable.push(SortItem(1, 1))
+    stable.push(SortItem(2, 2))
+    stable.push(SortItem(1, 3))
+    stable.push(SortItem(2, 4))
+    var sorted_items = sort(stable, less_item)
+    assert sorted_items[0].order == 1
+    assert sorted_items[1].order == 3
+    assert sorted_items[2].order == 0
+    assert sorted_items[3].order == 2
+    assert sorted_items[4].order == 4
+
+    var in_place = vec(i32)[4, 2, 5, 1, 3]
+    sort_in_place(in_place, less_i32)
+    assert is_sorted(in_place, less_i32)
+    assert in_place[0] == 1 and in_place[4] == 5
+
+    assert sort_i64(vec(i64)[2, 1])[0] == 1
+    assert sort_u32(vec(u32)[2, 1])[0] == 1
+    assert sort_u64(vec(u64)[2, 1])[0] == 1
+    assert sort_usize(vec(usize)[2, 1])[0] == 1
+    assert sort_strings(vec(str)["b", "a"])[0] == "a"

@@ -71,9 +71,20 @@ export fn parse(text str) Result(Document, Err):
         if c == 59 or c == 35:
             continue
         if c == 91:
-            if line.ptr()[line.len - 1] != 93:
+            var close i32 = -1
+            var data_line = line.ptr()
+            for j in range(1, line.len):
+                if data_line[j] == 93:
+                    close = j as i32
+                    break
+            if close < 0:
                 return Err.Message("unterminated section")
-            var name = trim(slice_str(line, 1, line.len - 1))
+            var after = (close as usize) + 1
+            for after < line.len and is_space(data_line[after]):
+                after += 1
+            if after < line.len and data_line[after] != 59 and data_line[after] != 35:
+                return Err.Message("unexpected text after section")
+            var name = trim(slice_str(line, 1, close as usize))
             if name.len == 0:
                 return Err.Message("empty section name")
             var found = find_section(doc, name)
@@ -146,7 +157,7 @@ export fn set(doc Document, section str, key str, value str) Document:
     var entries = doc.sections[at as usize].entries
     for i in range(entries.len):
         if entries[i].key == key:
-            doc.sections[at as usize].entries[i].value = value
+            entries[i].value = value
             return doc
     doc.sections[at as usize].entries.push(Entry(key, value))
     return doc
@@ -173,3 +184,120 @@ test "ini parse and set":
                     assert false
         Err(_):
             assert false
+
+test "ini parsing edge cases":
+    var text = "; comment\n\nroot = yes\n[server]\nhost = localhost\nport = 8080\n[server]\nextra = 1\n[a] ; trailing\nx = y = z\n"
+    match parse(text):
+        Fine(document):
+            assert document.globals.len == 1
+            assert document.sections.len == 2
+            match get(document, "", "root"):
+                Some(value):
+                    assert value == "yes"
+                None:
+                    assert false
+            match get(document, "server", "host"):
+                Some(value):
+                    assert value == "localhost"
+                None:
+                    assert false
+            match get(document, "server", "port"):
+                Some(value):
+                    assert value == "8080"
+                None:
+                    assert false
+            match get(document, "server", "extra"):
+                Some(value):
+                    assert value == "1"
+                None:
+                    assert false
+            match get(document, "a", "x"):
+                Some(value):
+                    assert value == "y = z"
+                None:
+                    assert false
+            match get(document, "missing", "x"):
+                Some(_):
+                    assert false
+                None:
+                    assert true
+            match get(document, "", "missing"):
+                Some(_):
+                    assert false
+                None:
+                    assert true
+            var updated = set(document, "server", "port", "9090")
+            match get(updated, "server", "port"):
+                Some(value):
+                    assert value == "9090"
+                None:
+                    assert false
+            var added = set(updated, "new", "key", "value")
+            match get(added, "new", "key"):
+                Some(value):
+                    assert value == "value"
+                None:
+                    assert false
+            var global_added = set(added, "", "global", "g")
+            match get(global_added, "", "global"):
+                Some(value):
+                    assert value == "g"
+                None:
+                    assert false
+        Err(_):
+            assert false
+    match parse("a = 1\r\n[b]\r\nk = v\r\n"):
+        Fine(document):
+            match get(document, "b", "k"):
+                Some(value):
+                    assert value == "v"
+                None:
+                    assert false
+        Err(_):
+            assert false
+    match parse(""):
+        Fine(document):
+            assert document.globals.len == 0
+            assert document.sections.len == 0
+        Err(_):
+            assert false
+    match parse("plain = value"):
+        Fine(document):
+            match get(document, "", "plain"):
+                Some(value):
+                    assert value == "value"
+                None:
+                    assert false
+        Err(_):
+            assert false
+
+test "ini stringify and errors":
+    var document = Document(vec(Entry)(0), vec(Section)(0))
+    document = set(document, "", "root", "yes")
+    document = set(document, "server", "host", "localhost")
+    assert stringify(document) == "root = yes\n\n[server]\nhost = localhost\n"
+    match parse("[unterminated"):
+        Fine(_):
+            assert false
+        Err(_):
+            assert true
+    match parse("[]"):
+        Fine(_):
+            assert false
+        Err(_):
+            assert true
+    match parse("key only"):
+        Fine(_):
+            assert false
+        Err(_):
+            assert true
+    match parse("= value"):
+        Fine(_):
+            assert false
+        Err(_):
+            assert true
+    match parse("[a] trailing"):
+        Fine(_):
+            assert false
+        Err(_):
+            assert true

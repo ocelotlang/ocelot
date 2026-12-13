@@ -944,7 +944,19 @@ impl<'a> Checker<'a> {
     }
 
     fn mangle_name(&self, name: &str, args: &[Ty]) -> String {
-        let mut out = format!("{}__{}", self.program.module, sanitize(name));
+        let mut out = format!("{}__", sanitize(&self.program.module));
+        match name.split_once('.') {
+            Some((module, item)) => {
+                out.push_str("mod_");
+                out.push_str(&sanitize(module));
+                out.push_str("_fn_");
+                out.push_str(&sanitize(item));
+            }
+            None => {
+                out.push_str("fn_");
+                out.push_str(&sanitize(name));
+            }
+        }
         for arg in args {
             out.push_str("__");
             out.push_str(&mangle_ty(arg, &self.program.structs, &self.program.enums));
@@ -964,10 +976,6 @@ impl<'a> Checker<'a> {
     ) -> Result<FnInstId, ()> {
         let mut extra = extra;
         extra.sort_by(|a, b| a.0.cmp(&b.0));
-        let key = (def_idx, args.clone(), extra.clone());
-        if let Some(id) = self.fn_instances.get(&key) {
-            return Ok(*id);
-        }
         let def = self.fn_defs[def_idx].clone();
         if def.generics.len() != args.len() {
             self.diags.items.push(Diagnostic::error(
@@ -987,6 +995,10 @@ impl<'a> Checker<'a> {
             .iter()
             .map(|(n, t)| (n.clone(), self.resolve_ty(t)))
             .collect();
+        let key = (def_idx, clean_args.clone(), clean_extra.clone());
+        if let Some(id) = self.fn_instances.get(&key) {
+            return Ok(*id);
+        }
         if clean_args
             .iter()
             .chain(clean_extra.iter().map(|(_, t)| t))
@@ -1468,6 +1480,20 @@ impl<'c, 'a> FnChecker<'c, 'a> {
         diag = diag.label(expr.span, format!("this is `{}`", actual));
         self.ck.diags.items.push(diag);
         expr
+    }
+
+    fn common_expr_ty(&self, a: &TExpr, b: &TExpr) -> Option<Ty> {
+        let at = self.ck.resolve_ty(&a.ty);
+        let bt = self.ck.resolve_ty(&b.ty);
+        let mut ty = common_numeric_ty(&at, &bt)?;
+        if matches!(ty, Ty::Int(_)) {
+            for value in [&a.constant, &b.constant] {
+                if let Some(ConstValue::Int(v)) = value {
+                    ty = widen_int_const(ty, *v);
+                }
+            }
+        }
+        Some(ty)
     }
 
     fn check_block(&mut self, stmts: &[Stmt]) -> Vec<TStmt> {
@@ -2325,9 +2351,20 @@ impl<'c, 'a> FnChecker<'c, 'a> {
         match &expr.kind {
             ExprKind::Int(v) => {
                 let c = ConstValue::Int(*v);
+                let ty = match default_int_ty(*v) {
+                    Some(ty) => ty,
+                    None => {
+                        self.ck.diags.items.push(Diagnostic::error(
+                            "E0308",
+                            "integer literal is out of range",
+                            expr.span,
+                        ));
+                        Ty::Int(IntKind::I64)
+                    }
+                };
                 TExpr {
                     kind: TExprKind::Const(c.clone()),
-                    ty: Ty::i32(),
+                    ty,
                     span: expr.span,
                     constant: Some(c),
                 }
@@ -2370,6 +2407,29 @@ impl<'c, 'a> FnChecker<'c, 'a> {
             }
             ExprKind::Var(name) => self.check_var(name, expr.span),
             ExprKind::Unary(op, value) => {
+                if *op == UnOp::Neg {
+                    if let ExprKind::Int(raw) = &value.kind {
+                        let negated = -raw;
+                        let ty = match default_int_ty(negated) {
+                            Some(ty) => ty,
+                            None => {
+                                self.ck.diags.items.push(Diagnostic::error(
+                                    "E0308",
+                                    "integer literal is out of range",
+                                    expr.span,
+                                ));
+                                Ty::Int(IntKind::I64)
+                            }
+                        };
+                        let c = ConstValue::Int(negated);
+                        return TExpr {
+                            kind: TExprKind::Const(c.clone()),
+                            ty,
+                            span: expr.span,
+                            constant: Some(c),
+                        };
+                    }
+                }
                 let value = self.check_expr(value);
                 let ty = match op {
                     UnOp::Neg => value.ty.clone(),
@@ -2928,25 +2988,31 @@ impl<'c, 'a> FnChecker<'c, 'a> {
                 (a, b, Ty::Bool)
             }
             BinOp::Eq | BinOp::Ne => {
-                if at != bt {
-                    self.ck.unify(&at, &bt, span);
-                }
-                let t = self.ck.resolve_ty(&at);
+                let t = self
+                    .common_expr_ty(&a, &b)
+                    .unwrap_or_else(|| self.ck.resolve_ty(&at));
                 let a = self.coerce(a, &t, span);
                 let b = self.coerce(b, &t, span);
                 (a, b, Ty::Bool)
             }
             BinOp::Lt | BinOp::Le | BinOp::Gt | BinOp::Ge => {
-                if at != bt {
-                    self.ck.unify(&at, &bt, span);
-                }
-                let t = self.ck.resolve_ty(&at);
+                let t = self
+                    .common_expr_ty(&a, &b)
+                    .unwrap_or_else(|| self.ck.resolve_ty(&at));
                 let a = self.coerce(a, &t, span);
                 let b = self.coerce(b, &t, span);
                 (a, b, Ty::Bool)
             }
             BinOp::Add if at == Ty::Str && bt == Ty::Str => (a, b, Ty::Str),
-            BinOp::BitAnd | BinOp::BitOr | BinOp::BitXor | BinOp::Shl | BinOp::Shr => {
+            BinOp::BitAnd | BinOp::BitOr | BinOp::BitXor => {
+                let t = self
+                    .common_expr_ty(&a, &b)
+                    .unwrap_or_else(|| self.ck.resolve_ty(&at));
+                let a = self.coerce(a, &t, span);
+                let b = self.coerce(b, &t, span);
+                (a, b, t)
+            }
+            BinOp::Shl | BinOp::Shr => {
                 let t = if at == Ty::Infer(0) {
                     bt.clone()
                 } else {
@@ -2957,19 +3023,9 @@ impl<'c, 'a> FnChecker<'c, 'a> {
                 (a, b, t)
             }
             _ => {
-                let t = if at.is_numeric() && bt.is_numeric() {
-                    if at == bt {
-                        at.clone()
-                    } else if at.is_float() {
-                        at.clone()
-                    } else if bt.is_float() {
-                        bt.clone()
-                    } else {
-                        at.clone()
-                    }
-                } else {
-                    at.clone()
-                };
+                let t = self
+                    .common_expr_ty(&a, &b)
+                    .unwrap_or_else(|| self.ck.resolve_ty(&at));
                 let a = self.coerce(a, &t, span);
                 let b = self.coerce(b, &t, span);
                 (a, b, t)
@@ -5099,6 +5155,79 @@ fn sanitize(name: &str) -> String {
         out.push('_');
     }
     out
+}
+
+fn default_int_ty(value: i128) -> Option<Ty> {
+    let i32_ty = Ty::Int(IntKind::I32);
+    let i64_ty = Ty::Int(IntKind::I64);
+    let u64_ty = Ty::Int(IntKind::U64);
+    if int_fits(&IntKind::I32, value) {
+        Some(i32_ty)
+    } else if int_fits(&IntKind::I64, value) {
+        Some(i64_ty)
+    } else if int_fits(&IntKind::U64, value) {
+        Some(u64_ty)
+    } else {
+        None
+    }
+}
+
+fn int_fits(kind: &IntKind, value: i128) -> bool {
+    let bits = kind.bits() as u32;
+    if kind.signed() {
+        let bound = 1i128 << (bits - 1);
+        value >= -bound && value < bound
+    } else {
+        value >= 0 && (bits >= 128 || value < (1i128 << bits))
+    }
+}
+
+fn common_numeric_ty(a: &Ty, b: &Ty) -> Option<Ty> {
+    if a == b {
+        return Some(a.clone());
+    }
+    match (a, b) {
+        (Ty::Float(x), Ty::Float(y)) => Some(Ty::Float(if *x == FloatKind::F64 || *y == FloatKind::F64 {
+            FloatKind::F64
+        } else {
+            FloatKind::F32
+        })),
+        (Ty::Float(k), Ty::Int(_)) | (Ty::Int(_), Ty::Float(k)) => Some(Ty::Float(*k)),
+        (Ty::Int(x), Ty::Int(y)) => Some(Ty::Int(promote_int(*x, *y))),
+        _ => None,
+    }
+}
+
+fn promote_int(a: IntKind, b: IntKind) -> IntKind {
+    if a == b {
+        return a;
+    }
+    if a.signed() == b.signed() {
+        return if a.bits() >= b.bits() { a } else { b };
+    }
+    let signed = if a.signed() { a } else { b };
+    let unsigned = if a.signed() { b } else { a };
+    if signed.bits() > unsigned.bits() {
+        signed
+    } else {
+        unsigned
+    }
+}
+
+fn widen_int_const(ty: Ty, value: i128) -> Ty {
+    let Ty::Int(kind) = ty else {
+        return ty;
+    };
+    if int_fits(&kind, value) {
+        return ty;
+    }
+    if int_fits(&IntKind::I64, value) {
+        Ty::Int(IntKind::I64)
+    } else if int_fits(&IntKind::U64, value) {
+        Ty::Int(IntKind::U64)
+    } else {
+        ty
+    }
 }
 
 fn cast_const(value: ConstValue, to: &Ty) -> ConstValue {

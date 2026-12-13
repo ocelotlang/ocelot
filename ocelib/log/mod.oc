@@ -113,3 +113,29 @@ test "log levels":
     assert level_text(Level.Warn) == "WARN"
     assert level_text(Level.Error) == "ERROR"
     assert level_rank(Level.Error) > level_rank(Level.Info)
+
+test "log configuration":
+    var logger = with_level("test", Level.Warn)
+    assert !enabled(logger, Level.Info)
+    assert enabled(logger, Level.Warn)
+    assert enabled(logger, Level.Error)
+    set_level(logger, Level.Debug)
+    assert enabled(logger, Level.Debug)
+    assert enabled(logger, Level.Info)
+    set_level(logger, Level.Error)
+    debug(logger, "hidden")
+    info(logger, "hidden")
+    warn(logger, "hidden")
+    debugf(logger, "hidden {}", 1)
+    infof(logger, "hidden {}", 1)
+    warnf(logger, "hidden {}", 1)
+    logf(logger, Level.Debug, "hidden {}", 1)
+    set_timestamps(logger, true)
+    set_stderr(logger, false)
+    assert !enabled(logger, Level.Warn)
+    assert enabled(logger, Level.Error)
+    assert level_rank(Level.Debug) == 0
+    assert level_rank(Level.Info) == 1
+    assert level_rank(Level.Warn) == 2
+    assert level_rank(Level.Error) == 3
+    flush()

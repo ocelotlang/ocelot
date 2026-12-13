@@ -253,3 +253,52 @@ test "linked list operations":
     assert to_vec(list)[0] == 2
     clear(list)
     assert is_empty(list)
+
+test "linked list edges":
+    var empty = new(i32)()
+    assert is_empty(empty)
+    assert len(empty) == 0
+    assert test_none(pop_front(empty))
+    assert test_none(pop_back(empty))
+    assert test_none(peek_front(empty))
+    assert test_none(peek_back(empty))
+    assert test_none(get(empty, 0))
+    assert !set(empty, 0, 1)
+    assert !insert(empty, 1, 1)
+    assert test_none(remove(empty, 0))
+    assert !contains(empty, 1)
+    assert test_none(index_of(empty, 1))
+    reverse(empty)
+    assert to_vec(empty).len == 0
+
+    var single = from_vec(vec(i32)[7])
+    assert len(single) == 1
+    assert test_some(peek_front(single), 7)
+    assert test_some(peek_back(single), 7)
+    assert test_some(pop_back(single), 7)
+    assert is_empty(single)
+    assert test_none(pop_front(single))
+
+    var two = from_vec(vec(i32)[1, 2])
+    assert test_some(pop_back(two), 2)
+    assert len(two) == 1
+    assert test_some(pop_front(two), 1)
+    assert is_empty(two)
+
+    var list = from_vec(vec(i32)[1, 2, 3])
+    assert insert(list, 0, 0)
+    assert insert(list, 4, 4)
+    assert !insert(list, 6, 9)
+    assert set(list, 2, 20)
+    assert !set(list, 10, 1)
+    assert test_none(get(list, 10))
+    assert test_some(remove(list, 0), 0)
+    assert test_some(remove(list, len(list) - 1), 4)
+    assert test_some(remove(list, 1), 20)
+    assert test_none(remove(list, 10))
+    assert test_some(index_of(list, 3), 1)
+    assert !contains(list, 20)
+    reverse(list)
+    assert to_vec(list)[0] == 3
+    clear(list)
+    assert is_empty(list)

@@ -482,6 +482,33 @@ export fn parse_u64(text str) Result(u64, Err):
 export fn parse_f64(text str) Result(f64, Err):
     if text.len == 0:
         return Err.Message("empty float")
+    var data = text.ptr()
+    var i usize = 0
+    if data[0] == 45 or data[0] == 43:
+        i = 1
+    var digits usize = 0
+    for i < text.len and data[i] >= 48 and data[i] <= 57:
+        digits += 1
+        i += 1
+    if i < text.len and data[i] == 46:
+        i += 1
+        for i < text.len and data[i] >= 48 and data[i] <= 57:
+            digits += 1
+            i += 1
+    if digits == 0:
+        return Err.Message("invalid float")
+    if i < text.len and (data[i] == 101 or data[i] == 69):
+        i += 1
+        if i < text.len and (data[i] == 43 or data[i] == 45):
+            i += 1
+        var exponent_digits usize = 0
+        for i < text.len and data[i] >= 48 and data[i] <= 57:
+            exponent_digits += 1
+            i += 1
+        if exponent_digits == 0:
+            return Err.Message("invalid float")
+    if i != text.len:
+        return Err.Message("invalid float")
     return Fine(strtod(text, 0 as ptr(u8)))
 
 export fn builder() ref StringBuilder:
@@ -563,6 +590,25 @@ export fn build(sb ref StringBuilder) str:
     return sb.data.to_str()
 
 
+fn t_opt_str(value Option(str)) str:
+    match value:
+        Some(found):
+            return found
+        None:
+            return "<none>"
+
+fn t_opt_usize(value Option(usize)) str:
+    match value:
+        Some(found):
+            return "[" + fmt_usize(found) + "]"
+        None:
+            return "<none>"
+
+fn fmt_usize(value usize) str:
+    var sb = builder()
+    append_u64(sb, value as u64)
+    return build(sb)
+
 test "string manipulation":
     assert trim("  hi \n") == "hi"
     assert to_upper("Abc") == "ABC"
@@ -611,3 +657,309 @@ test "string parsing and builder":
     assert build(sb) == "x=-42 true"
     sb_clear(sb)
     assert sb_len(sb) == 0
+
+test "string basics and unicode":
+    assert len("") == 0
+    assert len("abc") == 3
+    assert is_empty("")
+    assert !is_empty("a")
+    assert rune_len("héllo") == 5
+    assert rune_len("𝄞") == 1
+    assert rune_at("héllo", 1) == 'é'
+    assert rune_at("𝄞", 0) == '𝄞'
+    assert from_rune('A') == "A"
+    assert from_rune('é') == "é"
+    assert from_rune('€') == "€"
+    assert from_rune('𝄞') == "𝄞"
+    var out = vec(u8)(0)
+    push_rune(out, 'A')
+    push_rune(out, 'é')
+    push_rune(out, '€')
+    push_rune(out, '𝄞')
+    assert out.to_str() == "Aé€𝄞"
+    assert bytes_of("abc")[0] == 97
+    assert bytes_of("é").len == 2
+    assert from_bytes(bytes_of("héllo")) == "héllo"
+    assert from_bytes(vec(u8)(0)) == ""
+    assert compare("a", "b") < 0
+    assert compare("b", "a") > 0
+    assert compare("a", "a") == 0
+    assert compare("a", "ab") < 0
+    assert compare("ab", "a") > 0
+    assert compare("", "") == 0
+    assert is_ascii("abc")
+    assert !is_ascii("é")
+
+test "string trimming and searches":
+    assert trim_start("  hi") == "hi"
+    assert trim_start("\t\nhi") == "hi"
+    assert trim_end("hi  ") == "hi"
+    assert trim_end("hi\r\n") == "hi"
+    assert trim(" \t hi \n") == "hi"
+    assert trim("   ") == ""
+    assert contains("hello", "ell")
+    assert contains("hello", "")
+    assert !contains("hello", "xyz")
+    assert starts_with("hello", "he")
+    assert starts_with("hello", "")
+    assert !starts_with("he", "hello")
+    assert ends_with("hello", "lo")
+    assert ends_with("hello", "")
+    assert !ends_with("lo", "hello")
+    assert t_opt_usize(index_of("hello", "ll")) == "[2]"
+    assert t_opt_usize(index_of("hello", "x")) == "<none>"
+    assert t_opt_usize(index_of("hello", "")) == "[0]"
+    assert t_opt_usize(index_of_from("aaaa", "a", 2)) == "[2]"
+    assert t_opt_usize(index_of_from("aaaa", "a", 9)) == "<none>"
+    assert t_opt_usize(index_of_from("abc", "", 3)) == "[3]"
+    assert t_opt_usize(index_of_from("abc", "", 4)) == "<none>"
+    assert t_opt_usize(last_index_of("aXbXc", "X")) == "[3]"
+    assert t_opt_usize(last_index_of("abc", "x")) == "<none>"
+    assert t_opt_usize(last_index_of("abc", "")) == "[3]"
+    assert t_opt_usize(last_index_of("abc", "abc")) == "[0]"
+
+test "string slicing and stripping":
+    assert substring("hello", 1, 4) == "ell"
+    assert substring("hello", 0, 99) == "hello"
+    assert substring("hello", 99, 100) == ""
+    assert substring("hello", 4, 1) == ""
+    assert substring("hello", 0, 0) == ""
+    assert take("hello", 2) == "he"
+    assert take("hello", 99) == "hello"
+    assert take("hello", 0) == ""
+    assert skip("hello", 2) == "llo"
+    assert skip("hello", 99) == ""
+    assert skip("hello", 0) == "hello"
+    assert t_opt_str(strip_prefix("foobar", "foo")) == "bar"
+    assert t_opt_str(strip_prefix("foobar", "")) == "foobar"
+    assert t_opt_str(strip_prefix("foobar", "bar")) == "<none>"
+    assert t_opt_str(strip_suffix("foobar", "bar")) == "foo"
+    assert t_opt_str(strip_suffix("foobar", "")) == "foobar"
+    assert t_opt_str(strip_suffix("foobar", "foo")) == "<none>"
+
+test "string splitting and joining":
+    var parts = split("a,b,c", ",")
+    assert parts.len == 3 and parts[0] == "a" and parts[2] == "c"
+    assert split("", ",").len == 1
+    assert split("abc", "").len == 1
+    assert split(",", ",").len == 2
+    var with_empty = split("a,,b", ",")
+    assert with_empty.len == 3 and with_empty[1] == ""
+    var limited = splitn("a,b,c,d", ",", 3)
+    assert limited.len == 3
+    assert limited[0] == "a" and limited[1] == "b" and limited[2] == "c,d"
+    assert splitn("a,b", ",", 1).len == 1
+    assert splitn("a,b", ",", 1)[0] == "a,b"
+    assert splitn("a,b", ",", 0).len == 0
+    assert lines("a\nb\nc").len == 3
+    assert lines("a\nb\n").len == 2
+    assert lines("").len == 0
+    assert lines("a\r\nb").len == 2
+    assert lines("a\n\nb").len == 3
+    assert split_whitespace("  a\tb\nc ").len == 3
+    assert split_whitespace("").len == 0
+    assert split_whitespace("   ").len == 0
+    assert join(split("a,b,c", ","), "-") == "a-b-c"
+    assert join(vec(str)(0), "-") == ""
+    assert join(vec(str)["a"], "-") == "a"
+    assert concat(vec(str)["a", "b", "c"]) == "abc"
+    assert concat(vec(str)(0)) == ""
+
+test "string replacement and case":
+    assert replace("a-b-c", "-", "_") == "a_b-c"
+    assert replace_all("a-b-c", "-", "_") == "a_b_c"
+    assert replace_all("aaaa", "aa", "b") == "bb"
+    assert replace("abc", "", "x") == "abc"
+    assert replace_all("abc", "", "x") == "abc"
+    assert replace("abc", "x", "y") == "abc"
+    assert repeat("ab", 3) == "ababab"
+    assert repeat("ab", 0) == ""
+    assert repeat("", 5) == ""
+    assert reverse("abé") == "éba"
+    assert reverse("") == ""
+    assert reverse("𝄞a") == "a𝄞"
+    assert to_upper("Abc") == "ABC"
+    assert to_upper("é") == "é"
+    assert to_lower("AbC") == "abc"
+    assert capitalize("abc") == "Abc"
+    assert capitalize("Abc") == "Abc"
+    assert capitalize("") == ""
+    assert capitalize("ébc") == "ébc"
+    assert count("banana", "an") == 2
+    assert count("banana", "a") == 3
+    assert count("abc", "x") == 0
+    assert count("abc", "") == 4
+    assert pad_left("7", 3, '0') == "007"
+    assert pad_left("abc", 2, '0') == "abc"
+    assert pad_right("7", 3, '.') == "7.."
+    assert pad_right("abc", 2, '.') == "abc"
+    assert pad_center("ab", 5, '*') == "*ab**"
+    assert pad_center("abc", 3, '*') == "abc"
+    assert equals_ignore_case("HeLLo", "hello")
+    assert equals_ignore_case("ABC", "abc")
+    assert !equals_ignore_case("a", "ab")
+    assert !equals_ignore_case("a", "b")
+    assert equals_ignore_case("é", "é")
+
+test "string parsing edges":
+    match parse_i64("0"):
+        Fine(value):
+            assert value == 0
+        Err(_):
+            assert false
+    match parse_i64("9223372036854775807"):
+        Fine(value):
+            assert value == 9223372036854775807
+        Err(_):
+            assert false
+    match parse_i64("-9223372036854775808"):
+        Fine(value):
+            assert value == 0 - 9223372036854775807 - 1
+        Err(_):
+            assert false
+    match parse_i64("+42"):
+        Fine(value):
+            assert value == 42
+        Err(_):
+            assert false
+    match parse_i64("9223372036854775808"):
+        Fine(_):
+            assert false
+        Err(_):
+            assert true
+    match parse_i64("-9223372036854775809"):
+        Fine(_):
+            assert false
+        Err(_):
+            assert true
+    match parse_i64(""):
+        Fine(_):
+            assert false
+        Err(_):
+            assert true
+    match parse_i64(" "):
+        Fine(_):
+            assert false
+        Err(_):
+            assert true
+    match parse_i64(" 42"):
+        Fine(_):
+            assert false
+        Err(_):
+            assert true
+    match parse_i64("42 "):
+        Fine(_):
+            assert false
+        Err(_):
+            assert true
+    match parse_i64("+"):
+        Fine(_):
+            assert false
+        Err(_):
+            assert true
+    match parse_i64("--1"):
+        Fine(_):
+            assert false
+        Err(_):
+            assert true
+    match parse_u64("18446744073709551615"):
+        Fine(value):
+            assert value == 18446744073709551615
+        Err(_):
+            assert false
+    match parse_u64("18446744073709551616"):
+        Fine(_):
+            assert false
+        Err(_):
+            assert true
+    match parse_u64("+7"):
+        Fine(value):
+            assert value == 7
+        Err(_):
+            assert false
+    match parse_u64("-1"):
+        Fine(_):
+            assert false
+        Err(_):
+            assert true
+    match parse_f64("1.5"):
+        Fine(value):
+            assert value == 1.5
+        Err(_):
+            assert false
+    match parse_f64("-2.5e2"):
+        Fine(value):
+            assert value == 0.0 - 250.0
+        Err(_):
+            assert false
+    match parse_f64("+1"):
+        Fine(value):
+            assert value == 1.0
+        Err(_):
+            assert false
+    match parse_f64(".5"):
+        Fine(value):
+            assert value == 0.5
+        Err(_):
+            assert false
+    match parse_f64("1."):
+        Fine(value):
+            assert value == 1.0
+        Err(_):
+            assert false
+    match parse_f64("abc"):
+        Fine(_):
+            assert false
+        Err(_):
+            assert true
+    match parse_f64("1.5abc"):
+        Fine(_):
+            assert false
+        Err(_):
+            assert true
+    match parse_f64(" 1.5"):
+        Fine(_):
+            assert false
+        Err(_):
+            assert true
+    match parse_f64("1e"):
+        Fine(_):
+            assert false
+        Err(_):
+            assert true
+    match parse_f64(""):
+        Fine(_):
+            assert false
+        Err(_):
+            assert true
+
+test "string builder edges":
+    var sb = builder_with_capacity(8)
+    assert sb_len(sb) == 0
+    append(sb, "a")
+    append_rune(sb, 'é')
+    append_repeat(sb, "xy", 2)
+    assert build(sb) == "aéxyxy"
+    assert sb_len(sb) == 7
+    sb_clear(sb)
+    assert sb_len(sb) == 0
+    append_i64(sb, 0)
+    append(sb, " ")
+    append_i64(sb, 9223372036854775807)
+    append(sb, " ")
+    append_i64(sb, 0 - 9223372036854775807 - 1)
+    assert build(sb) == "0 9223372036854775807 -9223372036854775808"
+    sb_clear(sb)
+    append_u64(sb, 0)
+    append(sb, " ")
+    append_u64(sb, 18446744073709551615)
+    assert build(sb) == "0 18446744073709551615"
+    sb_clear(sb)
+    append_bool(sb, true)
+    append(sb, " ")
+    append_bool(sb, false)
+    append_line(sb, " line")
+    assert build(sb) == "true false line\n"
+    sb_clear(sb)
+    append_f64(sb, 1.5)
+    assert build(sb) == "1.5"

@@ -181,3 +181,52 @@ test "tree operations":
     assert len(other) == len(tree)
     clear(tree)
     assert is_empty(tree)
+
+test "tree removal and edge cases":
+    var empty = new(i32)()
+    assert is_empty(empty)
+    assert len(empty) == 0
+    assert !contains(empty, 1, tree_test_less)
+    assert min(empty, 42) == 42
+    assert max(empty, 42) == 42
+    assert to_vec(empty).len == 0
+    assert height(empty) == 0
+    assert !remove(empty, 1, tree_test_less)
+
+    var leaf = new(i32)()
+    insert(leaf, 1, tree_test_less)
+    assert remove(leaf, 1, tree_test_less)
+    assert is_empty(leaf)
+    assert to_vec(leaf).len == 0
+
+    var right_only = from_vec(vec(i32)[1, 2, 3], tree_test_less)
+    assert remove(right_only, 1, tree_test_less)
+    assert to_vec(right_only)[0] == 2
+    assert to_vec(right_only)[1] == 3
+    assert len(right_only) == 2
+
+    var left_only = from_vec(vec(i32)[3, 2, 1], tree_test_less)
+    assert remove(left_only, 3, tree_test_less)
+    assert to_vec(left_only)[0] == 1
+    assert to_vec(left_only)[1] == 2
+
+    var balanced = from_vec(vec(i32)[5, 3, 8, 1, 4, 7, 9, 6], tree_test_less)
+    assert to_vec(balanced).len == 8
+    assert to_vec(balanced)[0] == 1
+    assert to_vec(balanced)[7] == 9
+    assert remove(balanced, 5, tree_test_less)
+    assert to_vec(balanced)[0] == 1
+    assert to_vec(balanced)[6] == 9
+    assert !contains(balanced, 5, tree_test_less)
+    assert remove(balanced, 9, tree_test_less)
+    assert max(balanced, 0) == 8
+    assert remove(balanced, 1, tree_test_less)
+    assert min(balanced, 0) == 3
+    assert len(balanced) == 5
+
+    var duplicates = from_vec(vec(i32)[4, 4, 4, 2, 2], tree_test_less)
+    assert len(duplicates) == 2
+    assert height(duplicates) == 2
+    clear(duplicates)
+    assert is_empty(duplicates)
+    assert min(duplicates, 0) == 0

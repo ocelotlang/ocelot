@@ -78,3 +78,47 @@ test "temporary files":
             assert !exists(file)
         Err(_):
             assert false
+
+test "temporary file variants":
+    match create_with_suffix("ocelib-module-test-suffix", ".dat"):
+        Fine(file):
+            assert path.extension(path_of(file)) == "dat"
+            assert exists(file)
+            assert write(file, "x")
+            assert remove(file)
+            assert !exists(file)
+        Err(_):
+            assert false
+    match create_in(path.temp_dir(), "ocelib-module-test-dir", ".tmp"):
+        Fine(file):
+            assert path_of(file).len > 0
+            assert exists(file)
+            assert remove(file)
+        Err(_):
+            assert false
+    match create_path("ocelib-module-test-path"):
+        Fine(created):
+            assert created.len > 0
+            assert fs.exists(created)
+            assert fs.remove(created)
+            assert !fs.exists(created)
+        Err(_):
+            assert false
+    match create(""):
+        Fine(file):
+            assert exists(file)
+            assert remove(file)
+        Err(_):
+            assert false
+    match create("ocelib-module-test-unique"):
+        Fine(first):
+            match create("ocelib-module-test-unique"):
+                Fine(second):
+                    assert path_of(first) != path_of(second)
+                    assert remove(first)
+                    assert remove(second)
+                Err(_):
+                    assert false
+                    remove(first)
+        Err(_):
+            assert false

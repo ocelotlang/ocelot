@@ -110,6 +110,24 @@ fn find_assign(text str) i32:
             return i as i32
     return -1
 
+fn int_digit(c u8, base u8) u8:
+    if c >= 48 and c <= 57:
+        var value = c - 48
+        if value < base:
+            return value
+        return 255
+    if c >= 97 and c <= 122:
+        var value = c - 87
+        if value < base:
+            return value
+        return 255
+    if c >= 65 and c <= 90:
+        var value = c - 55
+        if value < base:
+            return value
+        return 255
+    return 255
+
 fn parse_int(text str) Option(i64):
     if text.len == 0:
         return None
@@ -121,7 +139,25 @@ fn parse_int(text str) Option(i64):
         i = 1
     if i >= text.len:
         return None
-    var n i64 = 0
+    var base u8 = 10
+    if i + 1 < text.len and data[i] == 48:
+        var prefix = data[i + 1]
+        if prefix == 120 or prefix == 88:
+            base = 16
+            i += 2
+        elif prefix == 111 or prefix == 79:
+            base = 8
+            i += 2
+        elif prefix == 98 or prefix == 66:
+            base = 2
+            i += 2
+    if i >= text.len:
+        return None
+    var limit u64 = 9223372036854775807
+    if neg:
+        limit = 9223372036854775808
+    var magnitude u64 = 0
+    var digits usize = 0
     for:
         if i >= text.len:
             break
@@ -129,13 +165,21 @@ fn parse_int(text str) Option(i64):
         if c == 95:
             i += 1
             continue
-        if c < 48 or c > 57:
+        var digit = int_digit(c, base)
+        if digit == 255:
             return None
-        n = n * 10 + ((c - 48) as i64)
+        if magnitude > (limit - (digit as u64)) / (base as u64):
+            return None
+        magnitude = magnitude * (base as u64) + (digit as u64)
+        digits += 1
         i += 1
+    if digits == 0:
+        return None
     if neg:
-        n = -n
-    return Some(n)
+        if magnitude == 9223372036854775808:
+            return Some(0 - 9223372036854775807 - 1)
+        return Some(0 - (magnitude as i64))
+    return Some(magnitude as i64)
 
 fn unquote(text str) Result(str, Err):
     var data = text.ptr()
@@ -179,6 +223,7 @@ fn parse_array(text str) Result(Value, Err):
     var start usize = 0
     var in_single = false
     var in_double = false
+    var depth usize = 0
     for i in range(inner.len + 1):
         var done = i == inner.len
         if !done:
@@ -187,7 +232,12 @@ fn parse_array(text str) Result(Value, Err):
                 in_single = !in_single
             elif c == 34 and !in_single:
                 in_double = !in_double
-            elif c == 44 and !in_single and !in_double:
+            elif c == 91 and !in_single and !in_double:
+                depth += 1
+            elif c == 93 and !in_single and !in_double:
+                if depth > 0:
+                    depth -= 1
+            elif c == 44 and !in_single and !in_double and depth == 0:
                 done = true
         if done:
             var part = trim(slice_str(inner, start, i))
@@ -231,7 +281,12 @@ fn parse_value(text str) Result(Value, Err):
                 if data[i] == 46 or data[i] == 101 or data[i] == 69:
                     is_float = true
             if is_float and numeric_start(value):
-                return Fine(Value.Float(strtod(value, 0 as ptr(u8))))
+                var real = strtod(value, 0 as ptr(u8))
+                if real - real != 0.0:
+                    return Err.Message("number is not finite")
+                return Fine(Value.Float(real))
+            if numeric_start(value):
+                return Err.Message("invalid or out-of-range integer")
     return Fine(Value.Str(value))
 
 fn find_table(tables vec(Table), name str) i32:
@@ -250,6 +305,8 @@ export fn parse(text str) Result(Document, Err):
         if first(line) == 91:
             if last(line) != 93:
                 return Err.Message("unterminated table")
+            if line.len >= 2 and line.ptr()[1] == 91:
+                return Err.Message("array tables are not supported")
             var name = trim(slice_str(line, 1, line.len - 1))
             if name.len == 0:
                 return Err.Message("empty table name")
@@ -284,9 +341,34 @@ fn emit_value(out vec(u8), value Value) void:
             put(out, "\"")
             var data = v.ptr()
             for i in range(v.len):
-                if data[i] == 34 or data[i] == 92:
+                var c = data[i]
+                if c == 34 or c == 92:
                     out.push(92)
-                out.push(data[i])
+                    out.push(c)
+                elif c == 10:
+                    put(out, "\\n")
+                elif c == 13:
+                    put(out, "\\r")
+                elif c == 9:
+                    put(out, "\\t")
+                elif c == 8:
+                    put(out, "\\b")
+                elif c == 12:
+                    put(out, "\\f")
+                elif c < 32:
+                    put(out, "\\u00")
+                    var high = c / 16
+                    var low = c % 16
+                    if high < 10:
+                        out.push(48 + high)
+                    else:
+                        out.push(87 + high)
+                    if low < 10:
+                        out.push(48 + low)
+                    else:
+                        out.push(87 + low)
+                else:
+                    out.push(c)
             put(out, "\"")
         Int(v):
             put(out, oc_fmt_i64(v))
@@ -345,6 +427,39 @@ export fn table(doc Document, name str) Option(Table):
         return None
     return Some(doc.tables[at as usize])
 
+fn t_toml_ok(text str) Document:
+    match parse(text):
+        Fine(document):
+            return document
+        Err(_):
+            assert false
+            return Document(vec(Entry)(0), vec(Table)(0))
+
+fn t_toml_err(text str) void:
+    match parse(text):
+        Fine(_):
+            assert false
+        Err(_):
+            assert true
+
+fn t_toml_root(doc Document, key str) str:
+    match get_root(doc, key):
+        Some(value):
+            return stringify_value(value)
+        None:
+            return "<missing>"
+
+fn t_toml_table_value(doc Document, table_name str, key str) str:
+    match table(doc, table_name):
+        Some(found):
+            match get(found, key):
+                Some(value):
+                    return stringify_value(value)
+                None:
+                    return "<missing>"
+        None:
+            return "<missing table>"
+
 test "toml parse and tables":
     var doc = "title = \"demo\"\n[server]\nhost = \"localhost\"\nport = 8080\n"
     match parse(doc):
@@ -370,3 +485,66 @@ test "toml parse and tables":
                     assert false
         Err(_):
             assert false
+
+test "toml values and comments":
+    var document = t_toml_ok("title = \"demo\" # comment\nsingle = 'literal'\nescaped = \"a\\nb\"\nhash = \"x#y\"\n")
+    assert t_toml_root(document, "title") == "\"demo\""
+    assert t_toml_root(document, "single") == "\"literal\""
+    assert t_toml_root(document, "escaped") == "\"a\\nb\""
+    assert t_toml_root(document, "hash") == "\"x#y\""
+    var numbers = t_toml_ok("a = 42\nb = +42\nc = -42\nd = 1_000\ne = 0x10\nf = 0o10\ng = 0b101\nh = -9223372036854775808\n")
+    assert t_toml_root(numbers, "a") == "42"
+    assert t_toml_root(numbers, "b") == "42"
+    assert t_toml_root(numbers, "c") == "-42"
+    assert t_toml_root(numbers, "d") == "1000"
+    assert t_toml_root(numbers, "e") == "16"
+    assert t_toml_root(numbers, "f") == "8"
+    assert t_toml_root(numbers, "g") == "5"
+    assert t_toml_root(numbers, "h") == "-9223372036854775808"
+    var floats = t_toml_ok("a = 1.5\nb = -2.5e2\nc = 1e2\n")
+    assert t_toml_root(floats, "a") == "1.5"
+    assert t_toml_root(floats, "b") == "-250"
+    assert t_toml_root(floats, "c") == "100"
+    var bools = t_toml_ok("a = true\nb = false\n")
+    assert t_toml_root(bools, "a") == "true"
+    assert t_toml_root(bools, "b") == "false"
+    var arrays = t_toml_ok("a = [1, 2, 3]\nb = [\"x,y\", 'z']\nc = [[1, 2], [3, 4]]\nd = []\n")
+    assert t_toml_root(arrays, "a") == "[1, 2, 3]"
+    assert t_toml_root(arrays, "b") == "[\"x,y\", \"z\"]"
+    assert t_toml_root(arrays, "c") == "[[1, 2], [3, 4]]"
+    assert t_toml_root(arrays, "d") == "[]"
+
+test "toml tables and roundtrip":
+    var document = t_toml_ok("root = 1\n[server]\nhost = \"localhost\"\nport = 8080\n[server]\nextra = true\n[a.b]\nx = 2\n")
+    assert t_toml_root(document, "root") == "1"
+    assert t_toml_table_value(document, "server", "host") == "\"localhost\""
+    assert t_toml_table_value(document, "server", "port") == "8080"
+    assert t_toml_table_value(document, "server", "extra") == "true"
+    assert t_toml_table_value(document, "a.b", "x") == "2"
+    assert t_toml_table_value(document, "missing", "x") == "<missing table>"
+    assert t_toml_table_value(document, "server", "missing") == "<missing>"
+    assert t_toml_root(document, "missing") == "<missing>"
+    var text = stringify(document)
+    var roundtrip = t_toml_ok(text)
+    assert t_toml_root(roundtrip, "root") == "1"
+    assert t_toml_table_value(roundtrip, "server", "host") == "\"localhost\""
+    assert t_toml_table_value(roundtrip, "a.b", "x") == "2"
+    assert stringify_value(Value.Int(0 - 5)) == "-5"
+    assert stringify_value(Value.Float(1.5)) == "1.5"
+    assert stringify_value(Value.Bool(false)) == "false"
+    assert stringify_value(Value.Str("a\"b\\c")) == "\"a\\\"b\\\\c\""
+
+test "toml errors":
+    t_toml_err("a =")
+    t_toml_err("a")
+    t_toml_err("= 1")
+    t_toml_err("a = \"unterminated")
+    t_toml_err("[table")
+    t_toml_err("[]")
+    t_toml_err("[[items]]\nx = 1")
+    t_toml_err("a = 9223372036854775808")
+    t_toml_err("a = 0x")
+    t_toml_err("a = 0b102")
+    t_toml_err("a = 1e309")
+    t_toml_err("a = [1, 2")
+    t_toml_err("a = [1, [2, 3]")

@@ -47,3 +47,24 @@ test "secure random":
     assert random_below(10) < 10
     assert random_below(1) == 0
     assert random_bytes(0).len == 0
+
+test "fnv edge vectors":
+    assert fnv1a32("") == 0x811C9DC5
+    assert fnv1a64("") == 0xCBF29CE484222325
+    assert fnv1a32("a") != fnv1a32("b")
+    assert fnv1a64("a") != fnv1a64("b")
+    assert fnv1a32("hello") == fnv1a32("hello")
+    assert fnv1a64("hello") == fnv1a64("hello")
+    var bytes = random_bytes(1)
+    assert bytes.len == 1
+    var many = random_bytes(64)
+    assert many.len == 64
+    for i in range(100):
+        assert random_below(0) == 0
+        assert random_below(1) == 0
+        assert random_below(2) < 2
+        assert random_below(1000) < 1000
+    var value = random_u64()
+    assert value == value
+    var small = random_u32()
+    assert small == small

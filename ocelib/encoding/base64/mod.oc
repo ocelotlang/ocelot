@@ -63,6 +63,7 @@ fn decode_impl(text str, url bool) Result(vec(u8), Err):
     var buffer u32 = 0
     var bits u32 = 0
     var pad usize = 0
+    var symbols usize = 0
     var saw_pad = false
     for i in range(text.len):
         var c = data[i]
@@ -77,6 +78,7 @@ fn decode_impl(text str, url bool) Result(vec(u8), Err):
         var value = decode_char(c, url)
         if value == 255:
             return Err.Message("invalid base64 character")
+        symbols += 1
         buffer = (buffer << 6) | (value as u32)
         bits += 6
         if bits >= 8:
@@ -84,8 +86,16 @@ fn decode_impl(text str, url bool) Result(vec(u8), Err):
             out.push(((buffer >> bits) & 0xFF) as u8)
     if pad > 2:
         return Err.Message("invalid base64 padding")
-    if bits >= 6:
+    var remainder = symbols % 4
+    if pad > 0:
+        if remainder == 0 or remainder + pad != 4:
+            return Err.Message("invalid base64 padding")
+    elif remainder == 1:
         return Err.Message("truncated base64 data")
+    if bits > 0:
+        var mask u32 = (1 << bits) - 1
+        if (buffer & mask) != 0:
+            return Err.Message("invalid base64 padding")
     return Fine(out)
 
 export fn encode(data vec(u8)) str:
@@ -154,3 +164,97 @@ test "base64 encoding":
             assert false
         Err(_):
             assert true
+
+test "base64 rfc vectors":
+    assert encode_str("") == ""
+    assert encode_str("f") == "Zg=="
+    assert encode_str("fo") == "Zm8="
+    assert encode_str("foo") == "Zm9v"
+    assert encode_str("foob") == "Zm9vYg=="
+    assert encode_str("fooba") == "Zm9vYmE="
+    assert encode_str("foobar") == "Zm9vYmFy"
+    match decode_str("Zg=="):
+        Fine(text):
+            assert text == "f"
+        Err(_):
+            assert false
+    match decode_str("Zm9vYmE="):
+        Fine(text):
+            assert text == "fooba"
+        Err(_):
+            assert false
+    var url_data = vec(u8)[251, 255]
+    assert encode_url(url_data) == "-_8="
+    match decode_url("-_8="):
+        Fine(bytes):
+            assert bytes.len == 2 and bytes[0] == 251 and bytes[1] == 255
+        Err(_):
+            assert false
+
+test "base64 validation and roundtrip":
+    match decode("TWFu="):
+        Fine(_):
+            assert false
+        Err(_):
+            assert true
+    match decode("TQ="):
+        Fine(_):
+            assert false
+        Err(_):
+            assert true
+    match decode("TQ==="):
+        Fine(_):
+            assert false
+        Err(_):
+            assert true
+    match decode("TQ==TQ=="):
+        Fine(_):
+            assert false
+        Err(_):
+            assert true
+    match decode("T=Q="):
+        Fine(_):
+            assert false
+        Err(_):
+            assert true
+    match decode("A"):
+        Fine(_):
+            assert false
+        Err(_):
+            assert true
+    match decode("AB"):
+        Fine(_):
+            assert false
+        Err(_):
+            assert true
+    match decode("AA"):
+        Fine(bytes):
+            assert bytes.len == 1 and bytes[0] == 0
+        Err(_):
+            assert false
+    match decode(" T Q = = \n"):
+        Fine(bytes):
+            assert bytes.len == 1 and bytes[0] == 77
+        Err(_):
+            assert false
+    match decode(""):
+        Fine(bytes):
+            assert bytes.len == 0
+        Err(_):
+            assert false
+    var all = vec(u8)(0)
+    for i in range(256):
+        all.push(i as u8)
+    var encoded = encode(all)
+    match decode(encoded):
+        Fine(bytes):
+            assert bytes.len == 256
+            for i in range(256):
+                assert bytes[i] == all[i]
+        Err(_):
+            assert false
+    match decode_str_url(encode_str_url("url-safe ?>")):
+        Fine(text):
+            assert text == "url-safe ?>"
+        Err(_):
+            assert false

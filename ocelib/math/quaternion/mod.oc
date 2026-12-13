@@ -192,3 +192,69 @@ test "quaternion rotation and arithmetic":
     assert abs(norm(s) - 1.0) < 0.0001
     var axis = to_axis_angle(a)
     assert abs(axis.angle - 0.5) < 0.0001
+
+fn q_close_vec(a Vec3, b Vec3) bool:
+    return abs(a.x - b.x) < 0.0001 and abs(a.y - b.y) < 0.0001 and abs(a.z - b.z) < 0.0001
+
+test "vec3 operations":
+    var a = vec3(1.0, 2.0, 3.0)
+    var b = vec3(4.0, 5.0, 6.0)
+    assert q_close_vec(v_add(a, b), vec3(5.0, 7.0, 9.0))
+    assert q_close_vec(v_sub(b, a), vec3(3.0, 3.0, 3.0))
+    assert q_close_vec(v_scale(a, 2.0), vec3(2.0, 4.0, 6.0))
+    assert q_close_vec(v_negate(a), vec3(0.0 - 1.0, 0.0 - 2.0, 0.0 - 3.0))
+    assert v_dot(a, b) == 32.0
+    assert q_close_vec(v_cross(vec3(1.0, 0.0, 0.0), vec3(0.0, 1.0, 0.0)), vec3(0.0, 0.0, 1.0))
+    assert v_length_squared(a) == 14.0
+    assert abs(v_length(vec3(3.0, 4.0, 0.0)) - 5.0) < 0.0001
+    assert abs(v_distance(vec3(1.0, 1.0, 1.0), vec3(4.0, 5.0, 1.0)) - 5.0) < 0.0001
+    assert q_close_vec(v_normalize(vec3(0.0, 3.0, 4.0)), vec3(0.0, 0.6, 0.8))
+    assert q_close_vec(v_normalize(vec3(0.0, 0.0, 0.0)), vec3(0.0, 0.0, 0.0))
+    assert q_close_vec(v_lerp(a, b, 0.0), a)
+    assert q_close_vec(v_lerp(a, b, 1.0), b)
+    assert q_close_vec(v_lerp(a, b, 0.5), vec3(2.5, 3.5, 4.5))
+
+test "quaternion algebra":
+    var id = identity()
+    assert id.w == 1.0 and id.x == 0.0 and id.y == 0.0 and id.z == 0.0
+    assert approx_eq(from_euler(0.0, 0.0, 0.0), id, 0.0001)
+    var a = Quat(1.0, 2.0, 3.0, 4.0)
+    var b = Quat(5.0, 6.0, 7.0, 8.0)
+    assert approx_eq(add(a, b), Quat(6.0, 8.0, 10.0, 12.0), 0.0001)
+    assert approx_eq(sub(b, a), Quat(4.0, 4.0, 4.0, 4.0), 0.0001)
+    assert approx_eq(scale(a, 2.0), Quat(2.0, 4.0, 6.0, 8.0), 0.0001)
+    assert approx_eq(negate(a), Quat(0.0 - 1.0, 0.0 - 2.0, 0.0 - 3.0, 0.0 - 4.0), 0.0001)
+    assert dot(a, b) == 70.0
+    assert norm_squared(a) == 30.0
+    assert abs(norm(a) - math.sqrt(30.0)) < 0.0001
+    assert approx_eq(mul(id, a), a, 0.0001)
+    assert approx_eq(mul(a, id), a, 0.0001)
+    assert approx_eq(mul(conjugate(a), a), scale(id, norm_squared(a)), 0.0001)
+    assert approx_eq(normalize(Quat(0.0, 0.0, 0.0, 0.0)), id, 0.0001)
+    assert approx_eq(inverse(Quat(0.0, 0.0, 0.0, 0.0)), id, 0.0001)
+    var unit = normalize(a)
+    assert abs(norm(unit) - 1.0) < 0.0001
+    assert approx_eq(mul(unit, inverse(unit)), id, 0.0001)
+
+test "quaternion rotation and interpolation edges":
+    var v = rotate_vec3(identity(), Vec3(3.0, 0.0, 0.0))
+    assert q_close_vec(v, Vec3(3.0, 0.0, 0.0))
+    var half = from_axis_angle(Vec3(0.0, 0.0, 1.0), math.pi())
+    var turned = rotate_vec3(half, Vec3(1.0, 0.0, 0.0))
+    assert q_close_vec(turned, Vec3(0.0 - 1.0, 0.0, 0.0))
+    var x_rotation = from_axis_angle(Vec3(1.0, 0.0, 0.0), math.pi())
+    var yz = rotate_vec3(x_rotation, Vec3(0.0, 1.0, 0.0))
+    assert q_close_vec(yz, Vec3(0.0, 0.0 - 1.0, 0.0))
+    var q1 = from_axis_angle(Vec3(1.0, 0.0, 0.0), 0.2)
+    var q2 = from_axis_angle(Vec3(0.0, 1.0, 0.0), 0.8)
+    assert approx_eq(slerp(q1, q1, 0.5), q1, 0.0001)
+    assert approx_eq(slerp(q1, q2, 0.0), q1, 0.0001)
+    assert approx_eq(slerp(q1, q2, 1.0), q2, 0.0001)
+    var between = slerp(q1, q2, 0.5)
+    assert abs(norm(between) - 1.0) < 0.0001
+    var negative = slerp(q1, negate(q2), 0.5)
+    assert abs(norm(negative) - 1.0) < 0.0001
+    var identity_axis = to_axis_angle(identity())
+    assert identity_axis.angle == 0.0
+    assert q_close_vec(identity_axis.axis, Vec3(1.0, 0.0, 0.0))
+    assert !approx_eq(q1, scale(q1, 2.0), 0.0001)

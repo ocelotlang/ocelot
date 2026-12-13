@@ -46,3 +46,53 @@ test "file operations":
     assert exists(renamed)
     assert remove(renamed)
     assert !exists(renamed)
+
+test "file operation edges":
+    var path = "ocelib-fs-module-test-edges.tmp"
+    var renamed = "ocelib-fs-module-test-edges-renamed.tmp"
+    assert !exists(path)
+    match read_text(path):
+        Some(_):
+            assert false
+        None:
+            assert true
+    assert !remove(path)
+    assert !rename(path, renamed)
+
+    assert write_text(path, "")
+    match read_text(path):
+        Some(text):
+            assert text.len == 0
+        None:
+            assert false
+    assert append_text(path, "héllo\n")
+    match read_text(path):
+        Some(text):
+            assert text == "héllo\n"
+        None:
+            assert false
+    assert write_text(path, "replaced")
+    match read_text(path):
+        Some(text):
+            assert text == "replaced"
+        None:
+            assert false
+    assert rename(path, renamed)
+    assert !exists(path)
+    assert exists(renamed)
+    assert remove(renamed)
+    assert !exists(renamed)
+
+    var missing = "ocelib-fs-module-test-missing-dir/file.tmp"
+    assert !write_text(missing, "x")
+    assert !exists(missing)
+
+    var appended = "ocelib-fs-module-test-appended.tmp"
+    remove(appended)
+    assert append_text(appended, "created")
+    match read_text(appended):
+        Some(text):
+            assert text == "created"
+        None:
+            assert false
+    assert remove(appended)

@@ -89,3 +89,42 @@ test "queue operations":
     clear(queue)
     assert is_empty(queue)
     assert test_none(dequeue(queue))
+
+test "queue construction and compaction":
+    var empty = new(i32)()
+    assert is_empty(empty)
+    assert len(empty) == 0
+    assert test_none(peek(empty))
+    assert test_none(dequeue(empty))
+    assert to_vec(empty).len == 0
+
+    var sized = with_capacity(i32)(32)
+    assert is_empty(sized)
+    enqueue(sized, 5)
+    assert len(sized) == 1
+
+    var copied = from_vec(vec(i32)[1, 2, 3])
+    assert len(copied) == 3
+    assert test_some(peek(copied), 1)
+    assert test_some(dequeue(copied), 1)
+    assert test_some(dequeue(copied), 2)
+    assert test_some(dequeue(copied), 3)
+    assert test_none(dequeue(copied))
+    assert is_empty(copied)
+
+    var queue = new(i32)()
+    for i in range(100):
+        enqueue(queue, i)
+    for i in range(60):
+        assert test_some(dequeue(queue), i)
+    assert len(queue) == 40
+    assert test_some(peek(queue), 60)
+    assert queue.data.len < 100
+    var remaining = to_vec(queue)
+    assert remaining.len == 40
+    assert remaining[0] == 60
+    assert remaining[39] == 99
+    for i in range(40):
+        assert test_some(dequeue(queue), i + 60)
+    assert is_empty(queue)
+    assert test_none(dequeue(queue))

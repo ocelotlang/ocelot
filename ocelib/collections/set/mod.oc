@@ -116,3 +116,44 @@ test "set operations":
     assert !contains(left, 1)
     clear(left)
     assert is_empty(left)
+
+test "set construction and algebra edges":
+    var empty = new(i32)()
+    assert is_empty(empty)
+    assert len(empty) == 0
+    assert !contains(empty, 1)
+    assert !remove(empty, 1)
+    assert to_vec(empty).len == 0
+
+    var sized = with_capacity(i32)(16)
+    assert is_empty(sized)
+    assert insert(sized, 9)
+    assert len(sized) == 1
+
+    var from = from_vec(vec(i32)[1, 2, 2, 3, 3, 3])
+    assert len(from) == 3
+    assert contains(from, 1) and contains(from, 2) and contains(from, 3)
+
+    var a = from_vec(vec(i32)[1, 2, 3])
+    var b = from_vec(vec(i32)[3, 4])
+    var c = from_vec(vec(i32)[2, 4])
+    assert len(union(a, b)) == 4
+    assert len(intersection(a, b)) == 1 and contains(intersection(a, b), 3)
+    assert len(difference(a, b)) == 2
+    assert len(symmetric_difference(a, b)) == 3
+    assert len(symmetric_difference(c, c)) == 0
+    assert is_subset(empty, a)
+    assert is_subset(intersection(a, c), a)
+    assert !is_subset(a, b)
+    assert equals(union(a, c), union(c, a))
+    assert !equals(a, b)
+    var reversed_order = from_vec(vec(i32)[3, 1, 2])
+    assert equals(a, reversed_order)
+    var values = to_vec(a)
+    assert values.len == 3
+    assert contains(a, values[0])
+    assert remove(a, 1)
+    assert !contains(a, 1)
+    assert len(a) == 2
+    clear(a)
+    assert is_empty(a)

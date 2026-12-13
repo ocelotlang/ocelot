@@ -374,6 +374,32 @@ fn emit_float(out vec(u8), arg Arg, spec Spec, conv u8) void:
         text = pad_value(text, spec, true)
     push_text(out, text)
 
+fn quoted_text(text str) str:
+    var out = vec(u8)(0)
+    out.push(34)
+    var data = text.ptr()
+    for i in range(text.len):
+        var c = data[i]
+        if c == 34:
+            out.push(92)
+            out.push(34)
+        elif c == 92:
+            out.push(92)
+            out.push(92)
+        elif c == 10:
+            out.push(92)
+            out.push(110)
+        elif c == 13:
+            out.push(92)
+            out.push(114)
+        elif c == 9:
+            out.push(92)
+            out.push(116)
+        else:
+            out.push(c)
+    out.push(34)
+    return out.to_str()
+
 fn emit_arg(out vec(u8), arg Arg, spec Spec) void:
     var conv = spec.conv
     if conv == 0:
@@ -425,12 +451,7 @@ fn emit_arg(out vec(u8), arg Arg, spec Spec) void:
     elif conv == 112 or conv == 118:
         emit_text(out, arg.text, spec, false)
     elif conv == 113:
-        var quoted = vec(u8)(arg.text.len + 2)
-        quoted.clear()
-        quoted.push(34)
-        push_text(quoted, arg.text)
-        quoted.push(34)
-        emit_text(out, quoted.to_str(), spec, false)
+        emit_text(out, quoted_text(arg.text), spec, false)
     else:
         push_text(out, arg.text)
 
@@ -653,3 +674,128 @@ test "fmt conversions":
     assert boolean(true) == "true"
     assert character('A') == "A"
     assert string("text") == "text"
+
+test "fmt placeholders and escaping":
+    assert format("plain text") == "plain text"
+    assert format("{}", "only") == "only"
+    assert format("{}", 1) == "1"
+    assert format("{} {} {}", 1, 2, 3) == "1 2 3"
+    assert format("{}", 1, 2, 3) == "1"
+    assert format("{0} {0} {0}", "x") == "x x x"
+    assert format("{0} {1} {0}", "a", "b") == "a b a"
+    assert format("{{}}") == "{}"
+    assert format("{{literal}}") == "{literal}"
+    assert format("{") == "{"
+    assert format("}") == "}"
+    assert format("{{") == "{"
+    assert format("}}") == "}"
+    assert format("{}", '{') == "{"
+    assert format("{}", "a{b}c") == "a{b}c"
+
+test "fmt width alignment and precision":
+    assert format("{:5}", 42) == "   42"
+    assert format("{:<5}", 42) == "42   "
+    assert format("{:>5}", 42) == "   42"
+    assert format("{:^5}", 42) == " 42  "
+    assert format("{:*^9}", "hi") == "***hi****"
+    assert format("{:*<5}", "hi") == "hi***"
+    assert format("{:*>5}", "hi") == "***hi"
+    assert format("{:05d}", 42) == "00042"
+    assert format("{:05d}", 0 - 42) == "-0042"
+    assert format("{:8}", "abcdefgh") == "abcdefgh"
+    assert format("{:.3}", "abcdef") == "abc"
+    assert format("{:.0}", "abc") == ""
+    assert format("{:.2f}", 3.14159) == "3.14"
+    assert format("{:8.2f}", 3.14159) == "    3.14"
+    assert format("{:08.2f}", 3.14159) == "00003.14"
+    assert format("{:+d}", 42) == "+42"
+    assert format("{: d}", 42) == " 42"
+    assert format("{:+d}", 0 - 42) == "-42"
+    assert format("{:#x}", 255) == "0xff"
+    assert format("{:#X}", 255) == "0XFF"
+    assert format("{:#o}", 8) == "010"
+    assert format("{:#b}", 5) == "0b101"
+
+test "fmt integer and float conversions":
+    assert format("{:d}", 42) == "42"
+    assert format("{:i}", 42) == "42"
+    assert format("{:u}", 42) == "42"
+    assert format("{:o}", 8) == "10"
+    assert format("{:x}", 255) == "ff"
+    assert format("{:X}", 255) == "FF"
+    assert format("{:b}", 5) == "101"
+    assert format("{:f}", 1.5) == "1.500000"
+    assert format("{:e}", 1234.5) == "1.234500e+03"
+    assert format("{:g}", 1.5) == "1.5"
+    assert format("{:c}", 65) == "A"
+    assert format("{:c}", 'A') == "A"
+    assert format("{:c}", 'é') == "é"
+    assert format("{:q}", "plain") == "\"plain\""
+    assert format("{:q}", "a\"b\\c\n") == "\"a\\\"b\\\\c\\n\""
+    assert format("{:s}", "text") == "text"
+    assert format("{:v}", "text") == "text"
+    assert format("{:p}", "text") == "text"
+
+test "fmt percent specifiers":
+    assert format("%s", "x") == "x"
+    assert format("%d", 7) == "7"
+    assert format("%i", 7) == "7"
+    assert format("%u", 7) == "7"
+    assert format("%o", 8) == "10"
+    assert format("%x", 255) == "ff"
+    assert format("%X", 255) == "FF"
+    assert format("%f", 1.5) == "1.500000"
+    assert format("%.2f", 3.14159) == "3.14"
+    assert format("%e", 1234.5) == "1.234500e+03"
+    assert format("%g", 1.5) == "1.5"
+    assert format("%c", 65) == "A"
+    assert format("%b", 5) == "101"
+    assert format("%05d", 42) == "00042"
+    assert format("%+d", 42) == "+42"
+    assert format("% d", 42) == " 42"
+    assert format("%-5d|", 42) == "42   |"
+    assert format("%5d|", 42) == "   42|"
+    assert format("%.3s", "abcdef") == "abc"
+    assert format("%s=%d", "x", 7) == "x=7"
+    assert format("%%") == "%"
+    assert format("%q", "x") == "\"x\""
+    assert format("%v", "x") == "x"
+    assert format("%p", "x") == "x"
+    assert format("%nonsense") == "%nonsense"
+
+test "fmt argument helpers and render":
+    assert arg_str("x").text == "x"
+    assert arg_int(0 - 3).text == "-3"
+    assert arg_int(0 - 3).ival == 0 - 3
+    assert arg_uint(7).text == "7"
+    assert arg_uint(7).uval == 7
+    assert arg_float(1.5).text == "1.5"
+    assert arg_float(1.5).real == 1.5
+    assert arg_bool(true).text == "true"
+    assert arg_bool(false).text == "false"
+    assert arg_rune('A').text == "A"
+    var args = vec(Arg)(0)
+    args.push(arg_str("x"))
+    args.push(arg_int(7))
+    assert render("{}={}", args) == "x=7"
+    assert render("%s:%d", args) == "x:7"
+    assert to_text(12) == "12"
+    assert format_value(true) == "true"
+
+test "fmt trait instances":
+    var a i8 = 1
+    var b i16 = 2
+    var c i32 = 3
+    var d i64 = 4
+    var e isize = 5
+    var f u8 = 6
+    var g u16 = 7
+    var h u32 = 8
+    var i u64 = 9
+    var j usize = 10
+    var k f32 = 1.5
+    var l f64 = 2.5
+    assert format("{} {} {} {} {}", a, b, c, d, e) == "1 2 3 4 5"
+    assert format("{} {} {} {} {}", f, g, h, i, j) == "6 7 8 9 10"
+    assert format("{} {}", k, l) == "1.5 2.5"
+    assert format("{} {} {} {}", true, false, 'x', "s") == "true false x s"

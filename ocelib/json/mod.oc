@@ -190,21 +190,32 @@ fn parse_number(p ref Parser) Result(Value, Err):
             p.pos += 1
     var token = slice_str(p.text, start, p.pos)
     if is_float:
-        return Fine(Value.Float(strtod(token, 0 as ptr(u8))))
+        var real = strtod(token, 0 as ptr(u8))
+        if real - real != 0.0:
+            return Err.Message("number is not finite")
+        return Fine(Value.Float(real))
     var neg = false
     var i = start
     if p.data[i] == 45:
         neg = true
         i += 1
-    var n i64 = 0
+    var limit u64 = 9223372036854775807
+    if neg:
+        limit = 9223372036854775808
+    var magnitude u64 = 0
     for:
         if i >= p.pos:
             break
-        n = n * 10 + ((p.data[i] - 48) as i64)
+        var digit = (p.data[i] - 48) as u64
+        if magnitude > (limit - digit) / 10:
+            return Err.Message("integer is out of range")
+        magnitude = magnitude * 10 + digit
         i += 1
     if neg:
-        n = -n
-    return Fine(Value.Int(n))
+        if magnitude == 9223372036854775808:
+            return Fine(Value.Int(0 - 9223372036854775807 - 1))
+        return Fine(Value.Int(0 - (magnitude as i64)))
+    return Fine(Value.Int(magnitude as i64))
 
 fn parse_array(p ref Parser, depth usize) Result(Value, Err):
     p.pos += 1
@@ -349,7 +360,10 @@ fn emit(out vec(u8), value Value, pretty bool, indent usize) void:
         Int(v):
             put(out, oc_fmt_i64(v))
         Float(v):
-            put(out, oc_fmt_f64(v))
+            if v - v != 0.0:
+                put(out, "null")
+            else:
+                put(out, oc_fmt_f64(v))
         Str(v):
             put_json_str(out, v)
         Array(items):
@@ -460,6 +474,24 @@ test "json parse and stringify":
         Err(_):
             assert false
 
+fn t_json_ok(text str) Value:
+    match parse(text):
+        Fine(value):
+            return value
+        Err(_):
+            assert false
+            return Value.Null
+
+fn t_json_err(text str) void:
+    match parse(text):
+        Fine(_):
+            assert false
+        Err(_):
+            assert true
+
+fn t_json_str(value Value) str:
+    return stringify(value)
+
 test "json pretty and accessors":
     match parse("[true,false,null,1.5]"):
         Fine(value):
@@ -476,3 +508,203 @@ test "json pretty and accessors":
             assert false
         Err(_):
             assert true
+
+test "json primitives and numbers":
+    assert t_json_str(t_json_ok("null")) == "null"
+    assert t_json_str(t_json_ok("true")) == "true"
+    assert t_json_str(t_json_ok("false")) == "false"
+    assert t_json_str(t_json_ok("0")) == "0"
+    assert t_json_str(t_json_ok("-0")) == "0"
+    assert t_json_str(t_json_ok("42")) == "42"
+    assert t_json_str(t_json_ok("-42")) == "-42"
+    assert t_json_str(t_json_ok("9223372036854775807")) == "9223372036854775807"
+    assert t_json_str(t_json_ok("-9223372036854775808")) == "-9223372036854775808"
+    assert t_json_str(t_json_ok("1.5")) == "1.5"
+    assert t_json_str(t_json_ok("-1.5")) == "-1.5"
+    assert t_json_str(t_json_ok("1e2")) == "100"
+    assert t_json_str(t_json_ok("1E+2")) == "100"
+    match parse("1.25e-2"):
+        Fine(value):
+            match as_float(value):
+                Some(real):
+                    assert real > 0.012 and real < 0.013
+                None:
+                    assert false
+        Err(_):
+            assert false
+    assert t_json_str(t_json_ok(" 1 ")) == "1"
+    match parse("1E+2"):
+        Fine(value):
+            match as_float(value):
+                Some(real):
+                    assert real == 100.0
+                None:
+                    assert false
+        Err(_):
+            assert false
+
+test "json strings and escapes":
+    assert t_json_str(t_json_ok("\"hello\"")) == "\"hello\""
+    assert t_json_str(t_json_ok("\"a\\nb\"")) == "\"a\\nb\""
+    assert t_json_str(t_json_ok("\"a\\tb\"")) == "\"a\\tb\""
+    assert t_json_str(t_json_ok("\"a\\rb\"")) == "\"a\\rb\""
+    assert t_json_str(t_json_ok("\"a\\\\b\"")) == "\"a\\\\b\""
+    assert t_json_str(t_json_ok("\"a\\/b\"")) == "\"a/b\""
+    assert t_json_str(t_json_ok("\"\\u0041\"")) == "\"A\""
+    assert t_json_str(t_json_ok("\"\\uD834\\uDD1E\"")) == "\"𝄞\""
+    assert t_json_str(t_json_ok("\"\\uD800\"")) == "\"�\""
+    assert t_json_str(t_json_ok("\"\\uDC00\"")) == "\"�\""
+    assert t_json_str(t_json_ok("\"\\b\\f\"")) == "\"\\u0008\\u000c\""
+    assert stringify(Value.Str("a\"b\\c\n\t")) == "\"a\\\"b\\\\c\\n\\t\""
+    var control = vec(u8)[1]
+    assert stringify(Value.Str(control.to_str())) == "\"\\u0001\""
+    assert t_json_str(t_json_ok("\"\"")) == "\"\""
+
+test "json structures":
+    var value = t_json_ok("{\"a\":1,\"b\":[true,false,null],\"c\":{\"d\":\"e\"}}")
+    assert stringify(value) == "{\"a\":1,\"b\":[true,false,null],\"c\":{\"d\":\"e\"}}"
+    assert t_json_str(t_json_ok("[]")) == "[]"
+    assert t_json_str(t_json_ok("{}")) == "{}"
+    assert t_json_str(t_json_ok("[1, 2, 3]")) == "[1,2,3]"
+    assert t_json_str(t_json_ok("{\"a\":1,\"a\":2}")) == "{\"a\":1,\"a\":2}"
+    var array = t_json_ok("[1,2,3]")
+    match index(array, 0):
+        Some(item):
+            match as_int(item):
+                Some(n):
+                    assert n == 1
+                None:
+                    assert false
+        None:
+            assert false
+    match index(array, 3):
+        Some(_):
+            assert false
+        None:
+            assert true
+    match index(Value.Null, 0):
+        Some(_):
+            assert false
+        None:
+            assert true
+    match get(value, "a"):
+        Some(item):
+            match as_int(item):
+                Some(n):
+                    assert n == 1
+                None:
+                    assert false
+        None:
+            assert false
+    match get(value, "c"):
+        Some(inner):
+            match get(inner, "d"):
+                Some(text):
+                    match as_str(text):
+                        Some(v):
+                            assert v == "e"
+                        None:
+                            assert false
+                None:
+                    assert false
+        None:
+            assert false
+    match get(value, "missing"):
+        Some(_):
+            assert false
+        None:
+            assert true
+    match get(Value.Null, "a"):
+        Some(_):
+            assert false
+        None:
+            assert true
+
+test "json accessor types":
+    match as_str(Value.Str("x")):
+        Some(value):
+            assert value == "x"
+        None:
+            assert false
+    match as_str(Value.Int(1)):
+        Some(_):
+            assert false
+        None:
+            assert true
+    match as_int(Value.Int(7)):
+        Some(value):
+            assert value == 7
+        None:
+            assert false
+    match as_int(Value.Float(1.0)):
+        Some(_):
+            assert false
+        None:
+            assert true
+    match as_float(Value.Float(1.5)):
+        Some(value):
+            assert value == 1.5
+        None:
+            assert false
+    match as_float(Value.Int(1)):
+        Some(_):
+            assert false
+        None:
+            assert true
+    match as_bool(Value.Bool(true)):
+        Some(value):
+            assert value
+        None:
+            assert false
+    match as_bool(Value.Int(1)):
+        Some(_):
+            assert false
+        None:
+            assert true
+
+test "json pretty output":
+    assert pretty(Value.Null) == "null"
+    assert pretty(Value.Int(1)) == "1"
+    assert pretty(Value.Array(vec(Value)[Value.Int(1), Value.Int(2)])) == "[\n    1,\n    2\n]"
+    assert pretty(Value.Object(vec(Field)[Field("a", Value.Int(1))])) == "{\n    \"a\": 1\n}"
+    var pretty_text = pretty(t_json_ok("{\"a\":[1,2]}"))
+    var roundtrip = t_json_ok(pretty_text)
+    assert stringify(roundtrip) == "{\"a\":[1,2]}"
+    var zero = 0.0
+    assert stringify(Value.Float(zero / zero)) == "null"
+    assert stringify(Value.Float(1.0 / zero)) == "null"
+    assert stringify(Value.Float(0.0 - 1.0 / zero)) == "null"
+
+test "json errors":
+    t_json_err("")
+    t_json_err(" ")
+    t_json_err("01")
+    t_json_err("+1")
+    t_json_err(".5")
+    t_json_err("1.")
+    t_json_err("1e")
+    t_json_err("1e+")
+    t_json_err("--1")
+    t_json_err("tru")
+    t_json_err("nul")
+    t_json_err("\"unterminated")
+    t_json_err("\"bad\\escape\"")
+    t_json_err("\"\\u12\"")
+    t_json_err("\"\\uZZZZ\"")
+    t_json_err("\"line\nbreak\"")
+    t_json_err("[1,]")
+    t_json_err("[1 2]")
+    t_json_err("{\"a\"}")
+    t_json_err("{\"a\":}")
+    t_json_err("{\"a\":1,}")
+    t_json_err("{\"a\":1} trailing")
+    t_json_err("18446744073709551615")
+    t_json_err("-9223372036854775809")
+    t_json_err("1e309")
+    t_json_err("-1e309")
+    var deep = ""
+    for i in range(300):
+        deep = deep + "["
+    for i in range(300):
+        deep = deep + "]"
+    t_json_err(deep)

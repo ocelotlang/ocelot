@@ -36,3 +36,33 @@ test "seeded generator":
     var c = new(7)
     var d = new(7)
     assert next_u32(c) == next_u32(d)
+
+test "random sequences and ranges":
+    var a = new(12345)
+    var b = new(12345)
+    for i in range(32):
+        assert next_u64(a) == next_u64(b)
+    assert a.state == b.state
+    var first = next_u64(new(1))
+    var second = next_u64(new(1))
+    var different = next_u64(new(2))
+    assert first == second
+    assert first != different
+    var rng = new(99)
+    var before = rng.state
+    next_u64(rng)
+    assert rng.state != before
+    var zero_seed = new(0)
+    assert zero_seed.state == 0x9E3779B97F4A7C15
+    var seeded = new(42)
+    assert seeded.state == 42
+    for i in range(200):
+        assert below(rng, 0) == 0
+        assert below(rng, 1) == 0
+        assert below(rng, 2) < 2
+        assert below(rng, 17) < 17
+        var real = float(rng)
+        assert real >= 0.0 and real < 1.0
+    var small = next_u32(new(5))
+    var small_copy = next_u32(new(5))
+    assert small == small_copy

@@ -84,6 +84,8 @@ fn add_line(out vec(Line), text str) void:
     var content = trim(slice_str(text, start, stop))
     if content.len == 0:
         return
+    if content == "---" or content == "...":
+        return
     out.push(Line(start, content))
 
 fn split_lines(text str) vec(Line):
@@ -99,6 +101,11 @@ fn split_lines(text str) vec(Line):
 
 fn first(text str) u8:
     return text.ptr()[0]
+
+fn is_list_item(text str) bool:
+    if text.len == 0 or first(text) != 45:
+        return false
+    return text.len == 1 or is_space(text.ptr()[1])
 
 fn find_colon(text str) i32:
     var data = text.ptr()
@@ -205,8 +212,12 @@ fn parse_block(p ref Parser, indent usize) Result(Value, Err):
         return Fine(Value.Null)
     if p.lines[p.pos].indent < indent:
         return Fine(Value.Null)
-    if first(p.lines[p.pos].text) == 45:
+    if is_list_item(p.lines[p.pos].text):
         return parse_list(p, p.lines[p.pos].indent)
+    if find_colon(p.lines[p.pos].text) < 0:
+        var text = p.lines[p.pos].text
+        p.pos += 1
+        return parse_scalar(text)
     return parse_map(p, p.lines[p.pos].indent)
 
 fn parse_list(p ref Parser, indent usize) Result(Value, Err):
@@ -219,7 +230,7 @@ fn parse_list(p ref Parser, indent usize) Result(Value, Err):
             break
         if line.indent > indent:
             return Err.Message("unexpected indentation")
-        if first(line.text) != 45:
+        if !is_list_item(line.text):
             break
         var rest = trim(slice_str(line.text, 1, line.text.len))
         p.pos += 1
@@ -242,18 +253,28 @@ fn parse_map(p ref Parser, indent usize) Result(Value, Err):
             break
         if line.indent > indent:
             return Err.Message("unexpected indentation")
-        if first(line.text) == 45:
+        if is_list_item(line.text):
             break
         var colon = find_colon(line.text)
         if colon < 0:
             return Err.Message("expected `key: value`")
         var key = trim(slice_str(line.text, 0, colon as usize))
+        if key.len >= 2 and (first(key) == 34 or first(key) == 39):
+            match parse_scalar(key):
+                Fine(Str(unquoted)):
+                    key = unquoted
+                Fine(_):
+                    return Err.Message("map keys must be strings")
+                Err(e):
+                    return Err(e)
         var rest = trim(slice_str(line.text, (colon as usize) + 1, line.text.len))
         p.pos += 1
         var value = Value.Null
         if rest.len == 0:
             if p.pos < p.lines.len and p.lines[p.pos].indent > indent:
                 value = parse_block(p, p.lines[p.pos].indent)?
+            elif p.pos < p.lines.len and p.lines[p.pos].indent == indent and is_list_item(p.lines[p.pos].text):
+                value = parse_list(p, indent)?
         else:
             value = parse_scalar(rest)?
         entries.push(Entry(key, value))
@@ -263,6 +284,8 @@ export fn parse(text str) Result(Value, Err):
     var p = make Parser(split_lines(text), 0)
     if p.lines.len == 0:
         return Fine(Value.Null)
+    if p.lines.len == 1 and !is_list_item(p.lines[0].text) and find_colon(p.lines[0].text) < 0:
+        return parse_scalar(p.lines[0].text)
     var value = parse_block(p, p.lines[0].indent)?
     if p.pos != p.lines.len:
         return Err.Message("trailing content")
@@ -292,7 +315,15 @@ fn emit_scalar(out vec(u8), value Value) void:
                 var c = data[i]
                 if c == 34 or c == 92:
                     out.push(92)
-                out.push(c)
+                    out.push(c)
+                elif c == 10:
+                    put(out, "\\n")
+                elif c == 13:
+                    put(out, "\\r")
+                elif c == 9:
+                    put(out, "\\t")
+                else:
+                    out.push(c)
             put(out, "\"")
         List(_):
             put(out, "[]")
@@ -384,6 +415,28 @@ export fn index(value Value, at usize) Option(Value):
         _:
             return None
 
+fn t_yaml_ok(text str) Value:
+    match parse(text):
+        Fine(value):
+            return value
+        Err(_):
+            assert false
+            return Value.Null
+
+fn t_yaml_err(text str) void:
+    match parse(text):
+        Fine(_):
+            assert false
+        Err(_):
+            assert true
+
+fn t_yaml_get(value Value, key str) str:
+    match get(value, key):
+        Some(found):
+            return stringify(found)
+        None:
+            return "<missing>"
+
 test "yaml parse and stringify":
     var doc = "name: ocelot\nitems:\n  - one\n  - two\n"
     match parse(doc):
@@ -400,3 +453,108 @@ test "yaml parse and stringify":
                     assert false
         Err(_):
             assert false
+
+test "yaml scalars":
+    assert stringify(t_yaml_ok("hello")) == "\"hello\""
+    assert stringify(t_yaml_ok("-1")) == "-1"
+    assert stringify(t_yaml_ok("- 1")) == "- 1"
+    assert stringify(t_yaml_ok("1.5")) == "1.5"
+    assert stringify(t_yaml_ok("true")) == "true"
+    assert stringify(t_yaml_ok("True")) == "true"
+    assert stringify(t_yaml_ok("FALSE")) == "false"
+    assert stringify(t_yaml_ok("null")) == "null"
+    assert stringify(t_yaml_ok("~")) == "null"
+    assert stringify(t_yaml_ok("\"quoted\"")) == "\"quoted\""
+    assert stringify(t_yaml_ok("'single'")) == "\"single\""
+    assert stringify(t_yaml_ok("\"a\\nb\"")) == "\"a\\nb\""
+    assert stringify(t_yaml_ok("")) == "null"
+    assert stringify(t_yaml_ok("---\nhello\n...")) == "\"hello\""
+
+test "yaml maps and lists":
+    var value = t_yaml_ok("name: ocelot\ncount: 3\nratio: 1.5\nflag: true\nmissing: ~\n")
+    assert t_yaml_get(value, "name") == "\"ocelot\""
+    assert t_yaml_get(value, "count") == "3"
+    assert t_yaml_get(value, "ratio") == "1.5"
+    assert t_yaml_get(value, "flag") == "true"
+    assert t_yaml_get(value, "missing") == "null"
+    assert t_yaml_get(value, "absent") == "<missing>"
+    var nested = t_yaml_ok("outer:\n  inner: 1\n  list:\n    - a\n    - b\n")
+    match get(nested, "outer"):
+        Some(inner):
+            assert t_yaml_get(inner, "inner") == "1"
+            match get(inner, "list"):
+                Some(items):
+                    assert stringify(items) == "- \"a\"\n- \"b\""
+                    match index(items, 1):
+                        Some(second):
+                            assert stringify(second) == "\"b\""
+                        None:
+                            assert false
+                    match index(items, 5):
+                        Some(_):
+                            assert false
+                        None:
+                            assert true
+                None:
+                    assert false
+        None:
+            assert false
+    var same_indent = t_yaml_ok("items:\n- 1\n- 2\n")
+    match get(same_indent, "items"):
+        Some(items):
+            assert stringify(items) == "- 1\n- 2"
+        None:
+            assert false
+    var list = t_yaml_ok("- a\n- b\n- c\n")
+    assert stringify(list) == "- \"a\"\n- \"b\"\n- \"c\""
+    match index(list, 0):
+        Some(item):
+            assert stringify(item) == "\"a\""
+        None:
+            assert false
+    assert stringify(t_yaml_ok("- \n- x\n")) == "- null\n- \"x\""
+    var empty_items = t_yaml_ok("empty:\n")
+    assert t_yaml_get(empty_items, "empty") == "null"
+    var nested_scalars = t_yaml_ok("a:\n  -1\nb:\n  hello\nc:\n  1.5\n")
+    assert t_yaml_get(nested_scalars, "a") == "-1"
+    assert t_yaml_get(nested_scalars, "b") == "\"hello\""
+    assert t_yaml_get(nested_scalars, "c") == "1.5"
+
+test "yaml comments and quoting":
+    var value = t_yaml_ok("# leading\nkey: value # trailing\nurl: http://example.com\nhash: value#keep\n")
+    assert t_yaml_get(value, "key") == "\"value\""
+    assert t_yaml_get(value, "url") == "\"http://example.com\""
+    assert t_yaml_get(value, "hash") == "\"value#keep\""
+    var quoted = t_yaml_ok("\"a: b\": \"x # y\"\n")
+    assert t_yaml_get(quoted, "a: b") == "\"x # y\""
+    assert stringify(t_yaml_ok("a: 'x: y'\n")) == "a: \"x: y\""
+
+test "yaml stringify roundtrip":
+    var value = t_yaml_ok("a: 1\nb:\n  - x\n  - y\nc:\n  d: true\n")
+    var text = stringify(value)
+    var roundtrip = t_yaml_ok(text)
+    assert t_yaml_get(roundtrip, "a") == "1"
+    assert t_yaml_get(roundtrip, "b") == "- \"x\"\n- \"y\""
+    match get(roundtrip, "c"):
+        Some(inner):
+            assert t_yaml_get(inner, "d") == "true"
+        None:
+            assert false
+    assert stringify(Value.Null) == "null"
+    assert stringify(Value.Bool(true)) == "true"
+    assert stringify(Value.Int(0 - 2)) == "-2"
+    assert stringify(Value.Float(1.5)) == "1.5"
+    assert stringify(Value.Str("a\"b\\c")) == "\"a\\\"b\\\\c\""
+    assert stringify(Value.List(vec(Value)(0))) == "[]"
+    assert stringify(Value.Map(vec(Entry)(0))) == "{}"
+    var negative_list = Value.List(vec(Value)[Value.Int(0 - 1), Value.Int(0 - 2)])
+    var negative_doc = Value.Map(vec(Entry)[Entry("items", negative_list)])
+    assert t_yaml_get(t_yaml_ok(stringify(negative_doc)), "items") == "- -1\n- -2"
+
+test "yaml errors":
+    t_yaml_err("a: \"unterminated")
+    t_yaml_err("a: 'unterminated")
+    t_yaml_err("a: 1\n- 2\n")
+    t_yaml_err("a:\n    b: 1\n  c: 2\n")
+    t_yaml_err("- a: 1\n  b: 2\n")
+    t_yaml_err("a:\n  b: 1\n c: 2\n")

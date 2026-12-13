@@ -49,6 +49,7 @@ fn decode_impl(text str, hex bool) Result(vec(u8), Err):
     var buffer u64 = 0
     var bits u32 = 0
     var pad usize = 0
+    var symbols usize = 0
     var saw_pad = false
     for i in range(text.len):
         var c = data[i]
@@ -63,6 +64,7 @@ fn decode_impl(text str, hex bool) Result(vec(u8), Err):
         var value = decode_char(c, hex)
         if value == 255:
             return Err.Message("invalid base32 character")
+        symbols += 1
         buffer = (buffer << 5) | (value as u64)
         bits += 5
         if bits >= 8:
@@ -70,8 +72,16 @@ fn decode_impl(text str, hex bool) Result(vec(u8), Err):
             out.push(((buffer >> bits) & 0xFF) as u8)
     if pad > 6:
         return Err.Message("invalid base32 padding")
-    if bits >= 5:
+    var remainder = symbols % 8
+    if pad > 0:
+        if remainder == 0 or remainder + pad != 8:
+            return Err.Message("invalid base32 padding")
+    elif remainder == 1 or remainder == 3 or remainder == 6:
         return Err.Message("truncated base32 data")
+    if bits > 0:
+        var mask u64 = (1 as u64 << bits) - 1
+        if (buffer & mask) != 0:
+            return Err.Message("invalid base32 padding")
     return Fine(out)
 
 export fn encode(data vec(u8)) str:
@@ -139,3 +149,86 @@ test "base32 encoding":
             assert false
         Err(_):
             assert true
+
+test "base32 rfc vectors":
+    assert encode_str("") == ""
+    assert encode_str("f") == "MY======"
+    assert encode_str("fo") == "MZXQ===="
+    assert encode_str("foo") == "MZXW6==="
+    assert encode_str("foob") == "MZXW6YQ="
+    assert encode_str("fooba") == "MZXW6YTB"
+    assert encode_str("foobar") == "MZXW6YTBOI======"
+    match decode_str("MY======"):
+        Fine(text):
+            assert text == "f"
+        Err(_):
+            assert false
+    match decode_str("MZXW6YTBOI======"):
+        Fine(text):
+            assert text == "foobar"
+        Err(_):
+            assert false
+    assert encode_str_hex("f") == "CO======"
+    assert encode_str_hex("foobar") == "CPNMUOJ1E8======"
+    match decode_str_hex("cpnmuoj1e8======"):
+        Fine(text):
+            assert text == "foobar"
+        Err(_):
+            assert false
+
+test "base32 validation and roundtrip":
+    match decode("MY====="):
+        Fine(_):
+            assert false
+        Err(_):
+            assert true
+    match decode("MY======="):
+        Fine(_):
+            assert false
+        Err(_):
+            assert true
+    match decode("MY======X"):
+        Fine(_):
+            assert false
+        Err(_):
+            assert true
+    match decode("M"):
+        Fine(_):
+            assert false
+        Err(_):
+            assert true
+    match decode("MZ"):
+        Fine(_):
+            assert false
+        Err(_):
+            assert true
+    match decode("MY"):
+        Fine(bytes):
+            assert bytes.len == 1 and bytes[0] == 102
+        Err(_):
+            assert false
+    match decode("my"):
+        Fine(bytes):
+            assert bytes.len == 1 and bytes[0] == 102
+        Err(_):
+            assert false
+    match decode("1"):
+        Fine(_):
+            assert false
+        Err(_):
+            assert true
+    var all = vec(u8)(0)
+    for i in range(256):
+        all.push(i as u8)
+    match decode(encode(all)):
+        Fine(bytes):
+            assert bytes.len == 256
+            for i in range(256):
+                assert bytes[i] == all[i]
+        Err(_):
+            assert false
+    match decode_hex(encode_hex(all)):
+        Fine(bytes):
+            assert bytes.len == 256
+        Err(_):
+            assert false

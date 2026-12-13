@@ -1171,15 +1171,13 @@ impl Builder {
                         value: new,
                         ty: target.ty.clone(),
                     });
-                    if let TExprKind::Local(var) = &base.kind {
-                        let loaded = self.value(base_ty.clone());
-                        self.emit(Inst::Load {
-                            dst: loaded,
-                            ptr: base_slot,
-                            ty: base_ty,
-                        });
-                        self.env.insert(*var, loaded);
-                    }
+                    let loaded = self.value(base_ty.clone());
+                    self.emit(Inst::Load {
+                        dst: loaded,
+                        ptr: base_slot,
+                        ty: base_ty,
+                    });
+                    self.store_place(base, loaded);
                 }
             }
             TExprKind::Index { base, index } => {
@@ -1304,6 +1302,140 @@ impl Builder {
                 self.emit(Inst::Store {
                     ptr,
                     value: new,
+                    ty: elem.clone(),
+                });
+            }
+            _ => {}
+        }
+    }
+
+    fn store_place(&mut self, target: &TExpr, value: ValueId) {
+        match &target.kind {
+            TExprKind::Local(var) => {
+                self.env.insert(*var, value);
+            }
+            TExprKind::Field {
+                base,
+                struct_id,
+                field,
+                through_ref,
+            } => {
+                if *through_ref {
+                    let base_v = self.lower_expr(base);
+                    let ptr = self.value(Ty::Ref(Box::new(target.ty.clone())));
+                    self.emit(Inst::FieldPtr {
+                        dst: ptr,
+                        base: base_v,
+                        struct_id: *struct_id,
+                        field: *field,
+                        ty: target.ty.clone(),
+                    });
+                    self.emit(Inst::Store {
+                        ptr,
+                        value,
+                        ty: target.ty.clone(),
+                    });
+                } else {
+                    let base_v = self.lower_expr(base);
+                    let base_ty = self.value_ty(base_v);
+                    let base_slot = self.value(Ty::Ref(Box::new(base_ty.clone())));
+                    self.emit(Inst::Alloca {
+                        dst: base_slot,
+                        ty: base_ty.clone(),
+                    });
+                    self.emit(Inst::Store {
+                        ptr: base_slot,
+                        value: base_v,
+                        ty: base_ty.clone(),
+                    });
+                    let ptr = self.value(Ty::Ref(Box::new(target.ty.clone())));
+                    self.emit(Inst::FieldPtr {
+                        dst: ptr,
+                        base: base_slot,
+                        struct_id: *struct_id,
+                        field: *field,
+                        ty: target.ty.clone(),
+                    });
+                    self.emit(Inst::Store {
+                        ptr,
+                        value,
+                        ty: target.ty.clone(),
+                    });
+                    let loaded = self.value(base_ty.clone());
+                    self.emit(Inst::Load {
+                        dst: loaded,
+                        ptr: base_slot,
+                        ty: base_ty,
+                    });
+                    self.store_place(base, loaded);
+                }
+            }
+            TExprKind::VectorGet { vec, index, elem } => {
+                let vec_v = self.lower_expr(vec);
+                let index_v = self.lower_expr(index);
+                self.emit(Inst::VectorSet {
+                    vec: vec_v,
+                    index: index_v,
+                    value,
+                    elem: elem.clone(),
+                });
+            }
+            TExprKind::Index { base, index } => {
+                let base_v = self.lower_expr(base);
+                let index_v = self.lower_expr(index);
+                let base_is_vec = matches!(base.ty, Ty::Vector(_))
+                    || matches!(&base.ty, Ty::Ref(inner) if matches!(**inner, Ty::Vector(_)));
+                if base_is_vec {
+                    self.emit(Inst::VectorSet {
+                        vec: base_v,
+                        index: index_v,
+                        value,
+                        elem: target.ty.clone(),
+                    });
+                } else {
+                    let ptr = self.value(Ty::Ptr(Box::new(target.ty.clone())));
+                    self.emit(Inst::ElemPtr {
+                        dst: ptr,
+                        base: base_v,
+                        index: index_v,
+                        elem_ty: target.ty.clone(),
+                    });
+                    self.emit(Inst::Store {
+                        ptr,
+                        value,
+                        ty: target.ty.clone(),
+                    });
+                }
+            }
+            TExprKind::SliceGet { slice, index, elem } => {
+                let slice_v = self.lower_expr(slice);
+                let index_v = self.lower_expr(index);
+                let ptr = self.value(Ty::Ptr(Box::new(elem.clone())));
+                self.emit(Inst::SlicePtr {
+                    dst: ptr,
+                    slice: slice_v,
+                    index: index_v,
+                    elem: elem.clone(),
+                });
+                self.emit(Inst::Store {
+                    ptr,
+                    value,
+                    ty: elem.clone(),
+                });
+            }
+            TExprKind::BufIndex { base, index, elem } => {
+                let base_v = self.lower_expr(base);
+                let index_v = self.lower_expr(index);
+                let ptr = self.value(Ty::Ptr(Box::new(elem.clone())));
+                self.emit(Inst::BufPtr {
+                    dst: ptr,
+                    buf: base_v,
+                    index: index_v,
+                    elem: elem.clone(),
+                });
+                self.emit(Inst::Store {
+                    ptr,
+                    value,
                     ty: elem.clone(),
                 });
             }

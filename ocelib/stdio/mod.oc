@@ -78,3 +78,20 @@ test "stdio writes and formats":
     assert writef("")
     assert ewritef("")
     flush()
+
+test "stdio format helpers":
+    assert format("") == ""
+    assert format("plain") == "plain"
+    assert format("{}", 1) == "1"
+    assert format("{:05d}", 42) == "00042"
+    assert format("{} {} {}", "a", 2.5, true) == "a 2.5 true"
+    assert format("{1} {0}", "a", "b") == "b a"
+    assert write("") == true
+    assert writeln("") == true
+    assert ewrite("") == true
+    assert ewriteln("") == true
+    assert printf("") == true
+    assert writef("") == true
+    assert eprintf("") == true
+    assert ewritef("") == true
+    flush()

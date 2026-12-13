@@ -107,6 +107,15 @@ fn seq_test_even(value i32) bool:
 fn seq_test_add(a i32, b i32) i32:
     return a + b
 
+fn seq_test_prepend(value str, acc str) str:
+    return acc + value
+
+fn seq_test_append_right(acc str, value str) str:
+    return acc + value
+
+fn seq_test_positive(value i32) void:
+    assert value > 0
+
 test "seq map filter fold":
     var xs = vec(i32)(0)
     for i in range(1, 6):
@@ -129,3 +138,41 @@ test "seq map filter fold":
     assert skip(xs, 3).len == 2
     assert concat(take(xs, 2), skip(xs, 3)).len == 4
     assert reverse(xs)[0] == 5
+
+test "seq edges and ordering":
+    var empty = vec(i32)(0)
+    assert map(empty, seq_test_square).len == 0
+    assert filter(empty, seq_test_even).len == 0
+    assert fold(empty, 7, seq_test_add) == 7
+    assert fold_right(empty, 7, seq_test_add) == 7
+    assert !any(empty, seq_test_even)
+    assert all(empty, seq_test_even)
+    assert count(empty, seq_test_even) == 0
+    match find(empty, seq_test_even):
+        Some(_):
+            assert false
+        None:
+            assert true
+    match find_index(empty, seq_test_even):
+        Some(_):
+            assert false
+        None:
+            assert true
+    assert take(empty, 3).len == 0
+    assert skip(empty, 3).len == 0
+    assert concat(empty, empty).len == 0
+    assert reverse(empty).len == 0
+    assert take(vec(i32)[1, 2], 10).len == 2
+    assert skip(vec(i32)[1, 2], 0).len == 2
+    var words = vec(str)(0)
+    words.push("a")
+    words.push("b")
+    words.push("c")
+    assert fold(words, "", seq_test_append_right) == "abc"
+    assert fold_right(words, "", seq_test_prepend) == "cba"
+    each(vec(i32)[1, 2, 3], seq_test_positive)
+    match find_index(vec(i32)[5, 6, 7], seq_test_even):
+        Some(index):
+            assert index == 1
+        None:
+            assert false
