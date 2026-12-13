@@ -1,0 +1,338 @@
+# Compile-time platform detection for the selected target.
+
+export enum Platform:
+    Linux
+    Windows
+    MacOS
+    FreeBSD
+    OpenBSD
+    NetBSD
+    DragonFly
+    Android
+    IOS
+    Unknown
+
+export enum Architecture:
+    X86_64
+    Arm64
+    X86
+    Arm
+    RiscV64
+    RiscV32
+    PowerPC64
+    S390X
+    Wasm32
+    Wasm64
+    Unknown
+
+export enum Family:
+    Unix
+    Windows
+    Unknown
+
+export enum Endian:
+    Little
+    Big
+
+export fn platform() Platform:
+    ## Operating-system family of the current target.
+    static if target.os == "linux":
+        return Platform.Linux
+    elif target.os == "windows":
+        return Platform.Windows
+    elif target.os == "darwin" or target.os == "macos":
+        return Platform.MacOS
+    elif target.os == "freebsd":
+        return Platform.FreeBSD
+    elif target.os == "openbsd":
+        return Platform.OpenBSD
+    elif target.os == "netbsd":
+        return Platform.NetBSD
+    elif target.os == "dragonfly":
+        return Platform.DragonFly
+    elif target.os == "android":
+        return Platform.Android
+    elif target.os == "ios":
+        return Platform.IOS
+    else:
+        return Platform.Unknown
+
+export fn architecture() Architecture:
+    ## Processor architecture of the current target.
+    static if target.arch == "x86_64" or target.arch == "amd64":
+        return Architecture.X86_64
+    elif target.arch == "arm64" or target.arch == "aarch64":
+        return Architecture.Arm64
+    elif target.arch == "x86" or target.arch == "i386" or target.arch == "i686":
+        return Architecture.X86
+    elif target.arch == "arm" or target.arch == "armv7":
+        return Architecture.Arm
+    elif target.arch == "riscv64":
+        return Architecture.RiscV64
+    elif target.arch == "riscv32":
+        return Architecture.RiscV32
+    elif target.arch == "powerpc64" or target.arch == "ppc64":
+        return Architecture.PowerPC64
+    elif target.arch == "s390x":
+        return Architecture.S390X
+    elif target.arch == "wasm32":
+        return Architecture.Wasm32
+    elif target.arch == "wasm64":
+        return Architecture.Wasm64
+    else:
+        return Architecture.Unknown
+
+export fn family() Family:
+    static if target.os == "windows":
+        return Family.Windows
+    elif target.os == "linux"
+        or target.os == "darwin"
+        or target.os == "macos"
+        or target.os == "freebsd"
+        or target.os == "openbsd"
+        or target.os == "netbsd"
+        or target.os == "dragonfly"
+        or target.os == "android"
+        or target.os == "ios":
+        return Family.Unix
+    else:
+        return Family.Unknown
+
+export fn endian() Endian:
+    static if target.arch == "s390x"
+        or target.arch == "powerpc"
+        or target.arch == "powerpc64"
+        or target.arch == "sparc"
+        or target.arch == "sparc64"
+        or target.arch == "mips"
+        or target.arch == "mips64":
+        return Endian.Big
+    else:
+        return Endian.Little
+
+export fn is_unix() bool:
+    if family() is Unix:
+        return true
+    return false
+
+export fn is_windows() bool:
+    if family() is Windows:
+        return true
+    return false
+
+export fn is_linux() bool:
+    if platform() is Linux:
+        return true
+    return false
+
+export fn is_macos() bool:
+    if platform() is MacOS:
+        return true
+    return false
+
+export fn is_bsd() bool:
+    if platform() is FreeBSD or platform() is OpenBSD or platform() is NetBSD or platform() is DragonFly:
+        return true
+    return false
+
+export fn is_android() bool:
+    if platform() is Android:
+        return true
+    return false
+
+export fn is_ios() bool:
+    if platform() is IOS:
+        return true
+    return false
+
+export fn is_wasm() bool:
+    if architecture() is Wasm32 or architecture() is Wasm64:
+        return true
+    return false
+
+export fn is_mobile() bool:
+    if is_android() or is_ios():
+        return true
+    return false
+
+export fn pointer_bits() usize:
+    static if target.arch == "x86_64"
+        or target.arch == "amd64"
+        or target.arch == "arm64"
+        or target.arch == "aarch64"
+        or target.arch == "riscv64"
+        or target.arch == "powerpc64"
+        or target.arch == "ppc64"
+        or target.arch == "s390x"
+        or target.arch == "wasm64":
+        return 64
+    else:
+        return 32
+
+export fn is_64_bit() bool:
+    return pointer_bits() == 64
+
+export fn os_name() str:
+    ## Raw operating-system name used by the compiler target.
+    return target.os
+
+export fn arch_name() str:
+    ## Raw architecture name used by the compiler target.
+    return target.arch
+
+export fn platform_name() str:
+    var value = platform()
+    if value is Linux:
+        return "linux"
+    elif value is Windows:
+        return "windows"
+    elif value is MacOS:
+        return "macos"
+    elif value is FreeBSD:
+        return "freebsd"
+    elif value is OpenBSD:
+        return "openbsd"
+    elif value is NetBSD:
+        return "netbsd"
+    elif value is DragonFly:
+        return "dragonfly"
+    elif value is Android:
+        return "android"
+    elif value is IOS:
+        return "ios"
+    else:
+        return "unknown"
+
+export fn architecture_name() str:
+    var value = architecture()
+    if value is X86_64:
+        return "x86_64"
+    elif value is Arm64:
+        return "arm64"
+    elif value is X86:
+        return "x86"
+    elif value is Arm:
+        return "arm"
+    elif value is RiscV64:
+        return "riscv64"
+    elif value is RiscV32:
+        return "riscv32"
+    elif value is PowerPC64:
+        return "powerpc64"
+    elif value is S390X:
+        return "s390x"
+    elif value is Wasm32:
+        return "wasm32"
+    elif value is Wasm64:
+        return "wasm64"
+    else:
+        return "unknown"
+
+export fn name() str:
+    ## Normalized `os/arch` description of the current target.
+    return platform_name() + "/" + architecture_name()
+
+export fn path_separator() str:
+    static if target.os == "windows":
+        return "\\"
+    else:
+        return "/"
+
+export fn line_ending() str:
+    static if target.os == "windows":
+        return "\r\n"
+    else:
+        return "\n"
+
+export fn executable_suffix() str:
+    static if target.os == "windows":
+        return ".exe"
+    else:
+        return ""
+
+export fn shared_library_suffix() str:
+    static if target.os == "windows":
+        return ".dll"
+    elif target.os == "darwin" or target.os == "macos":
+        return ".dylib"
+    else:
+        return ".so"
+
+test "platform detection":
+    assert os_name().len > 0
+    assert arch_name().len > 0
+    assert platform_name().len > 0
+    assert architecture_name().len > 0
+    assert name().len >= 3
+    assert pointer_bits() == 32 or pointer_bits() == 64
+    assert is_64_bit() == (pointer_bits() == 64)
+    assert path_separator().len == 1
+    assert line_ending().len >= 1
+    static if target.os == "windows":
+        assert is_windows()
+        assert !is_unix()
+        assert path_separator() == "\\"
+        assert executable_suffix() == ".exe"
+    else:
+        assert is_unix()
+        assert !is_windows()
+        assert path_separator() == "/"
+        assert executable_suffix() == ""
+
+test "platform enums":
+    match platform():
+        Linux:
+            assert platform_name() == "linux"
+        Windows:
+            assert platform_name() == "windows"
+        MacOS:
+            assert platform_name() == "macos"
+        FreeBSD:
+            assert platform_name() == "freebsd"
+        OpenBSD:
+            assert platform_name() == "openbsd"
+        NetBSD:
+            assert platform_name() == "netbsd"
+        DragonFly:
+            assert platform_name() == "dragonfly"
+        Android:
+            assert platform_name() == "android"
+        IOS:
+            assert platform_name() == "ios"
+        Unknown:
+            assert platform_name() == "unknown"
+    match architecture():
+        X86_64:
+            assert architecture_name() == "x86_64"
+        Arm64:
+            assert architecture_name() == "arm64"
+        X86:
+            assert architecture_name() == "x86"
+        Arm:
+            assert architecture_name() == "arm"
+        RiscV64:
+            assert architecture_name() == "riscv64"
+        RiscV32:
+            assert architecture_name() == "riscv32"
+        PowerPC64:
+            assert architecture_name() == "powerpc64"
+        S390X:
+            assert architecture_name() == "s390x"
+        Wasm32:
+            assert architecture_name() == "wasm32"
+        Wasm64:
+            assert architecture_name() == "wasm64"
+        Unknown:
+            assert architecture_name() == "unknown"
+    match endian():
+        Little:
+            assert true
+        Big:
+            assert true
+    match family():
+        Unix:
+            assert true
+        Windows:
+            assert true
+        Unknown:
+            assert true

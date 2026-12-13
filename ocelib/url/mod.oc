@@ -1,0 +1,560 @@
+# URL parsing, building, percent encoding, and query parameters.
+
+export type Url:
+    scheme        str
+    username      str
+    password      str
+    host          str
+    port          i32
+    path          str
+    query         str
+    fragment      str
+    has_authority bool
+
+export type Param:
+    name  str
+    value str
+
+fn byte_at(text str, at usize) u8:
+    return text.ptr()[at]
+
+fn find_byte(text str, start usize, target u8) i32:
+    var raw = text.ptr()
+    var i = start
+    for i < text.len:
+        if raw[i] == target:
+            return i as i32
+        i += 1
+    return -1
+
+fn last_byte(text str, target u8) i32:
+    var raw = text.ptr()
+    var i = text.len
+    for:
+        if i == 0:
+            break
+        i -= 1
+        if raw[i] == target:
+            return i as i32
+    return -1
+
+fn slice(text str, start usize, end usize) str:
+    var limit = end
+    if limit > text.len:
+        limit = text.len
+    if start >= limit:
+        return ""
+    var out = vec(u8)(0)
+    var raw = text.ptr()
+    for i in range(start, limit):
+        out.push(raw[i])
+    return out.to_str()
+
+fn lower(text str) str:
+    var out = vec(u8)(0)
+    var raw = text.ptr()
+    for i in range(text.len):
+        var byte = raw[i]
+        if byte >= 65 and byte <= 90:
+            out.push(byte + 32)
+        else:
+            out.push(byte)
+    return out.to_str()
+
+fn is_alpha(byte u8) bool:
+    return (byte >= 65 and byte <= 90) or (byte >= 97 and byte <= 122)
+
+fn is_digit(byte u8) bool:
+    return byte >= 48 and byte <= 57
+
+fn is_scheme_char(byte u8) bool:
+    return is_alpha(byte) or is_digit(byte) or byte == 43 or byte == 45 or byte == 46
+
+fn valid_scheme(text str) bool:
+    if text.len == 0:
+        return false
+    var raw = text.ptr()
+    if !is_alpha(raw[0]):
+        return false
+    for i in range(1, text.len):
+        if !is_scheme_char(raw[i]):
+            return false
+    return true
+
+fn parse_port(text str) Result(i32, Err):
+    if text.len == 0:
+        return Err.Message("empty url port")
+    var raw = text.ptr()
+    var value i64 = 0
+    for i in range(text.len):
+        if !is_digit(raw[i]):
+            return Err.Message("invalid url port")
+        value = value * 10 + (raw[i] - 48) as i64
+        if value > 65535:
+            return Err.Message("url port out of range")
+    return Fine(value as i32)
+
+export fn parse(text str) Result(Url, Err):
+    ## Parse an absolute or relative URL.
+    var scheme = ""
+    var rest = text
+    var colon = find_byte(text, 0, 58)
+    if colon >= 0:
+        var candidate = slice(text, 0, colon as usize)
+        if valid_scheme(candidate):
+            scheme = lower(candidate)
+            rest = slice(text, (colon as usize) + 1, text.len)
+    var fragment = ""
+    var hash = find_byte(rest, 0, 35)
+    if hash >= 0:
+        fragment = slice(rest, (hash as usize) + 1, rest.len)
+        rest = slice(rest, 0, hash as usize)
+    var query = ""
+    var question = find_byte(rest, 0, 63)
+    if question >= 0:
+        query = slice(rest, (question as usize) + 1, rest.len)
+        rest = slice(rest, 0, question as usize)
+    var username = ""
+    var password = ""
+    var host = ""
+    var port i32 = -1
+    var authority = false
+    var path = rest
+    var raw = rest.ptr()
+    if rest.len >= 2 and raw[0] == 47 and raw[1] == 47:
+        authority = true
+        var start = 2
+        var slash = find_byte(rest, start, 47)
+        var authority_text = rest
+        if slash >= 0:
+            authority_text = slice(rest, start, slash as usize)
+            path = slice(rest, slash as usize, rest.len)
+        else:
+            authority_text = slice(rest, start, rest.len)
+            path = ""
+        var at = find_byte(authority_text, 0, 64)
+        var host_text = authority_text
+        if at >= 0:
+            var userinfo = slice(authority_text, 0, at as usize)
+            host_text = slice(authority_text, (at as usize) + 1, authority_text.len)
+            var user_colon = find_byte(userinfo, 0, 58)
+            if user_colon >= 0:
+                username = slice(userinfo, 0, user_colon as usize)
+                password = slice(userinfo, (user_colon as usize) + 1, userinfo.len)
+            else:
+                username = userinfo
+        var host_bytes = host_text.ptr()
+        if host_text.len > 0 and host_bytes[0] == 91:
+            var close = find_byte(host_text, 1, 93)
+            if close < 0:
+                return Err.Message("unterminated ipv6 url host")
+            host = slice(host_text, 0, (close as usize) + 1)
+            if close as usize + 1 < host_text.len:
+                if host_bytes[(close as usize) + 1] != 58:
+                    return Err.Message("invalid url authority")
+                var parsed_port = parse_port(slice(host_text, (close as usize) + 2, host_text.len)) else:
+                    return Err.Message("invalid url port")
+                port = parsed_port
+        else:
+            var host_colon = last_byte(host_text, 58)
+            if host_colon >= 0:
+                host = slice(host_text, 0, host_colon as usize)
+                var parsed_port = parse_port(slice(host_text, (host_colon as usize) + 1, host_text.len)) else:
+                    return Err.Message("invalid url port")
+                port = parsed_port
+            else:
+                host = host_text
+    return Fine(Url(scheme, username, password, host, port, path, query, fragment, authority))
+
+export fn default_port(url Url) i32:
+    if url.scheme == "http" or url.scheme == "ws":
+        return 80
+    if url.scheme == "https" or url.scheme == "wss":
+        return 443
+    if url.scheme == "ftp":
+        return 21
+    if url.scheme == "ssh":
+        return 22
+    return -1
+
+export fn effective_port(url Url) i32:
+    if url.port >= 0:
+        return url.port
+    return default_port(url)
+
+fn int_text(value i32) str:
+    if value == 0:
+        return "0"
+    var out = vec(u8)(0)
+    var number = value
+    if number < 0:
+        number = -number
+    for number > 0:
+        out.push((48 + number % 10) as u8)
+        number = number / 10
+    var reversed = vec(u8)(0)
+    var i = out.len
+    for:
+        if i == 0:
+            break
+        i -= 1
+        reversed.push(out[i])
+    return reversed.to_str()
+
+export fn to_str(url Url) str:
+    ## Serialize a URL without re-encoding its components.
+    var out = vec(u8)(0)
+    if url.scheme.len > 0:
+        for i in range(url.scheme.len):
+            out.push(url.scheme.ptr()[i])
+        out.push(58)
+    if url.has_authority:
+        out.push(47)
+        out.push(47)
+        if url.username.len > 0:
+            for i in range(url.username.len):
+                out.push(url.username.ptr()[i])
+            if url.password.len > 0:
+                out.push(58)
+                for i in range(url.password.len):
+                    out.push(url.password.ptr()[i])
+            out.push(64)
+        for i in range(url.host.len):
+            out.push(url.host.ptr()[i])
+        if url.port >= 0:
+            out.push(58)
+            var port = int_text(url.port)
+            for i in range(port.len):
+                out.push(port.ptr()[i])
+    for i in range(url.path.len):
+        out.push(url.path.ptr()[i])
+    if url.query.len > 0:
+        out.push(63)
+        for i in range(url.query.len):
+            out.push(url.query.ptr()[i])
+    if url.fragment.len > 0:
+        out.push(35)
+        for i in range(url.fragment.len):
+            out.push(url.fragment.ptr()[i])
+    return out.to_str()
+
+fn is_unreserved(byte u8) bool:
+    return (byte >= 65 and byte <= 90)
+        or (byte >= 97 and byte <= 122)
+        or (byte >= 48 and byte <= 57)
+        or byte == 45
+        or byte == 46
+        or byte == 95
+        or byte == 126
+
+fn hex_digit(value u8) u8:
+    if value < 10:
+        return 48 + value
+    return 55 + value
+
+fn hex_value(byte u8) i32:
+    if byte >= 48 and byte <= 57:
+        return (byte - 48) as i32
+    if byte >= 65 and byte <= 70:
+        return (byte - 55) as i32
+    if byte >= 97 and byte <= 102:
+        return (byte - 87) as i32
+    return -1
+
+fn encode_impl(text str, keep_slash bool, form bool) str:
+    var out = vec(u8)(0)
+    var raw = text.ptr()
+    for i in range(text.len):
+        var byte = raw[i]
+        if is_unreserved(byte) or (keep_slash and byte == 47):
+            out.push(byte)
+        elif form and byte == 32:
+            out.push(43)
+        else:
+            out.push(37)
+            out.push(hex_digit((byte >> 4) & 15))
+            out.push(hex_digit(byte & 15))
+    return out.to_str()
+
+export fn encode_component(text str) str:
+    ## Percent-encode everything except RFC 3986 unreserved characters.
+    return encode_impl(text, false, false)
+
+export fn encode_path(text str) str:
+    ## Percent-encode a path while keeping `/` separators.
+    return encode_impl(text, true, false)
+
+export fn encode_form(text str) str:
+    ## Encode a form/query value: spaces become `+`.
+    return encode_impl(text, false, true)
+
+fn decode_impl(text str, form bool) Result(str, Err):
+    var out = vec(u8)(0)
+    var raw = text.ptr()
+    var i usize = 0
+    for i < text.len:
+        var byte = raw[i]
+        if byte == 37:
+            if i + 2 >= text.len:
+                return Err.Message("truncated percent escape")
+            var high = hex_value(raw[i + 1])
+            var low = hex_value(raw[i + 2])
+            if high < 0 or low < 0:
+                return Err.Message("invalid percent escape")
+            out.push(((high << 4) | low) as u8)
+            i += 3
+        elif form and byte == 43:
+            out.push(32)
+            i += 1
+        else:
+            out.push(byte)
+            i += 1
+    return Fine(out.to_str())
+
+export fn decode(text str) Result(str, Err):
+    return decode_impl(text, false)
+
+export fn decode_form(text str) Result(str, Err):
+    return decode_impl(text, true)
+
+export fn parse_query(text str) Result(vec(Param), Err):
+    ## Parse an application/x-www-form-urlencoded query string.
+    var out = vec(Param)(0)
+    if text.len == 0:
+        return Fine(out)
+    var start usize = 0
+    for i in range(text.len + 1):
+        if i < text.len and raw_byte(text, i) != 38 and raw_byte(text, i) != 59:
+            continue
+        if i > start:
+            var pair = slice(text, start, i)
+            var equals = find_byte(pair, 0, 61)
+            var name = pair
+            var value = ""
+            if equals >= 0:
+                name = slice(pair, 0, equals as usize)
+                value = slice(pair, (equals as usize) + 1, pair.len)
+            var decoded_name = decode_form(name) else:
+                return Err.Message("invalid query name")
+            var decoded_value = decode_form(value) else:
+                return Err.Message("invalid query value")
+            out.push(Param(decoded_name, decoded_value))
+        start = i + 1
+    return Fine(out)
+
+fn raw_byte(text str, at usize) u8:
+    return text.ptr()[at]
+
+export fn query_param(url Url, name str) Option(str):
+    var params = parse_query(url.query) else:
+        return None
+    for i in range(params.len):
+        if params[i].name == name:
+            return Some(params[i].value)
+    return None
+
+export fn query_params(url Url) vec(Param):
+    var params = parse_query(url.query) else:
+        return vec(Param)(0)
+    return params
+
+export fn encode_query_params(params vec(Param)) str:
+    var out = vec(u8)(0)
+    for i in range(params.len):
+        if i > 0:
+            out.push(38)
+        var name = encode_form(params[i].name)
+        append_text(out, name)
+        out.push(61)
+        var value = encode_form(params[i].value)
+        append_text(out, value)
+    return out.to_str()
+
+fn append_text(out vec(u8), text str):
+    var raw = text.ptr()
+    for i in range(text.len):
+        out.push(raw[i])
+
+export fn segments(url Url) vec(str):
+    var out = vec(str)(0)
+    var path = url.path
+    if path.len == 0:
+        return out
+    var start usize = 0
+    for i in range(path.len + 1):
+        if i < path.len and path.ptr()[i] != 47:
+            continue
+        if i > start:
+            out.push(slice(path, start, i))
+        start = i + 1
+    return out
+
+fn remove_dot_segments(path str) str:
+    var parts = segments(Url("", "", "", "", -1, path, "", "", false))
+    var stack = vec(str)(0)
+    var depth usize = 0
+    for i in range(parts.len):
+        if parts[i] == ".":
+            continue
+        if parts[i] == "..":
+            if depth > 0:
+                depth -= 1
+            continue
+        if depth < stack.len:
+            stack[depth] = parts[i]
+        else:
+            stack.push(parts[i])
+        depth += 1
+    var out = vec(u8)(0)
+    var absolute = path.len > 0 and path.ptr()[0] == 47
+    if absolute:
+        out.push(47)
+    for i in range(depth):
+        if i > 0:
+            out.push(47)
+        append_text(out, stack[i])
+    if path.len > 0 and path.ptr()[path.len - 1] == 47:
+        if out.len == 0 or out.ptr()[out.len - 1] != 47:
+            out.push(47)
+    return out.to_str()
+
+fn merge_path(base Url, reference str) str:
+    if base.path.len == 0:
+        return "/" + reference
+    var slash = last_byte(base.path, 47)
+    if slash < 0:
+        return reference
+    return slice(base.path, 0, (slash as usize) + 1) + reference
+
+export fn resolve(base Url, reference Url) Url:
+    ## Resolve a reference against a base URL.
+    if reference.scheme.len > 0:
+        return reference
+    var out = reference
+    out.scheme = base.scheme
+    if !reference.has_authority:
+        out.has_authority = base.has_authority
+        out.username = base.username
+        out.password = base.password
+        out.host = base.host
+        out.port = base.port
+        if reference.path.len == 0:
+            out.path = base.path
+            if reference.query.len == 0:
+                out.query = base.query
+        elif reference.path.ptr()[0] == 47:
+            out.path = remove_dot_segments(reference.path)
+        else:
+            out.path = remove_dot_segments(merge_path(base, reference.path))
+    else:
+        out.path = remove_dot_segments(reference.path)
+    return out
+
+test "url parsing":
+    var url = parse("https://user:pass@example.com:8443/a/b?x=1&y=two#frag") else:
+        assert false
+    assert url.scheme == "https"
+    assert url.username == "user"
+    assert url.password == "pass"
+    assert url.host == "example.com"
+    assert url.port == 8443
+    assert url.path == "/a/b"
+    assert url.query == "x=1&y=two"
+    assert url.fragment == "frag"
+    assert url.has_authority
+    assert to_str(url) == "https://user:pass@example.com:8443/a/b?x=1&y=two#frag"
+
+test "url variations":
+    var url = parse("http://[::1]:8080/x") else:
+        assert false
+    assert url.host == "[::1]"
+    assert url.port == 8080
+    var plain = parse("https://example.com") else:
+        assert false
+    assert plain.path == ""
+    assert plain.port == -1
+    assert effective_port(plain) == 443
+    var http = parse("http://x") else:
+        assert false
+    assert default_port(http) == 80
+    var relative = parse("../a/b?q=1") else:
+        assert false
+    assert relative.scheme == ""
+    assert relative.path == "../a/b"
+    assert relative.query == "q=1"
+    assert !relative.has_authority
+    var dotted = parse("ftp://x/a/./b/../c") else:
+        assert false
+    assert effective_port(dotted) == 21
+    match parse("http://x:99999/"):
+        Fine(_):
+            assert false
+        Err(_):
+            assert true
+    match parse("http://x:abc/"):
+        Fine(_):
+            assert false
+        Err(_):
+            assert true
+
+test "percent encoding":
+    assert encode_component("a b/c?d") == "a%20b%2Fc%3Fd"
+    assert encode_path("/a b/c") == "/a%20b/c"
+    assert encode_form("a b+c") == "a+b%2Bc"
+    var plain = decode("a%20b%2Fc") else:
+        assert false
+    assert plain == "a b/c"
+    var form = decode_form("a+b%2Bc") else:
+        assert false
+    assert form == "a b+c"
+    var decoded = decode("%41%42") else:
+        assert false
+    assert decoded == "AB"
+    match decode("%4"):
+        Fine(_):
+            assert false
+        Err(_):
+            assert true
+    match decode("%zz"):
+        Fine(_):
+            assert false
+        Err(_):
+            assert true
+
+test "query parameters":
+    var url = parse("https://x/?q=hello+world&tag=a%26b&empty=") else:
+        assert false
+    var value = query_param(url, "q") else:
+        assert false
+    assert value == "hello world"
+    var tag = query_param(url, "tag") else:
+        assert false
+    assert tag == "a&b"
+    var params = query_params(url)
+    assert params.len == 3
+    assert params[2].name == "empty" and params[2].value == ""
+    var encoded = encode_query_params(params)
+    assert encoded == "q=hello+world&tag=a%26b&empty="
+    var again = parse_query(encoded) else:
+        assert false
+    assert again.len == 3 and again[0].value == "hello world"
+
+test "url joining and segments":
+    var base = parse("https://example.com/a/b/c?old=1") else:
+        assert false
+    var relative = parse("../d?new=2") else:
+        assert false
+    var joined = resolve(base, relative)
+    assert joined.scheme == "https"
+    assert joined.host == "example.com"
+    assert joined.path == "/a/d"
+    var root_url = parse("/root") else:
+        assert false
+    var direct = resolve(base, root_url)
+    assert direct.path == "/root"
+    var other = parse("http://other/z") else:
+        assert false
+    var absolute = resolve(base, other)
+    assert absolute.host == "other"
+    assert segments(base).len == 3
+    assert segments(base)[0] == "a"

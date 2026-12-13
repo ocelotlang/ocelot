@@ -1,0 +1,748 @@
+# A small XML DOM parser and writer.
+#
+# Namespaces are preserved as written on element and attribute names; DTDs are
+# skipped rather than expanded, so external entities are never loaded.
+use std/encoding/unicode
+
+export enum NodeKind:
+    Element
+    Text
+    Comment
+    CData
+
+export type Attribute:
+    name  str
+    value str
+
+export type Node:
+    kind       NodeKind
+    name       str
+    text       str
+    attributes vec(Attribute)
+    children   vec(ref Node)
+
+export type Document:
+    root       Option(ref Node)
+    version    str
+    encoding   str
+    standalone str
+
+type Parser:
+    text str
+    at   usize
+
+fn byte_at(text str, at usize) u8:
+    return text.ptr()[at]
+
+fn is_space(byte u8) bool:
+    return byte == 32 or byte == 9 or byte == 10 or byte == 13
+
+fn is_name_start(byte u8) bool:
+    return (byte >= 65 and byte <= 90)
+        or (byte >= 97 and byte <= 122)
+        or byte == 95
+        or byte == 58
+        or byte >= 0x80
+
+fn is_name_char(byte u8) bool:
+    return is_name_start(byte)
+        or (byte >= 48 and byte <= 57)
+        or byte == 45
+        or byte == 46
+
+fn skip_space(parser ref Parser):
+    for parser.at < parser.text.len and is_space(byte_at(parser.text, parser.at)):
+        parser.at += 1
+
+fn starts_with(parser ref Parser, marker str) bool:
+    if parser.at + marker.len > parser.text.len:
+        return false
+    var raw = parser.text.ptr()
+    var other = marker.ptr()
+    for i in range(marker.len):
+        if raw[parser.at + i] != other[i]:
+            return false
+    return true
+
+fn expect(parser ref Parser, marker str) Result(bool, Err):
+    if !starts_with(parser, marker):
+        return Err.Message("unexpected XML token")
+    parser.at += marker.len
+    return Fine(true)
+
+fn parse_name(parser ref Parser) Result(str, Err):
+    if parser.at >= parser.text.len or !is_name_start(byte_at(parser.text, parser.at)):
+        return Err.Message("expected XML name")
+    var start = parser.at
+    parser.at += 1
+    for parser.at < parser.text.len and is_name_char(byte_at(parser.text, parser.at)):
+        parser.at += 1
+    var out = vec(u8)(0)
+    var raw = parser.text.ptr()
+    for i in range(start, parser.at):
+        out.push(raw[i])
+    return Fine(out.to_str())
+
+fn append_rune(out vec(u8), value rune) bool:
+    var encoded = unicode.encode_utf8(value) else:
+        return false
+    for i in range(encoded.len):
+        out.push(encoded[i])
+    return true
+
+fn decode_text(text str) Result(str, Err):
+    var out = vec(u8)(0)
+    var raw = text.ptr()
+    var at usize = 0
+    for at < text.len:
+        if raw[at] != 38:
+            out.push(raw[at])
+            at += 1
+            continue
+        var end = at + 1
+        for end < text.len:
+            if raw[end] == 59:
+                break
+            end += 1
+        if end >= text.len:
+            return Err.Message("unterminated XML entity")
+        var name = vec(u8)(0)
+        for i in range(at + 1, end):
+            name.push(raw[i])
+        var value = name.to_str()
+        var rune_value = 0 as rune
+        var decoded = true
+        if value == "amp":
+            rune_value = '&'
+        elif value == "lt":
+            rune_value = '<'
+        elif value == "gt":
+            rune_value = '>'
+        elif value == "quot":
+            rune_value = '"'
+        elif value == "apos":
+            rune_value = '\''
+        elif value.len > 1 and raw[at + 1] == 35:
+            var number u32 = 0
+            var start = at + 2
+            var radix u32 = 10
+            if start < end and (raw[start] == 120 or raw[start] == 88):
+                radix = 16
+                start += 1
+            if start >= end:
+                return Err.Message("invalid XML character reference")
+            for i in range(start, end):
+                var digit u32 = 0
+                var byte = raw[i]
+                if byte >= 48 and byte <= 57:
+                    digit = (byte - 48) as u32
+                elif radix == 16 and byte >= 65 and byte <= 70:
+                    digit = (byte - 55) as u32
+                elif radix == 16 and byte >= 97 and byte <= 102:
+                    digit = (byte - 87) as u32
+                else:
+                    return Err.Message("invalid XML character reference")
+                number = number * radix + digit
+                if number > 0x10FFFF:
+                    return Err.Message("XML character reference out of range")
+            rune_value = number as rune
+            if !unicode.is_scalar(rune_value):
+                return Err.Message("invalid XML character reference")
+        else:
+            decoded = false
+        if !decoded:
+            return Err.Message("unknown XML entity")
+        if !append_rune(out, rune_value):
+            return Err.Message("invalid XML character")
+        at = end + 1
+    return Fine(out.to_str())
+
+fn text_node(text str) ref Node:
+    return make Node(NodeKind.Text, "", text, vec(Attribute)(0), vec(ref Node)(0))
+
+fn comment_node(text str) ref Node:
+    return make Node(NodeKind.Comment, "", text, vec(Attribute)(0), vec(ref Node)(0))
+
+fn cdata_node(text str) ref Node:
+    return make Node(NodeKind.CData, "", text, vec(Attribute)(0), vec(ref Node)(0))
+
+fn skip_comment(parser ref Parser) Result(str, Err):
+    var start = parser.at
+    for parser.at < parser.text.len:
+        if starts_with(parser, "-->"):
+            var content = vec(u8)(0)
+            var raw = parser.text.ptr()
+            for i in range(start, parser.at):
+                content.push(raw[i])
+            parser.at += 3
+            return Fine(content.to_str())
+        parser.at += 1
+    return Err.Message("unterminated XML comment")
+
+fn skip_processing_instruction(parser ref Parser) Result(str, Err):
+    var start = parser.at
+    for parser.at < parser.text.len:
+        if starts_with(parser, "?>"):
+            var content = vec(u8)(0)
+            var raw = parser.text.ptr()
+            for i in range(start, parser.at):
+                content.push(raw[i])
+            parser.at += 2
+            return Fine(content.to_str())
+        parser.at += 1
+    return Err.Message("unterminated XML processing instruction")
+
+fn skip_doctype(parser ref Parser) Result(bool, Err):
+    var depth = 0
+    var quote u8 = 0
+    for parser.at < parser.text.len:
+        var byte = byte_at(parser.text, parser.at)
+        if quote != 0:
+            if byte == quote:
+                quote = 0
+        elif byte == 34 or byte == 39:
+            quote = byte
+        elif byte == 91:
+            depth += 1
+        elif byte == 93 and depth > 0:
+            depth -= 1
+        elif byte == 62 and depth == 0:
+            parser.at += 1
+            return Fine(true)
+        parser.at += 1
+    return Err.Message("unterminated XML doctype")
+
+fn parse_attributes(parser ref Parser) Result(vec(Attribute), Err):
+    var attributes = vec(Attribute)(0)
+    for:
+        skip_space(parser)
+        if starts_with(parser, "/>") or starts_with(parser, ">"):
+            return Fine(attributes)
+        var name = parse_name(parser) else:
+            return Err.Message("invalid XML attribute")
+        for i in range(attributes.len):
+            if attributes[i].name == name:
+                return Err.Message("duplicate XML attribute")
+        skip_space(parser)
+        if expect(parser, "=") is Err(_):
+            return Err.Message("expected `=` after XML attribute")
+        skip_space(parser)
+        if parser.at >= parser.text.len:
+            return Err.Message("truncated XML attribute")
+        var quote = byte_at(parser.text, parser.at)
+        if quote != 34 and quote != 39:
+            return Err.Message("expected quoted XML attribute")
+        parser.at += 1
+        var start = parser.at
+        for parser.at < parser.text.len and byte_at(parser.text, parser.at) != quote:
+            parser.at += 1
+        if parser.at >= parser.text.len:
+            return Err.Message("unterminated XML attribute")
+        var raw = vec(u8)(0)
+        var source = parser.text.ptr()
+        for i in range(start, parser.at):
+            raw.push(source[i])
+        parser.at += 1
+        var value = decode_text(raw.to_str()) else:
+            return Err.Message("invalid XML attribute value")
+        attributes.push(Attribute(name, value))
+
+fn parse_element(parser ref Parser) Result(ref Node, Err):
+    if expect(parser, "<") is Err(_):
+        return Err.Message("expected XML element")
+    var name = parse_name(parser) else:
+        return Err.Message("invalid XML element name")
+    var attributes = parse_attributes(parser) else:
+        return Err.Message("invalid XML attributes")
+    var children = vec(ref Node)(0)
+    if starts_with(parser, "/>"):
+        parser.at += 2
+        return Fine(make Node(NodeKind.Element, name, "", attributes, children))
+    if expect(parser, ">") is Err(_):
+        return Err.Message("expected end of XML start tag")
+    for:
+        if parser.at >= parser.text.len:
+            return Err.Message("unclosed XML element")
+        if starts_with(parser, "</"):
+            parser.at += 2
+            var closing = parse_name(parser) else:
+                return Err.Message("invalid XML closing tag")
+            if closing != name:
+                return Err.Message("mismatched XML closing tag")
+            skip_space(parser)
+            if expect(parser, ">") is Err(_):
+                return Err.Message("expected `>` after XML closing tag")
+            return Fine(make Node(NodeKind.Element, name, "", attributes, children))
+        if starts_with(parser, "<!--"):
+            parser.at += 4
+            var content = skip_comment(parser) else:
+                return Err.Message("invalid XML comment")
+            children.push(comment_node(content))
+            continue
+        if starts_with(parser, "<![CDATA["):
+            parser.at += 9
+            var start = parser.at
+            for:
+                if parser.at >= parser.text.len:
+                    return Err.Message("unterminated XML CDATA section")
+                if starts_with(parser, "]]>"):
+                    var raw = vec(u8)(0)
+                    var source = parser.text.ptr()
+                    for i in range(start, parser.at):
+                        raw.push(source[i])
+                    parser.at += 3
+                    children.push(cdata_node(raw.to_str()))
+                    break
+                parser.at += 1
+            continue
+        if starts_with(parser, "<?"):
+            parser.at += 2
+            var ignored = skip_processing_instruction(parser) else:
+                return Err.Message("invalid XML processing instruction")
+            continue
+        if starts_with(parser, "<!"):
+            return Err.Message("unexpected XML declaration in element")
+        if starts_with(parser, "<"):
+            var child = parse_element(parser) else:
+                return Err.Message("invalid XML child element")
+            children.push(child)
+            continue
+        var text_start = parser.at
+        for parser.at < parser.text.len and byte_at(parser.text, parser.at) != 60:
+            parser.at += 1
+        var raw = vec(u8)(0)
+        var source = parser.text.ptr()
+        for i in range(text_start, parser.at):
+            raw.push(source[i])
+        if raw.len > 0:
+            var decoded = decode_text(raw.to_str()) else:
+                return Err.Message("invalid XML text")
+            children.push(text_node(decoded))
+    return Err.Message("unclosed XML element")
+
+fn declaration_value(declaration str, key str) str:
+    var raw = declaration.ptr()
+    var i usize = 0
+    for i + key.len <= declaration.len:
+        var same = true
+        for j in range(key.len):
+            if raw[i + j] != key.ptr()[j]:
+                same = false
+                break
+        if same:
+            var at = i + key.len
+            for at < declaration.len and is_space(raw[at]):
+                at += 1
+            if at < declaration.len and raw[at] == 61:
+                at += 1
+                for at < declaration.len and is_space(raw[at]):
+                    at += 1
+                if at < declaration.len and (raw[at] == 34 or raw[at] == 39):
+                    var quote = raw[at]
+                    at += 1
+                    var start = at
+                    for at < declaration.len and raw[at] != quote:
+                        at += 1
+                    var out = vec(u8)(0)
+                    for k in range(start, at):
+                        out.push(raw[k])
+                    return out.to_str()
+        i += 1
+    return ""
+
+fn at_xml_declaration(parser ref Parser) bool:
+    if !starts_with(parser, "<?xml"):
+        return false
+    var after = parser.at + 5
+    if after >= parser.text.len:
+        return false
+    var byte = byte_at(parser.text, after)
+    return is_space(byte) or byte == 63
+
+export fn parse_document(text str) Result(Document, Err):
+    ## Parse a complete XML document.
+    var start usize = 0
+    if text.len >= 3 and byte_at(text, 0) == 0xEF and byte_at(text, 1) == 0xBB and byte_at(text, 2) == 0xBF:
+        start = 3
+    var parser = make Parser(text, start)
+    var version = ""
+    var encoding = ""
+    var standalone = ""
+    skip_space(parser)
+    if at_xml_declaration(parser):
+        parser.at += 5
+        var declaration = skip_processing_instruction(parser) else:
+            return Err.Message("invalid XML declaration")
+        version = declaration_value(declaration, "version")
+        encoding = declaration_value(declaration, "encoding")
+        standalone = declaration_value(declaration, "standalone")
+    for:
+        skip_space(parser)
+        if parser.at >= text.len:
+            break
+        if starts_with(parser, "<!--"):
+            parser.at += 4
+            var ignored = skip_comment(parser) else:
+                return Err.Message("invalid XML comment")
+            continue
+        if starts_with(parser, "<?"):
+            parser.at += 2
+            var ignored = skip_processing_instruction(parser) else:
+                return Err.Message("invalid XML processing instruction")
+            continue
+        if starts_with(parser, "<!DOCTYPE") or starts_with(parser, "<!doctype"):
+            var ignored = skip_doctype(parser) else:
+                return Err.Message("invalid XML doctype")
+            continue
+        break
+    if parser.at >= text.len:
+        return Fine(Document(None, version, encoding, standalone))
+    var root = parse_element(parser) else:
+        return Err.Message("invalid XML root element")
+    skip_space(parser)
+    for:
+        if parser.at >= text.len:
+            break
+        if starts_with(parser, "<!--"):
+            parser.at += 4
+            var ignored = skip_comment(parser) else:
+                return Err.Message("invalid XML comment")
+            skip_space(parser)
+            continue
+        if starts_with(parser, "<?"):
+            parser.at += 2
+            var ignored = skip_processing_instruction(parser) else:
+                return Err.Message("invalid XML processing instruction")
+            skip_space(parser)
+            continue
+        return Err.Message("multiple XML root elements")
+    return Fine(Document(Some(root), version, encoding, standalone))
+
+export fn parse(text str) Result(ref Node, Err):
+    ## Parse a document and return its root element.
+    var document = parse_document(text) else:
+        return Err.Message("invalid XML document")
+    var root = document.root else:
+        return Err.Message("XML document has no root element")
+    return Fine(root)
+
+fn is_element_kind(kind NodeKind) bool:
+    if kind is Element:
+        return true
+    return false
+
+fn is_text_kind(kind NodeKind) bool:
+    if kind is Text:
+        return true
+    return false
+
+fn is_cdata_kind(kind NodeKind) bool:
+    if kind is CData:
+        return true
+    return false
+
+export fn is_element(node ref Node) bool:
+    return is_element_kind(node.kind)
+
+export fn element_name(node ref Node) Option(str):
+    if node.kind is Element:
+        return Some(node.name)
+    return None
+
+export fn attribute(node ref Node, name str) Option(str):
+    for i in range(node.attributes.len):
+        if node.attributes[i].name == name:
+            return Some(node.attributes[i].value)
+    return None
+
+export fn has_attribute(node ref Node, name str) bool:
+    if attribute(node, name) is Some(_):
+        return true
+    return false
+
+export fn child(node ref Node, name str) Option(ref Node):
+    for i in range(node.children.len):
+        var item = node.children[i]
+        if is_element_kind(item.kind) and item.name == name:
+            return Some(item)
+    return None
+
+export fn children(node ref Node, name str) vec(ref Node):
+    var out = vec(ref Node)(0)
+    for i in range(node.children.len):
+        var item = node.children[i]
+        if is_element_kind(item.kind) and item.name == name:
+            out.push(item)
+    return out
+
+fn collect_text(node ref Node, out vec(u8)):
+    if is_text_kind(node.kind) or is_cdata_kind(node.kind):
+        var raw = node.text.ptr()
+        for i in range(node.text.len):
+            out.push(raw[i])
+        return
+    for i in range(node.children.len):
+        collect_text(node.children[i], out)
+
+export fn text_content(node ref Node) str:
+    var out = vec(u8)(0)
+    collect_text(node, out)
+    return out.to_str()
+
+export fn find(node ref Node, name str) Option(ref Node):
+    if is_element_kind(node.kind) and node.name == name:
+        return Some(node)
+    for i in range(node.children.len):
+        var found = find(node.children[i], name) else:
+            continue
+        return Some(found)
+    return None
+
+fn find_all_into(node ref Node, name str, out vec(ref Node)):
+    if is_element_kind(node.kind) and node.name == name:
+        out.push(node)
+    for i in range(node.children.len):
+        find_all_into(node.children[i], name, out)
+
+export fn find_all(node ref Node, name str) vec(ref Node):
+    var out = vec(ref Node)(0)
+    find_all_into(node, name, out)
+    return out
+
+export fn local_name(name str) str:
+    var raw = name.ptr()
+    for i in range(name.len):
+        if raw[i] == 58:
+            var out = vec(u8)(0)
+            for j in range(i + 1, name.len):
+                out.push(raw[j])
+            return out.to_str()
+    return name
+
+export fn prefix(name str) str:
+    var raw = name.ptr()
+    for i in range(name.len):
+        if raw[i] == 58:
+            var out = vec(u8)(0)
+            for j in range(i):
+                out.push(raw[j])
+            return out.to_str()
+    return ""
+
+fn append(out vec(u8), text str):
+    var raw = text.ptr()
+    for i in range(text.len):
+        out.push(raw[i])
+
+export fn escape_text(text str) str:
+    var out = vec(u8)(0)
+    var raw = text.ptr()
+    for i in range(text.len):
+        var byte = raw[i]
+        if byte == 38:
+            append(out, "&amp;")
+        elif byte == 60:
+            append(out, "&lt;")
+        elif byte == 62:
+            append(out, "&gt;")
+        else:
+            out.push(byte)
+    return out.to_str()
+
+export fn escape_attribute(text str) str:
+    var out = vec(u8)(0)
+    var raw = text.ptr()
+    for i in range(text.len):
+        var byte = raw[i]
+        if byte == 38:
+            append(out, "&amp;")
+        elif byte == 60:
+            append(out, "&lt;")
+        elif byte == 62:
+            append(out, "&gt;")
+        elif byte == 34:
+            append(out, "&quot;")
+        elif byte == 39:
+            append(out, "&apos;")
+        else:
+            out.push(byte)
+    return out.to_str()
+
+fn render_node(node ref Node, out vec(u8)):
+    if node.kind is Text:
+        append(out, escape_text(node.text))
+        return
+    if node.kind is Comment:
+        append(out, "<!--")
+        append(out, node.text)
+        append(out, "-->")
+        return
+    if node.kind is CData:
+        append(out, "<![CDATA[")
+        append(out, node.text)
+        append(out, "]]>")
+        return
+    out.push(60)
+    append(out, node.name)
+    for i in range(node.attributes.len):
+        out.push(32)
+        append(out, node.attributes[i].name)
+        append(out, "=\"")
+        append(out, escape_attribute(node.attributes[i].value))
+        out.push(34)
+    if node.children.len == 0:
+        append(out, "/>")
+        return
+    out.push(62)
+    for i in range(node.children.len):
+        render_node(node.children[i], out)
+    append(out, "</")
+    append(out, node.name)
+    out.push(62)
+
+export fn render(node ref Node) str:
+    ## Serialize a node compactly.
+    var out = vec(u8)(0)
+    render_node(node, out)
+    return out.to_str()
+
+export fn render_document(document Document) str:
+    var out = vec(u8)(0)
+    if document.version.len > 0:
+        append(out, "<?xml version=\"")
+        append(out, escape_attribute(document.version))
+        out.push(34)
+        if document.encoding.len > 0:
+            append(out, " encoding=\"")
+            append(out, escape_attribute(document.encoding))
+            out.push(34)
+        if document.standalone.len > 0:
+            append(out, " standalone=\"")
+            append(out, escape_attribute(document.standalone))
+            out.push(34)
+        append(out, "?>")
+    var root = document.root else:
+        return out.to_str()
+    render_node(root, out)
+    return out.to_str()
+
+fn text_of(node ref Node) str:
+    return text_content(node)
+
+test "xml parsing":
+    var root = parse("<root a=\"1\" b='two'><child>hello</child><empty/></root>") else:
+        assert false
+    assert root.name == "root"
+    assert root.attributes.len == 2
+    var a = attribute(root, "a") else:
+        assert false
+    assert a == "1"
+    assert has_attribute(root, "b")
+    assert !has_attribute(root, "c")
+    var child = child(root, "child") else:
+        assert false
+    assert text_of(child) == "hello"
+    assert children(root, "empty").len == 1
+    assert text_of(root) == "hello"
+    var found = find(root, "empty") else:
+        assert false
+    assert found.name == "empty"
+
+test "xml entities and cdata":
+    var root = parse("<p>a &amp; b &lt; c &#65; &#x1F600;</p>") else:
+        assert false
+    assert text_of(root) == "a & b < c A 😀"
+    var data = parse("<p><![CDATA[a & b < c]]></p>") else:
+        assert false
+    assert text_of(data) == "a & b < c"
+    match parse("<p>&unknown;</p>"):
+        Fine(_):
+            assert false
+        Err(_):
+            assert true
+    var quoted = parse("<p x=\"&quot;q&quot; &apos;a&apos;\"/>") else:
+        assert false
+    var value = attribute(quoted, "x") else:
+        assert false
+    assert value == "\"q\" 'a'"
+
+test "xml document and comments":
+    var document = parse_document("<?xml version=\"1.0\" encoding=\"UTF-8\"?><r><!--note--><a>1</a><a>2</a></r>") else:
+        assert false
+    assert document.version == "1.0"
+    assert document.encoding == "UTF-8"
+    var root = document.root else:
+        assert false
+    assert root.name == "r"
+    assert find_all(root, "a").len == 2
+    match find(root, "missing"):
+        Some(_):
+            assert false
+        None:
+            assert true
+    var rendered = render_document(document)
+    assert rendered == "<?xml version=\"1.0\" encoding=\"UTF-8\"?><r><!--note--><a>1</a><a>2</a></r>"
+    var again = parse(rendered) else:
+        assert false
+    assert find_all(again, "a").len == 2
+    var marked_bytes = vec(u8)[0xEF, 0xBB, 0xBF]
+    var xml_text = "<r><a/></r>"
+    for i in range(xml_text.len):
+        marked_bytes.push(xml_text.ptr()[i])
+    var marked = parse(marked_bytes.to_str()) else:
+        assert false
+    assert find_all(marked, "a").len == 1
+
+test "xml namespaces":
+    var root = parse("<ns:root xmlns:ns=\"urn:x\"><ns:item ns:id=\"1\"/></ns:root>") else:
+        assert false
+    assert prefix(root.name) == "ns"
+    assert local_name(root.name) == "root"
+    var item = child(root, "ns:item") else:
+        assert false
+    assert local_name(item.name) == "item"
+    var id = attribute(item, "ns:id") else:
+        assert false
+    assert id == "1"
+
+test "xml errors":
+    match parse("<a><b></a></b>"):
+        Fine(_):
+            assert false
+        Err(_):
+            assert true
+    match parse("<a>"):
+        Fine(_):
+            assert false
+        Err(_):
+            assert true
+    match parse("<a x=\"1\" x=\"2\"/>"):
+        Fine(_):
+            assert false
+        Err(_):
+            assert true
+    match parse("<a/><b/>"):
+        Fine(_):
+            assert false
+        Err(_):
+            assert true
+    match parse(""):
+        Fine(_):
+            assert false
+        Err(_):
+            assert true
+    match parse("<!-- only a comment -->"):
+        Fine(_):
+            assert false
+        Err(_):
+            assert true
+
+test "xml escaping and rendering":
+    var root = parse("<p x=\"a&amp;b\">1 &lt; 2</p>") else:
+        assert false
+    assert render(root) == "<p x=\"a&amp;b\">1 &lt; 2</p>"
+    assert escape_text("a & b < c > d") == "a &amp; b &lt; c &gt; d"
+    assert escape_attribute("\"a\" 'b'") == "&quot;a&quot; &apos;b&apos;"
+    var empty = parse("<x/>") else:
+        assert false
+    assert render(empty) == "<x/>"

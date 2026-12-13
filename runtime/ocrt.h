@@ -237,6 +237,12 @@ void oc_fs_free_list(uint8_t **list);
 const char *oc_fs_cwd(void);
 const char *oc_fs_temp_dir(void);
 
+const char *oc_env_get(const char *name);
+bool oc_env_has(const char *name);
+bool oc_env_set(const char *name, const char *value);
+bool oc_env_unset(const char *name);
+const char *oc_env_all(void);
+
 int oc_process_run(const char *command);
 const char *oc_process_output(const char *command, int *status);
 intptr_t oc_process_spawn(const char *command);

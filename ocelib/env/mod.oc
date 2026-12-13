@@ -1,0 +1,180 @@
+# Process environment variables.
+
+extern "C" fn oc_env_get(name str) str :: "oc_env_get"
+extern "C" fn oc_env_has(name str) bool :: "oc_env_has"
+extern "C" fn oc_env_set(name str, value str) bool :: "oc_env_set"
+extern "C" fn oc_env_unset(name str) bool :: "oc_env_unset"
+extern "C" fn oc_env_all() str :: "oc_env_all"
+
+export type Variable:
+    name  str
+    value str
+
+fn valid_name(name str) bool:
+    if name.len == 0:
+        return false
+    var data = name.ptr()
+    for i in range(name.len):
+        if data[i] == 61:
+            return false
+    return true
+
+export fn get(name str) Option(str):
+    ## Look up a variable; `None` means it is not present.
+    if !oc_env_has(name):
+        return None
+    return Some(oc_env_get(name))
+
+export fn get_or(name str, fallback str) str:
+    var value = get(name) else:
+        return fallback
+    return value
+
+export fn has(name str) bool:
+    return oc_env_has(name)
+
+export fn set(name str, value str) bool:
+    ## Set a variable, replacing any existing value.
+    if !valid_name(name):
+        return false
+    return oc_env_set(name, value)
+
+export fn unset(name str) bool:
+    ## Remove a variable.
+    if !valid_name(name):
+        return false
+    return oc_env_unset(name)
+
+export fn all() vec(Variable):
+    ## Snapshot the environment. Values containing a newline span entries,
+    ## so prefer `get` for exact values.
+    var out = vec(Variable)(0)
+    var text = oc_env_all()
+    var raw = text.ptr()
+    var start usize = 0
+    for i in range(text.len):
+        if raw[i] != 10:
+            continue
+        if i > start:
+            var line = vec(u8)(0)
+            for j in range(start, i):
+                line.push(raw[j])
+            var data = line.to_str()
+            var bytes = data.ptr()
+            var split usize = 0
+            var found = false
+            for k in range(data.len):
+                if bytes[k] == 61:
+                    split = k
+                    found = true
+                    break
+            if found:
+                out.push(Variable(substring(data, 0, split), substring(data, split + 1, data.len)))
+        start = i + 1
+    if start < text.len:
+        var line = vec(u8)(0)
+        for j in range(start, text.len):
+            line.push(raw[j])
+        var data = line.to_str()
+        var bytes = data.ptr()
+        var split usize = 0
+        var found = false
+        for k in range(data.len):
+            if bytes[k] == 61:
+                split = k
+                found = true
+                break
+        if found:
+            out.push(Variable(substring(data, 0, split), substring(data, split + 1, data.len)))
+    return out
+
+export fn keys() vec(str):
+    var out = vec(str)(0)
+    var variables = all()
+    for i in range(variables.len):
+        out.push(variables[i].name)
+    return out
+
+export fn home() Option(str):
+    var value = get("HOME") else:
+        return get("USERPROFILE")
+    return Some(value)
+
+export fn temp() Option(str):
+    var value = get("TMPDIR") else:
+        var fallback = get("TEMP") else:
+            return get("TMP")
+        return Some(fallback)
+    return Some(value)
+
+export fn args() vec(str):
+    ## Process arguments, including the executable name.
+    return :io.argv()
+
+fn substring(text str, start usize, end usize) str:
+    var limit = end
+    if limit > text.len:
+        limit = text.len
+    if start >= limit:
+        return ""
+    var out = vec(u8)(0)
+    var raw = text.ptr()
+    for i in range(start, limit):
+        out.push(raw[i])
+    return out.to_str()
+
+test "environment variables":
+    var name = "OCELOT_ENV_MODULE_TEST"
+    unset(name)
+    assert !has(name)
+    match get(name):
+        Some(_):
+            assert false
+        None:
+            assert true
+    assert get_or(name, "fallback") == "fallback"
+    assert set(name, "hello")
+    assert has(name)
+    var value = get(name) else:
+        assert false
+    assert value == "hello"
+    assert get_or(name, "fallback") == "hello"
+    assert set(name, "world")
+    var value = get(name) else:
+        assert false
+    assert value == "world"
+    assert set(name, "")
+    assert has(name)
+    var empty = get(name) else:
+        assert false
+    assert empty == ""
+    assert unset(name)
+    assert !has(name)
+    assert !set("", "value")
+    assert !set("BAD=NAME", "value")
+    assert !unset("BAD=NAME")
+
+test "environment listing":
+    var name = "OCELOT_ENV_LISTING_TEST"
+    assert set(name, "listed")
+    var variables = all()
+    var found = false
+    for i in range(variables.len):
+        if variables[i].name == name:
+            found = true
+            assert variables[i].value == "listed"
+    assert found
+    var names = keys()
+    assert names.len == variables.len
+    assert unset(name)
+    match home():
+        Some(value):
+            assert value.len >= 0
+        None:
+            assert true
+    match temp():
+        Some(value):
+            assert value.len >= 0
+        None:
+            assert true
+    assert args().len >= 0

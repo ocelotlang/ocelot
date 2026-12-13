@@ -1,0 +1,303 @@
+# RFC 4180-style CSV parsing and writing.
+
+export type Table:
+    headers vec(str)
+    rows    vec(vec(str))
+
+export type Reader:
+    text      str
+    at        usize
+    delimiter u8
+    quote     u8
+
+export fn new_reader(text str) ref Reader:
+    return make Reader(text, 0, 44, 34)
+
+export fn new_reader_with(text str, delimiter rune, quote rune) ref Reader:
+    return make Reader(text, 0, delimiter as u8, quote as u8)
+
+fn finished(reader ref Reader) bool:
+    return reader.at >= reader.text.len
+
+fn push_slice(fields vec(str), text str, start usize, end usize):
+    var out = vec(u8)(0)
+    var raw = text.ptr()
+    for i in range(start, end):
+        out.push(raw[i])
+    fields.push(out.to_str())
+
+fn parse_quoted(reader ref Reader) Result(str, Err):
+    var out = vec(u8)(0)
+    var raw = reader.text.ptr()
+    for:
+        if reader.at >= reader.text.len:
+            return Err.Message("unterminated quoted csv field")
+        var byte = raw[reader.at]
+        reader.at += 1
+        if byte == reader.quote:
+            if reader.at < reader.text.len and raw[reader.at] == reader.quote:
+                out.push(reader.quote)
+                reader.at += 1
+            else:
+                return Fine(out.to_str())
+        else:
+            out.push(byte)
+    return Err.Message("unterminated quoted csv field")
+
+export fn next(reader ref Reader) Result(Option(vec(str)), Err):
+    ## Read one row, or return `None` at end of input.
+    if finished(reader):
+        return Fine(None)
+    var fields = vec(str)(0)
+    var raw = reader.text.ptr()
+    for:
+        if finished(reader):
+            fields.push("")
+            return Fine(Some(fields))
+        var byte = raw[reader.at]
+        if byte == reader.quote:
+            reader.at += 1
+            var field = parse_quoted(reader) else:
+                return Err.Message("invalid quoted csv field")
+            fields.push(field)
+            if finished(reader):
+                return Fine(Some(fields))
+            var next_byte = raw[reader.at]
+            if next_byte != reader.delimiter and next_byte != 10 and next_byte != 13:
+                return Err.Message("unexpected character after quoted csv field")
+        else:
+            var start = reader.at
+            for:
+                if finished(reader):
+                    break
+                var current = raw[reader.at]
+                if current == reader.delimiter or current == 10 or current == 13:
+                    break
+                reader.at += 1
+            push_slice(fields, reader.text, start, reader.at)
+        if finished(reader):
+            return Fine(Some(fields))
+        var separator = raw[reader.at]
+        if separator == reader.delimiter:
+            reader.at += 1
+            if finished(reader):
+                fields.push("")
+                return Fine(Some(fields))
+            continue
+        if separator == 13:
+            reader.at += 1
+            if !finished(reader) and raw[reader.at] == 10:
+                reader.at += 1
+            return Fine(Some(fields))
+        if separator == 10:
+            reader.at += 1
+            return Fine(Some(fields))
+        return Err.Message("invalid csv separator")
+    return Fine(Some(fields))
+
+export fn parse(text str) Result(vec(vec(str)), Err):
+    ## Parse comma-separated text.
+    return parse_with(text, ',', '"')
+
+export fn parse_with(text str, delimiter rune, quote rune) Result(vec(vec(str)), Err):
+    var reader = new_reader_with(text, delimiter, quote)
+    var rows = vec(vec(str))(0)
+    for:
+        var row = next(reader) else:
+            return Err.Message("invalid csv input")
+        var fields = row else:
+            break
+        rows.push(fields)
+    return Fine(rows)
+
+export fn parse_table(text str) Result(Table, Err):
+    ## Parse CSV and treat the first row as a header row.
+    var rows = parse(text) else:
+        return Err.Message("invalid csv input")
+    if rows.len == 0:
+        return Fine(Table(vec(str)(0), vec(vec(str))(0)))
+    var headers = rows[0]
+    var body = vec(vec(str))(0)
+    for i in range(1, rows.len):
+        body.push(rows[i])
+    return Fine(Table(headers, body))
+
+export fn header_index(table Table, name str) Option(usize):
+    for i in range(table.headers.len):
+        if table.headers[i] == name:
+            return Some(i)
+    return None
+
+export fn column(table Table, name str) Option(vec(str)):
+    var index = header_index(table, name) else:
+        return None
+    var out = vec(str)(0)
+    for i in range(table.rows.len):
+        if index < table.rows[i].len:
+            out.push(table.rows[i][index])
+        else:
+            out.push("")
+    return Some(out)
+
+fn needs_quote(field str, delimiter u8, quote u8) bool:
+    if field.len == 0:
+        return false
+    var raw = field.ptr()
+    if raw[0] == 32 or raw[field.len - 1] == 32:
+        return true
+    for i in range(field.len):
+        var byte = raw[i]
+        if byte == delimiter or byte == quote or byte == 10 or byte == 13:
+            return true
+    return false
+
+fn append(out vec(u8), text str):
+    var raw = text.ptr()
+    for i in range(text.len):
+        out.push(raw[i])
+
+export fn format_row(fields vec(str)) str:
+    ## Format one row without a trailing newline.
+    var out = vec(u8)(0)
+    for i in range(fields.len):
+        if i > 0:
+            out.push(44)
+        var field = fields[i]
+        if needs_quote(field, 44, 34):
+            out.push(34)
+            var raw = field.ptr()
+            for j in range(field.len):
+                if raw[j] == 34:
+                    out.push(34)
+                out.push(raw[j])
+            out.push(34)
+        else:
+            append(out, field)
+    return out.to_str()
+
+export fn write(rows vec(vec(str))) str:
+    ## Write rows with LF line endings.
+    var out = vec(u8)(0)
+    for i in range(rows.len):
+        append(out, format_row(rows[i]))
+        out.push(10)
+    return out.to_str()
+
+export fn write_with(rows vec(vec(str)), delimiter rune, quote rune, newline str) str:
+    var delim = delimiter as u8
+    var mark = quote as u8
+    var out = vec(u8)(0)
+    for r in range(rows.len):
+        var fields = rows[r]
+        for i in range(fields.len):
+            if i > 0:
+                out.push(delim)
+            var field = fields[i]
+            if needs_quote(field, delim, mark):
+                out.push(mark)
+                var raw = field.ptr()
+                for j in range(field.len):
+                    if raw[j] == mark:
+                        out.push(mark)
+                    out.push(raw[j])
+                out.push(mark)
+            else:
+                append(out, field)
+        append(out, newline)
+    return out.to_str()
+
+fn find_header(table Table, name str) bool:
+    if header_index(table, name) is Some(_):
+        return true
+    return false
+
+test "csv parsing":
+    var rows = parse("a,b,c\n1,2,3\n") else:
+        assert false
+    assert rows.len == 2
+    assert rows[0].len == 3
+    assert rows[0][0] == "a" and rows[1][2] == "3"
+    var crlf = parse("a,b\r\n1,2\r\n") else:
+        assert false
+    assert crlf.len == 2 and crlf[1][1] == "2"
+    var empty = parse("") else:
+        assert false
+    assert empty.len == 0
+    var blanks = parse("a,,c\n") else:
+        assert false
+    assert blanks[0].len == 3 and blanks[0][1] == ""
+
+test "csv quoting":
+    var rows = parse("\"a,b\",\"c\"\"d\",plain\n\"line\nbreak\",x,y\n") else:
+        assert false
+    assert rows.len == 2
+    assert rows[0][0] == "a,b"
+    assert rows[0][1] == "c\"d"
+    assert rows[0][2] == "plain"
+    assert rows[1][0] == "line\nbreak"
+    var trailing = parse("a,\n") else:
+        assert false
+    assert trailing[0].len == 2 and trailing[0][1] == ""
+    match parse("\"unterminated"):
+        Fine(_):
+            assert false
+        Err(_):
+            assert true
+    match parse("\"a\"x"):
+        Fine(_):
+            assert false
+        Err(_):
+            assert true
+
+test "csv writing":
+    var rows = vec(vec(str))(0)
+    rows.push(vec(str)["a", "b,c", "d\"e"])
+    rows.push(vec(str)["1", "", "line\nbreak"])
+    var text = write(rows)
+    assert text == "a,\"b,c\",\"d\"\"e\"\n1,,\"line\nbreak\"\n"
+    var back = parse(text) else:
+        assert false
+    assert back.len == 2
+    assert back[0][1] == "b,c"
+    assert back[0][2] == "d\"e"
+    assert back[1][1] == ""
+    assert back[1][2] == "line\nbreak"
+    assert format_row(vec(str)["x", "y"]) == "x,y"
+    assert write_with(rows, ';', '\'', "\r\n").len > 0
+
+test "csv tables":
+    var table = parse_table("name,age\nalice,30\nbob,25\n") else:
+        assert false
+    assert table.headers.len == 2
+    assert table.rows.len == 2
+    assert find_header(table, "age")
+    var ages = column(table, "age") else:
+        assert false
+    assert ages.len == 2 and ages[1] == "25"
+    match column(table, "missing"):
+        Some(_):
+            assert false
+        None:
+            assert true
+    var custom = parse_with("a;b\n1;2\n", ';', '"') else:
+        assert false
+    assert custom[1][1] == "2"
+
+test "csv reader":
+    var reader = new_reader("a,b\nc,d")
+    var first = next(reader) else:
+        assert false
+    var first_row = first else:
+        assert false
+    assert first_row[0] == "a"
+    var second = next(reader) else:
+        assert false
+    var second_row = second else:
+        assert false
+    assert second_row[1] == "d"
+    var end = next(reader) else:
+        assert false
+    if end is None:
+        assert true
+    else:
+        assert false

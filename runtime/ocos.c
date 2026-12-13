@@ -398,3 +398,105 @@ int32_t oc_signal_sigbus(void) { return SIGBUS; }
 #else
 int32_t oc_signal_sigbus(void) { return -1; }
 #endif
+
+static int oc_env_name_ok(const char *name)
+{
+    if (!name || !name[0])
+        return 0;
+    for (const char *p = name; *p; p++) {
+        if (*p == '=')
+            return 0;
+    }
+    return 1;
+}
+
+const char *oc_env_get(const char *name)
+{
+    if (!oc_env_name_ok(name))
+        return oc_str_new("", 0);
+    const char *value = getenv(name);
+    if (!value)
+        return oc_str_new("", 0);
+    return oc_str_new(value, strlen(value));
+}
+
+bool oc_env_has(const char *name)
+{
+    if (!oc_env_name_ok(name))
+        return 0;
+    return getenv(name) != NULL;
+}
+
+bool oc_env_set(const char *name, const char *value)
+{
+    if (!oc_env_name_ok(name) || !value)
+        return 0;
+#if defined(_WIN32)
+    return _putenv_s(name, value) == 0;
+#else
+    return setenv(name, value, 1) == 0;
+#endif
+}
+
+bool oc_env_unset(const char *name)
+{
+    if (!oc_env_name_ok(name))
+        return 0;
+#if defined(_WIN32)
+    return _putenv_s(name, "") == 0;
+#else
+    return unsetenv(name) == 0;
+#endif
+}
+
+static void oc_env_append(char **buf, size_t *len, size_t *cap,
+                          const char *data, size_t n)
+{
+    if (*len + n + 1 > *cap) {
+        size_t next = *cap ? *cap : 1024;
+        while (next < *len + n + 1)
+            next *= 2;
+        char *grown = (char *)realloc(*buf, next);
+        if (!grown)
+            abort();
+        *buf = grown;
+        *cap = next;
+    }
+    if (n)
+        memcpy(*buf + *len, data, n);
+    *len += n;
+}
+
+const char *oc_env_all(void)
+{
+    char *buf = NULL;
+    size_t len = 0;
+    size_t cap = 0;
+#if defined(_WIN32)
+    LPCH block = GetEnvironmentStringsA();
+    if (block) {
+        const char *entry = block;
+        while (*entry) {
+            size_t n = strlen(entry);
+            if (entry[0] != '=') {
+                oc_env_append(&buf, &len, &cap, entry, n);
+                oc_env_append(&buf, &len, &cap, "\n", 1);
+            }
+            entry += n + 1;
+        }
+        FreeEnvironmentStringsA(block);
+    }
+#else
+    extern char **environ;
+    for (char **entry = environ; entry && *entry; entry++) {
+        if ((*entry)[0] == '=')
+            continue;
+        size_t n = strlen(*entry);
+        oc_env_append(&buf, &len, &cap, *entry, n);
+        oc_env_append(&buf, &len, &cap, "\n", 1);
+    }
+#endif
+    const char *out = oc_str_new(buf ? buf : "", len);
+    free(buf);
+    return out;
+}
