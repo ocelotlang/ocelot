@@ -5,7 +5,7 @@ use crate::ast::*;
 const RESET: &str = "\x1b[0m";
 const TREE: &str = "\x1b[90m";
 const KEYWORD: &str = "\x1b[1;34m";
-const NAME: &str = "\x1b[1;33m";
+const NAME: &str = "\x1b[1;36m";
 const TYPE: &str = "\x1b[36m";
 const LITERAL: &str = "\x1b[32m";
 const FIELD: &str = "\x1b[94m";
