@@ -632,7 +632,11 @@ fn indent_of(lines: &[&str], line: u32) -> usize {
 }
 
 fn export_prefix(exported: bool) -> &'static str {
-    if exported { "export " } else { "" }
+    if exported {
+        "export "
+    } else {
+        ""
+    }
 }
 
 fn generics_text(generics: &[GenericParam]) -> String {
@@ -838,13 +842,7 @@ fn write_index(output: &Path, modules: &[DocModule]) -> Result<(), String> {
         ));
     }
     body.push_str("</ul>\n");
-    let page = render_page(
-        "Ocelot documentation",
-        None,
-        modules,
-        &body,
-        "Use the theme and privacy controls in the top bar. Your choices are remembered.",
-    );
+    let page = render_page("Ocelot documentation", None, modules, &body, "");
     write_file(&output.join("index.html"), &page)
 }
 
@@ -960,7 +958,7 @@ fn render_page(
         }
     }
     format!(
-        "<!doctype html>\n<html lang=\"en\" data-theme=\"light\">\n<head>\n<meta charset=\"utf-8\">\n<meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">\n<title>{}</title>\n<link rel=\"stylesheet\" href=\"style.css\">\n<script>\n(function() {{\n  try {{\n    var root = document.documentElement;\n    var theme = localStorage.getItem('ocelot-docs-theme');\n    if (!theme) theme = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';\n    root.setAttribute('data-theme', theme);\n    if (localStorage.getItem('ocelot-docs-private') === 'hide') root.classList.add('hide-private');\n  }} catch (e) {{}}\n}})();\n</script>\n</head>\n<body>\n<div class=\"topbar\">\n  <span class=\"topbar-title\">API documentation</span>\n  <div class=\"controls\">\n    <button type=\"button\" id=\"private-toggle\" class=\"toggle\" aria-pressed=\"false\">Hide private</button>\n    <button type=\"button\" id=\"theme-toggle\" class=\"toggle\" aria-label=\"Toggle color theme\">Dark mode</button>\n  </div>\n</div>\n<div class=\"layout\">\n<aside class=\"sidebar\">\n{}\n</aside>\n<main>\n{}\n{}\n</main>\n</div>\n<script>\n(function() {{\n  var root = document.documentElement;\n  var themeButton = document.getElementById('theme-toggle');\n  var privateButton = document.getElementById('private-toggle');\n  function applyTheme() {{\n    var dark = root.getAttribute('data-theme') === 'dark';\n    themeButton.textContent = dark ? 'Light mode' : 'Dark mode';\n  }}\n  function applyPrivate() {{\n    var hidden = root.classList.contains('hide-private');\n    privateButton.textContent = hidden ? 'Show private' : 'Hide private';\n    privateButton.setAttribute('aria-pressed', String(hidden));\n  }}\n  themeButton.addEventListener('click', function() {{\n    var next = root.getAttribute('data-theme') === 'dark' ? 'light' : 'dark';\n    root.setAttribute('data-theme', next);\n    try {{ localStorage.setItem('ocelot-docs-theme', next); }} catch (e) {{}}\n    applyTheme();\n  }});\n  privateButton.addEventListener('click', function() {{\n    root.classList.toggle('hide-private');\n    try {{ localStorage.setItem('ocelot-docs-private', root.classList.contains('hide-private') ? 'hide' : 'show'); }} catch (e) {{}}\n    applyPrivate();\n  }});\n  applyTheme();\n  applyPrivate();\n}})();\n</script>\n</body>\n</html>\n",
+        "<!doctype html>\n<html lang=\"en\" data-theme=\"light\">\n<head>\n<meta charset=\"utf-8\">\n<meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">\n<title>{}</title>\n<link rel=\"stylesheet\" href=\"style.css\">\n<script>\n(function() {{\n  try {{\n    var root = document.documentElement;\n    var theme = localStorage.getItem('ocelot-docs-theme');\n    if (!theme) theme = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';\n    root.setAttribute('data-theme', theme);\n    if (localStorage.getItem('ocelot-docs-private') === 'hide') root.classList.add('hide-private');\n  }} catch (e) {{}}\n}})();\n</script>\n</head>\n<body>\n<div class=\"topbar\">\n  <span class=\"topbar-title\">Docs</span>\n  <div class=\"controls\">\n    <button type=\"button\" id=\"private-toggle\" class=\"toggle\" aria-pressed=\"false\">Hide private</button>\n    <button type=\"button\" id=\"theme-toggle\" class=\"toggle\" aria-label=\"Toggle color theme\">Dark mode</button>\n  </div>\n</div>\n<div class=\"layout\">\n<aside class=\"sidebar\">\n{}\n</aside>\n<main>\n{}\n{}\n</main>\n</div>\n<script>\n(function() {{\n  var root = document.documentElement;\n  var themeButton = document.getElementById('theme-toggle');\n  var privateButton = document.getElementById('private-toggle');\n  function applyTheme() {{\n    var dark = root.getAttribute('data-theme') === 'dark';\n    themeButton.textContent = dark ? 'Light mode' : 'Dark mode';\n  }}\n  function applyPrivate() {{\n    var hidden = root.classList.contains('hide-private');\n    privateButton.textContent = hidden ? 'Show private' : 'Hide private';\n    privateButton.setAttribute('aria-pressed', String(hidden));\n  }}\n  themeButton.addEventListener('click', function() {{\n    var next = root.getAttribute('data-theme') === 'dark' ? 'light' : 'dark';\n    root.setAttribute('data-theme', next);\n    try {{ localStorage.setItem('ocelot-docs-theme', next); }} catch (e) {{}}\n    applyTheme();\n  }});\n  privateButton.addEventListener('click', function() {{\n    root.classList.toggle('hide-private');\n    try {{ localStorage.setItem('ocelot-docs-private', root.classList.contains('hide-private') ? 'hide' : 'show'); }} catch (e) {{}}\n    applyPrivate();\n  }});\n  applyTheme();\n  applyPrivate();\n}})();\n</script>\n</body>\n</html>\n",
         escape_html(title),
         nav,
         body,
