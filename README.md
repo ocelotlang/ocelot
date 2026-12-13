@@ -34,7 +34,7 @@ Workers pull from a bounded channel, and a closed channel turns `recv()` into `N
 
 ```
 fn worker(jobs chan(i32), results chan(i32)):
-    for true:
+    for:
         var job = jobs.recv() else:
             return
         results.send(job * job)
