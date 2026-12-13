@@ -153,3 +153,33 @@ export fn v5(namespace Uuid, name str) Uuid:
     for i in range(16):
         data.push(digest[i])
     return apply_version(Uuid(data), 5)
+
+test "uuid parse and format":
+    match parse("6ba7b810-9dad-11d1-80b4-00c04fd430c8"):
+        Fine(value):
+            assert to_string(value) == "6ba7b810-9dad-11d1-80b4-00c04fd430c8"
+            assert version(value) == 1
+            assert is_rfc4122(value)
+        Err(_):
+            assert false
+    match parse("6BA7B8109DAD11D180B400C04FD430C8"):
+        Fine(value):
+            assert to_string(value) == "6ba7b810-9dad-11d1-80b4-00c04fd430c8"
+        Err(_):
+            assert false
+    match parse("not-a-uuid"):
+        Fine(_):
+            assert false
+        Err(_):
+            assert true
+
+test "uuid generation and namespaces":
+    var value = v4()
+    assert to_string(value).len == 36
+    assert version(value) == 4
+    assert is_rfc4122(value)
+    assert !is_nil(value)
+    assert is_nil(nil())
+    assert to_string(namespace_dns()) == "6ba7b810-9dad-11d1-80b4-00c04fd430c8"
+    assert to_string(v5(namespace_dns(), "www.example.com")) == "2ed6657d-e927-568b-95e1-2665a8aea6a2"
+    assert to_string(v3(namespace_dns(), "www.example.com")) == "5df41881-3aed-3515-88a7-2f4a814cf09e"

@@ -631,3 +631,25 @@ export fn format(T ...)(template str, args T ...) str where T ...: Format:
     static for i in range(args.len):
         values.push(args[i].show())
     return render(template, values)
+
+test "fmt placeholders":
+    assert format("hello {}", "world") == "hello world"
+    assert format("{} + {} = {}", 1, 2, 3) == "1 + 2 = 3"
+    assert format("{1} {0}", "a", "b") == "b a"
+    assert format("{{literal}}") == "{literal}"
+
+test "fmt specifiers":
+    assert format("%s=%d", "x", 7) == "x=7"
+    assert format("%05d", 42) == "00042"
+    assert format("%.2f", 3.14159) == "3.14"
+    assert format("{:x}", 255) == "ff"
+    assert format("{:b}", 5) == "101"
+    assert format("{:>5}", "x") == "    x"
+
+test "fmt conversions":
+    assert int(-12) == "-12"
+    assert uint(12) == "12"
+    assert float(1.5) == "1.5"
+    assert boolean(true) == "true"
+    assert character('A') == "A"
+    assert string("text") == "text"

@@ -251,3 +251,18 @@ export fn components(path str) vec(str):
         start = i + 1
         i += 1
     return out
+
+test "path manipulation":
+    assert join("a", "b") == "a" + separator() + "b"
+    assert join("a/", "b/") == "a" + separator() + "b/"
+    assert basename("a/b/c.txt") == "c.txt"
+    assert dirname("a/b/c.txt") == "a/b"
+    assert extension("a/b/c.txt") == "txt"
+    assert stem("a/b/c.txt") == "a/b/c"
+    assert file_stem("a/b/c.txt") == "c"
+    assert with_extension("a/b/c.txt", "md") == "a/b/c.md"
+    assert normalize("a/./b/../c") == "a" + separator() + "c"
+    assert normalize("") == "."
+    assert components("a/b/c").len == 3
+    assert current_dir().len > 0
+    assert temp_dir().len > 0

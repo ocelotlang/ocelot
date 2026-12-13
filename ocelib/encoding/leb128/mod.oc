@@ -107,3 +107,29 @@ export fn decode_i32(data vec(u8), offset usize) Result(I64Result, Err):
             return Fine(decoded)
         Err(e):
             return Err(e)
+
+test "leb128 unsigned":
+    var bytes = encode_u64(300)
+    assert bytes.len == 2
+    match decode_u64(bytes, 0):
+        Fine(decoded):
+            assert decoded.value == 300
+            assert decoded.next == 2
+        Err(_):
+            assert false
+    assert encoded_len_u64(0) == 1
+    assert encoded_len_u64(300) == 2
+
+test "leb128 signed":
+    var bytes = encode_i64(-123)
+    match decode_i64(bytes, 0):
+        Fine(decoded):
+            assert decoded.value == -123
+            assert decoded.next == bytes.len
+        Err(_):
+            assert false
+    match decode_u64(vec(u8)(0), 0):
+        Fine(_):
+            assert false
+        Err(_):
+            assert true

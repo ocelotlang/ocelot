@@ -438,3 +438,41 @@ export fn as_bool(value Value) Option(bool):
             return Some(v)
         _:
             return None
+
+test "json parse and stringify":
+    match parse("{\"name\":\"ocelot\",\"items\":[1,2,3]}"):
+        Fine(value):
+            assert stringify(value) == "{\"name\":\"ocelot\",\"items\":[1,2,3]}"
+            match get(value, "name"):
+                Some(name):
+                    assert stringify(name) == "\"ocelot\""
+                None:
+                    assert false
+            match get(value, "items"):
+                Some(items):
+                    match index(items, 1):
+                        Some(item):
+                            assert stringify(item) == "2"
+                        None:
+                            assert false
+                None:
+                    assert false
+        Err(_):
+            assert false
+
+test "json pretty and accessors":
+    match parse("[true,false,null,1.5]"):
+        Fine(value):
+            assert pretty(value).len > 0
+            match index(value, 0):
+                Some(item):
+                    assert stringify(item) == "true"
+                None:
+                    assert false
+        Err(_):
+            assert false
+    match parse("invalid"):
+        Fine(_):
+            assert false
+        Err(_):
+            assert true

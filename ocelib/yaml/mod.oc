@@ -383,3 +383,20 @@ export fn index(value Value, at usize) Option(Value):
             return None
         _:
             return None
+
+test "yaml parse and stringify":
+    var doc = "name: ocelot\nitems:\n  - one\n  - two\n"
+    match parse(doc):
+        Fine(value):
+            match get(value, "name"):
+                Some(name):
+                    assert stringify(name) == "\"ocelot\""
+                None:
+                    assert false
+            match get(value, "items"):
+                Some(items):
+                    assert stringify(items) == "- \"one\"\n- \"two\""
+                None:
+                    assert false
+        Err(_):
+            assert false

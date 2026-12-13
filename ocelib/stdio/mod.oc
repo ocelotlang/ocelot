@@ -70,3 +70,11 @@ export fn eprintln(T ...)(template str, args T ...) bool where T ...: fmt.Format
 
 export fn eprint(T ...)(template str, args T ...) bool where T ...: fmt.Format:
     return ewriteln(fmt.format(template, args ...))
+
+test "stdio writes and formats":
+    assert write("")
+    assert ewrite("")
+    assert format("{}:{}", "a", 1) == "a:1"
+    assert writef("")
+    assert ewritef("")
+    flush()

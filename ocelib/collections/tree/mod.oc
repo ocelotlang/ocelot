@@ -158,3 +158,26 @@ export fn from_vec(T, F)(items vec(T), less F) ref Tree(T) where F: fn(T, T) boo
     for i in range(items.len):
         insert(tree, items[i], less)
     return tree
+
+fn tree_test_less(a i32, b i32) bool:
+    return a < b
+
+test "tree operations":
+    var tree = new(i32)()
+    assert insert(tree, 5, tree_test_less)
+    assert insert(tree, 3, tree_test_less)
+    assert insert(tree, 8, tree_test_less)
+    assert insert(tree, 1, tree_test_less)
+    assert !insert(tree, 3, tree_test_less)
+    assert len(tree) == 4
+    assert contains(tree, 3, tree_test_less)
+    assert min(tree, 0) == 1
+    assert max(tree, 0) == 8
+    assert to_vec(tree)[0] == 1
+    assert height(tree) == 3
+    assert remove(tree, 3, tree_test_less)
+    assert !contains(tree, 3, tree_test_less)
+    var other = from_vec(to_vec(tree), tree_test_less)
+    assert len(other) == len(tree)
+    clear(tree)
+    assert is_empty(tree)

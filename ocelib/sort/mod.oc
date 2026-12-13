@@ -99,3 +99,30 @@ export fn sort_f64(items vec(f64)) vec(f64):
 
 export fn sort_strings(items vec(str)) vec(str):
     return sort(items, less_str)
+
+test "sort numbers and strings":
+    var numbers = vec(i32)(0)
+    numbers.push(5)
+    numbers.push(1)
+    numbers.push(4)
+    numbers.push(2)
+    numbers.push(3)
+    var ordered = sort_i32(numbers)
+    assert ordered[0] == 1 and ordered[4] == 5
+    assert is_sorted(ordered, less_i32)
+    match binary_search(ordered, 3, less_i32):
+        Some(at):
+            assert ordered[at] == 3
+        None:
+            assert false
+    var words = vec(str)(0)
+    words.push("pear")
+    words.push("apple")
+    words.push("banana")
+    var sorted_words = sort_strings(words)
+    assert sorted_words[0] == "apple" and sorted_words[2] == "pear"
+    var floats = vec(f64)(0)
+    floats.push(3.5)
+    floats.push(1.25)
+    floats.push(2.0)
+    assert sort_f64(floats)[0] == 1.25

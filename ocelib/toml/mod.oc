@@ -344,3 +344,29 @@ export fn table(doc Document, name str) Option(Table):
     if at < 0:
         return None
     return Some(doc.tables[at as usize])
+
+test "toml parse and tables":
+    var doc = "title = \"demo\"\n[server]\nhost = \"localhost\"\nport = 8080\n"
+    match parse(doc):
+        Fine(document):
+            match get_root(document, "title"):
+                Some(title):
+                    assert stringify_value(title) == "\"demo\""
+                None:
+                    assert false
+            match table(document, "server"):
+                Some(server):
+                    match get(server, "host"):
+                        Some(host):
+                            assert stringify_value(host) == "\"localhost\""
+                        None:
+                            assert false
+                    match get(server, "port"):
+                        Some(port):
+                            assert stringify_value(port) == "8080"
+                        None:
+                            assert false
+                None:
+                    assert false
+        Err(_):
+            assert false

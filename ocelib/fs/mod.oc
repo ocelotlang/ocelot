@@ -25,3 +25,24 @@ export fn remove(path str) bool:
 
 export fn rename(old_path str, new_path str) bool:
     return oc_fs_rename(old_path, new_path)
+
+test "file operations":
+    var path = "ocelib-fs-module-test.tmp"
+    var renamed = "ocelib-fs-module-test-renamed.tmp"
+    assert write_text(path, "one\n")
+    assert exists(path)
+    match read_text(path):
+        Some(text):
+            assert text == "one\n"
+        None:
+            assert false
+    assert append_text(path, "two\n")
+    match read_text(path):
+        Some(text):
+            assert text == "one\ntwo\n"
+        None:
+            assert false
+    assert rename(path, renamed)
+    assert exists(renamed)
+    assert remove(renamed)
+    assert !exists(renamed)

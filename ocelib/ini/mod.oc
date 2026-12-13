@@ -150,3 +150,26 @@ export fn set(doc Document, section str, key str, value str) Document:
             return doc
     doc.sections[at as usize].entries.push(Entry(key, value))
     return doc
+
+test "ini parse and set":
+    var doc = "; comment\nroot = yes\n[server]\nhost = localhost\n"
+    match parse(doc):
+        Fine(document):
+            match get(document, "server", "host"):
+                Some(value):
+                    assert value == "localhost"
+                None:
+                    assert false
+            var document = set(document, "server", "port", "8080")
+            match get(document, "server", "port"):
+                Some(value):
+                    assert value == "8080"
+                None:
+                    assert false
+            match get(document, "", "root"):
+                Some(value):
+                    assert value == "yes"
+                None:
+                    assert false
+        Err(_):
+            assert false

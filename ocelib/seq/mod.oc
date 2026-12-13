@@ -97,3 +97,35 @@ export fn reverse(T)(xs vec(T)) vec(T):
         i -= 1
         out.push(xs[i])
     return out
+
+fn seq_test_square(value i32) i32:
+    return value * value
+
+fn seq_test_even(value i32) bool:
+    return value % 2 == 0
+
+fn seq_test_add(a i32, b i32) i32:
+    return a + b
+
+test "seq map filter fold":
+    var xs = vec(i32)(0)
+    for i in range(1, 6):
+        xs.push(i)
+    var evens = filter(xs, seq_test_even)
+    assert evens.len == 2
+    var squares = map(evens, seq_test_square)
+    assert squares[0] == 4 and squares[1] == 16
+    assert fold(xs, 0, seq_test_add) == 15
+    assert fold_right(xs, 0, seq_test_add) == 15
+    assert any(xs, seq_test_even)
+    assert !all(xs, seq_test_even)
+    assert count(xs, seq_test_even) == 2
+    match find(xs, seq_test_even):
+        Some(value):
+            assert value == 2
+        None:
+            assert false
+    assert take(xs, 2).len == 2
+    assert skip(xs, 3).len == 2
+    assert concat(take(xs, 2), skip(xs, 3)).len == 4
+    assert reverse(xs)[0] == 5

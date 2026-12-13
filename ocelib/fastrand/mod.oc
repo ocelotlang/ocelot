@@ -25,3 +25,14 @@ export fn below(rng ref Rng, limit u64) u64:
 
 export fn float(rng ref Rng) f64:
     return (next_u64(rng) >> 11) as f64 * 0.00000000000000011102230246251565
+
+test "seeded generator":
+    var a = new(42)
+    var b = new(42)
+    assert next_u64(a) == next_u64(b)
+    assert below(a, 10) < 10
+    var value = float(a)
+    assert value >= 0.0 and value < 1.0
+    var c = new(7)
+    var d = new(7)
+    assert next_u32(c) == next_u32(d)

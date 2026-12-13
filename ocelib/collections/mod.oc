@@ -178,3 +178,61 @@ export fn zip(A, B)(left vec(A), right vec(B)) vec(Pair(A, B)):
     for i in range(n):
         out.push(Pair(left[i], right[i]))
     return out
+
+
+fn test_some(T)(value Option(T), expected T) bool:
+    match value:
+        Some(actual):
+            return actual == expected
+        None:
+            return false
+
+fn test_none(T)(value Option(T)) bool:
+    match value:
+        Some(_):
+            return false
+        None:
+            return true
+
+test "list operations":
+    var list = new(i32)()
+    push(list, 1)
+    push(list, 2)
+    push(list, 3)
+    assert len(list) == 3
+    assert test_some(get(list, 1), 2)
+    assert set(list, 1, 20)
+    assert list.data[1] == 20
+    assert insert(list, 1, 10)
+    assert list.data[1] == 10
+    assert test_some(remove(list, 1), 10)
+    assert test_some(pop(list), 3)
+    assert test_some(first(list), 1)
+    assert test_some(index_of(list, 20), 1)
+    assert contains(list, 20)
+    reverse(list)
+    assert to_vec(list)[0] == 20
+    clear(list)
+    assert is_empty(list)
+
+test "collection helpers":
+    var xs = vec(i32)(0)
+    for i in range(5):
+        xs.push(i)
+    assert vec_contains(xs, 3)
+    assert test_some(vec_index_of(xs, 3), 3)
+    assert vec_reverse(xs)[0] == 4
+    var dup = vec(i32)(0)
+    dup.push(1)
+    dup.push(1)
+    dup.push(2)
+    assert unique(dup).len == 2
+    assert chunk(xs, 2).len == 3
+    assert windows(xs, 2).len == 4
+    var left = vec(i32)(0)
+    left.push(1)
+    left.push(2)
+    var right = vec(str)(0)
+    right.push("a")
+    right.push("b")
+    assert zip(left, right)[0].first == 1

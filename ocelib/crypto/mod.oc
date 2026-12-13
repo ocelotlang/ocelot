@@ -37,3 +37,13 @@ export fn random_below(limit u64) u64:
         var value = random_u64()
         if value >= threshold:
             return value % limit
+
+test "fnv1a hashing":
+    assert fnv1a32("hello") == 0x4F9F2CAB
+    assert fnv1a64("hello") == 11831194018420276491
+
+test "secure random":
+    assert random_bytes(16).len == 16
+    assert random_below(10) < 10
+    assert random_below(1) == 0
+    assert random_bytes(0).len == 0

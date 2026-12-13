@@ -113,3 +113,29 @@ export fn decode_str_hex(text str) Result(str, Err):
             return Fine(data.to_str())
         Err(e):
             return Err(e)
+
+test "base32 encoding":
+    var data = vec(u8)(0)
+    data.push(104)
+    data.push(101)
+    data.push(108)
+    data.push(108)
+    data.push(111)
+    assert encode(data) == "NBSWY3DP"
+    assert encode_str("hello") == "NBSWY3DP"
+    match decode("NBSWY3DP"):
+        Fine(bytes):
+            assert bytes.len == 5
+            assert bytes[0] == 104
+        Err(_):
+            assert false
+    match decode_str("nbswy3dp"):
+        Fine(text):
+            assert text == "hello"
+        Err(_):
+            assert false
+    match decode("!!!"):
+        Fine(_):
+            assert false
+        Err(_):
+            assert true

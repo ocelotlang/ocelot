@@ -165,3 +165,30 @@ export fn approx_eq(a Quat, b Quat, tolerance f64) bool:
     if math.abs(a.z - b.z) > tolerance:
         return false
     return true
+
+test "quaternion identity":
+    var identity_value = identity()
+    var v = Vec3(1.0, 2.0, 3.0)
+    var r = rotate_vec3(identity_value, v)
+    assert approx_eq(identity_value, identity_value, 0.0001)
+    assert abs(r.x - 1.0) < 0.0001
+    assert abs(r.y - 2.0) < 0.0001
+    assert abs(r.z - 3.0) < 0.0001
+
+test "quaternion rotation and arithmetic":
+    var q = from_axis_angle(Vec3(0.0, 0.0, 1.0), math.pi() / 2.0)
+    var v = rotate_vec3(q, Vec3(1.0, 0.0, 0.0))
+    assert abs(v.x) < 0.0001
+    assert abs(v.y - 1.0) < 0.0001
+    assert abs(v.z) < 0.0001
+    var inverse_value = inverse(q)
+    var back = rotate_vec3(inverse_value, v)
+    assert abs(back.x - 1.0) < 0.0001
+    var a = from_axis_angle(Vec3(1.0, 0.0, 0.0), 0.5)
+    var b = from_axis_angle(Vec3(0.0, 1.0, 0.0), 0.5)
+    var c = mul(a, b)
+    assert abs(norm(c) - 1.0) < 0.0001
+    var s = slerp(a, b, 0.5)
+    assert abs(norm(s) - 1.0) < 0.0001
+    var axis = to_axis_angle(a)
+    assert abs(axis.angle - 0.5) < 0.0001

@@ -562,3 +562,52 @@ export fn sb_clear(sb ref StringBuilder) void:
 export fn build(sb ref StringBuilder) str:
     return sb.data.to_str()
 
+
+test "string manipulation":
+    assert trim("  hi \n") == "hi"
+    assert to_upper("Abc") == "ABC"
+    assert to_lower("AbC") == "abc"
+    assert reverse("abé") == "éba"
+    assert contains("hello", "ell")
+    assert starts_with("hello", "he")
+    assert ends_with("hello", "lo")
+    assert substring("hello", 1, 4) == "ell"
+    assert repeat("ab", 3) == "ababab"
+    assert replace("a-b-c", "-", "_") == "a_b-c"
+    assert replace_all("a-b-c", "-", "_") == "a_b_c"
+    assert pad_left("7", 3, '0') == "007"
+    assert pad_right("7", 3, '.') == "7.."
+    assert equals_ignore_case("HeLLo", "hello")
+
+test "string split and join":
+    var parts = split("a,b,c", ",")
+    assert parts.len == 3 and parts[1] == "b"
+    assert join(parts, "-") == "a-b-c"
+    assert split_whitespace(" a  b\tc ").len == 3
+    assert lines("a\nb\r\nc").len == 3
+    assert count("banana", "an") == 2
+    match index_of("hello", "ll"):
+        Some(at):
+            assert at == 2
+        None:
+            assert false
+
+test "string parsing and builder":
+    match parse_i64("-123"):
+        Fine(value):
+            assert value == -123
+        Err(_):
+            assert false
+    match parse_u64("18446744073709551615"):
+        Fine(value):
+            assert value == 18446744073709551615
+        Err(_):
+            assert false
+    var sb = builder()
+    append(sb, "x=")
+    append_i64(sb, -42)
+    append(sb, " ")
+    append_bool(sb, true)
+    assert build(sb) == "x=-42 true"
+    sb_clear(sb)
+    assert sb_len(sb) == 0

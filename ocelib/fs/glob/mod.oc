@@ -203,3 +203,15 @@ export fn glob(pattern str) vec(str):
         return out
     walk(base, base, segments, 0, out)
     return sort.sort_strings(out)
+
+test "glob pattern matching":
+    assert matches("*.txt", "a.txt")
+    assert !matches("*.txt", "dir/a.txt")
+    assert matches("**/*.txt", "dir/a.txt")
+    assert matches("a?c", "abc")
+    assert !matches("a?c", "a/c")
+    assert matches("[ab].txt", "a.txt")
+    assert matches("[ab].txt", "b.txt")
+    assert !matches("[ab].txt", "c.txt")
+    assert matches("[!ab].txt", "c.txt")
+    assert matches("dir/**/x", "dir/a/b/x")

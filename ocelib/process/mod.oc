@@ -78,3 +78,26 @@ export fn poll(child Child) WaitState:
     if result == 0:
         return WaitState.Running
     return WaitState.Exited(status[0])
+
+test "process execution":
+    assert run("exit 0") == 0
+    assert run("exit 3") == 3
+    assert success(0)
+    assert !success(1)
+    match run_checked("exit 0"):
+        Fine(code):
+            assert code == 0
+        Err(_):
+            assert false
+    match output("echo hello"):
+        Fine(value):
+            assert value.status == 0
+            assert value.text.len >= 5
+        Err(_):
+            assert false
+    match start("exit 0"):
+        Fine(child):
+            assert id(child) >= 0
+            assert wait(child) == 0
+        Err(_):
+            assert false

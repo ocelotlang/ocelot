@@ -214,3 +214,42 @@ export fn to_vec(T)(list ref List(T)) vec(T):
             None:
                 break
     return out
+
+
+fn test_some(T)(value Option(T), expected T) bool:
+    match value:
+        Some(actual):
+            return actual == expected
+        None:
+            return false
+
+fn test_none(T)(value Option(T)) bool:
+    match value:
+        Some(_):
+            return false
+        None:
+            return true
+
+test "linked list operations":
+    var list = new(i32)()
+    push_back(list, 2)
+    push_back(list, 3)
+    push_front(list, 1)
+    assert len(list) == 3
+    assert test_some(peek_front(list), 1)
+    assert test_some(peek_back(list), 3)
+    assert test_some(get(list, 1), 2)
+    assert set(list, 1, 20)
+    assert test_some(get(list, 1), 20)
+    assert insert(list, 1, 10)
+    assert test_some(get(list, 1), 10)
+    assert test_some(remove(list, 1), 10)
+    assert test_some(pop_back(list), 3)
+    assert test_some(pop_front(list), 1)
+    assert contains(list, 20)
+    push_back(list, 1)
+    push_back(list, 2)
+    reverse(list)
+    assert to_vec(list)[0] == 2
+    clear(list)
+    assert is_empty(list)

@@ -92,3 +92,27 @@ export fn equals(T)(left ref Set(T), right ref Set(T)) bool:
     if left.items.len != right.items.len:
         return false
     return is_subset(left, right)
+
+test "set operations":
+    var left = new(i32)()
+    assert insert(left, 1)
+    assert insert(left, 2)
+    assert !insert(left, 1)
+    assert contains(left, 2)
+    var right = new(i32)()
+    insert(right, 2)
+    insert(right, 3)
+    var combined = union(left, right)
+    assert len(combined) == 3
+    var common = intersection(left, right)
+    assert len(common) == 1 and contains(common, 2)
+    var only_left = difference(left, right)
+    assert len(only_left) == 1 and contains(only_left, 1)
+    var either = symmetric_difference(left, right)
+    assert len(either) == 2
+    assert is_subset(common, left)
+    assert equals(left, left)
+    assert remove(left, 1)
+    assert !contains(left, 1)
+    clear(left)
+    assert is_empty(left)

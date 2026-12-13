@@ -98,3 +98,18 @@ export fn errorf(T ...)(logger ref Logger, template str, args T ...) void where 
 
 export fn flush() void:
     stdio.flush()
+
+test "log levels":
+    var logger = new("test")
+    assert enabled(logger, Level.Info)
+    assert !enabled(logger, Level.Debug)
+    set_level(logger, Level.Debug)
+    assert enabled(logger, Level.Debug)
+    set_level(logger, Level.Error)
+    assert !enabled(logger, Level.Warn)
+    assert enabled(logger, Level.Error)
+    assert level_text(Level.Debug) == "DEBUG"
+    assert level_text(Level.Info) == "INFO"
+    assert level_text(Level.Warn) == "WARN"
+    assert level_text(Level.Error) == "ERROR"
+    assert level_rank(Level.Error) > level_rank(Level.Info)

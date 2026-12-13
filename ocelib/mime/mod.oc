@@ -282,3 +282,36 @@ export fn with_parameter(media MediaType, name str, value str) MediaType:
     if !replaced:
         params.push(Parameter(key, value))
     return MediaType(media.main_type, media.subtype, params)
+
+test "mime lookup":
+    assert from_path("file.html") == "text/html"
+    assert from_extension(".JSON") == "application/json"
+    assert from_path("unknown.xyz") == "application/octet-stream"
+    match lookup("png"):
+        Some(value):
+            assert value == "image/png"
+        None:
+            assert false
+    assert extension_for("text/html; charset=utf-8") == "html"
+    assert is_text("application/json")
+    assert !is_text("image/png")
+    assert charset("text/plain") == "utf-8"
+
+test "mime parsing":
+    match parse("Text/HTML; Charset=UTF-8"):
+        Fine(media):
+            assert media.main_type == "text"
+            assert media.subtype == "html"
+            match parameter(media, "charset"):
+                Some(value):
+                    assert value == "UTF-8"
+                None:
+                    assert false
+            assert format(media) == "text/html; charset=UTF-8"
+        Err(_):
+            assert false
+    match parse("invalid"):
+        Fine(_):
+            assert false
+        Err(_):
+            assert true

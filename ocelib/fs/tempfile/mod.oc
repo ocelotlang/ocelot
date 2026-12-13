@@ -62,3 +62,19 @@ export fn exists(value TempFile) bool:
 
 export fn remove(value TempFile) bool:
     return fs.remove(value.path)
+
+test "temporary files":
+    match create("ocelib-module-test"):
+        Fine(file):
+            assert exists(file)
+            assert write(file, "hello\n")
+            assert append(file, "world\n")
+            match read(file):
+                Some(text):
+                    assert text == "hello\nworld\n"
+                None:
+                    assert false
+            assert remove(file)
+            assert !exists(file)
+        Err(_):
+            assert false

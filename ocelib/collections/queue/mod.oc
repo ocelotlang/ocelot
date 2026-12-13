@@ -59,3 +59,33 @@ export fn to_vec(T)(queue ref Queue(T)) vec(T):
     for i in range(queue.head, queue.data.len):
         out.push(queue.data[i])
     return out
+
+
+fn test_some(T)(value Option(T), expected T) bool:
+    match value:
+        Some(actual):
+            return actual == expected
+        None:
+            return false
+
+fn test_none(T)(value Option(T)) bool:
+    match value:
+        Some(_):
+            return false
+        None:
+            return true
+
+test "queue operations":
+    var queue = new(i32)()
+    enqueue(queue, 1)
+    enqueue(queue, 2)
+    enqueue(queue, 3)
+    assert len(queue) == 3
+    assert test_some(peek(queue), 1)
+    assert test_some(dequeue(queue), 1)
+    assert test_some(dequeue(queue), 2)
+    assert len(queue) == 1
+    assert to_vec(queue)[0] == 3
+    clear(queue)
+    assert is_empty(queue)
+    assert test_none(dequeue(queue))

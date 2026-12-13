@@ -279,3 +279,84 @@ export fn encrypt_ctr(key vec(u8), nonce vec(u8), data vec(u8)) Result(vec(u8), 
             carry = (next & 0x100) != 0
         offset += take
     return Fine(out)
+
+fn test_hex_value(c u8) u8:
+    if c >= 48 and c <= 57:
+        return c - 48
+    if c >= 97 and c <= 102:
+        return c - 87
+    if c >= 65 and c <= 70:
+        return c - 55
+    return 0
+
+fn test_from_hex(text str) vec(u8):
+    var out = vec(u8)(0)
+    var data = text.ptr()
+    var i usize = 0
+    for i < text.len:
+        out.push((test_hex_value(data[i]) << 4) | test_hex_value(data[i + 1]))
+        i += 2
+    return out
+
+fn test_to_hex(data vec(u8)) str:
+    var out = vec(u8)(0)
+    for i in range(data.len):
+        var value = data[i]
+        if value / 16 < 10:
+            out.push(48 + value / 16)
+        else:
+            out.push(87 + value / 16)
+        if value % 16 < 10:
+            out.push(48 + value % 16)
+        else:
+            out.push(87 + value % 16)
+    return out.to_str()
+
+test "aes block vectors":
+    var plaintext = test_from_hex("00112233445566778899aabbccddeeff")
+    var key128 = test_from_hex("000102030405060708090a0b0c0d0e0f")
+    var key192 = test_from_hex("000102030405060708090a0b0c0d0e0f1011121314151617")
+    var key256 = test_from_hex("000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f")
+    match encrypt_block(key128, plaintext):
+        Fine(encrypted):
+            assert test_to_hex(encrypted) == "69c4e0d86a7b0430d8cdb78070b4c55a"
+        Err(_):
+            assert false
+    match encrypt_block(key192, plaintext):
+        Fine(encrypted):
+            assert test_to_hex(encrypted) == "dda97ca4864cdfe06eaf70a0ec0d7191"
+        Err(_):
+            assert false
+    match encrypt_block(key256, plaintext):
+        Fine(encrypted):
+            assert test_to_hex(encrypted) == "8ea2b7ca516745bfeafc49904b496089"
+            match decrypt_block(key256, encrypted):
+                Fine(decrypted):
+                    assert test_to_hex(decrypted) == test_to_hex(plaintext)
+                Err(_):
+                    assert false
+        Err(_):
+            assert false
+
+test "aes cbc and ctr":
+    var key = test_from_hex("000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f")
+    var iv = test_from_hex("000102030405060708090a0b0c0d0e0f")
+    var plaintext = test_from_hex("00112233445566778899aabbccddeeff010203")
+    match encrypt_cbc(key, iv, plaintext):
+        Fine(ciphertext):
+            match decrypt_cbc(key, iv, ciphertext):
+                Fine(decrypted):
+                    assert test_to_hex(decrypted) == test_to_hex(plaintext)
+                Err(_):
+                    assert false
+        Err(_):
+            assert false
+    match encrypt_ctr(key, iv, plaintext):
+        Fine(ciphertext):
+            match encrypt_ctr(key, iv, ciphertext):
+                Fine(decrypted):
+                    assert test_to_hex(decrypted) == test_to_hex(plaintext)
+                Err(_):
+                    assert false
+        Err(_):
+            assert false

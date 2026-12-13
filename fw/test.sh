@@ -95,6 +95,36 @@ for dir in "${BASELINES[@]}"; do
 	echo
 done
 
+echo "ocelib stdlib modules"
+mapfile -t STDLIB < <(find "$ROOT/ocelib" -type f -name 'mod.oc' | sort)
+if [ "${#STDLIB[@]}" -eq 0 ]; then
+	echo "  (no modules)"
+	echo
+else
+	for file in "${STDLIB[@]}"; do
+		index=$((index + 1))
+		name="${file#"$ROOT"/}"
+		detail="$TMP/stdlib-$index.log"
+
+		run_with_timeout "$BIN" test "$file" -diag short -color never >"$detail" 2>&1
+		status=$?
+
+		result=fail
+		if [ "$status" -eq 0 ]; then
+			result=pass
+		fi
+
+		if [ "$result" = pass ]; then
+			printf '  [PASS] %s\n' "$name"
+		else
+			printf '  [FAIL] %s\n' "$name"
+		fi
+		printf '%s\t%s\t%s\t%s\t%s\t%s\n' \
+			"ocelib" "$name" "success" "$result" "$status" "$detail" >>"$RESULTS"
+	done
+	echo
+fi
+
 echo "========================= results ========================="
 current=""
 while IFS=$'\t' read -r rel name expect result status detail; do
