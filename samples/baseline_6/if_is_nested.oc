@@ -1,0 +1,43 @@
+fn nested(value i32) Option(Option(i32)):
+    if value == 0:
+        return Some(None)
+    if value == 1:
+        return Some(Some(7))
+    return None
+
+test "if is nested option":
+    if nested(1) is Some(Some(value)):
+        assert value == 7
+    else:
+        assert false
+
+    if nested(0) is Some(None()):
+        assert true
+    else:
+        assert false
+
+    if nested(2) is Some(_):
+        assert false
+    else:
+        assert true
+
+test "if is nested wildcard":
+    if nested(1) is Some(Some(_)):
+        assert true
+    else:
+        assert false
+
+    if nested(0) is Some(Some(_)):
+        assert false
+    else:
+        assert true
+
+test "if is nested else":
+    if nested(2) is Some(Some(value)):
+        assert false
+    elif nested(1) is Some(Some(value)):
+        assert value == 7
+    elif nested(0) is Some(None()):
+        assert false
+    else:
+        assert false

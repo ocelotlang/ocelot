@@ -267,16 +267,14 @@ test "leb128 bounds and errors":
             assert false
         Err(_):
             assert true
-    match decode_u64(vec(u8)[255, 255, 255, 255, 255, 255, 255, 255, 255, 2], 0):
-        Fine(_):
-            assert false
-        Err(_):
-            assert true
-    match decode_u64(vec(u8)[128, 128, 128, 128, 128, 128, 128, 128, 128, 128, 0], 0):
-        Fine(_):
-            assert false
-        Err(_):
-            assert true
+    if decode_u64(vec(u8)[255, 255, 255, 255, 255, 255, 255, 255, 255, 2], 0) is Fine(_):
+        assert false
+    else:
+        assert true
+    if decode_u64(vec(u8)[128, 128, 128, 128, 128, 128, 128, 128, 128, 128, 0], 0) is Fine(_):
+        assert false
+    else:
+        assert true
     match decode_i64(vec(u8)[128], 0):
         Fine(_):
             assert false

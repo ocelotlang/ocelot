@@ -17,6 +17,12 @@ struct RawParam {
     span: Span,
 }
 
+struct ParsedBranch {
+    cond: Expr,
+    pattern: Option<Pattern>,
+    body: Vec<Stmt>,
+}
+
 pub fn parse(tokens: Vec<Token>, diags: &mut Diagnostics) -> Module {
     let mut parser = Parser {
         tokens,
@@ -1230,16 +1236,29 @@ impl<'a> Parser<'a> {
     fn parse_if(&mut self, is_static: bool) -> Stmt {
         let start = self.span();
         self.expect(&TokenKind::If, "`if`");
-        let cond = self.parse_expr();
-        self.expect(&TokenKind::Colon, "`:`");
-        let body = self.parse_indented_block();
-        let mut branches = vec![(cond, body)];
-        while self.at(&TokenKind::Elif) {
-            self.bump();
-            let cond = self.parse_expr();
+        let mut branches: Vec<ParsedBranch> = Vec::new();
+        let mut cond = self.parse_expr();
+        loop {
+            let (value, pattern) = if is_static {
+                (cond, None)
+            } else {
+                match Self::split_is_pattern(&cond) {
+                    Some((value, pattern)) => (value, Some(pattern)),
+                    None => (cond, None),
+                }
+            };
             self.expect(&TokenKind::Colon, "`:`");
             let body = self.parse_indented_block();
-            branches.push((cond, body));
+            branches.push(ParsedBranch {
+                cond: value,
+                pattern,
+                body,
+            });
+            if !self.at(&TokenKind::Elif) {
+                break;
+            }
+            self.bump();
+            cond = self.parse_expr();
         }
         let else_body = if self.at(&TokenKind::Else) {
             self.bump();
@@ -1249,18 +1268,107 @@ impl<'a> Parser<'a> {
             None
         };
         if is_static {
-            Stmt::StaticIf {
+            let branches = branches
+                .into_iter()
+                .map(|branch| (branch.cond, branch.body))
+                .collect();
+            return Stmt::StaticIf {
                 branches,
                 else_body,
                 span: start,
-            }
-        } else {
-            Stmt::If {
-                branches,
-                else_body,
-                span: start,
-            }
+            };
         }
+        if branches.iter().all(|branch| branch.pattern.is_none()) {
+            let branches = branches
+                .into_iter()
+                .map(|branch| (branch.cond, branch.body))
+                .collect();
+            return Stmt::If {
+                branches,
+                else_body,
+                span: start,
+            };
+        }
+        let mut tail = else_body;
+        for branch in branches.into_iter().rev() {
+            let span = branch.cond.span;
+            let stmt = match branch.pattern {
+                Some(pattern) => Stmt::Match {
+                    value: branch.cond,
+                    arms: vec![
+                        MatchArm {
+                            pattern,
+                            body: branch.body,
+                            span,
+                        },
+                        MatchArm {
+                            pattern: Pattern::Wildcard { span },
+                            body: tail.unwrap_or_default(),
+                            span,
+                        },
+                    ],
+                    span,
+                },
+                None => Stmt::If {
+                    branches: vec![(branch.cond, branch.body)],
+                    else_body: tail,
+                    span,
+                },
+            };
+            tail = Some(vec![stmt]);
+        }
+        tail.and_then(|mut stmts| stmts.pop())
+            .unwrap_or(Stmt::Pass { span: start })
+    }
+
+    fn split_is_pattern(cond: &Expr) -> Option<(Expr, Pattern)> {
+        let ExprKind::Binary(BinOp::Is, value, pattern) = &cond.kind else {
+            return None;
+        };
+        let pattern = Self::expr_to_pattern(pattern)?;
+        Some(((**value).clone(), pattern))
+    }
+
+    fn expr_to_pattern(expr: &Expr) -> Option<Pattern> {
+        match &expr.kind {
+            ExprKind::Var(name) if name == "_" => Some(Pattern::Wildcard { span: expr.span }),
+            ExprKind::Var(name) => Some(Pattern::Variant {
+                name: name.clone(),
+                name_span: expr.span,
+                bindings: Vec::new(),
+                nested: None,
+                span: expr.span,
+            }),
+            ExprKind::Call { callee, args } => {
+                let ExprKind::Var(name) = &callee.kind else {
+                    return None;
+                };
+                let mut bindings = Vec::new();
+                let mut nested = None;
+                if args.len() == 1 && Self::is_nested_pattern_expr(&args[0]) {
+                    nested = Some(Box::new(Self::expr_to_pattern(&args[0])?));
+                } else {
+                    for arg in args {
+                        let ExprKind::Var(binding) = &arg.kind else {
+                            return None;
+                        };
+                        bindings.push((binding.clone(), arg.span));
+                    }
+                }
+                Some(Pattern::Variant {
+                    name: name.clone(),
+                    name_span: callee.span,
+                    bindings,
+                    nested,
+                    span: expr.span,
+                })
+            }
+            _ => None,
+        }
+    }
+
+    fn is_nested_pattern_expr(expr: &Expr) -> bool {
+        matches!(expr.kind, ExprKind::Call { .. })
     }
 
     fn parse_for(&mut self, is_static: bool) -> Stmt {

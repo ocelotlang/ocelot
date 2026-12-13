@@ -1,0 +1,80 @@
+enum Token:
+    Empty
+    Word(str)
+    Number(i64)
+
+fn make_token(kind str) Option(Token):
+    if kind == "word":
+        return Some(Token.Word("ocelot"))
+    if kind == "number":
+        return Some(Token.Number(42))
+    if kind == "empty":
+        return Some(Token.Empty)
+    return None
+
+fn fail() Result(i32, Err):
+    return Err.Message("bad")
+
+test "if is option bindings":
+    if make_token("word") is Some(Word(word)):
+        assert word == "ocelot"
+    else:
+        assert false
+
+    if make_token("number") is Some(Number(number)):
+        assert number == 42
+    else:
+        assert false
+
+    if make_token("empty") is Some(Empty()):
+        assert true
+    else:
+        assert false
+
+    if make_token("missing") is None:
+        assert true
+    else:
+        assert false
+
+test "if is else branch":
+    if make_token("missing") is Some(_):
+        assert false
+    else:
+        assert true
+
+    if make_token("word") is None:
+        assert false
+    else:
+        assert true
+
+test "if is does not leak bindings":
+    var word = "outer"
+    if make_token("word") is Some(Word(bound)):
+        assert bound == "ocelot"
+        assert word == "outer"
+    else:
+        assert false
+
+test "if is wildcard":
+    if make_token("missing") is _:
+        assert true
+    else:
+        assert false
+
+test "if is result":
+    var result = make_token("word")
+    if result is Some(_):
+        assert true
+    else:
+        assert false
+
+test "if is nested result error":
+    if fail() is Err(Message(message)):
+        assert message == "bad"
+    else:
+        assert false
+
+    if fail() is Fine(_):
+        assert false
+    else:
+        assert true

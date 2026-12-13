@@ -1,0 +1,3 @@
+test "if is on a non enum":
+    if 1 is Some(_):
+        assert false

@@ -1,0 +1,21 @@
+use std/json
+
+test "if is with json":
+    if json.parse("{\"name\":\"ocelot\",\"items\":[1,2,3]}") is Fine(value):
+        if json.get(value, "name") is Some(name):
+            assert json.stringify(name) == "\"ocelot\""
+        else:
+            assert false
+        if json.get(value, "items") is Some(items):
+            if json.index(items, 1) is Some(item):
+                assert json.stringify(item) == "2"
+            else:
+                assert false
+        else:
+            assert false
+        if json.get(value, "missing") is None:
+            assert true
+        else:
+            assert false
+    else:
+        assert false

@@ -1,0 +1,54 @@
+enum Shape:
+    Dot
+    Circle(f64)
+    Label(str)
+
+fn shape(kind str) Shape:
+    if kind == "dot":
+        return Shape.Dot
+    if kind == "circle":
+        return Shape.Circle(2.5)
+    return Shape.Label("tri")
+
+test "if is binds in elif":
+    if shape("dot") is Circle(_):
+        assert false
+    elif shape("circle") is Circle(radius):
+        assert radius == 2.5
+    elif shape("label") is Label(name):
+        assert name == "tri"
+    else:
+        assert false
+
+test "if is with ordinary conditions":
+    if shape("dot") is Circle(_):
+        assert false
+    elif 2 > 1:
+        assert true
+    else:
+        assert false
+
+    if 1 > 2:
+        assert false
+    elif shape("label") is Label(name):
+        assert name == "tri"
+    else:
+        assert false
+
+test "if is non payload variant":
+    if shape("dot") is Dot:
+        assert true
+    elif shape("dot") is Circle(_):
+        assert false
+    else:
+        assert false
+
+test "if is fallthrough":
+    if shape("dot") is Circle(_):
+        assert false
+    elif shape("circle") is Label(_):
+        assert false
+    elif shape("label") is Label(name):
+        assert name == "tri"
+    else:
+        assert false
