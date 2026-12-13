@@ -1,0 +1,20 @@
+fn sum(xs []i32) i32:
+    var total = 0
+    for i in range(xs.len):
+        total += xs[i]
+    return total
+
+test "slices":
+    var v = vec(i32)(3)
+    v[0] = 1
+    v[1] = 2
+    v[2] = 3
+    var s []i32 = v.slice()
+    assert s.len == 3
+    assert s[0] + s[1] + s[2] == 6
+    assert sum(s) == 6
+    s[1] = 20
+    assert v[1] == 20
+    assert s.get(1) == 20
+    var empty = vec(i32)(0).slice()
+    assert empty.len == 0

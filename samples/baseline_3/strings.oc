@@ -1,0 +1,15 @@
+test "strings":
+    assert "hello".len == 5
+    var s = "ab" + "cd"
+    assert s == "abcd"
+    assert s.len == 4
+    assert "abc" < "abd"
+    assert "b" > "a"
+    assert "same" == "same"
+    assert "same" != "other"
+    var t = ""
+    for i in range(1000):
+        t = t + "x"
+    assert t.len == 1000
+    :immix.collect()
+    assert t.len == 1000

@@ -1,0 +1,8 @@
+trait Show:
+    pure fn show(x Self) str
+
+fn label(T)(x T) str where T: Show:
+    return "x"
+
+fn main():
+    print(label(1.5))

@@ -1,0 +1,19 @@
+extern "C" fn snprintf(buf ptr(u8), n usize, fmt ptr(u8), ...) i32 :: "snprintf"
+
+fn read_stdin() str:
+    return :io.stdin()
+
+test "immix and argv":
+    :immix.collect()
+    assert :io.argv().len >= 1
+    assert :io.argv()[0].len > 0
+
+test "file":
+    var text = :io.file("samples/baseline_3/io_data.txt")
+    assert text == "baseline_3 io data"
+
+test "variadic extern":
+    var buf = vec(u8)(32)
+    var n = snprintf(buf.ptr(), 32, "value=%d", 42)
+    assert n == 8
+    assert buf[0] == 118

@@ -1,0 +1,4 @@
+fn main():
+    var c = chan(i32)(1)
+    c.send(1)
+    assert c.recv() == 1

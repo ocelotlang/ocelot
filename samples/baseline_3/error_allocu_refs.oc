@@ -1,0 +1,2 @@
+fn main():
+    var a = :mem.allocu(str)(4)

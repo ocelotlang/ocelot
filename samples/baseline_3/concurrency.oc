@@ -1,0 +1,53 @@
+fn producer(c chan(i32)):
+    for i in range(4):
+        c.send(i)
+    c.close()
+
+test "atomics":
+    var a = atomic(i32)(1)
+    assert a.load() == 1
+    a.store(3)
+    assert a.add(4) == 7
+    assert a.load() == 7
+    var f = atomic(f64)(1.5)
+    assert f.add(2.0) == 3.5
+
+test "locks":
+    var l = lock(i32)(2)
+    assert l.get() == 2
+    l.set(9)
+    assert l.get() == 9
+    l.set(l.get() + 1)
+    assert l.get() == 10
+
+test "channels":
+    var c = chan(i32)(2)
+    assert c.len == 0
+    c.send(4)
+    c.send(5)
+    assert c.len == 2
+    var a = c.recv() else:
+        assert false
+    var b = c.recv() else:
+        assert false
+    assert a == 4
+    assert b == 5
+    c.close()
+    match c.recv():
+        Some(_):
+            assert false
+        None:
+            assert true
+
+test "spawn and channel":
+    var c = chan(i32)(2)
+    var f = spawn producer(c)
+    var total = 0
+    for i in range(4):
+        match c.recv():
+            Some(v):
+                total += v
+            None:
+                assert false
+    f.join()
+    assert total == 6

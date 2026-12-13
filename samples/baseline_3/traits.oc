@@ -1,0 +1,58 @@
+trait Show:
+    pure fn show(x Self) str
+
+inst Show of i32:
+    pure fn show(x Self) str:
+        return "int"
+
+inst Show of str:
+    pure fn show(x Self) str:
+        return x
+
+type Pair:
+    a i32
+    b i32
+
+trait Plus:
+    pure fn plus(x Self, y Self) Self
+
+inst Plus of Pair:
+    pure fn plus(x Self, y Self) Self:
+        return Pair(x.a + y.a, x.b + y.b)
+
+trait Size:
+    fn size(x Self) usize
+
+inst Size of vec(T):
+    fn size(x Self) usize:
+        return x.len
+
+fn label(T)(x T) str where T: Show:
+    return x.show()
+
+fn add(T)(a T, b T) T where T: Plus:
+    return a.plus(b)
+
+fn count(T)(xs T) usize where T: Size:
+    return xs.size()
+
+test "traits":
+    assert label(1) == "int"
+    assert label("hello") == "hello"
+
+test "custom instance":
+    var p = Pair(1, 2)
+    var q = Pair(3, 4)
+    var r = add(p, q)
+    assert r.a == 4
+    assert r.b == 6
+
+test "generic instance":
+    assert count(vec(i32)(5)) == 5
+    assert count(vec(str)(2)) == 2
+
+test "ref receiver":
+    var p = make Pair(2, 3)
+    var r = p.plus(Pair(4, 5))
+    assert r.a == 6
+    assert r.b == 8
