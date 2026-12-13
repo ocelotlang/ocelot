@@ -1,8 +1,8 @@
 # Ocelot
 
-Ocelot is a memory-safe systems programming language centred around seamless concurrency and developer ergonomics. It adopts a Pythonic syntax, alongside static types, CTFE, and a highly optimized runtime. It supports threads, channels, and tracing Immix collection without a heavyweight object model.
+Ocelot is a memory-safe systems programming language centred around seamless concurrency and developer ergonomics. It adopts a terse and readable syntax, alongside static types, CTFE, and a highly optimized runtime. It supports threads, channels, and tracing Immix collection without a heavyweight object model.
 
-This guide is the practical manual. It covers the language, the module system, and other miscellaneous aspects of the Ocelot core.
+This guide is the practical manual. It covers the language, the module system, and other miscellaneous aspects of the Ocelot core. It does not cover the standard library. To inspect the standard library, refer to the ocelib directory in the repository root for the Ocelot compiler.
 
 ```
 fn main():
