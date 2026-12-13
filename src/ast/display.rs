@@ -156,7 +156,12 @@ fn item_node(item: &Item, f: Fmt) -> Node {
     match item {
         Item::Const(constant) => {
             let mut node = Node::branch(
-                format!("{} {}", f.keyword("const"), f.name(&constant.name)),
+                format!(
+                    "{}{} {}",
+                    flag(f, constant.is_exported),
+                    f.keyword("const"),
+                    f.name(&constant.name)
+                ),
                 Vec::new(),
             );
             if let Some(ty) = &constant.ty {

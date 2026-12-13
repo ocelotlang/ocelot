@@ -441,7 +441,11 @@ fn build_items(
                 });
             }
             Item::Const(constant) => {
-                let mut signature = format!("const {}", constant.name);
+                let mut signature = format!(
+                    "{}const {}",
+                    export_prefix(constant.is_exported),
+                    constant.name
+                );
                 if let Some(ty) = &constant.ty {
                     signature.push(' ');
                     signature.push_str(&type_text(ty));
@@ -452,7 +456,7 @@ fn build_items(
                     &constant.name,
                     signature,
                     Vec::new(),
-                    false,
+                    !constant.is_exported,
                     start_line,
                     next_id,
                 );

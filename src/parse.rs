@@ -184,8 +184,21 @@ impl<'a> Parser<'a> {
             }
             _ => {}
         }
+        if self.is_exported_bulk_const_start() {
+            self.bump();
+            items.extend(
+                self.parse_bulk_const(true)
+                    .into_iter()
+                    .map(Item::Const),
+            );
+            return;
+        }
         if self.is_bulk_const_start() {
-            items.extend(self.parse_bulk_const().into_iter().map(Item::Const));
+            items.extend(
+                self.parse_bulk_const(false)
+                    .into_iter()
+                    .map(Item::Const),
+            );
             return;
         }
         if self.is_bulk_var_start() {
@@ -204,7 +217,7 @@ impl<'a> Parser<'a> {
     fn parse_item(&mut self) -> Option<Item> {
         let start = self.span();
         match self.peek().clone() {
-            TokenKind::Const => self.parse_const().map(Item::Const),
+            TokenKind::Const => self.parse_const(false, start).map(Item::Const),
             TokenKind::Test => self.parse_test().map(Item::Test),
             TokenKind::Type => self.parse_struct(false).map(Item::Struct),
             TokenKind::Enum => self.parse_enum(false).map(Item::Enum),
@@ -214,6 +227,7 @@ impl<'a> Parser<'a> {
             TokenKind::Export => {
                 self.bump();
                 match self.peek() {
+                    TokenKind::Const => self.parse_const(true, start).map(Item::Const),
                     TokenKind::Fn => self.parse_fn(false, false, true, start).map(Item::Fn),
                     TokenKind::Type => self.parse_struct(true).map(Item::Struct),
                     TokenKind::Enum => self.parse_enum(true).map(Item::Enum),
@@ -221,7 +235,7 @@ impl<'a> Parser<'a> {
                     TokenKind::Extern => self.parse_extern_items(true).into_iter().next(),
                     _ => {
                         self.error_here(
-                            "expected `fn`, `type`, `enum`, `trait` or `extern` after `export`",
+                            "expected `const`, `fn`, `type`, `enum`, `trait` or `extern` after `export`",
                         );
                         None
                     }
@@ -482,13 +496,12 @@ impl<'a> Parser<'a> {
         }
     }
 
-    fn parse_const(&mut self) -> Option<ConstItem> {
-        let start = self.span();
+    fn parse_const(&mut self, is_exported: bool, start: Span) -> Option<ConstItem> {
         self.expect(&TokenKind::Const, "`const`");
-        Some(self.parse_const_decl(start))
+        Some(self.parse_const_decl(start, is_exported))
     }
 
-    fn parse_const_decl(&mut self, start: Span) -> ConstItem {
+    fn parse_const_decl(&mut self, start: Span, is_exported: bool) -> ConstItem {
         let (name, name_span) = self.expect_ident("constant name");
         let ty = if self.at(&TokenKind::Assign) || self.at(&TokenKind::Newline) {
             None
@@ -504,6 +517,7 @@ impl<'a> Parser<'a> {
             name_span,
             ty,
             value,
+            is_exported,
             span,
         }
     }
@@ -512,11 +526,17 @@ impl<'a> Parser<'a> {
         self.at(&TokenKind::Const) && self.peek_at(1) == &TokenKind::Colon
     }
 
+    fn is_exported_bulk_const_start(&self) -> bool {
+        self.at(&TokenKind::Export)
+            && self.peek_at(1) == &TokenKind::Const
+            && self.peek_at(2) == &TokenKind::Colon
+    }
+
     fn is_bulk_var_start(&self) -> bool {
         self.at(&TokenKind::Var) && self.peek_at(1) == &TokenKind::Colon
     }
 
-    fn parse_bulk_const(&mut self) -> Vec<ConstItem> {
+    fn parse_bulk_const(&mut self, is_exported: bool) -> Vec<ConstItem> {
         self.expect(&TokenKind::Const, "`const`");
         self.expect(&TokenKind::Colon, "`:`");
         let mut out = Vec::new();
@@ -533,11 +553,14 @@ impl<'a> Parser<'a> {
                 break;
             }
             let before = self.pos;
-            if self.is_bulk_const_start() {
-                out.extend(self.parse_bulk_const());
+            if self.is_exported_bulk_const_start() {
+                self.bump();
+                out.extend(self.parse_bulk_const(true));
+            } else if self.is_bulk_const_start() {
+                out.extend(self.parse_bulk_const(is_exported));
             } else {
-                let start = self.span();
-                out.push(self.parse_const_decl(start));
+                let decl_start = self.span();
+                out.push(self.parse_const_decl(decl_start, is_exported));
             }
             if self.pos == before {
                 self.bump();

@@ -2,6 +2,8 @@ use crate::diag::Diagnostics;
 use crate::lex::{TokenKind, lex};
 use crate::source::SourceFile;
 
+const MAX_WIDTH: usize = 90;
+
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum BlockKind {
     Top,
@@ -37,7 +39,8 @@ struct Line {
     comment: Option<String>,
     tokens: Vec<usize>,
     continuation: bool,
-    continuation_base: usize,
+    start_depth: usize,
+    output_indent: Option<usize>,
     opens_block: bool,
     child_kind: BlockKind,
     depth: usize,
@@ -92,8 +95,11 @@ pub fn format_source(text: &str) -> String {
     }
 
     let start_depth = line_start_depths(&toks, line_count);
+    let end_depth = line_end_depths(&toks, line_count);
 
     let mut lines: Vec<Line> = Vec::with_capacity(line_count);
+    let mut previous_last: Option<usize> = None;
+    let mut statement_kind = BlockKind::Other;
     for (index, part) in parts.iter().enumerate() {
         let part = part.strip_suffix('\r').unwrap_or(part);
         let blank = part.trim().is_empty();
@@ -106,24 +112,49 @@ pub fn format_source(text: &str) -> String {
         } else {
             by_line[index].clone()
         };
-        let continuation = tokens
-            .first()
-            .map(|&t| start_depth[index] > 0 || matches!(toks[t].kind, TokenKind::Dot))
+        let first = tokens.first().map(|&t| &toks[t]);
+        let leading_continuation = first
+            .map(|token| {
+                start_depth[index] > 0
+                    || is_continuation_operator(&token.kind, token.unary)
+                    || matches!(token.kind, TokenKind::RParen | TokenKind::RBracket | TokenKind::RBrace)
+            })
             .unwrap_or(false);
+        let trailing_continuation = previous_last
+            .map(|id| is_continuation_tail(&toks[id].kind))
+            .unwrap_or(false);
+        let continuation = leading_continuation || trailing_continuation;
         let last_colon = tokens
             .last()
             .map(|&t| matches!(toks[t].kind, TokenKind::Colon))
             .unwrap_or(false);
-        let bulk_marker = tokens.len() == 2
+        let bulk_marker = (tokens.len() == 2
             && matches!(toks[tokens[0]].kind, TokenKind::Var | TokenKind::Const)
-            && matches!(toks[tokens[1]].kind, TokenKind::Colon);
-        let opens_block = last_colon && !continuation;
+            && matches!(toks[tokens[1]].kind, TokenKind::Colon))
+            || (tokens.len() == 3
+                && matches!(toks[tokens[0]].kind, TokenKind::Export)
+                && matches!(toks[tokens[1]].kind, TokenKind::Const)
+                && matches!(toks[tokens[2]].kind, TokenKind::Colon));
+        let opens_block = last_colon && end_depth[index] == 0;
+        let line_kind = block_kind_of(&toks, &tokens, bulk_marker);
         let child_kind = if opens_block {
-            block_kind_of(&toks, &tokens, bulk_marker)
+            if continuation {
+                statement_kind
+            } else {
+                line_kind
+            }
         } else {
             BlockKind::Other
         };
         let is_function = !continuation && is_function_line(&toks, &tokens);
+        if !blank && !comment_only {
+            if !continuation {
+                statement_kind = line_kind;
+            }
+            previous_last = tokens.last().copied();
+        } else if blank {
+            previous_last = None;
+        }
         lines.push(Line {
             indent,
             blank,
@@ -131,7 +162,8 @@ pub fn format_source(text: &str) -> String {
             comment,
             tokens,
             continuation,
-            continuation_base: 0,
+            start_depth: start_depth[index],
+            output_indent: None,
             opens_block,
             child_kind,
             depth: 0,
@@ -145,48 +177,13 @@ pub fn format_source(text: &str) -> String {
         });
     }
 
-    assign_depths(&mut lines);
+    assign_depths(&mut lines, &toks);
     assign_contexts(&mut lines);
     render_lines(&mut lines, &toks);
     align_assignments(&mut lines);
     align_fields(&mut lines);
 
-    let mut out: Vec<OutLine> = Vec::new();
-    for line in &lines {
-        if line.blank {
-            if out.is_empty() || out.last().map(|l| l.blank).unwrap_or(false) {
-                continue;
-            }
-            out.push(OutLine::blank());
-            continue;
-        }
-        let mut text = String::new();
-        let indent = if line.continuation {
-            line.depth * 4 + line.indent.saturating_sub(line.continuation_base)
-        } else {
-            line.depth * 4
-        };
-        text.push_str(&" ".repeat(indent));
-        text.push_str(&line.content);
-        if let Some(comment) = &line.comment {
-            if !line.content.is_empty() {
-                text.push(' ');
-            }
-            text.push_str(comment);
-        }
-        out.push(OutLine {
-            text,
-            blank: false,
-            comment_only: line.comment_only,
-            depth: line.depth,
-            opens_block: line.opens_block,
-            is_function: line.is_function,
-        });
-    }
-    while out.last().map(|l| l.blank).unwrap_or(false) {
-        out.pop();
-    }
-
+    let mut out = emit_lines(&lines, &toks);
     separate_functions(&mut out);
 
     let mut result = String::new();
@@ -312,46 +309,192 @@ fn line_start_depths(toks: &[Tok], line_count: usize) -> Vec<usize> {
             seen[token.line] = true;
         }
         match token.kind {
-            TokenKind::LParen => depth += 1,
-            TokenKind::RParen => depth = depth.saturating_sub(1),
+            TokenKind::LParen | TokenKind::LBracket | TokenKind::LBrace => depth += 1,
+            TokenKind::RParen | TokenKind::RBracket | TokenKind::RBrace => {
+                depth = depth.saturating_sub(1)
+            }
             _ => {}
         }
     }
     depths
 }
 
-fn assign_depths(lines: &mut [Line]) {
+fn line_end_depths(toks: &[Tok], line_count: usize) -> Vec<usize> {
+    let mut depths = vec![0usize; line_count];
+    let mut depth = 0usize;
+    for token in toks {
+        match token.kind {
+            TokenKind::LParen | TokenKind::LBracket | TokenKind::LBrace => depth += 1,
+            TokenKind::RParen | TokenKind::RBracket | TokenKind::RBrace => {
+                depth = depth.saturating_sub(1)
+            }
+            _ => {}
+        }
+        if token.line < line_count {
+            depths[token.line] = depth;
+        }
+    }
+    depths
+}
+
+fn is_continuation_operator(kind: &TokenKind, unary: bool) -> bool {
+    if unary {
+        return false;
+    }
+    matches!(
+        kind,
+        TokenKind::Dot
+            | TokenKind::Comma
+            | TokenKind::Plus
+            | TokenKind::Minus
+            | TokenKind::Star
+            | TokenKind::Slash
+            | TokenKind::Percent
+            | TokenKind::EqEq
+            | TokenKind::NotEq
+            | TokenKind::Lt
+            | TokenKind::Le
+            | TokenKind::Gt
+            | TokenKind::Ge
+            | TokenKind::Amp
+            | TokenKind::Pipe
+            | TokenKind::Caret
+            | TokenKind::Shl
+            | TokenKind::Shr
+            | TokenKind::And
+            | TokenKind::Or
+    )
+}
+
+fn is_continuation_tail(kind: &TokenKind) -> bool {
+    matches!(
+        kind,
+        TokenKind::Dot
+            | TokenKind::Comma
+            | TokenKind::Plus
+            | TokenKind::Minus
+            | TokenKind::Star
+            | TokenKind::Slash
+            | TokenKind::Percent
+            | TokenKind::EqEq
+            | TokenKind::NotEq
+            | TokenKind::Lt
+            | TokenKind::Le
+            | TokenKind::Gt
+            | TokenKind::Ge
+            | TokenKind::Amp
+            | TokenKind::Pipe
+            | TokenKind::Caret
+            | TokenKind::Shl
+            | TokenKind::Shr
+            | TokenKind::And
+            | TokenKind::Or
+            | TokenKind::Assign
+            | TokenKind::PlusEq
+            | TokenKind::MinusEq
+            | TokenKind::StarEq
+            | TokenKind::SlashEq
+            | TokenKind::PercentEq
+            | TokenKind::Arrow
+            | TokenKind::LParen
+            | TokenKind::LBracket
+            | TokenKind::LBrace
+            | TokenKind::If
+            | TokenKind::Elif
+    )
+}
+
+fn assign_depths(lines: &mut [Line], toks: &[Tok]) {
     let mut stack: Vec<(usize, usize)> = vec![(0, 0)];
+    let mut statement_depth = 0;
+    let mut statement_width = 0;
+    let mut statement_indent = 0;
+    let mut pending: Option<(usize, usize)> = None;
+    let mut open_indents: Vec<usize> = Vec::new();
     for line in lines.iter_mut() {
-        if line.blank {
+        if line.blank || line.comment_only {
             line.depth = stack.last().map(|entry| entry.1).unwrap_or(0);
             continue;
         }
+        let line_indent;
         if line.continuation {
-            let (width, depth) = *stack.last().unwrap();
-            line.depth = depth;
-            line.continuation_base = width;
-            continue;
-        }
-        let width = line.indent;
-        if let Some(position) = stack.iter().rposition(|entry| entry.0 == width) {
-            stack.truncate(position + 1);
-            line.depth = position;
-        } else if width > stack.last().unwrap().0 {
-            let depth = stack.last().unwrap().1 + 1;
-            stack.push((width, depth));
-            line.depth = depth;
-        } else {
-            while stack.len() > 1 && stack.last().unwrap().0 > width {
-                stack.pop();
-            }
-            let last = *stack.last().unwrap();
-            if last.0 == width {
-                line.depth = last.1;
+            line.depth = statement_depth;
+            line_indent = if line.start_depth > 0 {
+                let opener = open_indents
+                    .get(line.start_depth - 1)
+                    .copied()
+                    .unwrap_or(statement_depth * 4);
+                let first_is_close = line
+                    .tokens
+                    .first()
+                    .map(|&id| {
+                        matches!(
+                            toks[id].kind,
+                            TokenKind::RParen | TokenKind::RBracket | TokenKind::RBrace
+                        )
+                    })
+                    .unwrap_or(false);
+                if first_is_close { opener } else { opener + 4 }
             } else {
-                let depth = last.1 + 1;
+                statement_indent + 4
+            };
+            line.output_indent = Some(line_indent);
+            if line.opens_block {
+                pending = Some((statement_depth, statement_width));
+            }
+        } else {
+            let width = line.indent;
+            if let Some((parent_depth, _)) = pending.take() {
+                let depth = parent_depth + 1;
+                if let Some(position) = stack.iter().rposition(|entry| entry.0 == width) {
+                    stack.truncate(position + 1);
+                    if position < depth {
+                        stack.push((width, depth));
+                    }
+                } else {
+                    while stack.len() > 1 && stack.last().unwrap().0 >= width {
+                        stack.pop();
+                    }
+                    stack.push((width, depth));
+                }
+                line.depth = depth;
+            } else if let Some(position) = stack.iter().rposition(|entry| entry.0 == width) {
+                stack.truncate(position + 1);
+                line.depth = position;
+            } else if width > stack.last().unwrap().0 {
+                let depth = stack.last().unwrap().1 + 1;
                 stack.push((width, depth));
                 line.depth = depth;
+            } else {
+                while stack.len() > 1 && stack.last().unwrap().0 > width {
+                    stack.pop();
+                }
+                let last = *stack.last().unwrap();
+                if last.0 == width {
+                    line.depth = last.1;
+                } else {
+                    let depth = last.1 + 1;
+                    stack.push((width, depth));
+                    line.depth = depth;
+                }
+            }
+            statement_depth = line.depth;
+            statement_width = width;
+            statement_indent = line.depth * 4;
+            line_indent = statement_indent;
+            if line.opens_block {
+                pending = Some((line.depth, width));
+            }
+        }
+        for &id in &line.tokens {
+            match toks[id].kind {
+                TokenKind::LParen | TokenKind::LBracket | TokenKind::LBrace => {
+                    open_indents.push(line_indent);
+                }
+                TokenKind::RParen | TokenKind::RBracket | TokenKind::RBrace => {
+                    open_indents.pop();
+                }
+                _ => {}
             }
         }
     }
@@ -366,6 +509,10 @@ fn assign_contexts(lines: &mut [Line]) {
         if line.continuation || line.comment_only {
             let depth = line.depth.min(contexts.len().saturating_sub(1));
             line.context = contexts[depth];
+            if line.opens_block {
+                contexts.truncate(depth + 1);
+                contexts.push(line.child_kind);
+            }
             continue;
         }
         let depth = line.depth;
@@ -471,6 +618,14 @@ fn space_between(toks: &[Tok], prev_index: usize, cur_index: usize) -> bool {
             };
         }
         TokenKind::LParen => {
+            if prev.unary
+                && matches!(
+                    prev.kind,
+                    TokenKind::Minus | TokenKind::Bang | TokenKind::Caret | TokenKind::Tilde
+                )
+            {
+                return false;
+            }
             if is_atom_end(&prev.kind)
                 || matches!(
                     prev.kind,
@@ -508,6 +663,402 @@ fn space_between(toks: &[Tok], prev_index: usize, cur_index: usize) -> bool {
         return false;
     }
     true
+}
+
+fn emit_lines(lines: &[Line], toks: &[Tok]) -> Vec<OutLine> {
+    let mut out: Vec<OutLine> = Vec::new();
+    for line in lines {
+        if line.blank {
+            if out.is_empty() || out.last().map(|l| l.blank).unwrap_or(false) {
+                continue;
+            }
+            out.push(OutLine::blank());
+            continue;
+        }
+        let indent = line.output_indent.unwrap_or(line.depth * 4);
+        if line.comment_only {
+            let mut text = " ".repeat(indent);
+            if let Some(comment) = &line.comment {
+                text.push_str(comment);
+            }
+            out.push(OutLine {
+                text,
+                blank: false,
+                comment_only: true,
+                depth: line.depth,
+                opens_block: false,
+                is_function: false,
+            });
+            continue;
+        }
+        let comment_width = line
+            .comment
+            .as_ref()
+            .map(|comment| comment.chars().count() + 1)
+            .unwrap_or(0);
+        let content_width = line.content.chars().count();
+        let rendered = if indent + content_width + comment_width > MAX_WIDTH {
+            wrap_line_tokens(&line.tokens, toks, indent)
+        } else {
+            vec![format!("{}{}", " ".repeat(indent), line.content)]
+        };
+        let last = rendered.len().saturating_sub(1);
+        for (index, mut text) in rendered.into_iter().enumerate() {
+            if index == last {
+                if let Some(comment) = &line.comment {
+                    if !text.trim_end().is_empty() {
+                        text.push(' ');
+                    }
+                    text.push_str(comment);
+                }
+            }
+            out.push(OutLine {
+                text,
+                blank: false,
+                comment_only: false,
+                depth: line.depth,
+                opens_block: index == last && line.opens_block,
+                is_function: index == 0 && line.is_function,
+            });
+        }
+    }
+    while out.last().map(|l| l.blank).unwrap_or(false) {
+        out.pop();
+    }
+    out
+}
+
+fn wrap_line_tokens(tokens: &[usize], toks: &[Tok], indent: usize) -> Vec<String> {
+    if tokens.is_empty() {
+        return vec![" ".repeat(indent)];
+    }
+    let path_mode = matches!(
+        toks[tokens[0]].kind,
+        TokenKind::Use | TokenKind::Import
+    );
+    layout_ids(toks, tokens, indent, MAX_WIDTH, path_mode)
+}
+
+fn layout_ids(
+    toks: &[Tok],
+    ids: &[usize],
+    indent: usize,
+    max: usize,
+    path_mode: bool,
+) -> Vec<String> {
+    if ids.is_empty() {
+        return vec![" ".repeat(indent)];
+    }
+    let text = render_ids(toks, ids, path_mode);
+    if indent + text.chars().count() <= max || ids.len() == 1 {
+        return vec![format!("{}{}", " ".repeat(indent), text)];
+    }
+    let operators = split_operator_positions(toks, ids);
+    if !operators.is_empty() {
+        let chunks = split_ids_at(ids, &operators);
+        return layout_chunks(
+            toks,
+            &chunks,
+            indent,
+            max,
+            path_mode,
+            starts_statement_like(toks, ids),
+        );
+    }
+    if let Some((open, close)) = choose_delimiter_pair(toks, ids) {
+        return layout_delimited(toks, ids, open, close, indent, max, path_mode);
+    }
+    vec![format!("{}{}", " ".repeat(indent), text)]
+}
+
+fn layout_chunks(
+    toks: &[Tok],
+    chunks: &[Vec<usize>],
+    indent: usize,
+    max: usize,
+    path_mode: bool,
+    statement_like: bool,
+) -> Vec<String> {
+    let mut lines = Vec::new();
+    let mut current: Vec<usize> = Vec::new();
+    let mut current_indent = indent;
+    let continuation_indent = if statement_like { indent + 4 } else { indent };
+    for chunk in chunks {
+        if current.is_empty() {
+            current.extend_from_slice(chunk);
+        } else {
+            let mut candidate = current.clone();
+            candidate.extend_from_slice(chunk);
+            let candidate_text = render_ids(toks, &candidate, path_mode);
+            if current_indent + candidate_text.chars().count() <= max {
+                current = candidate;
+            } else {
+                flush_chunk(&mut lines, toks, &mut current, current_indent, max, path_mode);
+                current_indent = continuation_indent;
+                current.extend_from_slice(chunk);
+            }
+        }
+        if !current.is_empty()
+            && current_indent + render_ids(toks, &current, path_mode).chars().count() > max
+        {
+            let sub = layout_ids(toks, &current, current_indent, max, path_mode);
+            lines.extend(sub);
+            current.clear();
+            current_indent = continuation_indent;
+        }
+    }
+    flush_chunk(&mut lines, toks, &mut current, current_indent, max, path_mode);
+    lines
+}
+
+fn flush_chunk(
+    lines: &mut Vec<String>,
+    toks: &[Tok],
+    current: &mut Vec<usize>,
+    indent: usize,
+    max: usize,
+    path_mode: bool,
+) {
+    if current.is_empty() {
+        return;
+    }
+    if indent + render_ids(toks, current, path_mode).chars().count() > max {
+        lines.extend(layout_ids(toks, current, indent, max, path_mode));
+    } else {
+        lines.push(format!(
+            "{}{}",
+            " ".repeat(indent),
+            render_ids(toks, current, path_mode)
+        ));
+    }
+    current.clear();
+}
+
+fn layout_delimited(
+    toks: &[Tok],
+    ids: &[usize],
+    open: usize,
+    close: usize,
+    indent: usize,
+    max: usize,
+    path_mode: bool,
+) -> Vec<String> {
+    let mut lines = Vec::new();
+    let prefix = &ids[..=open];
+    let prefix_text = render_ids(toks, prefix, path_mode);
+    if indent + prefix_text.chars().count() > max && prefix.len() > 1 {
+        lines.extend(layout_ids(toks, prefix, indent, max, path_mode));
+    } else {
+        lines.push(format!("{}{}", " ".repeat(indent), prefix_text));
+    }
+    let inner = &ids[open + 1..close];
+    for (start, end) in comma_ranges(toks, inner) {
+        lines.extend(layout_ids(
+            toks,
+            &inner[start..end],
+            indent + 4,
+            max,
+            path_mode,
+        ));
+    }
+    let suffix = &ids[close..];
+    if indent + render_ids(toks, suffix, path_mode).chars().count() > max {
+        lines.extend(layout_ids(toks, suffix, indent, max, path_mode));
+    } else {
+        lines.push(format!(
+            "{}{}",
+            " ".repeat(indent),
+            render_ids(toks, suffix, path_mode)
+        ));
+    }
+    lines
+}
+
+fn split_operator_positions(toks: &[Tok], ids: &[usize]) -> Vec<usize> {
+    let mut depth = 0usize;
+    let mut logical = Vec::new();
+    let mut binary = Vec::new();
+    for (index, &id) in ids.iter().enumerate() {
+        let token = &toks[id];
+        match token.kind {
+            TokenKind::LParen | TokenKind::LBracket | TokenKind::LBrace => depth += 1,
+            TokenKind::RParen | TokenKind::RBracket | TokenKind::RBrace => {
+                depth = depth.saturating_sub(1);
+            }
+            _ => {}
+        }
+        if depth != 0 || index == 0 || token.unary {
+            continue;
+        }
+        if matches!(token.kind, TokenKind::And | TokenKind::Or) {
+            logical.push(index);
+        } else if is_binary_operator(&token.kind) {
+            binary.push(index);
+        }
+    }
+    if logical.is_empty() { binary } else { logical }
+}
+
+fn is_binary_operator(kind: &TokenKind) -> bool {
+    matches!(
+        kind,
+        TokenKind::Plus
+            | TokenKind::Minus
+            | TokenKind::Star
+            | TokenKind::Slash
+            | TokenKind::Percent
+            | TokenKind::EqEq
+            | TokenKind::NotEq
+            | TokenKind::Lt
+            | TokenKind::Le
+            | TokenKind::Gt
+            | TokenKind::Ge
+            | TokenKind::Amp
+            | TokenKind::Pipe
+            | TokenKind::Caret
+            | TokenKind::Shl
+            | TokenKind::Shr
+    )
+}
+
+fn starts_statement_like(toks: &[Tok], ids: &[usize]) -> bool {
+    if let Some(&first) = ids.first() {
+        if matches!(
+            toks[first].kind,
+            TokenKind::Return
+                | TokenKind::If
+                | TokenKind::Elif
+                | TokenKind::Var
+                | TokenKind::Const
+                | TokenKind::Type
+                | TokenKind::Enum
+                | TokenKind::Trait
+                | TokenKind::Inst
+                | TokenKind::Test
+                | TokenKind::Use
+                | TokenKind::Import
+                | TokenKind::Export
+                | TokenKind::Extern
+                | TokenKind::Fn
+                | TokenKind::Pure
+                | TokenKind::Static
+                | TokenKind::For
+                | TokenKind::Match
+                | TokenKind::Assert
+                | TokenKind::Par
+                | TokenKind::With
+                | TokenKind::Defer
+                | TokenKind::Spawn
+        ) {
+            return true;
+        }
+    }
+    let mut depth = 0usize;
+    for &id in ids {
+        match toks[id].kind {
+            TokenKind::LParen | TokenKind::LBracket | TokenKind::LBrace => depth += 1,
+            TokenKind::RParen | TokenKind::RBracket | TokenKind::RBrace => {
+                depth = depth.saturating_sub(1);
+            }
+            TokenKind::Assign
+            | TokenKind::PlusEq
+            | TokenKind::MinusEq
+            | TokenKind::StarEq
+            | TokenKind::SlashEq
+            | TokenKind::PercentEq
+                if depth == 0 =>
+            {
+                return true;
+            }
+            _ => {}
+        }
+    }
+    false
+}
+
+fn split_ids_at(ids: &[usize], positions: &[usize]) -> Vec<Vec<usize>> {
+    let mut chunks = Vec::new();
+    let mut start = 0;
+    for &position in positions {
+        if position > start {
+            chunks.push(ids[start..position].to_vec());
+            start = position;
+        }
+    }
+    if start < ids.len() {
+        chunks.push(ids[start..].to_vec());
+    }
+    chunks
+}
+
+fn comma_ranges(toks: &[Tok], ids: &[usize]) -> Vec<(usize, usize)> {
+    if ids.is_empty() {
+        return Vec::new();
+    }
+    let mut ranges = Vec::new();
+    let mut depth = 0usize;
+    let mut start = 0;
+    for (index, &id) in ids.iter().enumerate() {
+        match toks[id].kind {
+            TokenKind::LParen | TokenKind::LBracket | TokenKind::LBrace => depth += 1,
+            TokenKind::RParen | TokenKind::RBracket | TokenKind::RBrace => {
+                depth = depth.saturating_sub(1);
+            }
+            TokenKind::Comma if depth == 0 => {
+                ranges.push((start, index + 1));
+                start = index + 1;
+            }
+            _ => {}
+        }
+    }
+    if start < ids.len() {
+        ranges.push((start, ids.len()));
+    }
+    ranges
+}
+
+fn choose_delimiter_pair(toks: &[Tok], ids: &[usize]) -> Option<(usize, usize)> {
+    let mut stack: Vec<usize> = Vec::new();
+    let mut pairs = Vec::new();
+    for (index, &id) in ids.iter().enumerate() {
+        match toks[id].kind {
+            TokenKind::LParen | TokenKind::LBracket | TokenKind::LBrace => stack.push(index),
+            TokenKind::RParen | TokenKind::RBracket | TokenKind::RBrace => {
+                if let Some(open) = stack.pop() {
+                    if stack.is_empty() {
+                        let commas = comma_ranges(toks, &ids[open + 1..index]).len();
+                        let nonempty = index > open + 1;
+                        pairs.push((open, index, commas, nonempty));
+                    }
+                }
+            }
+            _ => {}
+        }
+    }
+    pairs
+        .iter()
+        .find(|(_, _, commas, _)| *commas > 1)
+        .or_else(|| pairs.iter().find(|(_, _, commas, _)| *commas == 1))
+        .or_else(|| pairs.iter().find(|(_, _, _, nonempty)| *nonempty))
+        .map(|(open, close, _, _)| (*open, *close))
+}
+
+fn render_ids(toks: &[Tok], ids: &[usize], path_mode: bool) -> String {
+    let mut out = String::new();
+    let mut prev: Option<usize> = None;
+    for &id in ids {
+        let token = &toks[id];
+        if let Some(p) = prev {
+            let slash =
+                matches!(token.kind, TokenKind::Slash) || matches!(toks[p].kind, TokenKind::Slash);
+            if !(path_mode && slash) && space_between(toks, p, id) {
+                out.push(' ');
+            }
+        }
+        out.push_str(&token.text);
+        prev = Some(id);
+    }
+    out
 }
 
 fn align_assignments(lines: &mut [Line]) {
@@ -627,14 +1178,22 @@ fn separate_functions(out: &mut Vec<OutLine>) {
 }
 
 fn block_kind_of(toks: &[Tok], tokens: &[usize], bulk_marker: bool) -> BlockKind {
+    let Some(&first) = tokens.first() else {
+        return BlockKind::Other;
+    };
     if bulk_marker {
-        return match toks[tokens[0]].kind {
+        let marker = if matches!(toks[first].kind, TokenKind::Export) {
+            1
+        } else {
+            0
+        };
+        return match toks[tokens[marker]].kind {
             TokenKind::Const => BlockKind::BulkConst,
             _ => BlockKind::BulkVar,
         };
     }
     let mut index = 0;
-    if matches!(toks[tokens[0]].kind, TokenKind::Export) {
+    if matches!(toks[first].kind, TokenKind::Export) {
         index = 1;
     }
     if let Some(&id) = tokens.get(index) {
@@ -796,6 +1355,33 @@ mod tests {
     fn normalizes_indentation() {
         let source = "var:\n   x = 10\n   y = 20\n";
         let expected = "var:\n    x = 10\n    y = 20\n";
+        assert_eq!(format_source(source), expected);
+    }
+
+    #[test]
+    fn keeps_unary_operator_attached_to_parentheses() {
+        let source = "fn main():\n    if !(a == b):\n        print(\"x\")\n";
+        assert_eq!(format_source(source), source);
+    }
+
+    #[test]
+    fn folds_long_conditions() {
+        let source = "fn main():\n    if xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx or yyyyyyyyyyyyyyyyyyyyyyyyyyyyyyy or zzzzzzzzzzzzzzzzzzzzzzzzzzzzzzz or aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa or bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb:\n        print(\"do some stuff\")\n";
+        let expected = "fn main():\n    if xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx or yyyyyyyyyyyyyyyyyyyyyyyyyyyyyyy\n        or zzzzzzzzzzzzzzzzzzzzzzzzzzzzzzz or aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\n        or bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb:\n        print(\"do some stuff\")\n";
+        assert_eq!(format_source(source), expected);
+    }
+
+    #[test]
+    fn folds_long_calls() {
+        let source = "fn main():\n    return make Whatever(asdf, asdfg, asdf, asdf, asdoiasdoiasjdosiad, more_asdf, another_arg, yet_another_arg)\n";
+        let expected = "fn main():\n    return make Whatever(\n        asdf,\n        asdfg,\n        asdf,\n        asdf,\n        asdoiasdoiasjdosiad,\n        more_asdf,\n        another_arg,\n        yet_another_arg\n    )\n";
+        assert_eq!(format_source(source), expected);
+    }
+
+    #[test]
+    fn aligns_exported_bulk_const_assignments() {
+        let source = "export const:\n    x = 1\n    whatever = 2\n";
+        let expected = "export const:\n    x        = 1\n    whatever = 2\n";
         assert_eq!(format_source(source), expected);
     }
 }

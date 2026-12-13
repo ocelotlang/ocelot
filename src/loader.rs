@@ -32,15 +32,11 @@ impl ItemKind {
     }
 
     fn export_help(self, name: &str) -> String {
-        if self == ItemKind::Constant {
-            "constants stay private to their module".into()
-        } else {
-            format!(
-                "add `export` before `{} {}` to make it public",
-                self.keyword(),
-                name
-            )
-        }
+        format!(
+            "add `export` before `{} {}` to make it public",
+            self.keyword(),
+            name
+        )
     }
 }
 
@@ -474,7 +470,7 @@ fn eval_top_value(expr: &Expr, target: &Target) -> Option<ConstValue> {
 fn top_level_name(item: &Item) -> Option<(&str, ItemKind, bool)> {
     match item {
         Item::Fn(f) => Some((&f.name, ItemKind::Function, f.is_exported)),
-        Item::Const(c) => Some((&c.name, ItemKind::Constant, false)),
+        Item::Const(c) => Some((&c.name, ItemKind::Constant, c.is_exported)),
         Item::Struct(s) => Some((&s.name, ItemKind::Type, s.is_exported)),
         Item::Enum(e) => Some((&e.name, ItemKind::Enum, e.is_exported)),
         Item::Trait(t) => Some((&t.name, ItemKind::Trait, t.is_exported)),

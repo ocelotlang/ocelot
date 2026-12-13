@@ -1098,9 +1098,9 @@ const:
     LIMIT = BASE * 4
 ----
 
-Constants are private to their module, even when the module exports other items. They are
-evaluated at compile time and may not perform I/O. A self-dependent constant is `E0207`; an
-initialiser that does not fold is `E0208`.
+Constants are private to their module unless marked `export`. They are evaluated at compile
+time and may not perform I/O. A self-dependent constant is `E0207`; an initialiser that does
+not fold is `E0208`.
 
 === 6.7. Extern functions
 
@@ -1150,9 +1150,9 @@ compile time.
 
 === 6.9. Export and visibility
 
-`export` may prefix `fn`, `type`, `enum`, `trait`, and `extern fn`. Only exported items are
-visible to other modules. Unexported declarations and all constants stay inside their module,
-and two modules may reuse the same private names. There is no `export const`.
+`export` may prefix `const`, `fn`, `type`, `enum`, `trait`, and `extern fn`. Only exported
+items are visible to other modules. Unexported declarations stay inside their module, and two
+modules may reuse the same private names.
 
 [[modules]]
 == 7. Modules
@@ -2029,8 +2029,8 @@ module        := { item | statement }
 item          := use | const | const_block | type_decl | enum_decl | trait_decl
                | inst_decl | extern_decl | fn_decl | test_decl | static_if
 use           := ("use" | "import") (path | string)
-const         := "const" ident [type] "=" expr
-const_block   := "const" ":" INDENT { ident [type] "=" expr } DEDENT
+const         := ["export"] "const" ident [type] "=" expr
+const_block   := ["export"] "const" ":" INDENT { ident [type] "=" expr } DEDENT
 type_decl     := ["export"] "type" ident [generic_params] ":" INDENT { ident type } DEDENT
 enum_decl     := ["export"] "enum" ident [generic_params] ":" INDENT { ident [ "(" type ")" ] } DEDENT
 trait_decl    := ["export"] "trait" ident [generic_params] ":" INDENT { method_decl } DEDENT

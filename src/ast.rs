@@ -68,6 +68,7 @@ pub struct ConstItem {
     pub name_span: Span,
     pub ty: Option<TypeExpr>,
     pub value: Expr,
+    pub is_exported: bool,
     pub span: Span,
 }
 

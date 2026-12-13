@@ -1521,7 +1521,12 @@ fn collect_symbols(module: &Module, sources: &SourceMap, out: &mut Vec<Symbol>) 
                     .as_ref()
                     .map(|ty| format!(": {}", type_expr_text(ty)))
                     .unwrap_or_default();
-                let signature = format!("const {}{}", constant.name, ty);
+                let signature = format!(
+                    "{}const {}{}",
+                    if constant.is_exported { "export " } else { "" },
+                    constant.name,
+                    ty
+                );
                 out.push(Symbol {
                     name: constant.name.clone(),
                     kind: 14,
