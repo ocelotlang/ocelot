@@ -25,11 +25,8 @@ export fn is_empty(T)(list ref List(T)) bool:
 export fn push_front(T)(list ref List(T), value T) void:
     var node = make Node(value, list.head)
     list.head = Some(node)
-    match list.tail:
-        None:
-            list.tail = Some(node)
-        Some(_):
-            pass
+    if list.tail is None:
+        list.tail = Some(node)
     list.size += 1
 
 export fn push_back(T)(list ref List(T), value T) void:
