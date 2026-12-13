@@ -630,7 +630,7 @@ fn explain(code: &str) -> String {
 
 fn usage() {
     eprintln!(
-        r#"usage: oce [command] [flags] file.oc
+        r#"usage: ocelot [command] [flags] file.oc
 
  commands:
      jit             compile quickly and run the ocelot program (default)

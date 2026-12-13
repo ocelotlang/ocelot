@@ -6,5 +6,5 @@ edition = "2024"
 [dependencies]
 
 [[bin]]
-name = "oce"
+name = "ocelot"
 path = "src/main.rs"
