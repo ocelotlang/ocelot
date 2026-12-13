@@ -15,7 +15,7 @@ An example program:
 
 ```
 fn main():
-    var xs = vector(f64)(100000)
+    var xs = vec(f64)(100000)
 
     par for i in range(xs.len):
         xs[i] = sqrt(i as f64)
@@ -26,6 +26,41 @@ fn main():
 
     print(total)
 ```
+
+## Concurrency
+
+Workers pull from a bounded channel, and a closed channel turns `recv()` into `None`:
+
+```
+fn worker(jobs chan(i32), results chan(i32)):
+    for true:
+        var job = jobs.recv() else:
+            return
+        results.send(job * job)
+
+fn main():
+    var jobs = chan(i32)(16)
+    var results = chan(i32)(16)
+
+    var a = spawn worker(jobs, results)
+    var b = spawn worker(jobs, results)
+
+    for i in range(8):
+        jobs.send(i)
+    jobs.close()
+
+    var total = 0
+    for i in range(8):
+        var value = results.recv() else:
+            break
+        total += value
+
+    a.join()
+    b.join()
+    print(total)
+```
+
+`spawn` returns a future and `join` waits for it. Channels are typed and bounded, so `send` blocks when the queue is full and the pipeline applies backpressure naturally.
 
 ---
 
