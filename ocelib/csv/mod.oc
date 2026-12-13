@@ -1,4 +1,7 @@
-# RFC 4180-style CSV parsing and writing.
+## RFC 4180-style CSV parsing and writing.
+##
+## SPDX-License-Identifier: GPL-3.0-only
+## (C) Navid Momtahen - 2026
 
 export type Table:
     headers vec(str)

@@ -1,3 +1,6 @@
+## SPDX-License-Identifier: GPL-3.0-only
+## (C) Navid Momtahen - 2026
+
 fn encode_char(index u8, url bool) u8:
     if index < 26:
         return 65 + index

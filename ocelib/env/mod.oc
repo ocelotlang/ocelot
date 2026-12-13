@@ -1,4 +1,7 @@
-# Process environment variables.
+## Process environment variables.
+##
+## SPDX-License-Identifier: GPL-3.0-only
+## (C) Navid Momtahen - 2026
 
 extern "C" fn oc_env_get(name str) str :: "oc_env_get"
 extern "C" fn oc_env_has(name str) bool :: "oc_env_has"

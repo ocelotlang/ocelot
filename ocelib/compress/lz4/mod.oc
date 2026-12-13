@@ -1,4 +1,7 @@
-# LZ4 block and frame codecs implemented in Ocelot.
+## LZ4 block and frame codecs implemented in Ocelot.
+##
+## SPDX-License-Identifier: GPL-3.0-only
+## (C) Navid Momtahen - 2026
 
 const FRAME_MAGIC = 0x184D2204
 const HASH_LOG = 12

@@ -1,4 +1,9 @@
-# HTTP client built on the libcurl easy API. Importing this module links libcurl.
+## HTTP client built on the libcurl easy API.
+## Importing this module links libcurl.
+##
+## SPDX-License-Identifier: GPL-3.0-only
+## (C) Navid Momtahen - 2026
+
 use std/fmt
 use std/net
 

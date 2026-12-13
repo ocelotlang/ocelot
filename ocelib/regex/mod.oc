@@ -1,5 +1,8 @@
-# Byte-oriented regular expressions compiled to a Thompson NFA and run by a
-# Pike VM, so matching time is linear in the input for a fixed pattern.
+## Byte-oriented regular expressions compiled to a Thompson NFA and run by a
+## Pike VM, so matching time is linear in the input for a fixed pattern.
+##
+## SPDX-License-Identifier: GPL-3.0-only
+## (C) Navid Momtahen - 2026
 
 const N_LITERAL = 1
 const N_ANY = 2

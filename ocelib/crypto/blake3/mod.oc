@@ -1,4 +1,7 @@
 ## BLAKE3 hashing, extended output, keyed hashing, and key derivation.
+##
+## SPDX-License-Identifier: GPL-3.0-only
+## (C) Navid Momtahen - 2026
 
 use std/encoding/hex
 

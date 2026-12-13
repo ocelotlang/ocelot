@@ -1,7 +1,10 @@
-# Unicode scalar values and UTF-8 / UTF-16 / UTF-32 conversion.
-#
-# Text in Ocelot is UTF-8, so the decoders are the tools for validating and
-# converting between the three standard encodings.
+## Unicode scalar values and UTF-8 / UTF-16 / UTF-32 conversion.
+##
+## Text in Ocelot is UTF-8, so the decoders are the tools for validating and
+## converting between the three standard encodings.
+##
+## SPDX-License-Identifier: GPL-3.0-only
+## (C) Navid Momtahen - 2026
 
 export type Decoded:
     value  rune

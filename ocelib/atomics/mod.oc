@@ -1,3 +1,8 @@
+## Atomic primitives for concurrent execution.
+##
+## SPDX-License-Identifier: GPL-3.0-only
+## (C) Navid Momtahen - 2026
+
 export type Counter:
     cell atomic(i64)
 

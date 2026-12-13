@@ -1,3 +1,6 @@
+## SPDX-License-Identifier: GPL-3.0-only
+## (C) Navid Momtahen - 2026
+
 use std/time
 
 extern "C" fn oc_signal_install(sig i32, handler fn(i32)) i32 :: "oc_signal_install"

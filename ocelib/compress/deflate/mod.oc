@@ -1,4 +1,7 @@
-# Raw DEFLATE (RFC 1951) encoder and decoder written in Ocelot.
+## Raw DEFLATE (RFC 1951) encoder and decoder written in Ocelot.
+##
+## SPDX-License-Identifier: GPL-3.0-only
+## (C) Navid Momtahen - 2026
 
 const WINDOW = 32768
 const HASH_SIZE = 32768

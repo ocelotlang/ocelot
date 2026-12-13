@@ -5,6 +5,9 @@
 ## GNU-style `--output` options.
 ##
 ## Build a vector of `Spec` values, then call `parse` or `parse_env`.
+##
+## SPDX-License-Identifier: GPL-3.0-only
+## (C) Navid Momtahen - 2026
 
 use std/string
 

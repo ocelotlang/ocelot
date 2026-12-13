@@ -1,4 +1,7 @@
-# Hexadecimal encoding and decoding.
+## Hexadecimal encoding and decoding.
+##
+## SPDX-License-Identifier: GPL-3.0-only
+## (C) Navid Momtahen - 2026
 
 const LOWER = "0123456789abcdef"
 const UPPER = "0123456789ABCDEF"

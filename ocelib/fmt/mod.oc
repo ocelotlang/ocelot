@@ -1,3 +1,6 @@
+## SPDX-License-Identifier: GPL-3.0-only
+## (C) Navid Momtahen - 2026
+
 extern "C" fn snprintf(buf ptr(u8), n usize, fmt str, ...) i32 :: "snprintf"
 extern "C" fn oc_fmt_i64(v i64) str :: "oc_fmt_i64"
 extern "C" fn oc_fmt_u64(v u64) str :: "oc_fmt_u64"

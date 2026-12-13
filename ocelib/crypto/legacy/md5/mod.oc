@@ -1,3 +1,8 @@
+## Don't use it, be productive, buy a helicopter :)
+##
+## SPDX-License-Identifier: GPL-3.0-only
+## (C) Navid Momtahen - 2026
+
 fn bytes_of(text str) vec(u8):
     var out = vec(u8)(0)
     var data = text.ptr()

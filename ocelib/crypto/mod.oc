@@ -1,3 +1,6 @@
+## SPDX-License-Identifier: GPL-3.0-only
+## (C) Navid Momtahen - 2026
+
 extern "C" fn oc_crypto_random_bytes(buf ptr(u8), len usize) bool :: "oc_crypto_random_bytes"
 extern "C" fn oc_crypto_random_u64() u64 :: "oc_crypto_random_u64"
 
