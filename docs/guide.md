@@ -409,26 +409,64 @@ Compile-time code cannot perform I/O. Runtime calls are rejected there.
 
 # Concurrency
 
-`par for` runs iterations in parallel. The body may write through the loop index to disjoint locations, through a `reduce` variable, or through `atomic` and `lock`:
+Concurrency is part of the language rather than a library add-on. On Linux the default backend runs work on native threads. Targets without Linux thread support select the single-threaded `none` backend automatically, and `-threads none` forces it explicitly. Under `none`, a `par for` becomes an ordinary loop and `spawn` runs its call inline, so a program keeps the same result and simply loses parallelism. `-deterministic` makes parallel scheduling and reduction order reproducible.
+
+## Parallel loops
+
+`par for` has the same shape as a range `for`, but its iterations may run on different workers. The loop variable is an independent `usize` in every iteration:
 
 ```
 var xs = vec(f64)(1_000_000)
 par for i in range(xs.len):
     xs[i] = sqrt(i as f64)
-
-var total = 0.0
-par for i in range(xs.len) reduce(+: total):
-    total += xs[i]
 ```
 
-`spawn` returns a future:
+A `par for` body is checked for shared writes at compile time. It may write only:
+
+- through the loop index to a location that depends on the index, such as `xs[i]`;
+- to a variable named by a `reduce` clause;
+- through an `atomic` or a `lock`.
+
+Writing to any other local is error E0412. Reads of shared values are allowed, but they must not race with writes. There is no implicit locking. `par for` currently accepts `range` expressions only. A loop with very few iterations may run serially as an optimization, so never depend on the iteration order or on every iteration using a separate thread.
+
+### Reductions
+
+A `reduce` clause names a variable and one of the operators `+`, `-`, `*`, or `/`. Each worker accumulates a private partial, and the partials are combined when the loop finishes:
+
+```
+var total = 0
+par for i in range(xs.len) reduce(+: total):
+    total += xs[i]
+
+var product = 1.0
+par for i in range(xs.len) reduce(*: product):
+    product *= xs[i]
+```
+
+The reduction variable must already exist before the loop. Start sums at `0`, products at `1`, and take care with subtraction and division because their results depend on order. Floating-point reductions may differ between runs unless the program is built with `-deterministic`.
+
+## Spawning work
+
+`spawn` starts a call on a worker and returns a `Future(T)`:
+
+```
+var a = spawn fib(35)
+var b = spawn fib(36)
+print(a.join() + b.join())
+```
+
+Arguments are evaluated before the spawned call starts. `join()` waits for completion and returns the call's value. A call that returns `void` produces `Future(void)`, and `join()` on it is used as a statement:
 
 ```
 var f = spawn worker(jobs)
 f.join()
 ```
 
-Channels are typed and bounded. `recv` returns `Option(T)` and becomes `None` after the channel is closed and drained:
+Join each future once; `join()` consumes the future and releases its result.
+
+## Channels
+
+`chan(T)(capacity)` creates a bounded multi-producer, multi-consumer channel. `send` blocks while the channel is full, and `recv` blocks while it is empty. `recv` returns `Option(T)` and yields `None` after the channel is closed and drained:
 
 ```
 var jobs = chan(i32)(16)
@@ -442,7 +480,72 @@ match jobs.recv():
         print("closed")
 ```
 
-`atomic(T)` supports `load`, `store`, and numeric `add`. `lock(T)` supports `get` and `set`.
+`len` reports the number of queued values. Closing a channel wakes blocked receivers. A send on a closed channel aborts the program, so the producer should close only after it has sent everything.
+
+A producer and consumer can run concurrently:
+
+```
+fn producer(jobs chan(i32)):
+    for i in range(4):
+        jobs.send(i)
+    jobs.close()
+
+fn main():
+    var jobs = chan(i32)(16)
+    var f = spawn producer(jobs)
+    var total = 0
+    for:
+        var job = jobs.recv() else:
+            break
+        total += job
+    f.join()
+    print(total)
+```
+
+## Atomics and locks
+
+`atomic(T)(value)` is a single atomic cell. It supports `load()`, `store(value)`, and `add(delta)` for numeric types. `add` returns the new value. Use atomics when several workers update the same value:
+
+```
+var positives = atomic(usize)(0)
+par for i in range(xs.len):
+    if xs[i] > 0:
+        positives.add(1)
+print(positives.load())
+```
+
+`lock(T)(value)` is a mutex that owns a value. `get()` and `set(value)` each take the lock for the duration of that one call:
+
+```
+var state = lock(i32)(0)
+state.set(state.get() + 1)
+```
+
+Because `get()` and `set()` are separate critical sections, `state.set(state.get() + 1)` is not itself atomic. Use `atomic.add` for counters, or the higher-level helpers in `std/sync` for compound updates.
+
+## Standard library helpers
+
+The core primitives are enough to build your own patterns, but the standard library provides ready-made ones:
+
+- `std/parallel` provides `map`, `for_each`, `filter`, `find`, `any`, `all`, `count_if`, `sum`, `product`, and `map_reduce` over vectors.
+- `std/tasks` provides worker-pool versions of `map`, `for_each`, `filter`, and `map_reduce`, with an explicit worker count.
+- `std/sync` provides `WaitGroup`, `Barrier`, `Semaphore`, `Mutex`, and `Once`.
+- `std/thread` provides `start`/`start_void` and `join`/`join_all` wrappers around spawned functions.
+- `std/atomics` provides `Counter`, `Flag`, and `Cell`, including `compare_and_swap` and functional `update`.
+
+```
+use std/parallel
+
+fn square(value i32) i32:
+    return value * value
+
+fn main():
+    var values = vec(i32)[1, 2, 3, 4]
+    var squares = parallel.map(values, square)
+    print(parallel.sum(squares))
+```
+
+Parallel loops and spawned calls allocate through the same garbage-collected heap as the rest of the program. The runtime polls for collection between chunks and around blocking operations, so workers do not need to be shut down manually.
 
 # Memory and FFI
 
@@ -483,7 +586,7 @@ ocelot emit-ir hello.oc
 ocelot emit-c hello.oc -o hello.c
 ```
 
-`doc` writes a static HTML documentation site for a file or directory, with a cross-module symbol search. `-md` also writes Markdown pages:
+`doc` writes a static HTML documentation site for a file or directory, with a cross-module symbol search. Press `Ctrl+K` (`Cmd+K` on macOS) or `/` to focus the search box, type part of a symbol name or signature, and use the arrow keys to pick a result. `-md` also writes Markdown pages:
 
 ```
 ocelot doc src/ -md

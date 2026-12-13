@@ -30,7 +30,7 @@ ocelot fmt src/ -w</code></pre>
 <pre><code>ocelot ast hello.oc
 ocelot emit-ir hello.oc
 ocelot emit-c hello.oc -o hello.c</code></pre>
-<p><code>doc</code> writes a static HTML documentation site for a file or directory, with a cross-module symbol search. <code>-md</code> also writes Markdown pages:</p>
+<p><code>doc</code> writes a static HTML documentation site for a file or directory, with a cross-module symbol search. Press <code>Ctrl+K</code> (<code>Cmd+K</code> on macOS) or <code>/</code> to focus the search box, type part of a symbol name or signature, and use the arrow keys to pick a result. <code>-md</code> also writes Markdown pages:</p>
 <pre><code>ocelot doc src/ -md</code></pre>
 <p><code>ref</code> writes <code>OCELOT_LANGUAGE_REFERENCE.md</code> to the current directory and reports the active standard library:</p>
 <pre><code>ocelot ref</code></pre>

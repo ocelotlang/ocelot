@@ -84,6 +84,18 @@ pure fn lerp(T, U)(a T, b T, t U) T where T: Float, U: Float:
 <p>Type arguments are inferred when possible. They can also be explicit:</p>
 <pre><code>print(add(1, 2))
 print(add(f64)(1.0, 2.0))</code></pre>
+<h3 id="variadic-generics">Variadic generics</h3>
+<p>A trailing <code>...</code> on a generic parameter makes it a type pack. A parameter typed with that pack captures all remaining arguments:</p>
+<pre><code>fn printf(T...)(template str, args T...) bool where T...: Format:
+    return write(fmt.format(template, args...))
+
+printf(&quot;{} is {}&quot;, &quot;x&quot;, 42)       # T... = (str, i32)</code></pre>
+<p>Packs expose <code>.len</code>, allow compile-time indexing with <code>args[i]</code>, and spread into another variadic call with <code>args...</code>. <code>where T...: Format</code> applies the bound to every element. Use <code>static for</code> to walk a pack:</p>
+<pre><code>fn concat(T...)(parts T...) str where T...: Format:
+    var out = &quot;&quot;
+    static for i in range(parts.len):
+        out = out + fmt.to_text(parts[i])
+    return out</code></pre>
 <p><code>pure fn</code> is evaluated at compile time when its arguments are constant. <code>static fn</code> is always available to compile-time code.</p>
 </main>
 </div>

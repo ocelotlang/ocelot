@@ -23,18 +23,40 @@
 </aside>
 <main>
 <h1 id="concurrency">Concurrency</h1>
-<p><code>par for</code> runs iterations in parallel. The body may write through the loop index to disjoint locations, through a <code>reduce</code> variable, or through <code>atomic</code> and <code>lock</code>:</p>
+<p>Concurrency is part of the language rather than a library add-on. On Linux the default backend runs work on native threads. Targets without Linux thread support select the single-threaded <code>none</code> backend automatically, and <code>-threads none</code> forces it explicitly. Under <code>none</code>, a <code>par for</code> becomes an ordinary loop and <code>spawn</code> runs its call inline, so a program keeps the same result and simply loses parallelism. <code>-deterministic</code> makes parallel scheduling and reduction order reproducible.</p>
+<h2 id="parallel-loops">Parallel loops</h2>
+<p><code>par for</code> has the same shape as a range <code>for</code>, but its iterations may run on different workers. The loop variable is an independent <code>usize</code> in every iteration:</p>
 <pre><code>var xs = vec(f64)(1_000_000)
 par for i in range(xs.len):
-    xs[i] = sqrt(i as f64)
-
-var total = 0.0
+    xs[i] = sqrt(i as f64)</code></pre>
+<p>A <code>par for</code> body is checked for shared writes at compile time. It may write only:</p>
+<ul>
+<li>through the loop index to a location that depends on the index, such as <code>xs[i]</code>;</li>
+<li>to a variable named by a <code>reduce</code> clause;</li>
+<li>through an <code>atomic</code> or a <code>lock</code>.</li>
+</ul>
+<p>Writing to any other local is error E0412. Reads of shared values are allowed, but they must not race with writes. There is no implicit locking. <code>par for</code> currently accepts <code>range</code> expressions only. A loop with very few iterations may run serially as an optimization, so never depend on the iteration order or on every iteration using a separate thread.</p>
+<h3 id="reductions">Reductions</h3>
+<p>A <code>reduce</code> clause names a variable and one of the operators <code>+</code>, <code>-</code>, <code>*</code>, or <code>/</code>. Each worker accumulates a private partial, and the partials are combined when the loop finishes:</p>
+<pre><code>var total = 0
 par for i in range(xs.len) reduce(+: total):
-    total += xs[i]</code></pre>
-<p><code>spawn</code> returns a future:</p>
+    total += xs[i]
+
+var product = 1.0
+par for i in range(xs.len) reduce(*: product):
+    product *= xs[i]</code></pre>
+<p>The reduction variable must already exist before the loop. Start sums at <code>0</code>, products at <code>1</code>, and take care with subtraction and division because their results depend on order. Floating-point reductions may differ between runs unless the program is built with <code>-deterministic</code>.</p>
+<h2 id="spawning-work">Spawning work</h2>
+<p><code>spawn</code> starts a call on a worker and returns a <code>Future(T)</code>:</p>
+<pre><code>var a = spawn fib(35)
+var b = spawn fib(36)
+print(a.join() + b.join())</code></pre>
+<p>Arguments are evaluated before the spawned call starts. <code>join()</code> waits for completion and returns the call's value. A call that returns <code>void</code> produces <code>Future(void)</code>, and <code>join()</code> on it is used as a statement:</p>
 <pre><code>var f = spawn worker(jobs)
 f.join()</code></pre>
-<p>Channels are typed and bounded. <code>recv</code> returns <code>Option(T)</code> and becomes <code>None</code> after the channel is closed and drained:</p>
+<p>Join each future once; <code>join()</code> consumes the future and releases its result.</p>
+<h2 id="channels">Channels</h2>
+<p><code>chan(T)(capacity)</code> creates a bounded multi-producer, multi-consumer channel. <code>send</code> blocks while the channel is full, and <code>recv</code> blocks while it is empty. <code>recv</code> returns <code>Option(T)</code> and yields <code>None</code> after the channel is closed and drained:</p>
 <pre><code>var jobs = chan(i32)(16)
 jobs.send(1)
 jobs.close()
@@ -44,7 +66,53 @@ match jobs.recv():
         print(value)
     None:
         print(&quot;closed&quot;)</code></pre>
-<p><code>atomic(T)</code> supports <code>load</code>, <code>store</code>, and numeric <code>add</code>. <code>lock(T)</code> supports <code>get</code> and <code>set</code>.</p>
+<p><code>len</code> reports the number of queued values. Closing a channel wakes blocked receivers. A send on a closed channel aborts the program, so the producer should close only after it has sent everything.</p>
+<p>A producer and consumer can run concurrently:</p>
+<pre><code>fn producer(jobs chan(i32)):
+    for i in range(4):
+        jobs.send(i)
+    jobs.close()
+
+fn main():
+    var jobs = chan(i32)(16)
+    var f = spawn producer(jobs)
+    var total = 0
+    for:
+        var job = jobs.recv() else:
+            break
+        total += job
+    f.join()
+    print(total)</code></pre>
+<h2 id="atomics-and-locks">Atomics and locks</h2>
+<p><code>atomic(T)(value)</code> is a single atomic cell. It supports <code>load()</code>, <code>store(value)</code>, and <code>add(delta)</code> for numeric types. <code>add</code> returns the new value. Use atomics when several workers update the same value:</p>
+<pre><code>var positives = atomic(usize)(0)
+par for i in range(xs.len):
+    if xs[i] &gt; 0:
+        positives.add(1)
+print(positives.load())</code></pre>
+<p><code>lock(T)(value)</code> is a mutex that owns a value. <code>get()</code> and <code>set(value)</code> each take the lock for the duration of that one call:</p>
+<pre><code>var state = lock(i32)(0)
+state.set(state.get() + 1)</code></pre>
+<p>Because <code>get()</code> and <code>set()</code> are separate critical sections, <code>state.set(state.get() + 1)</code> is not itself atomic. Use <code>atomic.add</code> for counters, or the higher-level helpers in <code>std/sync</code> for compound updates.</p>
+<h2 id="standard-library-helpers">Standard library helpers</h2>
+<p>The core primitives are enough to build your own patterns, but the standard library provides ready-made ones:</p>
+<ul>
+<li><code>std/parallel</code> provides <code>map</code>, <code>for_each</code>, <code>filter</code>, <code>find</code>, <code>any</code>, <code>all</code>, <code>count_if</code>, <code>sum</code>, <code>product</code>, and <code>map_reduce</code> over vectors.</li>
+<li><code>std/tasks</code> provides worker-pool versions of <code>map</code>, <code>for_each</code>, <code>filter</code>, and <code>map_reduce</code>, with an explicit worker count.</li>
+<li><code>std/sync</code> provides <code>WaitGroup</code>, <code>Barrier</code>, <code>Semaphore</code>, <code>Mutex</code>, and <code>Once</code>.</li>
+<li><code>std/thread</code> provides <code>start</code>/<code>start_void</code> and <code>join</code>/<code>join_all</code> wrappers around spawned functions.</li>
+<li><code>std/atomics</code> provides <code>Counter</code>, <code>Flag</code>, and <code>Cell</code>, including <code>compare_and_swap</code> and functional <code>update</code>.</li>
+</ul>
+<pre><code>use std/parallel
+
+fn square(value i32) i32:
+    return value * value
+
+fn main():
+    var values = vec(i32)[1, 2, 3, 4]
+    var squares = parallel.map(values, square)
+    print(parallel.sum(squares))</code></pre>
+<p>Parallel loops and spawned calls allocate through the same garbage-collected heap as the rest of the program. The runtime polls for collection between chunks and around blocking operations, so workers do not need to be shut down manually.</p>
 </main>
 </div>
 </body>

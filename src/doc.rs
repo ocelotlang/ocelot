@@ -999,7 +999,7 @@ fn render_page(
         }
     }
     format!(
-        "<!doctype html>\n<html lang=\"en\" data-theme=\"light\">\n<head>\n<meta charset=\"utf-8\">\n<meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">\n<title>{}</title>\n<link rel=\"stylesheet\" href=\"style.css\">\n<script>\n(function() {{\n  try {{\n    var root = document.documentElement;\n    var theme = localStorage.getItem('ocelot-docs-theme');\n    if (!theme) theme = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';\n    root.setAttribute('data-theme', theme);\n    if (localStorage.getItem('ocelot-docs-private') === 'hide') root.classList.add('hide-private');\n  }} catch (e) {{}}\n}})();\n</script>\n</head>\n<body>\n<div class=\"topbar\">\n  <a class=\"topbar-title\" href=\"index.html\">{}</a>\n  <div class=\"search\">\n    <input id=\"symbol-search\" class=\"search-input\" type=\"search\" placeholder=\"Search symbols (/)\" autocomplete=\"off\" spellcheck=\"false\" aria-label=\"Search symbols\">\n    <div id=\"search-results\" class=\"search-results\" role=\"listbox\" hidden></div>\n  </div>\n  <div class=\"controls\">\n    <button type=\"button\" id=\"private-toggle\" class=\"toggle\" aria-pressed=\"false\">Hide private</button>\n    <button type=\"button\" id=\"theme-toggle\" class=\"toggle\" aria-label=\"Toggle color theme\">Dark mode</button>\n  </div>\n</div>\n<div class=\"layout\">\n<aside class=\"sidebar\">\n{}\n</aside>\n<main>\n{}\n{}\n</main>\n</div>\n<script>\n(function() {{\n  var root = document.documentElement;\n  var themeButton = document.getElementById('theme-toggle');\n  var privateButton = document.getElementById('private-toggle');\n  function applyTheme() {{\n    var dark = root.getAttribute('data-theme') === 'dark';\n    themeButton.textContent = dark ? 'Light mode' : 'Dark mode';\n  }}\n  function applyPrivate() {{\n    var hidden = root.classList.contains('hide-private');\n    privateButton.textContent = hidden ? 'Show private' : 'Hide private';\n    privateButton.setAttribute('aria-pressed', String(hidden));\n  }}\n  themeButton.addEventListener('click', function() {{\n    var next = root.getAttribute('data-theme') === 'dark' ? 'light' : 'dark';\n    root.setAttribute('data-theme', next);\n    try {{ localStorage.setItem('ocelot-docs-theme', next); }} catch (e) {{}}\n    applyTheme();\n  }});\n  privateButton.addEventListener('click', function() {{\n    root.classList.toggle('hide-private');\n    try {{ localStorage.setItem('ocelot-docs-private', root.classList.contains('hide-private') ? 'hide' : 'show'); }} catch (e) {{}}\n    applyPrivate();\n  }});\n  applyTheme();\n  applyPrivate();\n}})();\n</script>\n<script src=\"search-data.js\"></script>\n<script>\n{}\n</script>\n</body>\n</html>\n",
+        "<!doctype html>\n<html lang=\"en\" data-theme=\"light\">\n<head>\n<meta charset=\"utf-8\">\n<meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">\n<title>{}</title>\n<link rel=\"stylesheet\" href=\"style.css\">\n<script>\n(function() {{\n  try {{\n    var root = document.documentElement;\n    var theme = localStorage.getItem('ocelot-docs-theme');\n    if (!theme) theme = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';\n    root.setAttribute('data-theme', theme);\n    if (localStorage.getItem('ocelot-docs-private') === 'hide') root.classList.add('hide-private');\n  }} catch (e) {{}}\n}})();\n</script>\n</head>\n<body>\n<div class=\"topbar\">\n  <a class=\"topbar-title\" href=\"index.html\">{}</a>\n  <div class=\"search\">\n    <input id=\"symbol-search\" class=\"search-input\" type=\"search\" placeholder=\"Search symbols (Ctrl+K or /)\" autocomplete=\"off\" spellcheck=\"false\" aria-label=\"Search symbols\" aria-keyshortcuts=\"Control+K Meta+K\">\n    <div id=\"search-results\" class=\"search-results\" role=\"listbox\" hidden></div>\n  </div>\n  <div class=\"controls\">\n    <button type=\"button\" id=\"private-toggle\" class=\"toggle\" aria-pressed=\"false\">Hide private</button>\n    <button type=\"button\" id=\"theme-toggle\" class=\"toggle\" aria-label=\"Toggle color theme\">Dark mode</button>\n  </div>\n</div>\n<div class=\"layout\">\n<aside class=\"sidebar\">\n{}\n</aside>\n<main>\n{}\n{}\n</main>\n</div>\n<script>\n(function() {{\n  var root = document.documentElement;\n  var themeButton = document.getElementById('theme-toggle');\n  var privateButton = document.getElementById('private-toggle');\n  function applyTheme() {{\n    var dark = root.getAttribute('data-theme') === 'dark';\n    themeButton.textContent = dark ? 'Light mode' : 'Dark mode';\n  }}\n  function applyPrivate() {{\n    var hidden = root.classList.contains('hide-private');\n    privateButton.textContent = hidden ? 'Show private' : 'Hide private';\n    privateButton.setAttribute('aria-pressed', String(hidden));\n  }}\n  themeButton.addEventListener('click', function() {{\n    var next = root.getAttribute('data-theme') === 'dark' ? 'light' : 'dark';\n    root.setAttribute('data-theme', next);\n    try {{ localStorage.setItem('ocelot-docs-theme', next); }} catch (e) {{}}\n    applyTheme();\n  }});\n  privateButton.addEventListener('click', function() {{\n    root.classList.toggle('hide-private');\n    try {{ localStorage.setItem('ocelot-docs-private', root.classList.contains('hide-private') ? 'hide' : 'show'); }} catch (e) {{}}\n    applyPrivate();\n  }});\n  applyTheme();\n  applyPrivate();\n}})();\n</script>\n<script src=\"search-data.js\"></script>\n<script>\n{}\n</script>\n</body>\n</html>\n",
         escape_html(title),
         escape_html(site),
         nav,
@@ -1526,6 +1526,8 @@ const SEARCH_JS: &str = r#"(function () {
   var entries = window.OCELOT_SEARCH || [];
   var matches = [];
   var active = -1;
+  var isMac = /Mac|iPhone|iPad|iPod/.test(navigator.platform || navigator.userAgent || '');
+  input.placeholder = 'Search symbols (' + (isMac ? 'Cmd+K' : 'Ctrl+K') + ' or /)';
 
   function hide() {
     results.hidden = true;
@@ -1633,6 +1635,13 @@ const SEARCH_JS: &str = r#"(function () {
     if (!results.hidden && !results.contains(event.target) && event.target !== input) hide();
   });
   document.addEventListener('keydown', function (event) {
+    if ((event.ctrlKey || event.metaKey) && !event.altKey && !event.shiftKey && (event.key === 'k' || event.key === 'K')) {
+      event.preventDefault();
+      input.focus();
+      input.select();
+      if (input.value.trim()) search(input.value);
+      return;
+    }
     var tag = document.activeElement && document.activeElement.tagName;
     if (event.key === '/' && tag !== 'INPUT' && tag !== 'TEXTAREA') {
       event.preventDefault();
@@ -1956,6 +1965,8 @@ mod tests {
         assert!(html.contains("<span class=\"tok-kw\">export</span>"));
         assert!(html.contains("<span class=\"tok-fn\">public_fn</span>"));
         assert!(html.contains("id=\"symbol-search\""));
+        assert!(html.contains("aria-keyshortcuts=\"Control+K Meta+K\""));
+        assert!(html.contains("event.metaKey"));
         assert!(html.contains("search-data.js"));
         let search = fs::read_to_string(output.join("search-data.js")).unwrap();
         assert!(search.contains("\"name\":\"public_fn\""));
