@@ -219,7 +219,14 @@ fn compile(opts: &Options, file: &Path) -> Result<i32, String> {
             .unwrap_or("program"),
     );
     let mut program = match ast {
-        Some(ast) => check(ast, &module, target, &mut diags, opts.cmd == Cmd::Test),
+        Some(ast) => check(
+            ast,
+            &module,
+            target,
+            &mut diags,
+            opts.cmd == Cmd::Test,
+            color_enabled(opts),
+        ),
         None => crate::sem::program::Program {
             module: module.clone(),
             ..Default::default()
@@ -271,7 +278,11 @@ fn compile(opts: &Options, file: &Path) -> Result<i32, String> {
         Cmd::Jit => build(opts, &program, &ir, true),
         Cmd::Run => build(opts, &program, &ir, true),
         Cmd::Build => build(opts, &program, &ir, false),
-        Cmd::Test => build(opts, &program, &ir, true),
+        Cmd::Test => {
+            let code = build(opts, &program, &ir, true)?;
+            test_note(color_enabled(opts), code == 0);
+            Ok(code)
+        }
         Cmd::Prof => build(opts, &program, &ir, true),
         Cmd::Explain => Ok(0),
     }
@@ -416,6 +427,19 @@ fn run_program(output: &Path) -> Result<i32, String> {
         .status()
         .map_err(|e| format!("failed to run {}: {}", output.display(), e))?;
     Ok(status.code().unwrap_or(1))
+}
+
+fn test_note(color: bool, passed: bool) {
+    let text = if passed {
+        "all tests passed"
+    } else {
+        "some tests failed"
+    };
+    if color {
+        println!("\x1b[36m[NOTE]\x1b[0m {}", text);
+    } else {
+        println!("[NOTE] {}", text);
+    }
 }
 
 fn cleanup(opts: &Options, dir: &Path) {

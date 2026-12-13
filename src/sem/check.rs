@@ -98,7 +98,7 @@ fn add_builtin_enums(ast: &mut Module) {
     }
 }
 
-fn add_test_runner(ast: &mut Module) {
+fn add_test_runner(ast: &mut Module, color: bool) {
     let tests: Vec<(String, Vec<Stmt>, Span)> = ast
         .items
         .iter()
@@ -110,24 +110,7 @@ fn add_test_runner(ast: &mut Module) {
     if tests.is_empty() {
         return;
     }
-    let print_stmt = |text: String, span: Span| {
-        let callee = Expr {
-            kind: ExprKind::Var("print".into()),
-            span,
-        };
-        let arg = Expr {
-            kind: ExprKind::Str(text),
-            span,
-        };
-        Stmt::Expr(Expr {
-            kind: ExprKind::Call {
-                callee: Box::new(callee),
-                args: vec![arg],
-            },
-            span,
-        })
-    };
-    let call_stmt = |name: &str, span: Span| {
+    let call_stmt = |name: &str, args: Vec<Expr>, span: Span| {
         let callee = Expr {
             kind: ExprKind::Var(name.into()),
             span,
@@ -135,13 +118,16 @@ fn add_test_runner(ast: &mut Module) {
         Stmt::Expr(Expr {
             kind: ExprKind::Call {
                 callee: Box::new(callee),
-                args: Vec::new(),
+                args,
             },
             span,
         })
     };
+    let str_expr = |text: &str, span: Span| Expr {
+        kind: ExprKind::Str(text.into()),
+        span,
+    };
 
-    let count = tests.len();
     let mut runner = Vec::new();
     for (index, (name, body, span)) in tests.into_iter().enumerate() {
         let fn_name = format!("__oc_test_{}", index);
@@ -158,15 +144,20 @@ fn add_test_runner(ast: &mut Module) {
             is_exported: false,
             span,
         }));
-        runner.push(print_stmt(format!("test {} ...", name), span));
-        runner.push(call_stmt(&fn_name, span));
-        runner.push(print_stmt("ok".into(), span));
+        runner.push(call_stmt(
+            "__ocelot_test_begin",
+            vec![
+                str_expr(&name, span),
+                Expr {
+                    kind: ExprKind::Bool(color),
+                    span,
+                },
+            ],
+            span,
+        ));
+        runner.push(call_stmt(&fn_name, Vec::new(), span));
+        runner.push(call_stmt("__ocelot_test_ok", Vec::new(), span));
     }
-    let label = if count == 1 { "test" } else { "tests" };
-    runner.push(print_stmt(
-        format!("{} {} passed", count, label),
-        Span::default(),
-    ));
 
     let main = ast.items.iter_mut().find_map(|item| match item {
         Item::Fn(f) if f.name == "main" => Some(f),
@@ -201,6 +192,7 @@ pub fn check(
     target: Target,
     diags: &mut Diagnostics,
     run_tests: bool,
+    color: bool,
 ) -> Program {
     add_builtin_enums(&mut ast);
     let has_main = ast
@@ -234,7 +226,7 @@ pub fn check(
         }
     }
     if run_tests {
-        add_test_runner(&mut ast);
+        add_test_runner(&mut ast, color);
     }
     let mut checker = Checker {
         ast: &ast,
@@ -2380,6 +2372,38 @@ impl<'c, 'a> FnChecker<'c, 'a> {
         }
         match &callee.kind {
             ExprKind::Var(name) => {
+                if name == "__ocelot_test_begin" {
+                    if args.len() != 2 {
+                        return self.error("E0313", "internal test runner error", span);
+                    }
+                    let label = self.check_expr(&args[0]);
+                    let label = self.coerce(label, &Ty::Str, span);
+                    let colored = self.check_expr(&args[1]);
+                    let colored = self.coerce(colored, &Ty::Bool, span);
+                    return TExpr {
+                        kind: TExprKind::Call {
+                            target: CallTarget::Runtime("oc_test_begin".into()),
+                            args: vec![label, colored],
+                        },
+                        ty: Ty::Void,
+                        span,
+                        constant: None,
+                    };
+                }
+                if name == "__ocelot_test_ok" {
+                    if !args.is_empty() {
+                        return self.error("E0313", "internal test runner error", span);
+                    }
+                    return TExpr {
+                        kind: TExprKind::Call {
+                            target: CallTarget::Runtime("oc_test_ok".into()),
+                            args: Vec::new(),
+                        },
+                        ty: Ty::Void,
+                        span,
+                        constant: None,
+                    };
+                }
                 if let Some(var) = self.lookup(name) {
                     let ty = self.ck.resolve_ty(&self.var_ty(var));
                     if let Ty::Fn(params, ret) = ty {

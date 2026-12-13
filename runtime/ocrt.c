@@ -2078,9 +2078,38 @@ void oc_prof_report(void)
             "total across functions");
 }
 
+static const char *oc_test_name = NULL;
+static bool oc_test_color = false;
+
+void oc_test_begin(const char *name, bool color)
+{
+    oc_test_name = name;
+    oc_test_color = color;
+}
+
+void oc_test_ok(void)
+{
+    if (oc_test_color) {
+        printf("\x1b[32m[ OK ]\x1b[0m %s\n", oc_test_name ? oc_test_name : "");
+    } else {
+        printf("[ OK ] %s\n", oc_test_name ? oc_test_name : "");
+    }
+    fflush(stdout);
+    oc_test_name = NULL;
+}
+
 void oc_assert(bool cond)
 {
     if (!cond) {
+        if (oc_test_name) {
+            if (oc_test_color) {
+                printf("\x1b[31m[FAIL]\x1b[0m %s\n", oc_test_name);
+            } else {
+                printf("[FAIL] %s\n", oc_test_name);
+            }
+            fflush(stdout);
+            exit(1);
+        }
         fprintf(stderr, "assertion failed\n");
         abort();
     }

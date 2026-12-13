@@ -145,6 +145,8 @@ void oc_prof_end(size_t id, uint64_t start);
 void oc_prof_report(void);
 
 void oc_assert(bool cond);
+void oc_test_begin(const char *name, bool color);
+void oc_test_ok(void);
 void oc_panic(void);
 void oc_unimplemented(void);
 
