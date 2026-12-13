@@ -16,34 +16,32 @@ export fn len(T)(tree ref Tree(T)) usize:
 export fn is_empty(T)(tree ref Tree(T)) bool:
     return tree.count == 0
 
-export fn clear(T)(tree ref Tree(T)) void:
+export fn clear(T)(tree ref Tree(T)):
     tree.root = None
     tree.count = 0
 
 fn contains_node(T, F)(root Option(ref Node(T)), value T, less F) bool where F: fn(T, T) bool:
-    match root:
-        None:
-            return false
-        Some(node):
-            if less(value, node.value):
-                return contains_node(node.left, value, less)
-            if less(node.value, value):
-                return contains_node(node.right, value, less)
-            return true
+    if root is None:
+        return false
+    elif root is Some(node):
+        if less(value, node.value):
+            return contains_node(node.left, value, less)
+        if less(node.value, value):
+            return contains_node(node.right, value, less)
+        return true
 
 export fn contains(T, F)(tree ref Tree(T), value T, less F) bool where F: fn(T, T) bool:
     return contains_node(tree.root, value, less)
 
 fn insert_node(T, F)(root Option(ref Node(T)), value T, less F) Option(ref Node(T)) where F: fn(T, T) bool:
-    match root:
-        None:
-            return Some(make Node(value, None, None))
-        Some(node):
-            if less(value, node.value):
-                node.left = insert_node(node.left, value, less)
-            elif less(node.value, value):
-                node.right = insert_node(node.right, value, less)
-            return Some(node)
+    if root is None:
+        return Some(make Node(value, None, None))
+    elif root is Some(node):
+        if less(value, node.value):
+            node.left = insert_node(node.left, value, less)
+        elif less(node.value, value):
+            node.right = insert_node(node.right, value, less)
+        return Some(node)
 
 export fn insert(T, F)(tree ref Tree(T), value T, less F) bool where F: fn(T, T) bool:
     if contains_node(tree.root, value, less):
@@ -55,55 +53,48 @@ export fn insert(T, F)(tree ref Tree(T), value T, less F) bool where F: fn(T, T)
 fn min_node(T)(root Option(ref Node(T))) Option(ref Node(T)):
     var current = root
     for:
-        match current:
-            Some(node):
-                match node.left:
-                    Some(left):
-                        current = Some(left)
-                    None:
-                        return Some(node)
-            None:
-                return None
+        if current is Some(node):
+            if node.left is Some(left):
+                current = Some(left)
+            elif node.left is None:
+                return Some(node)
+        elif current is None:
+            return None
 
 fn max_node(T)(root Option(ref Node(T))) Option(ref Node(T)):
     var current = root
     for:
-        match current:
-            Some(node):
-                match node.right:
-                    Some(right):
-                        current = Some(right)
-                    None:
-                        return Some(node)
-            None:
-                return None
+        if current is Some(node):
+            if node.right is Some(right):
+                current = Some(right)
+            elif node.right is None:
+                return Some(node)
+        elif current is None:
+            return None
 
 fn remove_node(T, F)(root Option(ref Node(T)), value T, less F) Option(ref Node(T)) where F: fn(T, T) bool:
-    match root:
-        None:
-            return None
-        Some(node):
-            if less(value, node.value):
-                node.left = remove_node(node.left, value, less)
-                return Some(node)
-            if less(node.value, value):
-                node.right = remove_node(node.right, value, less)
-                return Some(node)
-            match node.left:
-                None:
-                    return node.right
-                Some(_):
-                    match node.right:
-                        None:
-                            return node.left
-                        Some(_):
-                            match min_node(node.right):
-                                Some(successor):
-                                    node.value = successor.value
-                                    node.right = remove_node(node.right, successor.value, less)
-                                    return Some(node)
-                                None:
-                                    return node.left
+    if root is None:
+        return None
+    elif root is Some(node):
+        if less(value, node.value):
+            node.left = remove_node(node.left, value, less)
+            return Some(node)
+        if less(node.value, value):
+            node.right = remove_node(node.right, value, less)
+            return Some(node)
+        if node.left is None:
+            return node.right
+        elif node.left is Some(_):
+            if node.right is None:
+                return node.left
+            elif node.right is Some(_):
+                match min_node(node.right):
+                    Some(successor):
+                        node.value = successor.value
+                        node.right = remove_node(node.right, successor.value, less)
+                        return Some(node)
+                    None:
+                        return node.left
 
 export fn remove(T, F)(tree ref Tree(T), value T, less F) bool where F: fn(T, T) bool:
     if !contains_node(tree.root, value, less):
@@ -127,28 +118,26 @@ export fn max(T)(tree ref Tree(T), default T) T:
             return default
 
 fn collect_into(T)(node Option(ref Node(T)), out vec(T)) vec(T):
-    match node:
-        Some(n):
-            var result = collect_into(n.left, out)
-            result.push(n.value)
-            result = collect_into(n.right, result)
-            return result
-        None:
-            return out
+    if node is Some(n):
+        var result = collect_into(n.left, out)
+        result.push(n.value)
+        result = collect_into(n.right, result)
+        return result
+    elif node is None:
+        return out
 
 export fn to_vec(T)(tree ref Tree(T)) vec(T):
     return collect_into(tree.root, vec(T)(0))
 
 fn height_node(T)(node Option(ref Node(T))) usize:
-    match node:
-        Some(n):
-            var left = height_node(n.left)
-            var right = height_node(n.right)
-            if left > right:
-                return left + 1
-            return right + 1
-        None:
-            return 0
+    if node is Some(n):
+        var left = height_node(n.left)
+        var right = height_node(n.right)
+        if left > right:
+            return left + 1
+        return right + 1
+    elif node is None:
+        return 0
 
 export fn height(T)(tree ref Tree(T)) usize:
     return height_node(tree.root)

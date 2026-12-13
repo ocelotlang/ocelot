@@ -17,7 +17,7 @@ fn slice_str(text str, start usize, end usize) str:
         out.push(data[i])
     return out.to_str()
 
-fn put(out vec(u8), text str) void:
+fn put(out vec(u8), text str):
     var data = text.ptr()
     for i in range(text.len):
         out.push(data[i])
@@ -107,7 +107,7 @@ export fn parse(text str) Result(Document, Err):
             doc.sections[current as usize].entries.push(Entry(key, value))
     return Fine(doc)
 
-fn emit_entries(out vec(u8), entries vec(Entry)) void:
+fn emit_entries(out vec(u8), entries vec(Entry)):
     for i in range(entries.len):
         put(out, entries[i].key)
         put(out, " = ")

@@ -80,13 +80,12 @@ export fn poll(child Child) WaitState:
     return WaitState.Exited(status[0])
 
 fn t_process_status(state WaitState) str:
-    match state:
-        Running:
-            return "running"
-        Exited(code):
-            return "exited"
-        Failed:
-            return "failed"
+    if state is Running:
+        return "running"
+    elif state is Exited(code):
+        return "exited"
+    elif state is Failed:
+        return "failed"
 
 test "process execution":
     assert run("exit 0") == 0
@@ -165,13 +164,12 @@ test "process waiting":
     match start("sleep 0.02"):
         Fine(child):
             var state = poll(child)
-            match state:
-                Running:
-                    assert true
-                Exited(_):
-                    assert true
-                Failed:
-                    assert false
+            if state is Running:
+                assert true
+            elif state is Exited(_):
+                assert true
+            elif state is Failed:
+                assert false
             match wait_checked(child):
                 Fine(code):
                     assert code == 0

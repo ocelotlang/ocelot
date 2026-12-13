@@ -146,11 +146,10 @@ export fn from_path(file_path str) str:
 export fn extension_for(mime str) str:
     var value = string.to_lower(string.trim(mime))
     var semi = string.index_of(value, ";")
-    match semi:
-        Some(at):
-            value = string.trim(string.substring(value, 0, at))
-        None:
-            value = string.trim(value)
+    if semi is Some(at):
+        value = string.trim(string.substring(value, 0, at))
+    elif semi is None:
+        value = string.trim(value)
     if value == "text/html":
         return "html"
     if value == "text/css":
@@ -346,7 +345,7 @@ fn t_mime_ok(text str) MediaType:
             assert false
             return MediaType("", "", vec(Parameter)(0))
 
-fn t_mime_err(text str) void:
+fn t_mime_err(text str):
     match parse(text):
         Fine(_):
             assert false

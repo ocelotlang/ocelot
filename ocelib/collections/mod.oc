@@ -29,7 +29,7 @@ export fn len(T)(list ref List(T)) usize:
 export fn is_empty(T)(list ref List(T)) bool:
     return list.data.len == 0
 
-export fn push(T)(list ref List(T), value T) void:
+export fn push(T)(list ref List(T), value T):
     list.data.push(value)
 
 export fn pop(T)(list ref List(T)) Option(T):
@@ -73,7 +73,7 @@ export fn remove(T)(list ref List(T), index usize) Option(T):
     list.data.pop()
     return Some(value)
 
-export fn clear(T)(list ref List(T)) void:
+export fn clear(T)(list ref List(T)):
     list.data.clear()
 
 export fn first(T)(list ref List(T)) Option(T):
@@ -98,7 +98,7 @@ export fn contains(T)(list ref List(T), value T) bool:
             return true
     return false
 
-export fn reverse(T)(list ref List(T)) void:
+export fn reverse(T)(list ref List(T)):
     if list.data.len < 2:
         return
     var i usize = 0
@@ -185,18 +185,16 @@ export fn zip(A, B)(left vec(A), right vec(B)) vec(Pair(A, B)):
 
 
 fn test_some(T)(value Option(T), expected T) bool:
-    match value:
-        Some(actual):
-            return actual == expected
-        None:
-            return false
+    if value is Some(actual):
+        return actual == expected
+    elif value is None:
+        return false
 
 fn test_none(T)(value Option(T)) bool:
-    match value:
-        Some(_):
-            return false
-        None:
-            return true
+    if value is Some(_):
+        return false
+    elif value is None:
+        return true
 
 test "list operations":
     var list = new(i32)()

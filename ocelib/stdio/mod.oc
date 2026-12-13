@@ -20,7 +20,7 @@ export fn ewrite(text str) bool:
 export fn ewriteln(text str) bool:
     return oc_stdio_ewriteln(text)
 
-export fn flush() void:
+export fn flush():
     oc_stdio_flush()
 
 export fn read_line() Option(str):

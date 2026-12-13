@@ -27,7 +27,7 @@ export fn fold_right(T, A, F)(xs vec(T), init A, f F) A where F: fn(T, A) A:
         acc = f(xs[i], acc)
     return acc
 
-export fn each(T, F)(xs vec(T), f F) void where F: fn(T) void:
+export fn each(T, F)(xs vec(T), f F) where F: fn(T) void:
     for i in range(xs.len):
         f(xs[i])
 
@@ -113,7 +113,7 @@ fn seq_test_prepend(value str, acc str) str:
 fn seq_test_append_right(acc str, value str) str:
     return acc + value
 
-fn seq_test_positive(value i32) void:
+fn seq_test_positive(value i32):
     assert value > 0
 
 test "seq map filter fold":

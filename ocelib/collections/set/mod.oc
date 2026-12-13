@@ -41,7 +41,7 @@ export fn remove(T)(set ref Set(T), value T) bool:
             return true
     return false
 
-export fn clear(T)(set ref Set(T)) void:
+export fn clear(T)(set ref Set(T)):
     set.items.clear()
 
 export fn to_vec(T)(set ref Set(T)) vec(T):

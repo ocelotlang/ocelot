@@ -157,16 +157,16 @@ fn spec_new() Spec:
 fn is_digit(c u8) bool:
     return c >= 48 and c <= 57
 
-fn push_text(out vec(u8), text str) void:
+fn push_text(out vec(u8), text str):
     var data = text.ptr()
     for i in range(text.len):
         out.push(data[i])
 
-fn push_repeat(out vec(u8), ch u8, count usize) void:
+fn push_repeat(out vec(u8), ch u8, count usize):
     for i in range(count):
         out.push(ch)
 
-fn push_usize(out vec(u8), value usize) void:
+fn push_usize(out vec(u8), value usize):
     push_text(out, oc_fmt_u64(value as u64))
 
 fn size_hint(template str, count usize) usize:
@@ -296,10 +296,10 @@ fn binary_text(arg Arg) str:
         out.push(digits[i])
     return out.to_str()
 
-fn emit_text(out vec(u8), text str, spec Spec, numeric bool) void:
+fn emit_text(out vec(u8), text str, spec Spec, numeric bool):
     push_text(out, pad_value(text, spec, numeric))
 
-fn emit_integer(out vec(u8), arg Arg, spec Spec, conv u8) void:
+fn emit_integer(out vec(u8), arg Arg, spec Spec, conv u8):
     var unsigned_conv = conv == 117 or conv == 111 or conv == 120 or conv == 88
     var text = ""
     if arg.kind == 0:
@@ -351,7 +351,7 @@ fn formatted_uint(value u64, spec Spec, conv u8) str:
         return pad_value(text, spec, true)
     return text
 
-fn emit_float(out vec(u8), arg Arg, spec Spec, conv u8) void:
+fn emit_float(out vec(u8), arg Arg, spec Spec, conv u8):
     var value f64 = 0.0
     if arg.kind == 3:
         value = arg.real
@@ -400,7 +400,7 @@ fn quoted_text(text str) str:
     out.push(34)
     return out.to_str()
 
-fn emit_arg(out vec(u8), arg Arg, spec Spec) void:
+fn emit_arg(out vec(u8), arg Arg, spec Spec):
     var conv = spec.conv
     if conv == 0:
         if arg.kind == 1 or arg.kind == 2 or arg.kind == 5:

@@ -7,12 +7,12 @@ export type StringBuilder:
 fn is_space(c u8) bool:
     return c == 32 or c == 9 or c == 10 or c == 13 or c == 11 or c == 12
 
-fn put_text(out vec(u8), text str) void:
+fn put_text(out vec(u8), text str):
     var data = text.ptr()
     for i in range(text.len):
         out.push(data[i])
 
-export fn push_rune(out vec(u8), value rune) void:
+export fn push_rune(out vec(u8), value rune):
     var cp = value as u32
     if cp < 0x80:
         out.push(cp as u8)
@@ -519,17 +519,17 @@ export fn builder_with_capacity(n usize) ref StringBuilder:
     data.clear()
     return make StringBuilder(data)
 
-export fn append(sb ref StringBuilder, text str) void:
+export fn append(sb ref StringBuilder, text str):
     put_text(sb.data, text)
 
-export fn append_rune(sb ref StringBuilder, value rune) void:
+export fn append_rune(sb ref StringBuilder, value rune):
     push_rune(sb.data, value)
 
-export fn append_repeat(sb ref StringBuilder, text str, count usize) void:
+export fn append_repeat(sb ref StringBuilder, text str, count usize):
     for i in range(count):
         put_text(sb.data, text)
 
-export fn append_i64(sb ref StringBuilder, value i64) void:
+export fn append_i64(sb ref StringBuilder, value i64):
     var v = value
     if v < 0:
         sb.data.push(45)
@@ -551,7 +551,7 @@ export fn append_i64(sb ref StringBuilder, value i64) void:
         i -= 1
         sb.data.push(digits[i])
 
-export fn append_u64(sb ref StringBuilder, value u64) void:
+export fn append_u64(sb ref StringBuilder, value u64):
     var v = value
     if v == 0:
         sb.data.push(48)
@@ -567,23 +567,23 @@ export fn append_u64(sb ref StringBuilder, value u64) void:
         i -= 1
         sb.data.push(digits[i])
 
-export fn append_f64(sb ref StringBuilder, value f64) void:
+export fn append_f64(sb ref StringBuilder, value f64):
     put_text(sb.data, oc_fmt_f64(value))
 
-export fn append_bool(sb ref StringBuilder, value bool) void:
+export fn append_bool(sb ref StringBuilder, value bool):
     if value:
         put_text(sb.data, "true")
     else:
         put_text(sb.data, "false")
 
-export fn append_line(sb ref StringBuilder, text str) void:
+export fn append_line(sb ref StringBuilder, text str):
     put_text(sb.data, text)
     sb.data.push(10)
 
 export fn sb_len(sb ref StringBuilder) usize:
     return sb.data.len
 
-export fn sb_clear(sb ref StringBuilder) void:
+export fn sb_clear(sb ref StringBuilder):
     sb.data.clear()
 
 export fn build(sb ref StringBuilder) str:
@@ -591,18 +591,16 @@ export fn build(sb ref StringBuilder) str:
 
 
 fn t_opt_str(value Option(str)) str:
-    match value:
-        Some(found):
-            return found
-        None:
-            return "<none>"
+    if value is Some(found):
+        return found
+    elif value is None:
+        return "<none>"
 
 fn t_opt_usize(value Option(usize)) str:
-    match value:
-        Some(found):
-            return "[" + fmt_usize(found) + "]"
-        None:
-            return "<none>"
+    if value is Some(found):
+        return "[" + fmt_usize(found) + "]"
+    elif value is None:
+        return "<none>"
 
 fn fmt_usize(value usize) str:
     var sb = builder()

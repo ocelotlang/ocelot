@@ -187,7 +187,7 @@ fn t_uuid_ok(text str) Uuid:
             assert false
             return nil()
 
-fn t_uuid_err(text str) void:
+fn t_uuid_err(text str):
     match parse(text):
         Fine(_):
             assert false

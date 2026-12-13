@@ -6,7 +6,7 @@ export type I64Result:
     value i64
     next usize
 
-export fn append_u64(out vec(u8), value u64) void:
+export fn append_u64(out vec(u8), value u64):
     var v = value
     for:
         var byte = (v & 0x7f) as u8
@@ -17,7 +17,7 @@ export fn append_u64(out vec(u8), value u64) void:
             out.push(byte)
             break
 
-export fn append_i64(out vec(u8), value i64) void:
+export fn append_i64(out vec(u8), value i64):
     var v = value
     for:
         var byte = (v & 0x7f) as u8
@@ -128,7 +128,7 @@ fn t_leb_bytes_eq(actual vec(u8), expected vec(u8)) bool:
             return false
     return true
 
-fn t_leb_u64(value u64, expected vec(u8)) void:
+fn t_leb_u64(value u64, expected vec(u8)):
     var encoded = encode_u64(value)
     assert t_leb_bytes_eq(encoded, expected)
     match decode_u64(encoded, 0):
@@ -138,7 +138,7 @@ fn t_leb_u64(value u64, expected vec(u8)) void:
         Err(_):
             assert false
 
-fn t_leb_i64(value i64, expected vec(u8)) void:
+fn t_leb_i64(value i64, expected vec(u8)):
     var encoded = encode_i64(value)
     assert t_leb_bytes_eq(encoded, expected)
     match decode_i64(encoded, 0):

@@ -31,7 +31,7 @@ fn slice_str(text str, start usize, end usize) str:
         out.push(data[i])
     return out.to_str()
 
-fn put(out vec(u8), text str) void:
+fn put(out vec(u8), text str):
     var data = text.ptr()
     for i in range(text.len):
         out.push(data[i])
@@ -330,62 +330,61 @@ export fn parse(text str) Result(Document, Err):
                 tables[current as usize].entries.push(Entry(key, value))
     return Fine(Document(root, tables))
 
-fn emit_entry(out vec(u8), entry Entry) void:
+fn emit_entry(out vec(u8), entry Entry):
     put(out, entry.key)
     put(out, " = ")
     emit_value(out, entry.value)
 
-fn emit_value(out vec(u8), value Value) void:
-    match value:
-        Str(v):
-            put(out, "\"")
-            var data = v.ptr()
-            for i in range(v.len):
-                var c = data[i]
-                if c == 34 or c == 92:
-                    out.push(92)
-                    out.push(c)
-                elif c == 10:
-                    put(out, "\\n")
-                elif c == 13:
-                    put(out, "\\r")
-                elif c == 9:
-                    put(out, "\\t")
-                elif c == 8:
-                    put(out, "\\b")
-                elif c == 12:
-                    put(out, "\\f")
-                elif c < 32:
-                    put(out, "\\u00")
-                    var high = c / 16
-                    var low = c % 16
-                    if high < 10:
-                        out.push(48 + high)
-                    else:
-                        out.push(87 + high)
-                    if low < 10:
-                        out.push(48 + low)
-                    else:
-                        out.push(87 + low)
+fn emit_value(out vec(u8), value Value):
+    if value is Str(v):
+        put(out, "\"")
+        var data = v.ptr()
+        for i in range(v.len):
+            var c = data[i]
+            if c == 34 or c == 92:
+                out.push(92)
+                out.push(c)
+            elif c == 10:
+                put(out, "\\n")
+            elif c == 13:
+                put(out, "\\r")
+            elif c == 9:
+                put(out, "\\t")
+            elif c == 8:
+                put(out, "\\b")
+            elif c == 12:
+                put(out, "\\f")
+            elif c < 32:
+                put(out, "\\u00")
+                var high = c / 16
+                var low = c % 16
+                if high < 10:
+                    out.push(48 + high)
                 else:
-                    out.push(c)
-            put(out, "\"")
-        Int(v):
-            put(out, oc_fmt_i64(v))
-        Float(v):
-            put(out, oc_fmt_f64(v))
-        Bool(v):
-            if v:
-                put(out, "true")
+                    out.push(87 + high)
+                if low < 10:
+                    out.push(48 + low)
+                else:
+                    out.push(87 + low)
             else:
-                put(out, "false")
-        Array(items):
-            put(out, "[")
-            for i in range(items.len):
-                if i > 0:
-                    put(out, ", ")
-                emit_value(out, items[i])
-            put(out, "]")
+                out.push(c)
+        put(out, "\"")
+    elif value is Int(v):
+        put(out, oc_fmt_i64(v))
+    elif value is Float(v):
+        put(out, oc_fmt_f64(v))
+    elif value is Bool(v):
+        if v:
+            put(out, "true")
+        else:
+            put(out, "false")
+    elif value is Array(items):
+        put(out, "[")
+        for i in range(items.len):
+            if i > 0:
+                put(out, ", ")
+            emit_value(out, items[i])
+        put(out, "]")
 
 export fn stringify(doc Document) str:
     var out = vec(u8)(0)
@@ -435,7 +434,7 @@ fn t_toml_ok(text str) Document:
             assert false
             return Document(vec(Entry)(0), vec(Table)(0))
 
-fn t_toml_err(text str) void:
+fn t_toml_err(text str):
     match parse(text):
         Fine(_):
             assert false

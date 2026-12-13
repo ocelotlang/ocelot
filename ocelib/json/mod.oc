@@ -24,7 +24,7 @@ type Parser:
 fn parser(text str) ref Parser:
     return make Parser(text, text.ptr(), text.len, 0)
 
-fn skip_ws(p ref Parser) void:
+fn skip_ws(p ref Parser):
     for:
         if p.pos >= p.len:
             break
@@ -41,12 +41,12 @@ fn slice_str(text str, start usize, end usize) str:
         out.push(data[i])
     return out.to_str()
 
-fn put(out vec(u8), text str) void:
+fn put(out vec(u8), text str):
     var data = text.ptr()
     for i in range(text.len):
         out.push(data[i])
 
-fn newline_indent(out vec(u8), indent usize) void:
+fn newline_indent(out vec(u8), indent usize):
     out.push(10)
     for i in range(indent * 4):
         out.push(32)
@@ -77,7 +77,7 @@ fn parse_hex4(p ref Parser) Result(u32, Err):
         p.pos += 1
     return Fine(value)
 
-fn push_utf8(out vec(u8), cp u32) void:
+fn push_utf8(out vec(u8), cp u32):
     if cp < 0x80:
         out.push(cp as u8)
     elif cp < 0x800:
@@ -317,7 +317,7 @@ export fn parse(text str) Result(Value, Err):
         return Err.Message("trailing characters")
     return Fine(value)
 
-fn put_json_str(out vec(u8), text str) void:
+fn put_json_str(out vec(u8), text str):
     out.push(34)
     var data = text.ptr()
     for i in range(text.len):
@@ -348,53 +348,52 @@ fn put_json_str(out vec(u8), text str) void:
             out.push(c)
     out.push(34)
 
-fn emit(out vec(u8), value Value, pretty bool, indent usize) void:
-    match value:
-        Null:
+fn emit(out vec(u8), value Value, pretty bool, indent usize):
+    if value is Null:
+        put(out, "null")
+    elif value is Bool(v):
+        if v:
+            put(out, "true")
+        else:
+            put(out, "false")
+    elif value is Int(v):
+        put(out, oc_fmt_i64(v))
+    elif value is Float(v):
+        if v - v != 0.0:
             put(out, "null")
-        Bool(v):
-            if v:
-                put(out, "true")
-            else:
-                put(out, "false")
-        Int(v):
-            put(out, oc_fmt_i64(v))
-        Float(v):
-            if v - v != 0.0:
-                put(out, "null")
-            else:
-                put(out, oc_fmt_f64(v))
-        Str(v):
-            put_json_str(out, v)
-        Array(items):
-            out.push(91)
-            if items.len > 0:
-                for i in range(items.len):
-                    if pretty:
-                        newline_indent(out, indent + 1)
-                    emit(out, items[i], pretty, indent + 1)
-                    if i + 1 < items.len:
-                        out.push(44)
+        else:
+            put(out, oc_fmt_f64(v))
+    elif value is Str(v):
+        put_json_str(out, v)
+    elif value is Array(items):
+        out.push(91)
+        if items.len > 0:
+            for i in range(items.len):
                 if pretty:
-                    newline_indent(out, indent)
-            out.push(93)
-        Object(fields):
-            out.push(123)
-            if fields.len > 0:
-                for i in range(fields.len):
-                    if pretty:
-                        newline_indent(out, indent + 1)
-                    put_json_str(out, fields[i].key)
-                    if pretty:
-                        put(out, ": ")
-                    else:
-                        out.push(58)
-                    emit(out, fields[i].value, pretty, indent + 1)
-                    if i + 1 < fields.len:
-                        out.push(44)
+                    newline_indent(out, indent + 1)
+                emit(out, items[i], pretty, indent + 1)
+                if i + 1 < items.len:
+                    out.push(44)
+            if pretty:
+                newline_indent(out, indent)
+        out.push(93)
+    elif value is Object(fields):
+        out.push(123)
+        if fields.len > 0:
+            for i in range(fields.len):
                 if pretty:
-                    newline_indent(out, indent)
-            out.push(125)
+                    newline_indent(out, indent + 1)
+                put_json_str(out, fields[i].key)
+                if pretty:
+                    put(out, ": ")
+                else:
+                    out.push(58)
+                emit(out, fields[i].value, pretty, indent + 1)
+                if i + 1 < fields.len:
+                    out.push(44)
+            if pretty:
+                newline_indent(out, indent)
+        out.push(125)
 
 export fn stringify(value Value) str:
     var out = vec(u8)(0)
@@ -407,51 +406,45 @@ export fn pretty(value Value) str:
     return out.to_str()
 
 export fn get(value Value, key str) Option(Value):
-    match value:
-        Object(fields):
-            for i in range(fields.len):
-                if fields[i].key == key:
-                    return Some(fields[i].value)
-            return None
-        _:
-            return None
+    if value is Object(fields):
+        for i in range(fields.len):
+            if fields[i].key == key:
+                return Some(fields[i].value)
+        return None
+    else:
+        return None
 
 export fn index(value Value, at usize) Option(Value):
-    match value:
-        Array(items):
-            if at < items.len:
-                return Some(items[at])
-            return None
-        _:
-            return None
+    if value is Array(items):
+        if at < items.len:
+            return Some(items[at])
+        return None
+    else:
+        return None
 
 export fn as_str(value Value) Option(str):
-    match value:
-        Str(v):
-            return Some(v)
-        _:
-            return None
+    if value is Str(v):
+        return Some(v)
+    else:
+        return None
 
 export fn as_int(value Value) Option(i64):
-    match value:
-        Int(v):
-            return Some(v)
-        _:
-            return None
+    if value is Int(v):
+        return Some(v)
+    else:
+        return None
 
 export fn as_float(value Value) Option(f64):
-    match value:
-        Float(v):
-            return Some(v)
-        _:
-            return None
+    if value is Float(v):
+        return Some(v)
+    else:
+        return None
 
 export fn as_bool(value Value) Option(bool):
-    match value:
-        Bool(v):
-            return Some(v)
-        _:
-            return None
+    if value is Bool(v):
+        return Some(v)
+    else:
+        return None
 
 test "json parse and stringify":
     match parse("{\"name\":\"ocelot\",\"items\":[1,2,3]}"):
@@ -482,7 +475,7 @@ fn t_json_ok(text str) Value:
             assert false
             return Value.Null
 
-fn t_json_err(text str) void:
+fn t_json_err(text str):
     match parse(text):
         Fine(_):
             assert false

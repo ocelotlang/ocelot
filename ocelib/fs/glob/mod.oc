@@ -152,7 +152,7 @@ fn split_segments(pattern str, start usize) vec(str):
         i += 1
     return out
 
-fn walk(directory str, prefix str, segments vec(str), index usize, out vec(str)) void:
+fn walk(directory str, prefix str, segments vec(str), index usize, out vec(str)):
     if index >= segments.len:
         return
     var segment = segments[index]

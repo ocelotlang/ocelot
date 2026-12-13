@@ -53,7 +53,7 @@ export fn sort(T, F)(items vec(T), less F) vec(T) where F: fn(T, T) bool:
         right.push(items[i])
     return merge(sort(left, less), sort(right, less), less)
 
-export fn sort_in_place(T, F)(items vec(T), less F) void where F: fn(T, T) bool:
+export fn sort_in_place(T, F)(items vec(T), less F) where F: fn(T, T) bool:
     var ordered = sort(items, less)
     for i in range(items.len):
         items[i] = ordered[i]

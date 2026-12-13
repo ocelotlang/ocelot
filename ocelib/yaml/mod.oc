@@ -30,7 +30,7 @@ fn slice_str(text str, start usize, end usize) str:
         out.push(data[i])
     return out.to_str()
 
-fn put(out vec(u8), text str) void:
+fn put(out vec(u8), text str):
     var data = text.ptr()
     for i in range(text.len):
         out.push(data[i])
@@ -52,7 +52,7 @@ fn trim(text str) str:
         end -= 1
     return slice_str(text, start, end)
 
-fn add_line(out vec(Line), text str) void:
+fn add_line(out vec(Line), text str):
     var data = text.ptr()
     var start usize = 0
     var end = text.len
@@ -291,46 +291,45 @@ export fn parse(text str) Result(Value, Err):
         return Err.Message("trailing content")
     return Fine(value)
 
-fn indent(out vec(u8), depth usize) void:
+fn indent(out vec(u8), depth usize):
     for i in range(depth * 2):
         out.push(32)
 
-fn emit_scalar(out vec(u8), value Value) void:
-    match value:
-        Null:
-            put(out, "null")
-        Bool(v):
-            if v:
-                put(out, "true")
+fn emit_scalar(out vec(u8), value Value):
+    if value is Null:
+        put(out, "null")
+    elif value is Bool(v):
+        if v:
+            put(out, "true")
+        else:
+            put(out, "false")
+    elif value is Int(v):
+        put(out, oc_fmt_i64(v))
+    elif value is Float(v):
+        put(out, oc_fmt_f64(v))
+    elif value is Str(v):
+        put(out, "\"")
+        var data = v.ptr()
+        for i in range(v.len):
+            var c = data[i]
+            if c == 34 or c == 92:
+                out.push(92)
+                out.push(c)
+            elif c == 10:
+                put(out, "\\n")
+            elif c == 13:
+                put(out, "\\r")
+            elif c == 9:
+                put(out, "\\t")
             else:
-                put(out, "false")
-        Int(v):
-            put(out, oc_fmt_i64(v))
-        Float(v):
-            put(out, oc_fmt_f64(v))
-        Str(v):
-            put(out, "\"")
-            var data = v.ptr()
-            for i in range(v.len):
-                var c = data[i]
-                if c == 34 or c == 92:
-                    out.push(92)
-                    out.push(c)
-                elif c == 10:
-                    put(out, "\\n")
-                elif c == 13:
-                    put(out, "\\r")
-                elif c == 9:
-                    put(out, "\\t")
-                else:
-                    out.push(c)
-            put(out, "\"")
-        List(_):
-            put(out, "[]")
-        Map(_):
-            put(out, "{}")
+                out.push(c)
+        put(out, "\"")
+    elif value is List(_):
+        put(out, "[]")
+    elif value is Map(_):
+        put(out, "{}")
 
-fn emit_list(out vec(u8), items vec(Value), depth usize) void:
+fn emit_list(out vec(u8), items vec(Value), depth usize):
     if items.len == 0:
         put(out, "[]")
         return
@@ -339,23 +338,22 @@ fn emit_list(out vec(u8), items vec(Value), depth usize) void:
             out.push(10)
         indent(out, depth)
         put(out, "- ")
-        match items[i]:
-            List(inner):
-                if inner.len > 0:
-                    out.push(10)
-                    emit_list(out, inner, depth + 1)
-                else:
-                    put(out, "[]")
-            Map(inner):
-                if inner.len > 0:
-                    out.push(10)
-                    emit_map(out, inner, depth + 1)
-                else:
-                    put(out, "{}")
-            _:
-                emit_scalar(out, items[i])
+        if items[i] is List(inner):
+            if inner.len > 0:
+                out.push(10)
+                emit_list(out, inner, depth + 1)
+            else:
+                put(out, "[]")
+        elif items[i] is Map(inner):
+            if inner.len > 0:
+                out.push(10)
+                emit_map(out, inner, depth + 1)
+            else:
+                put(out, "{}")
+        else:
+            emit_scalar(out, items[i])
 
-fn emit_map(out vec(u8), entries vec(Entry), depth usize) void:
+fn emit_map(out vec(u8), entries vec(Entry), depth usize):
     if entries.len == 0:
         put(out, "{}")
         return
@@ -365,31 +363,29 @@ fn emit_map(out vec(u8), entries vec(Entry), depth usize) void:
         indent(out, depth)
         put(out, entries[i].key)
         put(out, ":")
-        match entries[i].value:
-            List(items):
-                if items.len > 0:
-                    out.push(10)
-                    emit_list(out, items, depth + 1)
-                else:
-                    put(out, " []")
-            Map(items):
-                if items.len > 0:
-                    out.push(10)
-                    emit_map(out, items, depth + 1)
-                else:
-                    put(out, " {}")
-            _:
-                put(out, " ")
-                emit_scalar(out, entries[i].value)
+        if entries[i].value is List(items):
+            if items.len > 0:
+                out.push(10)
+                emit_list(out, items, depth + 1)
+            else:
+                put(out, " []")
+        elif entries[i].value is Map(items):
+            if items.len > 0:
+                out.push(10)
+                emit_map(out, items, depth + 1)
+            else:
+                put(out, " {}")
+        else:
+            put(out, " ")
+            emit_scalar(out, entries[i].value)
 
-fn emit(out vec(u8), value Value, depth usize) void:
-    match value:
-        List(items):
-            emit_list(out, items, depth)
-        Map(entries):
-            emit_map(out, entries, depth)
-        _:
-            emit_scalar(out, value)
+fn emit(out vec(u8), value Value, depth usize):
+    if value is List(items):
+        emit_list(out, items, depth)
+    elif value is Map(entries):
+        emit_map(out, entries, depth)
+    else:
+        emit_scalar(out, value)
 
 export fn stringify(value Value) str:
     var out = vec(u8)(0)
@@ -397,23 +393,21 @@ export fn stringify(value Value) str:
     return out.to_str()
 
 export fn get(value Value, key str) Option(Value):
-    match value:
-        Map(entries):
-            for i in range(entries.len):
-                if entries[i].key == key:
-                    return Some(entries[i].value)
-            return None
-        _:
-            return None
+    if value is Map(entries):
+        for i in range(entries.len):
+            if entries[i].key == key:
+                return Some(entries[i].value)
+        return None
+    else:
+        return None
 
 export fn index(value Value, at usize) Option(Value):
-    match value:
-        List(items):
-            if at < items.len:
-                return Some(items[at])
-            return None
-        _:
-            return None
+    if value is List(items):
+        if at < items.len:
+            return Some(items[at])
+        return None
+    else:
+        return None
 
 fn t_yaml_ok(text str) Value:
     match parse(text):
@@ -423,7 +417,7 @@ fn t_yaml_ok(text str) Value:
             assert false
             return Value.Null
 
-fn t_yaml_err(text str) void:
+fn t_yaml_err(text str):
     match parse(text):
         Fine(_):
             assert false

@@ -81,21 +81,21 @@ export fn expand_key(key vec(u8)) Result(vec(u32), Err):
         words.push(words[i - nk] ^ temp)
     return Fine(words)
 
-fn add_round_key(state vec(u8), round_keys vec(u32), round usize) void:
+fn add_round_key(state vec(u8), round_keys vec(u32), round usize):
     for i in range(16):
         var word = round_keys[round * 4 + i / 4]
         var shift = 24 - ((i % 4) * 8)
         state[i] = state[i] ^ (((word >> shift) & 0xFF) as u8)
 
-fn sub_bytes(state vec(u8)) void:
+fn sub_bytes(state vec(u8)):
     for i in range(16):
         state[i] = sbox(state[i])
 
-fn inv_sub_bytes(state vec(u8)) void:
+fn inv_sub_bytes(state vec(u8)):
     for i in range(16):
         state[i] = inv_sbox(state[i])
 
-fn shift_rows(state vec(u8)) void:
+fn shift_rows(state vec(u8)):
     var temp = state[1]
     state[1] = state[5]
     state[5] = state[9]
@@ -113,7 +113,7 @@ fn shift_rows(state vec(u8)) void:
     state[7] = state[3]
     state[3] = temp
 
-fn inv_shift_rows(state vec(u8)) void:
+fn inv_shift_rows(state vec(u8)):
     var temp = state[13]
     state[13] = state[9]
     state[9] = state[5]
@@ -131,7 +131,7 @@ fn inv_shift_rows(state vec(u8)) void:
     state[11] = state[15]
     state[15] = temp
 
-fn mix_columns(state vec(u8)) void:
+fn mix_columns(state vec(u8)):
     for c in range(4):
         var at = c * 4
         var a0 = state[at]
@@ -143,7 +143,7 @@ fn mix_columns(state vec(u8)) void:
         state[at + 2] = a0 ^ a1 ^ gmul(a2, 2) ^ gmul(a3, 3)
         state[at + 3] = gmul(a0, 3) ^ a1 ^ a2 ^ gmul(a3, 2)
 
-fn inv_mix_columns(state vec(u8)) void:
+fn inv_mix_columns(state vec(u8)):
     for c in range(4):
         var at = c * 4
         var a0 = state[at]

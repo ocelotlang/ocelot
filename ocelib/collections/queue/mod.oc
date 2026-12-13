@@ -22,7 +22,7 @@ export fn len(T)(queue ref Queue(T)) usize:
 export fn is_empty(T)(queue ref Queue(T)) bool:
     return queue.data.len == queue.head
 
-export fn enqueue(T)(queue ref Queue(T), value T) void:
+export fn enqueue(T)(queue ref Queue(T), value T):
     queue.data.push(value)
 
 export fn dequeue(T)(queue ref Queue(T)) Option(T):
@@ -38,11 +38,11 @@ export fn peek(T)(queue ref Queue(T)) Option(T):
         return None
     return Some(queue.data[queue.head])
 
-export fn clear(T)(queue ref Queue(T)) void:
+export fn clear(T)(queue ref Queue(T)):
     queue.data.clear()
     queue.head = 0
 
-fn compact(T)(queue ref Queue(T)) void:
+fn compact(T)(queue ref Queue(T)):
     if queue.head < 32:
         return
     if queue.head * 2 < queue.data.len:
@@ -62,18 +62,16 @@ export fn to_vec(T)(queue ref Queue(T)) vec(T):
 
 
 fn test_some(T)(value Option(T), expected T) bool:
-    match value:
-        Some(actual):
-            return actual == expected
-        None:
-            return false
+    if value is Some(actual):
+        return actual == expected
+    elif value is None:
+        return false
 
 fn test_none(T)(value Option(T)) bool:
-    match value:
-        Some(_):
-            return false
-        None:
-            return true
+    if value is Some(_):
+        return false
+    elif value is None:
+        return true
 
 test "queue operations":
     var queue = new(i32)()
