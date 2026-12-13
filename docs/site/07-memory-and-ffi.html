@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Memory and FFI — Ocelot</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div class="layout">
+<aside class="sidebar">
+<a class="brand" href="index.html">Ocelot</a>
+<nav>
+<a href="01-ocelot.html">Ocelot</a>
+<a href="02-language-tour.html">Language tour</a>
+<a href="03-types-and-data.html">Types and data</a>
+<a href="04-modules-and-packages.html">Modules and packages</a>
+<a href="05-compile-time-evaluation.html">Compile-time evaluation</a>
+<a href="06-concurrency.html">Concurrency</a>
+<a class="active" href="07-memory-and-ffi.html">Memory and FFI</a>
+<a href="08-standard-library.html">Standard library</a>
+<a href="09-patterns-and-limits.html">Patterns and limits</a>
+<a href="10-tooling.html">Tooling</a>
+<a href="11-building-this-documentation.html">Building this documentation</a>
+</nav>
+</aside>
+<main>
+<h1 id="memory-and-ffi">Memory and FFI</h1>
+<p>Ocelot uses a tracing garbage collector for <code>ref</code> values, vectors, slices, strings, channels, and other traced objects. There is no manual <code>free</code>.</p>
+<p><code>make T(...)</code> allocates a GC reference. <code>vec</code>, <code>make</code>, and string concatenation are traced automatically. <code>ptr(T)</code> is never traced.</p>
+<p>External C functions use <code>extern</code>:</p>
+<pre><code>extern &quot;C&quot; fn abs(x i32) i32 :: &quot;abs&quot;
+extern &quot;C&quot; fn snprintf(buf ptr(u8), n usize, fmt ptr(u8), ...) i32 :: &quot;snprintf&quot;</code></pre>
+<p>Uniform call syntax works on values and modules. A leading <code>:</code> marks a compiler builtin:</p>
+<pre><code>:immix.collect()
+var args = :io.argv()
+var text = :io.file(&quot;input.txt&quot;)
+var stdin = :io.stdin()</code></pre>
+</main>
+</div>
+</body>
+</html>

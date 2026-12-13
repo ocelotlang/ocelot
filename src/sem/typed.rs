@@ -105,6 +105,8 @@ pub enum TExprKind {
         enum_id: EnumId,
         ok_variant: usize,
         err_variant: usize,
+        ret_enum_id: EnumId,
+        ret_err_variant: usize,
         err_ty: Ty,
     },
     VectorNew {

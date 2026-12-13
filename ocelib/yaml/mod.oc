@@ -1,0 +1,388 @@
+extern "C" fn strtod(s str, end ptr(u8)) f64 :: "strtod"
+extern "C" fn oc_fmt_i64(v i64) str :: "oc_fmt_i64"
+extern "C" fn oc_fmt_f64(v f64) str :: "oc_fmt_f64"
+
+export type Entry:
+    key str
+    value Value
+
+export enum Value:
+    Null
+    Bool(bool)
+    Int(i64)
+    Float(f64)
+    Str(str)
+    List(vec(Value))
+    Map(vec(Entry))
+
+export enum Error:
+    Message(str)
+
+type Line:
+    indent usize
+    text str
+
+type Parser:
+    lines vec(Line)
+    pos usize
+
+fn slice_str(text str, start usize, end usize) str:
+    var out = vec(u8)(0)
+    var data = text.ptr()
+    for i in range(start, end):
+        out.push(data[i])
+    return out.to_str()
+
+fn put(out vec(u8), text str) void:
+    var data = text.ptr()
+    for i in range(text.len):
+        out.push(data[i])
+
+fn is_space(c u8) bool:
+    return c == 32 or c == 9
+
+fn trim(text str) str:
+    var data = text.ptr()
+    var start usize = 0
+    var end = text.len
+    for:
+        if start >= end or !is_space(data[start]):
+            break
+        start += 1
+    for:
+        if end <= start or !is_space(data[end - 1]):
+            break
+        end -= 1
+    return slice_str(text, start, end)
+
+fn add_line(out vec(Line), text str) void:
+    var data = text.ptr()
+    var start usize = 0
+    var end = text.len
+    for:
+        if start >= end or !is_space(data[start]):
+            break
+        start += 1
+    for:
+        if end <= start or data[end - 1] != 32 and data[end - 1] != 9 and data[end - 1] != 13:
+            break
+        end -= 1
+    if start >= end:
+        return
+    if data[start] == 35:
+        return
+    var stop = end
+    var in_single = false
+    var in_double = false
+    for i in range(start, end):
+        var c = data[i]
+        if c == 39 and !in_double:
+            in_single = !in_single
+        elif c == 34 and !in_single:
+            in_double = !in_double
+        elif c == 35 and !in_single and !in_double:
+            if i == start or is_space(data[i - 1]):
+                stop = i
+                break
+    var content = trim(slice_str(text, start, stop))
+    if content.len == 0:
+        return
+    out.push(Line(start, content))
+
+fn split_lines(text str) vec(Line):
+    var out = vec(Line)(0)
+    var data = text.ptr()
+    var start usize = 0
+    for i in range(text.len + 1):
+        if i == text.len or data[i] == 10:
+            var line = slice_str(text, start, i)
+            add_line(out, line)
+            start = i + 1
+    return out
+
+fn first(text str) u8:
+    return text.ptr()[0]
+
+fn find_colon(text str) i32:
+    var data = text.ptr()
+    var in_single = false
+    var in_double = false
+    for i in range(text.len):
+        var c = data[i]
+        if c == 39 and !in_double:
+            in_single = !in_single
+        elif c == 34 and !in_single:
+            in_double = !in_double
+        elif c == 58 and !in_single and !in_double:
+            return i as i32
+    return -1
+
+fn parse_int(text str) Option(i64):
+    if text.len == 0:
+        return None
+    var data = text.ptr()
+    var i usize = 0
+    var neg = false
+    if data[0] == 45:
+        neg = true
+        i = 1
+    if i >= text.len:
+        return None
+    var n i64 = 0
+    for:
+        if i >= text.len:
+            break
+        var c = data[i]
+        if c < 48 or c > 57:
+            return None
+        n = n * 10 + ((c - 48) as i64)
+        i += 1
+    if neg:
+        n = -n
+    return Some(n)
+
+fn numeric_start(text str) bool:
+    if text.len == 0:
+        return false
+    var data = text.ptr()
+    var c = data[0]
+    if c == 45 or c == 43:
+        if text.len < 2:
+            return false
+        c = data[1]
+    return c >= 48 and c <= 57
+
+fn parse_scalar(text str) Result(Value, Error):
+    var value = trim(text)
+    if value.len == 0:
+        return Fine(Value.Null)
+    var data = value.ptr()
+    if data[0] == 34:
+        if value.len < 2 or data[value.len - 1] != 34:
+            return Err(Error.Message("unterminated string"))
+        var out = vec(u8)(0)
+        for i in range(1, value.len - 1):
+            var c = data[i]
+            if c == 92 and i + 1 < value.len - 1:
+                i += 1
+                var esc = data[i]
+                if esc == 110:
+                    out.push(10)
+                elif esc == 116:
+                    out.push(9)
+                elif esc == 114:
+                    out.push(13)
+                elif esc == 34:
+                    out.push(34)
+                elif esc == 92:
+                    out.push(92)
+                else:
+                    out.push(esc)
+            else:
+                out.push(c)
+        return Fine(Value.Str(out.to_str()))
+    if data[0] == 39:
+        if value.len < 2 or data[value.len - 1] != 39:
+            return Err(Error.Message("unterminated string"))
+        return Fine(Value.Str(slice_str(value, 1, value.len - 1)))
+    if value == "null" or value == "~":
+        return Fine(Value.Null)
+    if value == "true" or value == "True" or value == "TRUE":
+        return Fine(Value.Bool(true))
+    if value == "false" or value == "False" or value == "FALSE":
+        return Fine(Value.Bool(false))
+    match parse_int(value):
+        Some(n):
+            return Fine(Value.Int(n))
+        None:
+            var has_dot = false
+            for i in range(value.len):
+                if data[i] == 46 or data[i] == 101 or data[i] == 69:
+                    has_dot = true
+            if has_dot and numeric_start(value):
+                return Fine(Value.Float(strtod(value, 0 as ptr(u8))))
+    return Fine(Value.Str(value))
+
+fn parse_block(p ref Parser, indent usize) Result(Value, Error):
+    if p.pos >= p.lines.len:
+        return Fine(Value.Null)
+    if p.lines[p.pos].indent < indent:
+        return Fine(Value.Null)
+    if first(p.lines[p.pos].text) == 45:
+        return parse_list(p, p.lines[p.pos].indent)
+    return parse_map(p, p.lines[p.pos].indent)
+
+fn parse_list(p ref Parser, indent usize) Result(Value, Error):
+    var items = vec(Value)(0)
+    for:
+        if p.pos >= p.lines.len:
+            break
+        var line = p.lines[p.pos]
+        if line.indent < indent:
+            break
+        if line.indent > indent:
+            return Err(Error.Message("unexpected indentation"))
+        if first(line.text) != 45:
+            break
+        var rest = trim(slice_str(line.text, 1, line.text.len))
+        p.pos += 1
+        if rest.len == 0:
+            if p.pos < p.lines.len and p.lines[p.pos].indent > indent:
+                items.push(parse_block(p, p.lines[p.pos].indent)?)
+            else:
+                items.push(Value.Null)
+        else:
+            items.push(parse_scalar(rest)?)
+    return Fine(Value.List(items))
+
+fn parse_map(p ref Parser, indent usize) Result(Value, Error):
+    var entries = vec(Entry)(0)
+    for:
+        if p.pos >= p.lines.len:
+            break
+        var line = p.lines[p.pos]
+        if line.indent < indent:
+            break
+        if line.indent > indent:
+            return Err(Error.Message("unexpected indentation"))
+        if first(line.text) == 45:
+            break
+        var colon = find_colon(line.text)
+        if colon < 0:
+            return Err(Error.Message("expected `key: value`"))
+        var key = trim(slice_str(line.text, 0, colon as usize))
+        var rest = trim(slice_str(line.text, (colon as usize) + 1, line.text.len))
+        p.pos += 1
+        var value = Value.Null
+        if rest.len == 0:
+            if p.pos < p.lines.len and p.lines[p.pos].indent > indent:
+                value = parse_block(p, p.lines[p.pos].indent)?
+        else:
+            value = parse_scalar(rest)?
+        entries.push(Entry(key, value))
+    return Fine(Value.Map(entries))
+
+export fn parse(text str) Result(Value, Error):
+    var p = make Parser(split_lines(text), 0)
+    if p.lines.len == 0:
+        return Fine(Value.Null)
+    var value = parse_block(p, p.lines[0].indent)?
+    if p.pos != p.lines.len:
+        return Err(Error.Message("trailing content"))
+    return Fine(value)
+
+fn indent(out vec(u8), depth usize) void:
+    for i in range(depth * 2):
+        out.push(32)
+
+fn emit_scalar(out vec(u8), value Value) void:
+    match value:
+        Null:
+            put(out, "null")
+        Bool(v):
+            if v:
+                put(out, "true")
+            else:
+                put(out, "false")
+        Int(v):
+            put(out, oc_fmt_i64(v))
+        Float(v):
+            put(out, oc_fmt_f64(v))
+        Str(v):
+            put(out, "\"")
+            var data = v.ptr()
+            for i in range(v.len):
+                var c = data[i]
+                if c == 34 or c == 92:
+                    out.push(92)
+                out.push(c)
+            put(out, "\"")
+        List(_):
+            put(out, "[]")
+        Map(_):
+            put(out, "{}")
+
+fn emit_list(out vec(u8), items vec(Value), depth usize) void:
+    if items.len == 0:
+        put(out, "[]")
+        return
+    for i in range(items.len):
+        if i > 0:
+            out.push(10)
+        indent(out, depth)
+        put(out, "- ")
+        match items[i]:
+            List(inner):
+                if inner.len > 0:
+                    out.push(10)
+                    emit_list(out, inner, depth + 1)
+                else:
+                    put(out, "[]")
+            Map(inner):
+                if inner.len > 0:
+                    out.push(10)
+                    emit_map(out, inner, depth + 1)
+                else:
+                    put(out, "{}")
+            _:
+                emit_scalar(out, items[i])
+
+fn emit_map(out vec(u8), entries vec(Entry), depth usize) void:
+    if entries.len == 0:
+        put(out, "{}")
+        return
+    for i in range(entries.len):
+        if i > 0:
+            out.push(10)
+        indent(out, depth)
+        put(out, entries[i].key)
+        put(out, ":")
+        match entries[i].value:
+            List(items):
+                if items.len > 0:
+                    out.push(10)
+                    emit_list(out, items, depth + 1)
+                else:
+                    put(out, " []")
+            Map(items):
+                if items.len > 0:
+                    out.push(10)
+                    emit_map(out, items, depth + 1)
+                else:
+                    put(out, " {}")
+            _:
+                put(out, " ")
+                emit_scalar(out, entries[i].value)
+
+fn emit(out vec(u8), value Value, depth usize) void:
+    match value:
+        List(items):
+            emit_list(out, items, depth)
+        Map(entries):
+            emit_map(out, entries, depth)
+        _:
+            emit_scalar(out, value)
+
+export fn stringify(value Value) str:
+    var out = vec(u8)(0)
+    emit(out, value, 0)
+    return out.to_str()
+
+export fn get(value Value, key str) Option(Value):
+    match value:
+        Map(entries):
+            for i in range(entries.len):
+                if entries[i].key == key:
+                    return Some(entries[i].value)
+            return None
+        _:
+            return None
+
+export fn index(value Value, at usize) Option(Value):
+    match value:
+        List(items):
+            if at < items.len:
+                return Some(items[at])
+            return None
+        _:
+            return None

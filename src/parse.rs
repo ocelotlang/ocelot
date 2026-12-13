@@ -1838,6 +1838,13 @@ impl<'a> Parser<'a> {
                     span: start,
                 }
             }
+            TokenKind::Rune(v) => {
+                self.bump();
+                Expr {
+                    kind: ExprKind::Rune(v),
+                    span: start,
+                }
+            }
             TokenKind::True => {
                 self.bump();
                 Expr {
@@ -2096,6 +2103,18 @@ impl<'a> Parser<'a> {
     }
 }
 
+fn rune_display(value: u32) -> String {
+    match char::from_u32(value) {
+        Some('\n') => "\\n".into(),
+        Some('\t') => "\\t".into(),
+        Some('\r') => "\\r".into(),
+        Some('\\') => "\\\\".into(),
+        Some('\'') => "\\'".into(),
+        Some(ch) if !ch.is_control() => ch.to_string(),
+        _ => format!("U+{:04X}", value),
+    }
+}
+
 fn starts_item(kind: &TokenKind, next: &TokenKind) -> bool {
     match kind {
         TokenKind::Const
@@ -2121,6 +2140,7 @@ fn describe(kind: &TokenKind) -> String {
         TokenKind::Int(v) => format!("`{}`", v),
         TokenKind::Float(v) => format!("`{}`", v),
         TokenKind::Str(_) => "a string".into(),
+        TokenKind::Rune(v) => format!("`{}`", rune_display(*v)),
         TokenKind::Newline => "newline".into(),
         TokenKind::Indent => "indent".into(),
         TokenKind::Dedent => "dedent".into(),
@@ -2210,6 +2230,7 @@ fn token_text(kind: &TokenKind) -> &'static str {
         TokenKind::Shr => ">>",
         TokenKind::Bang => "!",
         TokenKind::Semicolon => ";",
+        TokenKind::Rune(_) => "rune",
         TokenKind::Newline => "newline",
         TokenKind::Indent => "indent",
         TokenKind::Dedent => "dedent",

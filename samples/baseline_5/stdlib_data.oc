@@ -1,0 +1,67 @@
+use std/ini
+use std/json
+use std/toml
+use std/yaml
+
+test "json":
+    match json.parse("{\"name\":\"ocelot\",\"items\":[1,2,3]}"):
+        Fine(value):
+            assert json.stringify(value) == "{\"name\":\"ocelot\",\"items\":[1,2,3]}"
+            match json.get(value, "name"):
+                Some(name):
+                    assert json.stringify(name) == "\"ocelot\""
+                None:
+                    assert false
+        Err(_):
+            assert false
+
+test "yaml":
+    var doc = "name: ocelot\nitems:\n  - one\n  - two\n"
+    match yaml.parse(doc):
+        Fine(value):
+            match yaml.get(value, "name"):
+                Some(name):
+                    assert yaml.stringify(name) == "\"ocelot\""
+                None:
+                    assert false
+            match yaml.get(value, "items"):
+                Some(items):
+                    assert yaml.stringify(items) == "- \"one\"\n- \"two\""
+                None:
+                    assert false
+        Err(_):
+            assert false
+
+test "toml":
+    var doc = "title = \"demo\"\n[server]\nhost = \"localhost\"\nport = 8080\n"
+    match toml.parse(doc):
+        Fine(document):
+            match toml.table(document, "server"):
+                Some(server):
+                    match toml.get(server, "host"):
+                        Some(host):
+                            assert toml.stringify_value(host) == "\"localhost\""
+                        None:
+                            assert false
+                None:
+                    assert false
+        Err(_):
+            assert false
+
+test "ini":
+    var doc = "; comment\nroot = yes\n[server]\nhost = localhost\n"
+    match ini.parse(doc):
+        Fine(document):
+            match ini.get(document, "server", "host"):
+                Some(value):
+                    assert value == "localhost"
+                None:
+                    assert false
+            var document = ini.set(document, "server", "port", "8080")
+            match ini.get(document, "server", "port"):
+                Some(value):
+                    assert value == "8080"
+                None:
+                    assert false
+        Err(_):
+            assert false

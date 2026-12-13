@@ -237,6 +237,7 @@ fn classify_tokens(toks: &mut [Tok]) {
             TokenKind::Int(_)
                 | TokenKind::Float(_)
                 | TokenKind::Str(_)
+                | TokenKind::Rune(_)
                 | TokenKind::Ident(_)
                 | TokenKind::SelfKw
                 | TokenKind::Underscore
@@ -660,6 +661,7 @@ fn is_atom_end(kind: &TokenKind) -> bool {
         TokenKind::Int(_)
             | TokenKind::Float(_)
             | TokenKind::Str(_)
+            | TokenKind::Rune(_)
             | TokenKind::Ident(_)
             | TokenKind::SelfKw
             | TokenKind::Underscore

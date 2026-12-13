@@ -112,6 +112,7 @@ impl Builder {
             Ty::Int(_) => ConstValue::Int(0),
             Ty::Float(_) => ConstValue::Float(0.0),
             Ty::Str => ConstValue::Str(String::new()),
+            Ty::Rune => ConstValue::Rune(0),
             _ => ConstValue::Unit,
         };
         self.const_value(c, ty.clone())
@@ -1801,6 +1802,8 @@ impl Builder {
                 enum_id,
                 ok_variant,
                 err_variant,
+                ret_enum_id,
+                ret_err_variant,
                 err_ty,
             } => {
                 let enum_v = self.lower_expr(value);
@@ -1832,11 +1835,11 @@ impl Builder {
                     variant: *err_variant,
                     ty: err_ty.clone(),
                 });
-                let result = self.value(value.ty.clone());
+                let result = self.value(Ty::Enum(*ret_enum_id));
                 self.emit(Inst::EnumNew {
                     dst: result,
-                    enum_id: *enum_id,
-                    variant: *err_variant,
+                    enum_id: *ret_enum_id,
+                    variant: *ret_err_variant,
                     payload: Some(err_payload),
                 });
                 self.ret(Some(result));
@@ -2245,6 +2248,7 @@ fn print_name(ty: &Ty) -> String {
     match ty {
         Ty::Str => "oc_print_str".into(),
         Ty::Bool => "oc_print_bool".into(),
+        Ty::Rune => "oc_print_rune".into(),
         Ty::Int(k) => format!("oc_print_{}", k.name()),
         Ty::Float(k) => format!("oc_print_{}", k.name()),
         Ty::Ref(_) | Ty::Vector(_) => "oc_print_ptr".into(),
@@ -2259,6 +2263,7 @@ fn type_suffix(ty: &Ty) -> String {
         Ty::Int(k) => k.name().into(),
         Ty::Float(k) => k.name().into(),
         Ty::Bool => "bool".into(),
+        Ty::Rune => "rune".into(),
         _ => "i32".into(),
     }
 }

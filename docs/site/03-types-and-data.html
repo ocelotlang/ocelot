@@ -1,0 +1,173 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Types and data — Ocelot</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div class="layout">
+<aside class="sidebar">
+<a class="brand" href="index.html">Ocelot</a>
+<nav>
+<a href="01-ocelot.html">Ocelot</a>
+<a href="02-language-tour.html">Language tour</a>
+<a class="active" href="03-types-and-data.html">Types and data</a>
+<a href="04-modules-and-packages.html">Modules and packages</a>
+<a href="05-compile-time-evaluation.html">Compile-time evaluation</a>
+<a href="06-concurrency.html">Concurrency</a>
+<a href="07-memory-and-ffi.html">Memory and FFI</a>
+<a href="08-standard-library.html">Standard library</a>
+<a href="09-patterns-and-limits.html">Patterns and limits</a>
+<a href="10-tooling.html">Tooling</a>
+<a href="11-building-this-documentation.html">Building this documentation</a>
+</nav>
+</aside>
+<main>
+<h1 id="types-and-data">Types and data</h1>
+<h2 id="primitive-types">Primitive types</h2>
+<table>
+<thead>
+<tr class="header">
+<th>type</th>
+<th>meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><code>bool</code></td>
+<td><code>true</code> or <code>false</code></td>
+</tr>
+<tr class="even">
+<td><code>str</code></td>
+<td>immutable UTF-8 string</td>
+</tr>
+<tr class="odd">
+<td><code>rune</code></td>
+<td>Unicode scalar value</td>
+</tr>
+<tr class="even">
+<td><code>i8</code>, <code>i16</code>, <code>i32</code>, <code>i64</code>, <code>isize</code></td>
+<td>signed integers</td>
+</tr>
+<tr class="odd">
+<td><code>u8</code>, <code>u16</code>, <code>u32</code>, <code>u64</code>, <code>usize</code></td>
+<td>unsigned integers</td>
+</tr>
+<tr class="even">
+<td><code>f32</code>, <code>f64</code></td>
+<td>floating-point numbers</td>
+</tr>
+<tr class="odd">
+<td><code>void</code></td>
+<td>no value</td>
+</tr>
+<tr class="even">
+<td><code>never</code></td>
+<td>the type of <code>panic()</code></td>
+</tr>
+</tbody>
+</table>
+<p>Integer and float literals are inferred. Casts use <code>as</code>:</p>
+<pre><code>var small u8 = 255
+var wide = small as u32
+var ratio = wide as f64</code></pre>
+<h2 id="runes">Runes</h2>
+<p>A rune is a Unicode scalar value. Rune literals use single quotes and support escapes:</p>
+<pre><code>var a = &#39;a&#39;
+var newline = &#39;\n&#39;
+var snowman = &#39;\u{2603}&#39;</code></pre>
+<p><code>rune</code> compares with other runes, casts to and from integer types, and prints as UTF-8:</p>
+<pre><code>print(&#39;é&#39;)
+print(&#39;é&#39; as u32)</code></pre>
+<p>Strings expose rune-aware access while keeping byte-level access available:</p>
+<pre><code>var text = &quot;héllo&quot;
+print(text.len)          # bytes
+print(text.rune_len())   # code points
+print(text.rune_at(1))   # é</code></pre>
+<p><code>rune_at</code> is bounds-checked. <code>text.ptr()</code> returns a <code>ptr(u8)</code> for byte-oriented code such as parsers.</p>
+<h2 id="strings">Strings</h2>
+<p>Strings are immutable. Concatenation allocates a fresh GC-managed string:</p>
+<pre><code>var greeting = &quot;hello &quot; + &quot;world&quot;
+print(greeting.len)
+if greeting == &quot;hello world&quot;:
+    print(&quot;same&quot;)</code></pre>
+<p>Strings compare lexicographically. They are NUL-terminated in memory, but <code>.len</code> is the true byte length. <code>.ptr()</code> returns a byte pointer for FFI and low-level scanning.</p>
+<p>A <code>vec(u8)</code> can be converted to a string, which is the normal way to build text incrementally:</p>
+<pre><code>var bytes = vec(u8)(0)
+bytes.push(104)
+bytes.push(105)
+print(bytes.to_str())</code></pre>
+<h2 id="vectors-slices-and-buffers">Vectors, slices, and buffers</h2>
+<p><code>vec(T)(n)</code> creates a growable vector with initial capacity <code>n</code>:</p>
+<pre><code>var xs = vec(i32)(3)
+xs[0] = 10
+xs.push(20)
+print(xs.len)</code></pre>
+<p>Methods are <code>push</code>, <code>pop</code>, <code>len</code>, <code>get</code>, <code>set</code>, <code>clear</code>, <code>slice</code>, and <code>ptr</code>. Indexing is bounds-checked. <code>get</code> returns <code>Option(T)</code>.</p>
+<p>A slice is a view over contiguous elements:</p>
+<pre><code>var view []i32 = xs.slice()
+print(view[0])</code></pre>
+<p><code>:mem.alloc(T)(n)</code> allocates a zeroed GC buffer. <code>:mem.allocu(T)(n)</code> allocates uninitialized memory and requires an element type with no GC references.</p>
+<h2 id="structs">Structs</h2>
+<p>Structs are value types. They are copied on assignment.</p>
+<pre><code>type Point:
+    x i32
+    y i32
+
+fn main():
+    var p = Point(1, 2)
+    var q Point = p
+    print(q.x)</code></pre>
+<p>Use <code>make T(...)</code> for a GC-managed reference:</p>
+<pre><code>var p = make Point(1, 2)
+p.x = 3</code></pre>
+<h2 id="enums-and-result">Enums and Result</h2>
+<p>Enums are tagged unions. Variants may carry one payload:</p>
+<pre><code>enum Option(T):
+    Some(T)
+    None
+
+enum Color:
+    Red
+    Green
+    Blue
+
+var c = Color.Red
+match c:
+    Red:
+        print(&quot;red&quot;)
+    Green:
+        print(&quot;green&quot;)
+    Blue:
+        print(&quot;blue&quot;)</code></pre>
+<p>Construct payload variants with the enum name:</p>
+<pre><code>enum Error:
+    Message(str)
+
+var e = Error.Message(&quot;bad input&quot;)
+match e:
+    Message(text):
+        print(text)</code></pre>
+<p>The prelude provides <code>Option(T)</code>, <code>Result(T, E)</code>, and <code>Future(T)</code>. Use <code>Some</code>, <code>None</code>, <code>Fine</code>, and <code>Err</code>:</p>
+<pre><code>fn half(n i32) Result(i32, str):
+    if n &lt; 0:
+        return Err(&quot;negative&quot;)
+    return Fine(n / 2)</code></pre>
+<p><code>var x = value else:</code> unwraps an <code>Option</code>, running the <code>else</code> block on <code>None</code>. <code>?</code> propagates an <code>Err</code> from a <code>Result</code>; the current function must return a <code>Result</code> with the same error type.</p>
+<h2 id="references-and-pointers">References and pointers</h2>
+<p><code>ref T</code> is a non-null, GC-traced reference. It is created with <code>make</code>. It is auto-dereferenced:</p>
+<pre><code>var point = make Point(3, 4)
+point.x = 9</code></pre>
+<p><code>ptr(T)</code> is a raw C pointer. It is not traced and is used for FFI and unchecked access:</p>
+<pre><code>extern &quot;C&quot; fn puts(s ptr(u8)) i32 :: &quot;puts&quot;
+
+fn main():
+    var xs = vec(i32)(2)
+    var p = xs.ptr()
+    p[0] = 42</code></pre>
+</main>
+</div>
+</body>
+</html>

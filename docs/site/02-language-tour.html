@@ -1,0 +1,94 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Language tour — Ocelot</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div class="layout">
+<aside class="sidebar">
+<a class="brand" href="index.html">Ocelot</a>
+<nav>
+<a href="01-ocelot.html">Ocelot</a>
+<a class="active" href="02-language-tour.html">Language tour</a>
+<a href="03-types-and-data.html">Types and data</a>
+<a href="04-modules-and-packages.html">Modules and packages</a>
+<a href="05-compile-time-evaluation.html">Compile-time evaluation</a>
+<a href="06-concurrency.html">Concurrency</a>
+<a href="07-memory-and-ffi.html">Memory and FFI</a>
+<a href="08-standard-library.html">Standard library</a>
+<a href="09-patterns-and-limits.html">Patterns and limits</a>
+<a href="10-tooling.html">Tooling</a>
+<a href="11-building-this-documentation.html">Building this documentation</a>
+</nav>
+</aside>
+<main>
+<h1 id="language-tour">Language tour</h1>
+<p>Ocelot has no semicolons and no braces. Indentation opens blocks, just like Python. Comments start with <code>#</code>.</p>
+<pre><code># A function with two parameters and a return type.
+fn add(a i32, b i32) i32:
+    return a + b
+
+fn main():
+    var total = add(2, 3)
+    print(total)</code></pre>
+<p>A function with no return type returns <code>void</code>. A single-expression function can use <code>=&gt;</code>:</p>
+<pre><code>pure fn square(x i32) i32 =&gt; x * x</code></pre>
+<h2 id="declarations">Declarations</h2>
+<p>Locals are introduced with <code>var</code>. Assignment without <code>var</code> updates an existing local:</p>
+<pre><code>fn main():
+    var x = 1
+    var y i64 = 2
+    x = x + y as i32</code></pre>
+<p>A <code>var:</code> block declares several locals and aligns them:</p>
+<pre><code>var:
+    name = &quot;ocelot&quot;
+    count = 3
+    scale = 1.5</code></pre>
+<p>Top-level constants use <code>const</code>. They are compile-time values, and interior references see the whole const block, so order does not matter:</p>
+<pre><code>const:
+    BASE  = 1024
+    LIMIT = BASE * 4</code></pre>
+<h2 id="control-flow">Control flow</h2>
+<p><code>if</code> and <code>elif</code> conditions must be <code>bool</code>:</p>
+<pre><code>if n &lt; 0:
+    print(&quot;negative&quot;)
+elif n == 0:
+    print(&quot;zero&quot;)
+else:
+    print(&quot;positive&quot;)</code></pre>
+<p>Loops use <code>for</code>. A range loop names an index:</p>
+<pre><code>for i in range(10):
+    print(i)</code></pre>
+<p>A bare <code>for</code> takes a condition and behaves as a while loop:</p>
+<pre><code>var n = 0
+for n &lt; 5:
+    n += 1</code></pre>
+<p>Omit the condition for an infinite loop. <code>break</code> and <code>continue</code> work in every loop:</p>
+<pre><code>for:
+    var job = jobs.recv() else:
+        break
+    handle(job)</code></pre>
+<p><code>match</code> destructures enums:</p>
+<pre><code>match find(xs, 7):
+    Some(index):
+        print(index)
+    None:
+        print(&quot;not found&quot;)</code></pre>
+<h2 id="functions-and-generics">Functions and generics</h2>
+<p>Parameters put the name first and the type second. Generic parameters are a separate paren group before the value parameters:</p>
+<pre><code>pure fn add(T)(a T, b T) T:
+    return a + b
+
+pure fn lerp(T, U)(a T, b T, t U) T where T: Float, U: Float:
+    return a + (b - a) * (t as T)</code></pre>
+<p>Type arguments are inferred when possible. They can also be explicit:</p>
+<pre><code>print(add(1, 2))
+print(add(f64)(1.0, 2.0))</code></pre>
+<p><code>pure fn</code> is evaluated at compile time when its arguments are constant. <code>static fn</code> is always available to compile-time code.</p>
+</main>
+</div>
+</body>
+</html>

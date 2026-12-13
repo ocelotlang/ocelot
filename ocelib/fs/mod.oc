@@ -1,0 +1,27 @@
+extern "C" fn oc_fs_read(path str) str :: "oc_fs_read"
+extern "C" fn oc_fs_write(path str, text str) bool :: "oc_fs_write"
+extern "C" fn oc_fs_append(path str, text str) bool :: "oc_fs_append"
+extern "C" fn oc_fs_exists(path str) bool :: "oc_fs_exists"
+extern "C" fn oc_fs_remove(path str) bool :: "oc_fs_remove"
+extern "C" fn oc_fs_rename(old_path str, new_path str) bool :: "oc_fs_rename"
+
+export fn read_text(path str) Option(str):
+    var text = oc_fs_read(path)
+    if text.ptr() == 0 as ptr(u8):
+        return None
+    return Some(text)
+
+export fn write_text(path str, text str) bool:
+    return oc_fs_write(path, text)
+
+export fn append_text(path str, text str) bool:
+    return oc_fs_append(path, text)
+
+export fn exists(path str) bool:
+    return oc_fs_exists(path)
+
+export fn remove(path str) bool:
+    return oc_fs_remove(path)
+
+export fn rename(old_path str, new_path str) bool:
+    return oc_fs_rename(old_path, new_path)

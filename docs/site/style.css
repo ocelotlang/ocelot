@@ -1,0 +1,212 @@
+:root {
+    color-scheme: light;
+    --bg: #f7f6f2;
+    --panel: #efeee8;
+    --text: #1f2320;
+    --muted: #62675f;
+    --line: #d8d7cf;
+    --accent: #245b48;
+    --accent-soft: #dce8e1;
+    --code-bg: #202522;
+    --code-text: #e8eee9;
+}
+
+* {
+    box-sizing: border-box;
+}
+
+html {
+    background: var(--bg);
+}
+
+body {
+    margin: 0;
+    color: var(--text);
+    background: var(--bg);
+    font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    font-size: 16px;
+    line-height: 1.65;
+    text-rendering: optimizeLegibility;
+}
+
+a {
+    color: var(--accent);
+    text-decoration-thickness: 1px;
+    text-underline-offset: 2px;
+}
+
+a:hover {
+    color: #14382b;
+}
+
+.layout {
+    display: grid;
+    grid-template-columns: 14rem minmax(0, 48rem);
+    gap: 3.5rem;
+    max-width: 70rem;
+    margin: 0 auto;
+    padding: 2.5rem 1.5rem 5rem;
+}
+
+.sidebar {
+    position: sticky;
+    top: 2.5rem;
+    align-self: start;
+}
+
+.brand {
+    display: inline-block;
+    margin-bottom: 1.35rem;
+    color: var(--text);
+    font-size: 1.15rem;
+    font-weight: 700;
+    letter-spacing: -0.02em;
+    text-decoration: none;
+}
+
+nav {
+    display: flex;
+    flex-direction: column;
+    gap: 0.15rem;
+    padding-left: 0.8rem;
+    border-left: 1px solid var(--line);
+}
+
+nav a {
+    padding: 0.22rem 0;
+    color: var(--muted);
+    font-size: 0.91rem;
+    text-decoration: none;
+}
+
+nav a:hover {
+    color: var(--text);
+}
+
+nav a.active {
+    color: var(--accent);
+    font-weight: 650;
+}
+
+main {
+    min-width: 0;
+}
+
+main h1 {
+    margin: 0 0 1.5rem;
+    font-size: clamp(2.1rem, 5vw, 2.8rem);
+    line-height: 1.08;
+    letter-spacing: -0.035em;
+}
+
+main h2 {
+    margin: 2.4rem 0 0.7rem;
+    padding-bottom: 0.3rem;
+    border-bottom: 1px solid var(--line);
+    font-size: 1.35rem;
+    line-height: 1.25;
+    letter-spacing: -0.015em;
+}
+
+main h3 {
+    margin: 1.8rem 0 0.5rem;
+    font-size: 1.08rem;
+}
+
+p,
+ul,
+ol {
+    margin: 0.8rem 0;
+}
+
+li {
+    margin: 0.25rem 0;
+}
+
+blockquote {
+    margin: 1.2rem 0;
+    padding: 0.2rem 1rem;
+    border-left: 3px solid var(--accent);
+    color: var(--muted);
+}
+
+code {
+    padding: 0.1em 0.28em;
+    border-radius: 3px;
+    background: var(--accent-soft);
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace;
+    font-size: 0.9em;
+}
+
+pre {
+    margin: 1.15rem 0;
+    padding: 1rem 1.15rem;
+    overflow-x: auto;
+    border-radius: 6px;
+    background: var(--code-bg);
+    color: var(--code-text);
+    line-height: 1.48;
+}
+
+pre code {
+    padding: 0;
+    border-radius: 0;
+    background: transparent;
+    color: inherit;
+    font-size: 0.87rem;
+}
+
+table {
+    width: 100%;
+    margin: 1.3rem 0;
+    border-collapse: collapse;
+    font-size: 0.94rem;
+}
+
+th,
+td {
+    padding: 0.45rem 0.6rem;
+    border-bottom: 1px solid var(--line);
+    text-align: left;
+    vertical-align: top;
+}
+
+th {
+    font-weight: 650;
+}
+
+hr {
+    margin: 2rem 0;
+    border: 0;
+    border-top: 1px solid var(--line);
+}
+
+.toc {
+    padding-left: 1.2rem;
+}
+
+.source-note {
+    margin-top: 2.5rem;
+    color: var(--muted);
+    font-size: 0.9rem;
+}
+
+@media (max-width: 760px) {
+    .layout {
+        display: block;
+        padding: 1.4rem 1.1rem 3rem;
+    }
+
+    .sidebar {
+        position: static;
+        margin-bottom: 2rem;
+    }
+
+    nav {
+        flex-direction: row;
+        flex-wrap: wrap;
+        gap: 0.2rem 1rem;
+        padding-left: 0;
+        border-left: 0;
+    }
+}

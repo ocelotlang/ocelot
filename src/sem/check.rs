@@ -374,6 +374,7 @@ impl<'a> Checker<'a> {
                         name.as_str(),
                         "bool"
                             | "str"
+                            | "rune"
                             | "void"
                             | "vec"
                             | "Future"
@@ -713,6 +714,7 @@ impl<'a> Checker<'a> {
                 match name.as_str() {
                     "bool" => return Ty::Bool,
                     "str" => return Ty::Str,
+                    "rune" => return Ty::Rune,
                     "void" => return Ty::Void,
                     "vec" => {
                         if args.len() != 1 {
@@ -1053,7 +1055,10 @@ impl<'a> Checker<'a> {
             "Int" => Some(ty.is_int()),
             "Signed" => Some(matches!(ty, Ty::Int(k) if k.signed())),
             "Unsigned" => Some(matches!(ty, Ty::Int(k) if !k.signed())),
-            "Eq" | "Ord" => Some(matches!(ty, Ty::Int(_) | Ty::Float(_) | Ty::Bool | Ty::Str)),
+            "Eq" | "Ord" => Some(matches!(
+                ty,
+                Ty::Int(_) | Ty::Float(_) | Ty::Bool | Ty::Str | Ty::Rune
+            )),
             "Any" => Some(true),
             _ => None,
         };
@@ -1186,6 +1191,7 @@ impl<'a> Checker<'a> {
                 match name.as_str() {
                     "bool" => matches!(ty, Ty::Bool),
                     "str" => matches!(ty, Ty::Str),
+                    "rune" => matches!(ty, Ty::Rune),
                     "void" => matches!(ty, Ty::Void),
                     _ => false,
                 }
@@ -2137,6 +2143,15 @@ impl<'c, 'a> FnChecker<'c, 'a> {
                     constant: Some(c),
                 }
             }
+            ExprKind::Rune(v) => {
+                let c = ConstValue::Rune(*v);
+                TExpr {
+                    kind: TExprKind::Const(c.clone()),
+                    ty: Ty::Rune,
+                    span: expr.span,
+                    constant: Some(c),
+                }
+            }
             ExprKind::Bool(v) => {
                 let c = ConstValue::Bool(*v);
                 TExpr {
@@ -2313,11 +2328,27 @@ impl<'c, 'a> FnChecker<'c, 'a> {
                 };
                 let ok_ty = ok.payload.clone().unwrap_or(Ty::Void);
                 let err_ty = err.payload.clone().unwrap_or(Ty::Void);
-                let ret = self.ret.clone();
-                if !self.ck.unify(&ret, &Ty::Enum(id), expr.span) {
+                let ret = self.ck.resolve_ty(&self.ret);
+                let mut ret_enum_id = id;
+                let mut ret_err_variant = err.tag;
+                let mut ok_result = false;
+                if let Ty::Enum(ret_id) = ret {
+                    let ret_info = self.ck.program.enum_by_id(ret_id).clone();
+                    if ret_info.name == "Result" {
+                        if let Some(ret_err) = ret_info.variants.iter().find(|v| v.name == "Err") {
+                            let ret_err_ty = ret_err.payload.clone().unwrap_or(Ty::Void);
+                            if self.ck.unify(&err_ty, &ret_err_ty, expr.span) {
+                                ret_enum_id = ret_id;
+                                ret_err_variant = ret_err.tag;
+                                ok_result = true;
+                            }
+                        }
+                    }
+                }
+                if !ok_result {
                     self.ck.diags.items.push(Diagnostic::error(
                         "E0323",
-                        "`?` can only be used in a function returning the same `Result`",
+                        "`?` can only be used in a function returning a `Result` with the same error type",
                         expr.span,
                     ));
                 }
@@ -2327,6 +2358,8 @@ impl<'c, 'a> FnChecker<'c, 'a> {
                         enum_id: id,
                         ok_variant: ok.tag,
                         err_variant: err.tag,
+                        ret_enum_id,
+                        ret_err_variant,
                         err_ty,
                     },
                     ty: ok_ty,
@@ -2485,6 +2518,71 @@ impl<'c, 'a> FnChecker<'c, 'a> {
             }
             (None, None) => None,
             (value, _) => value.map(Box::new),
+        };
+        Some(TExpr {
+            kind: TExprKind::EnumNew {
+                enum_id: id,
+                variant: variant.tag,
+                payload,
+            },
+            ty: Ty::Enum(id),
+            span,
+            constant: None,
+        })
+    }
+
+    fn check_enum_variant(
+        &mut self,
+        def_idx: usize,
+        variant_name: &str,
+        args: &[Expr],
+        span: Span,
+    ) -> Option<TExpr> {
+        let def = self.ck.enum_defs.get(def_idx).cloned()?;
+        let targs: Vec<Ty> = (0..def.generics.len())
+            .map(|_| self.ck.fresh_infer())
+            .collect();
+        let ty = self.ck.instantiate_enum(def_idx, targs);
+        let Ty::Enum(id) = self.ck.resolve_ty(&ty) else {
+            return Some(self.error("E0321", "invalid enum constructor", span));
+        };
+        let info = self.ck.program.enum_by_id(id).clone();
+        let Some(variant) = info
+            .variants
+            .iter()
+            .find(|v| v.name == variant_name)
+            .cloned()
+        else {
+            return None;
+        };
+        let payload = match variant.payload.clone() {
+            Some(payload_ty) => {
+                if args.len() != 1 {
+                    return Some(self.error(
+                        "E0321",
+                        format!(
+                            "`{}.{}` expects 1 argument, found {}",
+                            info.name,
+                            variant_name,
+                            args.len()
+                        ),
+                        span,
+                    ));
+                }
+                let value = self.check_expr(&args[0]);
+                self.ck.unify(&payload_ty, &value.ty, span);
+                Some(Box::new(self.coerce(value, &payload_ty, span)))
+            }
+            None => {
+                if !args.is_empty() {
+                    return Some(self.error(
+                        "E0321",
+                        format!("`{}.{}` takes no arguments", info.name, variant_name),
+                        span,
+                    ));
+                }
+                None
+            }
         };
         Some(TExpr {
             kind: TExprKind::EnumNew {
@@ -2716,14 +2814,6 @@ impl<'c, 'a> FnChecker<'c, 'a> {
                 span,
                 constant: None,
             },
-            Ty::Ref(_) if name == "len" => TExpr {
-                kind: TExprKind::BufLen {
-                    base: Box::new(base),
-                },
-                ty: Ty::usize(),
-                span,
-                constant: None,
-            },
             Ty::Struct(id) => {
                 let info = self.ck.program.struct_by_id(id).clone();
                 if let Some(field) = info.fields.iter().find(|f| f.name == name) {
@@ -2789,6 +2879,14 @@ impl<'c, 'a> FnChecker<'c, 'a> {
                     span,
                     constant: None,
                 },
+                _ if name == "len" => TExpr {
+                    kind: TExprKind::BufLen {
+                        base: Box::new(base),
+                    },
+                    ty: Ty::usize(),
+                    span,
+                    constant: None,
+                },
                 _ => {
                     self.ck.diags.items.push(Diagnostic::error(
                         "E0309",
@@ -2821,6 +2919,13 @@ impl<'c, 'a> FnChecker<'c, 'a> {
 
     fn check_call(&mut self, callee: &Expr, args: &[Expr], span: Span) -> TExpr {
         if let ExprKind::Member { base, name, .. } = &callee.kind {
+            if let ExprKind::Var(root) = &base.kind {
+                if let Some(def_idx) = self.ck.enum_names.get(root).copied() {
+                    if let Some(ctor) = self.check_enum_variant(def_idx, name, args, span) {
+                        return ctor;
+                    }
+                }
+            }
             let base = self.check_expr(base);
             return self.check_method(base, name, args, span);
         }
@@ -3142,15 +3247,15 @@ impl<'c, 'a> FnChecker<'c, 'a> {
                 let constant = self.ck.fold(&out);
                 TExpr { constant, ..out }
             }
-            Builtin::Panic => {
-                let cs = ConstValue::Str("panic".into());
-                TExpr {
-                    kind: TExprKind::Const(cs.clone()),
-                    ty: Ty::Never,
-                    span,
-                    constant: Some(cs),
-                }
-            }
+            Builtin::Panic => TExpr {
+                kind: TExprKind::Call {
+                    target: CallTarget::Builtin(Builtin::Panic),
+                    args: Vec::new(),
+                },
+                ty: Ty::Never,
+                span,
+                constant: None,
+            },
         }
     }
 
@@ -3502,6 +3607,27 @@ impl<'c, 'a> FnChecker<'c, 'a> {
                         constant: None,
                     };
                 }
+                "to_str" => {
+                    if !args.is_empty() {
+                        return self.error("E0316", "`to_str` takes no arguments", span);
+                    }
+                    if elem != Ty::Int(IntKind::U8) {
+                        return self.error(
+                            "E0316",
+                            "`to_str` is only available on `vec(u8)`",
+                            span,
+                        );
+                    }
+                    return TExpr {
+                        kind: TExprKind::Call {
+                            target: CallTarget::Runtime("oc_vec_u8_to_str".into()),
+                            args: vec![base],
+                        },
+                        ty: Ty::Str,
+                        span,
+                        constant: None,
+                    };
+                }
                 _ => {}
             }
         }
@@ -3562,6 +3688,36 @@ impl<'c, 'a> FnChecker<'c, 'a> {
                             args: vec![base],
                         },
                         ty: Ty::Ptr(Box::new(Ty::Int(IntKind::U8))),
+                        span,
+                        constant: None,
+                    };
+                }
+                "rune_len" => {
+                    if !args.is_empty() {
+                        return self.error("E0316", "`rune_len` takes no arguments", span);
+                    }
+                    return TExpr {
+                        kind: TExprKind::Call {
+                            target: CallTarget::Runtime("oc_str_rune_len".into()),
+                            args: vec![base],
+                        },
+                        ty: Ty::usize(),
+                        span,
+                        constant: None,
+                    };
+                }
+                "rune_at" => {
+                    if args.len() != 1 {
+                        return self.error("E0316", "`rune_at` expects one argument", span);
+                    }
+                    let idx = self.check_expr(&args[0]);
+                    let idx = self.coerce(idx, &Ty::usize(), span);
+                    return TExpr {
+                        kind: TExprKind::Call {
+                            target: CallTarget::Runtime("oc_str_rune_at".into()),
+                            args: vec![base, idx],
+                        },
+                        ty: Ty::Rune,
                         span,
                         constant: None,
                     };
@@ -4406,6 +4562,7 @@ impl<'c, 'a> FnChecker<'c, 'a> {
                 match name.as_str() {
                     "bool" => Ty::Bool,
                     "str" => Ty::Str,
+                    "rune" => Ty::Rune,
                     "void" => Ty::Void,
                     _ => {
                         if let Some(idx) = self.ck.struct_names.get(name).copied() {
@@ -4552,6 +4709,8 @@ fn cast_const(value: ConstValue, to: &Ty) -> ConstValue {
         (ConstValue::Int(v), Ty::Float(_)) => ConstValue::Float(v as f64),
         (ConstValue::Float(v), Ty::Float(_)) => ConstValue::Float(v),
         (ConstValue::Float(v), Ty::Int(_)) => ConstValue::Int(v as i128),
+        (ConstValue::Int(v), Ty::Rune) => ConstValue::Rune(v as u32),
+        (ConstValue::Rune(v), Ty::Int(_)) => ConstValue::Int(v as i128),
         (v, _) => v,
     }
 }

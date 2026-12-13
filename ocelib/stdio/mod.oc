@@ -1,0 +1,31 @@
+extern "C" fn oc_stdio_write(s str) bool :: "oc_stdio_write"
+extern "C" fn oc_stdio_writeln(s str) bool :: "oc_stdio_writeln"
+extern "C" fn oc_stdio_ewrite(s str) bool :: "oc_stdio_ewrite"
+extern "C" fn oc_stdio_ewriteln(s str) bool :: "oc_stdio_ewriteln"
+extern "C" fn oc_stdio_flush() void :: "oc_stdio_flush"
+extern "C" fn oc_stdio_read_line() str :: "oc_stdio_read_line"
+extern "C" fn oc_stdio_read_all() str :: "oc_stdio_read_all"
+
+export fn write(text str) bool:
+    return oc_stdio_write(text)
+
+export fn writeln(text str) bool:
+    return oc_stdio_writeln(text)
+
+export fn ewrite(text str) bool:
+    return oc_stdio_ewrite(text)
+
+export fn ewriteln(text str) bool:
+    return oc_stdio_ewriteln(text)
+
+export fn flush() void:
+    oc_stdio_flush()
+
+export fn read_line() Option(str):
+    var line = oc_stdio_read_line()
+    if line.ptr() == 0 as ptr(u8):
+        return None
+    return Some(line)
+
+export fn read_all() str:
+    return oc_stdio_read_all()

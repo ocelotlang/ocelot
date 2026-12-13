@@ -596,6 +596,11 @@ fn expr_node(expr: &Expr, f: Fmt) -> Node {
             f.field("str"),
             f.literal(&format!("{:?}", value))
         )),
+        ExprKind::Rune(value) => Node::leaf(format!(
+            "{} {}",
+            f.field("rune"),
+            f.literal(&format!("U+{:04X}", value))
+        )),
         ExprKind::Bool(value) => Node::leaf(format!(
             "{} {}",
             f.field("bool"),

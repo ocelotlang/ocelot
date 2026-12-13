@@ -1,0 +1,349 @@
+extern "C" fn strtod(s str, end ptr(u8)) f64 :: "strtod"
+extern "C" fn oc_fmt_i64(v i64) str :: "oc_fmt_i64"
+extern "C" fn oc_fmt_f64(v f64) str :: "oc_fmt_f64"
+
+export type Entry:
+    key str
+    value Value
+
+export type Table:
+    name str
+    entries vec(Entry)
+
+export enum Value:
+    Str(str)
+    Int(i64)
+    Float(f64)
+    Bool(bool)
+    Array(vec(Value))
+
+export enum Error:
+    Message(str)
+
+export type Document:
+    root vec(Entry)
+    tables vec(Table)
+
+type Line:
+    text str
+
+fn slice_str(text str, start usize, end usize) str:
+    var out = vec(u8)(0)
+    var data = text.ptr()
+    for i in range(start, end):
+        out.push(data[i])
+    return out.to_str()
+
+fn put(out vec(u8), text str) void:
+    var data = text.ptr()
+    for i in range(text.len):
+        out.push(data[i])
+
+fn is_space(c u8) bool:
+    return c == 32 or c == 9
+
+fn trim(text str) str:
+    var data = text.ptr()
+    var start usize = 0
+    var end = text.len
+    for:
+        if start >= end or !is_space(data[start]):
+            break
+        start += 1
+    for:
+        if end <= start or !is_space(data[end - 1]):
+            break
+        end -= 1
+    return slice_str(text, start, end)
+
+fn split_lines(text str) vec(Line):
+    var out = vec(Line)(0)
+    var data = text.ptr()
+    var start usize = 0
+    for i in range(text.len + 1):
+        if i == text.len or data[i] == 10:
+            var end = i
+            if end > start and data[end - 1] == 13:
+                end -= 1
+            var raw = slice_str(text, start, end)
+            var stop = raw.len
+            var rdata = raw.ptr()
+            var in_single = false
+            var in_double = false
+            for j in range(raw.len):
+                var c = rdata[j]
+                if c == 39 and !in_double:
+                    in_single = !in_single
+                elif c == 34 and !in_single:
+                    in_double = !in_double
+                elif c == 35 and !in_single and !in_double:
+                    if j == 0 or is_space(rdata[j - 1]):
+                        stop = j
+                        break
+            var line = trim(slice_str(raw, 0, stop))
+            if line.len > 0:
+                out.push(Line(line))
+            start = i + 1
+    return out
+
+fn first(text str) u8:
+    return text.ptr()[0]
+
+fn last(text str) u8:
+    return text.ptr()[text.len - 1]
+
+fn find_byte(text str, wanted u8, from usize) i32:
+    var data = text.ptr()
+    for i in range(from, text.len):
+        if data[i] == wanted:
+            return i as i32
+    return -1
+
+fn find_assign(text str) i32:
+    var data = text.ptr()
+    var in_single = false
+    var in_double = false
+    for i in range(text.len):
+        var c = data[i]
+        if c == 39 and !in_double:
+            in_single = !in_single
+        elif c == 34 and !in_single:
+            in_double = !in_double
+        elif c == 61 and !in_single and !in_double:
+            return i as i32
+    return -1
+
+fn parse_int(text str) Option(i64):
+    if text.len == 0:
+        return None
+    var data = text.ptr()
+    var i usize = 0
+    var neg = false
+    if data[0] == 45 or data[0] == 43:
+        neg = data[0] == 45
+        i = 1
+    if i >= text.len:
+        return None
+    var n i64 = 0
+    for:
+        if i >= text.len:
+            break
+        var c = data[i]
+        if c == 95:
+            i += 1
+            continue
+        if c < 48 or c > 57:
+            return None
+        n = n * 10 + ((c - 48) as i64)
+        i += 1
+    if neg:
+        n = -n
+    return Some(n)
+
+fn unquote(text str) Result(str, Error):
+    var data = text.ptr()
+    if text.len < 2:
+        return Err(Error.Message("unterminated string"))
+    var quote = data[0]
+    if quote != 34 and quote != 39:
+        return Err(Error.Message("expected a string"))
+    if data[text.len - 1] != quote:
+        return Err(Error.Message("unterminated string"))
+    if quote == 39:
+        return Fine(slice_str(text, 1, text.len - 1))
+    var out = vec(u8)(0)
+    for i in range(1, text.len - 1):
+        var c = data[i]
+        if c == 92 and i + 1 < text.len - 1:
+            i += 1
+            var esc = data[i]
+            if esc == 110:
+                out.push(10)
+            elif esc == 116:
+                out.push(9)
+            elif esc == 114:
+                out.push(13)
+            elif esc == 34:
+                out.push(34)
+            elif esc == 92:
+                out.push(92)
+            else:
+                out.push(esc)
+        else:
+            out.push(c)
+    return Fine(out.to_str())
+
+fn parse_array(text str) Result(Value, Error):
+    if text.len < 2 or first(text) != 91 or last(text) != 93:
+        return Err(Error.Message("expected an array"))
+    var inner = slice_str(text, 1, text.len - 1)
+    var data = inner.ptr()
+    var items = vec(Value)(0)
+    var start usize = 0
+    var in_single = false
+    var in_double = false
+    for i in range(inner.len + 1):
+        var done = i == inner.len
+        if !done:
+            var c = data[i]
+            if c == 39 and !in_double:
+                in_single = !in_single
+            elif c == 34 and !in_single:
+                in_double = !in_double
+            elif c == 44 and !in_single and !in_double:
+                done = true
+        if done:
+            var part = trim(slice_str(inner, start, i))
+            if part.len > 0:
+                items.push(parse_value(part)?)
+            start = i + 1
+    return Fine(Value.Array(items))
+
+fn numeric_start(text str) bool:
+    if text.len == 0:
+        return false
+    var data = text.ptr()
+    var c = data[0]
+    if c == 45 or c == 43:
+        if text.len < 2:
+            return false
+        c = data[1]
+    return c >= 48 and c <= 57
+
+fn parse_value(text str) Result(Value, Error):
+    var value = trim(text)
+    if value.len == 0:
+        return Err(Error.Message("missing value"))
+    var c = first(value)
+    if c == 34 or c == 39:
+        var s = unquote(value)?
+        return Fine(Value.Str(s))
+    if c == 91:
+        return parse_array(value)
+    if value == "true":
+        return Fine(Value.Bool(true))
+    if value == "false":
+        return Fine(Value.Bool(false))
+    match parse_int(value):
+        Some(n):
+            return Fine(Value.Int(n))
+        None:
+            var data = value.ptr()
+            var is_float = false
+            for i in range(value.len):
+                if data[i] == 46 or data[i] == 101 or data[i] == 69:
+                    is_float = true
+            if is_float and numeric_start(value):
+                return Fine(Value.Float(strtod(value, 0 as ptr(u8))))
+    return Fine(Value.Str(value))
+
+fn find_table(tables vec(Table), name str) i32:
+    for i in range(tables.len):
+        if tables[i].name == name:
+            return i as i32
+    return -1
+
+export fn parse(text str) Result(Document, Error):
+    var lines = split_lines(text)
+    var root = vec(Entry)(0)
+    var tables = vec(Table)(0)
+    var current i32 = -1
+    for i in range(lines.len):
+        var line = lines[i].text
+        if first(line) == 91:
+            if last(line) != 93:
+                return Err(Error.Message("unterminated table"))
+            var name = trim(slice_str(line, 1, line.len - 1))
+            if name.len == 0:
+                return Err(Error.Message("empty table name"))
+            var found = find_table(tables, name)
+            if found < 0:
+                tables.push(Table(name, vec(Entry)(0)))
+                current = (tables.len - 1) as i32
+            else:
+                current = found
+        else:
+            var at = find_assign(line)
+            if at < 0:
+                return Err(Error.Message("expected `key = value`"))
+            var key = trim(slice_str(line, 0, at as usize))
+            var value = parse_value(slice_str(line, (at as usize) + 1, line.len))?
+            if key.len == 0:
+                return Err(Error.Message("empty key"))
+            if current < 0:
+                root.push(Entry(key, value))
+            else:
+                tables[current as usize].entries.push(Entry(key, value))
+    return Fine(Document(root, tables))
+
+fn emit_entry(out vec(u8), entry Entry) void:
+    put(out, entry.key)
+    put(out, " = ")
+    emit_value(out, entry.value)
+
+fn emit_value(out vec(u8), value Value) void:
+    match value:
+        Str(v):
+            put(out, "\"")
+            var data = v.ptr()
+            for i in range(v.len):
+                if data[i] == 34 or data[i] == 92:
+                    out.push(92)
+                out.push(data[i])
+            put(out, "\"")
+        Int(v):
+            put(out, oc_fmt_i64(v))
+        Float(v):
+            put(out, oc_fmt_f64(v))
+        Bool(v):
+            if v:
+                put(out, "true")
+            else:
+                put(out, "false")
+        Array(items):
+            put(out, "[")
+            for i in range(items.len):
+                if i > 0:
+                    put(out, ", ")
+                emit_value(out, items[i])
+            put(out, "]")
+
+export fn stringify(doc Document) str:
+    var out = vec(u8)(0)
+    for i in range(doc.root.len):
+        emit_entry(out, doc.root[i])
+        out.push(10)
+    for i in range(doc.tables.len):
+        if i > 0 or doc.root.len > 0:
+            out.push(10)
+        put(out, "[")
+        put(out, doc.tables[i].name)
+        put(out, "]")
+        out.push(10)
+        for j in range(doc.tables[i].entries.len):
+            emit_entry(out, doc.tables[i].entries[j])
+            out.push(10)
+    return out.to_str()
+
+export fn stringify_value(value Value) str:
+    var out = vec(u8)(0)
+    emit_value(out, value)
+    return out.to_str()
+
+export fn get(table Table, key str) Option(Value):
+    for i in range(table.entries.len):
+        if table.entries[i].key == key:
+            return Some(table.entries[i].value)
+    return None
+
+export fn get_root(doc Document, key str) Option(Value):
+    for i in range(doc.root.len):
+        if doc.root[i].key == key:
+            return Some(doc.root[i].value)
+    return None
+
+export fn table(doc Document, name str) Option(Table):
+    var at = find_table(doc.tables, name)
+    if at < 0:
+        return None
+    return Some(doc.tables[at as usize])

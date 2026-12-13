@@ -60,6 +60,7 @@ pub fn load(
         sources,
         diags,
         target,
+        std_root: discover_std_root(),
         modules: HashMap::new(),
         aliases: HashMap::new(),
         loading: Vec::new(),
@@ -79,6 +80,7 @@ struct Loader<'a> {
     sources: &'a mut SourceMap,
     diags: &'a mut Diagnostics,
     target: Target,
+    std_root: Option<PathBuf>,
     modules: HashMap<PathBuf, ModuleItems>,
     aliases: HashMap<String, PathBuf>,
     loading: Vec<PathBuf>,
@@ -140,7 +142,20 @@ impl Loader<'_> {
                 ));
                 continue;
             }
-            let target = resolve_module_path(dir, &use_item.path);
+            let target = match self.use_target(dir, use_item) {
+                Some(target) => target,
+                None => {
+                    imports.insert(
+                        alias,
+                        ImportInfo {
+                            exported: HashMap::new(),
+                            all: HashMap::new(),
+                            failed: true,
+                        },
+                    );
+                    continue;
+                }
+            };
             let Some(module) = self.load_module(&target, &alias, use_item.span) else {
                 imports.insert(
                     alias,
@@ -167,6 +182,40 @@ impl Loader<'_> {
             );
         }
         (imports, deps)
+    }
+
+    fn use_target(&mut self, dir: &Path, use_item: &UseItem) -> Option<PathBuf> {
+        if use_item.path.first().map(String::as_str) != Some("std") {
+            return Some(resolve_module_path(dir, &use_item.path));
+        }
+        if use_item.path.len() < 2 {
+            self.diags.items.push(
+                Diagnostic::error(
+                    "E0406",
+                    "`std` is reserved and must name a standard library module",
+                    use_item.span,
+                )
+                .help("write `use std/stdio`, `use std/json`, and so on"),
+            );
+            return None;
+        }
+        let Some(root) = &self.std_root else {
+            self.diags.items.push(
+                Diagnostic::error(
+                    "E0407",
+                    "cannot find the standard library",
+                    use_item.span,
+                )
+                .note("the compiler expects an `ocelib` directory beside its executable")
+                .help("set `OCELIB` to the standard library directory if it is installed elsewhere"),
+            );
+            return None;
+        };
+        let mut path = root.clone();
+        for part in &use_item.path[1..] {
+            path.push(part);
+        }
+        Some(module_path(path))
     }
 
     fn load_module(&mut self, path: &Path, alias: &str, use_span: Span) -> Option<ModuleItems> {
@@ -351,6 +400,7 @@ fn eval_top_value(expr: &Expr, target: &Target) -> Option<ConstValue> {
         ExprKind::Bool(v) => Some(ConstValue::Bool(*v)),
         ExprKind::Int(v) => Some(ConstValue::Int(*v)),
         ExprKind::Str(v) => Some(ConstValue::Str(v.clone())),
+        ExprKind::Rune(v) => Some(ConstValue::Rune(*v)),
         ExprKind::Var(name) if name == "os" => Some(ConstValue::Str(target.os.clone())),
         ExprKind::Var(name) if name == "arch" => Some(ConstValue::Str(target.arch.clone())),
         ExprKind::Member { base, name, .. } => match &base.kind {
@@ -386,10 +436,42 @@ fn resolve_module_path(dir: &Path, path: &[String]) -> PathBuf {
     for part in path {
         out.push(part);
     }
-    if out.extension().is_none_or(|ext| ext != "oc") {
-        out.set_extension("oc");
+    module_path(out)
+}
+
+fn module_path(mut path: PathBuf) -> PathBuf {
+    if path.is_dir() {
+        return path.join("mod.oc");
     }
-    out
+    if path.extension().is_none_or(|ext| ext != "oc") {
+        path.set_extension("oc");
+    }
+    path
+}
+
+fn discover_std_root() -> Option<PathBuf> {
+    if let Some(dir) = std::env::var_os("OCELIB") {
+        let path = PathBuf::from(dir);
+        if path.is_dir() {
+            return Some(path);
+        }
+    }
+    if let Ok(exe) = std::env::current_exe() {
+        if let Some(parent) = exe.parent() {
+            let path = parent.join("ocelib");
+            if path.is_dir() {
+                return Some(path);
+            }
+        }
+    }
+    if let Ok(cwd) = std::env::current_dir() {
+        let path = cwd.join("ocelib");
+        if path.is_dir() {
+            return Some(path);
+        }
+    }
+    let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("ocelib");
+    path.is_dir().then_some(path)
 }
 
 struct Renamer<'d> {
@@ -865,7 +947,11 @@ impl<'d> Renamer<'d> {
             ExprKind::Spawn(inner) | ExprKind::Static(inner) | ExprKind::Try(inner) => {
                 self.expr(inner)
             }
-            ExprKind::Int(_) | ExprKind::Float(_) | ExprKind::Str(_) | ExprKind::Bool(_) => {}
+            ExprKind::Int(_)
+            | ExprKind::Float(_)
+            | ExprKind::Str(_)
+            | ExprKind::Rune(_)
+            | ExprKind::Bool(_) => {}
         }
     }
 }

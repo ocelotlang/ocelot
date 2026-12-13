@@ -1,0 +1,20 @@
+test "rune values":
+    assert 'a' as u32 == 97
+    assert 'é' as u32 == 233
+    assert '\u{2603}' as u32 == 0x2603
+    assert 'a' < 'b'
+
+test "rune strings":
+    var text = "héllo"
+    assert text.len == 6
+    assert text.rune_len() == 5
+    assert text.rune_at(0) == 'h'
+    assert text.rune_at(1) == 'é'
+    assert text.rune_at(4) == 'o'
+
+test "bytes to string":
+    var bytes = vec(u8)(0)
+    bytes.push(111)
+    bytes.push(99)
+    bytes.push(101)
+    assert bytes.to_str() == "oce"

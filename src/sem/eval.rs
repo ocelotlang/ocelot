@@ -368,6 +368,10 @@ impl<'a> Interp<'a> {
             (BinOp::Le, ConstValue::Float(x), ConstValue::Float(y)) => Ok(ConstValue::Bool(x <= y)),
             (BinOp::Gt, ConstValue::Float(x), ConstValue::Float(y)) => Ok(ConstValue::Bool(x > y)),
             (BinOp::Ge, ConstValue::Float(x), ConstValue::Float(y)) => Ok(ConstValue::Bool(x >= y)),
+            (BinOp::Lt, ConstValue::Rune(x), ConstValue::Rune(y)) => Ok(ConstValue::Bool(x < y)),
+            (BinOp::Le, ConstValue::Rune(x), ConstValue::Rune(y)) => Ok(ConstValue::Bool(x <= y)),
+            (BinOp::Gt, ConstValue::Rune(x), ConstValue::Rune(y)) => Ok(ConstValue::Bool(x > y)),
+            (BinOp::Ge, ConstValue::Rune(x), ConstValue::Rune(y)) => Ok(ConstValue::Bool(x >= y)),
             (BinOp::Add, ConstValue::Str(x), ConstValue::Str(y)) => {
                 Ok(ConstValue::Str(format!("{}{}", x, y)))
             }
@@ -381,6 +385,7 @@ impl<'a> Interp<'a> {
             (ConstValue::Float(x), ConstValue::Float(y)) => x == y,
             (ConstValue::Bool(x), ConstValue::Bool(y)) => x == y,
             (ConstValue::Str(x), ConstValue::Str(y)) => x == y,
+            (ConstValue::Rune(x), ConstValue::Rune(y)) => x == y,
             (ConstValue::Unit, ConstValue::Unit) => true,
             (ConstValue::List(x), ConstValue::List(y)) => {
                 x.len() == y.len() && x.iter().zip(y).all(|(a, b)| self.equal(a, b))
@@ -410,6 +415,9 @@ impl<'a> Interp<'a> {
             (ConstValue::Bool(v), Ty::Int(_)) => Ok(ConstValue::Int(v as i128)),
             (ConstValue::Int(v), Ty::Bool) => Ok(ConstValue::Bool(v != 0)),
             (ConstValue::Str(v), Ty::Str) => Ok(ConstValue::Str(v)),
+            (ConstValue::Int(v), Ty::Rune) => Ok(ConstValue::Rune(v as u32)),
+            (ConstValue::Rune(v), Ty::Int(_)) => Ok(ConstValue::Int(v as i128)),
+            (ConstValue::Rune(v), Ty::Rune) => Ok(ConstValue::Rune(v)),
             (v, _) => Ok(v),
         }
     }

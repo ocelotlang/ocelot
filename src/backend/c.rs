@@ -1533,6 +1533,7 @@ fn c_type(ty: &Ty, program: &Program) -> String {
         Ty::Void => "void".into(),
         Ty::Bool => "bool".into(),
         Ty::Str => "const char*".into(),
+        Ty::Rune => "uint32_t".into(),
         Ty::Int(k) => k.c_name().into(),
         Ty::Float(k) => k.c_name().into(),
         Ty::Ref(inner) => match &**inner {
@@ -1560,7 +1561,23 @@ fn c_type(ty: &Ty, program: &Program) -> String {
 
 fn const_c(value: &ConstValue, ty: &Ty, program: &Program) -> String {
     match value {
-        ConstValue::Int(v) => format!("({}){}", c_type(ty, program), v),
+        ConstValue::Int(v) => {
+            if let Ty::Enum(id) = ty {
+                if enum_has_payload(program.enum_by_id(*id)) {
+                    format!("({}){{ .tag = {} }}", c_type(ty, program), v)
+                } else {
+                    format!("({}){}", c_type(ty, program), v)
+                }
+            } else {
+                let suffix = match ty {
+                    Ty::Int(IntKind::U32) | Ty::Int(IntKind::U16) | Ty::Int(IntKind::U8) => "u",
+                    Ty::Int(IntKind::U64) => "ull",
+                    Ty::Int(IntKind::I64) => "ll",
+                    _ => "",
+                };
+                format!("({}){}{}", c_type(ty, program), v, suffix)
+            }
+        }
         ConstValue::Float(v) => {
             let mut s = format!("{}", v);
             if !s.contains('.') && !s.contains('e') && !s.contains("inf") && !s.contains("NaN") {
@@ -1576,6 +1593,7 @@ fn const_c(value: &ConstValue, ty: &Ty, program: &Program) -> String {
             }
         }
         ConstValue::Str(v) => escape_string(v),
+        ConstValue::Rune(v) => format!("({}){}", c_type(ty, program), v),
         ConstValue::Unit => match ty {
             Ty::Ref(_)
             | Ty::Vector(_)
@@ -1588,8 +1606,10 @@ fn const_c(value: &ConstValue, ty: &Ty, program: &Program) -> String {
             | Ty::Lock(_) => "NULL".into(),
             Ty::Str => "\"\"".into(),
             Ty::Struct(_) => format!("({}){{0}}", c_type(ty, program)),
+            Ty::Enum(_) => format!("({}){{0}}", c_type(ty, program)),
             Ty::Bool => "false".into(),
             Ty::Int(_) => "0".into(),
+            Ty::Rune => "0".into(),
             Ty::Float(_) => "0.0".into(),
             _ => "0".into(),
         },

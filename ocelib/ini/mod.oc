@@ -1,0 +1,155 @@
+export type Entry:
+    key str
+    value str
+
+export type Section:
+    name str
+    entries vec(Entry)
+
+export type Document:
+    globals vec(Entry)
+    sections vec(Section)
+
+export enum Error:
+    Message(str)
+
+fn slice_str(text str, start usize, end usize) str:
+    var out = vec(u8)(0)
+    var data = text.ptr()
+    for i in range(start, end):
+        out.push(data[i])
+    return out.to_str()
+
+fn put(out vec(u8), text str) void:
+    var data = text.ptr()
+    for i in range(text.len):
+        out.push(data[i])
+
+fn is_space(c u8) bool:
+    return c == 32 or c == 9
+
+fn trim(text str) str:
+    var data = text.ptr()
+    var start usize = 0
+    var end = text.len
+    for:
+        if start >= end or !is_space(data[start]):
+            break
+        start += 1
+    for:
+        if end <= start or !is_space(data[end - 1]):
+            break
+        end -= 1
+    return slice_str(text, start, end)
+
+fn find_assign(text str) i32:
+    var data = text.ptr()
+    for i in range(text.len):
+        if data[i] == 61:
+            return i as i32
+    return -1
+
+fn find_section(doc Document, name str) i32:
+    for i in range(doc.sections.len):
+        if doc.sections[i].name == name:
+            return i as i32
+    return -1
+
+export fn parse(text str) Result(Document, Error):
+    var doc = Document(vec(Entry)(0), vec(Section)(0))
+    var data = text.ptr()
+    var start usize = 0
+    var current i32 = -1
+    for i in range(text.len + 1):
+        if i != text.len and data[i] != 10:
+            continue
+        var end = i
+        if end > start and data[end - 1] == 13:
+            end -= 1
+        var line = trim(slice_str(text, start, end))
+        start = i + 1
+        if line.len == 0:
+            continue
+        var c = line.ptr()[0]
+        if c == 59 or c == 35:
+            continue
+        if c == 91:
+            if line.ptr()[line.len - 1] != 93:
+                return Err(Error.Message("unterminated section"))
+            var name = trim(slice_str(line, 1, line.len - 1))
+            if name.len == 0:
+                return Err(Error.Message("empty section name"))
+            var found = find_section(doc, name)
+            if found < 0:
+                doc.sections.push(Section(name, vec(Entry)(0)))
+                current = (doc.sections.len - 1) as i32
+            else:
+                current = found
+            continue
+        var at = find_assign(line)
+        if at < 0:
+            return Err(Error.Message("expected `key = value`"))
+        var key = trim(slice_str(line, 0, at as usize))
+        var value = trim(slice_str(line, (at as usize) + 1, line.len))
+        if key.len == 0:
+            return Err(Error.Message("empty key"))
+        if current < 0:
+            doc.globals.push(Entry(key, value))
+        else:
+            doc.sections[current as usize].entries.push(Entry(key, value))
+    return Fine(doc)
+
+fn emit_entries(out vec(u8), entries vec(Entry)) void:
+    for i in range(entries.len):
+        put(out, entries[i].key)
+        put(out, " = ")
+        put(out, entries[i].value)
+        out.push(10)
+
+export fn stringify(doc Document) str:
+    var out = vec(u8)(0)
+    emit_entries(out, doc.globals)
+    for i in range(doc.sections.len):
+        if i > 0 or doc.globals.len > 0:
+            out.push(10)
+        put(out, "[")
+        put(out, doc.sections[i].name)
+        put(out, "]")
+        out.push(10)
+        emit_entries(out, doc.sections[i].entries)
+    return out.to_str()
+
+export fn get(doc Document, section str, key str) Option(str):
+    if section.len == 0:
+        for i in range(doc.globals.len):
+            if doc.globals[i].key == key:
+                return Some(doc.globals[i].value)
+        return None
+    var at = find_section(doc, section)
+    if at < 0:
+        return None
+    var entries = doc.sections[at as usize].entries
+    for i in range(entries.len):
+        if entries[i].key == key:
+            return Some(entries[i].value)
+    return None
+
+export fn set(doc Document, section str, key str, value str) Document:
+    if section.len == 0:
+        for i in range(doc.globals.len):
+            if doc.globals[i].key == key:
+                doc.globals[i].value = value
+                return doc
+        doc.globals.push(Entry(key, value))
+        return doc
+    var at = find_section(doc, section)
+    if at < 0:
+        doc.sections.push(Section(section, vec(Entry)(0)))
+        at = (doc.sections.len - 1) as i32
+    var entries = doc.sections[at as usize].entries
+    for i in range(entries.len):
+        if entries[i].key == key:
+            doc.sections[at as usize].entries[i].value = value
+            return doc
+    doc.sections[at as usize].entries.push(Entry(key, value))
+    return doc

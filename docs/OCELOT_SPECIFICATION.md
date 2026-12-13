@@ -1,4 +1,9 @@
-# Ocelot design sketch v0.5
+# Ocelot design sketch v0.6
+
+## What changed from v0.5
+
+- **Runes.** `rune` is a distinct Unicode scalar type. Rune literals use single quotes, and `str` exposes `.rune_len()` and `.rune_at(i)` alongside its byte-oriented `.len` and `.ptr()`. See §1.2.
+- **Standard library.** `use std/...` resolves against `ocelib` beside the compiler. `std` is reserved. Each module folder has a `mod.oc` entry point. See §1.3.
 
 ## What changed from v0.4
 
@@ -65,7 +70,9 @@ export fn say(x str):
 ```
 
 - Paths are relative to the importing file and get the `.oc` extension automatically, so `use some/module` in `examples/module_usage.oc` loads `examples/some/module.oc`. A quoted path (`use "some/module"`) is also accepted.
-- The qualifier is the file stem: `some/module.oc` is called as `module`.
+- A directory with a `mod.oc` file is a module entry point, so `use some/module` loads `some/module/mod.oc` when `some/module` is a directory.
+- `std` is reserved. `use std/json` loads the compiler's bundled `ocelib/json/mod.oc`; it never resolves relative to the importing file. `use std/json/some/example` loads `ocelib/json/some/example.oc` (or that directory's `mod.oc`).
+- The qualifier is the last path segment: `some/module.oc` is called as `module`, and `std/json` is called as `json`.
 - Only exported items are public: `export fn`, `export type`, `export enum` and `export trait`. Unexported declarations and all constants stay inside their module, and two modules may reuse the same private names.
 - Exported types and traits are written with the module qualifier in types and `where` clauses. Constructors are qualified too:
 
@@ -107,10 +114,27 @@ if greeting < "zebra": ...               # lexicographic ordering
 ```
 
 - String literals, `+`, `==`/`!=`, lexicographic ordering (`<`, `<=`, `>`, `>=`), `.len`, and `print` are supported.
+- `.len` is the number of UTF-8 bytes. `.rune_len()` is the number of Unicode code points, and `.rune_at(i)` returns the `rune` at code-point index `i`.
 - `str` is accepted anywhere a type is expected, including parameters: `fn say(x str)`.
 - `.ptr()` returns a raw `ptr(u8)` to the string bytes for FFI.
-- No interpolation or slicing yet; build new strings with `+`.
+- No interpolation or slicing yet; build new strings with `+` or a `vec(u8)` builder. `vec(u8).to_str()` copies the bytes into a new `str`.
 - Concatenated strings are allocated in the GC heap and traced by the collector.
+
+### Runes: `rune`
+
+A `rune` is a Unicode scalar value. Rune literals use single quotes and accept the usual escapes plus `\u{...}`:
+
+```
+var a rune = 'a'
+var snowman = '\u{2603}'
+print(a as u32)
+print(snowman)
+```
+
+- `rune` values compare with `==`, `!=`, `<`, `<=`, `>`, and `>=`.
+- `as` converts between `rune` and integer types. Explicit conversion is required.
+- `str.rune_len()` counts code points and `str.rune_at(i)` returns the rune at that code-point index, with a bounds check.
+- `str.len` and `str.ptr()` remain byte-oriented.
 
 ### Slices: `[]T`
 
@@ -235,6 +259,8 @@ enum Option(T):
 - There is no `dyn Trait` and no runtime trait lookup; generic code is monomorphized.
 - `ref T` is non-null, auto-dereferenced and traced by the GC. Nullable is `Option(ref T)`.
 - `T(...)` constructs a value type directly, without heap allocation. `make T(...)` returns a `ref T` allocated in the GC heap; `make` also works on enums. There is no `new` keyword.
+- Enum variants are constructed with `Enum.Variant`, for example `Error.Message("bad input")`. Payload variants are destructured with `match` and a binding such as `Message(text):`.
+- `?` propagates the `Err` variant of a `Result(T, E)`. The enclosing function must return a `Result` with the same error type `E`; its success type may differ.
 - Enums with payloads are traced by the collector, including nested enums and references.
 - User code uses slices `[]T` with bounds checks.
 - There is no `free`.
@@ -270,6 +296,37 @@ fn main():
     var n = snprintf(buf.ptr(), 32, "value=%d", 42)
     print(n)
 ```
+
+### 1.3 Standard library
+
+The bundled standard library lives in a directory named `ocelib` beside the compiler executable. Set `OCELIB` to override the location. `std` is a reserved module root.
+
+```
+ocelib/
+    stdio/mod.oc
+    fs/mod.oc
+    json/mod.oc
+    yaml/mod.oc
+    toml/mod.oc
+    ini/mod.oc
+    fastrand/mod.oc
+    crypto/mod.oc
+```
+
+Each folder's `mod.oc` is its implicit entry point. `use std/json` exposes `json.*`; `use std/json/pretty` loads `ocelib/json/pretty.oc` and exposes `pretty.*`.
+
+The first modules are:
+
+| module | contents |
+| --- | --- |
+| `std/stdio` | `write`, `writeln`, `ewrite`, `ewriteln`, `flush`, `read_line`, `read_all` |
+| `std/fs` | `read_text`, `write_text`, `append_text`, `exists`, `remove`, `rename` |
+| `std/json` | `Value` tree, `parse`, `stringify`, `pretty`, accessors |
+| `std/yaml` | common-subset YAML mappings, lists, scalars, comments |
+| `std/toml` | common-subset TOML tables, keys, scalars, flat arrays |
+| `std/ini` | sections, key/value strings, comments, ordered output |
+| `std/fastrand` | seeded non-cryptographic xorshift generator |
+| `std/crypto` | FNV-1a 32/64 hashing and OS-backed secure random values |
 
 ---
 

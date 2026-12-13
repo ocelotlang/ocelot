@@ -346,6 +346,7 @@ pub enum ExprKind {
     Int(i128),
     Float(f64),
     Str(String),
+    Rune(u32),
     Bool(bool),
     Var(String),
     Unary(UnOp, Box<Expr>),

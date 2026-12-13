@@ -1,0 +1,443 @@
+extern "C" fn strtod(s str, end ptr(u8)) f64 :: "strtod"
+extern "C" fn oc_fmt_i64(v i64) str :: "oc_fmt_i64"
+extern "C" fn oc_fmt_f64(v f64) str :: "oc_fmt_f64"
+
+export type Field:
+    key str
+    value Value
+
+export enum Value:
+    Null
+    Bool(bool)
+    Int(i64)
+    Float(f64)
+    Str(str)
+    Array(vec(Value))
+    Object(vec(Field))
+
+export enum Error:
+    Message(str)
+
+type Parser:
+    text str
+    data ptr(u8)
+    len usize
+    pos usize
+
+fn parser(text str) ref Parser:
+    return make Parser(text, text.ptr(), text.len, 0)
+
+fn skip_ws(p ref Parser) void:
+    for:
+        if p.pos >= p.len:
+            break
+        var c = p.data[p.pos]
+        if c == 32 or c == 9 or c == 10 or c == 13:
+            p.pos += 1
+        else:
+            break
+
+fn slice_str(text str, start usize, end usize) str:
+    var out = vec(u8)(0)
+    var data = text.ptr()
+    for i in range(start, end):
+        out.push(data[i])
+    return out.to_str()
+
+fn put(out vec(u8), text str) void:
+    var data = text.ptr()
+    for i in range(text.len):
+        out.push(data[i])
+
+fn newline_indent(out vec(u8), indent usize) void:
+    out.push(10)
+    for i in range(indent * 4):
+        out.push(32)
+
+fn hex_char(value u8) u8:
+    if value < 10:
+        return 48 + value
+    return 87 + value
+
+fn hex_digit(c u8) u8:
+    if c >= 48 and c <= 57:
+        return c - 48
+    if c >= 97 and c <= 102:
+        return c - 87
+    if c >= 65 and c <= 70:
+        return c - 55
+    return 255
+
+fn parse_hex4(p ref Parser) Result(u32, Error):
+    if p.pos + 4 > p.len:
+        return Err(Error.Message("incomplete unicode escape"))
+    var value u32 = 0
+    for i in range(4):
+        var digit = hex_digit(p.data[p.pos])
+        if digit == 255:
+            return Err(Error.Message("invalid unicode escape"))
+        value = value * 16 + (digit as u32)
+        p.pos += 1
+    return Fine(value)
+
+fn push_utf8(out vec(u8), cp u32) void:
+    if cp < 0x80:
+        out.push(cp as u8)
+    elif cp < 0x800:
+        out.push((0xC0 | (cp >> 6)) as u8)
+        out.push((0x80 | (cp & 0x3F)) as u8)
+    elif cp < 0x10000:
+        out.push((0xE0 | (cp >> 12)) as u8)
+        out.push((0x80 | ((cp >> 6) & 0x3F)) as u8)
+        out.push((0x80 | (cp & 0x3F)) as u8)
+    else:
+        out.push((0xF0 | (cp >> 18)) as u8)
+        out.push((0x80 | ((cp >> 12) & 0x3F)) as u8)
+        out.push((0x80 | ((cp >> 6) & 0x3F)) as u8)
+        out.push((0x80 | (cp & 0x3F)) as u8)
+
+fn parse_string(p ref Parser) Result(str, Error):
+    if p.pos >= p.len or p.data[p.pos] != 34:
+        return Err(Error.Message("expected a string"))
+    p.pos += 1
+    var out = vec(u8)(0)
+    for:
+        if p.pos >= p.len:
+            break
+        var c = p.data[p.pos]
+        if c == 34:
+            p.pos += 1
+            return Fine(out.to_str())
+        if c == 92:
+            p.pos += 1
+            if p.pos >= p.len:
+                return Err(Error.Message("unterminated escape"))
+            var esc = p.data[p.pos]
+            p.pos += 1
+            if esc == 34:
+                out.push(34)
+            elif esc == 92:
+                out.push(92)
+            elif esc == 47:
+                out.push(47)
+            elif esc == 98:
+                out.push(8)
+            elif esc == 102:
+                out.push(12)
+            elif esc == 110:
+                out.push(10)
+            elif esc == 114:
+                out.push(13)
+            elif esc == 116:
+                out.push(9)
+            elif esc == 117:
+                var cp = parse_hex4(p)?
+                if cp >= 0xD800 and cp <= 0xDBFF:
+                    if p.pos + 6 <= p.len and p.data[p.pos] == 92 and p.data[p.pos + 1] == 117:
+                        p.pos += 2
+                        var low = parse_hex4(p)?
+                        if low >= 0xDC00 and low <= 0xDFFF:
+                            cp = 0x10000 + ((cp - 0xD800) << 10) + (low - 0xDC00)
+                        else:
+                            cp = 0xFFFD
+                    else:
+                        cp = 0xFFFD
+                elif cp >= 0xDC00 and cp <= 0xDFFF:
+                    cp = 0xFFFD
+                push_utf8(out, cp)
+            else:
+                return Err(Error.Message("unknown escape"))
+        else:
+            if c < 32:
+                return Err(Error.Message("control character in string"))
+            out.push(c)
+            p.pos += 1
+    return Err(Error.Message("unterminated string"))
+
+fn parse_number(p ref Parser) Result(Value, Error):
+    var start = p.pos
+    if p.data[p.pos] == 45:
+        p.pos += 1
+    if p.pos >= p.len:
+        return Err(Error.Message("incomplete number"))
+    var c = p.data[p.pos]
+    if c == 48:
+        p.pos += 1
+    elif c >= 49 and c <= 57:
+        for:
+            if p.pos >= p.len or p.data[p.pos] < 48 or p.data[p.pos] > 57:
+                break
+            p.pos += 1
+    else:
+        return Err(Error.Message("expected a number"))
+    var is_float = false
+    if p.pos < p.len and p.data[p.pos] == 46:
+        is_float = true
+        p.pos += 1
+        if p.pos >= p.len or p.data[p.pos] < 48 or p.data[p.pos] > 57:
+            return Err(Error.Message("expected a fractional digit"))
+        for:
+            if p.pos >= p.len or p.data[p.pos] < 48 or p.data[p.pos] > 57:
+                break
+            p.pos += 1
+    if p.pos < p.len and (p.data[p.pos] == 101 or p.data[p.pos] == 69):
+        is_float = true
+        p.pos += 1
+        if p.pos < p.len and (p.data[p.pos] == 43 or p.data[p.pos] == 45):
+            p.pos += 1
+        if p.pos >= p.len or p.data[p.pos] < 48 or p.data[p.pos] > 57:
+            return Err(Error.Message("expected an exponent digit"))
+        for:
+            if p.pos >= p.len or p.data[p.pos] < 48 or p.data[p.pos] > 57:
+                break
+            p.pos += 1
+    var token = slice_str(p.text, start, p.pos)
+    if is_float:
+        return Fine(Value.Float(strtod(token, 0 as ptr(u8))))
+    var neg = false
+    var i = start
+    if p.data[i] == 45:
+        neg = true
+        i += 1
+    var n i64 = 0
+    for:
+        if i >= p.pos:
+            break
+        n = n * 10 + ((p.data[i] - 48) as i64)
+        i += 1
+    if neg:
+        n = -n
+    return Fine(Value.Int(n))
+
+fn parse_array(p ref Parser, depth usize) Result(Value, Error):
+    p.pos += 1
+    var items = vec(Value)(0)
+    skip_ws(p)
+    if p.pos < p.len and p.data[p.pos] == 93:
+        p.pos += 1
+        return Fine(Value.Array(items))
+    for:
+        skip_ws(p)
+        items.push(parse_value(p, depth + 1)?)
+        skip_ws(p)
+        if p.pos >= p.len:
+            return Err(Error.Message("unterminated array"))
+        var c = p.data[p.pos]
+        if c == 44:
+            p.pos += 1
+            continue
+        if c == 93:
+            p.pos += 1
+            return Fine(Value.Array(items))
+        return Err(Error.Message("expected `,` or `]`"))
+
+fn parse_object(p ref Parser, depth usize) Result(Value, Error):
+    p.pos += 1
+    var fields = vec(Field)(0)
+    skip_ws(p)
+    if p.pos < p.len and p.data[p.pos] == 125:
+        p.pos += 1
+        return Fine(Value.Object(fields))
+    for:
+        skip_ws(p)
+        if p.pos >= p.len or p.data[p.pos] != 34:
+            return Err(Error.Message("expected an object key"))
+        var key = parse_string(p)?
+        skip_ws(p)
+        if p.pos >= p.len or p.data[p.pos] != 58:
+            return Err(Error.Message("expected `:`"))
+        p.pos += 1
+        var value = parse_value(p, depth + 1)?
+        fields.push(Field(key, value))
+        skip_ws(p)
+        if p.pos >= p.len:
+            return Err(Error.Message("unterminated object"))
+        var c = p.data[p.pos]
+        if c == 44:
+            p.pos += 1
+            continue
+        if c == 125:
+            p.pos += 1
+            return Fine(Value.Object(fields))
+        return Err(Error.Message("expected `,` or `}`"))
+
+fn parse_literal(p ref Parser, literal str) bool:
+    if p.pos + literal.len > p.len:
+        return false
+    var data = literal.ptr()
+    for i in range(literal.len):
+        if p.data[p.pos + i] != data[i]:
+            return false
+    p.pos += literal.len
+    return true
+
+fn parse_value(p ref Parser, depth usize) Result(Value, Error):
+    if depth > 256:
+        return Err(Error.Message("nesting is too deep"))
+    skip_ws(p)
+    if p.pos >= p.len:
+        return Err(Error.Message("unexpected end of input"))
+    var c = p.data[p.pos]
+    if c == 123:
+        return parse_object(p, depth)
+    if c == 91:
+        return parse_array(p, depth)
+    if c == 34:
+        var text = parse_string(p)?
+        return Fine(Value.Str(text))
+    if c == 116:
+        if !parse_literal(p, "true"):
+            return Err(Error.Message("invalid literal"))
+        return Fine(Value.Bool(true))
+    if c == 102:
+        if !parse_literal(p, "false"):
+            return Err(Error.Message("invalid literal"))
+        return Fine(Value.Bool(false))
+    if c == 110:
+        if !parse_literal(p, "null"):
+            return Err(Error.Message("invalid literal"))
+        return Fine(Value.Null)
+    if c == 45 or (c >= 48 and c <= 57):
+        return parse_number(p)
+    return Err(Error.Message("expected a value"))
+
+export fn parse(text str) Result(Value, Error):
+    var p = parser(text)
+    var value = parse_value(p, 0)?
+    skip_ws(p)
+    if p.pos != p.len:
+        return Err(Error.Message("trailing characters"))
+    return Fine(value)
+
+fn put_json_str(out vec(u8), text str) void:
+    out.push(34)
+    var data = text.ptr()
+    for i in range(text.len):
+        var c = data[i]
+        if c == 34:
+            out.push(92)
+            out.push(34)
+        elif c == 92:
+            out.push(92)
+            out.push(92)
+        elif c == 10:
+            out.push(92)
+            out.push(110)
+        elif c == 13:
+            out.push(92)
+            out.push(114)
+        elif c == 9:
+            out.push(92)
+            out.push(116)
+        elif c < 32:
+            out.push(92)
+            out.push(117)
+            out.push(48)
+            out.push(48)
+            out.push(hex_char(c / 16))
+            out.push(hex_char(c % 16))
+        else:
+            out.push(c)
+    out.push(34)
+
+fn emit(out vec(u8), value Value, pretty bool, indent usize) void:
+    match value:
+        Null:
+            put(out, "null")
+        Bool(v):
+            if v:
+                put(out, "true")
+            else:
+                put(out, "false")
+        Int(v):
+            put(out, oc_fmt_i64(v))
+        Float(v):
+            put(out, oc_fmt_f64(v))
+        Str(v):
+            put_json_str(out, v)
+        Array(items):
+            out.push(91)
+            if items.len > 0:
+                for i in range(items.len):
+                    if pretty:
+                        newline_indent(out, indent + 1)
+                    emit(out, items[i], pretty, indent + 1)
+                    if i + 1 < items.len:
+                        out.push(44)
+                if pretty:
+                    newline_indent(out, indent)
+            out.push(93)
+        Object(fields):
+            out.push(123)
+            if fields.len > 0:
+                for i in range(fields.len):
+                    if pretty:
+                        newline_indent(out, indent + 1)
+                    put_json_str(out, fields[i].key)
+                    if pretty:
+                        put(out, ": ")
+                    else:
+                        out.push(58)
+                    emit(out, fields[i].value, pretty, indent + 1)
+                    if i + 1 < fields.len:
+                        out.push(44)
+                if pretty:
+                    newline_indent(out, indent)
+            out.push(125)
+
+export fn stringify(value Value) str:
+    var out = vec(u8)(0)
+    emit(out, value, false, 0)
+    return out.to_str()
+
+export fn pretty(value Value) str:
+    var out = vec(u8)(0)
+    emit(out, value, true, 0)
+    return out.to_str()
+
+export fn get(value Value, key str) Option(Value):
+    match value:
+        Object(fields):
+            for i in range(fields.len):
+                if fields[i].key == key:
+                    return Some(fields[i].value)
+            return None
+        _:
+            return None
+
+export fn index(value Value, at usize) Option(Value):
+    match value:
+        Array(items):
+            if at < items.len:
+                return Some(items[at])
+            return None
+        _:
+            return None
+
+export fn as_str(value Value) Option(str):
+    match value:
+        Str(v):
+            return Some(v)
+        _:
+            return None
+
+export fn as_int(value Value) Option(i64):
+    match value:
+        Int(v):
+            return Some(v)
+        _:
+            return None
+
+export fn as_float(value Value) Option(f64):
+    match value:
+        Float(v):
+            return Some(v)
+        _:
+            return None
+
+export fn as_bool(value Value) Option(bool):
+    match value:
+        Bool(v):
+            return Some(v)
+        _:
+            return None

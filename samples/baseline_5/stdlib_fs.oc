@@ -1,0 +1,22 @@
+use std/fs
+
+test "files":
+    var path = "ocelib-fs-test.tmp"
+    var renamed = "ocelib-fs-test-renamed.tmp"
+    assert fs.write_text(path, "one\n")
+    assert fs.exists(path)
+    match fs.read_text(path):
+        Some(text):
+            assert text == "one\n"
+        None:
+            assert false
+    assert fs.append_text(path, "two\n")
+    match fs.read_text(path):
+        Some(text):
+            assert text == "one\ntwo\n"
+        None:
+            assert false
+    assert fs.rename(path, renamed)
+    assert fs.exists(renamed)
+    assert fs.remove(renamed)
+    assert !fs.exists(renamed)

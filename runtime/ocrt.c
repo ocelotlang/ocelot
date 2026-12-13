@@ -1,12 +1,27 @@
+#if defined(_WIN32) && defined(_MSC_VER)
+#define _CRT_RAND_S
+#endif
 #include "ocrt.h"
 #include "ocpal.h"
 #include "oc_atomic.h"
 
+#include <errno.h>
 #include <math.h>
 #include <stdatomic.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <sys/stat.h>
+
+#if defined(_WIN32)
+#include <io.h>
+#elif defined(__APPLE__)
+#include <stdlib.h>
+#else
+#include <fcntl.h>
+#include <sys/random.h>
+#include <unistd.h>
+#endif
 
 #define OC_BLOCK_SIZE (32u * 1024u)
 #define OC_LINE_SIZE 256u
@@ -2000,6 +2015,213 @@ const char *oc_io_file(const char *path)
     return out;
 }
 
+const char *oc_vec_u8_to_str(oc_vec *v)
+{
+    if (!v)
+        return "";
+    const char *data = (const char *)oc_vec_ptr(v);
+    return oc_alloc_str(data ? data : "", v->len);
+}
+
+bool oc_stdio_write(const char *s)
+{
+    return fputs(s ? s : "", stdout) >= 0;
+}
+
+bool oc_stdio_writeln(const char *s)
+{
+    return fputs(s ? s : "", stdout) >= 0 && fputc('\n', stdout) != EOF;
+}
+
+bool oc_stdio_ewrite(const char *s)
+{
+    return fputs(s ? s : "", stderr) >= 0;
+}
+
+bool oc_stdio_ewriteln(const char *s)
+{
+    return fputs(s ? s : "", stderr) >= 0 && fputc('\n', stderr) != EOF;
+}
+
+void oc_stdio_flush(void)
+{
+    fflush(stdout);
+    fflush(stderr);
+}
+
+const char *oc_stdio_read_line(void)
+{
+    size_t cap = 128;
+    size_t len = 0;
+    char *buf = (char *)malloc(cap);
+    if (!buf)
+        abort();
+    int ch = EOF;
+    while ((ch = fgetc(stdin)) != EOF && ch != '\n') {
+        if (len == cap) {
+            cap *= 2;
+            char *next = (char *)realloc(buf, cap);
+            if (!next) {
+                free(buf);
+                abort();
+            }
+            buf = next;
+        }
+        buf[len++] = (char)ch;
+    }
+    if (ch == EOF && len == 0) {
+        free(buf);
+        return NULL;
+    }
+    if (len > 0 && buf[len - 1] == '\r')
+        len--;
+    const char *out = oc_alloc_str(buf, len);
+    free(buf);
+    return out;
+}
+
+const char *oc_stdio_read_all(void)
+{
+    return oc_io_stdin();
+}
+
+const char *oc_fs_read(const char *path)
+{
+    FILE *f = fopen(path ? path : "", "rb");
+    if (!f)
+        return NULL;
+    size_t len = 0;
+    char *buf = oc_read_all(f, &len);
+    fclose(f);
+    const char *out = oc_alloc_str(buf, len);
+    free(buf);
+    return out;
+}
+
+static bool oc_fs_write_mode(const char *path, const char *text, const char *mode)
+{
+    FILE *f = fopen(path ? path : "", mode);
+    if (!f)
+        return false;
+    const char *s = text ? text : "";
+    size_t len = strlen(s);
+    bool ok = fwrite(s, 1, len, f) == len;
+    if (fclose(f) != 0)
+        ok = false;
+    return ok;
+}
+
+bool oc_fs_write(const char *path, const char *text)
+{
+    return oc_fs_write_mode(path, text, "wb");
+}
+
+bool oc_fs_append(const char *path, const char *text)
+{
+    return oc_fs_write_mode(path, text, "ab");
+}
+
+bool oc_fs_exists(const char *path)
+{
+    struct stat st;
+    return path && stat(path, &st) == 0;
+}
+
+bool oc_fs_remove(const char *path)
+{
+    return path && remove(path) == 0;
+}
+
+bool oc_fs_rename(const char *old_path, const char *new_path)
+{
+    return old_path && new_path && rename(old_path, new_path) == 0;
+}
+
+static bool oc_random_fill(uint8_t *buf, size_t len)
+{
+    if (!len)
+        return true;
+#if defined(_WIN32) && defined(_MSC_VER)
+    size_t off = 0;
+    while (off < len) {
+        unsigned int value = 0;
+        if (rand_s(&value) != 0)
+            return false;
+        size_t take = len - off < sizeof(value) ? len - off : sizeof(value);
+        memcpy(buf + off, &value, take);
+        off += take;
+    }
+    return true;
+#elif defined(__APPLE__)
+    arc4random_buf(buf, len);
+    return true;
+#else
+    size_t off = 0;
+    while (off < len) {
+        ssize_t n = getrandom(buf + off, len - off, 0);
+        if (n > 0) {
+            off += (size_t)n;
+            continue;
+        }
+        if (n < 0 && errno == EINTR)
+            continue;
+        break;
+    }
+    if (off == len)
+        return true;
+    int fd = open("/dev/urandom", O_RDONLY);
+    if (fd < 0)
+        return false;
+    while (off < len) {
+        ssize_t n = read(fd, buf + off, len - off);
+        if (n > 0) {
+            off += (size_t)n;
+            continue;
+        }
+        if (n < 0 && errno == EINTR)
+            continue;
+        close(fd);
+        return false;
+    }
+    close(fd);
+    return true;
+#endif
+}
+
+bool oc_crypto_random_bytes(uint8_t *buf, size_t len)
+{
+    return oc_random_fill(buf, len);
+}
+
+uint64_t oc_crypto_random_u64(void)
+{
+    uint64_t value = 0;
+    if (!oc_random_fill((uint8_t *)&value, sizeof(value)))
+        abort();
+    return value;
+}
+
+const char *oc_fmt_i64(int64_t v)
+{
+    char buf[32];
+    int n = snprintf(buf, sizeof(buf), "%lld", (long long)v);
+    return oc_alloc_str(buf, n > 0 ? (size_t)n : 0);
+}
+
+const char *oc_fmt_u64(uint64_t v)
+{
+    char buf[32];
+    int n = snprintf(buf, sizeof(buf), "%llu", (unsigned long long)v);
+    return oc_alloc_str(buf, n > 0 ? (size_t)n : 0);
+}
+
+const char *oc_fmt_f64(double v)
+{
+    char buf[64];
+    int n = snprintf(buf, sizeof(buf), "%.17g", v);
+    return oc_alloc_str(buf, n > 0 ? (size_t)n : 0);
+}
+
 typedef struct {
     _Atomic size_t next;
     size_t lo;
@@ -2500,6 +2722,116 @@ void oc_panic(void)
 void oc_unimplemented(void)
 {
     fprintf(stderr, "unimplemented runtime operation\n");
+    abort();
+}
+
+static size_t oc_utf8_decode(const unsigned char *s, uint32_t *out)
+{
+    if (!s || !*s) {
+        *out = 0;
+        return 0;
+    }
+    unsigned char b = s[0];
+    if (b < 0x80) {
+        *out = b;
+        return 1;
+    }
+    size_t need = 0;
+    uint32_t cp = 0;
+    if ((b & 0xe0) == 0xc0) {
+        need = 1;
+        cp = b & 0x1f;
+    } else if ((b & 0xf0) == 0xe0) {
+        need = 2;
+        cp = b & 0x0f;
+    } else if ((b & 0xf8) == 0xf0) {
+        need = 3;
+        cp = b & 0x07;
+    } else {
+        *out = 0xfffd;
+        return 1;
+    }
+    for (size_t i = 1; i <= need; i++) {
+        if ((s[i] & 0xc0) != 0x80) {
+            *out = 0xfffd;
+            return 1;
+        }
+        cp = (cp << 6) | (s[i] & 0x3f);
+    }
+    if ((need == 1 && cp < 0x80) || (need == 2 && cp < 0x800) ||
+        (need == 3 && cp < 0x10000) || cp > 0x10ffff ||
+        (cp >= 0xd800 && cp <= 0xdfff)) {
+        *out = 0xfffd;
+        return 1;
+    }
+    *out = cp;
+    return need + 1;
+}
+
+static size_t oc_utf8_encode(uint32_t cp, char out[4])
+{
+    if (cp > 0x10ffff || (cp >= 0xd800 && cp <= 0xdfff))
+        cp = 0xfffd;
+    if (cp < 0x80) {
+        out[0] = (char)cp;
+        return 1;
+    }
+    if (cp < 0x800) {
+        out[0] = (char)(0xc0 | (cp >> 6));
+        out[1] = (char)(0x80 | (cp & 0x3f));
+        return 2;
+    }
+    if (cp < 0x10000) {
+        out[0] = (char)(0xe0 | (cp >> 12));
+        out[1] = (char)(0x80 | ((cp >> 6) & 0x3f));
+        out[2] = (char)(0x80 | (cp & 0x3f));
+        return 3;
+    }
+    out[0] = (char)(0xf0 | (cp >> 18));
+    out[1] = (char)(0x80 | ((cp >> 12) & 0x3f));
+    out[2] = (char)(0x80 | ((cp >> 6) & 0x3f));
+    out[3] = (char)(0x80 | (cp & 0x3f));
+    return 4;
+}
+
+void oc_print_rune(uint32_t v)
+{
+    char buf[4];
+    size_t n = oc_utf8_encode(v, buf);
+    fwrite(buf, 1, n, stdout);
+    fputc('\n', stdout);
+}
+
+size_t oc_str_rune_len(const char *s)
+{
+    if (!s)
+        return 0;
+    size_t count = 0;
+    const unsigned char *p = (const unsigned char *)s;
+    while (*p) {
+        uint32_t cp = 0;
+        size_t n = oc_utf8_decode(p, &cp);
+        if (!n)
+            break;
+        p += n;
+        count++;
+    }
+    return count;
+}
+
+uint32_t oc_str_rune_at(const char *s, size_t index)
+{
+    const unsigned char *p = (const unsigned char *)(s ? s : "");
+    size_t i = 0;
+    while (*p) {
+        uint32_t cp = 0;
+        size_t n = oc_utf8_decode(p, &cp);
+        if (i == index)
+            return cp;
+        p += n;
+        i++;
+    }
+    fprintf(stderr, "ocelot: rune index %zu out of bounds\n", index);
     abort();
 }
 

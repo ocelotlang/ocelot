@@ -1,0 +1,24 @@
+enum Shape:
+    Dot
+    Circle(f64)
+    Label(str)
+
+test "user enum constructors":
+    var shapes = vec(Shape)(0)
+    shapes.push(Shape.Dot)
+    shapes.push(Shape.Circle(2.5))
+    shapes.push(Shape.Label("triangle"))
+
+    assert shapes.len == 3
+
+    match shapes[1]:
+        Circle(radius):
+            assert radius == 2.5
+        _:
+            assert false
+
+    match shapes[2]:
+        Label(name):
+            assert name == "triangle"
+        _:
+            assert false

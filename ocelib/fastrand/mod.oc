@@ -1,0 +1,27 @@
+export type Rng:
+    state u64
+
+export fn new(seed u64) ref Rng:
+    var state = seed
+    if state == 0:
+        state = 0x9E3779B97F4A7C15
+    return make Rng(state)
+
+export fn next_u64(rng ref Rng) u64:
+    var x = rng.state
+    x = x ^ (x >> 12)
+    x = x ^ (x << 25)
+    x = x ^ (x >> 27)
+    rng.state = x
+    return x * 2685821657736338717
+
+export fn next_u32(rng ref Rng) u32:
+    return next_u64(rng) as u32
+
+export fn below(rng ref Rng, limit u64) u64:
+    if limit == 0:
+        return 0
+    return next_u64(rng) % limit
+
+export fn float(rng ref Rng) f64:
+    return (next_u64(rng) >> 11) as f64 * 0.00000000000000011102230246251565

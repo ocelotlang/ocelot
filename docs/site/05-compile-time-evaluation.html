@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Compile-time evaluation — Ocelot</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div class="layout">
+<aside class="sidebar">
+<a class="brand" href="index.html">Ocelot</a>
+<nav>
+<a href="01-ocelot.html">Ocelot</a>
+<a href="02-language-tour.html">Language tour</a>
+<a href="03-types-and-data.html">Types and data</a>
+<a href="04-modules-and-packages.html">Modules and packages</a>
+<a class="active" href="05-compile-time-evaluation.html">Compile-time evaluation</a>
+<a href="06-concurrency.html">Concurrency</a>
+<a href="07-memory-and-ffi.html">Memory and FFI</a>
+<a href="08-standard-library.html">Standard library</a>
+<a href="09-patterns-and-limits.html">Patterns and limits</a>
+<a href="10-tooling.html">Tooling</a>
+<a href="11-building-this-documentation.html">Building this documentation</a>
+</nav>
+</aside>
+<main>
+<h1 id="compile-time-evaluation">Compile-time evaluation</h1>
+<p><code>const</code> declarations, <code>pure fn</code>, <code>static fn</code>, <code>static if</code>, and <code>static for</code> run before emission.</p>
+<pre><code>const N = 1 &lt;&lt; 10
+
+pure fn fib(n u32) u32:
+    if n &lt; 2:
+        return n
+    return fib(n - 1) + fib(n - 2)
+
+const FIB = fib(10)</code></pre>
+<p><code>static if</code> removes branches from the program. <code>static for</code> unrolls a constant range:</p>
+<pre><code>static if target.os == &quot;windows&quot;:
+    print(&quot;windows&quot;)
+else:
+    print(&quot;not windows&quot;)
+
+static for i in range(4):
+    print(i)</code></pre>
+<p>Compile-time code cannot perform I/O. Runtime calls are rejected there.</p>
+</main>
+</div>
+</body>
+</html>

@@ -10,6 +10,7 @@ pub enum TokenKind {
     Int(i128),
     Float(f64),
     Str(String),
+    Rune(u32),
     Ident(String),
     Fn,
     Pure,
@@ -525,7 +526,7 @@ impl<'a> Lexer<'a> {
     fn char_literal(&mut self) {
         let start = self.pos;
         self.pos += 1;
-        let mut value = 0i128;
+        let mut value = 0u32;
         if self.pos < self.src.len() {
             let b = self.peek();
             if b == b'\\' {
@@ -533,25 +534,65 @@ impl<'a> Lexer<'a> {
                 let esc = self.peek();
                 self.pos += 1;
                 value = match esc {
-                    b'n' => '\n' as i128,
-                    b't' => '\t' as i128,
-                    b'r' => '\r' as i128,
-                    b'\\' => '\\' as i128,
-                    b'\'' => '\'' as i128,
+                    b'n' => '\n' as u32,
+                    b't' => '\t' as u32,
+                    b'r' => '\r' as u32,
+                    b'\\' => '\\' as u32,
+                    b'\'' => '\'' as u32,
                     b'0' => 0,
-                    other => other as i128,
+                    b'u' => self.unicode_escape(start),
+                    other => other as u32,
                 };
             } else {
-                value = b as i128;
-                self.pos += 1;
+                let rest = std::str::from_utf8(&self.src[self.pos..]).ok();
+                let ch = rest.and_then(|s| s.chars().next());
+                if let Some(ch) = ch {
+                    value = ch as u32;
+                    self.pos += ch.len_utf8();
+                } else {
+                    self.error("E0006", "invalid UTF-8 in rune literal", start);
+                    self.pos += 1;
+                }
             }
         }
         if self.peek() == b'\'' {
             self.pos += 1;
         } else {
-            self.error("E0006", "unterminated character literal", start);
+            self.error("E0006", "unterminated rune literal", start);
         }
-        self.push(TokenKind::Int(value), start);
+        self.push(TokenKind::Rune(value), start);
+    }
+
+    fn unicode_escape(&mut self, start: usize) -> u32 {
+        if self.peek() == b'{' {
+            self.pos += 1;
+        } else {
+            self.error("E0006", "expected `{` after `\\u`", start);
+            return 0xfffd;
+        }
+        let mut value = 0u32;
+        let mut digits = 0usize;
+        while self.peek().is_ascii_hexdigit() {
+            let b = self.peek();
+            let digit = match b {
+                b'0'..=b'9' => (b - b'0') as u32,
+                b'a'..=b'f' => (b - b'a' + 10) as u32,
+                _ => (b - b'A' + 10) as u32,
+            };
+            value = value.saturating_mul(16).saturating_add(digit);
+            digits += 1;
+            self.pos += 1;
+        }
+        if self.peek() == b'}' {
+            self.pos += 1;
+        } else {
+            self.error("E0006", "expected `}` after unicode escape", start);
+        }
+        if digits == 0 || value > 0x10ffff || (0xd800..=0xdfff).contains(&value) {
+            self.error("E0006", "invalid unicode escape", start);
+            return 0xfffd;
+        }
+        value
     }
 
     fn punct(&mut self) {

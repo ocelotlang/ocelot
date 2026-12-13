@@ -123,10 +123,13 @@ void oc_print_f32(float v);
 void oc_print_f64(double v);
 void oc_print_bool(bool v);
 void oc_print_str(const char *v);
+void oc_print_rune(uint32_t v);
 void oc_print_ptr(void *v);
 void oc_print_struct(void *v);
 bool oc_str_eq(const char *a, const char *b);
 const char *oc_str_concat(const char *a, const char *b);
+size_t oc_str_rune_len(const char *s);
+uint32_t oc_str_rune_at(const char *s, size_t index);
 
 int8_t oc_abs_i8(int8_t v);
 int16_t oc_abs_i16(int16_t v);
@@ -206,6 +209,29 @@ void oc_set_args(int argc, char **argv);
 oc_vec *oc_io_argv(uint32_t str_desc);
 const char *oc_io_stdin(void);
 const char *oc_io_file(const char *path);
+const char *oc_vec_u8_to_str(oc_vec *v);
+
+bool oc_stdio_write(const char *s);
+bool oc_stdio_writeln(const char *s);
+bool oc_stdio_ewrite(const char *s);
+bool oc_stdio_ewriteln(const char *s);
+void oc_stdio_flush(void);
+const char *oc_stdio_read_line(void);
+const char *oc_stdio_read_all(void);
+
+const char *oc_fs_read(const char *path);
+bool oc_fs_write(const char *path, const char *text);
+bool oc_fs_append(const char *path, const char *text);
+bool oc_fs_exists(const char *path);
+bool oc_fs_remove(const char *path);
+bool oc_fs_rename(const char *old_path, const char *new_path);
+
+bool oc_crypto_random_bytes(uint8_t *buf, size_t len);
+uint64_t oc_crypto_random_u64(void);
+
+const char *oc_fmt_i64(int64_t v);
+const char *oc_fmt_u64(uint64_t v);
+const char *oc_fmt_f64(double v);
 
 typedef void (*oc_par_body)(void *ctx, size_t lo, size_t hi);
 void oc_parallel_for(size_t lo, size_t hi, size_t grain, oc_par_body body, void *ctx);

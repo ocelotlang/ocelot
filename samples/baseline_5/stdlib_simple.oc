@@ -1,0 +1,29 @@
+use std/crypto
+use std/fastrand
+use std/stdio
+
+test "fnv1a":
+    assert crypto.fnv1a32("hello") == 0x4F9F2CAB
+    assert crypto.fnv1a64("hello") == 11831194018420276491
+
+test "secure random":
+    var bytes = crypto.random_bytes(16)
+    assert bytes.len == 16
+    var a = crypto.random_u64()
+    var b = crypto.random_u64()
+    assert a != b
+
+test "fastrand":
+    var a = fastrand.new(42)
+    var b = fastrand.new(42)
+    assert fastrand.next_u64(a) == fastrand.next_u64(b)
+    assert fastrand.below(a, 10) < 10
+    var r = fastrand.float(a)
+    assert r >= 0.0 and r < 1.0
+
+test "stdio":
+    assert stdio.write("")
+    assert stdio.writeln("")
+    assert stdio.ewrite("")
+    assert stdio.ewriteln("")
+    stdio.flush()

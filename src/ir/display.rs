@@ -337,6 +337,7 @@ fn value_text(value: &crate::sem::types::ConstValue) -> String {
         ConstValue::Float(v) => v.to_string(),
         ConstValue::Bool(v) => v.to_string(),
         ConstValue::Str(v) => format!("{:?}", v),
+        ConstValue::Rune(v) => format!("U+{:04X}", v),
         ConstValue::Unit => "unit".into(),
         ConstValue::List(v) => format!("{:?}", v),
     }

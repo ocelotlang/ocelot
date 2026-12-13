@@ -118,6 +118,7 @@ pub enum Ty {
     Void,
     Bool,
     Str,
+    Rune,
     Int(IntKind),
     Float(FloatKind),
     Ref(Box<Ty>),
@@ -192,6 +193,7 @@ impl fmt::Display for Ty {
             Ty::Void => write!(f, "void"),
             Ty::Bool => write!(f, "bool"),
             Ty::Str => write!(f, "str"),
+            Ty::Rune => write!(f, "rune"),
             Ty::Int(k) => write!(f, "{}", k.name()),
             Ty::Float(k) => write!(f, "{}", k.name()),
             Ty::Ref(t) => write!(f, "ref {}", t),
@@ -229,6 +231,7 @@ pub enum ConstValue {
     Float(f64),
     Bool(bool),
     Str(String),
+    Rune(u32),
     Unit,
     List(Vec<ConstValue>),
 }
@@ -240,6 +243,7 @@ impl ConstValue {
             ConstValue::Float(_) => Ty::f64(),
             ConstValue::Bool(_) => Ty::Bool,
             ConstValue::Str(_) => Ty::Str,
+            ConstValue::Rune(_) => Ty::Rune,
             ConstValue::Unit => Ty::Void,
             ConstValue::List(items) => {
                 let inner = items.first().map(|v| v.ty()).unwrap_or(Ty::Void);
@@ -289,6 +293,7 @@ pub fn mangle_ty(
         Ty::Void => "void".into(),
         Ty::Bool => "bool".into(),
         Ty::Str => "str".into(),
+        Ty::Rune => "rune".into(),
         Ty::Int(k) => k.name().into(),
         Ty::Float(k) => k.name().into(),
         Ty::Ref(t) => format!("ref_{}", mangle_ty(t, structs, enums)),
@@ -320,7 +325,7 @@ pub fn mangle_ty(
         Ty::Array(t, n) => format!("arr{}_{}", n, mangle_ty(t, structs, enums)),
         Ty::Param(i) => format!("p{}", i),
         Ty::Value(v) => format!("v{}", v),
-        Ty::Infer(i) => format!("i{}", i),
+        Ty::Infer(i) => format!("infer{}", i),
         Ty::Never => "never".into(),
     }
 }
