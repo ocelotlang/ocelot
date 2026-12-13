@@ -18,11 +18,14 @@ const OCPAL_H: &str = include_str!("../runtime/ocpal.h");
 const OCPAL_LINUX_C: &str = include_str!("../runtime/ocpal_linux.c");
 const OCPAL_NONE_C: &str = include_str!("../runtime/ocpal_none.c");
 const OC_ATOMIC_H: &str = include_str!("../runtime/oc_atomic.h");
+const TCC_STDATOMIC_H: &str = include_str!("../runtime/tcc_stdatomic.h");
 
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum Cmd {
+    Jit,
     Run,
     Build,
+    Prof,
     EmitC,
     EmitIr,
     Explain,
@@ -44,12 +47,13 @@ struct Options {
     errtrace: bool,
     werror: bool,
     keep: bool,
+    profile: bool,
 }
 
 impl Default for Options {
     fn default() -> Self {
         Self {
-            cmd: Cmd::Run,
+            cmd: Cmd::Jit,
             file: None,
             explain: None,
             output: None,
@@ -64,6 +68,7 @@ impl Default for Options {
             errtrace: false,
             werror: false,
             keep: false,
+            profile: false,
         }
     }
 }
@@ -87,12 +92,21 @@ fn execute(args: &[String]) -> Result<i32, String> {
     let mut opts = Options::default();
     let mut start = 0;
     match args[0].as_str() {
+        "jit" => {
+            opts.cmd = Cmd::Jit;
+            start = 1;
+        }
         "run" => {
             opts.cmd = Cmd::Run;
             start = 1;
         }
         "build" => {
             opts.cmd = Cmd::Build;
+            start = 1;
+        }
+        "prof" => {
+            opts.cmd = Cmd::Prof;
+            opts.profile = true;
             start = 1;
         }
         "emit-c" => {
@@ -144,6 +158,7 @@ fn execute(args: &[String]) -> Result<i32, String> {
                 }
                 "-deterministic" => opts.deterministic = true,
                 "-gc-verify" => opts.gc_verify = true,
+                "-prof" => opts.profile = true,
                 "-ascii" => opts.ascii = true,
                 "-errtrace" => opts.errtrace = true,
                 "-werror" => opts.werror = true,
@@ -191,14 +206,14 @@ fn color_enabled(opts: &Options) -> bool {
 fn compile(opts: &Options, file: &Path) -> Result<i32, String> {
     let mut sources = SourceMap::default();
     let mut diags = Diagnostics::default();
-    let ast = crate::loader::load(file, &mut sources, &mut diags);
+    let target = opts.target.clone();
+    let ast = crate::loader::load(file, &mut sources, &mut diags, target.clone());
     let module = sanitize(
         file.file_stem()
             .and_then(|s| s.to_str())
             .unwrap_or("program"),
     );
-    let target = opts.target.clone();
-    let mut program = match &ast {
+    let mut program = match ast {
         Some(ast) => check(ast, &module, target, &mut diags),
         None => crate::sem::program::Program {
             module: module.clone(),
@@ -245,10 +260,13 @@ fn compile(opts: &Options, file: &Path) -> Result<i32, String> {
             Ok(0)
         }
         Cmd::EmitC => {
-            print!("{}", emit_c(&program, &ir));
+            print!("{}", emit_c(&program, &ir, opts.profile));
             Ok(0)
         }
-        Cmd::Build | Cmd::Run => build(opts, &program, &ir),
+        Cmd::Jit => build(opts, &program, &ir, true),
+        Cmd::Run => build(opts, &program, &ir, true),
+        Cmd::Build => build(opts, &program, &ir, false),
+        Cmd::Prof => build(opts, &program, &ir, true),
         Cmd::Explain => Ok(0),
     }
 }
@@ -257,19 +275,19 @@ fn build(
     opts: &Options,
     program: &crate::sem::program::Program,
     ir: &crate::ir::types::IrModule,
+    run: bool,
 ) -> Result<i32, String> {
     let dir = temp_dir();
     fs::create_dir_all(&dir).map_err(|e| format!("cannot create {}: {}", dir.display(), e))?;
-    let program_c = emit_c(program, ir);
+    let program_c = emit_c(program, ir, opts.profile);
     fs::write(dir.join("program.c"), program_c)
         .map_err(|e| format!("cannot write program.c: {}", e))?;
-    fs::write(dir.join("ocrt.h"), OCRT_H).map_err(|e| e.to_string())?;
-    fs::write(dir.join("ocrt.c"), OCRT_C).map_err(|e| e.to_string())?;
-    fs::write(dir.join("ocpal.h"), OCPAL_H).map_err(|e| e.to_string())?;
-    fs::write(dir.join("oc_atomic.h"), OC_ATOMIC_H).map_err(|e| e.to_string())?;
+    write_runtime(&dir)?;
 
     let threads = opts.threads.clone().unwrap_or_else(|| {
-        if opts.target.os == "linux" {
+        if opts.cmd == Cmd::Jit {
+            "none".into()
+        } else if opts.target.os == "linux" {
             "linux".into()
         } else {
             "none".into()
@@ -287,16 +305,38 @@ fn build(
         Some(p) => absolute(p),
         None => dir.join("ocelot-out"),
     };
+
+    if opts.cmd == Cmd::Jit && threads == "none" {
+        if let Some(tcc) = find_tcc() {
+            match jit_compile(&tcc, &dir, pal_file, &output, opts, program) {
+                Ok(true) => {
+                    let code = if run { run_program(&output)? } else { 0 };
+                    cleanup(opts, &dir);
+                    return Ok(code);
+                }
+                Ok(false) => {
+                    eprintln!("oce: tcc compilation failed; falling back to {}", opts.cc);
+                }
+                Err(e) => {
+                    eprintln!("oce: tcc failed ({}); falling back to {}", e, opts.cc);
+                }
+            }
+        }
+    }
+
+    let objects = runtime_objects(opts, &threads, pal_file, &dir)?;
     let mut cmd = Proc::new(&opts.cc);
     cmd.current_dir(&dir)
         .arg("-std=c11")
         .arg("-O2")
         .arg("-fno-strict-aliasing")
+        .arg("-Wno-builtin-declaration-mismatch")
         .arg("-o")
         .arg(&output)
-        .arg("program.c")
-        .arg("ocrt.c")
-        .arg(pal_file);
+        .arg("program.c");
+    for object in &objects {
+        cmd.arg(object);
+    }
     if opts.gc_verify {
         cmd.arg("-DOC_GC_VERIFY=1");
     }
@@ -307,6 +347,9 @@ fn build(
         cmd.arg("-lpthread");
     }
     cmd.arg("-lm");
+    for lib in extern_libs(program) {
+        cmd.arg(lib);
+    }
     let status = cmd
         .status()
         .map_err(|e| format!("failed to run C compiler `{}`: {}", opts.cc, e))?;
@@ -318,19 +361,173 @@ fn build(
         return Ok(1);
     }
 
-    let mut code = 0;
-    if opts.cmd == Cmd::Run {
-        let status = Proc::new(&output)
-            .status()
-            .map_err(|e| format!("failed to run {}: {}", output.display(), e))?;
-        code = status.code().unwrap_or(1);
+    let code = if run { run_program(&output)? } else { 0 };
+    cleanup(opts, &dir);
+    Ok(code)
+}
+
+fn jit_compile(
+    tcc: &str,
+    dir: &Path,
+    pal_file: &str,
+    output: &Path,
+    opts: &Options,
+    program: &crate::sem::program::Program,
+) -> Result<bool, String> {
+    fs::write(dir.join("stdatomic.h"), TCC_STDATOMIC_H).map_err(|e| e.to_string())?;
+    let mut cmd = Proc::new(tcc);
+    cmd.current_dir(dir)
+        .arg("-std=c11")
+        .arg("-I")
+        .arg(dir)
+        .arg("-include")
+        .arg("stdatomic.h")
+        .arg("-o")
+        .arg(output)
+        .arg("program.c")
+        .arg("ocrt.c")
+        .arg(pal_file)
+        .arg("-lm");
+    if opts.gc_verify {
+        cmd.arg("-DOC_GC_VERIFY=1");
     }
+    if opts.deterministic {
+        cmd.arg("-DOC_DETERMINISTIC=1");
+    }
+    for lib in extern_libs(program) {
+        cmd.arg(lib);
+    }
+    let status = cmd
+        .status()
+        .map_err(|e| format!("failed to run `{}`: {}", tcc, e))?;
+    Ok(status.success())
+}
+
+fn run_program(output: &Path) -> Result<i32, String> {
+    let status = Proc::new(output)
+        .status()
+        .map_err(|e| format!("failed to run {}: {}", output.display(), e))?;
+    Ok(status.code().unwrap_or(1))
+}
+
+fn cleanup(opts: &Options, dir: &Path) {
     if opts.keep {
         eprintln!("oce: kept build directory {}", dir.display());
     } else {
-        let _ = fs::remove_dir_all(&dir);
+        let _ = fs::remove_dir_all(dir);
     }
-    Ok(code)
+}
+
+fn write_runtime(dir: &Path) -> Result<(), String> {
+    fs::write(dir.join("ocrt.h"), OCRT_H).map_err(|e| e.to_string())?;
+    fs::write(dir.join("ocrt.c"), OCRT_C).map_err(|e| e.to_string())?;
+    fs::write(dir.join("ocpal.h"), OCPAL_H).map_err(|e| e.to_string())?;
+    fs::write(dir.join("oc_atomic.h"), OC_ATOMIC_H).map_err(|e| e.to_string())?;
+    Ok(())
+}
+
+fn find_tcc() -> Option<String> {
+    let candidate = std::env::var("TCC").unwrap_or_else(|_| "tcc".into());
+    let status = Proc::new(&candidate)
+        .arg("-v")
+        .stdout(std::process::Stdio::null())
+        .stderr(std::process::Stdio::null())
+        .status()
+        .ok()?;
+    status.success().then_some(candidate)
+}
+
+fn runtime_objects(
+    opts: &Options,
+    threads: &str,
+    pal_file: &str,
+    src_dir: &Path,
+) -> Result<Vec<PathBuf>, String> {
+    let key = runtime_cache_key(opts, threads, pal_file);
+    let cache = cache_root().join(format!("runtime-{:016x}", key));
+    fs::create_dir_all(&cache).map_err(|e| format!("cannot create {}: {}", cache.display(), e))?;
+    let mut objects = Vec::new();
+    for (src, name) in [("ocrt.c", "ocrt.o"), (pal_file, "ocpal.o")] {
+        let object = cache.join(name);
+        if !object.exists() {
+            let tmp = cache.join(format!(".{}.{}.tmp", name, std::process::id()));
+            let mut cmd = Proc::new(&opts.cc);
+            cmd.current_dir(src_dir)
+                .arg("-std=c11")
+                .arg("-O2")
+                .arg("-fno-strict-aliasing")
+                .arg("-I")
+                .arg(src_dir)
+                .arg("-c")
+                .arg(src)
+                .arg("-o")
+                .arg(&tmp);
+            if opts.gc_verify {
+                cmd.arg("-DOC_GC_VERIFY=1");
+            }
+            if opts.deterministic {
+                cmd.arg("-DOC_DETERMINISTIC=1");
+            }
+            let status = cmd
+                .status()
+                .map_err(|e| format!("failed to run C compiler `{}`: {}", opts.cc, e))?;
+            if !status.success() {
+                let _ = fs::remove_file(&tmp);
+                return Err("runtime compilation failed".into());
+            }
+            fs::rename(&tmp, &object).map_err(|e| e.to_string())?;
+        }
+        objects.push(object);
+    }
+    Ok(objects)
+}
+
+fn runtime_cache_key(opts: &Options, threads: &str, pal_file: &str) -> u64 {
+    let mut hash = 0xcbf29ce484222325u64;
+    for part in [
+        OCRT_H,
+        OCRT_C,
+        OCPAL_H,
+        OC_ATOMIC_H,
+        if pal_file == "ocpal_linux.c" {
+            OCPAL_LINUX_C
+        } else {
+            OCPAL_NONE_C
+        },
+        &opts.cc,
+        threads,
+    ] {
+        hash = fnv1a(hash, part.as_bytes());
+        hash = fnv1a(hash, &[0]);
+    }
+    hash = fnv1a(hash, &[opts.gc_verify as u8, opts.deterministic as u8]);
+    hash
+}
+
+fn fnv1a(mut hash: u64, bytes: &[u8]) -> u64 {
+    for byte in bytes {
+        hash ^= *byte as u64;
+        hash = hash.wrapping_mul(0x100000001b3);
+    }
+    hash
+}
+
+fn extern_libs(program: &crate::sem::program::Program) -> Vec<String> {
+    let mut libs = Vec::new();
+    for ext in &program.externs {
+        let Some(library) = &ext.library else {
+            continue;
+        };
+        let name = library.strip_prefix("lib").unwrap_or(library);
+        if name.is_empty() || name == "c" || name == "m" || name == "libc" {
+            continue;
+        }
+        let flag = format!("-l{}", name);
+        if !libs.contains(&flag) {
+            libs.push(flag);
+        }
+    }
+    libs
 }
 
 fn temp_dir() -> PathBuf {
@@ -343,6 +540,15 @@ fn temp_dir() -> PathBuf {
         base.join(format!("ocelot-{}-{}", std::process::id(), nanos))
     } else {
         std::env::temp_dir().join(format!("ocelot-{}", std::process::id()))
+    }
+}
+
+fn cache_root() -> PathBuf {
+    let base = PathBuf::from("/tmp/opencode");
+    if base.exists() {
+        base.join("ocelot-cache")
+    } else {
+        std::env::temp_dir().join("ocelot-cache")
     }
 }
 
@@ -419,8 +625,10 @@ fn usage() {
         r#"usage: oce [command] [flags] file.oc
 
  commands:
+     jit             compile quickly and run the ocelot program (default)
      run             compile and run the ocelot program
      build           build the program into an executable
+     prof            compile, run and profile every function
      emit-c          emit the generated code for the program
      emit-ir         emit the generated IR code for the program
      explain         explain a given error message
@@ -432,6 +640,7 @@ fn usage() {
      -threads b/e    the threading backend
      -deterministic  static chunking and ordered combination
      -gc-verify      enable gc verification
+     -prof           instrument functions for profiling
      -diag fmt       format of the diagnostics
      -ascii          force non-unicode, ascii output of diagnostics
      -color          enable color or not

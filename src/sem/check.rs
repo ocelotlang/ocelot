@@ -29,10 +29,12 @@ pub struct Checker<'a> {
     const_defs: Vec<&'a ConstItem>,
     trait_defs: Vec<&'a TraitItem>,
     inst_defs: Vec<&'a InstItem>,
+    extern_defs: Vec<&'a ExternItem>,
     fn_names: HashMap<String, Vec<usize>>,
     struct_names: HashMap<String, usize>,
     enum_names: HashMap<String, usize>,
     trait_names: HashMap<String, usize>,
+    extern_names: HashMap<String, usize>,
     const_types: HashMap<String, Ty>,
     const_state: HashMap<String, ConstState>,
     fn_instances: HashMap<FnKey, FnInstId>,
@@ -42,9 +44,44 @@ pub struct Checker<'a> {
     infer: Vec<Option<Ty>>,
 }
 
-pub fn check(ast: &Module, module_name: &str, target: Target, diags: &mut Diagnostics) -> Program {
+pub fn check(
+    mut ast: Module,
+    module_name: &str,
+    target: Target,
+    diags: &mut Diagnostics,
+) -> Program {
+    let has_main = ast
+        .items
+        .iter()
+        .any(|item| matches!(item, Item::Fn(f) if f.name == "main"));
+    if !ast.stmts.is_empty() {
+        if has_main {
+            let span = ast.stmts.first().map(|s| s.span()).unwrap_or_default();
+            diags.items.push(Diagnostic::error(
+                "E0205",
+                "top-level statements cannot be combined with an explicit `main` function",
+                span,
+            ));
+        } else {
+            let span = ast.stmts.first().map(|s| s.span()).unwrap_or_default();
+            let body = std::mem::take(&mut ast.stmts);
+            ast.items.push(Item::Fn(FnItem {
+                name: "main".into(),
+                name_span: span,
+                generics: Vec::new(),
+                params: Vec::new(),
+                ret: None,
+                where_clauses: Vec::new(),
+                body: Some(body),
+                is_pure: false,
+                is_static: false,
+                is_exported: false,
+                span,
+            }));
+        }
+    }
     let mut checker = Checker {
-        ast,
+        ast: &ast,
         diags,
         program: Program {
             module: module_name.to_string(),
@@ -57,10 +94,12 @@ pub fn check(ast: &Module, module_name: &str, target: Target, diags: &mut Diagno
         const_defs: Vec::new(),
         trait_defs: Vec::new(),
         inst_defs: Vec::new(),
+        extern_defs: Vec::new(),
         fn_names: HashMap::new(),
         struct_names: HashMap::new(),
         enum_names: HashMap::new(),
         trait_names: HashMap::new(),
+        extern_names: HashMap::new(),
         const_types: HashMap::new(),
         const_state: HashMap::new(),
         fn_instances: HashMap::new(),
@@ -70,6 +109,7 @@ pub fn check(ast: &Module, module_name: &str, target: Target, diags: &mut Diagno
         infer: Vec::new(),
     };
     checker.collect();
+    checker.check_externs();
     checker.check_consts();
     checker.check_entry();
     checker.program
@@ -124,8 +164,36 @@ impl<'a> Checker<'a> {
                 Item::Inst(i) => {
                     self.inst_defs.push(i);
                 }
-                Item::Test(_) | Item::Use(_) => {}
+                Item::Extern(e) => {
+                    let idx = self.extern_defs.len();
+                    self.extern_defs.push(e);
+                    self.extern_names.insert(e.name.clone(), idx);
+                }
+                Item::Test(_) | Item::Use(_) | Item::TopIf(_) => {}
             }
+        }
+    }
+
+    fn check_externs(&mut self) {
+        for def in self.extern_defs.clone() {
+            let mut params = Vec::new();
+            for p in &def.params {
+                params.push(self.resolve_type_expr(&p.ty, &HashMap::new()));
+            }
+            let ret = def
+                .ret
+                .as_ref()
+                .map(|t| self.resolve_type_expr(t, &HashMap::new()))
+                .unwrap_or(Ty::Void);
+            self.program.externs.push(ExternInfo {
+                name: def.name.clone(),
+                symbol: def.symbol.clone(),
+                abi: def.abi.clone(),
+                library: def.library.clone(),
+                params,
+                ret,
+                span: def.span,
+            });
         }
     }
 
@@ -149,6 +217,8 @@ impl<'a> Checker<'a> {
                     Item::Inst(i) => i.span,
                     Item::Test(t) => t.span,
                     Item::Use(u) => u.span,
+                    Item::Extern(e) => e.span,
+                    Item::TopIf(t) => t.span,
                 });
                 let mut diag = Diagnostic::error(
                     "E0205",
@@ -367,6 +437,18 @@ impl<'a> Checker<'a> {
                         }
                         let inner = self.resolve_type_expr(&args[0], subst);
                         return Ty::Future(Box::new(inner));
+                    }
+                    "ptr" => {
+                        if args.len() != 1 {
+                            self.diags.items.push(Diagnostic::error(
+                                "E0209",
+                                "`ptr` expects exactly one type argument",
+                                te.span,
+                            ));
+                            return Ty::Void;
+                        }
+                        let inner = self.resolve_type_expr(&args[0], subst);
+                        return Ty::Ref(Box::new(inner));
                     }
                     "chan" | "atomic" | "lock" => {
                         self.diags.items.push(Diagnostic::error(
@@ -734,6 +816,19 @@ impl<'c, 'a> FnChecker<'c, 'a> {
         if let Ty::Infer(_) = expected {
             self.ck.unify(&expr.ty, &expected, span);
             return expr;
+        }
+        if let (Ty::Str, Ty::Ref(inner)) = (&actual, &expected) {
+            if matches!(**inner, Ty::Int(IntKind::I8) | Ty::Int(IntKind::U8)) {
+                return TExpr {
+                    kind: TExprKind::Cast {
+                        value: Box::new(expr),
+                        to: expected.clone(),
+                    },
+                    ty: expected,
+                    span,
+                    constant: None,
+                };
+            }
         }
         if actual.is_numeric() && expected.is_numeric() {
             if let Some(value) = expr.constant.clone() {
@@ -1749,6 +1844,9 @@ impl<'c, 'a> FnChecker<'c, 'a> {
                 if let Some(sidx) = self.ck.struct_names.get(name).copied() {
                     return self.construct_struct(sidx, None, args, span, false);
                 }
+                if let Some(idx) = self.ck.extern_names.get(name).copied() {
+                    return self.check_extern_call(idx, args, span);
+                }
                 if let Some(b) = builtin(name) {
                     return self.check_builtin(b, args, span);
                 }
@@ -1786,6 +1884,44 @@ impl<'c, 'a> FnChecker<'c, 'a> {
                     span,
                 )
             }
+        }
+    }
+
+    fn check_extern_call(&mut self, idx: usize, args: &[Expr], span: Span) -> TExpr {
+        let Some(info) = self.ck.program.externs.get(idx).cloned() else {
+            return self.error("E0202", "unknown external function", span);
+        };
+        if info.params.len() != args.len() {
+            self.ck.diags.items.push(Diagnostic::error(
+                "E0321",
+                format!(
+                    "`{}` expects {} argument(s), found {}",
+                    info.name,
+                    info.params.len(),
+                    args.len()
+                ),
+                span,
+            ));
+            return TExpr {
+                kind: TExprKind::Void,
+                ty: Ty::Void,
+                span,
+                constant: None,
+            };
+        }
+        let mut checked = Vec::new();
+        for (arg, param) in args.iter().zip(info.params.iter()) {
+            let a = self.check_expr(arg);
+            checked.push(self.coerce(a, param, span));
+        }
+        TExpr {
+            kind: TExprKind::Call {
+                target: CallTarget::Runtime(info.symbol.clone()),
+                args: checked,
+            },
+            ty: info.ret.clone(),
+            span,
+            constant: None,
         }
     }
 
@@ -2487,6 +2623,18 @@ impl<'c, 'a> FnChecker<'c, 'a> {
                         }
                         let inner = self.expr_to_ty(&args[0]);
                         return Ty::Vector(Box::new(inner));
+                    }
+                    if name == "ptr" {
+                        if args.len() != 1 {
+                            self.ck.diags.items.push(Diagnostic::error(
+                                "E0209",
+                                "`ptr` expects exactly one type argument",
+                                expr.span,
+                            ));
+                            return Ty::Void;
+                        }
+                        let inner = self.expr_to_ty(&args[0]);
+                        return Ty::Ref(Box::new(inner));
                     }
                     let targs: Vec<Ty> = args.iter().map(|a| self.expr_to_ty(a)).collect();
                     if let Some(idx) = self.ck.struct_names.get(name).copied() {

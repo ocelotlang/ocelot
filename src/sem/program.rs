@@ -42,12 +42,24 @@ pub struct EnumInfo {
     pub span: Span,
 }
 
+#[derive(Clone, Debug)]
+pub struct ExternInfo {
+    pub name: String,
+    pub symbol: String,
+    pub abi: String,
+    pub library: Option<String>,
+    pub params: Vec<Ty>,
+    pub ret: Ty,
+    pub span: Span,
+}
+
 #[derive(Default)]
 pub struct Program {
     pub funcs: Vec<TFunction>,
     pub structs: Vec<StructInfo>,
     pub enums: Vec<EnumInfo>,
     pub consts: HashMap<String, ConstValue>,
+    pub externs: Vec<ExternInfo>,
     pub module: String,
 }
 

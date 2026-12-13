@@ -61,7 +61,7 @@ impl TypeTable {
     }
 }
 
-pub fn emit_c(program: &Program, ir: &IrModule) -> String {
+pub fn emit_c(program: &Program, ir: &IrModule, profile: bool) -> String {
     let table = TypeTable::build(program, ir);
     let mut out = String::new();
     out.push_str("#include <stdint.h>\n");
@@ -71,16 +71,32 @@ pub fn emit_c(program: &Program, ir: &IrModule) -> String {
     out.push_str("#include <math.h>\n");
     out.push_str("#include \"ocrt.h\"\n\n");
 
+    out.push_str("#if defined(_WIN32) && defined(__GNUC__)\n");
+    out.push_str("#define OC_ABI_STDCALL __attribute__((stdcall))\n");
+    out.push_str("#elif defined(_WIN32)\n");
+    out.push_str("#define OC_ABI_STDCALL __stdcall\n");
+    out.push_str("#else\n");
+    out.push_str("#define OC_ABI_STDCALL\n");
+    out.push_str("#endif\n\n");
+
     emit_types(program, &mut out);
     emit_descriptors(program, &table, &mut out);
+    emit_extern_prototypes(program, &mut out);
     emit_prototypes(program, ir, &mut out);
+    if profile {
+        out.push_str("static const char *const oc_prof_names[] = {\n");
+        for func in &ir.funcs {
+            let _ = writeln!(out, "  {},", escape_string(&func.name));
+        }
+        out.push_str("};\n\n");
+    }
 
-    for func in &ir.funcs {
-        emit_function(program, &table, func, &mut out);
+    for (idx, func) in ir.funcs.iter().enumerate() {
+        emit_function(program, &table, func, idx, profile, &mut out);
         out.push('\n');
     }
 
-    emit_main(program, &mut out);
+    emit_main(program, profile, ir.funcs.len(), &mut out);
     out
 }
 
@@ -229,6 +245,38 @@ fn contains_refs(ty: &Ty, program: &Program) -> bool {
     }
 }
 
+fn emit_extern_prototypes(program: &Program, out: &mut String) {
+    for ext in &program.externs {
+        let params = ext
+            .params
+            .iter()
+            .enumerate()
+            .map(|(i, ty)| format!("{} a{}", c_type(ty, program), i))
+            .collect::<Vec<_>>()
+            .join(", ");
+        let params = if params.is_empty() {
+            "void".to_string()
+        } else {
+            params
+        };
+        let decl = if ext.abi.eq_ignore_ascii_case("stdcall") {
+            format!("OC_ABI_STDCALL {}", ext.symbol)
+        } else {
+            ext.symbol.clone()
+        };
+        let _ = writeln!(
+            out,
+            "extern {} {}({});",
+            c_type(&ext.ret, program),
+            decl,
+            params
+        );
+    }
+    if !program.externs.is_empty() {
+        out.push('\n');
+    }
+}
+
 fn emit_prototypes(program: &Program, ir: &IrModule, out: &mut String) {
     for func in &ir.funcs {
         let params = func
@@ -253,7 +301,14 @@ fn emit_prototypes(program: &Program, ir: &IrModule, out: &mut String) {
     out.push('\n');
 }
 
-fn emit_function(program: &Program, table: &TypeTable, func: &Function, out: &mut String) {
+fn emit_function(
+    program: &Program,
+    table: &TypeTable,
+    func: &Function,
+    func_id: usize,
+    profile: bool,
+    out: &mut String,
+) {
     let params = func
         .params
         .iter()
@@ -324,6 +379,12 @@ fn emit_function(program: &Program, table: &TypeTable, func: &Function, out: &mu
         "  oc_root_push(&__oc_rf, __oc_roots, {});",
         roots.len()
     );
+    if profile {
+        let _ = writeln!(
+            out,
+            "  uint64_t __oc_prof_t0 = oc_prof_begin(); (void)__oc_prof_t0;"
+        );
+    }
 
     for block in &func.blocks {
         for inst in &block.insts {
@@ -353,7 +414,7 @@ fn emit_function(program: &Program, table: &TypeTable, func: &Function, out: &mu
         for inst in &block.insts {
             emit_inst(program, table, func, inst, out);
         }
-        emit_term(program, func, &block.term, out);
+        emit_term(program, func, func_id, profile, &block.term, out);
     }
 
     out.push_str("}\n");
@@ -713,7 +774,14 @@ fn emit_inst(program: &Program, table: &TypeTable, func: &Function, inst: &Inst,
     let _ = func;
 }
 
-fn emit_term(program: &Program, func: &Function, term: &Terminator, out: &mut String) {
+fn emit_term(
+    program: &Program,
+    func: &Function,
+    func_id: usize,
+    profile: bool,
+    term: &Terminator,
+    out: &mut String,
+) {
     match term {
         Terminator::Br { target, args } => {
             emit_edge(program, func, *target, args, out);
@@ -735,10 +803,16 @@ fn emit_term(program: &Program, func: &Function, term: &Terminator, out: &mut St
             out.push_str("  }\n");
         }
         Terminator::Ret(Some(v)) => {
+            if profile {
+                let _ = writeln!(out, "  oc_prof_end({}, __oc_prof_t0);", func_id);
+            }
             out.push_str("  oc_root_pop(&__oc_rf);\n");
             let _ = writeln!(out, "  return v{};", v);
         }
         Terminator::Ret(None) => {
+            if profile {
+                let _ = writeln!(out, "  oc_prof_end({}, __oc_prof_t0);", func_id);
+            }
             out.push_str("  oc_root_pop(&__oc_rf);\n");
             let _ = writeln!(out, "  return;");
         }
@@ -775,13 +849,20 @@ fn emit_edge(
     out.push_str("    }\n");
 }
 
-fn emit_main(program: &Program, out: &mut String) {
+fn emit_main(program: &Program, profile: bool, prof_count: usize, out: &mut String) {
     let main = program.funcs.iter().find(|f| f.name == "main");
     out.push_str("int main(int argc, char** argv) {\n");
+    out.push_str("  (void)argc; (void)argv;\n");
     out.push_str("  oc_rt_init();\n");
+    if profile {
+        let _ = writeln!(out, "  oc_prof_set_names(oc_prof_names, {});", prof_count);
+    }
     if let Some(main) = main {
         if main.ret == Ty::Void {
             let _ = writeln!(out, "  {}();", main.c_name);
+            if profile {
+                out.push_str("  oc_prof_report();\n");
+            }
             out.push_str("  oc_rt_shutdown();\n");
             out.push_str("  return 0;\n");
         } else {
@@ -791,10 +872,16 @@ fn emit_main(program: &Program, out: &mut String) {
                 c_type(&main.ret, program),
                 main.c_name
             );
+            if profile {
+                out.push_str("  oc_prof_report();\n");
+            }
             out.push_str("  oc_rt_shutdown();\n");
             out.push_str("  return (int)__oc_main_ret;\n");
         }
     } else {
+        if profile {
+            out.push_str("  oc_prof_report();\n");
+        }
         out.push_str("  oc_rt_shutdown();\n  return 0;\n");
     }
     out.push_str("}\n");

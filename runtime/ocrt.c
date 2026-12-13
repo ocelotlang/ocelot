@@ -2013,6 +2013,71 @@ oc_future *oc_future_ready(const void *value, size_t size, uint32_t result_type)
     return f;
 }
 
+#define OC_PROF_MAX 4096u
+
+static const char *const *prof_names;
+static size_t prof_count;
+static uint64_t prof_total_ns[OC_PROF_MAX];
+static uint64_t prof_calls[OC_PROF_MAX];
+
+void oc_prof_set_names(const char *const *names, size_t count)
+{
+    prof_names = names;
+    prof_count = count < OC_PROF_MAX ? count : OC_PROF_MAX;
+    for (size_t i = 0; i < prof_count; i++) {
+        prof_total_ns[i] = 0;
+        prof_calls[i] = 0;
+    }
+}
+
+uint64_t oc_prof_begin(void)
+{
+    return oc_pal_now_ns();
+}
+
+void oc_prof_end(size_t id, uint64_t start)
+{
+    if (id >= prof_count)
+        return;
+    prof_total_ns[id] += oc_pal_now_ns() - start;
+    prof_calls[id] += 1;
+}
+
+void oc_prof_report(void)
+{
+    fflush(stdout);
+    size_t order[OC_PROF_MAX];
+    size_t n = 0;
+    uint64_t total = 0;
+    for (size_t i = 0; i < prof_count; i++) {
+        if (prof_calls[i] == 0)
+            continue;
+        order[n++] = i;
+        total += prof_total_ns[i];
+    }
+    for (size_t i = 0; i < n; i++) {
+        size_t best = i;
+        for (size_t j = i + 1; j < n; j++) {
+            if (prof_total_ns[order[j]] > prof_total_ns[order[best]])
+                best = j;
+        }
+        size_t tmp = order[i];
+        order[i] = order[best];
+        order[best] = tmp;
+    }
+    fprintf(stderr, "\nprofile (inclusive time per function)\n");
+    fprintf(stderr, "  %14s %12s  %s\n", "time", "calls", "function");
+    for (size_t i = 0; i < n; i++) {
+        size_t id = order[i];
+        const char *name = prof_names && id < prof_count ? prof_names[id] : "?";
+        fprintf(stderr, "  %11.3f ms %12llu  %s\n",
+                (double)prof_total_ns[id] / 1000000.0,
+                (unsigned long long)prof_calls[id], name);
+    }
+    fprintf(stderr, "  %11.3f ms %12s  %s\n", (double)total / 1000000.0, "",
+            "total across functions");
+}
+
 void oc_assert(bool cond)
 {
     if (!cond) {

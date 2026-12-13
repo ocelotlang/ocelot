@@ -6,6 +6,7 @@ use crate::ast::*;
 use crate::diag::{Diagnostic, Diagnostics};
 use crate::lex::lex;
 use crate::parse::parse;
+use crate::sem::types::{ConstValue, Target};
 use crate::source::{SourceMap, Span};
 
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -49,10 +50,16 @@ struct ImportInfo {
 
 type ImportMap = HashMap<String, ImportInfo>;
 
-pub fn load(entry: &Path, sources: &mut SourceMap, diags: &mut Diagnostics) -> Option<Module> {
+pub fn load(
+    entry: &Path,
+    sources: &mut SourceMap,
+    diags: &mut Diagnostics,
+    target: Target,
+) -> Option<Module> {
     let mut loader = Loader {
         sources,
         diags,
+        target,
         modules: HashMap::new(),
         aliases: HashMap::new(),
         loading: Vec::new(),
@@ -71,6 +78,7 @@ struct ModuleItems {
 struct Loader<'a> {
     sources: &'a mut SourceMap,
     diags: &'a mut Diagnostics,
+    target: Target,
     modules: HashMap<PathBuf, ModuleItems>,
     aliases: HashMap<String, PathBuf>,
     loading: Vec<PathBuf>,
@@ -96,6 +104,9 @@ impl Loader<'_> {
         for item in &mut ast.items {
             renamer.item(item);
         }
+        for stmt in &mut ast.stmts {
+            renamer.stmt(stmt);
+        }
         ast.items.retain(|item| !matches!(item, Item::Use(_)));
 
         let mut merged = ast.items;
@@ -104,7 +115,10 @@ impl Loader<'_> {
                 merged.extend(module.items.iter().cloned());
             }
         }
-        Some(Module { items: merged })
+        Some(Module {
+            items: merged,
+            stmts: ast.stmts,
+        })
     }
 
     fn resolve_uses(&mut self, ast: &Module, dir: &Path) -> (ImportMap, Vec<PathBuf>) {
@@ -242,7 +256,113 @@ impl Loader<'_> {
         let text = fs::read_to_string(path).ok()?;
         let fid = self.sources.add(path, text.clone());
         let tokens = lex(fid, &text, self.diags);
-        Some(parse(tokens, self.diags))
+        let module = parse(tokens, self.diags);
+        Some(self.expand_module(module))
+    }
+
+    fn expand_module(&mut self, module: Module) -> Module {
+        let mut out = Module {
+            items: Vec::new(),
+            stmts: module.stmts,
+        };
+        self.expand_items(module.items, &mut out);
+        out
+    }
+
+    fn expand_items(&mut self, items: Vec<Item>, out: &mut Module) {
+        for item in items {
+            match item {
+                Item::TopIf(top) => {
+                    let mut chosen = None;
+                    let mut selected = false;
+                    for (cond, block) in top.branches {
+                        match eval_top_bool(&cond, &self.target) {
+                            Some(true) => {
+                                chosen = Some(block);
+                                selected = true;
+                                break;
+                            }
+                            Some(false) => {}
+                            None => {
+                                self.diags.items.push(Diagnostic::error(
+                                    "E0900",
+                                    "top-level `static if` condition is not a compile-time constant",
+                                    cond.span,
+                                ));
+                                selected = true;
+                                break;
+                            }
+                        }
+                    }
+                    if !selected {
+                        chosen = top.else_body;
+                    }
+                    if let Some(block) = chosen {
+                        self.expand_items(block.items, out);
+                        out.stmts.extend(block.stmts);
+                    }
+                }
+                other => out.items.push(other),
+            }
+        }
+    }
+}
+
+fn eval_top_bool(expr: &Expr, target: &Target) -> Option<bool> {
+    match &expr.kind {
+        ExprKind::Bool(v) => Some(*v),
+        ExprKind::Unary(UnOp::Not, value) => Some(!eval_top_bool(value, target)?),
+        ExprKind::Binary(BinOp::And, lhs, rhs) => {
+            Some(eval_top_bool(lhs, target)? && eval_top_bool(rhs, target)?)
+        }
+        ExprKind::Binary(BinOp::Or, lhs, rhs) => {
+            Some(eval_top_bool(lhs, target)? || eval_top_bool(rhs, target)?)
+        }
+        ExprKind::Binary(op, lhs, rhs) => {
+            let a = eval_top_value(lhs, target)?;
+            let b = eval_top_value(rhs, target)?;
+            match op {
+                BinOp::Eq => Some(a == b),
+                BinOp::Ne => Some(a != b),
+                BinOp::Lt | BinOp::Le | BinOp::Gt | BinOp::Ge => match (a, b) {
+                    (ConstValue::Int(a), ConstValue::Int(b)) => Some(match op {
+                        BinOp::Lt => a < b,
+                        BinOp::Le => a <= b,
+                        BinOp::Gt => a > b,
+                        _ => a >= b,
+                    }),
+                    (ConstValue::Str(a), ConstValue::Str(b)) => Some(match op {
+                        BinOp::Lt => a < b,
+                        BinOp::Le => a <= b,
+                        BinOp::Gt => a > b,
+                        _ => a >= b,
+                    }),
+                    _ => None,
+                },
+                _ => None,
+            }
+        }
+        _ => None,
+    }
+}
+
+fn eval_top_value(expr: &Expr, target: &Target) -> Option<ConstValue> {
+    match &expr.kind {
+        ExprKind::Bool(v) => Some(ConstValue::Bool(*v)),
+        ExprKind::Int(v) => Some(ConstValue::Int(*v)),
+        ExprKind::Str(v) => Some(ConstValue::Str(v.clone())),
+        ExprKind::Var(name) if name == "os" => Some(ConstValue::Str(target.os.clone())),
+        ExprKind::Var(name) if name == "arch" => Some(ConstValue::Str(target.arch.clone())),
+        ExprKind::Member { base, name, .. } => match &base.kind {
+            ExprKind::Var(root) if root == "target" && name == "os" => {
+                Some(ConstValue::Str(target.os.clone()))
+            }
+            ExprKind::Var(root) if root == "target" && name == "arch" => {
+                Some(ConstValue::Str(target.arch.clone()))
+            }
+            _ => None,
+        },
+        _ => None,
     }
 }
 
@@ -412,6 +532,29 @@ impl<'d> Renamer<'d> {
                 self.push();
                 self.stmts(&mut t.body);
                 self.pop();
+            }
+            Item::Extern(e) => {
+                for p in &mut e.params {
+                    self.type_expr(&mut p.ty);
+                }
+                if let Some(ret) = &mut e.ret {
+                    self.type_expr(ret);
+                }
+            }
+            Item::TopIf(top) => {
+                for (cond, block) in &mut top.branches {
+                    self.expr(cond);
+                    for item in &mut block.items {
+                        self.item(item);
+                    }
+                    self.stmts(&mut block.stmts);
+                }
+                if let Some(block) = &mut top.else_body {
+                    for item in &mut block.items {
+                        self.item(item);
+                    }
+                    self.stmts(&mut block.stmts);
+                }
             }
             Item::Use(_) => {}
         }

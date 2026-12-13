@@ -139,6 +139,11 @@ void oc_future_set(oc_future *future, const void *value, size_t size);
 void oc_future_join(oc_future *future, void *out, size_t size);
 oc_future *oc_future_ready(const void *value, size_t size, uint32_t result_type);
 
+void oc_prof_set_names(const char *const *names, size_t count);
+uint64_t oc_prof_begin(void);
+void oc_prof_end(size_t id, uint64_t start);
+void oc_prof_report(void);
+
 void oc_assert(bool cond);
 void oc_panic(void);
 void oc_unimplemented(void);

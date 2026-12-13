@@ -3,6 +3,7 @@ use crate::source::Span;
 #[derive(Clone, Debug)]
 pub struct Module {
     pub items: Vec<Item>,
+    pub stmts: Vec<Stmt>,
 }
 
 #[derive(Clone, Debug)]
@@ -15,6 +16,34 @@ pub enum Item {
     Inst(InstItem),
     Test(TestItem),
     Use(UseItem),
+    Extern(ExternItem),
+    TopIf(TopIf),
+}
+
+#[derive(Clone, Debug)]
+pub struct ExternItem {
+    pub name: String,
+    pub name_span: Span,
+    pub symbol: String,
+    pub symbol_span: Span,
+    pub abi: String,
+    pub library: Option<String>,
+    pub params: Vec<Param>,
+    pub ret: Option<TypeExpr>,
+    pub span: Span,
+}
+
+#[derive(Clone, Debug)]
+pub struct TopIf {
+    pub branches: Vec<(Expr, TopBlock)>,
+    pub else_body: Option<TopBlock>,
+    pub span: Span,
+}
+
+#[derive(Clone, Debug, Default)]
+pub struct TopBlock {
+    pub items: Vec<Item>,
+    pub stmts: Vec<Stmt>,
 }
 
 #[derive(Clone, Debug)]

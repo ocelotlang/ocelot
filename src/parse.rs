@@ -141,20 +141,44 @@ impl<'a> Parser<'a> {
     }
 
     fn parse_module(&mut self) -> Module {
-        let mut items = Vec::new();
+        let mut module = Module {
+            items: Vec::new(),
+            stmts: Vec::new(),
+        };
         loop {
             self.skip_newlines();
             if self.at(&TokenKind::Eof) {
                 break;
             }
-            if let Some(item) = self.parse_item() {
-                items.push(item);
-            } else {
+            let before = self.pos;
+            self.parse_top_entry(&mut module.items, &mut module.stmts);
+            if self.pos == before {
                 self.bump();
             }
             self.skip_newlines();
         }
-        Module { items }
+        module
+    }
+
+    fn parse_top_entry(&mut self, items: &mut Vec<Item>, stmts: &mut Vec<Stmt>) {
+        match self.peek() {
+            TokenKind::Extern => {
+                items.extend(self.parse_extern_items());
+                return;
+            }
+            TokenKind::Static if self.peek_at(1) == &TokenKind::If => {
+                items.push(Item::TopIf(self.parse_top_if()));
+                return;
+            }
+            _ => {}
+        }
+        if starts_item(self.peek(), self.peek_at(1)) {
+            if let Some(item) = self.parse_item() {
+                items.push(item);
+            }
+        } else if let Some(stmt) = self.parse_stmt() {
+            stmts.push(stmt);
+        }
     }
 
     fn parse_item(&mut self) -> Option<Item> {
@@ -191,24 +215,195 @@ impl<'a> Parser<'a> {
                 }
             }
             TokenKind::Static => {
-                self.bump();
-                if self.at(&TokenKind::Fn) {
-                    self.parse_fn(false, true, false, start).map(Item::Fn)
-                } else if self.at(&TokenKind::If) {
-                    self.error_here("top-level `static if` is not supported");
-                    self.skip_statement();
-                    None
+                if self.peek_at(1) == &TokenKind::If {
+                    Some(Item::TopIf(self.parse_top_if()))
                 } else {
-                    self.error_here("expected `fn` after `static`");
-                    None
+                    self.bump();
+                    if self.at(&TokenKind::Fn) {
+                        self.parse_fn(false, true, false, start).map(Item::Fn)
+                    } else {
+                        self.error_here("expected `fn` after `static`");
+                        None
+                    }
                 }
             }
+            TokenKind::Extern => self.parse_extern_items().into_iter().next(),
             _ => {
                 self.error_here("expected an item declaration");
                 self.skip_statement();
                 None
             }
         }
+    }
+
+    fn parse_extern_items(&mut self) -> Vec<Item> {
+        let start = self.span();
+        self.expect(&TokenKind::Extern, "`extern`");
+        let abi = match self.peek().clone() {
+            TokenKind::Str(s) => {
+                self.bump();
+                s
+            }
+            _ => "C".into(),
+        };
+        let library = if self.at(&TokenKind::Ident("from".into())) {
+            self.bump();
+            match self.peek().clone() {
+                TokenKind::Str(s) => {
+                    self.bump();
+                    Some(s)
+                }
+                _ => {
+                    self.error_here("expected a library name after `from`");
+                    None
+                }
+            }
+        } else {
+            None
+        };
+        if self.eat(&TokenKind::Colon) {
+            let block = self.parse_extern_block(&abi, library.as_deref(), start);
+            return block.into_iter().map(Item::Extern).collect();
+        }
+        vec![Item::Extern(self.parse_extern_fn(
+            &abi,
+            library.clone(),
+            start,
+        ))]
+    }
+
+    fn parse_extern_block(
+        &mut self,
+        abi: &str,
+        library: Option<&str>,
+        start: Span,
+    ) -> Vec<ExternItem> {
+        let mut out = Vec::new();
+        if !self.expect(&TokenKind::Newline, "newline") {
+            return out;
+        }
+        self.skip_newlines();
+        if !self.expect(&TokenKind::Indent, "indented extern block") {
+            return out;
+        }
+        loop {
+            self.skip_newlines();
+            if self.at(&TokenKind::Dedent) || self.at(&TokenKind::Eof) {
+                break;
+            }
+            if self.at(&TokenKind::Fn) {
+                out.push(self.parse_extern_fn(abi, library.map(str::to_string), start));
+            } else {
+                self.error_here("expected `fn` in extern block");
+                self.skip_statement();
+            }
+        }
+        self.eat(&TokenKind::Dedent);
+        out
+    }
+
+    fn parse_extern_fn(&mut self, abi: &str, library: Option<String>, outer: Span) -> ExternItem {
+        let start = self.span();
+        self.expect(&TokenKind::Fn, "`fn`");
+        let (name, name_span) = self.expect_ident("function name");
+        let params = if self.at(&TokenKind::LParen) {
+            let raw = self.parse_raw_group();
+            self.raw_to_params(raw)
+        } else {
+            Vec::new()
+        };
+        let ret = if self.at(&TokenKind::Newline)
+            || self.at(&TokenKind::Dedent)
+            || self.at(&TokenKind::Eof)
+            || (self.at(&TokenKind::Colon) && self.peek_at(1) == &TokenKind::Colon)
+        {
+            None
+        } else {
+            Some(self.parse_type_expr())
+        };
+        let (symbol, symbol_span) =
+            if self.at(&TokenKind::Colon) && self.peek_at(1) == &TokenKind::Colon {
+                self.bump();
+                self.bump();
+                let span = self.span();
+                match self.peek().clone() {
+                    TokenKind::Str(s) => {
+                        self.bump();
+                        (s, span)
+                    }
+                    _ => {
+                        self.error_here("expected a symbol name after `::`");
+                        (name.clone(), name_span)
+                    }
+                }
+            } else {
+                (name.clone(), name_span)
+            };
+        self.end_line();
+        ExternItem {
+            name,
+            name_span,
+            symbol,
+            symbol_span,
+            abi: abi.to_string(),
+            library,
+            params,
+            ret,
+            span: outer.merge(start).merge(symbol_span),
+        }
+    }
+
+    fn parse_top_if(&mut self) -> TopIf {
+        let start = self.span();
+        self.expect(&TokenKind::Static, "`static`");
+        self.expect(&TokenKind::If, "`if`");
+        let cond = self.parse_expr();
+        self.expect(&TokenKind::Colon, "`:`");
+        let block = self.parse_top_block();
+        let mut branches = vec![(cond, block)];
+        while self.at(&TokenKind::Elif) {
+            self.bump();
+            let cond = self.parse_expr();
+            self.expect(&TokenKind::Colon, "`:`");
+            branches.push((cond, self.parse_top_block()));
+        }
+        let else_body = if self.at(&TokenKind::Else) {
+            self.bump();
+            self.expect(&TokenKind::Colon, "`:`");
+            Some(self.parse_top_block())
+        } else {
+            None
+        };
+        TopIf {
+            branches,
+            else_body,
+            span: start,
+        }
+    }
+
+    fn parse_top_block(&mut self) -> TopBlock {
+        let mut block = TopBlock::default();
+        if !self.expect(&TokenKind::Newline, "newline") {
+            return block;
+        }
+        self.skip_newlines();
+        if !self.expect(&TokenKind::Indent, "indented block") {
+            return block;
+        }
+        loop {
+            self.skip_newlines();
+            if self.at(&TokenKind::Dedent) || self.at(&TokenKind::Eof) {
+                break;
+            }
+            let before = self.pos;
+            self.parse_top_entry(&mut block.items, &mut block.stmts);
+            if self.pos == before {
+                self.bump();
+            }
+            self.skip_newlines();
+        }
+        self.eat(&TokenKind::Dedent);
+        block
     }
 
     fn error_here(&mut self, msg: impl Into<String>) {
@@ -1560,6 +1755,25 @@ impl<'a> Parser<'a> {
     }
 }
 
+fn starts_item(kind: &TokenKind, next: &TokenKind) -> bool {
+    match kind {
+        TokenKind::Const
+        | TokenKind::Test
+        | TokenKind::Type
+        | TokenKind::Enum
+        | TokenKind::Trait
+        | TokenKind::Inst
+        | TokenKind::Import
+        | TokenKind::Use
+        | TokenKind::Export
+        | TokenKind::Extern
+        | TokenKind::Fn => true,
+        TokenKind::Pure => matches!(next, TokenKind::Fn),
+        TokenKind::Static => matches!(next, TokenKind::Fn),
+        _ => false,
+    }
+}
+
 fn describe(kind: &TokenKind) -> String {
     match kind {
         TokenKind::Ident(s) => format!("`{}`", s),
@@ -1608,6 +1822,7 @@ fn token_text(kind: &TokenKind) -> &'static str {
         TokenKind::Use => "use",
         TokenKind::Export => "export",
         TokenKind::Import => "import",
+        TokenKind::Extern => "extern",
         TokenKind::True => "true",
         TokenKind::False => "false",
         TokenKind::And => "and",
