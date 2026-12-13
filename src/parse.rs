@@ -895,12 +895,22 @@ impl<'a> Parser<'a> {
                 } else {
                     None
                 };
-                self.end_line();
+                let else_body = if self.at(&TokenKind::Else) {
+                    self.bump();
+                    self.expect(&TokenKind::Colon, "`:`");
+                    Some(self.parse_indented_block())
+                } else {
+                    None
+                };
+                if else_body.is_none() {
+                    self.end_line();
+                }
                 Some(Stmt::Let {
                     name,
                     name_span,
                     ty,
                     value,
+                    else_body,
                     span: start,
                 })
             }
@@ -921,6 +931,7 @@ impl<'a> Parser<'a> {
             TokenKind::If => Some(self.parse_if(false)),
             TokenKind::While => Some(self.parse_while()),
             TokenKind::For => Some(self.parse_for(false)),
+            TokenKind::Match => Some(self.parse_match()),
             TokenKind::Par => Some(self.parse_par()),
             TokenKind::Static => {
                 if self.peek_at(1) == &TokenKind::If {
@@ -1092,6 +1103,74 @@ impl<'a> Parser<'a> {
                 body,
                 span: start,
             }
+        }
+    }
+
+    fn parse_match(&mut self) -> Stmt {
+        let start = self.span();
+        self.expect(&TokenKind::Match, "`match`");
+        let value = self.parse_expr();
+        self.expect(&TokenKind::Colon, "`:`");
+        if !self.expect(&TokenKind::Newline, "newline") {
+            return Stmt::Match {
+                value,
+                arms: Vec::new(),
+                span: start,
+            };
+        }
+        self.skip_newlines();
+        let mut arms = Vec::new();
+        if self.expect(&TokenKind::Indent, "indented match body") {
+            loop {
+                self.skip_newlines();
+                if self.at(&TokenKind::Dedent) || self.at(&TokenKind::Eof) {
+                    break;
+                }
+                let arm_start = self.span();
+                let pattern = self.parse_pattern();
+                self.expect(&TokenKind::Colon, "`:`");
+                let body = self.parse_indented_block();
+                arms.push(MatchArm {
+                    pattern,
+                    body,
+                    span: arm_start,
+                });
+                self.skip_newlines();
+            }
+            self.eat(&TokenKind::Dedent);
+        }
+        Stmt::Match {
+            value,
+            arms,
+            span: start,
+        }
+    }
+
+    fn parse_pattern(&mut self) -> Pattern {
+        let start = self.span();
+        if self.eat(&TokenKind::Underscore) {
+            return Pattern::Wildcard { span: start };
+        }
+        let (name, name_span) = self.expect_ident("pattern name");
+        let mut bindings = Vec::new();
+        let mut end = name_span;
+        if self.eat(&TokenKind::LParen) {
+            while !self.at(&TokenKind::RParen) && !self.at(&TokenKind::Eof) {
+                let (binding, binding_span) = self.expect_ident("binding name");
+                bindings.push((binding, binding_span));
+                end = binding_span;
+                if !self.eat(&TokenKind::Comma) {
+                    break;
+                }
+            }
+            self.expect(&TokenKind::RParen, "`)`");
+            end = end.merge(self.span());
+        }
+        Pattern::Variant {
+            name,
+            name_span,
+            bindings,
+            span: start.merge(end),
         }
     }
 
@@ -1482,6 +1561,14 @@ impl<'a> Parser<'a> {
                         span,
                     };
                 }
+                TokenKind::Question => {
+                    self.bump();
+                    let span = expr.span.merge(self.span());
+                    expr = Expr {
+                        kind: ExprKind::Try(Box::new(expr)),
+                        span,
+                    };
+                }
                 _ => break,
             }
         }
@@ -1805,6 +1892,7 @@ fn token_text(kind: &TokenKind) -> &'static str {
         TokenKind::While => "while",
         TokenKind::For => "for",
         TokenKind::In => "in",
+        TokenKind::Match => "match",
         TokenKind::Par => "par",
         TokenKind::Spawn => "spawn",
         TokenKind::Task => "task",

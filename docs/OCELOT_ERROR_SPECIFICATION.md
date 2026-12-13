@@ -64,7 +64,7 @@ error[E0277]: `str` does not implement `Num`
    │
 12 │     var m = mean(names)
    ·                  ──┬──
-   ·                    ╰── `names` is `vector(str)`, so `T` = `str`
+   ·                    ╰── `names` is `vec(str)`, so `T` = `str`
    │
    ├─[stats.oc:3:5]  required by `mean(T)`
    │

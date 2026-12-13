@@ -1,12 +1,12 @@
 type Holder:
-    v vector(i32)
+    v vec(i32)
     n i32
 
 fn main():
-    var h = Holder(vector(i32)(4), 7)
+    var h = Holder(vec(i32)(4), 7)
     h.v[0] = 123
     for i in range(200000):
-        var tmp = Holder(vector(i32)(64), i)
+        var tmp = Holder(vec(i32)(64), i)
         tmp.v[0] = i
         if i % 10000 == 0:
             gc()

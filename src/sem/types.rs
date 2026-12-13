@@ -188,7 +188,7 @@ impl fmt::Display for Ty {
             Ty::Int(k) => write!(f, "{}", k.name()),
             Ty::Float(k) => write!(f, "{}", k.name()),
             Ty::Ref(t) => write!(f, "ref {}", t),
-            Ty::Vector(t) => write!(f, "vector({})", t),
+            Ty::Vector(t) => write!(f, "vec({})", t),
             Ty::Future(t) => write!(f, "Future({})", t),
             Ty::Slice(t) => write!(f, "[]{}", t),
             Ty::Struct(id) => write!(f, "struct#{}", id),

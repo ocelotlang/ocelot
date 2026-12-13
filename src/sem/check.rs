@@ -44,12 +44,67 @@ pub struct Checker<'a> {
     infer: Vec<Option<Ty>>,
 }
 
+fn add_builtin_enums(ast: &mut Module) {
+    let has = |ast: &Module, name: &str| {
+        ast.items.iter().any(|item| match item {
+            Item::Enum(e) => e.name == name,
+            Item::Struct(s) => s.name == name,
+            _ => false,
+        })
+    };
+    let span = Span::default();
+    let ty = |name: &str| TypeExpr {
+        kind: TypeExprKind::Name(name.into(), Vec::new()),
+        span,
+    };
+    let generic = |name: &str| GenericParam {
+        name: name.into(),
+        name_span: span,
+        value_ty: None,
+        span,
+    };
+    let variant = |name: &str, payload: Option<TypeExpr>| EnumVariant {
+        name: name.into(),
+        name_span: span,
+        payload,
+        span,
+    };
+    let mut builtins = Vec::new();
+    if !has(ast, "Option") {
+        builtins.push(Item::Enum(EnumItem {
+            name: "Option".into(),
+            name_span: span,
+            generics: vec![generic("T")],
+            variants: vec![variant("Some", Some(ty("T"))), variant("None", None)],
+            is_exported: false,
+            span,
+        }));
+    }
+    if !has(ast, "Result") {
+        builtins.push(Item::Enum(EnumItem {
+            name: "Result".into(),
+            name_span: span,
+            generics: vec![generic("T"), generic("E")],
+            variants: vec![
+                variant("Fine", Some(ty("T"))),
+                variant("Err", Some(ty("E"))),
+            ],
+            is_exported: false,
+            span,
+        }));
+    }
+    for item in builtins.into_iter().rev() {
+        ast.items.insert(0, item);
+    }
+}
+
 pub fn check(
     mut ast: Module,
     module_name: &str,
     target: Target,
     diags: &mut Diagnostics,
 ) -> Program {
+    add_builtin_enums(&mut ast);
     let has_main = ast
         .items
         .iter()
@@ -388,6 +443,19 @@ impl<'a> Checker<'a> {
                 }
             }
             (Ty::Enum(x), Ty::Enum(y)) if x == y => true,
+            (Ty::Enum(x), Ty::Enum(y)) => {
+                let ex = self.program.enum_by_id(*x).clone();
+                let ey = self.program.enum_by_id(*y).clone();
+                if ex.def_index != ey.def_index || ex.args.len() != ey.args.len() {
+                    false
+                } else {
+                    let mut ok = true;
+                    for (ax, ay) in ex.args.iter().zip(ey.args.iter()) {
+                        ok &= self.unify(ax, ay, span);
+                    }
+                    ok
+                }
+            }
             _ => a == b,
         }
     }
@@ -414,11 +482,11 @@ impl<'a> Checker<'a> {
                     "bool" => return Ty::Bool,
                     "str" => return Ty::Str,
                     "void" => return Ty::Void,
-                    "vector" => {
+                    "vec" => {
                         if args.len() != 1 {
                             self.diags.items.push(Diagnostic::error(
                                 "E0209",
-                                "`vector` expects exactly one type argument",
+                                "`vec` expects exactly one type argument",
                                 te.span,
                             ));
                             return Ty::Void;
@@ -724,7 +792,7 @@ impl<'a> Checker<'a> {
     fn inst_matches(&self, target: &TypeExpr, ty: &Ty) -> bool {
         match (&target.kind, ty) {
             (TypeExprKind::Name(name, args), Ty::Vector(inner)) => {
-                name == "vector" && args.len() == 1 && self.inst_matches(&args[0], inner)
+                name == "vec" && args.len() == 1 && self.inst_matches(&args[0], inner)
             }
             (TypeExprKind::Name(name, args), Ty::Struct(id)) => {
                 let info = self.program.struct_by_id(*id);
@@ -817,6 +885,39 @@ impl<'c, 'a> FnChecker<'c, 'a> {
             self.ck.unify(&expr.ty, &expected, span);
             return expr;
         }
+        if let (Ty::Enum(actual_id), Ty::Enum(expected_id)) = (&actual, &expected) {
+            if actual_id != expected_id {
+                let actual_info = self.ck.program.enum_by_id(*actual_id).clone();
+                let expected_info = self.ck.program.enum_by_id(*expected_id).clone();
+                if actual_info.def_index == expected_info.def_index {
+                    if let TExprKind::EnumNew {
+                        variant, payload, ..
+                    } = expr.kind.clone()
+                    {
+                        let payload = match (
+                            payload,
+                            expected_info
+                                .variants
+                                .get(variant)
+                                .and_then(|v| v.payload.clone()),
+                        ) {
+                            (Some(p), Some(pty)) => Some(Box::new(self.coerce(*p, &pty, span))),
+                            (p, _) => p,
+                        };
+                        return TExpr {
+                            kind: TExprKind::EnumNew {
+                                enum_id: *expected_id,
+                                variant,
+                                payload,
+                            },
+                            ty: expected,
+                            span,
+                            constant: None,
+                        };
+                    }
+                }
+            }
+        }
         if let (Ty::Str, Ty::Ref(inner)) = (&actual, &expected) {
             if matches!(**inner, Ty::Int(IntKind::I8) | Ty::Int(IntKind::U8)) {
                 return TExpr {
@@ -884,11 +985,71 @@ impl<'c, 'a> FnChecker<'c, 'a> {
                 name,
                 ty,
                 value,
+                else_body,
                 span,
                 ..
             } => {
                 let declared = ty.as_ref().map(|t| self.resolve_type(t));
                 let mut checked = value.as_ref().map(|v| self.check_expr(v));
+                if let Some(else_body) = else_body {
+                    let Some(checked_value) = checked.take() else {
+                        self.ck.diags.items.push(Diagnostic::error(
+                            "E0300",
+                            "`else` unwrapping needs an initializer",
+                            *span,
+                        ));
+                        return;
+                    };
+                    let value_ty = self.ck.resolve_ty(&checked_value.ty);
+                    let Ty::Enum(id) = value_ty else {
+                        self.ck.diags.items.push(Diagnostic::error(
+                            "E0324",
+                            "`else` unwrapping expects an `Option(T)` value",
+                            *span,
+                        ));
+                        return;
+                    };
+                    let info = self.ck.program.enum_by_id(id).clone();
+                    if info.name != "Option" {
+                        self.ck.diags.items.push(Diagnostic::error(
+                            "E0324",
+                            "`else` unwrapping expects an `Option(T)` value",
+                            *span,
+                        ));
+                        return;
+                    }
+                    let Some(some) = info.variants.iter().find(|v| v.name == "Some") else {
+                        return;
+                    };
+                    let Some(none) = info.variants.iter().find(|v| v.name == "None") else {
+                        return;
+                    };
+                    let payload_ty = some.payload.clone().unwrap_or(Ty::Void);
+                    let final_ty = if let Some(t) = &declared {
+                        self.ck.unify(t, &payload_ty, *span);
+                        self.ck.resolve_ty(t)
+                    } else {
+                        self.ck.resolve_ty(&payload_ty)
+                    };
+                    let else_checked = self.check_block(else_body);
+                    let var = self.define(name, final_ty.clone());
+                    let checked_value = self.coerce(checked_value, &Ty::Enum(id), *span);
+                    out.push(TStmt::Let {
+                        var,
+                        name: name.clone(),
+                        ty: final_ty,
+                        value: Some(checked_value),
+                        unwrap: Some(TUnwrap {
+                            enum_id: id,
+                            ok_variant: some.tag,
+                            err_variant: none.tag,
+                            payload_ty,
+                            else_body: else_checked,
+                        }),
+                        span: *span,
+                    });
+                    return;
+                }
                 let final_ty = match (&declared, &checked) {
                     (Some(t), Some(v)) => {
                         self.ck.unify(t, &v.ty, *span);
@@ -917,6 +1078,7 @@ impl<'c, 'a> FnChecker<'c, 'a> {
                     name: name.clone(),
                     ty: final_ty,
                     value,
+                    unwrap: None,
                     span: *span,
                 });
             }
@@ -1129,12 +1291,108 @@ impl<'c, 'a> FnChecker<'c, 'a> {
                             span: *var_span,
                             constant: Some(ConstValue::Int(i)),
                         }),
+                        unwrap: None,
                         span: *var_span,
                     });
                     let stmts = self.check_stmts(body);
                     out.extend(stmts);
                     self.scopes.pop();
                 }
+            }
+            Stmt::Match { value, arms, span } => {
+                let value = self.check_expr(value);
+                let ty = self.ck.resolve_ty(&value.ty);
+                let Ty::Enum(id) = ty else {
+                    self.ck.diags.items.push(Diagnostic::error(
+                        "E0325",
+                        "`match` expects an enum value",
+                        *span,
+                    ));
+                    return;
+                };
+                let info = self.ck.program.enum_by_id(id).clone();
+                let mut checked_arms = Vec::new();
+                for arm in arms {
+                    let (variant, bindings) = match &arm.pattern {
+                        Pattern::Wildcard { .. } => (None, Vec::new()),
+                        Pattern::Variant {
+                            name,
+                            name_span,
+                            bindings,
+                            ..
+                        } => {
+                            let lookup = if info.name == "Result" && name == "Error" {
+                                "Err"
+                            } else {
+                                name.as_str()
+                            };
+                            let Some(v) = info.variants.iter().find(|v| v.name == lookup).cloned()
+                            else {
+                                self.ck.diags.items.push(Diagnostic::error(
+                                    "E0326",
+                                    format!("`{}` has no variant `{}`", info.name, name),
+                                    *name_span,
+                                ));
+                                continue;
+                            };
+                            let bound = match &v.payload {
+                                Some(payload_ty) => {
+                                    if bindings.len() != 1 {
+                                        self.ck.diags.items.push(Diagnostic::error(
+                                            "E0327",
+                                            format!(
+                                                "variant `{}` binds one value, found {}",
+                                                name,
+                                                bindings.len()
+                                            ),
+                                            *name_span,
+                                        ));
+                                        continue;
+                                    }
+                                    let mut out = Vec::new();
+                                    self.scopes.push(HashMap::new());
+                                    let var = self.define(&bindings[0].0, payload_ty.clone());
+                                    out.push((var, payload_ty.clone()));
+                                    out
+                                }
+                                None => {
+                                    if !bindings.is_empty() {
+                                        self.ck.diags.items.push(Diagnostic::error(
+                                            "E0327",
+                                            format!("variant `{}` does not bind a value", name),
+                                            *name_span,
+                                        ));
+                                    }
+                                    Vec::new()
+                                }
+                            };
+                            let body = self.check_stmts(&arm.body);
+                            if v.payload.is_some() {
+                                self.scopes.pop();
+                            }
+                            checked_arms.push(TMatchArm {
+                                variant: Some(v.tag),
+                                bindings: bound,
+                                body,
+                                span: arm.span,
+                            });
+                            continue;
+                        }
+                    };
+                    let body = self.check_stmts(&arm.body);
+                    checked_arms.push(TMatchArm {
+                        variant,
+                        bindings,
+                        body,
+                        span: arm.span,
+                    });
+                }
+                out.push(TStmt::Match {
+                    value,
+                    enum_id: id,
+                    arms: checked_arms,
+                    span: *span,
+                });
             }
             Stmt::Break { span } => {
                 if self.loop_depth == 0 {
@@ -1199,7 +1457,7 @@ impl<'c, 'a> FnChecker<'c, 'a> {
         if let ExprKind::Index { base, index } = &target.kind {
             let base = self.check_expr(base);
             let index = self.check_expr(index);
-            let base_ty = deref_vector(&self.ck.resolve_ty(&base.ty));
+            let base_ty = deref_vec(&self.ck.resolve_ty(&base.ty));
             let elem_ty = match base_ty {
                 Ty::Vector(elem) => (*elem).clone(),
                 Ty::Array(elem, _) => (*elem).clone(),
@@ -1398,7 +1656,7 @@ impl<'c, 'a> FnChecker<'c, 'a> {
                 let base = self.check_expr(base);
                 let index = self.check_expr(index);
                 let base_ty = self.ck.resolve_ty(&base.ty);
-                let base_ty = deref_vector(&base_ty);
+                let base_ty = deref_vec(&base_ty);
                 match base_ty {
                     Ty::Vector(elem) => {
                         let index = self.coerce(index, &Ty::usize(), expr.span);
@@ -1486,6 +1744,45 @@ impl<'c, 'a> FnChecker<'c, 'a> {
                     constant: None,
                 }
             }
+            ExprKind::Try(inner) => {
+                let value = self.check_expr(inner);
+                let ty = self.ck.resolve_ty(&value.ty);
+                let Ty::Enum(id) = ty else {
+                    return self.error("E0323", "`?` expects a `Result(T, E)` value", expr.span);
+                };
+                let info = self.ck.program.enum_by_id(id).clone();
+                if info.name != "Result" {
+                    return self.error("E0323", "`?` expects a `Result(T, E)` value", expr.span);
+                }
+                let Some(ok) = info.variants.iter().find(|v| v.name == "Fine") else {
+                    return self.error("E0323", "`Result` has no `Fine` variant", expr.span);
+                };
+                let Some(err) = info.variants.iter().find(|v| v.name == "Err") else {
+                    return self.error("E0323", "`Result` has no `Err` variant", expr.span);
+                };
+                let ok_ty = ok.payload.clone().unwrap_or(Ty::Void);
+                let err_ty = err.payload.clone().unwrap_or(Ty::Void);
+                let ret = self.ret.clone();
+                if !self.ck.unify(&ret, &Ty::Enum(id), expr.span) {
+                    self.ck.diags.items.push(Diagnostic::error(
+                        "E0323",
+                        "`?` can only be used in a function returning the same `Result`",
+                        expr.span,
+                    ));
+                }
+                TExpr {
+                    kind: TExprKind::Try {
+                        value: Box::new(value),
+                        enum_id: id,
+                        ok_variant: ok.tag,
+                        err_variant: err.tag,
+                        err_ty,
+                    },
+                    ty: ok_ty,
+                    span: expr.span,
+                    constant: None,
+                }
+            }
             ExprKind::Static(inner) => self.check_expr(inner),
         }
     }
@@ -1499,6 +1796,11 @@ impl<'c, 'a> FnChecker<'c, 'a> {
                 span,
                 constant: None,
             };
+        }
+        if name == "None" {
+            if let Some(ctor) = self.check_variant_ctor(name, &[], span) {
+                return ctor;
+            }
         }
         if let Some((ty, value)) = self.ck.check_const_named(name, span) {
             return TExpr {
@@ -1527,6 +1829,81 @@ impl<'c, 'a> FnChecker<'c, 'a> {
             span,
             constant: None,
         }
+    }
+
+    fn check_variant_ctor(&mut self, name: &str, args: &[Expr], span: Span) -> Option<TExpr> {
+        let (enum_name, variant_name, needs_payload) = match name {
+            "Some" => ("Option", "Some", true),
+            "None" => ("Option", "None", false),
+            "Fine" => ("Result", "Fine", true),
+            "Err" | "Error" => ("Result", "Err", true),
+            _ => return None,
+        };
+        let def_idx = self.ck.enum_names.get(enum_name).copied()?;
+        if needs_payload && args.len() != 1 {
+            self.ck.diags.items.push(Diagnostic::error(
+                "E0321",
+                format!("`{}` expects 1 argument, found {}", name, args.len()),
+                span,
+            ));
+            return Some(self.error("E0321", "invalid enum constructor", span));
+        }
+        if !needs_payload && !args.is_empty() {
+            self.ck.diags.items.push(Diagnostic::error(
+                "E0321",
+                format!("`{}` takes no arguments", name),
+                span,
+            ));
+            return Some(self.error("E0321", "invalid enum constructor", span));
+        }
+        let checked = if let Some(arg) = args.first() {
+            Some(self.check_expr(arg))
+        } else {
+            None
+        };
+        let type_args = match name {
+            "Some" => vec![checked.as_ref().map(|e| e.ty.clone()).unwrap_or(Ty::Void)],
+            "None" => vec![self.ck.fresh_infer()],
+            "Fine" => vec![
+                checked.as_ref().map(|e| e.ty.clone()).unwrap_or(Ty::Void),
+                self.ck.fresh_infer(),
+            ],
+            "Err" | "Error" => vec![
+                self.ck.fresh_infer(),
+                checked.as_ref().map(|e| e.ty.clone()).unwrap_or(Ty::Void),
+            ],
+            _ => return None,
+        };
+        let ty = self.ck.instantiate_enum(def_idx, type_args);
+        let Ty::Enum(id) = self.ck.resolve_ty(&ty) else {
+            return Some(self.error("E0321", "invalid enum constructor", span));
+        };
+        let info = self.ck.program.enum_by_id(id).clone();
+        let Some(variant) = info
+            .variants
+            .iter()
+            .find(|v| v.name == variant_name)
+            .cloned()
+        else {
+            return Some(self.error("E0321", "invalid enum constructor", span));
+        };
+        let payload = match (checked, variant.payload.clone()) {
+            (Some(value), Some(payload_ty)) => {
+                Some(Box::new(self.coerce(value, &payload_ty, span)))
+            }
+            (None, None) => None,
+            (value, _) => value.map(Box::new),
+        };
+        Some(TExpr {
+            kind: TExprKind::EnumNew {
+                enum_id: id,
+                variant: variant.tag,
+                payload,
+            },
+            ty: Ty::Enum(id),
+            span,
+            constant: None,
+        })
     }
 
     fn check_binary(&mut self, op: BinOp, lhs: &Expr, rhs: &Expr, span: Span) -> TExpr {
@@ -1813,12 +2190,12 @@ impl<'c, 'a> FnChecker<'c, 'a> {
         } = &callee.kind
         {
             if let ExprKind::Var(name) = &inner.kind {
-                if name == "vector" {
+                if name == "vec" {
                     let tys = self.resolve_type_args(targs);
                     if tys.len() == 1 {
-                        return self.check_vector_ctor(tys[0].clone(), args, span);
+                        return self.check_vec_ctor(tys[0].clone(), args, span);
                     }
-                    return self.error("E0209", "`vector` expects exactly one type argument", span);
+                    return self.error("E0209", "`vec` expects exactly one type argument", span);
                 }
                 if self.ck.fn_names.contains_key(name) {
                     let def_idx = self.pick_fn(name, args.len());
@@ -1837,6 +2214,9 @@ impl<'c, 'a> FnChecker<'c, 'a> {
         }
         match &callee.kind {
             ExprKind::Var(name) => {
+                if let Some(ctor) = self.check_variant_ctor(name, args, span) {
+                    return ctor;
+                }
                 if self.ck.fn_names.contains_key(name) {
                     let def_idx = self.pick_fn(name, args.len());
                     return self.instantiate_call(def_idx, None, args, span);
@@ -1867,7 +2247,7 @@ impl<'c, 'a> FnChecker<'c, 'a> {
                 if name == "alloc" || name == "alloc_uninit" {
                     return self.error(
                         "E0310",
-                        "`alloc` is not implemented yet; use `make` or `vector`",
+                        "`alloc` is not implemented yet; use `make` or `vec`",
                         span,
                     );
                 }
@@ -2018,11 +2398,11 @@ impl<'c, 'a> FnChecker<'c, 'a> {
         }
     }
 
-    fn check_vector_ctor(&mut self, elem: Ty, args: &[Expr], span: Span) -> TExpr {
+    fn check_vec_ctor(&mut self, elem: Ty, args: &[Expr], span: Span) -> TExpr {
         if args.len() > 1 {
             return self.error(
                 "E0314",
-                "vector construction expects zero or one argument",
+                "vec construction expects zero or one argument",
                 span,
             );
         }
@@ -2043,6 +2423,36 @@ impl<'c, 'a> FnChecker<'c, 'a> {
                 cap: Box::new(cap),
             },
             ty: Ty::Vector(Box::new(elem)),
+            span,
+            constant: None,
+        }
+    }
+
+    fn check_get_option(&mut self, base: TExpr, index: TExpr, elem: Ty, span: Span) -> TExpr {
+        let Some(def_idx) = self.ck.enum_names.get("Option").copied() else {
+            return self.error("E0328", "`Option` is not available", span);
+        };
+        let ty = self.ck.instantiate_enum(def_idx, vec![elem.clone()]);
+        let Ty::Enum(id) = self.ck.resolve_ty(&ty) else {
+            return self.error("E0328", "`Option` is not available", span);
+        };
+        let info = self.ck.program.enum_by_id(id).clone();
+        let Some(some) = info.variants.iter().find(|v| v.name == "Some") else {
+            return self.error("E0328", "`Option` has no `Some` variant", span);
+        };
+        let Some(none) = info.variants.iter().find(|v| v.name == "None") else {
+            return self.error("E0328", "`Option` has no `None` variant", span);
+        };
+        TExpr {
+            kind: TExprKind::GetOption {
+                base: Box::new(base),
+                index: Box::new(index),
+                elem,
+                option_id: id,
+                some_variant: some.tag,
+                none_variant: none.tag,
+            },
+            ty: Ty::Enum(id),
             span,
             constant: None,
         }
@@ -2125,16 +2535,7 @@ impl<'c, 'a> FnChecker<'c, 'a> {
                     }
                     let idx = self.check_expr(&args[0]);
                     let idx = self.coerce(idx, &Ty::usize(), span);
-                    return TExpr {
-                        kind: TExprKind::VectorGet {
-                            vec: Box::new(base),
-                            index: Box::new(idx),
-                            elem: elem.clone(),
-                        },
-                        ty: elem,
-                        span,
-                        constant: None,
-                    };
+                    return self.check_get_option(base, idx, elem, span);
                 }
                 "set" => {
                     if args.len() != 2 {
@@ -2170,6 +2571,38 @@ impl<'c, 'a> FnChecker<'c, 'a> {
                     };
                 }
                 _ => {}
+            }
+        }
+        let array_ty = match &ty {
+            Ty::Array(elem, _) => Some((**elem).clone()),
+            Ty::Ref(inner) => match &**inner {
+                Ty::Array(elem, _) => Some((**elem).clone()),
+                _ => None,
+            },
+            _ => None,
+        };
+        if let Some(elem) = array_ty {
+            if name == "get" {
+                if args.len() != 1 {
+                    return self.error("E0316", "`get` expects one argument", span);
+                }
+                let idx = self.check_expr(&args[0]);
+                let idx = self.coerce(idx, &Ty::usize(), span);
+                return self.check_get_option(base, idx, elem, span);
+            }
+            if name == "len" {
+                if !args.is_empty() {
+                    return self.error("E0316", "`len` takes no arguments", span);
+                }
+                if let Ty::Array(_, len) = ty {
+                    let c = ConstValue::Int(len as i128);
+                    return TExpr {
+                        kind: TExprKind::Const(c.clone()),
+                        ty: Ty::usize(),
+                        span,
+                        constant: Some(c),
+                    };
+                }
             }
         }
         self.error(
@@ -2612,11 +3045,11 @@ impl<'c, 'a> FnChecker<'c, 'a> {
             ExprKind::Int(v) => Ty::Value(*v),
             ExprKind::Call { callee, args } => {
                 if let ExprKind::Var(name) = &callee.kind {
-                    if name == "vector" {
+                    if name == "vec" {
                         if args.len() != 1 {
                             self.ck.diags.items.push(Diagnostic::error(
                                 "E0209",
-                                "`vector` expects exactly one type argument",
+                                "`vec` expects exactly one type argument",
                                 expr.span,
                             ));
                             return Ty::Void;
@@ -2685,7 +3118,7 @@ fn builtin(name: &str) -> Option<Builtin> {
     })
 }
 
-fn deref_vector(ty: &Ty) -> Ty {
+fn deref_vec(ty: &Ty) -> Ty {
     match ty {
         Ty::Ref(inner) if matches!(**inner, Ty::Vector(_)) => (**inner).clone(),
         _ => ty.clone(),

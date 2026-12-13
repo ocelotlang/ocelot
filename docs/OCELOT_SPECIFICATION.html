@@ -7,7 +7,7 @@ without <code>var</code> is an error.</li>
 <li>The <code>new</code> keyword is gone. <code>T(...)</code> constructs
 a value directly, while <code>make T(...)</code> returns a
 heap-allocated <code>ref T</code>.</li>
-<li><code>vector(T)(n)</code> constructs a vector. The <code>.new</code>
+<li><code>vec(T)(n)</code> constructs a vec. The <code>.new</code>
 method no longer exists.</li>
 </ul>
 <h2 id="what-changed-from-v02">What changed from v0.2</h2>
@@ -18,7 +18,7 @@ value as a separate argument (<code>-target linux</code>, not
 <li><strong>No <code>!</code> syntax and no namespaces.</strong> Common
 generic containers are reserved words and are always in scope, so there
 is no <code>oce::</code>, <code>builtin::</code> or
-<code>Foo!(T)</code>. <code>vector(T)</code> is the first of these (§1).
+<code>Foo!(T)</code>. <code>vec(T)</code> is the first of these (§1).
 Explicit instantiation of user generics is plain
 <code>f(T)(args)</code>, resolved by name lookup.</li>
 <li><strong>Platform abstraction layer (PAL):</strong>
@@ -61,8 +61,8 @@ test &quot;add works as expected&quot;:
     assert add(1, 2) == 3</code></pre>
 <ul>
 <li><strong>Types and values use the same syntax everywhere.</strong>
-<code>vector(f64)</code> is valid in type position and in expression
-position (<code>vector(f64)(16)</code> constructs a vector of length
+<code>vec(f64)</code> is valid in type position and in expression
+position (<code>vec(f64)(16)</code> constructs a vec of length
 16).</li>
 <li><strong>Disambiguating <code>f(A)(B)</code>:</strong> the parser
 accepts any chain of call groups. Name resolution then decides: if
@@ -96,7 +96,7 @@ redefined or shadowed, and need no import or namespace.</p>
 </thead>
 <tbody>
 <tr class="odd">
-<td><code>vector(T)</code></td>
+<td><code>vec(T)</code></td>
 <td>growable contiguous array, GC-backed</td>
 </tr>
 <tr class="even">
@@ -117,17 +117,17 @@ redefined or shadowed, and need no import or namespace.</p>
 <code>Future(T)</code> are ordinary generic types defined in the
 always-imported prelude. They are not reserved, but they are in scope
 without qualification.</p>
-<p><code>vector(T)</code> is a value type. Conceptually:</p>
+<p><code>vec(T)</code> is a value type. Conceptually:</p>
 <pre><code># builtin, shown for reference only; not user-declarable
-type vector(T):
+type vec(T):
     data ref T
     len  usize
     cap  usize</code></pre>
-<p>Construction is <code>vector(T)(n)</code>. Methods are
+<p>Construction is <code>vec(T)(n)</code>. Methods are
 <code>push</code>, <code>pop</code>, <code>len</code>,
 <code>slice</code>, <code>clear</code> and so on. Indexing
 <code>v[i]</code> is bounds-checked. The compiler knows
-<code>vector</code> directly, so it can special-case growth, bulk copies
+<code>vec</code> directly, so it can special-case growth, bulk copies
 and <code>par for</code> over <code>range(v.len)</code>.</p>
 <h3 id="traits-types-refs">Traits, types, refs</h3>
 <pre><code>trait Num:
@@ -141,9 +141,9 @@ inst Num of i32:
     pure fn add(a i32, b i32) i32:
         return a + b
 
-inst Num of vector(T) where T: Num:       # generic instance
-    pure fn zero() vector(T):
-        return vector(T)(0)
+inst Num of vec(T) where T: Num:       # generic instance
+    pure fn zero() vec(T):
+        return vec(T)(0)
     ...
 
 type Pair(A, B):             # user value type: plain C struct, copied on assignment
@@ -427,9 +427,9 @@ forwarded). A large array adds an extra 8-byte length word. One constant
 scan kind (<code>NOSCAN</code>, <code>BITMAP64</code> inline for ≤64
 words, <code>OFFSETS</code>, <code>REFARRAY</code>), and element stride
 for arrays.</li>
-<li><code>vector(T)</code> buffers are <code>REFARRAY</code> when
+<li><code>vec(T)</code> buffers are <code>REFARRAY</code> when
 <code>T</code> contains refs and <code>NOSCAN</code> otherwise, so
-<code>vector(f64)</code> data is never traced.</li>
+<code>vec(f64)</code> data is never traced.</li>
 </ul>
 <h3 id="43-allocation">4.3 Allocation</h3>
 <p>The fast path is a thread-local bump pointer with no atomics and no
@@ -591,7 +591,7 @@ and concurrent marking.</li>
 <h2 id="5-built-in-parallelism-no-openmp">5. Built-in parallelism (no
 OpenMP)</h2>
 <pre><code>fn main():
-    var xs = vector(f64)(1_000_000)
+    var xs = vec(f64)(1_000_000)
 
     par for i in range(xs.len):
         xs[i] = sqrt(i as f64)
@@ -609,7 +609,7 @@ OpenMP)</h2>
         task: build_index()</code></pre>
 <p>Planned primitives are <code>chan(T)</code>, <code>atomic(T)</code>
 and <code>lock(T)</code>. They are reserved words like
-<code>vector</code> (§1).</p>
+<code>vec</code> (§1).</p>
 <h3 id="51-runtime-design">5.1 Runtime design</h3>
 <ul>
 <li><strong>Workers:</strong> one per available CPU
@@ -764,11 +764,11 @@ checked builtins per the overflow policy.</p>
 <h3 id="example-2-par-for-lowered">Example 2: <code>par for</code>
 lowered</h3>
 <p>Builtin generics are mangled with the <code>oc__</code> prefix, so
-<code>vector(f64)</code> becomes <code>oc__vector__f64</code>.</p>
-<div class="sourceCode" id="cb14"><pre class="sourceCode c"><code class="sourceCode c"><span id="cb14-1"><a href="#cb14-1" aria-hidden="true" tabindex="-1"></a><span class="kw">typedef</span> <span class="kw">struct</span> <span class="op">{</span> oc__vector__f64<span class="op">*</span> xs<span class="op">;</span> <span class="op">}</span> hi__par0_ctx<span class="op">;</span></span>
+<code>vec(f64)</code> becomes <code>oc__vec__f64</code>.</p>
+<div class="sourceCode" id="cb14"><pre class="sourceCode c"><code class="sourceCode c"><span id="cb14-1"><a href="#cb14-1" aria-hidden="true" tabindex="-1"></a><span class="kw">typedef</span> <span class="kw">struct</span> <span class="op">{</span> oc__vec__f64<span class="op">*</span> xs<span class="op">;</span> <span class="op">}</span> hi__par0_ctx<span class="op">;</span></span>
 <span id="cb14-2"><a href="#cb14-2" aria-hidden="true" tabindex="-1"></a><span class="dt">static</span> <span class="dt">void</span> hi__par0_body<span class="op">(</span><span class="dt">void</span><span class="op">*</span> c<span class="op">,</span> <span class="dt">size_t</span> lo<span class="op">,</span> <span class="dt">size_t</span> hi<span class="op">)</span> <span class="op">{</span></span>
 <span id="cb14-3"><a href="#cb14-3" aria-hidden="true" tabindex="-1"></a>    <span class="dt">double</span><span class="op">*</span> <span class="dt">restrict</span> d <span class="op">=</span> <span class="op">((</span>hi__par0_ctx<span class="op">*)</span>c<span class="op">)-&gt;</span>xs<span class="op">-&gt;</span>data<span class="op">;</span></span>
-<span id="cb14-4"><a href="#cb14-4" aria-hidden="true" tabindex="-1"></a>    <span class="cf">for</span> <span class="op">(</span><span class="dt">size_t</span> i <span class="op">=</span> lo<span class="op">;</span> i <span class="op">&lt;</span> hi<span class="op">;</span> i<span class="op">++)</span> d<span class="op">[</span>i<span class="op">]</span> <span class="op">=</span> sqrt<span class="op">((</span><span class="dt">double</span><span class="op">)</span>i<span class="op">);</span>   <span class="co">// vectorizable</span></span>
+<span id="cb14-4"><a href="#cb14-4" aria-hidden="true" tabindex="-1"></a>    <span class="cf">for</span> <span class="op">(</span><span class="dt">size_t</span> i <span class="op">=</span> lo<span class="op">;</span> i <span class="op">&lt;</span> hi<span class="op">;</span> i<span class="op">++)</span> d<span class="op">[</span>i<span class="op">]</span> <span class="op">=</span> sqrt<span class="op">((</span><span class="dt">double</span><span class="op">)</span>i<span class="op">);</span>   <span class="co">// vecizable</span></span>
 <span id="cb14-5"><a href="#cb14-5" aria-hidden="true" tabindex="-1"></a><span class="op">}</span></span>
 <span id="cb14-6"><a href="#cb14-6" aria-hidden="true" tabindex="-1"></a>oc_parallel_for<span class="op">(</span><span class="dv">0</span><span class="op">,</span> xs<span class="op">.</span>len<span class="op">,</span> OC_AUTO<span class="op">,</span> hi__par0_body<span class="op">,</span> <span class="op">&amp;</span>ctx<span class="op">);</span></span></code></pre></div>
 <hr />
@@ -796,7 +796,7 @@ assumes a large address space. 32-bit targets need a chunked heap with a
 hashed block table. Do they matter?</li>
 <li><strong>Lexer:</strong> tabs are an error, and 4 spaces is
 canonical.</li>
-<li><strong>How many reserved words?</strong> <code>vector</code>,
+<li><strong>How many reserved words?</strong> <code>vec</code>,
 <code>chan</code>, <code>atomic</code> and <code>lock</code>,
 <code>map(K, V)</code> and <code>set(T)</code> should join them, or live
 in the stdlib prelude? The cost of reserving is that users can never
@@ -817,7 +817,7 @@ plus the atomics shim.</li>
 <code>none</code> backend.</li>
 <li>Immix core: reserved heap, bump allocation, serial mark, line and
 block reclaim, the verifier and <code>GC_STRESS</code>.</li>
-<li>Generics, traits, <code>vector(T)</code> and static.</li>
+<li>Generics, traits, <code>vec(T)</code> and static.</li>
 <li>Scheduler, <code>par for</code>, <code>spawn</code>.</li>
 <li>Parallel prefetching mark and decommit policy.</li>
 <li>Evacuation.</li>

@@ -160,12 +160,22 @@ impl Builder {
 
     fn lower_stmt(&mut self, stmt: &TStmt) {
         match stmt {
-            TStmt::Let { var, ty, value, .. } => {
+            TStmt::Let {
+                var,
+                ty,
+                value,
+                unwrap,
+                ..
+            } => {
                 let v = match value {
                     Some(e) => self.lower_expr(e),
                     None => self.zero(ty),
                 };
-                self.env.insert(*var, v);
+                if let Some(unwrap) = unwrap {
+                    self.lower_let_unwrap(*var, ty, v, unwrap);
+                } else {
+                    self.env.insert(*var, v);
+                }
             }
             TStmt::Assign {
                 target, op, value, ..
@@ -192,6 +202,12 @@ impl Builder {
                 self.env.insert(*var, lo_v);
                 self.lower_loop_values(*var, lo_v, hi_v, body);
             }
+            TStmt::Match {
+                value,
+                enum_id,
+                arms,
+                ..
+            } => self.lower_match(value, *enum_id, arms),
             TStmt::ParFor {
                 var,
                 lo,
@@ -311,6 +327,175 @@ impl Builder {
         self.switch(join);
         self.env = join_env;
         let _ = var_params;
+    }
+
+    fn join_envs(
+        &mut self,
+        pre_env: &HashMap<VarId, ValueId>,
+        live: Vec<(BlockId, HashMap<VarId, ValueId>)>,
+    ) {
+        if live.is_empty() {
+            self.terminated = true;
+            return;
+        }
+        let mut keys: BTreeSet<VarId> = BTreeSet::new();
+        keys.extend(pre_env.keys().copied());
+        for (_, env) in &live {
+            keys.extend(env.keys().copied());
+        }
+        let mut params = Vec::new();
+        let mut join_env = HashMap::new();
+        let mut key_tys = HashMap::new();
+        for key in &keys {
+            let ty = live
+                .iter()
+                .find_map(|(_, env)| env.get(key).or_else(|| pre_env.get(key)))
+                .map(|v| self.value_ty(*v));
+            let Some(ty) = ty else {
+                continue;
+            };
+            let param = self.value(ty.clone());
+            params.push((param, ty.clone()));
+            join_env.insert(*key, param);
+            key_tys.insert(*key, ty);
+        }
+        let join = self.func.blocks.len() as BlockId;
+        self.func.blocks.push(Block {
+            params,
+            insts: Vec::new(),
+            term: Terminator::Unreachable,
+        });
+        for (end, env) in live {
+            self.switch(end);
+            let mut args = Vec::new();
+            for key in &keys {
+                if let Some(v) = env.get(key).or_else(|| pre_env.get(key)) {
+                    args.push(*v);
+                } else if let Some(ty) = key_tys.get(key) {
+                    args.push(self.zero(ty));
+                }
+            }
+            self.br(join, args);
+        }
+        self.switch(join);
+        self.env = join_env;
+    }
+
+    fn lower_let_unwrap(&mut self, var: VarId, ty: &Ty, enum_v: ValueId, unwrap: &TUnwrap) {
+        let pre_env = self.env.clone();
+        let tag = self.value(Ty::i32());
+        self.emit(Inst::EnumTag {
+            dst: tag,
+            value: enum_v,
+            enum_id: unwrap.enum_id,
+        });
+        let ok_tag = self.const_value(ConstValue::Int(unwrap.ok_variant as i128), Ty::i32());
+        let cond = self.value(Ty::Bool);
+        self.emit(Inst::Cmp {
+            dst: cond,
+            op: BinOp::Eq,
+            ty: Ty::i32(),
+            lhs: tag,
+            rhs: ok_tag,
+        });
+        let some_block = self.new_block();
+        let none_block = self.new_block();
+        self.cond_br(cond, some_block, Vec::new(), none_block, Vec::new());
+
+        self.switch(some_block);
+        self.env = pre_env.clone();
+        let payload = self.value(unwrap.payload_ty.clone());
+        self.emit(Inst::EnumPayload {
+            dst: payload,
+            value: enum_v,
+            enum_id: unwrap.enum_id,
+            variant: unwrap.ok_variant,
+            ty: unwrap.payload_ty.clone(),
+        });
+        self.env.insert(var, payload);
+        let some_live = !self.terminated;
+        let some_env = self.env.clone();
+        let some_end = self.current;
+
+        self.switch(none_block);
+        self.env = pre_env.clone();
+        self.lower_stmts(&unwrap.else_body);
+        let none_live = !self.terminated;
+        if none_live {
+            let zero = self.zero(ty);
+            self.env.insert(var, zero);
+        }
+        let none_env = self.env.clone();
+        let none_end = self.current;
+
+        let mut live = Vec::new();
+        if some_live {
+            live.push((some_end, some_env));
+        }
+        if none_live {
+            live.push((none_end, none_env));
+        }
+        self.join_envs(&pre_env, live);
+    }
+
+    fn lower_match(&mut self, value: &TExpr, enum_id: EnumId, arms: &[TMatchArm]) {
+        let enum_v = self.lower_expr(value);
+        let pre_env = self.env.clone();
+        let mut live = Vec::new();
+        let mut matched_wildcard = false;
+        for arm in arms {
+            let Some(variant) = arm.variant else {
+                self.env = pre_env.clone();
+                self.lower_stmts(&arm.body);
+                if !self.terminated {
+                    live.push((self.current, self.env.clone()));
+                }
+                matched_wildcard = true;
+                break;
+            };
+            let tag = self.value(Ty::i32());
+            self.emit(Inst::EnumTag {
+                dst: tag,
+                value: enum_v,
+                enum_id,
+            });
+            let tag_value = self.const_value(ConstValue::Int(variant as i128), Ty::i32());
+            let cond = self.value(Ty::Bool);
+            self.emit(Inst::Cmp {
+                dst: cond,
+                op: BinOp::Eq,
+                ty: Ty::i32(),
+                lhs: tag,
+                rhs: tag_value,
+            });
+            let body = self.new_block();
+            let next = self.new_block();
+            self.cond_br(cond, body, Vec::new(), next, Vec::new());
+
+            self.switch(body);
+            self.env = pre_env.clone();
+            if let Some((var, binding_ty)) = arm.bindings.first() {
+                let payload = self.value(binding_ty.clone());
+                self.emit(Inst::EnumPayload {
+                    dst: payload,
+                    value: enum_v,
+                    enum_id,
+                    variant,
+                    ty: binding_ty.clone(),
+                });
+                self.env.insert(*var, payload);
+            }
+            self.lower_stmts(&arm.body);
+            if !self.terminated {
+                live.push((self.current, self.env.clone()));
+            }
+            self.switch(next);
+            self.env = pre_env.clone();
+        }
+        if !matched_wildcard && !self.terminated {
+            live.push((self.current, self.env.clone()));
+        }
+        self.join_envs(&pre_env, live);
     }
 
     fn lower_while(&mut self, cond: &TExpr, body: &[TStmt]) {
@@ -999,7 +1184,9 @@ impl Builder {
 
     fn lower_expr(&mut self, expr: &TExpr) -> ValueId {
         if let Some(c) = &expr.constant {
-            return self.const_value(c.clone(), expr.ty.clone());
+            if !matches!(expr.kind, TExprKind::List(_)) {
+                return self.const_value(c.clone(), expr.ty.clone());
+            }
         }
         match &expr.kind {
             TExprKind::Const(v) => self.const_value(v.clone(), expr.ty.clone()),
@@ -1152,14 +1339,29 @@ impl Builder {
                 let base_v = self.lower_expr(base);
                 let index_v = self.lower_expr(index);
                 let elem = expr.ty.clone();
-                let dst = self.value(elem.clone());
-                self.emit(Inst::VectorGet {
-                    dst,
-                    vec: base_v,
-                    index: index_v,
-                    elem,
-                });
-                dst
+                let is_vec = matches!(base.ty, Ty::Vector(_))
+                    || matches!(&base.ty, Ty::Ref(inner) if matches!(**inner, Ty::Vector(_)));
+                if is_vec {
+                    let dst = self.value(elem.clone());
+                    self.emit(Inst::VectorGet {
+                        dst,
+                        vec: base_v,
+                        index: index_v,
+                        elem,
+                    });
+                    dst
+                } else {
+                    let ptr = self.value(Ty::Ref(Box::new(elem.clone())));
+                    self.emit(Inst::ElemPtr {
+                        dst: ptr,
+                        base: base_v,
+                        index: index_v,
+                        elem_ty: elem.clone(),
+                    });
+                    let dst = self.value(elem.clone());
+                    self.emit(Inst::Load { dst, ptr, ty: elem });
+                    dst
+                }
             }
             TExprKind::Cast { value, to } => {
                 let v = self.lower_expr(value);
@@ -1212,6 +1414,200 @@ impl Builder {
                     payload: p,
                 });
                 dst
+            }
+            TExprKind::EnumTag { value, enum_id } => {
+                let v = self.lower_expr(value);
+                let dst = self.value(Ty::i32());
+                self.emit(Inst::EnumTag {
+                    dst,
+                    value: v,
+                    enum_id: *enum_id,
+                });
+                dst
+            }
+            TExprKind::EnumPayload {
+                value,
+                enum_id,
+                variant,
+                ty,
+            } => {
+                let v = self.lower_expr(value);
+                let dst = self.value(ty.clone());
+                self.emit(Inst::EnumPayload {
+                    dst,
+                    value: v,
+                    enum_id: *enum_id,
+                    variant: *variant,
+                    ty: ty.clone(),
+                });
+                dst
+            }
+            TExprKind::Try {
+                value,
+                enum_id,
+                ok_variant,
+                err_variant,
+                err_ty,
+            } => {
+                let enum_v = self.lower_expr(value);
+                let tag = self.value(Ty::i32());
+                self.emit(Inst::EnumTag {
+                    dst: tag,
+                    value: enum_v,
+                    enum_id: *enum_id,
+                });
+                let err_tag = self.const_value(ConstValue::Int(*err_variant as i128), Ty::i32());
+                let cond = self.value(Ty::Bool);
+                self.emit(Inst::Cmp {
+                    dst: cond,
+                    op: BinOp::Eq,
+                    ty: Ty::i32(),
+                    lhs: tag,
+                    rhs: err_tag,
+                });
+                let err_block = self.new_block();
+                let ok_block = self.new_block();
+                self.cond_br(cond, err_block, Vec::new(), ok_block, Vec::new());
+
+                self.switch(err_block);
+                let err_payload = self.value(err_ty.clone());
+                self.emit(Inst::EnumPayload {
+                    dst: err_payload,
+                    value: enum_v,
+                    enum_id: *enum_id,
+                    variant: *err_variant,
+                    ty: err_ty.clone(),
+                });
+                let result = self.value(value.ty.clone());
+                self.emit(Inst::EnumNew {
+                    dst: result,
+                    enum_id: *enum_id,
+                    variant: *err_variant,
+                    payload: Some(err_payload),
+                });
+                self.ret(Some(result));
+
+                self.switch(ok_block);
+                let dst = self.value(expr.ty.clone());
+                self.emit(Inst::EnumPayload {
+                    dst,
+                    value: enum_v,
+                    enum_id: *enum_id,
+                    variant: *ok_variant,
+                    ty: expr.ty.clone(),
+                });
+                dst
+            }
+            TExprKind::GetOption {
+                base,
+                index,
+                elem,
+                option_id,
+                some_variant,
+                none_variant,
+            } => {
+                let base_v = self.lower_expr(base);
+                let index_v = self.lower_expr(index);
+                let len = match &base.ty {
+                    Ty::Array(_, n) => self.const_value(ConstValue::Int(*n as i128), Ty::usize()),
+                    Ty::Ref(inner) if matches!(**inner, Ty::Array(_, _)) => {
+                        if let Ty::Ref(inner) = &base.ty {
+                            if let Ty::Array(_, n) = &**inner {
+                                self.const_value(ConstValue::Int(*n as i128), Ty::usize())
+                            } else {
+                                self.zero(&Ty::usize())
+                            }
+                        } else {
+                            self.zero(&Ty::usize())
+                        }
+                    }
+                    _ => {
+                        let dst = self.value(Ty::usize());
+                        self.emit(Inst::VectorLen { dst, vec: base_v });
+                        dst
+                    }
+                };
+                let cond = self.value(Ty::Bool);
+                self.emit(Inst::Cmp {
+                    dst: cond,
+                    op: BinOp::Lt,
+                    ty: Ty::usize(),
+                    lhs: index_v,
+                    rhs: len,
+                });
+                let found = self.new_block();
+                let missing = self.new_block();
+                self.cond_br(cond, found, Vec::new(), missing, Vec::new());
+
+                self.switch(found);
+                let is_vec = matches!(base.ty, Ty::Vector(_))
+                    || matches!(&base.ty, Ty::Ref(inner) if matches!(**inner, Ty::Vector(_)));
+                let value = if is_vec {
+                    let dst = self.value(elem.clone());
+                    self.emit(Inst::VectorGet {
+                        dst,
+                        vec: base_v,
+                        index: index_v,
+                        elem: elem.clone(),
+                    });
+                    dst
+                } else {
+                    let ptr = self.value(Ty::Ref(Box::new(elem.clone())));
+                    self.emit(Inst::ElemPtr {
+                        dst: ptr,
+                        base: base_v,
+                        index: index_v,
+                        elem_ty: elem.clone(),
+                    });
+                    let dst = self.value(elem.clone());
+                    self.emit(Inst::Load {
+                        dst,
+                        ptr,
+                        ty: elem.clone(),
+                    });
+                    dst
+                };
+                let some = self.value(expr.ty.clone());
+                self.emit(Inst::EnumNew {
+                    dst: some,
+                    enum_id: *option_id,
+                    variant: *some_variant,
+                    payload: Some(value),
+                });
+                let found_live = !self.terminated;
+                let found_env = self.env.clone();
+                let found_end = self.current;
+
+                self.switch(missing);
+                let none = self.value(expr.ty.clone());
+                self.emit(Inst::EnumNew {
+                    dst: none,
+                    enum_id: *option_id,
+                    variant: *none_variant,
+                    payload: None,
+                });
+                let missing_live = !self.terminated;
+                let missing_env = self.env.clone();
+                let missing_end = self.current;
+
+                let join = self.func.blocks.len() as BlockId;
+                let param = self.value(expr.ty.clone());
+                self.func.blocks.push(Block {
+                    params: vec![(param, expr.ty.clone())],
+                    insts: Vec::new(),
+                    term: Terminator::Unreachable,
+                });
+                if found_live {
+                    self.switch(found_end);
+                    self.br(join, vec![some]);
+                }
+                if missing_live {
+                    self.switch(missing_end);
+                    self.br(join, vec![none]);
+                }
+                let _ = (found_env, missing_env);
+                self.switch(join);
+                param
             }
             TExprKind::VectorNew { elem, cap } => {
                 let cap_v = self.lower_expr(cap);
@@ -1284,8 +1680,32 @@ impl Builder {
                 self.const_value(ConstValue::Unit, Ty::Void)
             }
             TExprKind::List(items) => {
-                let _ = items;
-                self.const_value(ConstValue::Unit, expr.ty.clone())
+                let elem_ty = match &expr.ty {
+                    Ty::Array(elem, _) => (**elem).clone(),
+                    _ => Ty::Void,
+                };
+                let dst = self.value(expr.ty.clone());
+                self.emit(Inst::Alloca {
+                    dst,
+                    ty: expr.ty.clone(),
+                });
+                for (i, item) in items.iter().enumerate() {
+                    let value = self.lower_expr(item);
+                    let index = self.const_value(ConstValue::Int(i as i128), Ty::usize());
+                    let ptr = self.value(Ty::Ref(Box::new(elem_ty.clone())));
+                    self.emit(Inst::ElemPtr {
+                        dst: ptr,
+                        base: dst,
+                        index,
+                        elem_ty: elem_ty.clone(),
+                    });
+                    self.emit(Inst::Store {
+                        ptr,
+                        value,
+                        ty: elem_ty.clone(),
+                    });
+                }
+                dst
             }
             TExprKind::Spawn(inner) => self.lower_spawn(inner, &expr.ty),
             TExprKind::Join { value } => self.lower_join(value, &expr.ty),
@@ -1298,6 +1718,21 @@ impl Builder {
             Builtin::Print => {
                 for arg in args {
                     let ty = self.value_ty(*arg);
+                    if let Ty::Enum(id) = ty {
+                        let tag = self.value(Ty::i32());
+                        self.emit(Inst::EnumTag {
+                            dst: tag,
+                            value: *arg,
+                            enum_id: id,
+                        });
+                        self.emit(Inst::Call {
+                            dst: None,
+                            target: FnRef::Runtime("oc_print_i32".into()),
+                            args: vec![tag],
+                            ret: Ty::Void,
+                        });
+                        continue;
+                    }
                     let name = print_name(&ty);
                     self.emit(Inst::Call {
                         dst: None,

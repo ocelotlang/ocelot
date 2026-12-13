@@ -193,6 +193,7 @@ pub enum Stmt {
         name_span: Span,
         ty: Option<TypeExpr>,
         value: Option<Expr>,
+        else_body: Option<Vec<Stmt>>,
         span: Span,
     },
     Assign {
@@ -247,6 +248,11 @@ pub enum Stmt {
         body: Vec<Stmt>,
         span: Span,
     },
+    Match {
+        value: Expr,
+        arms: Vec<MatchArm>,
+        span: Span,
+    },
     Break {
         span: Span,
     },
@@ -272,6 +278,7 @@ impl Stmt {
             | Stmt::ParBlock { span, .. }
             | Stmt::StaticIf { span, .. }
             | Stmt::StaticFor { span, .. }
+            | Stmt::Match { span, .. }
             | Stmt::Break { span }
             | Stmt::Continue { span }
             | Stmt::Assert { span, .. } => *span,
@@ -296,6 +303,26 @@ pub struct ReduceClause {
     pub var: String,
     pub var_span: Span,
     pub span: Span,
+}
+
+#[derive(Clone, Debug)]
+pub struct MatchArm {
+    pub pattern: Pattern,
+    pub body: Vec<Stmt>,
+    pub span: Span,
+}
+
+#[derive(Clone, Debug)]
+pub enum Pattern {
+    Variant {
+        name: String,
+        name_span: Span,
+        bindings: Vec<(String, Span)>,
+        span: Span,
+    },
+    Wildcard {
+        span: Span,
+    },
 }
 
 #[derive(Clone, Debug)]
@@ -344,6 +371,7 @@ pub enum ExprKind {
     },
     Spawn(Box<Expr>),
     Static(Box<Expr>),
+    Try(Box<Expr>),
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

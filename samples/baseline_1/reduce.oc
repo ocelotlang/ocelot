@@ -1,5 +1,5 @@
 fn main():
-    var xs = vector(i32)(100000)
+    var xs = vec(i32)(100000)
     for i in range(100000):
         xs[i] = i
     var total = 0

@@ -68,6 +68,31 @@ pub enum TExprKind {
         variant: usize,
         payload: Option<Box<TExpr>>,
     },
+    EnumTag {
+        value: Box<TExpr>,
+        enum_id: EnumId,
+    },
+    EnumPayload {
+        value: Box<TExpr>,
+        enum_id: EnumId,
+        variant: usize,
+        ty: Ty,
+    },
+    GetOption {
+        base: Box<TExpr>,
+        index: Box<TExpr>,
+        elem: Ty,
+        option_id: EnumId,
+        some_variant: usize,
+        none_variant: usize,
+    },
+    Try {
+        value: Box<TExpr>,
+        enum_id: EnumId,
+        ok_variant: usize,
+        err_variant: usize,
+        err_ty: Ty,
+    },
     VectorNew {
         elem: Ty,
         cap: Box<TExpr>,
@@ -130,12 +155,30 @@ pub struct TFunction {
 }
 
 #[derive(Clone, Debug)]
+pub struct TUnwrap {
+    pub enum_id: EnumId,
+    pub ok_variant: usize,
+    pub err_variant: usize,
+    pub payload_ty: Ty,
+    pub else_body: Vec<TStmt>,
+}
+
+#[derive(Clone, Debug)]
+pub struct TMatchArm {
+    pub variant: Option<usize>,
+    pub bindings: Vec<(VarId, Ty)>,
+    pub body: Vec<TStmt>,
+    pub span: Span,
+}
+
+#[derive(Clone, Debug)]
 pub enum TStmt {
     Let {
         var: VarId,
         name: String,
         ty: Ty,
         value: Option<TExpr>,
+        unwrap: Option<TUnwrap>,
         span: Span,
     },
     Assign {
@@ -165,6 +208,12 @@ pub enum TStmt {
         lo: TExpr,
         hi: TExpr,
         body: Vec<TStmt>,
+        span: Span,
+    },
+    Match {
+        value: TExpr,
+        enum_id: EnumId,
+        arms: Vec<TMatchArm>,
         span: Span,
     },
     ParFor {
@@ -200,6 +249,7 @@ impl TStmt {
             | TStmt::If { span, .. }
             | TStmt::While { span, .. }
             | TStmt::ForRange { span, .. }
+            | TStmt::Match { span, .. }
             | TStmt::ParFor { span, .. }
             | TStmt::ParBlock { span, .. }
             | TStmt::Assert { span, .. }

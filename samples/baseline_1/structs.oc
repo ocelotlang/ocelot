@@ -13,7 +13,7 @@ fn main():
     q.first = 9
     print(q.first)
 
-    var v = vector(i32)(0)
+    var v = vec(i32)(0)
     v.push(10)
     v.push(20)
     print(v.len)

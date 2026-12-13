@@ -1,0 +1,12 @@
+fn find(xs vec(i32), x i32) Option(usize):
+    for i in range(xs.len):
+        if xs[i] == x:
+            return Some(i)
+    return None
+
+var xs = vec(i32)(3)
+match find(xs, 0):
+    Some(i):
+        print(i)
+    None:
+        print(-1)

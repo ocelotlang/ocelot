@@ -102,6 +102,18 @@ pub enum Inst {
         variant: usize,
         payload: Option<ValueId>,
     },
+    EnumTag {
+        dst: ValueId,
+        value: ValueId,
+        enum_id: u32,
+    },
+    EnumPayload {
+        dst: ValueId,
+        value: ValueId,
+        enum_id: u32,
+        variant: usize,
+        ty: Ty,
+    },
     VectorNew {
         dst: ValueId,
         elem: Ty,

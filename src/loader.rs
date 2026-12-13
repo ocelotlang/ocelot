@@ -619,13 +619,22 @@ impl<'d> Renamer<'d> {
     fn stmt(&mut self, stmt: &mut Stmt) {
         match stmt {
             Stmt::Let {
-                name, ty, value, ..
+                name,
+                ty,
+                value,
+                else_body,
+                ..
             } => {
                 if let Some(v) = value {
                     self.expr(v);
                 }
                 if let Some(ty) = ty {
                     self.type_expr(ty);
+                }
+                if let Some(body) = else_body {
+                    self.push();
+                    self.stmts(body);
+                    self.pop();
                 }
                 self.define(name);
             }
@@ -678,6 +687,19 @@ impl<'d> Renamer<'d> {
                 self.define(var);
                 self.stmts(body);
                 self.pop();
+            }
+            Stmt::Match { value, arms, .. } => {
+                self.expr(value);
+                for arm in arms {
+                    self.push();
+                    if let Pattern::Variant { bindings, .. } = &arm.pattern {
+                        for (name, _) in bindings {
+                            self.define(name);
+                        }
+                    }
+                    self.stmts(&mut arm.body);
+                    self.pop();
+                }
             }
             Stmt::ParFor {
                 var,
@@ -827,7 +849,9 @@ impl<'d> Renamer<'d> {
                 self.expr(value);
                 self.pop();
             }
-            ExprKind::Spawn(inner) | ExprKind::Static(inner) => self.expr(inner),
+            ExprKind::Spawn(inner) | ExprKind::Static(inner) | ExprKind::Try(inner) => {
+                self.expr(inner)
+            }
             ExprKind::Int(_) | ExprKind::Float(_) | ExprKind::Str(_) | ExprKind::Bool(_) => {}
         }
     }

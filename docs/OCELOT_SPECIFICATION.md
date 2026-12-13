@@ -9,12 +9,12 @@
 
 - Locals are declared with prefix `var`. Assignment without `var` updates an existing local; declaring a new local without `var` is an error.
 - The `new` keyword is gone. `T(...)` constructs a value directly, while `make T(...)` returns a heap-allocated `ref T`.
-- `vector(T)(n)` constructs a vector. The `.new` method no longer exists.
+- `vec(T)(n)` constructs a vec. The `.new` method no longer exists.
 
 ## What changed from v0.2
 
 - The CLI uses Plan 9 style flags throughout: a single dash, with the value as a separate argument (`-target linux`, not `--target=linux`). §6 collects every flag in one table.
-- **No `!` syntax and no implicit namespaces.** Common generic containers are reserved words and are always in scope, so there is no `oce::`, `builtin::` or `Foo!(T)`. `vector(T)` is the first of these (§1). Explicit instantiation of user generics is plain `f(T)(args)`, resolved by name lookup. (v0.5 added explicit module qualifiers; see §1.1.)
+- **No `!` syntax and no implicit namespaces.** Common generic containers are reserved words and are always in scope, so there is no `oce::`, `builtin::` or `Foo!(T)`. `vec(T)` is the first of these (§1). Explicit instantiation of user generics is plain `f(T)(args)`, resolved by name lookup. (v0.5 added explicit module qualifiers; see §1.1.)
 - **Platform abstraction layer (PAL):** `ocpal.h` / `ocpal_*.c` is the only code that knows about an OS. There are no pthread calls in the scheduler or the GC.
 - **Runtime and GC rewritten for speed:** reserved-address-space heap with side metadata, no alloc bits on the fast path, bitmap hole search, prefetching parallel marking, lazy sweep, and a lazy-splitting scheduler.
 
@@ -116,7 +116,7 @@ test "add works as expected":
     assert add(1, 2) == 3
 ```
 
-- **Types and values use the same syntax everywhere.** `vector(f64)` is valid in type position and in expression position (`vector(f64)(16)` constructs a vector of length 16).
+- **Types and values use the same syntax everywhere.** `vec(f64)` is valid in type position and in expression position (`vec(f64)(16)` constructs a vec of length 16).
 - **Disambiguating `f(A)(B)`:** the parser accepts any chain of call groups. Name resolution then decides: if `f` resolves to a declaration with a compile-time list, the first group is that list. Otherwise it is an ordinary call whose result is called again. Ocelot has no currying, so a declaration is either generic or not, and the rule never depends on argument shapes.
 - This means the grammar stays context-free, with one small rewrite in the resolver instead of a special token.
 - `_` in a compile-time list means "infer this one". Omitting the whole first group infers everything.
@@ -130,24 +130,24 @@ These are reserved words. They are always in scope, cannot be redefined or shado
 
 | word        | meaning                              |
 | ----------- | ------------------------------------ |
-| `vector(T)` | growable contiguous array, GC-backed |
+| `vec(T)` | growable contiguous array, GC-backed |
 | `chan(T)`   | bounded MPMC channel (planned)       |
 | `atomic(T)` | atomic cell (planned)                |
 | `lock(T)`   | mutex that owns its data (planned)   |
 
 `Option(T)`, `Result(T, E)` and `Future(T)` are ordinary generic types defined in the always-imported prelude. They are not reserved, but they are in scope without qualification.
 
-`vector(T)` is a value type. Conceptually:
+`vec(T)` is a value type. Conceptually:
 
 ```
 # builtin, shown for reference only; not user-declarable
-type vector(T):
+type vec(T):
     data ref T
     len  usize
     cap  usize
 ```
 
-Construction is `vector(T)(n)`. Methods are `push`, `pop`, `len`, `slice`, `clear` and so on. Indexing `v[i]` is bounds-checked. The compiler knows `vector` directly, so it can special-case growth, bulk copies and `par for` over `range(v.len)`.
+Construction is `vec(T)(n)`. Methods are `push`, `pop`, `len`, `slice`, `clear` and so on. Indexing `v[i]` is bounds-checked. The compiler knows `vec` directly, so it can special-case growth, bulk copies and `par for` over `range(v.len)`.
 
 ### Traits, types, refs
 
@@ -163,9 +163,9 @@ inst Num of i32:
     pure fn add(a i32, b i32) i32:
         return a + b
 
-inst Num of vector(T) where T: Num:       # generic instance
-    pure fn zero() vector(T):
-        return vector(T)(0)
+inst Num of vec(T) where T: Num:       # generic instance
+    pure fn zero() vec(T):
+        return vec(T)(0)
     ...
 
 type Pair(A, B):             # user value type: plain C struct, copied on assignment
@@ -316,7 +316,7 @@ Overhead is about 1.6% of heap.
 - An 8-byte header consists of `u32 type_id` and `u32 aux` (array length, or flags such as pinned and forwarded). A large array adds an extra 8-byte length word. One constant 64-bit store writes the header at allocation.
 - Objects are 16-byte granular. Types with alignment over 8 use a 16-byte header.
 - The type descriptor table is indexed by `type_id`: size, scan kind (`NOSCAN`, `BITMAP64` inline for ≤64 words, `OFFSETS`, `REFARRAY`), and element stride for arrays.
-- `vector(T)` buffers are `REFARRAY` when `T` contains refs and `NOSCAN` otherwise, so `vector(f64)` data is never traced.
+- `vec(T)` buffers are `REFARRAY` when `T` contains refs and `NOSCAN` otherwise, so `vec(f64)` data is never traced.
 
 ### 4.3 Allocation
 
@@ -400,7 +400,7 @@ The cost is bounded by one hole (≤ 32 KB) per distinct stack candidate. A stac
 
 ```
 fn main():
-    var xs = vector(f64)(1_000_000)
+    var xs = vec(f64)(1_000_000)
 
     par for i in range(xs.len):
         xs[i] = sqrt(i as f64)
@@ -418,7 +418,7 @@ fn main():
         task: build_index()
 ```
 
-Planned primitives are `chan(T)`, `atomic(T)` and `lock(T)`. They are reserved words like `vector` (§1).
+Planned primitives are `chan(T)`, `atomic(T)` and `lock(T)`. They are reserved words like `vec` (§1).
 
 ### 5.1 Runtime design
 
@@ -509,13 +509,13 @@ int main(int argc, char** argv) {
 
 ### Example 2: `par for` lowered
 
-Builtin generics are mangled with the `oc__` prefix, so `vector(f64)` becomes `oc__vector__f64`.
+Builtin generics are mangled with the `oc__` prefix, so `vec(f64)` becomes `oc__vec__f64`.
 
 ```c
-typedef struct { oc__vector__f64* xs; } hi__par0_ctx;
+typedef struct { oc__vec__f64* xs; } hi__par0_ctx;
 static void hi__par0_body(void* c, size_t lo, size_t hi) {
     double* restrict d = ((hi__par0_ctx*)c)->xs->data;
-    for (size_t i = lo; i < hi; i++) d[i] = sqrt((double)i);   // vectorizable
+    for (size_t i = lo; i < hi; i++) d[i] = sqrt((double)i);   // vecizable
 }
 oc_parallel_for(0, xs.len, OC_AUTO, hi__par0_body, &ctx);
 ```
@@ -532,7 +532,7 @@ oc_parallel_for(0, xs.len, OC_AUTO, hi__par0_body, &ctx);
 6. **`print`:** variadic, resolved at static per argument type.
 7. **Windows ARM64 and 32-bit:** the reserved-range heap assumes a large address space. 32-bit targets need a chunked heap with a hashed block table. Do they matter?
 8. **Lexer:** tabs are an error, and 4 spaces is canonical.
-9. **How many reserved words?** `vector`, `chan`, `atomic` and `lock`, `map(K, V)` and `set(T)` should join them, or live in the stdlib prelude? The cost of reserving is that users can never name their own `map`. The benefit is that the compiler can specialize them.
+9. **How many reserved words?** `vec`, `chan`, `atomic` and `lock`, `map(K, V)` and `set(T)` should join them, or live in the stdlib prelude? The cost of reserving is that users can never name their own `map`. The benefit is that the compiler can specialize them.
 10. **Resolver-time disambiguation of `f(A)(B)`:** this keeps the surface syntax clean, but it means the parser alone can't tell a type argument list from a call. That is fine for the compiler, but tooling that only parses (formatters, syntax highlighters) will see `f(A)(B)` as a plain double call.
 
 ### Suggested build order
@@ -540,7 +540,7 @@ oc_parallel_for(0, xs.len, OC_AUTO, hi__par0_body, &ctx);
 1. PAL (`win32`, `linux`, `darwin`) plus the atomics shim.
 2. Lexer, parser, monomorphic typechecker and C emit, running on the `none` backend.
 3. Immix core: reserved heap, bump allocation, serial mark, line and block reclaim, the verifier and `GC_STRESS`.
-4. Generics, traits, `vector(T)` and static.
+4. Generics, traits, `vec(T)` and static.
 5. Scheduler, `par for`, `spawn`.
 6. Parallel prefetching mark and decommit policy.
 7. Evacuation.

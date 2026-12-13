@@ -1,4 +1,4 @@
 fn main():
-    var xs = vector(f64)(10)
+    var xs = vec(f64)(10)
     for i in range(3):
         xs[i] = sqrt(i as f64)

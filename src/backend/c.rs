@@ -105,7 +105,11 @@ fn emit_types(program: &Program, out: &mut String) {
         let _ = writeln!(out, "typedef struct {} {};", s.c_name, s.c_name);
     }
     for e in &program.enums {
-        let _ = writeln!(out, "typedef int32_t {};", e.c_name);
+        if enum_has_payload(e) {
+            let _ = writeln!(out, "typedef struct {} {};", e.c_name, e.c_name);
+        } else {
+            let _ = writeln!(out, "typedef int32_t {};", e.c_name);
+        }
     }
     out.push('\n');
     for s in &program.structs {
@@ -116,7 +120,26 @@ fn emit_types(program: &Program, out: &mut String) {
         }
         out.push_str("};\n");
     }
+    for e in &program.enums {
+        if !enum_has_payload(e) {
+            continue;
+        }
+        let _ = writeln!(out, "struct {} {{", e.c_name);
+        out.push_str("  int32_t tag;\n");
+        out.push_str("  union {\n");
+        for (tag, variant) in e.variants.iter().enumerate() {
+            if let Some(payload) = &variant.payload {
+                let _ = writeln!(out, "    {} v{};", c_type(payload, program), tag);
+            }
+        }
+        out.push_str("  } value;\n");
+        out.push_str("};\n");
+    }
     out.push('\n');
+}
+
+fn enum_has_payload(e: &crate::sem::program::EnumInfo) -> bool {
+    e.variants.iter().any(|v| v.payload.is_some())
 }
 
 fn emit_descriptors(program: &Program, table: &TypeTable, out: &mut String) {
@@ -604,8 +627,45 @@ fn emit_inst(program: &Program, table: &TypeTable, func: &Function, inst: &Inst,
                 let _ = writeln!(out, "  v{}->{} = v{};", dst, field.name, arg);
             }
         }
-        Inst::EnumNew { dst, .. } => {
-            let _ = writeln!(out, "  memset(&v{}, 0, sizeof(v{}));", dst, dst);
+        Inst::EnumNew {
+            dst,
+            enum_id,
+            variant,
+            payload,
+        } => {
+            let info = program.enum_by_id(*enum_id);
+            if enum_has_payload(info) {
+                let _ = writeln!(out, "  memset(&v{}, 0, sizeof(v{}));", dst, dst);
+                let _ = writeln!(out, "  v{}.tag = {};", dst, variant);
+                if let Some(payload) = payload {
+                    let _ = writeln!(out, "  v{}.value.v{} = v{};", dst, variant, payload);
+                }
+            } else {
+                let _ = writeln!(out, "  v{} = {};", dst, variant);
+            }
+        }
+        Inst::EnumTag {
+            dst,
+            value,
+            enum_id,
+        } => {
+            let info = program.enum_by_id(*enum_id);
+            if enum_has_payload(info) {
+                let _ = writeln!(out, "  v{} = v{}.tag;", dst, value);
+            } else {
+                let _ = writeln!(out, "  v{} = v{};", dst, value);
+            }
+        }
+        Inst::EnumPayload {
+            dst,
+            value,
+            enum_id,
+            variant,
+            ty,
+        } => {
+            let _ = program.enum_by_id(*enum_id);
+            let _ = ty;
+            let _ = writeln!(out, "  v{} = v{}.value.v{};", dst, value, variant);
         }
         Inst::VectorNew { dst, elem, cap } => {
             let _ = writeln!(

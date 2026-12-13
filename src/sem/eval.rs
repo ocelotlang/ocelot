@@ -174,6 +174,9 @@ impl<'a> Interp<'a> {
                         return Err("assertion failed during comptime evaluation".into());
                     }
                 }
+                TStmt::Match { .. } => {
+                    return Err("match is not supported at comptime".into());
+                }
                 TStmt::Break { .. } | TStmt::Continue { .. } => {}
             }
         }

@@ -315,9 +315,11 @@ fn build(
                     return Ok(code);
                 }
                 Ok(false) => {
+                    let _ = fs::remove_file(dir.join("stdatomic.h"));
                     eprintln!("oce: tcc compilation failed; falling back to {}", opts.cc);
                 }
                 Err(e) => {
+                    let _ = fs::remove_file(dir.join("stdatomic.h"));
                     eprintln!("oce: tcc failed ({}); falling back to {}", e, opts.cc);
                 }
             }

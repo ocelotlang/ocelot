@@ -5,7 +5,7 @@ type Pair(A, B):
 fn main():
     var a = Pair(1, 2.0)
     var b = make Pair(i32, f64)(3, 4.0)
-    var v = vector(i32)(3)
+    var v = vec(i32)(3)
     v[0] = 7
     print(a.first)
     print(b.second)

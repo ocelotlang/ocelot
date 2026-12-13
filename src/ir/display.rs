@@ -130,6 +130,21 @@ fn inst_text(inst: &Inst, _func: &Function) -> String {
             variant,
             payload,
         } => format!("v{} = enum #{} . {} {:?}", dst, enum_id, variant, payload),
+        Inst::EnumTag {
+            dst,
+            value,
+            enum_id,
+        } => format!("v{} = enum.tag #{} (v{})", dst, enum_id, value),
+        Inst::EnumPayload {
+            dst,
+            value,
+            enum_id,
+            variant,
+            ty,
+        } => format!(
+            "v{} = enum.payload<{}> #{} . {} (v{})",
+            dst, ty, enum_id, variant, value
+        ),
         Inst::VectorNew { dst, elem, cap } => {
             format!("v{} = vec.new<{}>(v{})", dst, elem, cap)
         }
