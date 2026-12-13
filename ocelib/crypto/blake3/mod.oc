@@ -1,4 +1,5 @@
-# BLAKE3 hashing, extended output, keyed hashing, and key derivation.
+## BLAKE3 hashing, extended output, keyed hashing, and key derivation.
+
 use std/encoding/hex
 
 const OUT_LEN = 32
