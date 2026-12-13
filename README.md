@@ -7,7 +7,7 @@ Ocelot is a elegant, ergonomic programming language that aims to solve the follo
 - Rigidity in existing programming languages with regards to memory safety, a programming language should be able to be both safe and ergonomic.
 - Lack of functional ergonomics in Pythonic/No-Brace system programming languages (think Nelua, Nim, etc...)
 
-The full specification will be available as a link to this README, once it is completed.
+The full specification will be available as a link from this README, once it is completed.
 
 ## Example
 
