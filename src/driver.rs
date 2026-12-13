@@ -416,10 +416,28 @@ fn explain(code: &str) -> String {
 
 fn usage() {
     eprintln!(
-        "usage: oce [command] [flags] file.oc\n\
-         commands: run (default), build, emit-c, emit-ir, explain\n\
-         flags: -o file -cc compiler -target os/arch -threads backend\n\
-         \x20      -deterministic -gc-verify -diag fmt -ascii -color mode\n\
-         \x20      -errtrace -werror -keep"
+        r#"usage: oce [command] [flags] file.oc
+
+ commands:
+     run             compile and run the ocelot program
+     build           build the program into an executable
+     emit-c          emit the generated code for the program
+     emit-ir         emit the generated IR code for the program
+     explain         explain a given error message
+
+ flags:
+     -o  file        the output file
+     -cc compiler    the compiler to use for the generated code
+     -target os/arch the target os/architecture
+     -threads b/e    the threading backend
+     -deterministic  static chunking and ordered combination
+     -gc-verify      enable gc verification
+     -diag fmt       format of the diagnostics
+     -ascii          force non-unicode, ascii output of diagnostics
+     -color          enable color or not
+     -errtrace       show error traces or not
+     -werror         promote warnings to errors
+     -keep           keep the generated code
+        "#
     );
 }
