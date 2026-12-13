@@ -582,7 +582,11 @@ impl<'d> Renamer<'d> {
             self.type_expr(ret);
         }
         for clause in &mut f.where_clauses {
-            clause.trait_name = self.trait_name(&clause.trait_name, clause.trait_span);
+            if let Some(sig) = &mut clause.fn_sig {
+                self.type_expr(sig);
+            } else {
+                clause.trait_name = self.trait_name(&clause.trait_name, clause.trait_span);
+            }
         }
         if let Some(body) = &mut f.body {
             let mut body = std::mem::take(body);
@@ -606,6 +610,14 @@ impl<'d> Renamer<'d> {
                 }
             }
             TypeExprKind::Ref(inner) | TypeExprKind::Slice(inner) => self.type_expr(inner),
+            TypeExprKind::Fn(params, ret) => {
+                for param in params {
+                    self.type_expr(param);
+                }
+                if let Some(ret) = ret {
+                    self.type_expr(ret);
+                }
+            }
             TypeExprKind::Infer | TypeExprKind::Value(_) => {}
         }
     }

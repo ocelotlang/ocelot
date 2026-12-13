@@ -1295,6 +1295,36 @@ impl Builder {
                     }
                 }
             }
+            TExprKind::IndirectCall {
+                callee,
+                args,
+                params,
+                ret,
+            } => {
+                let callee = self.lower_expr(callee);
+                let mut vals = Vec::new();
+                for arg in args {
+                    vals.push(self.lower_expr(arg));
+                }
+                let dst = if expr.ty == Ty::Void {
+                    None
+                } else {
+                    Some(self.value(expr.ty.clone()))
+                };
+                self.emit(Inst::CallIndirect {
+                    dst,
+                    callee,
+                    args: vals,
+                    params: params.clone(),
+                    ret: ret.clone(),
+                });
+                dst.unwrap_or_else(|| self.const_value(ConstValue::Unit, Ty::Void))
+            }
+            TExprKind::FnRef(id) => {
+                let dst = self.value(expr.ty.clone());
+                self.emit(Inst::FnAddr { dst, func: *id });
+                dst
+            }
             TExprKind::Field {
                 base,
                 struct_id,

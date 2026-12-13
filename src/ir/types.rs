@@ -52,6 +52,17 @@ pub enum Inst {
         args: Vec<ValueId>,
         ret: Ty,
     },
+    CallIndirect {
+        dst: Option<ValueId>,
+        callee: ValueId,
+        args: Vec<ValueId>,
+        params: Vec<Ty>,
+        ret: Ty,
+    },
+    FnAddr {
+        dst: ValueId,
+        func: FnInstId,
+    },
     Alloca {
         dst: ValueId,
         ty: Ty,

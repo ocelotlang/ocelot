@@ -41,6 +41,13 @@ pub enum TExprKind {
         target: CallTarget,
         args: Vec<TExpr>,
     },
+    IndirectCall {
+        callee: Box<TExpr>,
+        args: Vec<TExpr>,
+        params: Vec<Ty>,
+        ret: Ty,
+    },
+    FnRef(FnInstId),
     Field {
         base: Box<TExpr>,
         struct_id: StructId,

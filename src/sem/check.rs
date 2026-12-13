@@ -388,6 +388,10 @@ impl<'a> Checker<'a> {
             Ty::Vector(t) => Ty::Vector(Box::new(self.resolve_ty(t))),
             Ty::Future(t) => Ty::Future(Box::new(self.resolve_ty(t))),
             Ty::Slice(t) => Ty::Slice(Box::new(self.resolve_ty(t))),
+            Ty::Fn(params, ret) => Ty::Fn(
+                params.iter().map(|p| self.resolve_ty(p)).collect(),
+                Box::new(self.resolve_ty(ret)),
+            ),
             Ty::Array(t, n) => Ty::Array(Box::new(self.resolve_ty(t)), *n),
             _ => ty.clone(),
         }
@@ -397,6 +401,9 @@ impl<'a> Checker<'a> {
         match self.resolve_ty(ty) {
             Ty::Infer(other) => other == id,
             Ty::Ref(t) | Ty::Vector(t) | Ty::Future(t) | Ty::Slice(t) => self.occurs(id, &t),
+            Ty::Fn(params, ret) => {
+                params.iter().any(|p| self.occurs(id, p)) || self.occurs(id, &ret)
+            }
             Ty::Array(t, _) => self.occurs(id, &t),
             _ => false,
         }
@@ -427,6 +434,13 @@ impl<'a> Checker<'a> {
             (Ty::Vector(x), Ty::Vector(y)) => self.unify(x, y, span),
             (Ty::Future(x), Ty::Future(y)) => self.unify(x, y, span),
             (Ty::Slice(x), Ty::Slice(y)) => self.unify(x, y, span),
+            (Ty::Fn(px, rx), Ty::Fn(py, ry)) if px.len() == py.len() => {
+                let mut ok = true;
+                for (x, y) in px.iter().zip(py.iter()) {
+                    ok &= self.unify(x, y, span);
+                }
+                ok && self.unify(rx, ry, span)
+            }
             (Ty::Array(x, n), Ty::Array(y, m)) if n == m => self.unify(x, y, span),
             (Ty::Struct(x), Ty::Struct(y)) if x == y => true,
             (Ty::Struct(x), Ty::Struct(y)) => {
@@ -466,6 +480,17 @@ impl<'a> Checker<'a> {
             TypeExprKind::Value(v) => Ty::Value(*v),
             TypeExprKind::Ref(inner) => Ty::Ref(Box::new(self.resolve_type_expr(inner, subst))),
             TypeExprKind::Slice(inner) => Ty::Slice(Box::new(self.resolve_type_expr(inner, subst))),
+            TypeExprKind::Fn(params, ret) => {
+                let params = params
+                    .iter()
+                    .map(|p| self.resolve_type_expr(p, subst))
+                    .collect();
+                let ret = ret
+                    .as_ref()
+                    .map(|r| self.resolve_type_expr(r, subst))
+                    .unwrap_or(Ty::Void);
+                Ty::Fn(params, Box::new(ret))
+            }
             TypeExprKind::Name(name, args) => {
                 if let Some(ty) = subst.get(name) {
                     if args.is_empty() {
@@ -1810,6 +1835,9 @@ impl<'c, 'a> FnChecker<'c, 'a> {
                 constant: Some(value),
             };
         }
+        if self.ck.fn_names.contains_key(name) {
+            return self.check_fn_value(name, span);
+        }
         if self.subst.contains_key(name) {
             let ty = self.subst.get(name).cloned().unwrap();
             return TExpr {
@@ -1826,6 +1854,43 @@ impl<'c, 'a> FnChecker<'c, 'a> {
         TExpr {
             kind: TExprKind::Void,
             ty: Ty::Void,
+            span,
+            constant: None,
+        }
+    }
+
+    fn check_fn_value(&mut self, name: &str, span: Span) -> TExpr {
+        let candidates = self.ck.fn_names.get(name).cloned().unwrap_or_default();
+        let Some(def_idx) = candidates
+            .iter()
+            .copied()
+            .find(|idx| self.ck.fn_defs[*idx].generics.is_empty())
+        else {
+            return self.error(
+                "E0311",
+                format!("generic function `{}` cannot be used as a value", name),
+                span,
+            );
+        };
+        let id = match self.ck.instantiate_fn(def_idx, Vec::new()) {
+            Ok(id) => id,
+            Err(()) => {
+                return TExpr {
+                    kind: TExprKind::Void,
+                    ty: Ty::Void,
+                    span,
+                    constant: None,
+                };
+            }
+        };
+        let func = self.ck.program.fn_by_id(id).clone();
+        let ty = Ty::Fn(
+            func.params.iter().map(|p| p.ty.clone()).collect(),
+            Box::new(func.ret.clone()),
+        );
+        TExpr {
+            kind: TExprKind::FnRef(id),
+            ty,
             span,
             constant: None,
         }
@@ -2214,6 +2279,50 @@ impl<'c, 'a> FnChecker<'c, 'a> {
         }
         match &callee.kind {
             ExprKind::Var(name) => {
+                if let Some(var) = self.lookup(name) {
+                    let ty = self.ck.resolve_ty(&self.var_ty(var));
+                    if let Ty::Fn(params, ret) = ty {
+                        if args.len() != params.len() {
+                            self.ck.diags.items.push(Diagnostic::error(
+                                "E0321",
+                                format!(
+                                    "function value expects {} argument(s), found {}",
+                                    params.len(),
+                                    args.len()
+                                ),
+                                span,
+                            ));
+                            return TExpr {
+                                kind: TExprKind::Void,
+                                ty: Ty::Void,
+                                span,
+                                constant: None,
+                            };
+                        }
+                        let callee = TExpr {
+                            kind: TExprKind::Local(var),
+                            ty: Ty::Fn(params.clone(), ret.clone()),
+                            span: callee.span,
+                            constant: None,
+                        };
+                        let mut checked = Vec::new();
+                        for (arg, param) in args.iter().zip(params.iter()) {
+                            let a = self.check_expr(arg);
+                            checked.push(self.coerce(a, param, span));
+                        }
+                        return TExpr {
+                            kind: TExprKind::IndirectCall {
+                                callee: Box::new(callee),
+                                args: checked,
+                                params,
+                                ret: (*ret).clone(),
+                            },
+                            ty: (*ret).clone(),
+                            span,
+                            constant: None,
+                        };
+                    }
+                }
                 if let Some(ctor) = self.check_variant_ctor(name, args, span) {
                     return ctor;
                 }
@@ -2605,11 +2714,34 @@ impl<'c, 'a> FnChecker<'c, 'a> {
                 }
             }
         }
+        if let Some(call) = self.check_ufcs(base, name, args, span) {
+            return call;
+        }
         self.error(
             "E0315",
             format!("no method `{}` on type `{}`", name, ty),
             span,
         )
+    }
+
+    fn check_ufcs(&mut self, base: TExpr, name: &str, args: &[Expr], span: Span) -> Option<TExpr> {
+        let want = args.len() + 1;
+        let mut candidates = self.ck.fn_names.get(name).cloned().unwrap_or_default();
+        let mut qualified: Vec<(String, Vec<usize>)> = self
+            .ck
+            .fn_names
+            .iter()
+            .filter(|(fname, _)| fname.rsplit('.').next() == Some(name))
+            .map(|(fname, idxs)| (fname.clone(), idxs.clone()))
+            .collect();
+        qualified.sort_by(|a, b| a.0.cmp(&b.0));
+        for (_, idxs) in qualified {
+            candidates.extend(idxs);
+        }
+        let def_idx = candidates
+            .into_iter()
+            .find(|idx| self.ck.fn_defs[*idx].params.len() == want)?;
+        Some(self.instantiate_call_with_base(def_idx, base, args, span))
     }
 
     fn check_make(&mut self, ty: &TypeExpr, args: &[Expr], span: Span) -> TExpr {
@@ -2799,15 +2931,37 @@ impl<'c, 'a> FnChecker<'c, 'a> {
         args: &[Expr],
         span: Span,
     ) -> TExpr {
+        self.instantiate_call_impl(def_idx, explicit, None, args, span)
+    }
+
+    fn instantiate_call_with_base(
+        &mut self,
+        def_idx: usize,
+        base: TExpr,
+        args: &[Expr],
+        span: Span,
+    ) -> TExpr {
+        self.instantiate_call_impl(def_idx, None, Some(base), args, span)
+    }
+
+    fn instantiate_call_impl(
+        &mut self,
+        def_idx: usize,
+        explicit: Option<Vec<Ty>>,
+        base: Option<TExpr>,
+        args: &[Expr],
+        span: Span,
+    ) -> TExpr {
         let def = self.ck.fn_defs[def_idx].clone();
-        if def.params.len() != args.len() {
+        let total = args.len() + usize::from(base.is_some());
+        if def.params.len() != total {
             self.ck.diags.items.push(Diagnostic::error(
                 "E0321",
                 format!(
                     "`{}` expects {} argument(s), found {}",
                     def.name,
                     def.params.len(),
-                    args.len()
+                    total
                 ),
                 span,
             ));
@@ -2819,6 +2973,9 @@ impl<'c, 'a> FnChecker<'c, 'a> {
             };
         }
         let mut checked_args = Vec::new();
+        if let Some(base) = base {
+            checked_args.push(base);
+        }
         for a in args {
             checked_args.push(self.check_expr(a));
         }
@@ -2849,23 +3006,41 @@ impl<'c, 'a> FnChecker<'c, 'a> {
             self.ck.unify(param, &arg.ty, span);
         }
         let concrete: Vec<Ty> = targs.iter().map(|t| self.ck.resolve_ty(t)).collect();
+        let mut concrete_subst = HashMap::new();
+        for (i, g) in def.generics.iter().enumerate() {
+            concrete_subst.insert(g.name.clone(), concrete.get(i).cloned().unwrap_or(Ty::Void));
+        }
         for clause in &def.where_clauses {
-            if let Some(pos) = def.generics.iter().position(|g| g.name == clause.param) {
-                if let Some(ty) = concrete.get(pos) {
-                    if !self.ck.trait_ok(&clause.trait_name, ty, clause.trait_span) {
-                        self.ck.diags.items.push(
-                            Diagnostic::error(
-                                "E0277",
-                                format!("`{}` does not satisfy `{}`", ty, clause.trait_name),
-                                span,
-                            )
-                            .note(format!(
-                                "`{}` must be `{}`",
-                                clause.param, clause.trait_name
-                            )),
-                        );
-                    }
+            let Some(pos) = def.generics.iter().position(|g| g.name == clause.param) else {
+                continue;
+            };
+            let Some(ty) = concrete.get(pos) else {
+                continue;
+            };
+            if let Some(sig) = &clause.fn_sig {
+                let expected = self.ck.resolve_type_expr(sig, &concrete_subst);
+                if !self.ck.unify(ty, &expected, span) {
+                    self.ck.diags.items.push(
+                        Diagnostic::error(
+                            "E0277",
+                            format!("`{}` does not satisfy `{}`", ty, expected),
+                            span,
+                        )
+                        .note(format!("`{}` must be `{}`", clause.param, expected)),
+                    );
                 }
+            } else if !self.ck.trait_ok(&clause.trait_name, ty, clause.trait_span) {
+                self.ck.diags.items.push(
+                    Diagnostic::error(
+                        "E0277",
+                        format!("`{}` does not satisfy `{}`", ty, clause.trait_name),
+                        span,
+                    )
+                    .note(format!(
+                        "`{}` must be `{}`",
+                        clause.param, clause.trait_name
+                    )),
+                );
             }
         }
         let id = match self.ck.instantiate_fn(def_idx, concrete.clone()) {

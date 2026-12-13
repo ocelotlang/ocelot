@@ -124,6 +124,7 @@ pub enum Ty {
     Vector(Box<Ty>),
     Future(Box<Ty>),
     Slice(Box<Ty>),
+    Fn(Vec<Ty>, Box<Ty>),
     Struct(StructId),
     Enum(EnumId),
     Array(Box<Ty>, usize),
@@ -191,6 +192,16 @@ impl fmt::Display for Ty {
             Ty::Vector(t) => write!(f, "vec({})", t),
             Ty::Future(t) => write!(f, "Future({})", t),
             Ty::Slice(t) => write!(f, "[]{}", t),
+            Ty::Fn(params, ret) => {
+                write!(f, "fn(")?;
+                for (i, param) in params.iter().enumerate() {
+                    if i > 0 {
+                        write!(f, ", ")?;
+                    }
+                    write!(f, "{}", param)?;
+                }
+                write!(f, ") {}", ret)
+            }
             Ty::Struct(id) => write!(f, "struct#{}", id),
             Ty::Enum(id) => write!(f, "enum#{}", id),
             Ty::Array(t, n) => write!(f, "[{}; {}]", t, n),
@@ -274,6 +285,16 @@ pub fn mangle_ty(
         Ty::Vector(t) => format!("vec_{}", mangle_ty(t, structs, enums)),
         Ty::Future(t) => format!("future_{}", mangle_ty(t, structs, enums)),
         Ty::Slice(t) => format!("slice_{}", mangle_ty(t, structs, enums)),
+        Ty::Fn(params, ret) => {
+            let mut out = String::from("fn_");
+            for param in params {
+                out.push_str(&mangle_ty(param, structs, enums));
+                out.push('_');
+            }
+            out.push_str("to_");
+            out.push_str(&mangle_ty(ret, structs, enums));
+            out
+        }
         Ty::Struct(id) => structs
             .get(*id as usize)
             .map(|s| s.c_name.clone())

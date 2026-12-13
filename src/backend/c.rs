@@ -70,6 +70,7 @@ pub fn emit_c(program: &Program, ir: &IrModule, profile: bool) -> String {
     out.push_str("#include <string.h>\n");
     out.push_str("#include <math.h>\n");
     out.push_str("#include \"ocrt.h\"\n\n");
+    out.push_str("typedef void (*oc_fnptr)(void);\n\n");
 
     out.push_str("#if defined(_WIN32) && defined(__GNUC__)\n");
     out.push_str("#define OC_ABI_STDCALL __attribute__((stdcall))\n");
@@ -554,6 +555,47 @@ fn emit_inst(program: &Program, table: &TypeTable, func: &Function, inst: &Inst,
             }
             let _ = ret;
         }
+        Inst::CallIndirect {
+            dst,
+            callee,
+            args,
+            params,
+            ret,
+        } => {
+            let param_tys = if params.is_empty() {
+                "void".to_string()
+            } else {
+                params
+                    .iter()
+                    .map(|p| c_type(p, program))
+                    .collect::<Vec<_>>()
+                    .join(", ")
+            };
+            let args = args
+                .iter()
+                .map(|a| format!("v{}", a))
+                .collect::<Vec<_>>()
+                .join(", ");
+            let call = format!(
+                "(({} (*)({}))v{})({})",
+                c_type(ret, program),
+                param_tys,
+                callee,
+                args
+            );
+            match dst {
+                Some(d) => {
+                    let _ = writeln!(out, "  v{} = {};", d, call);
+                }
+                None => {
+                    let _ = writeln!(out, "  (void){};", call);
+                }
+            }
+        }
+        Inst::FnAddr { dst, func } => {
+            let name = program.fn_by_id(*func).c_name.clone();
+            let _ = writeln!(out, "  v{} = (oc_fnptr){};", dst, name);
+        }
         Inst::Alloca { dst, ty } => {
             if matches!(ty, Ty::Array(_, _)) {
                 let _ = writeln!(out, "  v{} = slot{};", dst, dst);
@@ -962,6 +1004,7 @@ fn c_type(ty: &Ty, program: &Program) -> String {
         Ty::Vector(_) => "oc_vec*".into(),
         Ty::Future(_) => "oc_future*".into(),
         Ty::Slice(_) => "void*".into(),
+        Ty::Fn(_, _) => "oc_fnptr".into(),
         Ty::Struct(id) => program.struct_by_id(*id).c_name.clone(),
         Ty::Enum(id) => program.enum_by_id(*id).c_name.clone(),
         Ty::Array(t, _) => format!("{}*", c_type(t, program)),
@@ -989,7 +1032,9 @@ fn const_c(value: &ConstValue, ty: &Ty, program: &Program) -> String {
         }
         ConstValue::Str(v) => escape_string(v),
         ConstValue::Unit => match ty {
-            Ty::Ref(_) | Ty::Vector(_) | Ty::Slice(_) | Ty::Array(_, _) => "NULL".into(),
+            Ty::Ref(_) | Ty::Vector(_) | Ty::Slice(_) | Ty::Array(_, _) | Ty::Fn(_, _) => {
+                "NULL".into()
+            }
             Ty::Str => "\"\"".into(),
             Ty::Struct(_) => format!("({}){{0}}", c_type(ty, program)),
             Ty::Bool => "false".into(),

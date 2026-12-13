@@ -829,13 +829,26 @@ impl<'a> Parser<'a> {
         loop {
             let (param, param_span) = self.expect_ident("type parameter");
             self.expect(&TokenKind::Colon, "`:`");
-            let (trait_name, trait_span) = self.expect_qualified_ident("trait name");
-            out.push(WhereClause {
-                param,
-                param_span,
-                trait_name,
-                trait_span,
-            });
+            if self.at(&TokenKind::Fn) {
+                let sig = self.parse_type_expr();
+                let trait_span = sig.span;
+                out.push(WhereClause {
+                    param,
+                    param_span,
+                    trait_name: String::new(),
+                    trait_span,
+                    fn_sig: Some(sig),
+                });
+            } else {
+                let (trait_name, trait_span) = self.expect_qualified_ident("trait name");
+                out.push(WhereClause {
+                    param,
+                    param_span,
+                    trait_name,
+                    trait_span,
+                    fn_sig: None,
+                });
+            }
             if !self.eat(&TokenKind::Comma) {
                 break;
             }
@@ -1239,6 +1252,27 @@ impl<'a> Parser<'a> {
     fn parse_type_expr(&mut self) -> TypeExpr {
         let start = self.span();
         match self.peek().clone() {
+            TokenKind::Fn => {
+                self.bump();
+                self.expect(&TokenKind::LParen, "`(`");
+                let mut params = Vec::new();
+                while !self.at(&TokenKind::RParen) && !self.at(&TokenKind::Eof) {
+                    params.push(self.parse_type_expr());
+                    if !self.eat(&TokenKind::Comma) {
+                        break;
+                    }
+                }
+                self.expect(&TokenKind::RParen, "`)`");
+                let ret = if self.at_type_start() {
+                    Some(Box::new(self.parse_type_expr()))
+                } else {
+                    None
+                };
+                TypeExpr {
+                    kind: TypeExprKind::Fn(params, ret),
+                    span: start.merge(self.span()),
+                }
+            }
             TokenKind::Ref => {
                 self.bump();
                 let inner = self.parse_type_expr();
@@ -1303,6 +1337,19 @@ impl<'a> Parser<'a> {
                 }
             }
         }
+    }
+
+    fn at_type_start(&self) -> bool {
+        matches!(
+            self.peek(),
+            TokenKind::Ident(_)
+                | TokenKind::SelfKw
+                | TokenKind::Ref
+                | TokenKind::LBracket
+                | TokenKind::Underscore
+                | TokenKind::Int(_)
+                | TokenKind::Fn
+        )
     }
 
     fn parse_expr(&mut self) -> Expr {

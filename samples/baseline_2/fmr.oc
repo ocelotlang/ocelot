@@ -17,17 +17,17 @@ fn fold(T, A, F)(xs vec(T), init A, f F) A where F: fn(A, T) A:
         acc = f(acc, xs[i])
     return acc
 
-fn is_even(x int) bool:
+fn is_even(x i32) bool:
     return x % 2 == 0
 
-fn square(x int) int:
+fn square(x i32) i32:
     return x * x
 
-fn add(a int, b int) int:
+fn add(a i32, b i32) i32:
     return a + b
 
 fn main():
-    var nums = vec(int)(0)
+    var nums = vec(i32)(0)
     for i in range(1, 11):
         nums.push(i)
 

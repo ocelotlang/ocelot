@@ -104,6 +104,7 @@ pub struct WhereClause {
     pub param_span: Span,
     pub trait_name: String,
     pub trait_span: Span,
+    pub fn_sig: Option<TypeExpr>,
 }
 
 #[derive(Clone, Debug)]
@@ -182,6 +183,7 @@ pub enum TypeExprKind {
     Name(String, Vec<TypeExpr>),
     Ref(Box<TypeExpr>),
     Slice(Box<TypeExpr>),
+    Fn(Vec<TypeExpr>, Option<Box<TypeExpr>>),
     Infer,
     Value(i128),
 }

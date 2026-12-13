@@ -30,4 +30,5 @@ fn main():
 ---
 
 Ocelot is licensed under GPL-3.0-only.
+
 Author: Navid Momtahen (C) - 2026

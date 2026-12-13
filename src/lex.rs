@@ -280,11 +280,22 @@ impl<'a> Lexer<'a> {
             self.pos += 1;
         }
         if self.paren_depth == 0 {
+            if self.continues_with_dot() {
+                return;
+            }
             if !self.last_is(&TokenKind::Newline) && !self.last_is(&TokenKind::Indent) {
                 self.push(TokenKind::Newline, start);
             }
             self.at_line_start = true;
         }
+    }
+
+    fn continues_with_dot(&self) -> bool {
+        let mut i = self.pos;
+        while i < self.src.len() && matches!(self.src[i], b' ' | b'\t') {
+            i += 1;
+        }
+        self.src.get(i) == Some(&b'.')
     }
 
     fn number(&mut self) {

@@ -69,6 +69,30 @@ fn inst_text(inst: &Inst, _func: &Function) -> String {
                 .join(", ");
             format!("{}call {:?}({}) : {}", d, target, args, ret)
         }
+        Inst::CallIndirect {
+            dst,
+            callee,
+            args,
+            params,
+            ret,
+        } => {
+            let d = dst.map(|d| format!("v{} = ", d)).unwrap_or_default();
+            let args = args
+                .iter()
+                .map(|a| format!("v{}", a))
+                .collect::<Vec<_>>()
+                .join(", ");
+            let params = params
+                .iter()
+                .map(|p| p.to_string())
+                .collect::<Vec<_>>()
+                .join(", ");
+            format!(
+                "{}call v{}({}) : fn({}) -> {}",
+                d, callee, args, params, ret
+            )
+        }
+        Inst::FnAddr { dst, func } => format!("v{} = fnaddr @{}", dst, func),
         Inst::Alloca { dst, ty } => format!("v{} = alloca {}", dst, ty),
         Inst::Load { dst, ptr, ty } => format!("v{} = load v{} : {}", dst, ptr, ty),
         Inst::Store { ptr, value, ty } => format!("store v{}, v{} : {}", ptr, value, ty),

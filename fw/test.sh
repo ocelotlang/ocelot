@@ -8,7 +8,7 @@ cd "$ROOT" || {
 	exit 2
 }
 
-BIN="${OCE_BIN:-$ROOT/target/debug/ocelot}"
+BIN="${OCE_BIN:-$ROOT/target/debug/oce}"
 if [ -z "${OCE_BIN:-}" ]; then
 	echo "building oce..."
 	if ! cargo build --quiet; then
