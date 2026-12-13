@@ -41,3 +41,18 @@ test "if is nested else":
         assert false
     else:
         assert false
+
+test "if is nested falls through":
+    var elif_reached = false
+    if nested(0) is Some(Some(value)):
+        assert false
+    elif nested(0) is Some(None()):
+        elif_reached = true
+    assert elif_reached
+
+    var else_reached = false
+    if nested(0) is Some(Some(value)):
+        assert false
+    else:
+        else_reached = true
+    assert else_reached

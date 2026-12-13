@@ -5,6 +5,7 @@ pub mod driver;
 pub mod format;
 pub mod ir;
 pub mod lex;
+pub mod lint;
 pub mod loader;
 pub mod parse;
 pub mod sem;

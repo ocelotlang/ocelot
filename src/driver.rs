@@ -32,6 +32,7 @@ enum Cmd {
     Ast,
     Explain,
     Fmt,
+    Lint,
 }
 
 struct Options {
@@ -52,6 +53,7 @@ struct Options {
     keep: bool,
     profile: bool,
     write: bool,
+    fix: bool,
     verbose: u8,
 }
 
@@ -75,6 +77,7 @@ impl Default for Options {
             keep: false,
             profile: false,
             write: false,
+            fix: false,
             verbose: 0,
         }
     }
@@ -140,6 +143,10 @@ fn execute(args: &[String]) -> Result<i32, String> {
             opts.cmd = Cmd::Fmt;
             start = 1;
         }
+        "lint" => {
+            opts.cmd = Cmd::Lint;
+            start = 1;
+        }
         "-h" | "-help" | "help" => {
             usage();
             return Ok(0);
@@ -183,6 +190,7 @@ fn execute(args: &[String]) -> Result<i32, String> {
                 "-werror" => opts.werror = true,
                 "-keep" => opts.keep = true,
                 "-w" => opts.write = true,
+                "-fix" => opts.fix = true,
                 "-v" => opts.verbose = opts.verbose.max(1),
                 "-vv" => opts.verbose = opts.verbose.max(2),
                 "-vvv" => opts.verbose = opts.verbose.max(3),
@@ -214,6 +222,9 @@ fn execute(args: &[String]) -> Result<i32, String> {
     }
     if opts.cmd == Cmd::Ast {
         return ast_path(&opts, &file);
+    }
+    if opts.cmd == Cmd::Lint {
+        return lint_path(&opts, &file);
     }
     compile(&opts, &file)
 }
@@ -302,6 +313,71 @@ fn format_file(opts: &Options, file: &Path) -> Result<i32, String> {
         print!("{}", formatted);
     }
     Ok(0)
+}
+
+fn lint_path(opts: &Options, path: &Path) -> Result<i32, String> {
+    if path.is_dir() {
+        let mut files = Vec::new();
+        collect_source_files(path, &mut files)?;
+        files.sort();
+        let mut code = 0;
+        for file in &files {
+            code = code.max(lint_file(opts, file)?);
+        }
+        Ok(code)
+    } else {
+        lint_file(opts, path)
+    }
+}
+
+fn lint_file(opts: &Options, file: &Path) -> Result<i32, String> {
+    let text =
+        fs::read_to_string(file).map_err(|e| format!("cannot read {}: {}", file.display(), e))?;
+    let mut sources = SourceMap::default();
+    let fid = sources.add(file, text.clone());
+    if opts.fix {
+        match crate::lint::fix(fid, &text) {
+            Ok((fixed, findings)) => {
+                if fixed != text {
+                    fs::write(file, fixed)
+                        .map_err(|e| format!("cannot write {}: {}", file.display(), e))?;
+                }
+                for finding in &findings {
+                    print_lint_json(file, finding, true);
+                }
+                Ok(0)
+            }
+            Err(diags) => {
+                print_diagnostics_stderr(opts, &diags, &sources);
+                Ok(1)
+            }
+        }
+    } else {
+        match crate::lint::check(fid, &text) {
+            Ok(findings) => {
+                for finding in &findings {
+                    print_lint_json(file, finding, false);
+                }
+                Ok(0)
+            }
+            Err(diags) => {
+                print_diagnostics_stderr(opts, &diags, &sources);
+                Ok(1)
+            }
+        }
+    }
+}
+
+fn print_lint_json(file: &Path, finding: &crate::lint::Finding, fixed: bool) {
+    println!(
+        "{{\"file\":\"{}\",\"line\":{},\"column\":{},\"severity\":\"warning\",\"code\":\"{}\",\"message\":\"{}\",\"fixed\":{}}}",
+        escape_json(&file.display().to_string()),
+        finding.line,
+        finding.column,
+        finding.code,
+        escape_json(&finding.message),
+        fixed
+    );
 }
 
 fn value(args: &[String], i: usize, flag: &str) -> Result<String, String> {
@@ -432,7 +508,7 @@ fn compile(opts: &Options, file: &Path) -> Result<i32, String> {
             Ok(code)
         }
         Cmd::Prof => build(opts, &program, &ir, true, &sources),
-        Cmd::Ast | Cmd::Explain | Cmd::Fmt => Ok(0),
+        Cmd::Ast | Cmd::Explain | Cmd::Fmt | Cmd::Lint => Ok(0),
     }
 }
 
@@ -816,6 +892,19 @@ fn sanitize(name: &str) -> String {
 }
 
 fn print_diagnostics(opts: &Options, diags: &Diagnostics, sources: &SourceMap) {
+    print_diagnostics_impl(opts, diags, sources, false);
+}
+
+fn print_diagnostics_stderr(opts: &Options, diags: &Diagnostics, sources: &SourceMap) {
+    print_diagnostics_impl(opts, diags, sources, true);
+}
+
+fn print_diagnostics_impl(
+    opts: &Options,
+    diags: &Diagnostics,
+    sources: &SourceMap,
+    stderr: bool,
+) {
     if diags.items.is_empty() {
         return;
     }
@@ -827,18 +916,25 @@ fn print_diagnostics(opts: &Options, diags: &Diagnostics, sources: &SourceMap) {
         }
         "json" => {
             for diag in &diags.items {
-                println!(
+                let line = format!(
                     "{{\"code\":\"{}\",\"message\":\"{}\"}}",
                     diag.code,
                     escape_json(&diag.message)
                 );
+                if stderr {
+                    eprintln!("{}", line);
+                } else {
+                    println!("{}", line);
+                }
             }
         }
         _ => {
-            print!(
-                "{}",
-                diags.render_all(sources, opts.ascii, color_enabled(opts))
-            );
+            let text = diags.render_all(sources, opts.ascii, color_enabled(opts));
+            if stderr {
+                eprint!("{}", text);
+            } else {
+                print!("{}", text);
+            }
         }
     }
 }
@@ -901,6 +997,7 @@ fn usage() {
      ast             show the parsed syntax tree of the program
      explain         explain a given error message
      fmt             format a source file, or a directory in place
+     lint            report non-critical lint findings as JSON
 
  flags:
      -o  file        the output file
@@ -917,6 +1014,7 @@ fn usage() {
      -werror         promote warnings to errors
      -keep           keep the generated code
      -w              write fmt output back to the source file
+     -fix            apply lint fixes in place
      -v, -vv         show compiler stage progress
         "#
     );

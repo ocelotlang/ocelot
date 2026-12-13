@@ -2058,7 +2058,9 @@ impl<'c, 'a> FnChecker<'c, 'a> {
                     }
                     inner_arms.push(MatchArm {
                         pattern: Pattern::Wildcard { span: first.span },
-                        body: vec![Stmt::Pass { span: first.span }],
+                        body: wildcard
+                            .map(|arm| arm.body.clone())
+                            .unwrap_or_else(|| vec![Stmt::Pass { span: first.span }]),
                         span: first.span,
                     });
                     let inner_stmt = Stmt::Match {
