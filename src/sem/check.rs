@@ -428,6 +428,7 @@ impl<'a> Checker<'a> {
                 abi: def.abi.clone(),
                 library: def.library.clone(),
                 params,
+                variadic: def.variadic,
                 ret,
                 span: def.span,
             });
@@ -1950,6 +1951,7 @@ impl<'c, 'a> FnChecker<'c, 'a> {
                 Ty::Array(elem, _) => (**elem).clone(),
                 Ty::Slice(elem) => (**elem).clone(),
                 Ty::Ptr(elem) => (**elem).clone(),
+                Ty::Ref(elem) => (**elem).clone(),
                 other => {
                     self.ck.diags.items.push(Diagnostic::error(
                         "E0308",
@@ -1964,6 +1966,16 @@ impl<'c, 'a> FnChecker<'c, 'a> {
                 Ty::Slice(_) => TExpr {
                     kind: TExprKind::SliceGet {
                         slice: Box::new(base),
+                        index: Box::new(index),
+                        elem: elem_ty.clone(),
+                    },
+                    ty: elem_ty.clone(),
+                    span: target.span,
+                    constant: None,
+                },
+                Ty::Ref(_) => TExpr {
+                    kind: TExprKind::BufIndex {
+                        base: Box::new(base),
                         index: Box::new(index),
                         elem: elem_ty.clone(),
                     },
@@ -2211,6 +2223,19 @@ impl<'c, 'a> FnChecker<'c, 'a> {
                             kind: TExprKind::Index {
                                 base: Box::new(base),
                                 index: Box::new(index),
+                            },
+                            ty: (*elem).clone(),
+                            span: expr.span,
+                            constant: None,
+                        }
+                    }
+                    Ty::Ref(elem) => {
+                        let index = self.coerce(index, &Ty::usize(), expr.span);
+                        TExpr {
+                            kind: TExprKind::BufIndex {
+                                base: Box::new(base),
+                                index: Box::new(index),
+                                elem: (*elem).clone(),
                             },
                             ty: (*elem).clone(),
                             span: expr.span,
@@ -2683,6 +2708,22 @@ impl<'c, 'a> FnChecker<'c, 'a> {
                 span,
                 constant: None,
             },
+            Ty::Chan(_) if name == "len" => TExpr {
+                kind: TExprKind::ChanLen {
+                    chan: Box::new(base),
+                },
+                ty: Ty::usize(),
+                span,
+                constant: None,
+            },
+            Ty::Ref(_) if name == "len" => TExpr {
+                kind: TExprKind::BufLen {
+                    base: Box::new(base),
+                },
+                ty: Ty::usize(),
+                span,
+                constant: None,
+            },
             Ty::Struct(id) => {
                 let info = self.ck.program.struct_by_id(id).clone();
                 if let Some(field) = info.fields.iter().find(|f| f.name == name) {
@@ -2811,6 +2852,18 @@ impl<'c, 'a> FnChecker<'c, 'a> {
                         _ => self.check_chan_ctor(tys[0].clone(), args, span),
                     };
                 }
+                if name == ":mem.alloc" || name == ":mem.allocu" {
+                    let tys = self.resolve_type_args(targs);
+                    if tys.len() != 1 {
+                        return self.error(
+                            "E0209",
+                            format!("`{}` expects exactly one type argument", name),
+                            span,
+                        );
+                    }
+                    let zero = name == ":mem.alloc";
+                    return self.check_buf_alloc(tys[0].clone(), args, zero, span);
+                }
                 if self.ck.fn_names.contains_key(name) {
                     let def_idx = self.pick_fn(name, args.len());
                     if !self.ck.fn_defs[def_idx].generics.is_empty() {
@@ -2828,6 +2881,9 @@ impl<'c, 'a> FnChecker<'c, 'a> {
         }
         match &callee.kind {
             ExprKind::Var(name) => {
+                if name.starts_with(':') {
+                    return self.check_ns_call(name, args, span);
+                }
                 if name == "__ocelot_test_begin" {
                     if args.len() != 2 {
                         return self.error("E0313", "internal test runner error", span);
@@ -2920,24 +2976,10 @@ impl<'c, 'a> FnChecker<'c, 'a> {
                 if let Some(b) = builtin(name) {
                     return self.check_builtin(b, args, span);
                 }
-                if name == "gc" {
-                    if !args.is_empty() {
-                        return self.error("E0313", "`gc` takes no arguments", span);
-                    }
-                    return TExpr {
-                        kind: TExprKind::Call {
-                            target: CallTarget::Runtime("oc_gc_collect".into()),
-                            args: Vec::new(),
-                        },
-                        ty: Ty::Void,
-                        span,
-                        constant: None,
-                    };
-                }
                 if name == "alloc" || name == "alloc_uninit" {
                     return self.error(
                         "E0310",
-                        "`alloc` is not implemented yet; use `make` or `vec`",
+                        "`alloc` was replaced by `:mem.alloc`; `alloc_uninit` by `:mem.allocu`",
                         span,
                     );
                 }
@@ -2961,7 +3003,26 @@ impl<'c, 'a> FnChecker<'c, 'a> {
         let Some(info) = self.ck.program.externs.get(idx).cloned() else {
             return self.error("E0202", "unknown external function", span);
         };
-        if info.params.len() != args.len() {
+        if info.variadic {
+            if args.len() < info.params.len() {
+                self.ck.diags.items.push(Diagnostic::error(
+                    "E0321",
+                    format!(
+                        "`{}` expects at least {} argument(s), found {}",
+                        info.name,
+                        info.params.len(),
+                        args.len()
+                    ),
+                    span,
+                ));
+                return TExpr {
+                    kind: TExprKind::Void,
+                    ty: Ty::Void,
+                    span,
+                    constant: None,
+                };
+            }
+        } else if info.params.len() != args.len() {
             self.ck.diags.items.push(Diagnostic::error(
                 "E0321",
                 format!(
@@ -2983,6 +3044,11 @@ impl<'c, 'a> FnChecker<'c, 'a> {
         for (arg, param) in args.iter().zip(info.params.iter()) {
             let a = self.check_expr(arg);
             checked.push(self.coerce(a, param, span));
+        }
+        if info.variadic {
+            for arg in args.iter().skip(info.params.len()) {
+                checked.push(self.check_expr(arg));
+            }
         }
         TExpr {
             kind: TExprKind::Call {
@@ -3115,6 +3181,103 @@ impl<'c, 'a> FnChecker<'c, 'a> {
             ty: Ty::Vector(Box::new(elem)),
             span,
             constant: None,
+        }
+    }
+
+    fn check_buf_alloc(&mut self, elem: Ty, args: &[Expr], zero: bool, span: Span) -> TExpr {
+        if args.len() != 1 {
+            return self.error("E0314", "`alloc` expects a count", span);
+        }
+        if !zero && elem.contains_refs(&self.ck.program.structs) {
+            return self.error(
+                "E0314",
+                "`allocu` requires a pointer-free element type",
+                span,
+            );
+        }
+        let count = self.check_expr(&args[0]);
+        let count = self.coerce(count, &Ty::usize(), span);
+        TExpr {
+            kind: TExprKind::BufAlloc {
+                elem: elem.clone(),
+                count: Box::new(count),
+                zero,
+            },
+            ty: Ty::Ref(Box::new(elem)),
+            span,
+            constant: None,
+        }
+    }
+
+    fn check_ns_call(&mut self, name: &str, args: &[Expr], span: Span) -> TExpr {
+        match name {
+            ":immix.collect" => {
+                if !args.is_empty() {
+                    return self.error("E0316", "`collect` takes no arguments", span);
+                }
+                TExpr {
+                    kind: TExprKind::Call {
+                        target: CallTarget::Runtime("oc_gc_collect".into()),
+                        args: Vec::new(),
+                    },
+                    ty: Ty::Void,
+                    span,
+                    constant: None,
+                }
+            }
+            ":io.argv" => {
+                if !args.is_empty() {
+                    return self.error("E0316", "`argv` takes no arguments", span);
+                }
+                TExpr {
+                    kind: TExprKind::IoArgv,
+                    ty: Ty::Vector(Box::new(Ty::Str)),
+                    span,
+                    constant: None,
+                }
+            }
+            ":io.stdin" => {
+                if !args.is_empty() {
+                    return self.error("E0316", "`stdin` takes no arguments", span);
+                }
+                TExpr {
+                    kind: TExprKind::IoStdin,
+                    ty: Ty::Str,
+                    span,
+                    constant: None,
+                }
+            }
+            ":io.file" => {
+                if args.len() != 1 {
+                    return self.error("E0316", "`file` expects a path", span);
+                }
+                let path = self.check_expr(&args[0]);
+                let path = self.coerce(path, &Ty::Str, span);
+                TExpr {
+                    kind: TExprKind::IoFile {
+                        path: Box::new(path),
+                    },
+                    ty: Ty::Str,
+                    span,
+                    constant: None,
+                }
+            }
+            ":mem.alloc" | ":mem.allocu" => {
+                if args.len() != 2 {
+                    return self.error(
+                        "E0314",
+                        format!(
+                            "`{}` expects a type and a count",
+                            name.trim_start_matches(':')
+                        ),
+                        span,
+                    );
+                }
+                let elem = self.expr_to_ty(&args[0]);
+                let zero = name == ":mem.alloc";
+                self.check_buf_alloc(elem, &args[1..], zero, span)
+            }
+            _ => self.error("E0202", format!("unknown builtin `{}`", name), span),
         }
     }
 
@@ -3581,12 +3744,37 @@ impl<'c, 'a> FnChecker<'c, 'a> {
                     if !args.is_empty() {
                         return self.error("E0316", "`recv` takes no arguments", span);
                     }
+                    let Some(def_idx) = self.ck.enum_names.get("Option").copied() else {
+                        return self.error("E0316", "`Option` is not in scope", span);
+                    };
+                    let ty = self.ck.instantiate_enum(def_idx, vec![(**elem).clone()]);
+                    let Ty::Enum(option_id) = self.ck.resolve_ty(&ty) else {
+                        return self.error("E0316", "`Option` is not an enum", span);
+                    };
+                    let info = self.ck.program.enum_by_id(option_id).clone();
+                    let some_variant = info
+                        .variants
+                        .iter()
+                        .find(|v| v.name == "Some")
+                        .map(|v| v.tag);
+                    let none_variant = info
+                        .variants
+                        .iter()
+                        .find(|v| v.name == "None")
+                        .map(|v| v.tag);
+                    let (Some(some_variant), Some(none_variant)) = (some_variant, none_variant)
+                    else {
+                        return self.error("E0316", "`Option` is missing a variant", span);
+                    };
                     return TExpr {
                         kind: TExprKind::ChanRecv {
                             chan: Box::new(base),
                             elem: (**elem).clone(),
+                            option_id,
+                            some_variant,
+                            none_variant,
                         },
-                        ty: (**elem).clone(),
+                        ty: Ty::Enum(option_id),
                         span,
                         constant: None,
                     };

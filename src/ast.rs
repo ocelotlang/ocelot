@@ -29,6 +29,7 @@ pub struct ExternItem {
     pub abi: String,
     pub library: Option<String>,
     pub params: Vec<Param>,
+    pub variadic: bool,
     pub ret: Option<TypeExpr>,
     pub span: Span,
 }

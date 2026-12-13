@@ -306,11 +306,15 @@ impl<'a> Parser<'a> {
         let start = self.span();
         self.expect(&TokenKind::Fn, "`fn`");
         let (name, name_span) = self.expect_ident("function name");
-        let params = if self.at(&TokenKind::LParen) {
-            let raw = self.parse_raw_group();
-            self.raw_to_params(raw)
+        let (params, variadic) = if self.at(&TokenKind::LParen) {
+            let mut raw = self.parse_raw_group();
+            let variadic = raw.last().map(|p| p.name == "...").unwrap_or(false);
+            if variadic {
+                raw.pop();
+            }
+            (self.raw_to_params(raw), variadic)
         } else {
-            Vec::new()
+            (Vec::new(), false)
         };
         let ret = if self.at(&TokenKind::Newline)
             || self.at(&TokenKind::Dedent)
@@ -348,6 +352,7 @@ impl<'a> Parser<'a> {
             abi: abi.to_string(),
             library,
             params,
+            variadic,
             ret,
             span: outer.merge(start).merge(symbol_span),
         }
@@ -809,6 +814,17 @@ impl<'a> Parser<'a> {
             return out;
         }
         while !self.at(&TokenKind::RParen) && !self.at(&TokenKind::Eof) {
+            if self.at(&TokenKind::Ellipsis) {
+                let span = self.span();
+                self.bump();
+                out.push(RawParam {
+                    name: "...".into(),
+                    name_span: span,
+                    ty: None,
+                    span,
+                });
+                break;
+            }
             let start = self.span();
             let (name, name_span) = self.expect_ident("parameter name");
             let ty = if self.at(&TokenKind::Comma)
@@ -1173,6 +1189,7 @@ impl<'a> Parser<'a> {
                     break;
                 }
                 let arm_start = self.span();
+                let before = self.pos;
                 let pattern = self.parse_pattern();
                 self.expect(&TokenKind::Colon, "`:`");
                 let body = self.parse_indented_block();
@@ -1181,6 +1198,9 @@ impl<'a> Parser<'a> {
                     body,
                     span: arm_start,
                 });
+                if self.pos == before {
+                    self.bump();
+                }
                 self.skip_newlines();
             }
             self.eat(&TokenKind::Dedent);
@@ -1202,7 +1222,12 @@ impl<'a> Parser<'a> {
         let mut end = name_span;
         if self.eat(&TokenKind::LParen) {
             while !self.at(&TokenKind::RParen) && !self.at(&TokenKind::Eof) {
-                let (binding, binding_span) = self.expect_ident("binding name");
+                let binding_span = self.span();
+                let binding = if self.eat(&TokenKind::Underscore) {
+                    "_".to_string()
+                } else {
+                    self.expect_ident("binding name").0
+                };
                 bindings.push((binding, binding_span));
                 end = binding_span;
                 if !self.eat(&TokenKind::Comma) {
@@ -1658,6 +1683,43 @@ impl<'a> Parser<'a> {
     fn parse_primary(&mut self) -> Expr {
         let start = self.span();
         match self.peek().clone() {
+            TokenKind::Colon => {
+                self.bump();
+                let mut name = String::from(":");
+                loop {
+                    let part = match self.peek().clone() {
+                        TokenKind::Ident(part) => {
+                            self.bump();
+                            part
+                        }
+                        TokenKind::Alloc => {
+                            self.bump();
+                            "alloc".to_string()
+                        }
+                        TokenKind::AllocUninit => {
+                            self.bump();
+                            "alloc_uninit".to_string()
+                        }
+                        other => {
+                            self.error_here(format!(
+                                "expected builtin name, found {}",
+                                describe(&other)
+                            ));
+                            break;
+                        }
+                    };
+                    name.push_str(&part);
+                    if !self.eat(&TokenKind::Dot) {
+                        break;
+                    }
+                    name.push('.');
+                }
+                let span = start.merge(self.span());
+                Expr {
+                    kind: ExprKind::Var(name),
+                    span,
+                }
+            }
             TokenKind::Int(v) => {
                 self.bump();
                 Expr {
@@ -1994,6 +2056,8 @@ fn token_text(kind: &TokenKind) -> &'static str {
         TokenKind::As => "as",
         TokenKind::Where => "where",
         TokenKind::SelfKw => "Self",
+        TokenKind::Dot => ".",
+        TokenKind::Ellipsis => "...",
         TokenKind::Ref => "ref",
         TokenKind::Let => "let",
         TokenKind::Var => "var",
@@ -2041,7 +2105,6 @@ fn token_text(kind: &TokenKind) -> &'static str {
         TokenKind::RBrace => "}",
         TokenKind::Comma => ",",
         TokenKind::Colon => ":",
-        TokenKind::Dot => ".",
         TokenKind::Underscore => "_",
         TokenKind::Question => "?",
         TokenKind::Amp => "&",

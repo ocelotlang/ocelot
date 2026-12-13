@@ -5,6 +5,8 @@ inst Show of i32:
     pure fn show(x Self) str:
         return "int"
 
+extern "C" fn snprintf(buf ptr(u8), n usize, fmt ptr(u8), ...) i32 :: "snprintf"
+
 fn label(T)(x T) str where T: Show:
     return x.show()
 
@@ -40,8 +42,18 @@ test "channels":
     var c = chan(i32)(2)
     c.send(4)
     c.send(5)
-    assert c.recv() == 4
-    assert c.recv() == 5
+    var a = c.recv() else:
+        assert false
+    var b = c.recv() else:
+        assert false
+    assert a == 4
+    assert b == 5
+    c.close()
+    match c.recv():
+        Some(_):
+            assert false
+        None:
+            assert true
 
 test "pointers":
     var v = vec(i32)(2)
@@ -49,3 +61,20 @@ test "pointers":
     var p = v.ptr()
     p[0] = 8
     assert v[0] == 8
+
+test "builtins":
+    var b = :mem.alloc(i32)(3)
+    b[0] = 4
+    b[2] = 6
+    assert b.len == 3
+    assert b[0] + b[2] == 10
+    var u = :mem.allocu(u8)(4)
+    u[0] = 7
+    assert u[0] == 7
+    :immix.collect()
+    assert b[2] == 6
+    assert :io.argv().len >= 1
+    var buf = vec(u8)(32)
+    var n = snprintf(buf.ptr(), 32, "value=%d", 42)
+    assert n == 8
+    assert buf[0] == 118

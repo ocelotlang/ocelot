@@ -9,5 +9,5 @@ fn main():
         var tmp = Holder(vec(i32)(64), i)
         tmp.v[0] = i
         if i % 10000 == 0:
-            gc()
+            :immix.collect()
     print(h.v[0])

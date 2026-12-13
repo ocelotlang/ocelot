@@ -182,7 +182,7 @@ type vec(T):
 
 Construction is `vec(T)(n)`. Methods are `push`, `pop`, `len`, `slice`, `ptr`, `get`, `set` and `clear`. Indexing `v[i]` is bounds-checked. The compiler knows `vec` directly, so it can special-case growth, bulk copies and `par for` over `range(v.len)`.
 
-`chan(T)(cap)` creates a bounded MPMC channel. Methods are `send`, `recv`, `close` and `len`; sends block while full and receives block while empty.
+`chan(T)(cap)` creates a bounded MPMC channel. Methods are `send`, `recv`, `close` and `len`; sends block while full and receives block while empty. `recv` returns `Option(T)` and yields `None` after the channel is closed and drained.
 
 `atomic(T)(value)` creates an atomic cell. Methods are `load`, `store` and `add` (numeric types).
 
@@ -234,11 +234,42 @@ enum Option(T):
 - Generic instance targets such as `vec(T)` bind their free type variables when the receiver is matched.
 - There is no `dyn Trait` and no runtime trait lookup; generic code is monomorphized.
 - `ref T` is non-null, auto-dereferenced and traced by the GC. Nullable is `Option(ref T)`.
-- `T(...)` constructs a value type directly, without heap allocation. `make T(...)` returns a `ref T` allocated in the GC heap; `make` also works on enums. There is no `new` keyword. `alloc(T, n)` is not implemented yet.
+- `T(...)` constructs a value type directly, without heap allocation. `make T(...)` returns a `ref T` allocated in the GC heap; `make` also works on enums. There is no `new` keyword.
 - Enums with payloads are traced by the collector, including nested enums and references.
 - User code uses slices `[]T` with bounds checks.
 - There is no `free`.
 - Escape analysis can still turn non-escaping `make` into stack or scalar-replaced values. Most small temporaries never reach the GC.
+
+### Builtins and FFI
+
+A leading `:` marks a compiler builtin. Namespaces group related builtins.
+
+```
+:immix.collect()             # run a collection
+
+var a = :mem.alloc(i32)(8)   # zeroed buffer, a.len == 8
+var b = :mem.allocu(u8)(16)  # uninitialized, pointer-free elements only
+a[0] = 42                    # indexing is bounds-checked
+
+var args = :io.argv()        # vec(str)
+var input = :io.stdin()      # read all of stdin as str
+var text = :io.file("a.txt") # read a whole file as str
+```
+
+- `:mem.alloc` and `:mem.allocu` return a `ref T` buffer with its length in the object header; `.len`, indexing and assignment work on it.
+- `:mem.allocu` requires an element type with no GC references.
+- `:io.file` aborts with a diagnostic if the file cannot be opened.
+
+Variadic externs are declared with `...`:
+
+```
+extern "C" fn snprintf(buf ptr(u8), n usize, fmt ptr(u8), ...) i32 :: "snprintf"
+
+fn main():
+    var buf = vec(u8)(32)
+    var n = snprintf(buf.ptr(), 32, "value=%d", 42)
+    print(n)
+```
 
 ---
 
@@ -394,7 +425,7 @@ oc_alloc(oc_tl* tl, uint32_t size16, uint64_t hdr) {
 
 - `tl` is fetched from TLS once per function and held in a register. This is valid because OS-thread identity never changes within a call tree.
 - `oc_alloc_slow` advances to the next hole in the current block. Holes are found by `ctz` on the line bitmap, so no line scanning is needed. Past that it takes a recyclable block, then a free block, then triggers a collection. Block acquisition takes a global lock, but it happens once per 32 KB.
-- **Zeroing:** `make T(...)` initializes every field, so no zeroing is needed. A hole is bulk-`memset` when handed to the allocator, which is cache-hot and sized to the hole, and only if the block isn't fresh from the OS. `alloc_uninit` skips even that for pointer-free data.
+- **Zeroing:** `make T(...)` initializes every field, so no zeroing is needed. A hole is bulk-`memset` when handed to the allocator, which is cache-hot and sized to the hole, and only if the block isn't fresh from the OS. `:mem.allocu` skips even that for pointer-free data.
 - Medium objects use the overflow bump pointer so they don't shred small-object holes.
 - The alloc trigger is block-granular. A counter is bumped in the slow path only, never per object.
 
@@ -548,6 +579,7 @@ All flags use a single dash, and a flag's value is the next argument. Flags go b
 | `-errtrace`        | show full compile-time and instantiation traces                                                      |
 | `-werror`          | promote warnings to errors                                                                           |
 | `-keep`            | keep the generated C build directory                                                                 |
+| `-v`, `-vv`        | show compiler stage progress; `-vv` emits one structured JSON line per stage                          |
 
 The emitted C uses `restrict` where aliasing is proven, `__builtin_expect` on poll and allocation slow paths, `noinline,cold` on slow paths, and `-fwrapv` or checked builtins per the overflow policy.
 

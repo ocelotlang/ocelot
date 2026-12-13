@@ -40,7 +40,8 @@ impl TypeTable {
                         Inst::VectorNew { elem, .. } => Some(elem),
                         Inst::AtomicNew { elem, .. }
                         | Inst::LockNew { elem, .. }
-                        | Inst::ChanNew { elem, .. } => Some(elem),
+                        | Inst::ChanNew { elem, .. }
+                        | Inst::BufAlloc { elem, .. } => Some(elem),
                         _ => None,
                     };
                     if let Some(elem) = elem {
@@ -50,6 +51,9 @@ impl TypeTable {
                     }
                 }
             }
+        }
+        if !elem_types.contains(&Ty::Str) {
+            elem_types.push(Ty::Str);
         }
         let mut descs = vec![
             Desc::Dummy,
@@ -551,7 +555,13 @@ fn emit_extern_prototypes(program: &Program, out: &mut String) {
             .collect::<Vec<_>>()
             .join(", ");
         let params = if params.is_empty() {
-            "void".to_string()
+            if ext.variadic {
+                "...".to_string()
+            } else {
+                "void".to_string()
+            }
+        } else if ext.variadic {
+            format!("{}, ...", params)
         } else {
             params
         };
@@ -1110,14 +1120,72 @@ fn emit_inst(
                 c_type(elem, program)
             );
         }
-        Inst::ChanRecv { dst, chan, elem } => {
+        Inst::ChanRecv {
+            dst,
+            chan,
+            elem,
+            option_id,
+            some_variant,
+            none_variant,
+        } => {
+            let _ = option_id;
+            let _ = writeln!(out, "  memset((void*)&v{}, 0, sizeof(v{}));", dst, dst);
             let _ = writeln!(
                 out,
-                "  oc_chan_recv(v{}, (void *)&v{}, sizeof({}));",
+                "  if (oc_chan_recv(v{}, (void *)&v{}.value.v{}, sizeof({}))) v{}.tag = {}; else v{}.tag = {};",
                 chan,
                 dst,
+                some_variant,
+                c_type(elem, program),
+                dst,
+                some_variant,
+                dst,
+                none_variant
+            );
+        }
+        Inst::BufAlloc {
+            dst,
+            elem,
+            count,
+            zero,
+        } => {
+            let _ = writeln!(
+                out,
+                "  v{} = ({})oc_mem_alloc({}, v{}, sizeof({}), {});",
+                dst,
+                c_type(&Ty::Ref(Box::new(elem.clone())), program),
+                table.elem_id(elem),
+                count,
+                c_type(elem, program),
+                if *zero { 1 } else { 0 }
+            );
+        }
+        Inst::BufPtr {
+            dst,
+            buf,
+            index,
+            elem,
+        } => {
+            let _ = writeln!(
+                out,
+                "  v{} = oc_buf_ptr(v{}, v{}, sizeof({}));",
+                dst,
+                buf,
+                index,
                 c_type(elem, program)
             );
+        }
+        Inst::BufLen { dst, buf } => {
+            let _ = writeln!(out, "  v{} = oc_buf_len(v{});", dst, buf);
+        }
+        Inst::IoArgv { dst } => {
+            let _ = writeln!(out, "  v{} = oc_io_argv({});", dst, table.elem_id(&Ty::Str));
+        }
+        Inst::IoStdin { dst } => {
+            let _ = writeln!(out, "  v{} = oc_io_stdin();", dst);
+        }
+        Inst::IoFile { dst, path } => {
+            let _ = writeln!(out, "  v{} = oc_io_file(v{});", dst, path);
         }
         Inst::ChanClose { chan } => {
             let _ = writeln!(out, "  oc_chan_close(v{});", chan);
@@ -1424,7 +1492,7 @@ fn emit_edge(
 fn emit_main(program: &Program, profile: bool, prof_count: usize, out: &mut String) {
     let main = program.funcs.iter().find(|f| f.name == "main");
     out.push_str("int main(int argc, char** argv) {\n");
-    out.push_str("  (void)argc; (void)argv;\n");
+    out.push_str("  oc_set_args(argc, argv);\n");
     out.push_str("  oc_rt_init();\n");
     if profile {
         let _ = writeln!(out, "  oc_prof_set_names(oc_prof_names, {});", prof_count);

@@ -190,6 +190,27 @@ pub enum TExprKind {
     ChanRecv {
         chan: Box<TExpr>,
         elem: Ty,
+        option_id: EnumId,
+        some_variant: usize,
+        none_variant: usize,
+    },
+    BufAlloc {
+        elem: Ty,
+        count: Box<TExpr>,
+        zero: bool,
+    },
+    BufIndex {
+        base: Box<TExpr>,
+        index: Box<TExpr>,
+        elem: Ty,
+    },
+    BufLen {
+        base: Box<TExpr>,
+    },
+    IoArgv,
+    IoStdin,
+    IoFile {
+        path: Box<TExpr>,
     },
     ChanClose {
         chan: Box<TExpr>,

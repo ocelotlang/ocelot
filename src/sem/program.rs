@@ -49,6 +49,7 @@ pub struct ExternInfo {
     pub abi: String,
     pub library: Option<String>,
     pub params: Vec<Ty>,
+    pub variadic: bool,
     pub ret: Ty,
     pub span: Span,
 }

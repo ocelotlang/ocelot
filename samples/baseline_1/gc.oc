@@ -4,6 +4,6 @@ fn main():
         var tmp = vec(i32)(64)
         tmp[0] = i
         if i % 10000 == 0:
-            gc()
+            :immix.collect()
         keep[0] = tmp[0]
     print(keep[0])

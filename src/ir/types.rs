@@ -172,6 +172,35 @@ pub enum Inst {
         dst: ValueId,
         chan: ValueId,
         elem: Ty,
+        option_id: EnumId,
+        some_variant: usize,
+        none_variant: usize,
+    },
+    BufAlloc {
+        dst: ValueId,
+        elem: Ty,
+        count: ValueId,
+        zero: bool,
+    },
+    BufPtr {
+        dst: ValueId,
+        buf: ValueId,
+        index: ValueId,
+        elem: Ty,
+    },
+    BufLen {
+        dst: ValueId,
+        buf: ValueId,
+    },
+    IoArgv {
+        dst: ValueId,
+    },
+    IoStdin {
+        dst: ValueId,
+    },
+    IoFile {
+        dst: ValueId,
+        path: ValueId,
     },
     ChanClose {
         chan: ValueId,

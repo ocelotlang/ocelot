@@ -196,9 +196,16 @@ void oc_lock_get(oc_lock *l, void *out, size_t size);
 void oc_lock_set(oc_lock *l, const void *v, size_t size);
 oc_chan *oc_chan_new(size_t cap, size_t elem_size, uint32_t data_desc);
 void oc_chan_send(oc_chan *c, const void *v, size_t elem_size);
-void oc_chan_recv(oc_chan *c, void *out, size_t elem_size);
+int oc_chan_recv(oc_chan *c, void *out, size_t elem_size);
 void oc_chan_close(oc_chan *c);
 size_t oc_chan_len(oc_chan *c);
+void *oc_mem_alloc(uint32_t desc, size_t count, size_t stride, int zero);
+void *oc_buf_ptr(void *base, size_t index, size_t stride);
+size_t oc_buf_len(void *base);
+void oc_set_args(int argc, char **argv);
+oc_vec *oc_io_argv(uint32_t str_desc);
+const char *oc_io_stdin(void);
+const char *oc_io_file(const char *path);
 
 typedef void (*oc_par_body)(void *ctx, size_t lo, size_t hi);
 void oc_parallel_for(size_t lo, size_t hi, size_t grain, oc_par_body body, void *ctx);

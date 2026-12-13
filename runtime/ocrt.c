@@ -1839,7 +1839,7 @@ void oc_chan_send(oc_chan *c, const void *v, size_t elem_size)
     oc_pal_wake((uint32_t *)&c->data_seq, 0x7fffffff);
 }
 
-void oc_chan_recv(oc_chan *c, void *out, size_t elem_size)
+int oc_chan_recv(oc_chan *c, void *out, size_t elem_size)
 {
     if (!c || elem_size != c->elem_size)
         abort();
@@ -1849,8 +1849,7 @@ void oc_chan_recv(oc_chan *c, void *out, size_t elem_size)
             break;
         if (c->closed) {
             oc_flag_unlock(&c->lock);
-            fprintf(stderr, "recv on closed channel\n");
-            abort();
+            return 0;
         }
         uint32_t seq = oc_atomic_load(&c->data_seq);
         oc_flag_unlock(&c->lock);
@@ -1866,6 +1865,7 @@ void oc_chan_recv(oc_chan *c, void *out, size_t elem_size)
     uint32_t seq = oc_atomic_load(&c->space_seq);
     oc_atomic_store(&c->space_seq, seq + 1);
     oc_pal_wake((uint32_t *)&c->space_seq, 0x7fffffff);
+    return 1;
 }
 
 void oc_chan_close(oc_chan *c)
@@ -1887,6 +1887,117 @@ size_t oc_chan_len(oc_chan *c)
     size_t n = c->len;
     oc_flag_unlock(&c->lock);
     return n;
+}
+
+void *oc_mem_alloc(uint32_t desc, size_t count, size_t stride, int zero)
+{
+    void *base = oc_alloc_array(desc, count);
+    if (!base)
+        abort();
+    if (zero && count)
+        memset((char *)base + OC_HEADER_SIZE, 0, count * stride);
+    return base;
+}
+
+void *oc_buf_ptr(void *base, size_t index, size_t stride)
+{
+    if (!base)
+        abort();
+    uint32_t *hdr = (uint32_t *)base;
+    size_t len = (size_t)(hdr[1] & 0x0fffffffu);
+    if (index >= len)
+        abort();
+    return (char *)base + OC_HEADER_SIZE + index * stride;
+}
+
+size_t oc_buf_len(void *base)
+{
+    if (!base)
+        return 0;
+    uint32_t *hdr = (uint32_t *)base;
+    return (size_t)(hdr[1] & 0x0fffffffu);
+}
+
+static int oc_argc;
+static char **oc_argv;
+
+void oc_set_args(int argc, char **argv)
+{
+    oc_argc = argc;
+    oc_argv = argv;
+}
+
+oc_vec *oc_io_argv(uint32_t str_desc)
+{
+    int n = oc_argc < 0 ? 0 : oc_argc;
+    oc_vec *v = oc_vec_new(sizeof(const char *), str_desc, 0);
+    for (int i = 0; i < n; i++) {
+        const char *arg = oc_argv[i] ? oc_argv[i] : "";
+        oc_vec_push(v, &arg, sizeof(const char *));
+    }
+    return v;
+}
+
+static const char *oc_alloc_str(const char *src, size_t n)
+{
+    void *base = oc_alloc_array(OC_DESC_BYTES, n + 1);
+    if (!base)
+        abort();
+    char *p = (char *)base + OC_HEADER_SIZE;
+    if (n)
+        memcpy(p, src, n);
+    p[n] = '\0';
+    return p;
+}
+
+static char *oc_read_all(FILE *f, size_t *out_len)
+{
+    size_t cap = 4096;
+    size_t len = 0;
+    char *buf = (char *)malloc(cap);
+    if (!buf)
+        abort();
+    for (;;) {
+        if (len == cap) {
+            cap *= 2;
+            char *next = (char *)realloc(buf, cap);
+            if (!next) {
+                free(buf);
+                abort();
+            }
+            buf = next;
+        }
+        size_t n = fread(buf + len, 1, cap - len, f);
+        len += n;
+        if (n == 0)
+            break;
+    }
+    *out_len = len;
+    return buf;
+}
+
+const char *oc_io_stdin(void)
+{
+    size_t len = 0;
+    char *buf = oc_read_all(stdin, &len);
+    const char *out = oc_alloc_str(buf, len);
+    free(buf);
+    return out;
+}
+
+const char *oc_io_file(const char *path)
+{
+    FILE *f = fopen(path ? path : "", "rb");
+    if (!f) {
+        fprintf(stderr, "ocelot: cannot open file %s\n", path ? path : "");
+        abort();
+    }
+    size_t len = 0;
+    char *buf = oc_read_all(f, &len);
+    fclose(f);
+    const char *out = oc_alloc_str(buf, len);
+    free(buf);
+    return out;
 }
 
 typedef struct {

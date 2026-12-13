@@ -2,7 +2,7 @@ use std::fs;
 use std::io::IsTerminal;
 use std::path::{Path, PathBuf};
 use std::process::Command as Proc;
-use std::time::{SystemTime, UNIX_EPOCH};
+use std::time::{Instant, SystemTime, UNIX_EPOCH};
 
 use crate::backend::emit_c;
 use crate::diag::Diagnostics;
@@ -49,6 +49,7 @@ struct Options {
     werror: bool,
     keep: bool,
     profile: bool,
+    verbose: u8,
 }
 
 impl Default for Options {
@@ -70,6 +71,7 @@ impl Default for Options {
             werror: false,
             keep: false,
             profile: false,
+            verbose: 0,
         }
     }
 }
@@ -168,6 +170,9 @@ fn execute(args: &[String]) -> Result<i32, String> {
                 "-errtrace" => opts.errtrace = true,
                 "-werror" => opts.werror = true,
                 "-keep" => opts.keep = true,
+                "-v" => opts.verbose = opts.verbose.max(1),
+                "-vv" => opts.verbose = opts.verbose.max(2),
+                "-vvv" => opts.verbose = opts.verbose.max(3),
                 other => return Err(format!("unknown flag `{}`", other)),
             }
         } else if opts.cmd == Cmd::Explain && opts.explain.is_none() {
@@ -208,16 +213,53 @@ fn color_enabled(opts: &Options) -> bool {
     }
 }
 
+fn vstage(opts: &Options, stage: &str, status: &str, detail: Option<String>) {
+    if opts.verbose == 0 {
+        return;
+    }
+    if opts.verbose >= 2 {
+        let mut line = format!(
+            "{{\"stage\":\"{}\",\"status\":\"{}\"",
+            escape_json(stage),
+            escape_json(status)
+        );
+        if let Some(detail) = detail {
+            line.push_str(&format!(",\"detail\":\"{}\"", escape_json(&detail)));
+        }
+        line.push('}');
+        eprintln!("{}", line);
+    } else {
+        match detail {
+            Some(detail) => eprintln!("[ocelot] {:<10} {} ({})", stage, status, detail),
+            None => eprintln!("[ocelot] {:<10} {}", stage, status),
+        }
+    }
+}
+
 fn compile(opts: &Options, file: &Path) -> Result<i32, String> {
     let mut sources = SourceMap::default();
     let mut diags = Diagnostics::default();
     let target = opts.target.clone();
+    vstage(opts, "load", "begin", Some(file.display().to_string()));
+    let start = Instant::now();
     let ast = crate::loader::load(file, &mut sources, &mut diags, target.clone());
+    vstage(
+        opts,
+        "load",
+        "end",
+        Some(format!(
+            "{} file(s), {} ms",
+            sources.files.len(),
+            start.elapsed().as_millis()
+        )),
+    );
     let module = sanitize(
         file.file_stem()
             .and_then(|s| s.to_str())
             .unwrap_or("program"),
     );
+    vstage(opts, "check", "begin", None);
+    let start = Instant::now();
     let mut program = match ast {
         Some(ast) => check(
             ast,
@@ -232,6 +274,16 @@ fn compile(opts: &Options, file: &Path) -> Result<i32, String> {
             ..Default::default()
         },
     };
+    vstage(
+        opts,
+        "check",
+        "end",
+        Some(format!(
+            "{} diagnostic(s), {} ms",
+            diags.items.len(),
+            start.elapsed().as_millis()
+        )),
+    );
 
     if !diags.items.is_empty() {
         match opts.diag.as_str() {
@@ -265,7 +317,19 @@ fn compile(opts: &Options, file: &Path) -> Result<i32, String> {
         return Ok(1);
     }
 
+    vstage(opts, "lower", "begin", None);
+    let start = Instant::now();
     let ir = lower_program(&mut program);
+    vstage(
+        opts,
+        "lower",
+        "end",
+        Some(format!(
+            "{} function(s), {} ms",
+            ir.funcs.len(),
+            start.elapsed().as_millis()
+        )),
+    );
     match opts.cmd {
         Cmd::EmitIr => {
             print!("{}", dump(&ir));
@@ -297,10 +361,22 @@ fn build(
 ) -> Result<i32, String> {
     let dir = temp_dir();
     fs::create_dir_all(&dir).map_err(|e| format!("cannot create {}: {}", dir.display(), e))?;
+    vstage(opts, "emit", "begin", Some(dir.display().to_string()));
+    let start = Instant::now();
     let program_c = emit_c(program, ir, opts.profile, sources);
-    fs::write(dir.join("program.c"), program_c)
+    fs::write(dir.join("program.c"), &program_c)
         .map_err(|e| format!("cannot write program.c: {}", e))?;
     write_runtime(&dir)?;
+    vstage(
+        opts,
+        "emit",
+        "end",
+        Some(format!(
+            "{} bytes, {} ms",
+            program_c.len(),
+            start.elapsed().as_millis()
+        )),
+    );
 
     let jit_needs_threads = ir.funcs.iter().any(|f| {
         f.blocks.iter().any(|b| {
@@ -337,17 +413,27 @@ fn build(
 
     if opts.cmd == Cmd::Jit && threads == "none" {
         if let Some(tcc) = find_tcc() {
+            vstage(opts, "tcc", "begin", Some(tcc.clone()));
+            let start = Instant::now();
             match jit_compile(&tcc, &dir, pal_file, &output, opts, program) {
                 Ok(true) => {
-                    let code = if run { run_program(&output)? } else { 0 };
+                    vstage(
+                        opts,
+                        "tcc",
+                        "end",
+                        Some(format!("{} ms", start.elapsed().as_millis())),
+                    );
+                    let code = if run { run_stage(opts, &output)? } else { 0 };
                     cleanup(opts, &dir);
                     return Ok(code);
                 }
                 Ok(false) => {
+                    vstage(opts, "tcc", "fallback", None);
                     let _ = fs::remove_file(dir.join("stdatomic.h"));
                     eprintln!("oce: tcc compilation failed; falling back to {}", opts.cc);
                 }
                 Err(e) => {
+                    vstage(opts, "tcc", "failed", Some(e.clone()));
                     let _ = fs::remove_file(dir.join("stdatomic.h"));
                     eprintln!("oce: tcc failed ({}); falling back to {}", e, opts.cc);
                 }
@@ -381,9 +467,17 @@ fn build(
     for lib in extern_libs(program) {
         cmd.arg(lib);
     }
+    vstage(opts, "cc", "begin", Some(opts.cc.clone()));
+    let start = Instant::now();
     let status = cmd
         .status()
         .map_err(|e| format!("failed to run C compiler `{}`: {}", opts.cc, e))?;
+    vstage(
+        opts,
+        "cc",
+        "end",
+        Some(format!("{} ms", start.elapsed().as_millis())),
+    );
     if !status.success() {
         eprintln!(
             "oce: C compilation failed; generated sources kept in {}",
@@ -392,7 +486,7 @@ fn build(
         return Ok(1);
     }
 
-    let code = if run { run_program(&output)? } else { 0 };
+    let code = if run { run_stage(opts, &output)? } else { 0 };
     cleanup(opts, &dir);
     Ok(code)
 }
@@ -439,6 +533,19 @@ fn run_program(output: &Path) -> Result<i32, String> {
         .status()
         .map_err(|e| format!("failed to run {}: {}", output.display(), e))?;
     Ok(status.code().unwrap_or(1))
+}
+
+fn run_stage(opts: &Options, output: &Path) -> Result<i32, String> {
+    vstage(opts, "run", "begin", Some(output.display().to_string()));
+    let start = Instant::now();
+    let code = run_program(output)?;
+    vstage(
+        opts,
+        "run",
+        "end",
+        Some(format!("exit {}, {} ms", code, start.elapsed().as_millis())),
+    );
+    Ok(code)
 }
 
 fn test_note(color: bool, passed: bool) {
@@ -692,6 +799,7 @@ fn usage() {
      -errtrace       show error traces or not
      -werror         promote warnings to errors
      -keep           keep the generated code
+     -v, -vv         show compiler stage progress ( -vv is structured JSON )
         "#
     );
 }

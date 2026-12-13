@@ -1217,6 +1217,42 @@ impl Builder {
                     ty: elem.clone(),
                 });
             }
+            TExprKind::BufIndex { base, index, elem } => {
+                let base_v = self.lower_expr(base);
+                let index_v = self.lower_expr(index);
+                let ptr = self.value(Ty::Ptr(Box::new(elem.clone())));
+                self.emit(Inst::BufPtr {
+                    dst: ptr,
+                    buf: base_v,
+                    index: index_v,
+                    elem: elem.clone(),
+                });
+                let new = if op == AssignOp::Assign {
+                    self.lower_expr(value)
+                } else {
+                    let old = self.value(elem.clone());
+                    self.emit(Inst::Load {
+                        dst: old,
+                        ptr,
+                        ty: elem.clone(),
+                    });
+                    let rhs = self.lower_expr(value);
+                    let dst = self.value(elem.clone());
+                    self.emit(Inst::Bin {
+                        dst,
+                        op: assign_binop(op),
+                        ty: elem.clone(),
+                        lhs: old,
+                        rhs,
+                    });
+                    dst
+                };
+                self.emit(Inst::Store {
+                    ptr,
+                    value: new,
+                    ty: elem.clone(),
+                });
+            }
             _ => {}
         }
     }
@@ -1580,14 +1616,74 @@ impl Builder {
                 });
                 self.const_value(ConstValue::Unit, Ty::Void)
             }
-            TExprKind::ChanRecv { chan, elem } => {
+            TExprKind::ChanRecv {
+                chan,
+                elem,
+                option_id,
+                some_variant,
+                none_variant,
+            } => {
                 let chan_v = self.lower_expr(chan);
-                let dst = self.value(elem.clone());
+                let dst = self.value(expr.ty.clone());
                 self.emit(Inst::ChanRecv {
                     dst,
                     chan: chan_v,
                     elem: elem.clone(),
+                    option_id: *option_id,
+                    some_variant: *some_variant,
+                    none_variant: *none_variant,
                 });
+                dst
+            }
+            TExprKind::BufAlloc { elem, count, zero } => {
+                let count_v = self.lower_expr(count);
+                let dst = self.value(expr.ty.clone());
+                self.emit(Inst::BufAlloc {
+                    dst,
+                    elem: elem.clone(),
+                    count: count_v,
+                    zero: *zero,
+                });
+                dst
+            }
+            TExprKind::BufIndex { base, index, elem } => {
+                let base_v = self.lower_expr(base);
+                let index_v = self.lower_expr(index);
+                let ptr = self.value(Ty::Ptr(Box::new(elem.clone())));
+                self.emit(Inst::BufPtr {
+                    dst: ptr,
+                    buf: base_v,
+                    index: index_v,
+                    elem: elem.clone(),
+                });
+                let dst = self.value(elem.clone());
+                self.emit(Inst::Load {
+                    dst,
+                    ptr,
+                    ty: elem.clone(),
+                });
+                dst
+            }
+            TExprKind::BufLen { base } => {
+                let base_v = self.lower_expr(base);
+                let dst = self.value(Ty::usize());
+                self.emit(Inst::BufLen { dst, buf: base_v });
+                dst
+            }
+            TExprKind::IoArgv => {
+                let dst = self.value(expr.ty.clone());
+                self.emit(Inst::IoArgv { dst });
+                dst
+            }
+            TExprKind::IoStdin => {
+                let dst = self.value(Ty::Str);
+                self.emit(Inst::IoStdin { dst });
+                dst
+            }
+            TExprKind::IoFile { path } => {
+                let path_v = self.lower_expr(path);
+                let dst = self.value(Ty::Str);
+                self.emit(Inst::IoFile { dst, path: path_v });
                 dst
             }
             TExprKind::ChanClose { chan } => {

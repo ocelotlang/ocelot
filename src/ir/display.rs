@@ -183,7 +183,33 @@ fn inst_text(inst: &Inst, _func: &Function) -> String {
         Inst::ChanSend { chan, value, elem } => {
             format!("chan.send<{}>(v{}, v{})", elem, chan, value)
         }
-        Inst::ChanRecv { dst, chan, elem } => format!("v{} = chan.recv<{}>(v{})", dst, elem, chan),
+        Inst::ChanRecv {
+            dst,
+            chan,
+            elem,
+            option_id,
+            some_variant,
+            none_variant,
+        } => format!(
+            "v{} = chan.recv<{}>(v{}) option#{} {} {}",
+            dst, elem, chan, option_id, some_variant, none_variant
+        ),
+        Inst::BufAlloc {
+            dst,
+            elem,
+            count,
+            zero,
+        } => format!("v{} = mem.alloc<{}>(v{}, zero={})", dst, elem, count, zero),
+        Inst::BufPtr {
+            dst,
+            buf,
+            index,
+            elem,
+        } => format!("v{} = buf.get<{}>(v{}, v{})", dst, elem, buf, index),
+        Inst::BufLen { dst, buf } => format!("v{} = buf.len(v{})", dst, buf),
+        Inst::IoArgv { dst } => format!("v{} = io.argv()", dst),
+        Inst::IoStdin { dst } => format!("v{} = io.stdin()", dst),
+        Inst::IoFile { dst, path } => format!("v{} = io.file(v{})", dst, path),
         Inst::ChanClose { chan } => format!("chan.close(v{})", chan),
         Inst::ChanLen { dst, chan } => format!("v{} = chan.len(v{})", dst, chan),
         Inst::EnumNew {

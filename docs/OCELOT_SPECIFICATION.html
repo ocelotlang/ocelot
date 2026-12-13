@@ -143,7 +143,9 @@ type vec(T):
 and <code>par for</code> over <code>range(v.len)</code>.</p>
 <p><code>chan(T)(cap)</code> creates a bounded MPMC channel with
 <code>send</code>, <code>recv</code>, <code>close</code> and
-<code>len</code> methods. <code>atomic(T)(value)</code> creates an
+<code>len</code> methods; <code>recv</code> returns
+<code>Option(T)</code> and yields <code>None</code> when the channel is
+closed and drained. <code>atomic(T)(value)</code> creates an
 atomic cell with <code>load</code>, <code>store</code> and
 <code>add</code>. <code>lock(T)(value)</code> creates a lock owning a
 value, with <code>get</code> and <code>set</code>.</p>
@@ -186,8 +188,8 @@ GC. Nullable is <code>Option(ref T)</code>.</li>
 <li><code>T(...)</code> constructs a value type directly, without heap
 allocation. <code>make T(...)</code> returns a <code>ref T</code>
 allocated in the GC heap and also works on enums. There is no
-<code>new</code> keyword. <code>alloc(T, n)</code> is not implemented
-yet.</li>
+<code>new</code> keyword; use <code>:mem.alloc</code> or
+<code>:mem.allocu</code> for buffers.</li>
 <li>Enum payloads are traced by the collector, including nested enums
 and references.</li>
 <li>User code uses slices <code>[]T</code> with bounds checks.</li>
@@ -196,6 +198,34 @@ and references.</li>
 stack or scalar-replaced values. Most small temporaries never reach the
 GC.</li>
 </ul>
+<h3 id="builtins-and-ffi">Builtins and FFI</h3>
+<p>A leading <code>:</code> marks a compiler builtin. Namespaces group
+related builtins.</p>
+<pre><code>:immix.collect()             # run a collection
+
+var a = :mem.alloc(i32)(8)   # zeroed buffer, a.len == 8
+var b = :mem.allocu(u8)(16)  # uninitialized, pointer-free elements only
+a[0] = 42                    # indexing is bounds-checked
+
+var args = :io.argv()        # vec(str)
+var input = :io.stdin()      # read all of stdin as str
+var text = :io.file(&quot;a.txt&quot;) # read a whole file as str</code></pre>
+<ul>
+<li><code>:mem.alloc</code> and <code>:mem.allocu</code> return a
+<code>ref T</code> buffer with its length in the object header;
+<code>.len</code>, indexing and assignment work on it.</li>
+<li><code>:mem.allocu</code> requires an element type with no GC
+references.</li>
+<li><code>:io.file</code> aborts with a diagnostic if the file cannot
+be opened.</li>
+</ul>
+<p>Variadic externs are declared with <code>...</code>:</p>
+<pre><code>extern &quot;C&quot; fn snprintf(buf ptr(u8), n usize, fmt ptr(u8), ...) i32 :: &quot;snprintf&quot;
+
+fn main():
+    var buf = vec(u8)(32)
+    var n = snprintf(buf.ptr(), 32, &quot;value=%d&quot;, 42)
+    print(n)</code></pre>
 <hr />
 <h2 id="2-compile-time-evaluation">2. Compile-time evaluation</h2>
 <p>A small interpreter inside <code>oce</code> runs on typed IR.</p>
@@ -481,7 +511,7 @@ lock, but it happens once per 32 KB.</li>
 <li><strong>Zeroing:</strong> <code>make T(...)</code> initializes every
 field, so no zeroing is needed. A hole is bulk-<code>memset</code> when
 handed to the allocator, which is cache-hot and sized to the hole, and
-only if the block isn't fresh from the OS. <code>alloc_uninit</code>
+only if the block isn't fresh from the OS. <code>:mem.allocu</code>
 skips even that for pointer-free data.</li>
 <li>Medium objects use the overflow bump pointer so they don't shred
 small-object holes.</li>

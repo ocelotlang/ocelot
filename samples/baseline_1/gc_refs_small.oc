@@ -7,5 +7,5 @@ fn main():
     h.v[0] = 123
     var tmp = make Holder(vec(i32)(64), 1)
     tmp.v[0] = 5
-    gc()
+    :immix.collect()
     print(h.v[0])

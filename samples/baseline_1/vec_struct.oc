@@ -10,6 +10,6 @@ fn main():
         var tmp = Holder(vec(i32)(32), i)
         tmp.v[0] = i
         if i % 5000 == 0:
-            gc()
+            :immix.collect()
     print(hs[0].n)
     print(hs[0].v[0])

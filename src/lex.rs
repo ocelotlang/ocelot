@@ -81,6 +81,7 @@ pub enum TokenKind {
     Comma,
     Colon,
     Dot,
+    Ellipsis,
     Underscore,
     Question,
     Amp,
@@ -684,8 +685,16 @@ impl<'a> Lexer<'a> {
                 TokenKind::Colon
             }
             b'.' => {
-                self.pos += 1;
-                TokenKind::Dot
+                if self.pos + 2 < self.src.len()
+                    && self.src[self.pos + 1] == b'.'
+                    && self.src[self.pos + 2] == b'.'
+                {
+                    self.pos += 3;
+                    TokenKind::Ellipsis
+                } else {
+                    self.pos += 1;
+                    TokenKind::Dot
+                }
             }
             b'?' => {
                 self.pos += 1;
