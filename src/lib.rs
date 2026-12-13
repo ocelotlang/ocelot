@@ -9,6 +9,8 @@ pub mod ir;
 pub mod lex;
 pub mod lint;
 pub mod loader;
+pub mod manifest;
+pub mod package;
 pub mod parse;
 pub mod reference;
 pub mod sem;

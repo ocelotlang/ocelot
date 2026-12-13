@@ -8,6 +8,8 @@ use crate::backend::emit_c;
 use crate::diag::Diagnostics;
 use crate::ir::display::dump;
 use crate::ir::types::lower_program;
+use crate::manifest::BuildSettings;
+use crate::package::{self, Project};
 use crate::sem::check::check;
 use crate::sem::types::Target;
 use crate::source::SourceMap;
@@ -39,6 +41,11 @@ enum Cmd {
     Doc,
     Ref,
     Doctor,
+    Init,
+    Add,
+    Remove,
+    Restore,
+    Upgrade,
 }
 
 struct Options {
@@ -47,6 +54,7 @@ struct Options {
     explain: Option<String>,
     output: Option<PathBuf>,
     cc: String,
+    cc_set: bool,
     target: Target,
     libs: Vec<String>,
     threads: Option<String>,
@@ -64,6 +72,23 @@ struct Options {
     markdown: bool,
     version: bool,
     verbose: u8,
+    build_profile: String,
+    profile_set: bool,
+    opt: Option<u8>,
+    native: bool,
+    rev: Option<String>,
+    tag: Option<String>,
+    vcs: Option<String>,
+    external: bool,
+    init_name: Option<String>,
+    init_version: Option<String>,
+    init_type: Option<String>,
+    init_license: Option<String>,
+    init_authors: Vec<String>,
+    init_entry: Option<String>,
+    ocelot: Option<String>,
+    ocelot_min: Option<String>,
+    project: Option<Project>,
 }
 
 impl Default for Options {
@@ -74,6 +99,7 @@ impl Default for Options {
             explain: None,
             output: None,
             cc: std::env::var("CC").unwrap_or_else(|_| "cc".into()),
+            cc_set: false,
             target: Target::host(),
             libs: Vec::new(),
             threads: None,
@@ -91,6 +117,23 @@ impl Default for Options {
             markdown: false,
             version: false,
             verbose: 0,
+            build_profile: "release".into(),
+            profile_set: false,
+            opt: None,
+            native: false,
+            rev: None,
+            tag: None,
+            vcs: None,
+            external: false,
+            init_name: None,
+            init_version: None,
+            init_type: None,
+            init_license: None,
+            init_authors: Vec::new(),
+            init_entry: None,
+            ocelot: None,
+            ocelot_min: None,
+            project: None,
         }
     }
 }
@@ -171,6 +214,30 @@ fn execute(args: &[String]) -> Result<i32, String> {
             opts.cmd = Cmd::Doctor;
             start = 1;
         }
+        "init" => {
+            opts.cmd = Cmd::Init;
+            start = 1;
+        }
+        "add" => {
+            opts.cmd = Cmd::Add;
+            start = 1;
+            if args.get(1).map(String::as_str) == Some("ext") {
+                opts.external = true;
+                start = 2;
+            }
+        }
+        "remove" => {
+            opts.cmd = Cmd::Remove;
+            start = 1;
+        }
+        "restore" => {
+            opts.cmd = Cmd::Restore;
+            start = 1;
+        }
+        "upgrade" => {
+            opts.cmd = Cmd::Upgrade;
+            start = 1;
+        }
         "-h" | "-help" | "help" => {
             usage();
             return Ok(0);
@@ -189,6 +256,7 @@ fn execute(args: &[String]) -> Result<i32, String> {
                 "-cc" => {
                     i += 1;
                     opts.cc = value(args, i, "-cc")?;
+                    opts.cc_set = true;
                 }
                 "-l" => {
                     i += 1;
@@ -220,6 +288,73 @@ fn execute(args: &[String]) -> Result<i32, String> {
                 "-w" => opts.write = true,
                 "-fix" => opts.fix = true,
                 "-md" => opts.markdown = true,
+                "-profile" => {
+                    i += 1;
+                    opts.build_profile = value(args, i, "-profile")?;
+                    opts.profile_set = true;
+                }
+                "-opt" => {
+                    opts.opt = Some(2);
+                    if let Some(next) = args.get(i + 1) {
+                        if next.len() == 1 && next.as_bytes()[0].is_ascii_digit() {
+                            i += 1;
+                            let level: u8 = next
+                                .parse()
+                                .map_err(|_| "invalid optimization level".to_string())?;
+                            if level > 3 {
+                                return Err(
+                                    "`-opt` level must be between 0 and 3".to_string()
+                                );
+                            }
+                            opts.opt = Some(level);
+                        }
+                    }
+                }
+                "-native" => opts.native = true,
+                "-rev" => {
+                    i += 1;
+                    opts.rev = Some(value(args, i, "-rev")?);
+                }
+                "-tag" => {
+                    i += 1;
+                    opts.tag = Some(value(args, i, "-tag")?);
+                }
+                "-vcs" => {
+                    i += 1;
+                    opts.vcs = Some(value(args, i, "-vcs")?);
+                }
+                "-name" => {
+                    i += 1;
+                    opts.init_name = Some(value(args, i, "-name")?);
+                }
+                "-version" if opts.cmd == Cmd::Init => {
+                    i += 1;
+                    opts.init_version = Some(value(args, i, "-version")?);
+                }
+                "-type" => {
+                    i += 1;
+                    opts.init_type = Some(value(args, i, "-type")?);
+                }
+                "-license" => {
+                    i += 1;
+                    opts.init_license = Some(value(args, i, "-license")?);
+                }
+                "-author" => {
+                    i += 1;
+                    opts.init_authors.push(value(args, i, "-author")?);
+                }
+                "-entry" => {
+                    i += 1;
+                    opts.init_entry = Some(value(args, i, "-entry")?);
+                }
+                "-ocelot" => {
+                    i += 1;
+                    opts.ocelot = Some(value(args, i, "-ocelot")?);
+                }
+                "-ocelot-min" => {
+                    i += 1;
+                    opts.ocelot_min = Some(value(args, i, "-ocelot-min")?);
+                }
                 "-v" | "-version" => opts.version = true,
                 "-vv" => opts.verbose = opts.verbose.max(1),
                 "-vvv" => opts.verbose = opts.verbose.max(2),
@@ -255,6 +390,109 @@ fn execute(args: &[String]) -> Result<i32, String> {
         }
         return reference_path();
     }
+    if !opts.profile_set {
+        opts.build_profile = match opts.cmd {
+            Cmd::Build | Cmd::Prof => "release",
+            _ => "dev",
+        }
+        .into();
+    }
+
+    match opts.cmd {
+        Cmd::Init => {
+            let request = package::InitRequest {
+                dir: opts.file.clone(),
+                name: opts.init_name.clone(),
+                version: opts.init_version.clone(),
+                kind: opts.init_type.clone(),
+                license: opts.init_license.clone(),
+                authors: opts.init_authors.clone(),
+                entry: opts.init_entry.clone(),
+                ocelot: opts.ocelot.clone(),
+                ocelot_min: opts.ocelot_min.clone(),
+            };
+            return package::init(&request);
+        }
+        Cmd::Add => {
+            let url = opts
+                .file
+                .as_ref()
+                .and_then(|path| path.to_str())
+                .ok_or_else(|| "`add` needs a URL".to_string())?
+                .to_string();
+            let request = package::AddRequest {
+                url,
+                external: opts.external,
+                rev: opts.rev.clone(),
+                tag: opts.tag.clone(),
+                vcs: opts.vcs.clone(),
+            };
+            return package::add(&request);
+        }
+        Cmd::Remove => {
+            let name = positional_text(&opts, "remove")?;
+            return package::remove(name);
+        }
+        Cmd::Upgrade => {
+            let name = positional_text(&opts, "upgrade")?;
+            return package::upgrade(name);
+        }
+        Cmd::Restore => {
+            if opts.file.is_some() {
+                return Err("`restore` does not take an input file".into());
+            }
+            return package::restore();
+        }
+        _ => {}
+    }
+
+    let needs_project = matches!(
+        opts.cmd,
+        Cmd::Jit | Cmd::Run | Cmd::Build | Cmd::Test | Cmd::Prof | Cmd::EmitC | Cmd::EmitIr
+    );
+    if needs_project {
+        load_project(&mut opts)?;
+    }
+
+    if opts.cmd == Cmd::Lint {
+        if let Some(path) = &opts.file {
+            if path.file_name().and_then(|name| name.to_str()) == Some("ocelot.toml") {
+                return lint_manifest_file(&opts, path);
+            }
+        } else {
+            let cwd = std::env::current_dir()
+                .map_err(|error| format!("cannot determine current directory: {}", error))?;
+            if let Some(project) = Project::discover(&cwd)? {
+                return lint_manifest_file(&opts, &project.root.join("ocelot.toml"));
+            }
+        }
+    }
+
+    if needs_project {
+        if let Some(project) = &opts.project {
+            if opts.file.is_none() {
+                opts.file = project.entry_path();
+                if opts.file.is_none() {
+                    return Err(format!(
+                        "no entry file found in {}; set `[package] entry` or create src/main.oc",
+                        project.root.display()
+                    ));
+                }
+            }
+            if opts.cmd == Cmd::Build && opts.output.is_none() {
+                let name = project.manifest.executable_name(&opts.target);
+                opts.output = Some(
+                    project
+                        .root
+                        .join("target")
+                        .join(&opts.build_profile)
+                        .join(package::target_dir_name(&opts.target))
+                        .join(name),
+                );
+            }
+        }
+    }
+
     let file = match &opts.file {
         Some(f) => f.clone(),
         None => {
@@ -275,6 +513,34 @@ fn execute(args: &[String]) -> Result<i32, String> {
         return doc_path(&opts, &file);
     }
     compile(&opts, &file)
+}
+
+fn positional_text<'a>(opts: &'a Options, command: &str) -> Result<&'a str, String> {
+    opts.file
+        .as_ref()
+        .and_then(|path| path.to_str())
+        .filter(|name| !name.is_empty())
+        .ok_or_else(|| format!("`{}` needs a dependency name", command))
+}
+
+fn load_project(opts: &mut Options) -> Result<(), String> {
+    let cwd = std::env::current_dir()
+        .map_err(|error| format!("cannot determine current directory: {}", error))?;
+    let Some(project) = Project::discover(&cwd)? else {
+        return Ok(());
+    };
+    if let Some(file) = &opts.file {
+        let file = fs::canonicalize(file).unwrap_or_else(|_| absolute(file));
+        let root = fs::canonicalize(&project.root).unwrap_or_else(|_| project.root.clone());
+        if !file.starts_with(&root) {
+            return Ok(());
+        }
+    }
+    project.manifest.check_ocelot_version()?;
+    package::ensure_project_dependencies(&project)?;
+    let project = Project::discover(&cwd)?.unwrap_or(project);
+    opts.project = Some(project);
+    Ok(())
 }
 
 fn doc_path(opts: &Options, path: &Path) -> Result<i32, String> {
@@ -357,6 +623,11 @@ fn collect_source_files(dir: &Path, files: &mut Vec<PathBuf>) -> Result<(), Stri
             .file_type()
             .map_err(|e| format!("cannot read {}: {}", path.display(), e))?;
         if file_type.is_dir() {
+            let name = entry.file_name();
+            let name = name.to_string_lossy();
+            if name == "lib" || name == "target" || name.starts_with('.') {
+                continue;
+            }
             collect_source_files(&path, files)?;
         } else if file_type.is_file() && path.extension().and_then(|s| s.to_str()) == Some("oc") {
             files.push(path);
@@ -390,10 +661,34 @@ fn lint_path(opts: &Options, path: &Path) -> Result<i32, String> {
         for file in &files {
             code = code.max(lint_file(opts, file)?);
         }
+        let manifest = path.join("ocelot.toml");
+        if manifest.is_file() {
+            code = code.max(lint_manifest_file(opts, &manifest)?);
+        }
         Ok(code)
+    } else if path.file_name().and_then(|name| name.to_str()) == Some("ocelot.toml") {
+        lint_manifest_file(opts, path)
     } else {
         lint_file(opts, path)
     }
+}
+
+fn lint_manifest_file(_opts: &Options, file: &Path) -> Result<i32, String> {
+    let text =
+        fs::read_to_string(file).map_err(|e| format!("cannot read {}: {}", file.display(), e))?;
+    let findings = crate::manifest::lint_manifest(&text);
+    let mut failed = false;
+    for finding in &findings {
+        failed |= matches!(finding.code, "L010" | "L016");
+        let finding = crate::lint::Finding {
+            code: finding.code,
+            message: finding.message.clone(),
+            line: finding.line,
+            column: finding.column,
+        };
+        print_lint_json(file, &finding, false);
+    }
+    Ok(if failed { 1 } else { 0 })
 }
 
 fn lint_file(opts: &Options, file: &Path) -> Result<i32, String> {
@@ -435,11 +730,17 @@ fn lint_file(opts: &Options, file: &Path) -> Result<i32, String> {
 }
 
 fn print_lint_json(file: &Path, finding: &crate::lint::Finding, fixed: bool) {
+    let severity = if matches!(finding.code, "L010" | "L016") {
+        "error"
+    } else {
+        "warning"
+    };
     println!(
-        "{{\"file\":\"{}\",\"line\":{},\"column\":{},\"severity\":\"warning\",\"code\":\"{}\",\"message\":\"{}\",\"fixed\":{}}}",
+        "{{\"file\":\"{}\",\"line\":{},\"column\":{},\"severity\":\"{}\",\"code\":\"{}\",\"message\":\"{}\",\"fixed\":{}}}",
         escape_json(&file.display().to_string()),
         finding.line,
         finding.column,
+        severity,
         finding.code,
         escape_json(&finding.message),
         fixed
@@ -487,9 +788,20 @@ fn compile(opts: &Options, file: &Path) -> Result<i32, String> {
     let mut sources = SourceMap::default();
     let mut diags = Diagnostics::default();
     let target = opts.target.clone();
+    let dep_roots = opts
+        .project
+        .as_ref()
+        .map(Project::dep_roots)
+        .unwrap_or_default();
     vstage(opts, "load", "begin", Some(file.display().to_string()));
     let start = Instant::now();
-    let ast = crate::loader::load(file, &mut sources, &mut diags, target.clone());
+    let ast = crate::loader::load(
+        file,
+        &mut sources,
+        &mut diags,
+        target.clone(),
+        &dep_roots,
+    );
     vstage(
         opts,
         "load",
@@ -556,6 +868,14 @@ fn compile(opts: &Options, file: &Path) -> Result<i32, String> {
             start.elapsed().as_millis()
         )),
     );
+    let settings = crate::manifest::resolve_build_settings(
+        opts.project.as_ref().map(|project| &project.manifest),
+        &opts.build_profile,
+        opts.cc_set.then_some(opts.cc.as_str()),
+        opts.opt,
+        opts.native,
+        opts.profile_set,
+    )?;
     match opts.cmd {
         Cmd::EmitIr => {
             print!("{}", dump(&ir));
@@ -565,16 +885,27 @@ fn compile(opts: &Options, file: &Path) -> Result<i32, String> {
             print!("{}", emit_c(&program, &ir, opts.profile, &sources));
             Ok(0)
         }
-        Cmd::Jit => build(opts, &program, &ir, true, &sources),
-        Cmd::Run => build(opts, &program, &ir, true, &sources),
-        Cmd::Build => build(opts, &program, &ir, false, &sources),
+        Cmd::Jit => build(opts, &program, &ir, true, &sources, &settings),
+        Cmd::Run => build(opts, &program, &ir, true, &sources, &settings),
+        Cmd::Build => build(opts, &program, &ir, false, &sources, &settings),
         Cmd::Test => {
-            let code = build(opts, &program, &ir, true, &sources)?;
+            let code = build(opts, &program, &ir, true, &sources, &settings)?;
             test_note(color_enabled(opts), code == 0);
             Ok(code)
         }
-        Cmd::Prof => build(opts, &program, &ir, true, &sources),
-        Cmd::Ast | Cmd::Explain | Cmd::Fmt | Cmd::Lint | Cmd::Doc | Cmd::Ref | Cmd::Doctor => Ok(0),
+        Cmd::Prof => build(opts, &program, &ir, true, &sources, &settings),
+        Cmd::Ast
+        | Cmd::Explain
+        | Cmd::Fmt
+        | Cmd::Lint
+        | Cmd::Doc
+        | Cmd::Ref
+        | Cmd::Doctor
+        | Cmd::Init
+        | Cmd::Add
+        | Cmd::Remove
+        | Cmd::Restore
+        | Cmd::Upgrade => Ok(0),
     }
 }
 
@@ -584,9 +915,15 @@ fn build(
     ir: &crate::ir::types::IrModule,
     run: bool,
     sources: &SourceMap,
+    settings: &BuildSettings,
 ) -> Result<i32, String> {
     let dir = temp_dir();
     fs::create_dir_all(&dir).map_err(|e| format!("cannot create {}: {}", dir.display(), e))?;
+    let work_dir = opts
+        .project
+        .as_ref()
+        .map(|project| project.root.clone())
+        .unwrap_or_else(|| dir.clone());
     vstage(opts, "emit", "begin", Some(dir.display().to_string()));
     let start = Instant::now();
     let program_c = emit_c(program, ir, opts.profile, sources);
@@ -636,12 +973,35 @@ fn build(
         Some(p) => absolute(p),
         None => dir.join("ocelot-out"),
     };
+    if let Some(parent) = output.parent() {
+        fs::create_dir_all(parent)
+            .map_err(|error| format!("cannot create {}: {}", parent.display(), error))?;
+    }
+    let external_args = match &opts.project {
+        Some(project) => package::external_link_args(
+            project,
+            &opts.build_profile,
+            &opts.target,
+            settings,
+        )?,
+        None => Vec::new(),
+    };
 
     if opts.cmd == Cmd::Jit && threads == "none" {
         if let Some(tcc) = find_tcc() {
             vstage(opts, "tcc", "begin", Some(tcc.clone()));
             let start = Instant::now();
-            match jit_compile(&tcc, &dir, pal_file, &output, opts, program) {
+            match jit_compile(
+                &tcc,
+                &dir,
+                pal_file,
+                &output,
+                opts,
+                program,
+                settings,
+                &external_args,
+                &work_dir,
+            ) {
                 Ok(true) => {
                     vstage(
                         opts,
@@ -658,29 +1018,33 @@ fn build(
                     let _ = fs::remove_file(dir.join("stdatomic.h"));
                     eprintln!(
                         "ocelot: tcc compilation failed; falling back to {}",
-                        opts.cc
+                        settings.cc
                     );
                 }
                 Err(e) => {
                     vstage(opts, "tcc", "failed", Some(e.clone()));
                     let _ = fs::remove_file(dir.join("stdatomic.h"));
-                    eprintln!("ocelot: tcc failed ({}); falling back to {}", e, opts.cc);
+                    eprintln!("ocelot: tcc failed ({}); falling back to {}", e, settings.cc);
                 }
             }
         }
     }
 
     let needs_http = uses_http(program);
-    let objects = runtime_objects(opts, &threads, pal_file, &dir, needs_http)?;
-    let mut cmd = Proc::new(&opts.cc);
-    cmd.current_dir(&dir)
+    let objects = runtime_objects(
+        opts, settings, &threads, pal_file, &dir, needs_http, &work_dir,
+    )?;
+    let mut cmd = Proc::new(&settings.cc);
+    cmd.current_dir(&work_dir)
         .arg("-std=c11")
-        .arg("-O2")
         .arg("-fno-strict-aliasing")
         .arg("-Wno-builtin-declaration-mismatch")
         .arg("-o")
         .arg(&output)
-        .arg("program.c");
+        .arg(dir.join("program.c"));
+    for flag in &settings.cflags {
+        cmd.arg(flag);
+    }
     for object in &objects {
         cmd.arg(object);
     }
@@ -697,17 +1061,23 @@ fn build(
         cmd.arg("-lws2_32");
     }
     cmd.arg("-lm");
+    for arg in &external_args {
+        cmd.arg(arg);
+    }
+    for flag in &settings.ldflags {
+        cmd.arg(flag);
+    }
     for lib in extern_libs(program) {
         cmd.arg(lib);
     }
     for lib in user_libs(opts) {
         cmd.arg(lib);
     }
-    vstage(opts, "cc", "begin", Some(opts.cc.clone()));
+    vstage(opts, "cc", "begin", Some(settings.cc.clone()));
     let start = Instant::now();
     let status = cmd
         .status()
-        .map_err(|e| format!("failed to run C compiler `{}`: {}", opts.cc, e))?;
+        .map_err(|e| format!("failed to run C compiler `{}`: {}", settings.cc, e))?;
     vstage(
         opts,
         "cc",
@@ -734,24 +1104,30 @@ fn jit_compile(
     output: &Path,
     opts: &Options,
     program: &crate::sem::program::Program,
+    settings: &BuildSettings,
+    external_args: &[String],
+    work_dir: &Path,
 ) -> Result<bool, String> {
     fs::write(dir.join("stdatomic.h"), TCC_STDATOMIC_H).map_err(|e| e.to_string())?;
     let mut cmd = Proc::new(tcc);
-    cmd.current_dir(dir)
+    cmd.current_dir(work_dir)
         .arg("-std=c11")
         .arg("-I")
         .arg(dir)
         .arg("-include")
-        .arg("stdatomic.h")
+        .arg(dir.join("stdatomic.h"))
         .arg("-o")
         .arg(output)
-        .arg("program.c")
-        .arg("ocrt.c")
-        .arg(pal_file)
-        .arg("ocnet.c")
-        .arg("ocos.c");
+        .arg(dir.join("program.c"))
+        .arg(dir.join("ocrt.c"))
+        .arg(dir.join(pal_file))
+        .arg(dir.join("ocnet.c"))
+        .arg(dir.join("ocos.c"));
+    for flag in &settings.cflags {
+        cmd.arg(flag);
+    }
     if uses_http(program) {
-        cmd.arg("ochttp.c");
+        cmd.arg(dir.join("ochttp.c"));
     }
     cmd.arg("-lm");
     if opts.target.os == "linux" {
@@ -765,6 +1141,12 @@ fn jit_compile(
     }
     if opts.deterministic {
         cmd.arg("-DOC_DETERMINISTIC=1");
+    }
+    for arg in external_args {
+        cmd.arg(arg);
+    }
+    for flag in &settings.ldflags {
+        cmd.arg(flag);
     }
     for lib in extern_libs(program) {
         cmd.arg(lib);
@@ -843,12 +1225,14 @@ fn find_tcc() -> Option<String> {
 
 fn runtime_objects(
     opts: &Options,
+    settings: &BuildSettings,
     threads: &str,
     pal_file: &str,
     src_dir: &Path,
     needs_http: bool,
+    work_dir: &Path,
 ) -> Result<Vec<PathBuf>, String> {
-    let key = runtime_cache_key(opts, threads, pal_file, needs_http);
+    let key = runtime_cache_key(opts, settings, threads, pal_file, needs_http);
     let cache = cache_root().join(format!("runtime-{:016x}", key));
     fs::create_dir_all(&cache).map_err(|e| format!("cannot create {}: {}", cache.display(), e))?;
     let mut sources = vec![
@@ -865,17 +1249,19 @@ fn runtime_objects(
         let object = cache.join(name);
         if !object.exists() {
             let tmp = cache.join(format!(".{}.{}.tmp", name, std::process::id()));
-            let mut cmd = Proc::new(&opts.cc);
-            cmd.current_dir(src_dir)
+            let mut cmd = Proc::new(&settings.cc);
+            cmd.current_dir(work_dir)
                 .arg("-std=c11")
-                .arg("-O2")
                 .arg("-fno-strict-aliasing")
                 .arg("-I")
                 .arg(src_dir)
                 .arg("-c")
-                .arg(src)
+                .arg(src_dir.join(src))
                 .arg("-o")
                 .arg(&tmp);
+            for flag in &settings.cflags {
+                cmd.arg(flag);
+            }
             if opts.gc_verify {
                 cmd.arg("-DOC_GC_VERIFY=1");
             }
@@ -884,7 +1270,7 @@ fn runtime_objects(
             }
             let status = cmd
                 .status()
-                .map_err(|e| format!("failed to run C compiler `{}`: {}", opts.cc, e))?;
+                .map_err(|e| format!("failed to run C compiler `{}`: {}", settings.cc, e))?;
             if !status.success() {
                 let _ = fs::remove_file(&tmp);
                 return Err("runtime compilation failed".into());
@@ -896,7 +1282,13 @@ fn runtime_objects(
     Ok(objects)
 }
 
-fn runtime_cache_key(opts: &Options, threads: &str, pal_file: &str, needs_http: bool) -> u64 {
+fn runtime_cache_key(
+    opts: &Options,
+    settings: &BuildSettings,
+    threads: &str,
+    pal_file: &str,
+    needs_http: bool,
+) -> u64 {
     let mut hash = 0xcbf29ce484222325u64;
     for part in [
         OCRT_H,
@@ -911,10 +1303,18 @@ fn runtime_cache_key(opts: &Options, threads: &str, pal_file: &str, needs_http: 
         } else {
             OCPAL_NONE_C
         },
-        &opts.cc,
+        &settings.cc,
         threads,
     ] {
         hash = fnv1a(hash, part.as_bytes());
+        hash = fnv1a(hash, &[0]);
+    }
+    for flag in &settings.cflags {
+        hash = fnv1a(hash, flag.as_bytes());
+        hash = fnv1a(hash, &[0]);
+    }
+    if let Some(project) = &opts.project {
+        hash = fnv1a(hash, project.root.to_string_lossy().as_bytes());
         hash = fnv1a(hash, &[0]);
     }
     hash = fnv1a(
@@ -1124,7 +1524,7 @@ fn explain(code: &str) -> String {
 
 fn usage() {
     eprintln!(
-        r#"usage: ocelot [command] [flags] file.oc
+        r#"usage: ocelot [command] [flags] [file.oc]
 
  commands:
      jit             compile quickly and run the ocelot program (default)
@@ -1141,6 +1541,27 @@ fn usage() {
      doc             write HTML documentation for a file or directory
      ref             write the Ocelot language reference to the current directory
      doctor          show detailed environment and toolchain information
+     init [dir]      create ocelot.toml and a starter source file
+     add <url>       add a dependency, or `add ext <url>` for a C/C++/Obj-C package
+     remove <name>   remove a dependency by its base name
+     restore         restore every dependency from its VCS
+     upgrade <name>  re-resolve a dependency and update ocelot.lock
+
+ package flags:
+     -rev <rev>      pin a dependency to a revision, branch, or commit
+     -tag <tag>      pin a dependency to a tag
+     -vcs <name>     VCS for an add: git, hg, svn, or veins
+     -profile name   build profile: dev or release (release for build, dev for run/jit/test)
+     -opt [0-3]      optimization level; bare `-opt` means 2
+     -native         add -march=native to the C compiler
+     -name name      package name for `init`
+     -version ver    package version for `init`
+     -type kind      package type for `init`: binary or library
+     -license spdx   package license for `init`
+     -author text    package author for `init` (repeatable)
+     -entry path     entry source file for `init`
+     -ocelot ver     exact Ocelot version pin for `init`
+     -ocelot-min ver minimum Ocelot version for `init`
 
  flags:
      -o  file        the output file

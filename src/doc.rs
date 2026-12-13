@@ -857,7 +857,7 @@ fn collect_source_files(dir: &Path, files: &mut Vec<PathBuf>) -> Result<(), Stri
             .map_err(|e| format!("cannot read {}: {}", path.display(), e))?;
         if file_type.is_dir() {
             let name = path.file_name().and_then(|n| n.to_str()).unwrap_or("");
-            if name == ".git" || name == "target" || name.ends_with("-docs") {
+            if name == ".git" || name == "lib" || name == "target" || name.ends_with("-docs") {
                 continue;
             }
             collect_source_files(&path, files)?;

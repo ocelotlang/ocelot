@@ -52,11 +52,19 @@ struct ImportInfo {
 
 type ImportMap = HashMap<String, ImportInfo>;
 
+#[derive(Clone, Debug)]
+pub struct DepRoot {
+    pub name: String,
+    pub root: PathBuf,
+    pub entry: Option<PathBuf>,
+}
+
 pub fn load(
     entry: &Path,
     sources: &mut SourceMap,
     diags: &mut Diagnostics,
     target: Target,
+    deps: &[DepRoot],
 ) -> Option<Module> {
     let mut loader = Loader {
         sources,
@@ -66,6 +74,7 @@ pub fn load(
         modules: HashMap::new(),
         aliases: HashMap::new(),
         loading: Vec::new(),
+        deps,
     };
     loader.load_entry(entry)
 }
@@ -86,6 +95,7 @@ struct Loader<'a> {
     modules: HashMap<PathBuf, ModuleItems>,
     aliases: HashMap<String, PathBuf>,
     loading: Vec<PathBuf>,
+    deps: &'a [DepRoot],
 }
 
 impl Loader<'_> {
@@ -188,7 +198,26 @@ impl Loader<'_> {
 
     fn use_target(&mut self, dir: &Path, use_item: &UseItem) -> Option<PathBuf> {
         if use_item.path.first().map(String::as_str) != Some("std") {
-            return Some(resolve_module_path(dir, &use_item.path));
+            let relative = resolve_module_path(dir, &use_item.path);
+            if relative.exists() {
+                return Some(relative);
+            }
+            if let Some(first) = use_item.path.first() {
+                if let Some(dep) = self.deps.iter().find(|dep| dep.name == *first) {
+                    if use_item.path.len() == 1 {
+                        if let Some(entry) = &dep.entry {
+                            return Some(entry.clone());
+                        }
+                        return Some(module_path(dep.root.clone()));
+                    }
+                    let mut path = dep.root.clone();
+                    for part in &use_item.path[1..] {
+                        path.push(part);
+                    }
+                    return Some(module_path(path));
+                }
+            }
+            return Some(relative);
         }
         if use_item.path.len() < 2 {
             self.diags.items.push(
