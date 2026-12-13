@@ -529,7 +529,23 @@ fn execute(args: &[String]) -> Result<i32, String> {
     if opts.cmd == Cmd::Doc {
         return doc_path(&opts, &file);
     }
+    if opts.cmd == Cmd::Build && opts.output.is_none() {
+        opts.output = Some(default_build_output(&file, &opts.target));
+    }
     compile(&opts, &file)
+}
+
+fn default_build_output(file: &Path, target: &Target) -> PathBuf {
+    let mut name = file
+        .file_stem()
+        .and_then(|stem| stem.to_str())
+        .filter(|stem| !stem.is_empty())
+        .unwrap_or("ocelot-out")
+        .to_string();
+    if target.os == "windows" && !name.ends_with(".exe") {
+        name.push_str(".exe");
+    }
+    file.with_file_name(name)
 }
 
 fn positional_text<'a>(opts: &'a Options, command: &str) -> Result<&'a str, String> {
