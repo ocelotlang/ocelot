@@ -33,6 +33,7 @@ enum Cmd {
     Explain,
     Fmt,
     Lint,
+    Doc,
 }
 
 struct Options {
@@ -54,6 +55,7 @@ struct Options {
     profile: bool,
     write: bool,
     fix: bool,
+    markdown: bool,
     verbose: u8,
 }
 
@@ -78,6 +80,7 @@ impl Default for Options {
             profile: false,
             write: false,
             fix: false,
+            markdown: false,
             verbose: 0,
         }
     }
@@ -147,6 +150,10 @@ fn execute(args: &[String]) -> Result<i32, String> {
             opts.cmd = Cmd::Lint;
             start = 1;
         }
+        "doc" => {
+            opts.cmd = Cmd::Doc;
+            start = 1;
+        }
         "-h" | "-help" | "help" => {
             usage();
             return Ok(0);
@@ -191,6 +198,7 @@ fn execute(args: &[String]) -> Result<i32, String> {
                 "-keep" => opts.keep = true,
                 "-w" => opts.write = true,
                 "-fix" => opts.fix = true,
+                "-md" => opts.markdown = true,
                 "-v" => opts.verbose = opts.verbose.max(1),
                 "-vv" => opts.verbose = opts.verbose.max(2),
                 "-vvv" => opts.verbose = opts.verbose.max(3),
@@ -226,7 +234,16 @@ fn execute(args: &[String]) -> Result<i32, String> {
     if opts.cmd == Cmd::Lint {
         return lint_path(&opts, &file);
     }
+    if opts.cmd == Cmd::Doc {
+        return doc_path(&opts, &file);
+    }
     compile(&opts, &file)
+}
+
+fn doc_path(opts: &Options, path: &Path) -> Result<i32, String> {
+    let output = crate::doc::generate(path, opts.markdown)?;
+    println!("wrote documentation to {}", output.display());
+    Ok(0)
 }
 
 fn ast_path(opts: &Options, file: &Path) -> Result<i32, String> {
@@ -508,7 +525,7 @@ fn compile(opts: &Options, file: &Path) -> Result<i32, String> {
             Ok(code)
         }
         Cmd::Prof => build(opts, &program, &ir, true, &sources),
-        Cmd::Ast | Cmd::Explain | Cmd::Fmt | Cmd::Lint => Ok(0),
+        Cmd::Ast | Cmd::Explain | Cmd::Fmt | Cmd::Lint | Cmd::Doc => Ok(0),
     }
 }
 
@@ -998,6 +1015,7 @@ fn usage() {
      explain         explain a given error message
      fmt             format a source file, or a directory in place
      lint            report non-critical lint findings as JSON
+     doc             write HTML documentation for a file or directory
 
  flags:
      -o  file        the output file
@@ -1015,6 +1033,7 @@ fn usage() {
      -keep           keep the generated code
      -w              write fmt output back to the source file
      -fix            apply lint fixes in place
+     -md             also write Markdown documentation
      -v, -vv         show compiler stage progress
         "#
     );

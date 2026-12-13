@@ -1,0 +1,700 @@
+## Command-line flag parsing.
+##
+## The default style is Plan 9: options use one leading dash, for example
+## `-output` and `-v`. Use `parse_gnu` or `parse_env_gnu` to opt into
+## GNU-style `--output` options.
+##
+## Build a vector of `Spec` values, then call `parse` or `parse_env`.
+
+use std/string
+
+export type Spec:
+    short_name str
+    long_name str
+    value_name str
+    help str
+    takes_value bool
+    multiple bool
+
+export type Occurrence:
+    name str
+    short_name str
+    long_name str
+    value str
+
+export type Parsed:
+    occurrences vec(Occurrence)
+    positional vec(str)
+    errors vec(str)
+    help bool
+
+export enum Style:
+    Plan9
+    Gnu
+
+type Step:
+    index usize
+    parsed Parsed
+
+export fn flag(short_name str, long_name str, value_name str, help str) Spec:
+    ## Creates an option that takes one value.
+    return Spec(short_name, long_name, value_name, help, true, false)
+
+export fn repeat(short_name str, long_name str, value_name str, help str) Spec:
+    ## Creates an option that may be repeated.
+    return Spec(short_name, long_name, value_name, help, true, true)
+
+export fn switch(short_name str, long_name str, help str) Spec:
+    ## Creates a boolean switch that takes no value.
+    return Spec(short_name, long_name, "", help, false, false)
+
+fn new_parsed() Parsed:
+    return Parsed(vec(Occurrence)(0), vec(str)(0), vec(str)(0), false)
+
+fn put(out vec(u8), text str):
+    var data = text.ptr()
+    for i in range(text.len):
+        out.push(data[i])
+
+fn name_of(spec Spec) str:
+    if spec.long_name.len > 0:
+        return spec.long_name
+    return spec.short_name
+
+fn is_gnu(style Style) bool:
+    match style:
+        Gnu:
+            return true
+        Plan9:
+            return false
+
+fn find_long(specs vec(Spec), name str) i32:
+    for i in range(specs.len):
+        if specs[i].long_name.len > 0 and specs[i].long_name == name:
+            return i as i32
+    return -1
+
+fn find_short(specs vec(Spec), name str) i32:
+    for i in range(specs.len):
+        if specs[i].short_name.len > 0 and specs[i].short_name == name:
+            return i as i32
+    return -1
+
+fn find_name(specs vec(Spec), name str) i32:
+    var index = find_long(specs, name)
+    if index >= 0:
+        return index
+    return find_short(specs, name)
+
+fn add(parsed Parsed, specs vec(Spec), index i32, value str) Parsed:
+    var spec = specs[index as usize]
+    parsed.occurrences.push(Occurrence(name_of(spec), spec.short_name, spec.long_name, value))
+    return parsed
+
+fn fail(parsed Parsed, message str) Parsed:
+    parsed.errors.push(message)
+    return parsed
+
+fn is_long(arg str) bool:
+    if arg.len < 2:
+        return false
+    var data = arg.ptr()
+    return data[0] == 45 and data[1] == 45
+
+fn is_short(arg str) bool:
+    if arg.len < 2:
+        return false
+    var data = arg.ptr()
+    return data[0] == 45 and data[1] != 45
+
+fn is_negative_number(arg str) bool:
+    if arg.len < 2 or arg.ptr()[0] != 45:
+        return false
+    var c = arg.ptr()[1]
+    return (c >= 48 and c <= 57) or c == 46
+
+fn parse_plan9(specs vec(Spec), args vec(str), at usize, parsed Parsed) Step:
+    var arg = args[at]
+    var body = string.substring(arg, 1, arg.len)
+    var name = body
+    var value = ""
+    var has_value = false
+    var equal = string.index_of(body, "=")
+    if equal is Some(found):
+        name = string.substring(body, 0, found)
+        value = string.substring(body, found + 1, body.len)
+        has_value = true
+    var index = find_name(specs, name)
+    if index >= 0:
+        var spec = specs[index as usize]
+        if spec.takes_value:
+            if has_value:
+                parsed = add(parsed, specs, index, value)
+                return Step(at + 1, parsed)
+            if at + 1 >= args.len:
+                parsed = fail(parsed, "option `-" + name + "` requires a value")
+                return Step(at + 1, parsed)
+            parsed = add(parsed, specs, index, args[at + 1])
+            return Step(at + 2, parsed)
+        if has_value:
+            parsed = fail(parsed, "option `-" + name + "` does not take a value")
+            return Step(at + 1, parsed)
+        parsed = add(parsed, specs, index, "true")
+        return Step(at + 1, parsed)
+    if has_value:
+        parsed = fail(parsed, "unknown option `-" + name + "`")
+        return Step(at + 1, parsed)
+    var first = string.substring(arg, 1, 2)
+    if find_short(specs, first) < 0:
+        parsed = fail(parsed, "unknown option `-" + body + "`")
+        return Step(at + 1, parsed)
+    return parse_short(specs, args, at, parsed)
+
+fn parse_gnu_long(specs vec(Spec), args vec(str), at usize, parsed Parsed) Step:
+    var arg = args[at]
+    var body = string.substring(arg, 2, arg.len)
+    var name = body
+    var value = ""
+    var has_value = false
+    var equal = string.index_of(body, "=")
+    if equal is Some(found):
+        name = string.substring(body, 0, found)
+        value = string.substring(body, found + 1, body.len)
+        has_value = true
+    var index = find_long(specs, name)
+    if index < 0:
+        parsed = fail(parsed, "unknown option `--" + name + "`")
+        return Step(at + 1, parsed)
+    var spec = specs[index as usize]
+    if spec.takes_value:
+        if has_value:
+            parsed = add(parsed, specs, index, value)
+            return Step(at + 1, parsed)
+        if at + 1 >= args.len:
+            parsed = fail(parsed, "option `--" + name + "` requires a value")
+            return Step(at + 1, parsed)
+        parsed = add(parsed, specs, index, args[at + 1])
+        return Step(at + 2, parsed)
+    if has_value:
+        parsed = fail(parsed, "option `--" + name + "` does not take a value")
+        return Step(at + 1, parsed)
+    parsed = add(parsed, specs, index, "true")
+    return Step(at + 1, parsed)
+
+fn parse_short(specs vec(Spec), args vec(str), at usize, parsed Parsed) Step:
+    var arg = args[at]
+    var pos usize = 1
+    for pos < arg.len:
+        var name = string.substring(arg, pos, pos + 1)
+        var index = find_short(specs, name)
+        if index < 0:
+            parsed = fail(parsed, "unknown option `-" + name + "`")
+            pos += 1
+            continue
+        var spec = specs[index as usize]
+        if spec.takes_value:
+            var value = string.substring(arg, pos + 1, arg.len)
+            if value.len > 0 and value.ptr()[0] == 61:
+                value = string.substring(value, 1, value.len)
+            if value.len > 0:
+                parsed = add(parsed, specs, index, value)
+                return Step(at + 1, parsed)
+            if at + 1 >= args.len:
+                parsed = fail(parsed, "option `-" + name + "` requires a value")
+                return Step(at + 1, parsed)
+            parsed = add(parsed, specs, index, args[at + 1])
+            return Step(at + 2, parsed)
+        parsed = add(parsed, specs, index, "true")
+        pos += 1
+    return Step(at + 1, parsed)
+
+export fn parse_style(specs vec(Spec), args vec(str), style Style) Parsed:
+    ## Parses `args`, including the program name at index 0.
+    ##
+    ## - Plan 9: `-name value`, `-name=value`, `-n value`, `-nvalue`, `-vv`
+    ## - GNU: `--name value`, `--name=value`, plus the Plan 9 short forms
+    ## - `--` stops option parsing in both styles
+    var parsed = new_parsed()
+    var i usize = 1
+    var options_done = false
+    for i < args.len:
+        var arg = args[i]
+        if options_done:
+            parsed.positional.push(arg)
+            i += 1
+            continue
+        if arg == "--":
+            options_done = true
+            i += 1
+            continue
+        if is_gnu(style):
+            if arg == "--help" and find_long(specs, "help") < 0:
+                parsed.help = true
+                i += 1
+                continue
+            if arg == "-h" and find_short(specs, "h") < 0:
+                parsed.help = true
+                i += 1
+                continue
+            if is_long(arg):
+                var long_step = parse_gnu_long(specs, args, i, parsed)
+                i = long_step.index
+                parsed = long_step.parsed
+                continue
+            if is_short(arg) and !is_negative_number(arg):
+                var short_step = parse_short(specs, args, i, parsed)
+                i = short_step.index
+                parsed = short_step.parsed
+                continue
+        else:
+            if arg == "-help" and find_name(specs, "help") < 0:
+                parsed.help = true
+                i += 1
+                continue
+            if arg == "-h" and find_name(specs, "h") < 0:
+                parsed.help = true
+                i += 1
+                continue
+            if is_long(arg):
+                parsed = fail(
+                    parsed,
+                    "GNU-style option `" + arg + "` requires GNU mode",
+                )
+                i += 1
+                continue
+            if is_short(arg) and !is_negative_number(arg):
+                var plan9_step = parse_plan9(specs, args, i, parsed)
+                i = plan9_step.index
+                parsed = plan9_step.parsed
+                continue
+        parsed.positional.push(arg)
+        i += 1
+    return parsed
+
+export fn parse(specs vec(Spec), args vec(str)) Parsed:
+    ## Parses `args` in Plan 9 style.
+    return parse_style(specs, args, Style.Plan9)
+
+export fn parse_gnu(specs vec(Spec), args vec(str)) Parsed:
+    ## Parses `args` with GNU-style `--long` options enabled.
+    return parse_style(specs, args, Style.Gnu)
+
+export fn parse_env(specs vec(Spec)) Parsed:
+    ## Parses the arguments the program was started with, using Plan 9 style.
+    return parse(specs, :io.argv())
+
+export fn parse_env_gnu(specs vec(Spec)) Parsed:
+    ## Parses the arguments the program was started with, using GNU style.
+    return parse_gnu(specs, :io.argv())
+
+export fn parse_env_style(specs vec(Spec), style Style) Parsed:
+    ## Parses the arguments the program was started with, using `style`.
+    return parse_style(specs, :io.argv(), style)
+
+fn matches(occurrence Occurrence, name str) bool:
+    if occurrence.name == name:
+        return true
+    if occurrence.short_name.len > 0 and occurrence.short_name == name:
+        return true
+    if occurrence.long_name.len > 0 and occurrence.long_name == name:
+        return true
+    return false
+
+export fn has(parsed Parsed, name str) bool:
+    ## Returns whether an option was provided, using either alias.
+    for i in range(parsed.occurrences.len):
+        if matches(parsed.occurrences[i], name):
+            return true
+    return false
+
+export fn get(parsed Parsed, name str) Option(str):
+    ## Returns the last value for an option, or `None`.
+    var found = false
+    var value = ""
+    for i in range(parsed.occurrences.len):
+        if matches(parsed.occurrences[i], name):
+            value = parsed.occurrences[i].value
+            found = true
+    if found:
+        return Some(value)
+    return None
+
+export fn get_all(parsed Parsed, name str) vec(str):
+    ## Returns every value for a repeatable option.
+    var values = vec(str)(0)
+    for i in range(parsed.occurrences.len):
+        if matches(parsed.occurrences[i], name):
+            values.push(parsed.occurrences[i].value)
+    return values
+
+export fn count(parsed Parsed, name str) usize:
+    var total usize = 0
+    for i in range(parsed.occurrences.len):
+        if matches(parsed.occurrences[i], name):
+            total += 1
+    return total
+
+export fn positional(parsed Parsed, index usize) Option(str):
+    ## Returns a positional argument by index.
+    if index >= parsed.positional.len:
+        return None
+    return Some(parsed.positional[index])
+
+export fn ok(parsed Parsed) bool:
+    ## Returns whether parsing completed without errors.
+    return parsed.errors.len == 0
+
+export fn help_requested(parsed Parsed) bool:
+    ## Returns whether `-h` or `--help` was used.
+    return parsed.help
+
+export fn error_message(parsed Parsed) str:
+    ## Joins all parse errors into one message.
+    return string.join(parsed.errors, "; ")
+
+export fn parse_int(text str) Option(i64):
+    ## Parses a base-ten integer, or returns `None`.
+    if text.len == 0:
+        return None
+    var data = text.ptr()
+    var i usize = 0
+    var negative = false
+    if data[0] == 45:
+        negative = true
+        i = 1
+    elif data[0] == 43:
+        i = 1
+    if i >= text.len:
+        return None
+    var magnitude u64 = 0
+    for i < text.len:
+        var c = data[i]
+        if c < 48 or c > 57:
+            return None
+        magnitude = magnitude * 10 + ((c - 48) as u64)
+        i += 1
+    if negative:
+        return Some(0 - (magnitude as i64))
+    return Some(magnitude as i64)
+
+export fn get_int(parsed Parsed, name str) Option(i64):
+    ## Returns an option value as an integer.
+    var value = get(parsed, name)
+    if value is Some(text):
+        return parse_int(text)
+    return None
+
+export fn usage_style(program str, specs vec(Spec), style Style) str:
+    ## Builds a usage message for the chosen option style.
+    var out = vec(u8)(0)
+    put(out, "usage: ")
+    put(out, program)
+    put(out, " [options] [arguments]\n")
+    if specs.len > 0:
+        put(out, "\noptions:\n")
+    for i in range(specs.len):
+        var spec = specs[i]
+        put(out, "  ")
+        var printed = false
+        if spec.short_name.len > 0:
+            put(out, "-")
+            put(out, spec.short_name)
+            printed = true
+        if spec.long_name.len > 0:
+            if printed:
+                put(out, ", ")
+            if is_gnu(style):
+                put(out, "--")
+            else:
+                put(out, "-")
+            put(out, spec.long_name)
+            printed = true
+        if !printed:
+            put(out, "<unnamed>")
+        if spec.takes_value:
+            put(out, " <")
+            if spec.value_name.len > 0:
+                put(out, spec.value_name)
+            else:
+                put(out, "value")
+            put(out, ">")
+        if spec.multiple:
+            put(out, " (repeatable)")
+        put(out, "\n")
+        if spec.help.len > 0:
+            put(out, "        ")
+            put(out, spec.help)
+            put(out, "\n")
+    return out.to_str()
+
+export fn usage(program str, specs vec(Spec)) str:
+    ## Builds a Plan 9 style usage message.
+    return usage_style(program, specs, Style.Plan9)
+
+export fn usage_gnu(program str, specs vec(Spec)) str:
+    ## Builds a GNU style usage message.
+    return usage_style(program, specs, Style.Gnu)
+
+fn t_value(parsed Parsed, name str) str:
+    var value = get(parsed, name)
+    if value is Some(text):
+        return text
+    return "<none>"
+
+test "flags: plan9 options and values":
+    var specs = vec(Spec)[
+        flag("o", "output", "file", "output file"),
+        switch("v", "verbose", "increase verbosity"),
+    ]
+    var parsed = parse(specs, vec(str)["prog", "-output", "a.txt", "-verbose"])
+    assert ok(parsed)
+    assert has(parsed, "output")
+    assert has(parsed, "o")
+    assert has(parsed, "verbose")
+    assert t_value(parsed, "output") == "a.txt"
+    assert count(parsed, "verbose") == 1
+    var short = parse(specs, vec(str)["prog", "-o", "b.txt", "-v"])
+    assert ok(short)
+    assert t_value(short, "output") == "b.txt"
+    assert count(short, "verbose") == 1
+
+test "flags: plan9 equals and attached values":
+    var specs = vec(Spec)[flag("o", "output", "file", "output file")]
+    var long_equals = parse(specs, vec(str)["prog", "-output=build/out"])
+    assert ok(long_equals)
+    assert t_value(long_equals, "output") == "build/out"
+    var attached = parse(specs, vec(str)["prog", "-obuild/out"])
+    assert ok(attached)
+    assert t_value(attached, "output") == "build/out"
+    var short_equals = parse(specs, vec(str)["prog", "-o=build/out"])
+    assert ok(short_equals)
+    assert t_value(short_equals, "output") == "build/out"
+
+test "flags: gnu style is opt-in":
+    var specs = vec(Spec)[
+        flag("o", "output", "file", "output file"),
+        switch("v", "verbose", "verbosity"),
+    ]
+    var parsed = parse_gnu(specs, vec(str)["prog", "--output", "a.txt", "--verbose"])
+    assert ok(parsed)
+    assert t_value(parsed, "output") == "a.txt"
+    assert count(parsed, "verbose") == 1
+    var equals = parse_gnu(specs, vec(str)["prog", "--output=build/out"])
+    assert ok(equals)
+    assert t_value(equals, "output") == "build/out"
+    var styled = parse_style(
+        specs,
+        vec(str)["prog", "--output", "styled.txt"],
+        Style.Gnu,
+    )
+    assert ok(styled)
+    assert t_value(styled, "output") == "styled.txt"
+    var plan9 = parse(specs, vec(str)["prog", "-output", "plan9.txt"])
+    assert ok(plan9)
+    assert t_value(plan9, "output") == "plan9.txt"
+    var not_gnu = parse(specs, vec(str)["prog", "--output", "nope"])
+    assert !ok(not_gnu)
+    assert error_message(not_gnu) == "GNU-style option `--output` requires GNU mode"
+
+test "flags: short bundles":
+    var specs = vec(Spec)[switch("a", "", "a"), switch("b", "", "b"), switch("c", "", "c")]
+    var parsed = parse(specs, vec(str)["prog", "-abc", "-b"])
+    assert ok(parsed)
+    assert count(parsed, "a") == 1
+    assert count(parsed, "b") == 2
+    assert count(parsed, "c") == 1
+
+test "flags: repeated values":
+    var specs = vec(Spec)[repeat("I", "include", "dir", "include directory")]
+    var parsed = parse(
+        specs,
+        vec(str)["prog", "-I", "one", "-include", "two", "-Ithree"],
+    )
+    assert ok(parsed)
+    assert count(parsed, "include") == 3
+    var values = get_all(parsed, "include")
+    assert values.len == 3
+    assert values[0] == "one"
+    assert values[1] == "two"
+    assert values[2] == "three"
+    assert t_value(parsed, "include") == "three"
+
+test "flags: positionals, terminator and negative numbers":
+    var specs = vec(Spec)[switch("v", "verbose", "verbose")]
+    var parsed = parse(
+        specs,
+        vec(str)["prog", "input.oc", "-3", "--", "-v", "--not-a-flag"],
+    )
+    assert ok(parsed)
+    assert count(parsed, "verbose") == 0
+    assert parsed.positional.len == 4
+    assert t_value(parsed, "verbose") == "<none>"
+    match positional(parsed, 0):
+        Some(value):
+            assert value == "input.oc"
+        None:
+            assert false
+    match positional(parsed, 1):
+        Some(value):
+            assert value == "-3"
+        None:
+            assert false
+    match positional(parsed, 2):
+        Some(value):
+            assert value == "-v"
+        None:
+            assert false
+    match positional(parsed, 4):
+        None:
+            assert true
+        Some(_):
+            assert false
+
+test "flags: plan9 errors":
+    var specs = vec(Spec)[
+        flag("o", "output", "file", "output file"),
+        switch("v", "verbose", "verbose"),
+    ]
+    var unknown = parse(specs, vec(str)["prog", "-missing"])
+    assert !ok(unknown)
+    assert error_message(unknown) == "unknown option `-missing`"
+    var missing = parse(specs, vec(str)["prog", "-output"])
+    assert !ok(missing)
+    assert error_message(missing) == "option `-output` requires a value"
+    var takes_none = parse(specs, vec(str)["prog", "-verbose=yes"])
+    assert !ok(takes_none)
+    assert error_message(takes_none) == "option `-verbose` does not take a value"
+    var missing_short = parse(specs, vec(str)["prog", "-o"])
+    assert !ok(missing_short)
+    assert error_message(missing_short) == "option `-o` requires a value"
+    var unknown_short = parse(specs, vec(str)["prog", "-x"])
+    assert !ok(unknown_short)
+    assert error_message(unknown_short) == "unknown option `-x`"
+
+test "flags: gnu errors":
+    var specs = vec(Spec)[
+        flag("o", "output", "file", "output file"),
+        switch("v", "verbose", "verbose"),
+    ]
+    var unknown = parse_gnu(specs, vec(str)["prog", "--missing"])
+    assert !ok(unknown)
+    assert error_message(unknown) == "unknown option `--missing`"
+    var missing = parse_gnu(specs, vec(str)["prog", "--output"])
+    assert !ok(missing)
+    assert error_message(missing) == "option `--output` requires a value"
+    var takes_none = parse_gnu(specs, vec(str)["prog", "--verbose=yes"])
+    assert !ok(takes_none)
+    assert error_message(takes_none) == "option `--verbose` does not take a value"
+
+test "flags: multiple errors are joined":
+    var specs = vec(Spec)[switch("v", "verbose", "verbose")]
+    var parsed = parse(specs, vec(str)["prog", "-x", "-y"])
+    assert !ok(parsed)
+    assert error_message(parsed) == "unknown option `-x`; unknown option `-y`"
+    var mixed = parse(specs, vec(str)["prog", "-x", "--bad"])
+    assert !ok(mixed)
+    assert error_message(mixed) == "unknown option `-x`; GNU-style option `--bad` requires GNU mode"
+
+test "flags: help":
+    var specs = vec(Spec)[flag("o", "output", "file", "output file")]
+    var parsed = parse(specs, vec(str)["prog", "-help"])
+    assert ok(parsed)
+    assert help_requested(parsed)
+    var short_help = parse(specs, vec(str)["prog", "-h"])
+    assert ok(short_help)
+    assert help_requested(short_help)
+    var gnu_help = parse_gnu(specs, vec(str)["prog", "--help"])
+    assert ok(gnu_help)
+    assert help_requested(gnu_help)
+    var text = usage("demo", specs)
+    assert string.contains(text, "usage: demo [options] [arguments]")
+    assert string.contains(text, "-o, -output <file>")
+    assert string.contains(text, "output file")
+    var gnu_text = usage_gnu("demo", specs)
+    assert string.contains(gnu_text, "-o, --output <file>")
+    var styled_text = usage_style("demo", specs, Style.Plan9)
+    assert string.contains(styled_text, "-o, -output <file>")
+
+test "flags: integers":
+    match parse_int("0"):
+        Some(value):
+            assert value == 0
+        None:
+            assert false
+    match parse_int("42"):
+        Some(value):
+            assert value == 42
+        None:
+            assert false
+    match parse_int("+7"):
+        Some(value):
+            assert value == 7
+        None:
+            assert false
+    match parse_int("-13"):
+        Some(value):
+            assert value == -13
+        None:
+            assert false
+    match parse_int(""):
+        None:
+            assert true
+        Some(_):
+            assert false
+    match parse_int("-"):
+        None:
+            assert true
+        Some(_):
+            assert false
+    match parse_int("12x"):
+        None:
+            assert true
+        Some(_):
+            assert false
+    var specs = vec(Spec)[flag("n", "number", "n", "a number")]
+    var parsed = parse(specs, vec(str)["prog", "-number", "-9"])
+    assert ok(parsed)
+    match get_int(parsed, "number"):
+        Some(value):
+            assert value == -9
+        None:
+            assert false
+    var bad = parse(specs, vec(str)["prog", "-number", "nope"])
+    assert ok(bad)
+    match get_int(bad, "number"):
+        None:
+            assert true
+        Some(_):
+            assert false
+    var gnu = parse_gnu(specs, vec(str)["prog", "--number=12"])
+    assert ok(gnu)
+    match get_int(gnu, "number"):
+        Some(value):
+            assert value == 12
+        None:
+            assert false
+
+test "flags: empty command line":
+    var specs = vec(Spec)[switch("v", "verbose", "verbose")]
+    var parsed = parse(specs, vec(str)["prog"])
+    assert ok(parsed)
+    assert !has(parsed, "verbose")
+    assert parsed.positional.len == 0
+    match get(parsed, "verbose"):
+        None:
+            assert true
+        Some(_):
+            assert false
+    assert count(parsed, "verbose") == 0
+
+test "flags: environment arguments":
+    var specs = vec(Spec)[switch("v", "verbose", "verbose")]
+    var parsed = parse_env(specs)
+    assert ok(parsed)
+    assert !help_requested(parsed)
+    var gnu = parse_env_gnu(specs)
+    assert ok(gnu)
+    assert !help_requested(gnu)
+    var styled = parse_env_style(specs, Style.Plan9)
+    assert ok(styled)
+    assert !help_requested(styled)
