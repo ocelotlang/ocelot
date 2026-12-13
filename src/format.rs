@@ -227,7 +227,11 @@ fn classify_tokens(toks: &mut [Tok]) {
     let mut expect_operand = true;
     for token in toks.iter_mut() {
         match token.kind {
-            TokenKind::Minus | TokenKind::Bang | TokenKind::Caret | TokenKind::Not => {
+            TokenKind::Minus
+            | TokenKind::Bang
+            | TokenKind::Caret
+            | TokenKind::Tilde
+            | TokenKind::Not => {
                 token.unary = expect_operand;
             }
             _ => {}
@@ -498,7 +502,7 @@ fn space_between(toks: &[Tok], prev_index: usize, cur_index: usize) -> bool {
     if prev.unary
         && matches!(
             prev.kind,
-            TokenKind::Minus | TokenKind::Bang | TokenKind::Caret
+            TokenKind::Minus | TokenKind::Bang | TokenKind::Caret | TokenKind::Tilde
         )
     {
         return false;
@@ -779,6 +783,13 @@ mod tests {
     fn keeps_builtin_prefixes_and_slice_types() {
         let source = "fn take(xs []i32) []i32:\n    var b = :mem.alloc(i32)(3)\n    :immix.collect()\n    return xs\n";
         assert_eq!(format_source(source), source);
+    }
+
+    #[test]
+    fn keeps_bitwise_not_attached_to_operand() {
+        let source = "fn f(d i32, b i32, c i32) i32:\n    return (d & b) | ((~d) & c)\n";
+        let expected = "fn f(d i32, b i32, c i32) i32:\n    return (d & b) | ((~d) & c)\n";
+        assert_eq!(format_source(source), expected);
     }
 
     #[test]
