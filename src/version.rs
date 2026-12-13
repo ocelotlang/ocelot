@@ -5,5 +5,5 @@ pub fn commit() -> &'static str {
 }
 
 pub fn print() {
-    println!("Ocelot {} ({})", VERSION, commit());
+    println!("ocelot {} ({})", VERSION, commit());
 }
