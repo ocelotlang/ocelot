@@ -2,11 +2,11 @@ const OUTSIDE = 5
 
 static if false:
     const:
-        VALUE = 0
+        VALUE  = 0
         HIDDEN = 99
 elif true:
     const:
-        VALUE = 2
+        VALUE   = 2
         DOUBLED = VALUE * 2
         const:
             NESTED = DOUBLED + 1

@@ -1,5 +1,5 @@
 type Pair(A, B):
-    first A
+    first  A
     second B
 
 fn main():
