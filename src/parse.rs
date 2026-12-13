@@ -963,7 +963,6 @@ impl<'a> Parser<'a> {
                 Some(Stmt::Return { value, span })
             }
             TokenKind::If => Some(self.parse_if(false)),
-            TokenKind::While => Some(self.parse_while()),
             TokenKind::For => Some(self.parse_for(false)),
             TokenKind::Match => Some(self.parse_match()),
             TokenKind::Par => Some(self.parse_par()),
@@ -1114,22 +1113,21 @@ impl<'a> Parser<'a> {
         }
     }
 
-    fn parse_while(&mut self) -> Stmt {
-        let start = self.span();
-        self.expect(&TokenKind::While, "`while`");
-        let cond = self.parse_expr();
-        self.expect(&TokenKind::Colon, "`:`");
-        let body = self.parse_indented_block();
-        Stmt::While {
-            cond,
-            body,
-            span: start,
-        }
-    }
-
     fn parse_for(&mut self, is_static: bool) -> Stmt {
         let start = self.span();
         self.expect(&TokenKind::For, "`for`");
+        let is_range =
+            matches!(self.peek(), TokenKind::Ident(_)) && self.peek_at(1) == &TokenKind::In;
+        if !is_static && !is_range {
+            let cond = self.parse_expr();
+            self.expect(&TokenKind::Colon, "`:`");
+            let body = self.parse_indented_block();
+            return Stmt::While {
+                cond,
+                body,
+                span: start,
+            };
+        }
         let (var, var_span) = self.expect_ident("loop variable");
         self.expect(&TokenKind::In, "`in`");
         let iter = self.parse_expr();
@@ -1971,7 +1969,6 @@ fn token_text(kind: &TokenKind) -> &'static str {
         TokenKind::If => "if",
         TokenKind::Elif => "elif",
         TokenKind::Else => "else",
-        TokenKind::While => "while",
         TokenKind::For => "for",
         TokenKind::In => "in",
         TokenKind::Match => "match",

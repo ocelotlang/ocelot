@@ -42,6 +42,17 @@ a new local without <code>var</code> is an error.</p>
     var x = 1
     var y i64 = 2
     x = x + 1</code></pre>
+<p>Control flow uses <code>if</code>; loops use <code>for</code>. A range
+loop names its index and iterable, while a bare <code>for</code> takes a
+condition:</p>
+<pre><code>for i in range(10):
+    print(i)
+
+var n = 0
+for n &lt; 5:
+    n += 1</code></pre>
+<p>A bare <code>for &lt;condition&gt;:</code> repeats as long as the
+condition holds. There is no <code>while</code> keyword.</p>
 <h3 id="generics-t-t2">Generics: <code>(T, T2)</code></h3>
 <p>If a declaration has two paren groups, the first is the compile-time
 list.</p>

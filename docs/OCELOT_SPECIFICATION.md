@@ -33,6 +33,19 @@ fn main():
     x = x + 1
 ```
 
+Control flow uses `if`; loops use `for`. A range loop names its index and iterable, while a bare `for` takes a condition:
+
+```
+for i in range(10):
+    print(i)
+
+var n = 0
+for n < 5:
+    n += 1
+```
+
+A bare `for <condition>:` repeats as long as the condition holds. There is no `while` keyword.
+
 ### 1.1 Modules: `use` and `export`
 
 A file is a module. `use` imports another file, and the last path segment is the qualifier used to reference its public items:

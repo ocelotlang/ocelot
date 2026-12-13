@@ -5,6 +5,6 @@ fn main():
     print(sum)
 
     var n = 0
-    while n < 5:
+    for n < 5:
         n += 1
     print(n)
