@@ -16,7 +16,7 @@ An example program:
 
 ```
 fn main():
-    var xs = vec(f64)(100000)
+    var xs = vec(f64)(100_000)
 
     par for i in range(xs.len):
         xs[i] = sqrt(i as f64)
