@@ -42,10 +42,10 @@ fn worker(jobs chan(i32), results chan(i32)):
 
 fn main():
     var:
-        jobs = chan(i32)(16)
+        jobs    = chan(i32)(16)
         results = chan(i32)(16)
-        a = spawn worker(jobs, results)
-        b = spawn worker(jobs, results)
+        a       = spawn worker(jobs, results)
+        b       = spawn worker(jobs, results)
 
     for i in range(8):
         jobs.send(i)
