@@ -2,6 +2,7 @@ pub mod ast;
 pub mod backend;
 pub mod diag;
 pub mod driver;
+pub mod format;
 pub mod ir;
 pub mod lex;
 pub mod loader;

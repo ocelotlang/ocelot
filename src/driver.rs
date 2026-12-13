@@ -30,6 +30,7 @@ enum Cmd {
     EmitC,
     EmitIr,
     Explain,
+    Fmt,
 }
 
 struct Options {
@@ -49,6 +50,7 @@ struct Options {
     werror: bool,
     keep: bool,
     profile: bool,
+    write: bool,
     verbose: u8,
 }
 
@@ -71,6 +73,7 @@ impl Default for Options {
             werror: false,
             keep: false,
             profile: false,
+            write: false,
             verbose: 0,
         }
     }
@@ -128,6 +131,10 @@ fn execute(args: &[String]) -> Result<i32, String> {
             opts.cmd = Cmd::Explain;
             start = 1;
         }
+        "fmt" => {
+            opts.cmd = Cmd::Fmt;
+            start = 1;
+        }
         "-h" | "-help" | "help" => {
             usage();
             return Ok(0);
@@ -170,6 +177,7 @@ fn execute(args: &[String]) -> Result<i32, String> {
                 "-errtrace" => opts.errtrace = true,
                 "-werror" => opts.werror = true,
                 "-keep" => opts.keep = true,
+                "-w" => opts.write = true,
                 "-v" => opts.verbose = opts.verbose.max(1),
                 "-vv" => opts.verbose = opts.verbose.max(2),
                 "-vvv" => opts.verbose = opts.verbose.max(3),
@@ -196,7 +204,26 @@ fn execute(args: &[String]) -> Result<i32, String> {
             return Err("no input file".into());
         }
     };
+    if opts.cmd == Cmd::Fmt {
+        return format_file(&opts, &file);
+    }
     compile(&opts, &file)
+}
+
+fn format_file(opts: &Options, file: &Path) -> Result<i32, String> {
+    let text =
+        fs::read_to_string(file).map_err(|e| format!("cannot read {}: {}", file.display(), e))?;
+    let formatted = crate::format::format_source(&text);
+    if let Some(output) = &opts.output {
+        fs::write(output, formatted)
+            .map_err(|e| format!("cannot write {}: {}", output.display(), e))?;
+    } else if opts.write {
+        fs::write(file, formatted)
+            .map_err(|e| format!("cannot write {}: {}", file.display(), e))?;
+    } else {
+        print!("{}", formatted);
+    }
+    Ok(0)
 }
 
 fn value(args: &[String], i: usize, flag: &str) -> Result<String, String> {
@@ -348,7 +375,7 @@ fn compile(opts: &Options, file: &Path) -> Result<i32, String> {
             Ok(code)
         }
         Cmd::Prof => build(opts, &program, &ir, true, &sources),
-        Cmd::Explain => Ok(0),
+        Cmd::Explain | Cmd::Fmt => Ok(0),
     }
 }
 
@@ -784,6 +811,7 @@ fn usage() {
      emit-c          emit the generated code for the program
      emit-ir         emit the generated IR code for the program
      explain         explain a given error message
+     fmt             format the ocelot source file
 
  flags:
      -o  file        the output file
@@ -799,6 +827,7 @@ fn usage() {
      -errtrace       show error traces or not
      -werror         promote warnings to errors
      -keep           keep the generated code
+     -w              write fmt output back to the source file
      -v, -vv         show compiler stage progress
         "#
     );
