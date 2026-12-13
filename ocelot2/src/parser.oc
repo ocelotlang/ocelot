@@ -1,0 +1,1560 @@
+## Recursive-descent parser for the Ocelot syntax.
+
+use ast
+use diag
+use lexer
+use util
+
+export type Parser:
+    file i32
+    tokens vec(ref lexer.Token)
+    pos i32
+    d ref diag.Diags
+
+export type NameSpan:
+    name str
+    span ast.Span
+
+export type ExprList:
+    values vec(ref ast.Expr)
+    span ast.Span
+
+export fn parse(file i32, tokens vec(ref lexer.Token), d ref diag.Diags) ref ast.Module:
+    var p = make Parser(file, tokens, 0, d)
+    return parse_module(p)
+
+fn peek_kind(p ref Parser) lexer.TokenKind:
+    var i = p.pos
+    if i >= p.tokens.len:
+        i = p.tokens.len - 1
+    return p.tokens[i].kind
+
+fn peek_tok(p ref Parser) ref lexer.Token:
+    var i = p.pos
+    if i >= p.tokens.len:
+        i = p.tokens.len - 1
+    return p.tokens[i]
+
+fn peek_at(p ref Parser, n i32) lexer.TokenKind:
+    var i = p.pos + n
+    if i >= p.tokens.len:
+        i = p.tokens.len - 1
+    return p.tokens[i].kind
+
+fn span(p ref Parser) ast.Span:
+    var t = peek_tok(p)
+    return ast.Span(p.file, t.start, t.end)
+
+fn tok_span(p ref Parser, t ref lexer.Token) ast.Span:
+    return ast.Span(p.file, t.start, t.end)
+
+fn bump(p ref Parser) ref lexer.Token:
+    var i = p.pos
+    if i >= p.tokens.len:
+        i = p.tokens.len - 1
+    var t = p.tokens[i]
+    if p.pos < p.tokens.len - 1:
+        p.pos += 1
+    return t
+
+fn at(p ref Parser, k lexer.TokenKind) bool:
+    return peek_kind(p) == k
+
+fn eat(p ref Parser, k lexer.TokenKind) bool:
+    if at(p, k):
+        bump(p)
+        return true
+    return false
+
+fn expect(p ref Parser, k lexer.TokenKind, what str) bool:
+    if eat(p, k):
+        return true
+    error_here(p, "expected " + what)
+    return false
+
+fn error_here(p ref Parser, msg str):
+    diag.error(p.d, "E0102", msg, span(p))
+
+fn expect_ident(p ref Parser, what str) ref lexer.Token:
+    var t = peek_tok(p)
+    if t.kind == lexer.TokenKind.Ident:
+        bump(p)
+        return t
+    if t.kind == lexer.TokenKind.KwSelf:
+        bump(p)
+        return t
+    error_here(p, "expected " + what)
+    return t
+
+fn expect_qualified_ident(p ref Parser, what str) ref NameSpan:
+    var t = expect_ident(p, what)
+    var name = t.text
+    var sp = ast.Span(p.file, t.start, t.end)
+    for at(p, lexer.TokenKind.Dot):
+        bump(p)
+        var part = expect_ident(p, what)
+        name = name + "." + part.text
+        sp = ast.span_merge(sp, ast.Span(p.file, part.start, part.end))
+    return make NameSpan(name, sp)
+
+fn expect_member_name(p ref Parser) ref NameSpan:
+    var t = peek_tok(p)
+    if t.kind == lexer.TokenKind.Ident:
+        bump(p)
+        return make NameSpan(t.text, ast.Span(p.file, t.start, t.end))
+    error_here(p, "expected member name")
+    bump(p)
+    return make NameSpan("<error>", ast.Span(p.file, t.start, t.end))
+
+fn skip_newlines(p ref Parser):
+    for at(p, lexer.TokenKind.Newline):
+        bump(p)
+
+fn parse_module(p ref Parser) ref ast.Module:
+    var m = ast.module_new()
+    for true:
+        skip_newlines(p)
+        if at(p, lexer.TokenKind.Eof):
+            break
+        var before = p.pos
+        parse_top_entry(p, m.items, m.stmts)
+        if p.pos == before:
+            bump(p)
+        skip_newlines(p)
+    return m
+
+fn parse_top_entry(p ref Parser, items vec(ref ast.Item), stmts vec(ref ast.Stmt)):
+    if at(p, lexer.TokenKind.KwExtern):
+        parse_extern_items(p, false, items)
+        return
+    if at(p, lexer.TokenKind.KwExport) and peek_at(p, 1) == lexer.TokenKind.KwExtern:
+        bump(p)
+        parse_extern_items(p, true, items)
+        return
+    if at(p, lexer.TokenKind.KwStatic) and peek_at(p, 1) == lexer.TokenKind.KwIf:
+        items.push(parse_top_if(p))
+        return
+    if is_bulk_const_start(p):
+        parse_bulk_const(p, items)
+        return
+    if is_bulk_var_start(p):
+        parse_bulk_var(p, stmts)
+        return
+    if starts_item(peek_kind(p), peek_at(p, 1)):
+        var item = parse_item(p)
+        if item != 0 as ref ast.Item:
+            items.push(item)
+    else:
+        var stmt = parse_stmt(p)
+        if stmt != 0 as ref ast.Stmt:
+            stmts.push(stmt)
+
+fn parse_item(p ref Parser) ref ast.Item:
+    var start = span(p)
+    var k = peek_kind(p)
+    if k == lexer.TokenKind.KwConst:
+        return parse_const(p)
+    if k == lexer.TokenKind.KwTest:
+        return parse_test(p)
+    if k == lexer.TokenKind.KwType:
+        return parse_struct(p, false)
+    if k == lexer.TokenKind.KwEnum:
+        return parse_enum(p, false)
+    if k == lexer.TokenKind.KwTrait:
+        return parse_trait(p, false)
+    if k == lexer.TokenKind.KwInst:
+        return parse_inst(p)
+    if k == lexer.TokenKind.KwImport or k == lexer.TokenKind.KwUse:
+        return parse_use(p)
+    if k == lexer.TokenKind.KwExport:
+        bump(p)
+        var nk = peek_kind(p)
+        if nk == lexer.TokenKind.KwFn:
+            return parse_fn(p, false, false, true, start)
+        if nk == lexer.TokenKind.KwType:
+            return parse_struct(p, true)
+        if nk == lexer.TokenKind.KwEnum:
+            return parse_enum(p, true)
+        if nk == lexer.TokenKind.KwTrait:
+            return parse_trait(p, true)
+        if nk == lexer.TokenKind.KwExtern:
+            var items = ast.item_vec()
+            parse_extern_items(p, true, items)
+            if items.len > 0:
+                return items[0]
+        error_here(p, "expected an exported declaration")
+        return 0 as ref ast.Item
+    if k == lexer.TokenKind.KwFn:
+        return parse_fn(p, false, false, false, start)
+    if k == lexer.TokenKind.KwPure:
+        bump(p)
+        if at(p, lexer.TokenKind.KwFn):
+            return parse_fn(p, true, false, false, start)
+        error_here(p, "expected `fn` after `pure`")
+        return 0 as ref ast.Item
+    if k == lexer.TokenKind.KwStatic:
+        if peek_at(p, 1) == lexer.TokenKind.KwIf:
+            return parse_top_if(p)
+        bump(p)
+        if at(p, lexer.TokenKind.KwFn):
+            return parse_fn(p, false, true, false, start)
+        error_here(p, "expected `fn` after `static`")
+        return 0 as ref ast.Item
+    if k == lexer.TokenKind.KwExtern:
+        var items = ast.item_vec()
+        parse_extern_items(p, false, items)
+        if items.len > 0:
+            return items[0]
+    error_here(p, "expected a declaration")
+    skip_statement(p)
+    return 0 as ref ast.Item
+
+fn parse_extern_items(p ref Parser, exported bool, out vec(ref ast.Item)):
+    var start = span(p)
+    expect(p, lexer.TokenKind.KwExtern, "`extern`")
+    var abi = "C"
+    if at(p, lexer.TokenKind.Str):
+        abi = bump(p).text
+    var library = ""
+    if at(p, lexer.TokenKind.Ident) and peek_tok(p).text == "from":
+        bump(p)
+        if at(p, lexer.TokenKind.Str):
+            library = bump(p).text
+        else:
+            error_here(p, "expected a library name after `from`")
+    if eat(p, lexer.TokenKind.Colon):
+        if !expect(p, lexer.TokenKind.Newline, "newline"):
+            return
+        skip_newlines(p)
+        if !expect(p, lexer.TokenKind.Indent, "indented extern block"):
+            return
+        for true:
+            skip_newlines(p)
+            if at(p, lexer.TokenKind.Dedent) or at(p, lexer.TokenKind.Eof):
+                break
+            if at(p, lexer.TokenKind.KwFn):
+                out.push(parse_extern_fn(p, abi, library, exported, start))
+            else:
+                error_here(p, "expected `fn` in extern block")
+                skip_statement(p)
+        eat(p, lexer.TokenKind.Dedent)
+        return
+    out.push(parse_extern_fn(p, abi, library, exported, start))
+
+fn parse_extern_fn(p ref Parser, abi str, library str, exported bool, outer ast.Span) ref ast.Item:
+    var start = span(p)
+    expect(p, lexer.TokenKind.KwFn, "`fn`")
+    var name = expect_ident(p, "function name").text
+    var params = ast.param_vec()
+    var variadic = false
+    if at(p, lexer.TokenKind.LParen):
+        var raw = parse_raw_group(p)
+        if raw.len > 0 and raw[raw.len - 1].variadic and raw[raw.len - 1].ty.tag == ast.TypeTag.None:
+            variadic = true
+            raw.pop()
+        params = raw_to_params(p, raw)
+    var ret = ast.type_none()
+    if !at(p, lexer.TokenKind.Newline) and !at(p, lexer.TokenKind.Dedent) and !at(p, lexer.TokenKind.Eof) and !(at(p, lexer.TokenKind.Colon) and peek_at(p, 1) == lexer.TokenKind.Colon):
+        ret = parse_type_expr(p)
+    var symbol = name
+    if at(p, lexer.TokenKind.Colon) and peek_at(p, 1) == lexer.TokenKind.Colon:
+        bump(p)
+        bump(p)
+        if at(p, lexer.TokenKind.Str):
+            symbol = bump(p).text
+        else:
+            error_here(p, "expected a symbol name after `::`")
+    end_line(p)
+    var item = ast.item_base(ast.ItemTag.Extern, ast.span_merge(outer, start))
+    item.name = name
+    item.symbol = symbol
+    item.abi = abi
+    item.library = library
+    item.params = params
+    item.variadic = variadic
+    item.is_exported = exported
+    item.ret = ret
+    return item
+
+fn parse_top_if(p ref Parser) ref ast.Item:
+    var start = span(p)
+    expect(p, lexer.TokenKind.KwStatic, "`static`")
+    expect(p, lexer.TokenKind.KwIf, "`if`")
+    var cond = parse_expr(p)
+    expect(p, lexer.TokenKind.Colon, "`:`")
+    var block = parse_top_block(p)
+    var branches = ast.top_branch_vec()
+    branches.push(ast.top_branch_new(cond, block, start))
+    for at(p, lexer.TokenKind.KwElif):
+        bump(p)
+        var c = parse_expr(p)
+        expect(p, lexer.TokenKind.Colon, "`:`")
+        branches.push(ast.top_branch_new(c, parse_top_block(p), start))
+    var else_block = ast.top_block_empty()
+    if at(p, lexer.TokenKind.KwElse):
+        bump(p)
+        expect(p, lexer.TokenKind.Colon, "`:`")
+        else_block = parse_top_block(p)
+    var item = ast.item_base(ast.ItemTag.TopIf, start)
+    item.branches = branches
+    item.else_block = else_block
+    return item
+
+fn parse_top_block(p ref Parser) ref ast.TopBlock:
+    var block = ast.top_block_empty()
+    if !expect(p, lexer.TokenKind.Newline, "newline"):
+        return block
+    skip_newlines(p)
+    if !expect(p, lexer.TokenKind.Indent, "indented block"):
+        return block
+    for true:
+        skip_newlines(p)
+        if at(p, lexer.TokenKind.Dedent) or at(p, lexer.TokenKind.Eof):
+            break
+        var before = p.pos
+        parse_top_entry(p, block.items, block.stmts)
+        if p.pos == before:
+            bump(p)
+        skip_newlines(p)
+    eat(p, lexer.TokenKind.Dedent)
+    return block
+
+fn skip_statement(p ref Parser):
+    var depth = 0
+    for true:
+        var k = peek_kind(p)
+        if k == lexer.TokenKind.Eof:
+            break
+        if k == lexer.TokenKind.Newline and depth == 0:
+            bump(p)
+            break
+        if k == lexer.TokenKind.Indent or k == lexer.TokenKind.LParen or k == lexer.TokenKind.LBracket:
+            depth += 1
+            bump(p)
+        elif k == lexer.TokenKind.Dedent or k == lexer.TokenKind.RParen or k == lexer.TokenKind.RBracket:
+            if depth == 0:
+                break
+            depth -= 1
+            bump(p)
+        else:
+            bump(p)
+
+fn parse_const(p ref Parser) ref ast.Item:
+    var start = span(p)
+    expect(p, lexer.TokenKind.KwConst, "`const`")
+    return parse_const_decl(p, start)
+
+fn parse_const_decl(p ref Parser, start ast.Span) ref ast.Item:
+    var t = expect_ident(p, "constant name")
+    var ty = ast.type_none()
+    if !at(p, lexer.TokenKind.Assign) and !at(p, lexer.TokenKind.Newline):
+        ty = parse_type_expr(p)
+    expect(p, lexer.TokenKind.Assign, "`=`")
+    var value = parse_expr(p)
+    end_line(p)
+    var item = ast.item_base(ast.ItemTag.Const, start)
+    item.name = t.text
+    item.name2 = t.text
+    item.ty = ty
+    item.value = value
+    item.span = ast.span_merge(start, value.span)
+    return item
+
+fn is_bulk_const_start(p ref Parser) bool:
+    return at(p, lexer.TokenKind.KwConst) and peek_at(p, 1) == lexer.TokenKind.Colon
+
+fn is_bulk_var_start(p ref Parser) bool:
+    return at(p, lexer.TokenKind.KwVar) and peek_at(p, 1) == lexer.TokenKind.Colon
+
+fn parse_bulk_const(p ref Parser, out vec(ref ast.Item)):
+    expect(p, lexer.TokenKind.KwConst, "`const`")
+    expect(p, lexer.TokenKind.Colon, "`:`")
+    if !expect(p, lexer.TokenKind.Newline, "newline"):
+        return
+    skip_newlines(p)
+    if !expect(p, lexer.TokenKind.Indent, "indented `const` block"):
+        return
+    for true:
+        skip_newlines(p)
+        if at(p, lexer.TokenKind.Dedent) or at(p, lexer.TokenKind.Eof):
+            break
+        var before = p.pos
+        if is_bulk_const_start(p):
+            parse_bulk_const(p, out)
+        else:
+            out.push(parse_const_decl(p, span(p)))
+        if p.pos == before:
+            bump(p)
+        skip_newlines(p)
+    eat(p, lexer.TokenKind.Dedent)
+
+fn parse_use(p ref Parser) ref ast.Item:
+    var start = span(p)
+    if !eat(p, lexer.TokenKind.KwUse):
+        eat(p, lexer.TokenKind.KwImport)
+    var path = vec(str)(0)
+    if at(p, lexer.TokenKind.Str):
+        var text = bump(p).text
+        var parts = util.str_split(text, 47)
+        for i in range(parts.len):
+            if parts[i].len > 0:
+                path.push(parts[i])
+    else:
+        for true:
+            path.push(expect_ident(p, "module path").text)
+            if !eat(p, lexer.TokenKind.Slash):
+                break
+    if path.len == 0:
+        error_here(p, "expected a module path after `use`")
+    end_line(p)
+    var item = ast.item_base(ast.ItemTag.Use, start)
+    item.path = path
+    return item
+
+fn parse_test(p ref Parser) ref ast.Item:
+    var start = span(p)
+    expect(p, lexer.TokenKind.KwTest, "`test`")
+    var name = ""
+    if at(p, lexer.TokenKind.Str):
+        name = bump(p).text
+    else:
+        name = expect_ident(p, "test name").text
+    expect(p, lexer.TokenKind.Colon, "`:`")
+    var body = parse_indented_block(p)
+    var item = ast.item_base(ast.ItemTag.Test, start)
+    item.name = name
+    item.body = body
+    return item
+
+fn parse_struct(p ref Parser, exported bool) ref ast.Item:
+    var start = span(p)
+    expect(p, lexer.TokenKind.KwType, "`type`")
+    var name = expect_ident(p, "type name").text
+    var generics = ast.generic_vec()
+    if at(p, lexer.TokenKind.LParen):
+        generics = parse_generic_group(p)
+    expect(p, lexer.TokenKind.Colon, "`:`")
+    expect(p, lexer.TokenKind.Newline, "newline")
+    expect(p, lexer.TokenKind.Indent, "indented type body")
+    var fields = ast.field_vec()
+    for true:
+        skip_newlines(p)
+        if at(p, lexer.TokenKind.Dedent) or at(p, lexer.TokenKind.Eof):
+            break
+        var fstart = span(p)
+        var fname = expect_ident(p, "field name").text
+        var fty = parse_type_expr(p)
+        fields.push(ast.field_new(fname, fty, fstart))
+        end_line(p)
+    eat(p, lexer.TokenKind.Dedent)
+    var item = ast.item_base(ast.ItemTag.Struct, start)
+    item.name = name
+    item.generics = generics
+    item.fields = fields
+    item.is_exported = exported
+    return item
+
+fn parse_enum(p ref Parser, exported bool) ref ast.Item:
+    var start = span(p)
+    expect(p, lexer.TokenKind.KwEnum, "`enum`")
+    var name = expect_ident(p, "enum name").text
+    var generics = ast.generic_vec()
+    if at(p, lexer.TokenKind.LParen):
+        generics = parse_generic_group(p)
+    expect(p, lexer.TokenKind.Colon, "`:`")
+    expect(p, lexer.TokenKind.Newline, "newline")
+    expect(p, lexer.TokenKind.Indent, "indented enum body")
+    var variants = ast.variant_vec()
+    for true:
+        skip_newlines(p)
+        if at(p, lexer.TokenKind.Dedent) or at(p, lexer.TokenKind.Eof):
+            break
+        var vstart = span(p)
+        var vname = expect_ident(p, "variant name").text
+        var payload = ast.type_none()
+        if eat(p, lexer.TokenKind.LParen):
+            payload = parse_type_expr(p)
+            expect(p, lexer.TokenKind.RParen, "`)`")
+        variants.push(ast.variant_new(vname, payload, vstart))
+        end_line(p)
+    eat(p, lexer.TokenKind.Dedent)
+    var item = ast.item_base(ast.ItemTag.Enum, start)
+    item.name = name
+    item.generics = generics
+    item.variants = variants
+    item.is_exported = exported
+    return item
+
+fn parse_trait(p ref Parser, exported bool) ref ast.Item:
+    var start = span(p)
+    expect(p, lexer.TokenKind.KwTrait, "`trait`")
+    var name = expect_ident(p, "trait name").text
+    var generics = ast.generic_vec()
+    if at(p, lexer.TokenKind.LParen):
+        generics = parse_generic_group(p)
+    expect(p, lexer.TokenKind.Colon, "`:`")
+    expect(p, lexer.TokenKind.Newline, "newline")
+    expect(p, lexer.TokenKind.Indent, "indented trait body")
+    var methods = ast.item_vec()
+    for true:
+        skip_newlines(p)
+        if at(p, lexer.TokenKind.Dedent) or at(p, lexer.TokenKind.Eof):
+            break
+        var mstart = span(p)
+        var is_pure = eat(p, lexer.TokenKind.KwPure)
+        var is_static = eat(p, lexer.TokenKind.KwStatic)
+        if at(p, lexer.TokenKind.KwFn):
+            var f = parse_fn(p, is_pure, is_static, false, mstart)
+            if f != 0 as ref ast.Item:
+                methods.push(f)
+        else:
+            skip_statement(p)
+    eat(p, lexer.TokenKind.Dedent)
+    var item = ast.item_base(ast.ItemTag.Trait, start)
+    item.name = name
+    item.generics = generics
+    item.methods = methods
+    item.is_exported = exported
+    return item
+
+fn parse_inst(p ref Parser) ref ast.Item:
+    var start = span(p)
+    expect(p, lexer.TokenKind.KwInst, "`inst`")
+    var tn = expect_qualified_ident(p, "trait name")
+    var trait_name = tn.name
+    if !(at(p, lexer.TokenKind.Ident) and peek_tok(p).text == "of"):
+        expect(p, lexer.TokenKind.Ident, "`of`")
+        skip_statement(p)
+        return 0 as ref ast.Item
+    bump(p)
+    var target = parse_type_expr(p)
+    var clauses = ast.where_vec()
+    if eat(p, lexer.TokenKind.KwWhere):
+        clauses = parse_where_clauses(p)
+    expect(p, lexer.TokenKind.Colon, "`:`")
+    expect(p, lexer.TokenKind.Newline, "newline")
+    expect(p, lexer.TokenKind.Indent, "indented instance body")
+    var methods = ast.item_vec()
+    for true:
+        skip_newlines(p)
+        if at(p, lexer.TokenKind.Dedent) or at(p, lexer.TokenKind.Eof):
+            break
+        var mstart = span(p)
+        var is_pure = eat(p, lexer.TokenKind.KwPure)
+        var is_static = eat(p, lexer.TokenKind.KwStatic)
+        if at(p, lexer.TokenKind.KwFn):
+            var f = parse_fn(p, is_pure, is_static, false, mstart)
+            if f != 0 as ref ast.Item:
+                methods.push(f)
+        else:
+            skip_statement(p)
+    eat(p, lexer.TokenKind.Dedent)
+    var item = ast.item_base(ast.ItemTag.Inst, start)
+    item.name = trait_name
+    item.name2 = trait_name
+    item.ty = target
+    item.where_clauses = clauses
+    item.methods = methods
+    return item
+
+fn parse_fn(p ref Parser, is_pure bool, is_static bool, exported bool, start ast.Span) ref ast.Item:
+    expect(p, lexer.TokenKind.KwFn, "`fn`")
+    var name = expect_ident(p, "function name").text
+    var generics = ast.generic_vec()
+    var params = ast.param_vec()
+    if at(p, lexer.TokenKind.LParen):
+        var first = parse_raw_group(p)
+        if at(p, lexer.TokenKind.LParen):
+            for i in range(first.len):
+                var rp = first[i]
+                generics.push(ast.generic_param_new(rp.name, rp.ty, rp.variadic, rp.span))
+            params = raw_to_params(p, parse_raw_group(p))
+        else:
+            params = raw_to_params(p, first)
+    var ret = ast.type_none()
+    if !at(p, lexer.TokenKind.Colon) and !at(p, lexer.TokenKind.Arrow) and !at(p, lexer.TokenKind.KwWhere) and !at(p, lexer.TokenKind.Newline) and !at(p, lexer.TokenKind.Eof):
+        ret = parse_type_expr(p)
+    var clauses = ast.where_vec()
+    if eat(p, lexer.TokenKind.KwWhere):
+        clauses = parse_where_clauses(p)
+    var body = ast.stmt_vec()
+    var has_body = false
+    if eat(p, lexer.TokenKind.Arrow):
+        var e = parse_expr(p)
+        end_line(p)
+        var ret_stmt = ast.stmt_base(ast.StmtTag.Return, e.span)
+        ret_stmt.value = e
+        body.push(ret_stmt)
+        has_body = true
+    elif eat(p, lexer.TokenKind.Colon):
+        body = parse_indented_block(p)
+        has_body = true
+    var item = ast.item_base(ast.ItemTag.Fn, start)
+    item.name = name
+    item.generics = generics
+    item.params = params
+    item.ret = ret
+    item.where_clauses = clauses
+    item.body = body
+    item.has_body = has_body
+    item.is_pure = is_pure
+    item.is_static = is_static
+    item.is_exported = exported
+    return item
+
+fn raw_to_params(p ref Parser, raw vec(ref ast.Param)) vec(ref ast.Param):
+    var params = ast.param_vec()
+    var pending = ast.param_vec()
+    for i in range(raw.len):
+        var rp = raw[i]
+        if rp.ty.tag != ast.TypeTag.None:
+            for j in range(pending.len):
+                var pp = pending[j]
+                params.push(ast.param_new(pp.name, rp.ty, false, pp.span))
+            pending.clear()
+            params.push(rp)
+        else:
+            pending.push(rp)
+    for i in range(pending.len):
+        diag.error(p.d, "E0103", "parameter `" + pending[i].name + "` is missing a type", pending[i].span)
+    return params
+
+fn parse_raw_group(p ref Parser) vec(ref ast.Param):
+    var out = ast.param_vec()
+    if !expect(p, lexer.TokenKind.LParen, "`(`"):
+        return out
+    for !at(p, lexer.TokenKind.RParen) and !at(p, lexer.TokenKind.Eof):
+        if at(p, lexer.TokenKind.Ellipsis):
+            var sp = span(p)
+            bump(p)
+            out.push(ast.param_new("...", ast.type_none(), true, sp))
+            break
+        var start = span(p)
+        var name = expect_ident(p, "parameter name").text
+        if eat(p, lexer.TokenKind.Ellipsis):
+            out.push(ast.param_new(name, ast.type_none(), true, start))
+            if !eat(p, lexer.TokenKind.Comma):
+                break
+            continue
+        var ty = ast.type_none()
+        if !at(p, lexer.TokenKind.Comma) and !at(p, lexer.TokenKind.RParen) and !at(p, lexer.TokenKind.Newline):
+            ty = parse_type_expr(p)
+        var variadic = eat(p, lexer.TokenKind.Ellipsis)
+        out.push(ast.param_new(name, ty, variadic, start))
+        if !eat(p, lexer.TokenKind.Comma):
+            break
+    expect(p, lexer.TokenKind.RParen, "`)`")
+    return out
+
+fn parse_generic_group(p ref Parser) vec(ref ast.GenericParam):
+    var raw = parse_raw_group(p)
+    var out = ast.generic_vec()
+    for i in range(raw.len):
+        var rp = raw[i]
+        out.push(ast.generic_param_new(rp.name, rp.ty, rp.variadic, rp.span))
+    return out
+
+fn parse_where_clauses(p ref Parser) vec(ref ast.WhereClause):
+    var out = ast.where_vec()
+    for true:
+        var t = expect_ident(p, "type parameter")
+        eat(p, lexer.TokenKind.Ellipsis)
+        expect(p, lexer.TokenKind.Colon, "`:`")
+        if at(p, lexer.TokenKind.KwFn):
+            var sig = parse_type_expr(p)
+            out.push(ast.where_new(t.text, "", sig, sig.span))
+        else:
+            var tn = expect_qualified_ident(p, "trait name")
+            out.push(ast.where_new(t.text, tn.name, ast.type_none(), tn.span))
+        if !eat(p, lexer.TokenKind.Comma):
+            break
+    return out
+
+fn parse_indented_block(p ref Parser) vec(ref ast.Stmt):
+    var stmts = ast.stmt_vec()
+    if !expect(p, lexer.TokenKind.Newline, "newline"):
+        return stmts
+    skip_newlines(p)
+    if !expect(p, lexer.TokenKind.Indent, "indented block"):
+        return stmts
+    for true:
+        skip_newlines(p)
+        if at(p, lexer.TokenKind.Dedent) or at(p, lexer.TokenKind.Eof):
+            break
+        var before = p.pos
+        if is_bulk_var_start(p):
+            parse_bulk_var(p, stmts)
+        else:
+            var s = parse_stmt(p)
+            if s != 0 as ref ast.Stmt:
+                stmts.push(s)
+        if p.pos == before:
+            bump(p)
+        skip_newlines(p)
+    eat(p, lexer.TokenKind.Dedent)
+    return stmts
+
+fn end_line(p ref Parser):
+    if at(p, lexer.TokenKind.Newline):
+        bump(p)
+    elif !at(p, lexer.TokenKind.Dedent) and !at(p, lexer.TokenKind.Eof):
+        error_here(p, "expected end of line")
+        skip_statement(p)
+
+fn parse_var_decl(p ref Parser, start ast.Span) ref ast.Stmt:
+    var t = expect_ident(p, "variable name")
+    var ty = ast.type_none()
+    if !at(p, lexer.TokenKind.Assign) and !at(p, lexer.TokenKind.Newline):
+        ty = parse_type_expr(p)
+    var value = 0 as ref ast.Expr
+    if eat(p, lexer.TokenKind.Assign):
+        value = parse_expr(p)
+    var else_body = ast.stmt_vec()
+    if at(p, lexer.TokenKind.KwElse):
+        bump(p)
+        expect(p, lexer.TokenKind.Colon, "`:`")
+        else_body = parse_indented_block(p)
+    else:
+        end_line(p)
+    var stmt = ast.stmt_base(ast.StmtTag.Var, start)
+    stmt.name = t.text
+    stmt.name_span = ast.Span(p.file, t.start, t.end)
+    stmt.ty = ty
+    stmt.value = value
+    stmt.else_body = else_body
+    return stmt
+
+fn parse_bulk_var(p ref Parser, out vec(ref ast.Stmt)):
+    bump(p)
+    expect(p, lexer.TokenKind.Colon, "`:`")
+    if !expect(p, lexer.TokenKind.Newline, "newline"):
+        return
+    skip_newlines(p)
+    if !expect(p, lexer.TokenKind.Indent, "indented `var` block"):
+        return
+    for true:
+        skip_newlines(p)
+        if at(p, lexer.TokenKind.Dedent) or at(p, lexer.TokenKind.Eof):
+            break
+        var before = p.pos
+        if is_bulk_var_start(p):
+            parse_bulk_var(p, out)
+        else:
+            out.push(parse_var_decl(p, span(p)))
+        if p.pos == before:
+            bump(p)
+        skip_newlines(p)
+    eat(p, lexer.TokenKind.Dedent)
+
+fn parse_stmt(p ref Parser) ref ast.Stmt:
+    var start = span(p)
+    var k = peek_kind(p)
+    if k == lexer.TokenKind.KwVar:
+        bump(p)
+        return parse_var_decl(p, start)
+    if k == lexer.TokenKind.KwReturn:
+        bump(p)
+        var value = 0 as ref ast.Expr
+        if !at(p, lexer.TokenKind.Newline) and !at(p, lexer.TokenKind.Dedent) and !at(p, lexer.TokenKind.Eof):
+            value = parse_expr(p)
+        end_line(p)
+        var stmt = ast.stmt_base(ast.StmtTag.Return, start)
+        stmt.value = value
+        return stmt
+    if k == lexer.TokenKind.KwIf:
+        return parse_if(p, false)
+    if k == lexer.TokenKind.KwFor:
+        return parse_for(p, false)
+    if k == lexer.TokenKind.KwMatch:
+        return parse_match(p)
+    if k == lexer.TokenKind.KwPar:
+        return parse_par(p)
+    if k == lexer.TokenKind.KwWith:
+        return parse_with(p)
+    if k == lexer.TokenKind.KwDefer:
+        bump(p)
+        var body = ast.stmt_vec()
+        if eat(p, lexer.TokenKind.Colon):
+            body = parse_indented_block(p)
+        else:
+            var one = parse_stmt(p)
+            if one != 0 as ref ast.Stmt:
+                body.push(one)
+        var stmt = ast.stmt_base(ast.StmtTag.Defer, start)
+        stmt.body = body
+        return stmt
+    if k == lexer.TokenKind.KwStatic:
+        if peek_at(p, 1) == lexer.TokenKind.KwIf:
+            bump(p)
+            return parse_if(p, true)
+        if peek_at(p, 1) == lexer.TokenKind.KwFor:
+            bump(p)
+            return parse_for(p, true)
+        if peek_at(p, 1) == lexer.TokenKind.KwAssert:
+            bump(p)
+            return parse_static_assert(p, start)
+        var e = parse_expr(p)
+        end_line(p)
+        var stmt = ast.stmt_base(ast.StmtTag.Expr, e.span)
+        stmt.value = e
+        return stmt
+    if k == lexer.TokenKind.KwComptime:
+        if peek_at(p, 1) == lexer.TokenKind.KwIf:
+            bump(p)
+            return parse_if(p, true)
+        if peek_at(p, 1) == lexer.TokenKind.KwFor:
+            bump(p)
+            return parse_for(p, true)
+        if peek_at(p, 1) == lexer.TokenKind.KwAssert:
+            bump(p)
+            return parse_static_assert(p, start)
+        var e = parse_expr(p)
+        end_line(p)
+        var stmt = ast.stmt_base(ast.StmtTag.Expr, e.span)
+        stmt.value = e
+        return stmt
+    if k == lexer.TokenKind.KwBreak:
+        bump(p)
+        end_line(p)
+        return ast.stmt_base(ast.StmtTag.Break, start)
+    if k == lexer.TokenKind.KwContinue:
+        bump(p)
+        end_line(p)
+        return ast.stmt_base(ast.StmtTag.Continue, start)
+    if k == lexer.TokenKind.KwPass:
+        bump(p)
+        end_line(p)
+        return ast.stmt_base(ast.StmtTag.Pass, start)
+    if k == lexer.TokenKind.KwAssert:
+        bump(p)
+        var cond = parse_expr(p)
+        end_line(p)
+        var stmt = ast.stmt_base(ast.StmtTag.Assert, start)
+        stmt.cond = cond
+        stmt.span = ast.span_merge(start, cond.span)
+        return stmt
+    if k == lexer.TokenKind.KwTask:
+        bump(p)
+        expect(p, lexer.TokenKind.Colon, "`:`")
+        var e = parse_expr(p)
+        end_line(p)
+        var stmt = ast.stmt_base(ast.StmtTag.Expr, e.span)
+        stmt.value = e
+        return stmt
+    if k == lexer.TokenKind.Ident and peek_tok(p).text == "print" and peek_at(p, 1) != lexer.TokenKind.LParen:
+        bump(p)
+        var arg = parse_expr(p)
+        end_line(p)
+        var args = ast.expr_vec()
+        args.push(arg)
+        var call = ast.expr_call(ast.expr_var("print", start), args, ast.span_merge(start, arg.span))
+        var stmt = ast.stmt_base(ast.StmtTag.Expr, call.span)
+        stmt.value = call
+        return stmt
+    var target = parse_expr(p)
+    var op = ast.AssignOp.Assign
+    var is_assign = true
+    if at(p, lexer.TokenKind.Assign):
+        op = ast.AssignOp.Assign
+    elif at(p, lexer.TokenKind.PlusEq):
+        op = ast.AssignOp.Add
+    elif at(p, lexer.TokenKind.MinusEq):
+        op = ast.AssignOp.Sub
+    elif at(p, lexer.TokenKind.StarEq):
+        op = ast.AssignOp.Mul
+    elif at(p, lexer.TokenKind.SlashEq):
+        op = ast.AssignOp.Div
+    elif at(p, lexer.TokenKind.PercentEq):
+        op = ast.AssignOp.Rem
+    else:
+        is_assign = false
+    if is_assign:
+        bump(p)
+        var value = parse_expr(p)
+        end_line(p)
+        var stmt = ast.stmt_base(ast.StmtTag.Assign, ast.span_merge(start, value.span))
+        stmt.target = target
+        stmt.op = op
+        stmt.value = value
+        return stmt
+    end_line(p)
+    var stmt = ast.stmt_base(ast.StmtTag.Expr, target.span)
+    stmt.value = target
+    return stmt
+
+fn parse_static_assert(p ref Parser, start ast.Span) ref ast.Stmt:
+    expect(p, lexer.TokenKind.KwAssert, "`assert`")
+    var cond = parse_expr(p)
+    end_line(p)
+    var stmt = ast.stmt_base(ast.StmtTag.StaticAssert, start)
+    stmt.cond = cond
+    stmt.span = ast.span_merge(start, cond.span)
+    return stmt
+
+fn parse_if(p ref Parser, is_static bool) ref ast.Stmt:
+    var start = span(p)
+    expect(p, lexer.TokenKind.KwIf, "`if`")
+    var branches = ast.branch_vec()
+    var cond = parse_expr(p)
+    for true:
+        expect(p, lexer.TokenKind.Colon, "`:`")
+        var body = parse_indented_block(p)
+        branches.push(ast.branch_new(cond, body, start))
+        if !at(p, lexer.TokenKind.KwElif):
+            break
+        bump(p)
+        cond = parse_expr(p)
+    var else_body = ast.stmt_vec()
+    if at(p, lexer.TokenKind.KwElse):
+        bump(p)
+        expect(p, lexer.TokenKind.Colon, "`:`")
+        else_body = parse_indented_block(p)
+    var tag = ast.StmtTag.If
+    if is_static:
+        tag = ast.StmtTag.StaticIf
+    var stmt = ast.stmt_base(tag, start)
+    stmt.branches = branches
+    stmt.else_body = else_body
+    return stmt
+
+
+fn parse_for(p ref Parser, is_static bool) ref ast.Stmt:
+    var start = span(p)
+    expect(p, lexer.TokenKind.KwFor, "`for`")
+    var is_range = peek_kind(p) == lexer.TokenKind.Ident and peek_at(p, 1) == lexer.TokenKind.KwIn
+    if !is_static and !is_range:
+        var cond = ast.expr_bool(true, start)
+        if !at(p, lexer.TokenKind.Colon):
+            cond = parse_expr(p)
+        expect(p, lexer.TokenKind.Colon, "`:`")
+        var body = parse_indented_block(p)
+        var stmt = ast.stmt_base(ast.StmtTag.While, start)
+        stmt.cond = cond
+        stmt.body = body
+        return stmt
+    var t = expect_ident(p, "loop variable")
+    expect(p, lexer.TokenKind.KwIn, "`in`")
+    var iter = parse_expr(p)
+    expect(p, lexer.TokenKind.Colon, "`:`")
+    var body = parse_indented_block(p)
+    var tag = ast.StmtTag.For
+    if is_static:
+        tag = ast.StmtTag.StaticFor
+    var stmt = ast.stmt_base(tag, start)
+    stmt.name = t.text
+    stmt.name_span = ast.Span(p.file, t.start, t.end)
+    stmt.iter = iter
+    stmt.body = body
+    return stmt
+
+fn parse_match(p ref Parser) ref ast.Stmt:
+    var start = span(p)
+    expect(p, lexer.TokenKind.KwMatch, "`match`")
+    var value = parse_expr(p)
+    expect(p, lexer.TokenKind.Colon, "`:`")
+    var arms = ast.arm_vec()
+    if !expect(p, lexer.TokenKind.Newline, "newline"):
+        var stmt = ast.stmt_base(ast.StmtTag.Match, start)
+        stmt.value = value
+        stmt.arms = arms
+        return stmt
+    skip_newlines(p)
+    if expect(p, lexer.TokenKind.Indent, "indented match body"):
+        for true:
+            skip_newlines(p)
+            if at(p, lexer.TokenKind.Dedent) or at(p, lexer.TokenKind.Eof):
+                break
+            var arm_start = span(p)
+            var before = p.pos
+            var pattern = parse_pattern(p)
+            expect(p, lexer.TokenKind.Colon, "`:`")
+            var body = parse_indented_block(p)
+            arms.push(ast.arm_new(pattern, body, arm_start))
+            if p.pos == before:
+                bump(p)
+            skip_newlines(p)
+        eat(p, lexer.TokenKind.Dedent)
+    var stmt = ast.stmt_base(ast.StmtTag.Match, start)
+    stmt.value = value
+    stmt.arms = arms
+    return stmt
+
+fn parse_pattern(p ref Parser) ref ast.Pattern:
+    var start = span(p)
+    if eat(p, lexer.TokenKind.Underscore):
+        return ast.pattern_wildcard(start)
+    var t = expect_ident(p, "pattern name")
+    var bindings = vec(str)(0)
+    var nested = 0 as ref ast.Pattern
+    if eat(p, lexer.TokenKind.LParen):
+        var nested_payload = peek_kind(p) == lexer.TokenKind.Ident and (peek_at(p, 1) == lexer.TokenKind.Dot or peek_at(p, 1) == lexer.TokenKind.LParen)
+        if nested_payload:
+            nested = parse_pattern(p)
+        else:
+            for !at(p, lexer.TokenKind.RParen) and !at(p, lexer.TokenKind.Eof):
+                if eat(p, lexer.TokenKind.Underscore):
+                    bindings.push("_")
+                else:
+                    bindings.push(expect_ident(p, "binding name").text)
+                if !eat(p, lexer.TokenKind.Comma):
+                    break
+        expect(p, lexer.TokenKind.RParen, "`)`")
+    if nested == 0 as ref ast.Pattern and eat(p, lexer.TokenKind.Dot):
+        nested = parse_pattern(p)
+    return ast.pattern_new(ast.PatternTag.Variant, t.text, bindings, nested, start)
+
+fn parse_with(p ref Parser) ref ast.Stmt:
+    var start = span(p)
+    expect(p, lexer.TokenKind.KwWith, "`with`")
+    var lock = parse_primary(p)
+    for true:
+        var k = peek_kind(p)
+        if k == lexer.TokenKind.LParen:
+            bump(p)
+            var args = ast.expr_vec()
+            for !at(p, lexer.TokenKind.RParen) and !at(p, lexer.TokenKind.Eof):
+                args.push(parse_expr(p))
+                if !eat(p, lexer.TokenKind.Comma):
+                    break
+            expect(p, lexer.TokenKind.RParen, "`)`")
+            lock = ast.expr_call(lock, args, lock.span)
+        elif k == lexer.TokenKind.LBracket:
+            bump(p)
+            var index = parse_expr(p)
+            expect(p, lexer.TokenKind.RBracket, "`]`")
+            lock = ast.expr_index(lock, index, lock.span)
+        elif k == lexer.TokenKind.Dot:
+            bump(p)
+            var mn = expect_member_name(p)
+            lock = ast.expr_member(lock, mn.name, ast.span_merge(lock.span, mn.span))
+        else:
+            break
+    expect(p, lexer.TokenKind.KwAs, "`as`")
+    var name = expect_ident(p, "lock binding name").text
+    expect(p, lexer.TokenKind.Colon, "`:`")
+    var body = parse_indented_block(p)
+    var stmt = ast.stmt_base(ast.StmtTag.With, start)
+    stmt.target = lock
+    stmt.name = name
+    stmt.body = body
+    return stmt
+
+fn parse_par(p ref Parser) ref ast.Stmt:
+    var start = span(p)
+    expect(p, lexer.TokenKind.KwPar, "`par`")
+    if eat(p, lexer.TokenKind.KwFor):
+        var t = expect_ident(p, "loop variable")
+        expect(p, lexer.TokenKind.KwIn, "`in`")
+        var iter = parse_expr(p)
+        var reduce_clause = 0 as ref ast.ReduceClause
+        if eat(p, lexer.TokenKind.KwReduce):
+            var rstart = span(p)
+            expect(p, lexer.TokenKind.LParen, "`(`")
+            var op = ast.Op.Add
+            if at(p, lexer.TokenKind.Plus):
+                op = ast.Op.Add
+            elif at(p, lexer.TokenKind.Minus):
+                op = ast.Op.Sub
+            elif at(p, lexer.TokenKind.Star):
+                op = ast.Op.Mul
+            elif at(p, lexer.TokenKind.Slash):
+                op = ast.Op.Div
+            else:
+                error_here(p, "expected a reduction operator")
+            bump(p)
+            expect(p, lexer.TokenKind.Colon, "`:`")
+            var rv = expect_ident(p, "reduction variable").text
+            expect(p, lexer.TokenKind.RParen, "`)`")
+            reduce_clause = ast.reduce_new(op, rv, rstart)
+        expect(p, lexer.TokenKind.Colon, "`:`")
+        var body = parse_indented_block(p)
+        var stmt = ast.stmt_base(ast.StmtTag.ParFor, start)
+        stmt.name = t.text
+        stmt.name_span = ast.Span(p.file, t.start, t.end)
+        stmt.iter = iter
+        stmt.reduce_clause = reduce_clause
+        stmt.body = body
+        return stmt
+    elif eat(p, lexer.TokenKind.Colon):
+        var body = parse_indented_block(p)
+        var stmt = ast.stmt_base(ast.StmtTag.ParBlock, start)
+        for i in range(body.len):
+            if body[i].tag == ast.StmtTag.Expr:
+                stmt.body.push(body[i])
+        return stmt
+    error_here(p, "expected `for` or `:` after `par`")
+    return ast.stmt_base(ast.StmtTag.Expr, start)
+
+fn parse_type_expr(p ref Parser) ref ast.TypeExpr:
+    var start = span(p)
+    var k = peek_kind(p)
+    if k == lexer.TokenKind.KwFn:
+        bump(p)
+        expect(p, lexer.TokenKind.LParen, "`(`")
+        var params = ast.type_vec()
+        for !at(p, lexer.TokenKind.RParen) and !at(p, lexer.TokenKind.Eof):
+            params.push(parse_type_expr(p))
+            if !eat(p, lexer.TokenKind.Comma):
+                break
+        expect(p, lexer.TokenKind.RParen, "`)`")
+        var ret = ast.type_none()
+        if at_type_start(p):
+            ret = parse_type_expr(p)
+        return ast.type_fn(params, ret, ast.span_merge(start, span(p)))
+    if k == lexer.TokenKind.KwRef:
+        bump(p)
+        return ast.type_ref(parse_type_expr(p), start)
+    if k == lexer.TokenKind.LBracket:
+        bump(p)
+        expect(p, lexer.TokenKind.RBracket, "`]`")
+        return ast.type_slice(parse_type_expr(p), start)
+    if k == lexer.TokenKind.Underscore:
+        bump(p)
+        return ast.type_infer_type(start)
+    if k == lexer.TokenKind.Int:
+        var v = bump(p).ival
+        return ast.type_value(v, start)
+    if k == lexer.TokenKind.KwSelf:
+        bump(p)
+        return ast.type_named("Self", ast.type_vec(), start)
+    if k == lexer.TokenKind.Ident:
+        var name = expect_qualified_ident(p, "type name")
+        var args = ast.type_vec()
+        if eat(p, lexer.TokenKind.LParen):
+            for !at(p, lexer.TokenKind.RParen) and !at(p, lexer.TokenKind.Eof):
+                args.push(parse_type_expr(p))
+                if !eat(p, lexer.TokenKind.Comma):
+                    break
+            expect(p, lexer.TokenKind.RParen, "`)`")
+        return ast.type_named(name.name, args, ast.span_merge(start, name.span))
+    error_here(p, "expected a type")
+    bump(p)
+    return ast.type_named("<error>", ast.type_vec(), start)
+
+fn at_type_start(p ref Parser) bool:
+    var k = peek_kind(p)
+    return k == lexer.TokenKind.Ident or k == lexer.TokenKind.KwSelf or k == lexer.TokenKind.KwRef or k == lexer.TokenKind.LBracket or k == lexer.TokenKind.Underscore or k == lexer.TokenKind.Int or k == lexer.TokenKind.KwFn
+
+fn parse_expr(p ref Parser) ref ast.Expr:
+    return parse_or(p)
+
+fn parse_or(p ref Parser) ref ast.Expr:
+    var lhs = parse_and(p)
+    for at(p, lexer.TokenKind.KwOr):
+        bump(p)
+        var rhs = parse_and(p)
+        lhs = ast.expr_binary(ast.Op.Or, lhs, rhs, ast.span_merge(lhs.span, rhs.span))
+    return lhs
+
+fn parse_and(p ref Parser) ref ast.Expr:
+    var lhs = parse_cmp(p)
+    for at(p, lexer.TokenKind.KwAnd):
+        bump(p)
+        var rhs = parse_cmp(p)
+        lhs = ast.expr_binary(ast.Op.And, lhs, rhs, ast.span_merge(lhs.span, rhs.span))
+    return lhs
+
+fn parse_cmp(p ref Parser) ref ast.Expr:
+    var lhs = parse_bitor(p)
+    for true:
+        var op = ast.Op.Eq
+        var found = true
+        if at(p, lexer.TokenKind.EqEq):
+            op = ast.Op.Eq
+        elif at(p, lexer.TokenKind.NotEq):
+            op = ast.Op.Ne
+        elif at(p, lexer.TokenKind.Lt):
+            op = ast.Op.Lt
+        elif at(p, lexer.TokenKind.Le):
+            op = ast.Op.Le
+        elif at(p, lexer.TokenKind.Gt):
+            op = ast.Op.Gt
+        elif at(p, lexer.TokenKind.Ge):
+            op = ast.Op.Ge
+        elif at(p, lexer.TokenKind.KwIs):
+            op = ast.Op.Is
+        else:
+            found = false
+        if !found:
+            break
+        bump(p)
+        var rhs = parse_bitor(p)
+        lhs = ast.expr_binary(op, lhs, rhs, ast.span_merge(lhs.span, rhs.span))
+    return lhs
+
+fn parse_bitor(p ref Parser) ref ast.Expr:
+    var lhs = parse_bitxor(p)
+    for at(p, lexer.TokenKind.Pipe):
+        bump(p)
+        var rhs = parse_bitxor(p)
+        lhs = ast.expr_binary(ast.Op.BitOr, lhs, rhs, ast.span_merge(lhs.span, rhs.span))
+    return lhs
+
+fn parse_bitxor(p ref Parser) ref ast.Expr:
+    var lhs = parse_bitand(p)
+    for at(p, lexer.TokenKind.Caret):
+        bump(p)
+        var rhs = parse_bitand(p)
+        lhs = ast.expr_binary(ast.Op.BitXor, lhs, rhs, ast.span_merge(lhs.span, rhs.span))
+    return lhs
+
+fn parse_bitand(p ref Parser) ref ast.Expr:
+    var lhs = parse_shift(p)
+    for at(p, lexer.TokenKind.Amp):
+        bump(p)
+        var rhs = parse_shift(p)
+        lhs = ast.expr_binary(ast.Op.BitAnd, lhs, rhs, ast.span_merge(lhs.span, rhs.span))
+    return lhs
+
+fn parse_shift(p ref Parser) ref ast.Expr:
+    var lhs = parse_add(p)
+    for true:
+        var op = ast.Op.Shl
+        var found = true
+        if at(p, lexer.TokenKind.Shl):
+            op = ast.Op.Shl
+        elif at(p, lexer.TokenKind.Shr):
+            op = ast.Op.Shr
+        else:
+            found = false
+        if !found:
+            break
+        bump(p)
+        var rhs = parse_add(p)
+        lhs = ast.expr_binary(op, lhs, rhs, ast.span_merge(lhs.span, rhs.span))
+    return lhs
+
+fn parse_add(p ref Parser) ref ast.Expr:
+    var lhs = parse_mul(p)
+    for true:
+        var op = ast.Op.Add
+        var found = true
+        if at(p, lexer.TokenKind.Plus):
+            op = ast.Op.Add
+        elif at(p, lexer.TokenKind.Minus):
+            op = ast.Op.Sub
+        else:
+            found = false
+        if !found:
+            break
+        bump(p)
+        var rhs = parse_mul(p)
+        lhs = ast.expr_binary(op, lhs, rhs, ast.span_merge(lhs.span, rhs.span))
+    return lhs
+
+fn parse_mul(p ref Parser) ref ast.Expr:
+    var lhs = parse_unary(p)
+    for true:
+        var op = ast.Op.Mul
+        var found = true
+        if at(p, lexer.TokenKind.Star):
+            op = ast.Op.Mul
+        elif at(p, lexer.TokenKind.Slash):
+            op = ast.Op.Div
+        elif at(p, lexer.TokenKind.Percent):
+            op = ast.Op.Rem
+        else:
+            found = false
+        if !found:
+            break
+        bump(p)
+        var rhs = parse_unary(p)
+        lhs = ast.expr_binary(op, lhs, rhs, ast.span_merge(lhs.span, rhs.span))
+    return lhs
+
+fn parse_unary(p ref Parser) ref ast.Expr:
+    var start = span(p)
+    var k = peek_kind(p)
+    if k == lexer.TokenKind.Minus:
+        bump(p)
+        var v = parse_unary(p)
+        return ast.expr_unary(ast.UnOp.Neg, v, ast.span_merge(start, v.span))
+    if k == lexer.TokenKind.KwNot or k == lexer.TokenKind.Bang:
+        bump(p)
+        var v = parse_unary(p)
+        return ast.expr_unary(ast.UnOp.Not, v, ast.span_merge(start, v.span))
+    if k == lexer.TokenKind.Caret or k == lexer.TokenKind.Tilde:
+        bump(p)
+        var v = parse_unary(p)
+        return ast.expr_unary(ast.UnOp.BitNot, v, ast.span_merge(start, v.span))
+    if k == lexer.TokenKind.KwSpawn:
+        bump(p)
+        var v = parse_unary(p)
+        return ast.expr_wrap(ast.ExprTag.Spawn, v, ast.span_merge(start, v.span))
+    if k == lexer.TokenKind.KwStatic or k == lexer.TokenKind.KwComptime:
+        bump(p)
+        var v = parse_unary(p)
+        return ast.expr_wrap(ast.ExprTag.Static, v, ast.span_merge(start, v.span))
+    return parse_postfix(p)
+
+fn parse_postfix(p ref Parser) ref ast.Expr:
+    var e = parse_primary(p)
+    for true:
+        var k = peek_kind(p)
+        if k == lexer.TokenKind.LParen:
+            bump(p)
+            var args = ast.expr_vec()
+            for !at(p, lexer.TokenKind.RParen) and !at(p, lexer.TokenKind.Eof):
+                var arg = parse_expr(p)
+                if eat(p, lexer.TokenKind.Ellipsis):
+                    args.push(ast.expr_wrap(ast.ExprTag.Spread, arg, ast.span_merge(arg.span, span(p))))
+                else:
+                    args.push(arg)
+                if !eat(p, lexer.TokenKind.Comma):
+                    break
+            expect(p, lexer.TokenKind.RParen, "`)`")
+            e = ast.expr_call(e, args, ast.span_merge(e.span, span(p)))
+        elif k == lexer.TokenKind.LBracket:
+            var elem = vec_type_arg(e)
+            if elem != 0 as ref ast.TypeExpr:
+                var vals = parse_vector_values(p)
+                e = ast.expr_vecliteral(elem, vals.values, ast.span_merge(e.span, vals.span))
+                continue
+            bump(p)
+            var index = parse_expr(p)
+            expect(p, lexer.TokenKind.RBracket, "`]`")
+            e = ast.expr_index(e, index, ast.span_merge(e.span, span(p)))
+        elif k == lexer.TokenKind.Dot:
+            bump(p)
+            var mn = expect_member_name(p)
+            e = ast.expr_member(e, mn.name, ast.span_merge(e.span, mn.span))
+        elif k == lexer.TokenKind.KwAs:
+            bump(p)
+            var ty = parse_type_expr(p)
+            e = ast.expr_cast(e, ty, ast.span_merge(e.span, ty.span))
+        elif k == lexer.TokenKind.Question:
+            bump(p)
+            e = ast.expr_wrap(ast.ExprTag.Try, e, ast.span_merge(e.span, span(p)))
+        else:
+            break
+    return e
+
+fn parse_primary(p ref Parser) ref ast.Expr:
+    var start = span(p)
+    var k = peek_kind(p)
+    if k == lexer.TokenKind.Colon:
+        bump(p)
+        var name = ":"
+        for true:
+            var part = ""
+            if peek_kind(p) == lexer.TokenKind.Ident:
+                part = bump(p).text
+            elif peek_kind(p) == lexer.TokenKind.KwAlloc:
+                bump(p)
+                part = "alloc"
+            elif peek_kind(p) == lexer.TokenKind.KwAllocUninit:
+                bump(p)
+                part = "alloc_uninit"
+            else:
+                error_here(p, "expected builtin name")
+                break
+            name = name + part
+            if !eat(p, lexer.TokenKind.Dot):
+                break
+            name = name + "."
+        return ast.expr_var(name, ast.span_merge(start, span(p)))
+    if k == lexer.TokenKind.Int:
+        var v = bump(p).ival
+        return ast.expr_int(v, start)
+    if k == lexer.TokenKind.Float:
+        var v = bump(p).fval
+        return ast.expr_float(v, start)
+    if k == lexer.TokenKind.Str:
+        var v = bump(p).text
+        return ast.expr_str(v, start)
+    if k == lexer.TokenKind.Rune:
+        var v = bump(p).ival as i32
+        return ast.expr_rune(v, start)
+    if k == lexer.TokenKind.KwTrue:
+        bump(p)
+        return ast.expr_bool(true, start)
+    if k == lexer.TokenKind.KwFalse:
+        bump(p)
+        return ast.expr_bool(false, start)
+    if k == lexer.TokenKind.KwRef:
+        bump(p)
+        var inner = parse_primary(p)
+        var args = ast.expr_vec()
+        args.push(inner)
+        return ast.expr_call(ast.expr_var("ref", start), args, ast.span_merge(start, inner.span))
+    if k == lexer.TokenKind.Ident:
+        var name = bump(p).text
+        return ast.expr_var(name, start)
+    if k == lexer.TokenKind.KwSelf:
+        bump(p)
+        return ast.expr_var("Self", start)
+    if k == lexer.TokenKind.Underscore:
+        bump(p)
+        return ast.expr_var("_", start)
+    if k == lexer.TokenKind.LParen:
+        bump(p)
+        var inner = parse_expr(p)
+        expect(p, lexer.TokenKind.RParen, "`)`")
+        return inner
+    if k == lexer.TokenKind.LBracket:
+        return parse_list(p)
+    if k == lexer.TokenKind.KwMake:
+        return parse_make(p)
+    if k == lexer.TokenKind.KwAlloc or k == lexer.TokenKind.KwAllocUninit:
+        return parse_alloc(p)
+    if k == lexer.TokenKind.KwSpawn:
+        bump(p)
+        var v = parse_unary(p)
+        return ast.expr_wrap(ast.ExprTag.Spawn, v, ast.span_merge(start, v.span))
+    if k == lexer.TokenKind.KwStatic or k == lexer.TokenKind.KwComptime:
+        bump(p)
+        var v = parse_unary(p)
+        return ast.expr_wrap(ast.ExprTag.Static, v, ast.span_merge(start, v.span))
+    error_here(p, "expected an expression")
+    bump(p)
+    return ast.expr_bool(false, start)
+
+fn vec_type_arg(e ref ast.Expr) ref ast.TypeExpr:
+    if e.tag != ast.ExprTag.Call or e.a.tag != ast.ExprTag.Var or e.a.text != "vec" or e.list.len != 1:
+        return 0 as ref ast.TypeExpr
+    return expr_as_type(e.list[0])
+
+fn expr_as_type(e ref ast.Expr) ref ast.TypeExpr:
+    if e.tag == ast.ExprTag.Var:
+        return ast.type_named(e.text, ast.type_vec(), e.span)
+    if e.tag == ast.ExprTag.Call and e.a.tag == ast.ExprTag.Var:
+        if e.a.text == "ref" and e.list.len == 1:
+            return ast.type_ref(expr_as_type(e.list[0]), e.span)
+        var args = ast.type_vec()
+        for i in range(e.list.len):
+            var at = expr_as_type(e.list[i])
+            if at == 0 as ref ast.TypeExpr:
+                return 0 as ref ast.TypeExpr
+            args.push(at)
+        return ast.type_named(e.a.text, args, e.span)
+    return 0 as ref ast.TypeExpr
+
+fn skip_bracket_trivia(p ref Parser):
+    for true:
+        var k = peek_kind(p)
+        if k == lexer.TokenKind.Newline or k == lexer.TokenKind.Indent or k == lexer.TokenKind.Dedent:
+            bump(p)
+        else:
+            break
+
+fn parse_vector_values(p ref Parser) ref ExprList:
+    var start = span(p)
+    expect(p, lexer.TokenKind.LBracket, "`[`")
+    skip_bracket_trivia(p)
+    var values = ast.expr_vec()
+    if !eat(p, lexer.TokenKind.RBracket):
+        for true:
+            skip_bracket_trivia(p)
+            values.push(parse_expr(p))
+            skip_bracket_trivia(p)
+            if !eat(p, lexer.TokenKind.Comma):
+                break
+            skip_bracket_trivia(p)
+            if at(p, lexer.TokenKind.RBracket):
+                break
+        skip_bracket_trivia(p)
+        expect(p, lexer.TokenKind.RBracket, "`]`")
+    return make ExprList(values, ast.span_merge(start, span(p)))
+
+fn parse_list(p ref Parser) ref ast.Expr:
+    var start = span(p)
+    expect(p, lexer.TokenKind.LBracket, "`[`")
+    if eat(p, lexer.TokenKind.RBracket):
+        return ast.expr_list(ast.expr_vec(), start)
+    var first = parse_expr(p)
+    if eat(p, lexer.TokenKind.KwFor):
+        var var_name = expect_ident(p, "loop variable").text
+        expect(p, lexer.TokenKind.KwIn, "`in`")
+        var iter = parse_expr(p)
+        expect(p, lexer.TokenKind.RBracket, "`]`")
+        return ast.expr_listcomp(first, var_name, iter, ast.span_merge(start, span(p)))
+    var values = ast.expr_vec()
+    values.push(first)
+    for eat(p, lexer.TokenKind.Comma):
+        if at(p, lexer.TokenKind.RBracket):
+            break
+        values.push(parse_expr(p))
+    expect(p, lexer.TokenKind.RBracket, "`]`")
+    return ast.expr_list(values, ast.span_merge(start, span(p)))
+
+fn paren_followed_by_paren(p ref Parser) bool:
+    if !at(p, lexer.TokenKind.LParen):
+        return false
+    var depth = 0
+    var i = p.pos
+    for i < p.tokens.len:
+        var k = p.tokens[i].kind
+        if k == lexer.TokenKind.LParen:
+            depth += 1
+        elif k == lexer.TokenKind.RParen:
+            depth -= 1
+            if depth == 0:
+                if i + 1 < p.tokens.len:
+                    return p.tokens[i + 1].kind == lexer.TokenKind.LParen
+                return false
+        elif k == lexer.TokenKind.Eof:
+            break
+        i += 1
+    return false
+
+fn parse_make(p ref Parser) ref ast.Expr:
+    var start = span(p)
+    expect(p, lexer.TokenKind.KwMake, "`make`")
+    var ty = parse_make_type(p)
+    var args = ast.expr_vec()
+    if eat(p, lexer.TokenKind.LParen):
+        for !at(p, lexer.TokenKind.RParen) and !at(p, lexer.TokenKind.Eof):
+            args.push(parse_expr(p))
+            if !eat(p, lexer.TokenKind.Comma):
+                break
+        expect(p, lexer.TokenKind.RParen, "`)`")
+    return ast.expr_make(ty, args, ast.span_merge(start, span(p)))
+
+fn parse_make_type(p ref Parser) ref ast.TypeExpr:
+    var start = span(p)
+    var k = peek_kind(p)
+    if k == lexer.TokenKind.KwRef:
+        bump(p)
+        return ast.type_ref(parse_make_type(p), start)
+    if k == lexer.TokenKind.KwSelf:
+        bump(p)
+        return ast.type_named("Self", ast.type_vec(), start)
+    if k == lexer.TokenKind.Ident:
+        var name = bump(p).text
+        var args = ast.type_vec()
+        if paren_followed_by_paren(p):
+            expect(p, lexer.TokenKind.LParen, "`(`")
+            for !at(p, lexer.TokenKind.RParen) and !at(p, lexer.TokenKind.Eof):
+                args.push(parse_type_expr(p))
+                if !eat(p, lexer.TokenKind.Comma):
+                    break
+            expect(p, lexer.TokenKind.RParen, "`)`")
+        return ast.type_named(name, args, start)
+    error_here(p, "expected a type")
+    bump(p)
+    return ast.type_named("<error>", ast.type_vec(), start)
+
+fn parse_alloc(p ref Parser) ref ast.Expr:
+    var start = span(p)
+    bump(p)
+    var ty = parse_make_type(p)
+    var args = ast.expr_vec()
+    if eat(p, lexer.TokenKind.LParen):
+        for !at(p, lexer.TokenKind.RParen) and !at(p, lexer.TokenKind.Eof):
+            args.push(parse_expr(p))
+            if !eat(p, lexer.TokenKind.Comma):
+                break
+        expect(p, lexer.TokenKind.RParen, "`)`")
+    var make_expr = ast.expr_make(ty, args, ast.span_merge(start, span(p)))
+    var outer = ast.expr_vec()
+    outer.push(make_expr)
+    return ast.expr_call(ast.expr_var("alloc", start), outer, ast.span_merge(start, span(p)))
+
+fn starts_item(kind lexer.TokenKind, next lexer.TokenKind) bool:
+    if kind == lexer.TokenKind.KwConst or kind == lexer.TokenKind.KwTest or kind == lexer.TokenKind.KwType or kind == lexer.TokenKind.KwEnum or kind == lexer.TokenKind.KwTrait or kind == lexer.TokenKind.KwInst or kind == lexer.TokenKind.KwImport or kind == lexer.TokenKind.KwUse or kind == lexer.TokenKind.KwExport or kind == lexer.TokenKind.KwExtern or kind == lexer.TokenKind.KwFn:
+        return true
+    if kind == lexer.TokenKind.KwPure:
+        return next == lexer.TokenKind.KwFn
+    if kind == lexer.TokenKind.KwStatic:
+        return next == lexer.TokenKind.KwFn
+    return false

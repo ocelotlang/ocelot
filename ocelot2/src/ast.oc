@@ -1,0 +1,471 @@
+## Syntax tree, operator, and tag definitions shared by the compiler stages.
+
+export type Span:
+    file i32
+    start i32
+    end i32
+
+export type Module:
+    items vec(ref Item)
+    stmts vec(ref Stmt)
+
+export enum Op:
+    Add
+    Sub
+    Mul
+    Div
+    Rem
+    Eq
+    Ne
+    Lt
+    Le
+    Gt
+    Ge
+    And
+    Or
+    BitAnd
+    BitOr
+    BitXor
+    Shl
+    Shr
+    Is
+
+export enum UnOp:
+    Neg
+    Not
+    BitNot
+
+export enum AssignOp:
+    Assign
+    Add
+    Sub
+    Mul
+    Div
+    Rem
+
+export enum ExprTag:
+    Int
+    Float
+    Str
+    Rune
+    Bool
+    Var
+    Unary
+    Binary
+    Call
+    Index
+    Member
+    Cast
+    Make
+    List
+    VecLiteral
+    ListComp
+    Spawn
+    Static
+    Try
+    Spread
+
+export enum TypeTag:
+    Name
+    Ref
+    Slice
+    Fn
+    Infer
+    Value
+    None
+
+export enum StmtTag:
+    Var
+    Assign
+    Expr
+    Return
+    If
+    While
+    For
+    Match
+    ParFor
+    ParBlock
+    With
+    Defer
+    StaticIf
+    StaticFor
+    Break
+    Continue
+    Pass
+    Assert
+    StaticAssert
+
+export enum ItemTag:
+    Fn
+    Const
+    Struct
+    Enum
+    Trait
+    Inst
+    Test
+    Use
+    Extern
+    TopIf
+
+export enum PatternTag:
+    Variant
+    Wildcard
+
+export type Expr:
+    tag ExprTag
+    op Op
+    unop UnOp
+    text str
+    text2 str
+    names vec(str)
+    a ref Expr
+    b ref Expr
+    c ref Expr
+    list vec(ref Expr)
+    ty ref TypeExpr
+    ival i64
+    fval f64
+    rval i32
+    span Span
+
+export type TypeExpr:
+    tag TypeTag
+    name str
+    args vec(ref TypeExpr)
+    inner ref TypeExpr
+    params vec(ref TypeExpr)
+    ret ref TypeExpr
+    value i64
+    span Span
+
+export type Pattern:
+    tag PatternTag
+    name str
+    names vec(str)
+    nested ref Pattern
+    span Span
+
+export type Arm:
+    pattern ref Pattern
+    body vec(ref Stmt)
+    span Span
+
+export type Branch:
+    cond ref Expr
+    body vec(ref Stmt)
+    span Span
+
+export type ReduceClause:
+    op Op
+    var_name str
+    span Span
+
+export type TopBlock:
+    items vec(ref Item)
+    stmts vec(ref Stmt)
+
+export type TopBranch:
+    cond ref Expr
+    block ref TopBlock
+    span Span
+
+export type Param:
+    name str
+    ty ref TypeExpr
+    variadic bool
+    span Span
+
+export type GenericParam:
+    name str
+    value_ty ref TypeExpr
+    variadic bool
+    span Span
+
+export type WhereClause:
+    param str
+    trait_name str
+    fn_sig ref TypeExpr
+    span Span
+
+export type Field:
+    name str
+    ty ref TypeExpr
+    span Span
+
+export type Variant:
+    name str
+    payload ref TypeExpr
+    span Span
+
+export type Item:
+    tag ItemTag
+    name str
+    name2 str
+    name3 str
+    generics vec(ref GenericParam)
+    params vec(ref Param)
+    fields vec(ref Field)
+    variants vec(ref Variant)
+    methods vec(ref Item)
+    where_clauses vec(ref WhereClause)
+    ret ref TypeExpr
+    body vec(ref Stmt)
+    has_body bool
+    is_pure bool
+    is_static bool
+    is_exported bool
+    ty ref TypeExpr
+    value ref Expr
+    path vec(str)
+    library str
+    symbol str
+    abi str
+    variadic bool
+    branches vec(ref TopBranch)
+    else_block ref TopBlock
+    else_stmts vec(ref Stmt)
+    span Span
+
+export type Stmt:
+    tag StmtTag
+    name str
+    ty ref TypeExpr
+    value ref Expr
+    target ref Expr
+    op AssignOp
+    cond ref Expr
+    iter ref Expr
+    body vec(ref Stmt)
+    branches vec(ref Branch)
+    else_body vec(ref Stmt)
+    reduce_clause ref ReduceClause
+    arms vec(ref Arm)
+    name_span Span
+    span Span
+
+export fn span_new(file i32, start i32, end i32) Span:
+    return Span(file, start, end)
+
+export fn span_merge(a Span, b Span) Span:
+    var start = a.start
+    if b.start < start:
+        start = b.start
+    var end = a.end
+    if b.end > end:
+        end = b.end
+    return Span(a.file, start, end)
+
+export fn type_none() ref TypeExpr:
+    return make TypeExpr(TypeTag.None, "", vec(ref TypeExpr)(0), 0 as ref TypeExpr, vec(ref TypeExpr)(0), 0 as ref TypeExpr, 0, Span(0, 0, 0))
+
+export fn type_name(name str, span Span) ref TypeExpr:
+    return make TypeExpr(TypeTag.Name, name, vec(ref TypeExpr)(0), 0 as ref TypeExpr, vec(ref TypeExpr)(0), 0 as ref TypeExpr, 0, span)
+
+export fn expr_none() ref Expr:
+    return make Expr(ExprTag.Bool, Op.Add, UnOp.Not, "", "", vec(str)(0), 0 as ref Expr, 0 as ref Expr, 0 as ref Expr, vec(ref Expr)(0), type_none(), 0, 0.0, 0, Span(0, 0, 0))
+
+export fn pattern_wildcard(span Span) ref Pattern:
+    return make Pattern(PatternTag.Wildcard, "", vec(str)(0), 0 as ref Pattern, span)
+
+export fn top_block_empty() ref TopBlock:
+    return make TopBlock(vec(ref Item)(0), vec(ref Stmt)(0))
+
+export fn expr_int(v i64, span Span) ref Expr:
+    return make Expr(ExprTag.Int, Op.Add, UnOp.Not, "", "", vec(str)(0), 0 as ref Expr, 0 as ref Expr, 0 as ref Expr, vec(ref Expr)(0), type_none(), v, 0.0, 0, span)
+
+export fn expr_bool(v bool, span Span) ref Expr:
+    var n = 0
+    if v:
+        n = 1
+    return make Expr(ExprTag.Bool, Op.Add, UnOp.Not, "", "", vec(str)(0), 0 as ref Expr, 0 as ref Expr, 0 as ref Expr, vec(ref Expr)(0), type_none(), 0, 0.0, n, span)
+
+export fn expr_var(name str, span Span) ref Expr:
+    return make Expr(ExprTag.Var, Op.Add, UnOp.Not, name, "", vec(str)(0), 0 as ref Expr, 0 as ref Expr, 0 as ref Expr, vec(ref Expr)(0), type_none(), 0, 0.0, 0, span)
+
+export fn expr_call(callee ref Expr, args vec(ref Expr), span Span) ref Expr:
+    return make Expr(ExprTag.Call, Op.Add, UnOp.Not, "", "", vec(str)(0), callee, 0 as ref Expr, 0 as ref Expr, args, type_none(), 0, 0.0, 0, span)
+
+export fn expr_binary(op Op, a ref Expr, b ref Expr, span Span) ref Expr:
+    return make Expr(ExprTag.Binary, op, UnOp.Not, "", "", vec(str)(0), a, b, 0 as ref Expr, vec(ref Expr)(0), type_none(), 0, 0.0, 0, span)
+
+export fn expr_base(tag ExprTag, span Span) ref Expr:
+    return make Expr(tag, Op.Add, UnOp.Not, "", "", vec(str)(0), 0 as ref Expr, 0 as ref Expr, 0 as ref Expr, vec(ref Expr)(0), type_none(), 0, 0.0, 0, span)
+
+export fn expr_float(v f64, span Span) ref Expr:
+    var e = expr_base(ExprTag.Float, span)
+    e.fval = v
+    return e
+
+export fn expr_str(v str, span Span) ref Expr:
+    var e = expr_base(ExprTag.Str, span)
+    e.text = v
+    return e
+
+export fn expr_rune(v i32, span Span) ref Expr:
+    var e = expr_base(ExprTag.Rune, span)
+    e.rval = v
+    return e
+
+export fn expr_unary(op UnOp, value ref Expr, span Span) ref Expr:
+    var e = expr_base(ExprTag.Unary, span)
+    e.unop = op
+    e.a = value
+    return e
+
+export fn expr_index(base ref Expr, index ref Expr, span Span) ref Expr:
+    var e = expr_base(ExprTag.Index, span)
+    e.a = base
+    e.b = index
+    return e
+
+export fn expr_member(base ref Expr, name str, span Span) ref Expr:
+    var e = expr_base(ExprTag.Member, span)
+    e.a = base
+    e.text = name
+    return e
+
+export fn expr_cast(value ref Expr, ty ref TypeExpr, span Span) ref Expr:
+    var e = expr_base(ExprTag.Cast, span)
+    e.a = value
+    e.ty = ty
+    return e
+
+export fn expr_make(ty ref TypeExpr, args vec(ref Expr), span Span) ref Expr:
+    var e = expr_base(ExprTag.Make, span)
+    e.ty = ty
+    e.list = args
+    return e
+
+export fn expr_list(values vec(ref Expr), span Span) ref Expr:
+    var e = expr_base(ExprTag.List, span)
+    e.list = values
+    return e
+
+export fn expr_vecliteral(elem ref TypeExpr, values vec(ref Expr), span Span) ref Expr:
+    var e = expr_base(ExprTag.VecLiteral, span)
+    e.ty = elem
+    e.list = values
+    return e
+
+export fn expr_listcomp(value ref Expr, var_name str, iter ref Expr, span Span) ref Expr:
+    var e = expr_base(ExprTag.ListComp, span)
+    e.a = value
+    e.text = var_name
+    e.b = iter
+    return e
+
+export fn expr_wrap(tag ExprTag, inner ref Expr, span Span) ref Expr:
+    var e = expr_base(tag, span)
+    e.a = inner
+    return e
+
+export fn type_base(tag TypeTag, span Span) ref TypeExpr:
+    return make TypeExpr(tag, "", vec(ref TypeExpr)(0), 0 as ref TypeExpr, vec(ref TypeExpr)(0), 0 as ref TypeExpr, 0, span)
+
+export fn type_ref(inner ref TypeExpr, span Span) ref TypeExpr:
+    var t = type_base(TypeTag.Ref, span)
+    t.inner = inner
+    return t
+
+export fn type_slice(inner ref TypeExpr, span Span) ref TypeExpr:
+    var t = type_base(TypeTag.Slice, span)
+    t.inner = inner
+    return t
+
+export fn type_fn(params vec(ref TypeExpr), ret ref TypeExpr, span Span) ref TypeExpr:
+    var t = type_base(TypeTag.Fn, span)
+    t.params = params
+    t.ret = ret
+    return t
+
+export fn type_infer_type(span Span) ref TypeExpr:
+    return type_base(TypeTag.Infer, span)
+
+export fn type_value(v i64, span Span) ref TypeExpr:
+    var t = type_base(TypeTag.Value, span)
+    t.value = v
+    return t
+
+export fn type_named(name str, args vec(ref TypeExpr), span Span) ref TypeExpr:
+    var t = type_base(TypeTag.Name, span)
+    t.name = name
+    t.args = args
+    return t
+
+export fn stmt_base(tag StmtTag, span Span) ref Stmt:
+    return make Stmt(tag, "", type_none(), 0 as ref Expr, 0 as ref Expr, AssignOp.Assign, 0 as ref Expr, 0 as ref Expr, vec(ref Stmt)(0), vec(ref Branch)(0), vec(ref Stmt)(0), 0 as ref ReduceClause, vec(ref Arm)(0), span, span)
+
+export fn item_base(tag ItemTag, span Span) ref Item:
+    return make Item(tag, "", "", "", vec(ref GenericParam)(0), vec(ref Param)(0), vec(ref Field)(0), vec(ref Variant)(0), vec(ref Item)(0), vec(ref WhereClause)(0), type_none(), vec(ref Stmt)(0), false, false, false, false, type_none(), 0 as ref Expr, vec(str)(0), "", "", "C", false, vec(ref TopBranch)(0), top_block_empty(), vec(ref Stmt)(0), span)
+
+export fn module_new() ref Module:
+    return make Module(vec(ref Item)(0), vec(ref Stmt)(0))
+
+export fn param_new(name str, ty ref TypeExpr, variadic bool, span Span) ref Param:
+    return make Param(name, ty, variadic, span)
+
+export fn generic_param_new(name str, value_ty ref TypeExpr, variadic bool, span Span) ref GenericParam:
+    return make GenericParam(name, value_ty, variadic, span)
+
+export fn field_new(name str, ty ref TypeExpr, span Span) ref Field:
+    return make Field(name, ty, span)
+
+export fn variant_new(name str, payload ref TypeExpr, span Span) ref Variant:
+    return make Variant(name, payload, span)
+
+export fn where_new(param str, trait_name str, fn_sig ref TypeExpr, span Span) ref WhereClause:
+    return make WhereClause(param, trait_name, fn_sig, span)
+
+export fn branch_new(cond ref Expr, body vec(ref Stmt), span Span) ref Branch:
+    return make Branch(cond, body, span)
+
+export fn arm_new(pattern ref Pattern, body vec(ref Stmt), span Span) ref Arm:
+    return make Arm(pattern, body, span)
+
+export fn reduce_new(op Op, var_name str, span Span) ref ReduceClause:
+    return make ReduceClause(op, var_name, span)
+
+export fn top_branch_new(cond ref Expr, block ref TopBlock, span Span) ref TopBranch:
+    return make TopBranch(cond, block, span)
+
+export fn pattern_new(tag PatternTag, name str, names vec(str), nested ref Pattern, span Span) ref Pattern:
+    return make Pattern(tag, name, names, nested, span)
+
+export fn expr_vec() vec(ref Expr):
+    return vec(ref Expr)(0)
+
+export fn item_vec() vec(ref Item):
+    return vec(ref Item)(0)
+
+export fn stmt_vec() vec(ref Stmt):
+    return vec(ref Stmt)(0)
+
+export fn type_vec() vec(ref TypeExpr):
+    return vec(ref TypeExpr)(0)
+
+export fn param_vec() vec(ref Param):
+    return vec(ref Param)(0)
+
+export fn generic_vec() vec(ref GenericParam):
+    return vec(ref GenericParam)(0)
+
+export fn field_vec() vec(ref Field):
+    return vec(ref Field)(0)
+
+export fn variant_vec() vec(ref Variant):
+    return vec(ref Variant)(0)
+
+export fn where_vec() vec(ref WhereClause):
+    return vec(ref WhereClause)(0)
+
+export fn branch_vec() vec(ref Branch):
+    return vec(ref Branch)(0)
+
+export fn arm_vec() vec(ref Arm):
+    return vec(ref Arm)(0)
+
+export fn pattern_vec() vec(ref Pattern):
+    return vec(ref Pattern)(0)
+
+export fn top_branch_vec() vec(ref TopBranch):
+    return vec(ref TopBranch)(0)

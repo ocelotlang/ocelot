@@ -1,0 +1,286 @@
+## Small runtime helpers shared by the compiler: maps, text, files, and commands.
+
+use std/fs
+use std/env
+use std/process
+use std/path
+use std/string
+
+export type Map(V):
+    keys vec(str)
+    vals vec(V)
+
+export type IntMap:
+    keys vec(i32)
+    vals vec(i32)
+
+export fn map_new(V)() ref Map(V):
+    return make Map(vec(str)(0), vec(V)(0))
+
+export fn map_get(V)(m ref Map(V), key str) Option(V):
+    for i in range(m.keys.len):
+        if m.keys[i] == key:
+            return Some(m.vals[i])
+    return None
+
+export fn map_has(V)(m ref Map(V), key str) bool:
+    for i in range(m.keys.len):
+        if m.keys[i] == key:
+            return true
+    return false
+
+export fn map_index(V)(m ref Map(V), key str) i32:
+    for i in range(m.keys.len):
+        if m.keys[i] == key:
+            return i as i32
+    return -1
+
+export fn map_get_or(V)(m ref Map(V), key str, fallback V) V:
+    for i in range(m.keys.len):
+        if m.keys[i] == key:
+            return m.vals[i]
+    return fallback
+
+export fn map_set(V)(m ref Map(V), key str, value V):
+    for i in range(m.keys.len):
+        if m.keys[i] == key:
+            m.vals[i] = value
+            return
+    m.keys.push(key)
+    m.vals.push(value)
+
+export fn map_clear(V)(m ref Map(V)):
+    m.keys.clear()
+    m.vals.clear()
+
+export fn imap_new() ref IntMap:
+    return make IntMap(vec(i32)(0), vec(i32)(0))
+
+export fn imap_get(m ref IntMap, key i32) i32:
+    for i in range(m.keys.len):
+        if m.keys[i] == key:
+            return m.vals[i]
+    return -1
+
+export fn imap_has(m ref IntMap, key i32) bool:
+    for i in range(m.keys.len):
+        if m.keys[i] == key:
+            return true
+    return false
+
+export fn imap_set(m ref IntMap, key i32, value i32):
+    for i in range(m.keys.len):
+        if m.keys[i] == key:
+            m.vals[i] = value
+            return
+    m.keys.push(key)
+    m.vals.push(value)
+
+export fn is_space(c u8) bool:
+    return c == 32 or c == 9 or c == 10 or c == 13
+
+export fn is_digit(c u8) bool:
+    return c >= 48 and c <= 57
+
+export fn is_alpha(c u8) bool:
+    return (c >= 65 and c <= 90) or (c >= 97 and c <= 122) or c == 95
+
+export fn is_alnum(c u8) bool:
+    return is_alpha(c) or is_digit(c)
+
+export fn is_hex(c u8) bool:
+    return is_digit(c) or (c >= 65 and c <= 70) or (c >= 97 and c <= 102)
+
+export fn hex_value(c u8) i32:
+    if c >= 48 and c <= 57:
+        return (c - 48) as i32
+    if c >= 65 and c <= 70:
+        return (c - 55) as i32
+    return (c - 87) as i32
+
+export fn str_bytes(text str) vec(u8):
+    var out = vec(u8)(text.len)
+    out.clear()
+    var p = text.ptr()
+    for i in range(text.len):
+        out.push(p[i])
+    return out
+
+export fn bytes_str(data vec(u8)) str:
+    return data.to_str()
+
+export fn push_text(out vec(u8), text str):
+    var p = text.ptr()
+    for i in range(text.len):
+        out.push(p[i])
+
+export fn concat3(a str, b str, c str) str:
+    return a + b + c
+
+export fn starts_with(text str, prefix str) bool:
+    if prefix.len > text.len:
+        return false
+    var a = text.ptr()
+    var b = prefix.ptr()
+    for i in range(prefix.len):
+        if a[i] != b[i]:
+            return false
+    return true
+
+export fn ends_with(text str, suffix str) bool:
+    if suffix.len > text.len:
+        return false
+    var a = text.ptr()
+    var b = suffix.ptr()
+    var offset = text.len - suffix.len
+    for i in range(suffix.len):
+        if a[offset + i] != b[i]:
+            return false
+    return true
+
+export fn str_index(text str, needle str) i32:
+    var p = text.ptr()
+    var n = needle.ptr()
+    if needle.len == 0:
+        return 0
+    if needle.len > text.len:
+        return -1
+    var limit = text.len - needle.len
+    for i in range(limit + 1):
+        var ok = true
+        for j in range(needle.len):
+            if p[i + j] != n[j]:
+                ok = false
+                break
+        if ok:
+            return i as i32
+    return -1
+
+export fn str_sub(text str, start i32, end i32) str:
+    if start < 0:
+        start = 0
+    if end > text.len as i32:
+        end = text.len as i32
+    if start >= end:
+        return ""
+    var out = vec(u8)(0)
+    var p = text.ptr()
+    for i in range(start as usize, end as usize):
+        out.push(p[i])
+    return out.to_str()
+
+export fn str_split(text str, sep u8) vec(str):
+    var out = vec(str)(0)
+    var p = text.ptr()
+    var start usize = 0
+    for i in range(text.len):
+        if p[i] == sep:
+            out.push(str_sub(text, start as i32, i as i32))
+            start = i + 1
+    out.push(str_sub(text, start as i32, text.len as i32))
+    return out
+
+export fn read_text(path str) Option(str):
+    return fs.read_text(path)
+
+export fn write_text(path str, text str) bool:
+    return fs.write_text(path, text)
+
+export fn file_exists(path str) bool:
+    return fs.exists(path)
+
+export fn remove_file(path str) bool:
+    return fs.remove(path)
+
+export fn make_dir(path str) bool:
+    return run_command("mkdir -p '" + path + "'") == 0
+
+export fn join_path(a str, b str) str:
+    return path.join(a, b)
+
+export fn current_dir() str:
+    return path.current_dir()
+
+export fn dirname(p str) str:
+    return path.dirname(p)
+
+export fn basename(p str) str:
+    return path.basename(p)
+
+export fn env_get(name str) str:
+    return env.get_or(name, "")
+
+export fn cli_args() vec(str):
+    return env.args()
+
+export fn run_command(command str) i32:
+    return process.run(command)
+
+export fn command_output(command str) str:
+    var out = process.output_text(command) else:
+        return ""
+    return out
+
+export fn eprint(text str):
+    stdio_write_err(text)
+
+extern "C" fn oc_stdio_ewriteln(s str) bool :: "oc_stdio_ewriteln"
+
+fn stdio_write_err(text str):
+    oc_stdio_ewriteln(text)
+
+export fn repeat(text str, count i32) str:
+    var out = vec(u8)(0)
+    for i in range(count):
+        push_text(out, text)
+    return out.to_str()
+
+export fn int_text(value i64) str:
+    return format_i64(value)
+
+fn format_i64(value i64) str:
+    if value == 0:
+        return "0"
+    var neg = false
+    var v = value
+    if v < 0:
+        neg = true
+        v = -v
+    var digits = vec(u8)(0)
+    for v > 0:
+        digits.push((48 + (v % 10)) as u8)
+        v = v / 10
+    var out = vec(u8)(0)
+    if neg:
+        out.push(45)
+    var i = digits.len as i32 - 1
+    for i >= 0:
+        out.push(digits[i as usize])
+        i -= 1
+    return out.to_str()
+
+export fn line_col(text str, offset i32) i32:
+    var line = 1
+    var col = 1
+    var limit = offset
+    if limit > text.len as i32:
+        limit = text.len as i32
+    var p = text.ptr()
+    var i = 0
+    for i < limit:
+        if p[i] == 10:
+            line += 1
+            col = 1
+        else:
+            col += 1
+        i += 1
+    return line * 100000 + col
+
+export fn line_of(code i32) i32:
+    return code / 100000
+
+export fn col_of(code i32) i32:
+    return code % 100000
+
+export fn trim_text(text str) str:
+    return string.trim(text)

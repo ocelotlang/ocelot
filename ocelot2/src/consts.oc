@@ -1,0 +1,64 @@
+## Compile-time constant values.
+
+export enum CValKind:
+    Int
+    Float
+    Bool
+    Str
+    Rune
+    Unit
+    List
+
+export type CVal:
+    kind CValKind
+    ival i64
+    fval f64
+    bval bool
+    sval str
+    list vec(ref CVal)
+
+export fn cv_int(v i64) ref CVal:
+    return make CVal(CValKind.Int, v, 0.0, false, "", vec(ref CVal)(0))
+
+export fn cv_float(v f64) ref CVal:
+    return make CVal(CValKind.Float, 0, v, false, "", vec(ref CVal)(0))
+
+export fn cv_bool(v bool) ref CVal:
+    return make CVal(CValKind.Bool, 0, 0.0, v, "", vec(ref CVal)(0))
+
+export fn cv_str(v str) ref CVal:
+    return make CVal(CValKind.Str, 0, 0.0, false, v, vec(ref CVal)(0))
+
+export fn cv_rune(v i32) ref CVal:
+    return make CVal(CValKind.Rune, v as i64, 0.0, false, "", vec(ref CVal)(0))
+
+export fn cv_unit() ref CVal:
+    return make CVal(CValKind.Unit, 0, 0.0, false, "", vec(ref CVal)(0))
+
+export fn cv_list(items vec(ref CVal)) ref CVal:
+    return make CVal(CValKind.List, 0, 0.0, false, "", items)
+
+export fn cval_vec() vec(ref CVal):
+    return vec(ref CVal)(0)
+
+export fn equal(a ref CVal, b ref CVal) bool:
+    if a.kind != b.kind:
+        return false
+    if a.kind == CValKind.Int or a.kind == CValKind.Rune:
+        return a.ival == b.ival
+    if a.kind == CValKind.Float:
+        return a.fval == b.fval
+    if a.kind == CValKind.Bool:
+        return a.bval == b.bval
+    if a.kind == CValKind.Str:
+        return a.sval == b.sval
+    if a.kind == CValKind.Unit:
+        return true
+    if a.kind == CValKind.List:
+        if a.list.len != b.list.len:
+            return false
+        for i in range(a.list.len):
+            if !equal(a.list[i], b.list[i]):
+                return false
+        return true
+    return false

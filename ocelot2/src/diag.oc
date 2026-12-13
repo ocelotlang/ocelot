@@ -1,0 +1,36 @@
+## Compiler diagnostics.
+
+use ast
+use util
+
+export type Diagnostic:
+    code str
+    message str
+    span ast.Span
+
+export type Diags:
+    items vec(ref Diagnostic)
+
+export fn diags_new() ref Diags:
+    return make Diags(vec(ref Diagnostic)(0))
+
+export fn error(d ref Diags, code str, message str, span ast.Span):
+    d.items.push(make Diagnostic(code, message, span))
+
+export fn has_errors(d ref Diags) bool:
+    return d.items.len > 0
+
+export fn print_diagnostics(d ref Diags, paths vec(str), texts vec(str)):
+    for i in range(d.items.len):
+        var item = d.items[i]
+        var file = item.span.file
+        var path = "<input>"
+        if file >= 0 and file < paths.len:
+            path = paths[file]
+        var line = 1
+        var col = 1
+        if file >= 0 and file < texts.len:
+            var lc = util.line_col(texts[file], item.span.start)
+            line = util.line_of(lc)
+            col = util.col_of(lc)
+        print(path + ":" + util.int_text(line as i64) + ":" + util.int_text(col as i64) + ": error[" + item.code + "]: " + item.message)

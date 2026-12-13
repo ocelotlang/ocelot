@@ -1,0 +1,175 @@
+## Command-line driver: load, check, lower, and compile through the C runtime.
+
+use checker
+use cgen
+use diag
+use ir
+use loader
+use util
+
+type Options:
+    cmd str
+    file str
+    output str
+    cc str
+    keep bool
+    run_tests bool
+    emit_ir bool
+    emit_c bool
+    target_os str
+    target_arch str
+
+export fn run() i32:
+    var opts = parse_args()
+    if opts.file == "":
+        usage()
+        return 2
+    var d = diag.diags_new()
+    var loaded = loader.load(opts.file, d, opts.target_os, opts.target_arch)
+    if diag.has_errors(d):
+        diag.print_diagnostics(d, loaded.paths, loaded.texts)
+        return 1
+    var module_name = util.basename(opts.file)
+    var dot = util.str_index(module_name, ".")
+    if dot >= 0:
+        module_name = util.str_sub(module_name, 0, dot)
+    if module_name == "":
+        module_name = "program"
+    var p = checker.check(loaded.module, module_name, opts.target_os, opts.target_arch, d, opts.run_tests, false)
+    if diag.has_errors(d):
+        diag.print_diagnostics(d, loaded.paths, loaded.texts)
+        return 1
+    var m = ir.lower_program(p)
+    if opts.emit_ir:
+        print(ir.dump(m, p.ts))
+        return 0
+    var source = cgen.emit_c(p, m, loaded.paths, loaded.texts)
+    if opts.emit_c:
+        print(source)
+        return 0
+    return build(opts, source)
+
+fn parse_args() ref Options:
+    var args = util.cli_args()
+    var o = make Options("run", "", "", "cc", false, false, false, false, "linux", "x86_64")
+    var i = 1
+    if i < args.len:
+        var first = args[i]
+        if first == "run" or first == "jit" or first == "build" or first == "test" or first == "emit-c" or first == "emit-ir":
+            o.cmd = first
+            if first == "test":
+                o.run_tests = true
+            if first == "emit-c":
+                o.emit_c = true
+            if first == "emit-ir":
+                o.emit_ir = true
+            i += 1
+    for i < args.len:
+        var a = args[i]
+        if a == "-o":
+            i += 1
+            if i < args.len:
+                o.output = args[i]
+        elif a == "-cc":
+            i += 1
+            if i < args.len:
+                o.cc = args[i]
+        elif a == "-keep":
+            o.keep = true
+        elif a == "-target":
+            i += 1
+            if i < args.len:
+                var spec = args[i]
+                var slash = util.str_index(spec, "/")
+                if slash >= 0:
+                    o.target_os = util.str_sub(spec, 0, slash)
+                    o.target_arch = util.str_sub(spec, slash + 1, spec.len as i32)
+                else:
+                    o.target_os = spec
+        elif util.starts_with(a, "-"):
+            pass
+        else:
+            o.file = a
+        i += 1
+    if o.output == "":
+        if o.cmd == "build":
+            o.output = "ocelot2-out"
+        else:
+            o.output = ""
+    return o
+
+fn build(opts ref Options, source str) i32:
+    var dir = util.trim_text(util.command_output("mktemp -d /tmp/ocelot2-XXXXXX"))
+    if dir == "":
+        dir = "/tmp/ocelot2-build"
+        util.make_dir(dir)
+    var rt = find_runtime()
+    if rt == "":
+        print("ocelot2: cannot find the C runtime directory (set OCELOT_RUNTIME)")
+        return 1
+    if !util.write_text(util.join_path(dir, "program.c"), source):
+        print("ocelot2: cannot write generated C")
+        return 1
+    var files = runtime_files()
+    for i in range(files.len):
+        var text = util.read_text(util.join_path(rt, files[i])) else:
+            print("ocelot2: cannot read runtime file " + files[i])
+            return 1
+        if !util.write_text(util.join_path(dir, files[i]), text):
+            print("ocelot2: cannot write runtime file " + files[i])
+            return 1
+    var output = opts.output
+    if output == "":
+        output = util.join_path(dir, "ocelot2-out")
+    var cmd = quote(opts.cc) + " -std=c11 -fno-strict-aliasing -Wno-builtin-declaration-mismatch -I " + quote(dir) + " -o " + quote(output) + " " + quote(util.join_path(dir, "program.c")) + " " + quote(util.join_path(dir, "ocrt.c")) + " " + quote(util.join_path(dir, "ocpal_linux.c")) + " " + quote(util.join_path(dir, "ocnet.c")) + " " + quote(util.join_path(dir, "ocos.c")) + " " + quote(util.join_path(dir, "ocenc.c")) + " -lm -lpthread"
+    var code = util.run_command(cmd)
+    if code != 0:
+        print("ocelot2: C compilation failed")
+        return 1
+    var run_code = 0
+    if opts.cmd == "run" or opts.cmd == "jit" or opts.cmd == "test":
+        run_code = util.run_command(quote(output))
+        if opts.cmd == "test":
+            if run_code == 0:
+                print("[NOTE] all tests passed")
+            else:
+                print("[NOTE] some tests failed")
+    if !opts.keep:
+        util.run_command("rm -rf " + quote(dir))
+    return run_code
+
+fn runtime_files() vec(str):
+    var out = vec(str)(0)
+    out.push("ocrt.h")
+    out.push("ocrt.c")
+    out.push("ocpal.h")
+    out.push("oc_atomic.h")
+    out.push("ocnet.c")
+    out.push("ocos.c")
+    out.push("ocenc.c")
+    out.push("ocpal_linux.c")
+    return out
+
+fn find_runtime() str:
+    var explicit = util.env_get("OCELOT_RUNTIME")
+    if explicit != "" and util.file_exists(util.join_path(explicit, "ocrt.c")):
+        return explicit
+    var args = util.cli_args()
+    if args.len > 0:
+        var exe_dir = util.dirname(args[0])
+        var near = util.join_path(exe_dir, "../runtime")
+        if util.file_exists(util.join_path(near, "ocrt.c")):
+            return near
+    if util.file_exists("runtime/ocrt.c"):
+        return "runtime"
+    if util.file_exists("../runtime/ocrt.c"):
+        return "../runtime"
+    if util.file_exists("../../runtime/ocrt.c"):
+        return "../../runtime"
+    return ""
+
+fn quote(text str) str:
+    return "'" + text + "'"
+
+fn usage():
+    print("usage: ocelot2 [run|build|test|emit-c|emit-ir] [file.oc] [-o output] [-cc compiler] [-keep]")

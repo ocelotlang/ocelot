@@ -1,0 +1,2117 @@
+## Block-based intermediate representation and lowering from the typed tree.
+
+use ast
+use consts
+use program
+use types
+use typed
+use util
+
+export enum IrTag:
+    Const
+    Copy
+    Bin
+    Cmp
+    Un
+    Cast
+    Call
+    CallIndirect
+    FnAddr
+    Alloca
+    Load
+    Store
+    FieldPtr
+    FieldGet
+    ElemPtr
+    StructNew
+    NewStruct
+    NewEnum
+    SliceNew
+    SliceLen
+    SlicePtr
+    AtomicNew
+    AtomicLoad
+    AtomicStore
+    LockNew
+    LockGet
+    LockSet
+    LockEnter
+    LockRead
+    LockWrite
+    LockLeave
+    ChanNew
+    ChanSend
+    ChanRecv
+    BufAlloc
+    BufPtr
+    BufLen
+    IoArgv
+    IoStdin
+    IoFile
+    ChanClose
+    ChanLen
+    EnumNew
+    EnumTag
+    EnumPayload
+    VectorNew
+    VectorPush
+    VectorPop
+    VectorLen
+    VectorGet
+    VectorSet
+    VectorClear
+    Assert
+    Safepoint
+    Spawn
+    FutureSet
+    FutureJoin
+    FutureReady
+    ParReduce
+    ParFor
+
+export enum TermKind:
+    Br
+    CondBr
+    Ret
+    Unreachable
+
+export type Inst:
+    tag IrTag
+    dst i32
+    ty i32
+    op ast.Op
+    unop ast.UnOp
+    a i32
+    b i32
+    c i32
+    list vec(i32)
+    with_args vec(i32)
+    target typed.TargetKind
+    target_id i32
+    target_name str
+    builtin typed.Builtin
+    from i32
+    to i32
+    struct_id i32
+    field i32
+    enum_id i32
+    variant i32
+    elem_ty i32
+    option_id i32
+    some_variant i32
+    none_variant i32
+    zero bool
+    name str
+    ret i32
+    cval ref consts.CVal
+    span ast.Span
+
+export type Term:
+    kind TermKind
+    target i32
+    cond i32
+    then_target i32
+    else_target i32
+    value i32
+
+export type Block:
+    insts vec(ref Inst)
+    term ref Term
+
+export type Function:
+    name str
+    c_name str
+    params vec(i32)
+    ret i32
+    blocks vec(ref Block)
+    value_tys vec(i32)
+    next_value i32
+
+export type IrModule:
+    funcs vec(ref Function)
+
+type LoopCtx:
+    exit i32
+    continue_block i32
+
+type Lowerer:
+    p ref program.Program
+    ts ref types.TypeStore
+    outlined vec(ref Function)
+    extra_structs vec(ref types.StructInfo)
+    next_struct_id i32
+
+type Builder:
+    l ref Lowerer
+    func ref Function
+    current i32
+    env ref util.IntMap
+    terminated bool
+    loops vec(ref LoopCtx)
+
+export fn inst_new(tag IrTag) ref Inst:
+    return make Inst(tag, -1, -1, ast.Op.Add, ast.UnOp.Not, -1, -1, -1, vec(i32)(0), vec(i32)(0), typed.TargetKind.Fn, -1, "", typed.Builtin.Print, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, false, "", -1, 0 as ref consts.CVal, ast.Span(0, 0, 0))
+
+export fn term_new(kind TermKind) ref Term:
+    return make Term(kind, -1, -1, -1, -1, -1)
+
+export fn block_new() ref Block:
+    return make Block(vec(ref Inst)(0), term_new(TermKind.Unreachable))
+
+export fn function_new(name str, c_name str, ret i32) ref Function:
+    var f = make Function(name, c_name, vec(i32)(0), ret, vec(ref Block)(0), vec(i32)(0), 0)
+    f.blocks.push(block_new())
+    return f
+
+fn loop_ctx_new(exit i32, cont i32) ref LoopCtx:
+    return make LoopCtx(exit, cont)
+
+export fn lower_program(p ref program.Program) ref IrModule:
+    var inputs = typed.tfunc_vec()
+    for i in range(p.funcs.len):
+        inputs.push(p.funcs[i])
+    var l = make Lowerer(p, p.ts, vec(ref Function)(0), types.struct_vec(), p.structs.len as i32)
+    var funcs = vec(ref Function)(0)
+    for i in range(inputs.len):
+        funcs.push(lower_function(l, inputs[i]))
+    for i in range(l.outlined.len):
+        funcs.push(l.outlined[i])
+    for i in range(l.extra_structs.len):
+        p.structs.push(l.extra_structs[i])
+    return make IrModule(funcs)
+
+fn lower_function(l ref Lowerer, tf ref typed.TFunction) ref Function:
+    var f = function_new(tf.name, tf.c_name, tf.ret)
+    var b = make Builder(l, f, 0, util.imap_new(), false, vec(ref LoopCtx)(0))
+    for i in range(tf.params.len):
+        var p = tf.params[i]
+        var v = value(b, p.ty)
+        f.params.push(v)
+        env_set(b.env, p.var_id, v)
+    emit(b, inst_safepoint())
+    lower_stmts(b, tf.body)
+    if !b.terminated:
+        if tf.ret == types.t_void(l.ts):
+            ret_none(b)
+        else:
+            var z = zero(b, tf.ret)
+            ret_value(b, z)
+    return f
+
+fn inst_safepoint() ref Inst:
+    return inst_new(IrTag.Safepoint)
+
+fn value(b ref Builder, ty i32) i32:
+    var id = b.func.next_value
+    b.func.next_value += 1
+    b.func.value_tys.push(ty)
+    return id
+
+fn emit(b ref Builder, ins ref Inst):
+    if b.terminated:
+        return
+    b.func.blocks[b.current].insts.push(ins)
+
+fn set_term(b ref Builder, term ref Term):
+    if b.terminated:
+        return
+    b.func.blocks[b.current].term = term
+    b.terminated = true
+
+fn br(b ref Builder, target i32):
+    var t = term_new(TermKind.Br)
+    t.target = target
+    set_term(b, t)
+
+fn cond_br(b ref Builder, cond i32, then_t i32, else_t i32):
+    var t = term_new(TermKind.CondBr)
+    t.cond = cond
+    t.then_target = then_t
+    t.else_target = else_t
+    set_term(b, t)
+
+fn ret_none(b ref Builder):
+    var t = term_new(TermKind.Ret)
+    t.value = -1
+    set_term(b, t)
+
+fn ret_value(b ref Builder, v i32):
+    var t = term_new(TermKind.Ret)
+    t.value = v
+    set_term(b, t)
+
+fn switch(b ref Builder, block i32):
+    b.current = block
+    b.terminated = false
+
+fn new_block(b ref Builder) i32:
+    var id = b.func.blocks.len as i32
+    b.func.blocks.push(block_new())
+    return id
+
+fn const_value(b ref Builder, cv ref consts.CVal, ty i32) i32:
+    var dst = value(b, ty)
+    var ins = inst_new(IrTag.Const)
+    ins.dst = dst
+    ins.ty = ty
+    ins.cval = cv
+    emit(b, ins)
+    return dst
+
+fn zero(b ref Builder, ty i32) i32:
+    var n = types.node(b.l.ts, ty)
+    var c = consts.cv_unit()
+    if n.kind == types.TyKind.Bool:
+        c = consts.cv_bool(false)
+    elif n.kind == types.TyKind.Int:
+        c = consts.cv_int(0)
+    elif n.kind == types.TyKind.Float:
+        c = consts.cv_float(0.0)
+    elif n.kind == types.TyKind.Str:
+        c = consts.cv_str("")
+    elif n.kind == types.TyKind.Rune:
+        c = consts.cv_rune(0)
+    return const_value(b, c, ty)
+
+fn copy_to(b ref Builder, dst i32, src i32):
+    var ins = inst_new(IrTag.Copy)
+    ins.dst = dst
+    ins.a = src
+    ins.ty = b.func.value_tys[dst]
+    emit(b, ins)
+
+fn sorted_keys(m ref util.IntMap) vec(i32):
+    var out = vec(i32)(0)
+    for i in range(m.keys.len):
+        var id = m.keys[i]
+        var at = out.len as i32
+        for j in range(out.len):
+            if out[j] > id:
+                at = j as i32
+                break
+        if at == out.len as i32:
+            out.push(id)
+        else:
+            out.push(id)
+            var k = out.len as i32 - 1
+            for k > at:
+                out[k] = out[k - 1]
+                k -= 1
+            out[at] = id
+    return out
+fn clone_env(m ref util.IntMap) ref util.IntMap:
+    var out = util.imap_new()
+    for i in range(m.keys.len):
+        util.imap_set(out, m.keys[i], m.vals[i])
+    return out
+
+fn env_get(m ref util.IntMap, key i32) i32:
+    return util.imap_get(m, key)
+
+fn env_set(m ref util.IntMap, key i32, value i32):
+    util.imap_set(m, key, value)
+
+fn env_has(m ref util.IntMap, key i32) bool:
+    return util.imap_has(m, key)
+
+fn lower_stmts(b ref Builder, body vec(ref typed.TStmt)):
+    for i in range(body.len):
+        if b.terminated:
+            return
+        lower_stmt(b, body[i])
+
+fn lower_stmt(b ref Builder, s ref typed.TStmt):
+    if s.tag == typed.TStmtTag.Var:
+        lower_var(b, s)
+    elif s.tag == typed.TStmtTag.Assign:
+        lower_assign(b, s)
+    elif s.tag == typed.TStmtTag.Expr:
+        lower_expr(b, s.value)
+    elif s.tag == typed.TStmtTag.Return:
+        if s.value == 0 as ref typed.TExpr:
+            ret_none(b)
+        else:
+            ret_value(b, lower_expr(b, s.value))
+    elif s.tag == typed.TStmtTag.If:
+        lower_if(b, s)
+    elif s.tag == typed.TStmtTag.While:
+        lower_while(b, s)
+    elif s.tag == typed.TStmtTag.ForRange:
+        lower_for(b, s)
+    elif s.tag == typed.TStmtTag.Match:
+        lower_match(b, s)
+    elif s.tag == typed.TStmtTag.ParFor:
+        lower_par(b, s)
+    elif s.tag == typed.TStmtTag.ParBlock:
+        for i in range(s.then_body.len):
+            lower_expr(b, s.then_body[i].value)
+    elif s.tag == typed.TStmtTag.With:
+        lower_with(b, s)
+    elif s.tag == typed.TStmtTag.Defer:
+        pass
+    elif s.tag == typed.TStmtTag.Assert:
+        var cond = lower_expr(b, s.cond)
+        var ins = inst_new(IrTag.Assert)
+        ins.a = cond
+        ins.span = s.span
+        emit(b, ins)
+    elif s.tag == typed.TStmtTag.Break:
+        if b.loops.len > 0:
+            br(b, b.loops[b.loops.len - 1].exit)
+    elif s.tag == typed.TStmtTag.Continue:
+        if b.loops.len > 0:
+            br(b, b.loops[b.loops.len - 1].continue_block)
+
+fn lower_var(b ref Builder, s ref typed.TStmt):
+    var slot = value(b, s.ty)
+    if s.unwrap != 0 as ref typed.TUnwrap:
+        var enum_v = lower_expr(b, s.value)
+        var unwrap = s.unwrap
+        var tag = value(b, types.t_i32(b.l.ts))
+        var tag_inst = inst_new(IrTag.EnumTag)
+        tag_inst.dst = tag
+        tag_inst.a = enum_v
+        tag_inst.enum_id = unwrap.enum_id
+        emit(b, tag_inst)
+        var ok_c = const_value(b, consts.cv_int(unwrap.ok_variant as i64), types.t_i32(b.l.ts))
+        var cond = value(b, types.t_bool(b.l.ts))
+        var cmp = inst_new(IrTag.Cmp)
+        cmp.dst = cond
+        cmp.op = ast.Op.Eq
+        cmp.ty = types.t_i32(b.l.ts)
+        cmp.a = tag
+        cmp.b = ok_c
+        emit(b, cmp)
+        var some_b = new_block(b)
+        var none_b = new_block(b)
+        var join = new_block(b)
+        cond_br(b, cond, some_b, none_b)
+        switch(b, some_b)
+        var payload = value(b, unwrap.payload_ty)
+        var pay = inst_new(IrTag.EnumPayload)
+        pay.dst = payload
+        pay.a = enum_v
+        pay.enum_id = unwrap.enum_id
+        pay.variant = unwrap.ok_variant
+        pay.ty = unwrap.payload_ty
+        emit(b, pay)
+        copy_to(b, slot, payload)
+        br(b, join)
+        switch(b, none_b)
+        lower_stmts(b, unwrap.else_body)
+        if !b.terminated:
+            var z = zero(b, s.ty)
+            copy_to(b, slot, z)
+            br(b, join)
+        switch(b, join)
+        env_set(b.env, s.var_id, slot)
+        return
+    if s.value == 0 as ref typed.TExpr:
+        var z = zero(b, s.ty)
+        copy_to(b, slot, z)
+    else:
+        var v = lower_expr(b, s.value)
+        copy_to(b, slot, v)
+    env_set(b.env, s.var_id, slot)
+
+fn lower_if(b ref Builder, s ref typed.TStmt):
+    var cond = lower_expr(b, s.cond)
+    var then_b = new_block(b)
+    var else_b = new_block(b)
+    var join = new_block(b)
+    var pre = clone_env(b.env)
+    cond_br(b, cond, then_b, else_b)
+    switch(b, then_b)
+    b.env = clone_env(pre)
+    lower_stmts(b, s.then_body)
+    var then_live = !b.terminated
+    if then_live:
+        br(b, join)
+    switch(b, else_b)
+    b.env = clone_env(pre)
+    lower_stmts(b, s.else_body)
+    var else_live = !b.terminated
+    if else_live:
+        br(b, join)
+    switch(b, join)
+    b.env = pre
+    if !then_live and !else_live:
+        b.terminated = true
+
+fn lower_while(b ref Builder, s ref typed.TStmt):
+    var pre = clone_env(b.env)
+    var header = new_block(b)
+    var body = new_block(b)
+    var exit = new_block(b)
+    br(b, header)
+    switch(b, header)
+    b.env = clone_env(pre)
+    var cond = lower_expr(b, s.cond)
+    cond_br(b, cond, body, exit)
+    switch(b, body)
+    emit(b, inst_safepoint())
+    b.env = clone_env(pre)
+    b.loops.push(loop_ctx_new(exit, header))
+    lower_stmts(b, s.then_body)
+    b.loops.pop()
+    if !b.terminated:
+        br(b, header)
+    switch(b, exit)
+    b.env = pre
+
+fn lower_for(b ref Builder, s ref typed.TStmt):
+    var pre = clone_env(b.env)
+    var lo = lower_expr(b, s.lo)
+    var hi = lower_expr(b, s.hi)
+    var idx = value(b, types.t_usize(b.l.ts))
+    copy_to(b, idx, lo)
+    b.env = clone_env(pre)
+    env_set(b.env, s.var_id, idx)
+    var header = new_block(b)
+    var body = new_block(b)
+    var latch = new_block(b)
+    var exit = new_block(b)
+    br(b, header)
+    switch(b, header)
+    var one = const_value(b, consts.cv_int(1), types.t_usize(b.l.ts))
+    var cmp = value(b, types.t_bool(b.l.ts))
+    var ci = inst_new(IrTag.Cmp)
+    ci.dst = cmp
+    ci.op = ast.Op.Lt
+    ci.ty = types.t_usize(b.l.ts)
+    ci.a = idx
+    ci.b = hi
+    emit(b, ci)
+    cond_br(b, cmp, body, exit)
+    switch(b, body)
+    emit(b, inst_safepoint())
+    b.loops.push(loop_ctx_new(exit, latch))
+    lower_stmts(b, s.then_body)
+    b.loops.pop()
+    if !b.terminated:
+        br(b, latch)
+    switch(b, latch)
+    var next = value(b, types.t_usize(b.l.ts))
+    var add = inst_new(IrTag.Bin)
+    add.dst = next
+    add.op = ast.Op.Add
+    add.ty = types.t_usize(b.l.ts)
+    add.a = idx
+    add.b = one
+    emit(b, add)
+    copy_to(b, idx, next)
+    br(b, header)
+    switch(b, exit)
+    b.env = pre
+
+fn lower_match(b ref Builder, s ref typed.TStmt):
+    var value_v = lower_expr(b, s.value)
+    var pre = clone_env(b.env)
+    var join = new_block(b)
+    for i in range(s.arms.len):
+        var arm = s.arms[i]
+        if arm.variant < 0:
+            b.env = clone_env(pre)
+            lower_stmts(b, arm.body)
+            if !b.terminated:
+                br(b, join)
+            continue
+        var tag = value(b, types.t_i32(b.l.ts))
+        var ti = inst_new(IrTag.EnumTag)
+        ti.dst = tag
+        ti.a = value_v
+        ti.enum_id = s.ty
+        emit(b, ti)
+        var vc = const_value(b, consts.cv_int(arm.variant as i64), types.t_i32(b.l.ts))
+        var cond = value(b, types.t_bool(b.l.ts))
+        var ci = inst_new(IrTag.Cmp)
+        ci.dst = cond
+        ci.op = ast.Op.Eq
+        ci.ty = types.t_i32(b.l.ts)
+        ci.a = tag
+        ci.b = vc
+        emit(b, ci)
+        var body = new_block(b)
+        var next = new_block(b)
+        cond_br(b, cond, body, next)
+        switch(b, body)
+        b.env = clone_env(pre)
+        if arm.bindings.len > 0:
+            var payload = value(b, arm.bindings[0].ty)
+            var pi = inst_new(IrTag.EnumPayload)
+            pi.dst = payload
+            pi.a = value_v
+            pi.enum_id = s.ty
+            pi.variant = arm.variant
+            pi.ty = arm.bindings[0].ty
+            emit(b, pi)
+            env_set(b.env, arm.bindings[0].var_id, payload)
+        lower_stmts(b, arm.body)
+        if !b.terminated:
+            br(b, join)
+        switch(b, next)
+    switch(b, join)
+    b.env = pre
+
+fn lower_with(b ref Builder, s ref typed.TStmt):
+    var lock = lower_expr(b, s.target)
+    var enter = inst_new(IrTag.LockEnter)
+    enter.a = lock
+    emit(b, enter)
+    var pre = clone_env(b.env)
+    var val = value(b, s.ty)
+    var read = inst_new(IrTag.LockRead)
+    read.dst = val
+    read.a = lock
+    read.ty = s.ty
+    emit(b, read)
+    env_set(b.env, s.var_id, val)
+    lower_stmts(b, s.then_body)
+    if !b.terminated:
+        var out = b.env
+        var v = env_get(out, s.var_id)
+        if v < 0:
+            v = val
+        var wr = inst_new(IrTag.LockWrite)
+        wr.a = lock
+        wr.b = v
+        wr.ty = s.ty
+        emit(b, wr)
+        var leave = inst_new(IrTag.LockLeave)
+        leave.a = lock
+        emit(b, leave)
+    b.env = pre
+
+fn lower_assign(b ref Builder, s ref typed.TStmt):
+    var t = s.target
+    if t.tag == typed.TExprTag.Local:
+        var slot = env_get(b.env, t.var_id)
+        var rhs = lower_expr(b, s.value)
+        if s.op == ast.AssignOp.Assign:
+            copy_to(b, slot, rhs)
+        else:
+            var old = slot
+            var new = value(b, t.ty)
+            var bi = inst_new(IrTag.Bin)
+            bi.dst = new
+            bi.op = assign_op(s.op)
+            bi.ty = t.ty
+            bi.a = old
+            bi.b = rhs
+            emit(b, bi)
+            copy_to(b, slot, new)
+        return
+    if t.tag == typed.TExprTag.Field:
+        lower_field_store(b, t, s.op, s.value)
+        return
+    if t.tag == typed.TExprTag.Index:
+        var base_v = lower_expr(b, t.a)
+        var idx_v = lower_expr(b, t.b)
+        var base_ty = node_kind(b, t.a.ty)
+        var is_vec = base_ty == types.TyKind.Vector
+        if base_ty == types.TyKind.Ref and node_kind(b, types.node(b.l.ts, t.a.ty).a) == types.TyKind.Vector:
+            is_vec = true
+        if is_vec:
+            var new = 0
+            if s.op == ast.AssignOp.Assign:
+                new = lower_expr(b, s.value)
+            else:
+                var old = value(b, t.ty)
+                var gi = inst_new(IrTag.VectorGet)
+                gi.dst = old
+                gi.a = base_v
+                gi.b = idx_v
+                gi.ty = t.ty
+                gi.elem_ty = t.ty
+                emit(b, gi)
+                var rhs = lower_expr(b, s.value)
+                new = value(b, t.ty)
+                var bi = inst_new(IrTag.Bin)
+                bi.dst = new
+                bi.op = assign_op(s.op)
+                bi.ty = t.ty
+                bi.a = old
+                bi.b = rhs
+                emit(b, bi)
+            var si = inst_new(IrTag.VectorSet)
+            si.a = base_v
+            si.b = idx_v
+            si.c = new
+            si.ty = t.ty
+            si.elem_ty = t.ty
+            emit(b, si)
+        else:
+            var ptr = value(b, types.t_ptr(b.l.ts, t.ty))
+            var ep = inst_new(IrTag.ElemPtr)
+            ep.dst = ptr
+            ep.a = base_v
+            ep.b = idx_v
+            ep.elem_ty = t.ty
+            emit(b, ep)
+            store_ptr(b, ptr, t.ty, s.op, s.value)
+        return
+    if t.tag == typed.TExprTag.SliceGet:
+        var slice = lower_expr(b, t.a)
+        var idx = lower_expr(b, t.b)
+        var ptr = value(b, types.t_ptr(b.l.ts, t.elem_ty))
+        var sp = inst_new(IrTag.SlicePtr)
+        sp.dst = ptr
+        sp.a = slice
+        sp.b = idx
+        sp.elem_ty = t.elem_ty
+        emit(b, sp)
+        store_ptr(b, ptr, t.elem_ty, s.op, s.value)
+        return
+    if t.tag == typed.TExprTag.BufIndex:
+        var buf = lower_expr(b, t.a)
+        var idx = lower_expr(b, t.b)
+        var ptr = value(b, types.t_ptr(b.l.ts, t.elem_ty))
+        var bp = inst_new(IrTag.BufPtr)
+        bp.dst = ptr
+        bp.a = buf
+        bp.b = idx
+        bp.elem_ty = t.elem_ty
+        emit(b, bp)
+        store_ptr(b, ptr, t.elem_ty, s.op, s.value)
+        return
+
+fn store_ptr(b ref Builder, ptr i32, ty i32, op ast.AssignOp, value_expr ref typed.TExpr):
+    var new = 0
+    if op == ast.AssignOp.Assign:
+        new = lower_expr(b, value_expr)
+    else:
+        var old = value(b, ty)
+        var ld = inst_new(IrTag.Load)
+        ld.dst = old
+        ld.a = ptr
+        ld.ty = ty
+        emit(b, ld)
+        var rhs = lower_expr(b, value_expr)
+        new = value(b, ty)
+        var bi = inst_new(IrTag.Bin)
+        bi.dst = new
+        bi.op = assign_op(op)
+        bi.ty = ty
+        bi.a = old
+        bi.b = rhs
+        emit(b, bi)
+    var st = inst_new(IrTag.Store)
+    st.a = ptr
+    st.b = new
+    st.ty = ty
+    emit(b, st)
+
+fn lower_field_store(b ref Builder, t ref typed.TExpr, op ast.AssignOp, value_expr ref typed.TExpr):
+    if t.through_ref:
+        var base = lower_expr(b, t.a)
+        var ptr = value(b, types.t_ref(b.l.ts, t.ty))
+        var fp = inst_new(IrTag.FieldPtr)
+        fp.dst = ptr
+        fp.a = base
+        fp.struct_id = t.struct_id
+        fp.field = t.field
+        fp.ty = t.ty
+        emit(b, fp)
+        store_ptr(b, ptr, t.ty, op, value_expr)
+    else:
+        var base = lower_expr(b, t.a)
+        var base_ty = b.func.value_tys[base]
+        var slot = value(b, types.t_ref(b.l.ts, base_ty))
+        var al = inst_new(IrTag.Alloca)
+        al.dst = slot
+        al.ty = base_ty
+        emit(b, al)
+        var st = inst_new(IrTag.Store)
+        st.a = slot
+        st.b = base
+        st.ty = base_ty
+        emit(b, st)
+        var ptr = value(b, types.t_ref(b.l.ts, t.ty))
+        var fp = inst_new(IrTag.FieldPtr)
+        fp.dst = ptr
+        fp.a = slot
+        fp.struct_id = t.struct_id
+        fp.field = t.field
+        fp.ty = t.ty
+        emit(b, fp)
+        store_ptr(b, ptr, t.ty, op, value_expr)
+        var loaded = value(b, base_ty)
+        var ld = inst_new(IrTag.Load)
+        ld.dst = loaded
+        ld.a = slot
+        ld.ty = base_ty
+        emit(b, ld)
+        store_place(b, t.a, loaded)
+
+fn store_place(b ref Builder, t ref typed.TExpr, value_v i32):
+    if t.tag == typed.TExprTag.Local:
+        var slot = env_get(b.env, t.var_id)
+        copy_to(b, slot, value_v)
+    elif t.tag == typed.TExprTag.Field:
+        if t.through_ref:
+            var base = lower_expr(b, t.a)
+            var ptr = value(b, types.t_ref(b.l.ts, t.ty))
+            var fp = inst_new(IrTag.FieldPtr)
+            fp.dst = ptr
+            fp.a = base
+            fp.struct_id = t.struct_id
+            fp.field = t.field
+            fp.ty = t.ty
+            emit(b, fp)
+            var st = inst_new(IrTag.Store)
+            st.a = ptr
+            st.b = value_v
+            st.ty = t.ty
+            emit(b, st)
+        else:
+            var base = lower_expr(b, t.a)
+            var base_ty = b.func.value_tys[base]
+            var slot = value(b, types.t_ref(b.l.ts, base_ty))
+            var al = inst_new(IrTag.Alloca)
+            al.dst = slot
+            al.ty = base_ty
+            emit(b, al)
+            var st0 = inst_new(IrTag.Store)
+            st0.a = slot
+            st0.b = base
+            st0.ty = base_ty
+            emit(b, st0)
+            var ptr = value(b, types.t_ref(b.l.ts, t.ty))
+            var fp = inst_new(IrTag.FieldPtr)
+            fp.dst = ptr
+            fp.a = slot
+            fp.struct_id = t.struct_id
+            fp.field = t.field
+            fp.ty = t.ty
+            emit(b, fp)
+            var st = inst_new(IrTag.Store)
+            st.a = ptr
+            st.b = value_v
+            st.ty = t.ty
+            emit(b, st)
+            var loaded = value(b, base_ty)
+            var ld = inst_new(IrTag.Load)
+            ld.dst = loaded
+            ld.a = slot
+            ld.ty = base_ty
+            emit(b, ld)
+            store_place(b, t.a, loaded)
+    elif t.tag == typed.TExprTag.Index:
+        var base_v = lower_expr(b, t.a)
+        var idx = lower_expr(b, t.b)
+        var is_vec = node_kind(b, t.a.ty) == types.TyKind.Vector
+        if node_kind(b, t.a.ty) == types.TyKind.Ref and node_kind(b, types.node(b.l.ts, t.a.ty).a) == types.TyKind.Vector:
+            is_vec = true
+        if is_vec:
+            var si = inst_new(IrTag.VectorSet)
+            si.a = base_v
+            si.b = idx
+            si.c = value_v
+            si.ty = t.ty
+            si.elem_ty = t.ty
+            emit(b, si)
+        else:
+            var ptr = value(b, types.t_ptr(b.l.ts, t.ty))
+            var ep = inst_new(IrTag.ElemPtr)
+            ep.dst = ptr
+            ep.a = base_v
+            ep.b = idx
+            ep.elem_ty = t.ty
+            emit(b, ep)
+            var st = inst_new(IrTag.Store)
+            st.a = ptr
+            st.b = value_v
+            st.ty = t.ty
+            emit(b, st)
+
+fn node_kind(b ref Builder, ty i32) types.TyKind:
+    return types.kind(b.l.ts, ty)
+
+fn assign_op(op ast.AssignOp) ast.Op:
+    if op == ast.AssignOp.Sub:
+        return ast.Op.Sub
+    if op == ast.AssignOp.Mul:
+        return ast.Op.Mul
+    if op == ast.AssignOp.Div:
+        return ast.Op.Div
+    if op == ast.AssignOp.Rem:
+        return ast.Op.Rem
+    return ast.Op.Add
+
+fn lower_expr(b ref Builder, e ref typed.TExpr) i32:
+    if e.cval != 0 as ref consts.CVal and e.tag != typed.TExprTag.List:
+        return const_value(b, e.cval, e.ty)
+    if e.tag == typed.TExprTag.Const:
+        return const_value(b, e.cval, e.ty)
+    if e.tag == typed.TExprTag.Local:
+        return env_get(b.env, e.var_id)
+    if e.tag == typed.TExprTag.Tuple:
+        return zero(b, e.ty)
+    if e.tag == typed.TExprTag.Unary:
+        var v = lower_expr(b, e.a)
+        var dst = value(b, e.ty)
+        var ins = inst_new(IrTag.Un)
+        ins.dst = dst
+        ins.unop = e.unop
+        ins.ty = e.ty
+        ins.a = v
+        emit(b, ins)
+        return dst
+    if e.tag == typed.TExprTag.Binary:
+        if e.op == ast.Op.And or e.op == ast.Op.Or:
+            return lower_logical(b, e.op, e.a, e.b)
+        var a = lower_expr(b, e.a)
+        var b2 = lower_expr(b, e.b)
+        if e.a.ty == types.t_str(b.l.ts) and e.op == ast.Op.Add:
+            var dst = value(b, types.t_str(b.l.ts))
+            call_runtime(b, dst, "oc_str_concat", vec2(a, b2), types.t_str(b.l.ts))
+            return dst
+        if e.a.ty == types.t_str(b.l.ts) and (e.op == ast.Op.Eq or e.op == ast.Op.Ne):
+            var eq = value(b, types.t_bool(b.l.ts))
+            call_runtime(b, eq, "oc_str_eq", vec2(a, b2), types.t_bool(b.l.ts))
+            if e.op == ast.Op.Eq:
+                return eq
+            var dst = value(b, types.t_bool(b.l.ts))
+            var un = inst_new(IrTag.Un)
+            un.dst = dst
+            un.unop = ast.UnOp.Not
+            un.ty = types.t_bool(b.l.ts)
+            un.a = eq
+            emit(b, un)
+            return dst
+        if e.a.ty == types.t_str(b.l.ts) and (e.op == ast.Op.Lt or e.op == ast.Op.Le or e.op == ast.Op.Gt or e.op == ast.Op.Ge):
+            var cmp = value(b, types.t_i32(b.l.ts))
+            call_runtime(b, cmp, "oc_str_cmp", vec2(a, b2), types.t_i32(b.l.ts))
+            var zero_v = const_value(b, consts.cv_int(0), types.t_i32(b.l.ts))
+            var dst = value(b, types.t_bool(b.l.ts))
+            var ins = inst_new(IrTag.Cmp)
+            ins.dst = dst
+            ins.op = e.op
+            ins.ty = types.t_i32(b.l.ts)
+            ins.a = cmp
+            ins.b = zero_v
+            emit(b, ins)
+            return dst
+        var dst = value(b, e.ty)
+        var ins = inst_new(IrTag.Bin)
+        ins.dst = dst
+        ins.op = e.op
+        ins.ty = e.a.ty
+        ins.a = a
+        ins.b = b2
+        if e.op == ast.Op.Eq or e.op == ast.Op.Ne or e.op == ast.Op.Lt or e.op == ast.Op.Le or e.op == ast.Op.Gt or e.op == ast.Op.Ge:
+            ins.tag = IrTag.Cmp
+        emit(b, ins)
+        return dst
+    if e.tag == typed.TExprTag.Call:
+        if e.target == typed.TargetKind.Builtin:
+            return lower_builtin(b, e)
+        var args = vec(i32)(0)
+        for i in range(e.list.len):
+            args.push(lower_expr(b, e.list[i]))
+        var dst = -1
+        if e.ty != types.t_void(b.l.ts):
+            dst = value(b, e.ty)
+        var ins = inst_new(IrTag.Call)
+        ins.dst = dst
+        ins.target = e.target
+        ins.target_id = e.target_id
+        ins.target_name = e.target_name
+        ins.list = args
+        ins.ret = e.ty
+        emit(b, ins)
+        if dst < 0:
+            return const_value(b, consts.cv_unit(), types.t_void(b.l.ts))
+        return dst
+    if e.tag == typed.TExprTag.IndirectCall:
+        var callee = lower_expr(b, e.a)
+        var args = vec(i32)(0)
+        for i in range(e.list.len):
+            args.push(lower_expr(b, e.list[i]))
+        var dst = -1
+        if e.ty != types.t_void(b.l.ts):
+            dst = value(b, e.ty)
+        var ins = inst_new(IrTag.CallIndirect)
+        ins.dst = dst
+        ins.a = callee
+        ins.list = args
+        ins.list = args
+        ins.with_args = e.with_args
+        ins.ret = e.ty
+        emit(b, ins)
+        if dst < 0:
+            return const_value(b, consts.cv_unit(), types.t_void(b.l.ts))
+        return dst
+    if e.tag == typed.TExprTag.FnRef:
+        var dst = value(b, e.ty)
+        var ins = inst_new(IrTag.FnAddr)
+        ins.dst = dst
+        ins.target_id = e.target_id
+        emit(b, ins)
+        return dst
+    if e.tag == typed.TExprTag.Field:
+        var base = lower_expr(b, e.a)
+        var dst = value(b, e.ty)
+        if e.through_ref:
+            var ptr = value(b, types.t_ref(b.l.ts, e.ty))
+            var fp = inst_new(IrTag.FieldPtr)
+            fp.dst = ptr
+            fp.a = base
+            fp.struct_id = e.struct_id
+            fp.field = e.field
+            fp.ty = e.ty
+            emit(b, fp)
+            var ld = inst_new(IrTag.Load)
+            ld.dst = dst
+            ld.a = ptr
+            ld.ty = e.ty
+            emit(b, ld)
+        else:
+            var fg = inst_new(IrTag.FieldGet)
+            fg.dst = dst
+            fg.a = base
+            fg.struct_id = e.struct_id
+            fg.field = e.field
+            fg.ty = e.ty
+            emit(b, fg)
+        return dst
+    if e.tag == typed.TExprTag.Index:
+        var base = lower_expr(b, e.a)
+        var idx = lower_expr(b, e.b)
+        var is_vec = node_kind(b, e.a.ty) == types.TyKind.Vector
+        if node_kind(b, e.a.ty) == types.TyKind.Ref and node_kind(b, types.node(b.l.ts, e.a.ty).a) == types.TyKind.Vector:
+            is_vec = true
+        if is_vec:
+            var dst = value(b, e.ty)
+            var gi = inst_new(IrTag.VectorGet)
+            gi.dst = dst
+            gi.a = base
+            gi.b = idx
+            gi.ty = e.ty
+            gi.elem_ty = e.ty
+            emit(b, gi)
+            return dst
+        var ptr = value(b, types.t_ptr(b.l.ts, e.ty))
+        var ep = inst_new(IrTag.ElemPtr)
+        ep.dst = ptr
+        ep.a = base
+        ep.b = idx
+        ep.elem_ty = e.ty
+        emit(b, ep)
+        var dst = value(b, e.ty)
+        var ld = inst_new(IrTag.Load)
+        ld.dst = dst
+        ld.a = ptr
+        ld.ty = e.ty
+        emit(b, ld)
+        return dst
+    if e.tag == typed.TExprTag.SliceGet:
+        var slice = lower_expr(b, e.a)
+        var idx = lower_expr(b, e.b)
+        var ptr = value(b, types.t_ptr(b.l.ts, e.elem_ty))
+        var sp = inst_new(IrTag.SlicePtr)
+        sp.dst = ptr
+        sp.a = slice
+        sp.b = idx
+        sp.elem_ty = e.elem_ty
+        emit(b, sp)
+        var dst = value(b, e.ty)
+        var ld = inst_new(IrTag.Load)
+        ld.dst = dst
+        ld.a = ptr
+        ld.ty = e.ty
+        emit(b, ld)
+        return dst
+    if e.tag == typed.TExprTag.SliceNew:
+        var vec = lower_expr(b, e.a)
+        var dst = value(b, e.ty)
+        var ins = inst_new(IrTag.SliceNew)
+        ins.dst = dst
+        ins.a = vec
+        ins.elem_ty = e.elem_ty
+        emit(b, ins)
+        return dst
+    if e.tag == typed.TExprTag.SliceLen:
+        var slice = lower_expr(b, e.a)
+        var dst = value(b, e.ty)
+        var ins = inst_new(IrTag.SliceLen)
+        ins.dst = dst
+        ins.a = slice
+        emit(b, ins)
+        return dst
+    if e.tag == typed.TExprTag.StrLen:
+        var v = lower_expr(b, e.a)
+        var dst = value(b, e.ty)
+        call_runtime(b, dst, "oc_str_len", vec1i(v), types.t_usize(b.l.ts))
+        return dst
+    if e.tag == typed.TExprTag.AtomicNew:
+        var v = lower_expr(b, e.a)
+        var dst = value(b, e.ty)
+        var ins = inst_new(IrTag.AtomicNew)
+        ins.dst = dst
+        ins.a = v
+        ins.elem_ty = e.elem_ty
+        emit(b, ins)
+        return dst
+    if e.tag == typed.TExprTag.AtomicLoad:
+        var cell = lower_expr(b, e.a)
+        var dst = value(b, e.ty)
+        var ins = inst_new(IrTag.AtomicLoad)
+        ins.dst = dst
+        ins.a = cell
+        ins.elem_ty = e.elem_ty
+        emit(b, ins)
+        return dst
+    if e.tag == typed.TExprTag.AtomicStore:
+        var cell = lower_expr(b, e.a)
+        var v = lower_expr(b, e.b)
+        var ins = inst_new(IrTag.AtomicStore)
+        ins.a = cell
+        ins.b = v
+        ins.elem_ty = e.elem_ty
+        emit(b, ins)
+        return const_value(b, consts.cv_unit(), types.t_void(b.l.ts))
+    if e.tag == typed.TExprTag.LockNew:
+        var v = lower_expr(b, e.a)
+        var dst = value(b, e.ty)
+        var ins = inst_new(IrTag.LockNew)
+        ins.dst = dst
+        ins.a = v
+        ins.elem_ty = e.elem_ty
+        emit(b, ins)
+        return dst
+    if e.tag == typed.TExprTag.LockGet:
+        var lock = lower_expr(b, e.a)
+        var dst = value(b, e.ty)
+        var ins = inst_new(IrTag.LockGet)
+        ins.dst = dst
+        ins.a = lock
+        ins.elem_ty = e.elem_ty
+        emit(b, ins)
+        return dst
+    if e.tag == typed.TExprTag.LockSet:
+        var lock = lower_expr(b, e.a)
+        var v = lower_expr(b, e.b)
+        var ins = inst_new(IrTag.LockSet)
+        ins.a = lock
+        ins.b = v
+        ins.elem_ty = e.elem_ty
+        emit(b, ins)
+        return const_value(b, consts.cv_unit(), types.t_void(b.l.ts))
+    if e.tag == typed.TExprTag.LockUpdate:
+        var lock = lower_expr(b, e.a)
+        var f = lower_expr(b, e.b)
+        var enter = inst_new(IrTag.LockEnter)
+        enter.a = lock
+        emit(b, enter)
+        var cur = value(b, e.ty)
+        var rd = inst_new(IrTag.LockRead)
+        rd.dst = cur
+        rd.a = lock
+        rd.elem_ty = e.ty
+        emit(b, rd)
+        var res = value(b, e.ty)
+        var ci = inst_new(IrTag.CallIndirect)
+        ci.dst = res
+        ci.a = f
+        ci.list = vec1i(cur)
+        ci.with_args = vec1i(e.ty)
+        ci.ret = e.ty
+        emit(b, ci)
+        var wr = inst_new(IrTag.LockWrite)
+        wr.a = lock
+        wr.b = res
+        wr.elem_ty = e.ty
+        emit(b, wr)
+        var leave = inst_new(IrTag.LockLeave)
+        leave.a = lock
+        emit(b, leave)
+        return res
+    if e.tag == typed.TExprTag.ChanNew:
+        var cap = lower_expr(b, e.a)
+        var dst = value(b, e.ty)
+        var ins = inst_new(IrTag.ChanNew)
+        ins.dst = dst
+        ins.a = cap
+        ins.elem_ty = e.elem_ty
+        emit(b, ins)
+        return dst
+    if e.tag == typed.TExprTag.ChanSend:
+        var ch = lower_expr(b, e.a)
+        var v = lower_expr(b, e.b)
+        var ins = inst_new(IrTag.ChanSend)
+        ins.a = ch
+        ins.b = v
+        ins.elem_ty = e.elem_ty
+        emit(b, ins)
+        return const_value(b, consts.cv_unit(), types.t_void(b.l.ts))
+    if e.tag == typed.TExprTag.ChanRecv:
+        var ch = lower_expr(b, e.a)
+        var dst = value(b, e.ty)
+        var ins = inst_new(IrTag.ChanRecv)
+        ins.dst = dst
+        ins.a = ch
+        ins.elem_ty = e.elem_ty
+        ins.option_id = e.option_id
+        ins.some_variant = e.some_variant
+        ins.none_variant = e.none_variant
+        emit(b, ins)
+        return dst
+    if e.tag == typed.TExprTag.BufAlloc:
+        var count = lower_expr(b, e.a)
+        var dst = value(b, e.ty)
+        var ins = inst_new(IrTag.BufAlloc)
+        ins.dst = dst
+        ins.a = count
+        ins.elem_ty = e.elem_ty
+        ins.zero = e.zero
+        emit(b, ins)
+        return dst
+    if e.tag == typed.TExprTag.BufIndex:
+        var base = lower_expr(b, e.a)
+        var idx = lower_expr(b, e.b)
+        var ptr = value(b, types.t_ptr(b.l.ts, e.elem_ty))
+        var bp = inst_new(IrTag.BufPtr)
+        bp.dst = ptr
+        bp.a = base
+        bp.b = idx
+        bp.elem_ty = e.elem_ty
+        emit(b, bp)
+        var dst = value(b, e.ty)
+        var ld = inst_new(IrTag.Load)
+        ld.dst = dst
+        ld.a = ptr
+        ld.ty = e.ty
+        emit(b, ld)
+        return dst
+    if e.tag == typed.TExprTag.BufLen:
+        var base = lower_expr(b, e.a)
+        var dst = value(b, e.ty)
+        var ins = inst_new(IrTag.BufLen)
+        ins.dst = dst
+        ins.a = base
+        emit(b, ins)
+        return dst
+    if e.tag == typed.TExprTag.IoArgv:
+        var dst = value(b, e.ty)
+        emit_dst(b, IrTag.IoArgv, dst)
+        return dst
+    if e.tag == typed.TExprTag.IoStdin:
+        var dst = value(b, e.ty)
+        emit_dst(b, IrTag.IoStdin, dst)
+        return dst
+    if e.tag == typed.TExprTag.IoFile:
+        var path = lower_expr(b, e.a)
+        var dst = value(b, e.ty)
+        var ins = inst_new(IrTag.IoFile)
+        ins.dst = dst
+        ins.a = path
+        emit(b, ins)
+        return dst
+    if e.tag == typed.TExprTag.ChanClose:
+        var ch = lower_expr(b, e.a)
+        var ins = inst_new(IrTag.ChanClose)
+        ins.a = ch
+        emit(b, ins)
+        return const_value(b, consts.cv_unit(), types.t_void(b.l.ts))
+    if e.tag == typed.TExprTag.ChanLen:
+        var ch = lower_expr(b, e.a)
+        var dst = value(b, e.ty)
+        var ins = inst_new(IrTag.ChanLen)
+        ins.dst = dst
+        ins.a = ch
+        emit(b, ins)
+        return dst
+    if e.tag == typed.TExprTag.NewEnum:
+        var v = lower_expr(b, e.a)
+        var dst = value(b, e.ty)
+        var ins = inst_new(IrTag.NewEnum)
+        ins.dst = dst
+        ins.enum_id = e.enum_id
+        ins.a = v
+        emit(b, ins)
+        return dst
+    if e.tag == typed.TExprTag.EnumNew:
+        var payload = -1
+        if e.a != 0 as ref typed.TExpr:
+            payload = lower_expr(b, e.a)
+        var dst = value(b, e.ty)
+        var ins = inst_new(IrTag.EnumNew)
+        ins.dst = dst
+        ins.enum_id = e.enum_id
+        ins.variant = e.variant
+        ins.a = payload
+        emit(b, ins)
+        return dst
+    if e.tag == typed.TExprTag.EnumTag:
+        var v = lower_expr(b, e.a)
+        var dst = value(b, e.ty)
+        var ins = inst_new(IrTag.EnumTag)
+        ins.dst = dst
+        ins.a = v
+        ins.enum_id = e.enum_id
+        emit(b, ins)
+        return dst
+    if e.tag == typed.TExprTag.EnumPayload:
+        var v = lower_expr(b, e.a)
+        var dst = value(b, e.ty)
+        var ins = inst_new(IrTag.EnumPayload)
+        ins.dst = dst
+        ins.a = v
+        ins.enum_id = e.enum_id
+        ins.variant = e.variant
+        ins.ty = e.ty
+        emit(b, ins)
+        return dst
+    if e.tag == typed.TExprTag.Try:
+        return lower_try(b, e)
+    if e.tag == typed.TExprTag.GetOption:
+        return lower_get_option(b, e)
+    if e.tag == typed.TExprTag.VectorNew:
+        var cap = lower_expr(b, e.a)
+        var dst = value(b, e.ty)
+        var ins = inst_new(IrTag.VectorNew)
+        ins.dst = dst
+        ins.a = cap
+        ins.elem_ty = e.elem_ty
+        emit(b, ins)
+        return dst
+    if e.tag == typed.TExprTag.VectorLiteral:
+        var cap = const_value(b, consts.cv_int(e.list.len as i64), types.t_usize(b.l.ts))
+        var dst = value(b, e.ty)
+        var ins = inst_new(IrTag.VectorNew)
+        ins.dst = dst
+        ins.a = cap
+        ins.elem_ty = e.elem_ty
+        emit(b, ins)
+        for i in range(e.list.len):
+            var v = lower_expr(b, e.list[i])
+            var idx = const_value(b, consts.cv_int(i as i64), types.t_usize(b.l.ts))
+            var si = inst_new(IrTag.VectorSet)
+            si.a = dst
+            si.b = idx
+            si.c = v
+            si.elem_ty = e.elem_ty
+            emit(b, si)
+        return dst
+    if e.tag == typed.TExprTag.VectorPush:
+        var vec = lower_expr(b, e.a)
+        var v = lower_expr(b, e.b)
+        var ins = inst_new(IrTag.VectorPush)
+        ins.a = vec
+        ins.b = v
+        ins.elem_ty = e.elem_ty
+        emit(b, ins)
+        return const_value(b, consts.cv_unit(), types.t_void(b.l.ts))
+    if e.tag == typed.TExprTag.VectorPop:
+        var vec = lower_expr(b, e.a)
+        var dst = value(b, e.ty)
+        var ins = inst_new(IrTag.VectorPop)
+        ins.dst = dst
+        ins.a = vec
+        ins.elem_ty = e.elem_ty
+        emit(b, ins)
+        return dst
+    if e.tag == typed.TExprTag.VectorLen:
+        var vec = lower_expr(b, e.a)
+        var dst = value(b, e.ty)
+        emit_dst_a(b, IrTag.VectorLen, dst, vec)
+        return dst
+    if e.tag == typed.TExprTag.VectorGet:
+        var vec = lower_expr(b, e.a)
+        var idx = lower_expr(b, e.b)
+        var dst = value(b, e.ty)
+        var ins = inst_new(IrTag.VectorGet)
+        ins.dst = dst
+        ins.a = vec
+        ins.b = idx
+        ins.elem_ty = e.elem_ty
+        emit(b, ins)
+        return dst
+    if e.tag == typed.TExprTag.VectorSet:
+        var vec = lower_expr(b, e.a)
+        var idx = lower_expr(b, e.b)
+        var v = lower_expr(b, e.list[0])
+        var ins = inst_new(IrTag.VectorSet)
+        ins.a = vec
+        ins.b = idx
+        ins.c = v
+        ins.elem_ty = e.elem_ty
+        emit(b, ins)
+        return const_value(b, consts.cv_unit(), types.t_void(b.l.ts))
+    if e.tag == typed.TExprTag.VectorClear:
+        var vec = lower_expr(b, e.a)
+        var ins = inst_new(IrTag.VectorClear)
+        ins.a = vec
+        emit(b, ins)
+        return const_value(b, consts.cv_unit(), types.t_void(b.l.ts))
+    if e.tag == typed.TExprTag.List:
+        var dst = value(b, e.ty)
+        var al = inst_new(IrTag.Alloca)
+        al.dst = dst
+        al.ty = e.ty
+        emit(b, al)
+        var elem = types.node(b.l.ts, e.ty).a
+        for i in range(e.list.len):
+            var v = lower_expr(b, e.list[i])
+            var idx = const_value(b, consts.cv_int(i as i64), types.t_usize(b.l.ts))
+            var ptr = value(b, types.t_ptr(b.l.ts, elem))
+            var ep = inst_new(IrTag.ElemPtr)
+            ep.dst = ptr
+            ep.a = dst
+            ep.b = idx
+            ep.elem_ty = elem
+            emit(b, ep)
+            var st = inst_new(IrTag.Store)
+            st.a = ptr
+            st.b = v
+            st.ty = elem
+            emit(b, st)
+        return dst
+    if e.tag == typed.TExprTag.Spawn:
+        return lower_spawn(b, e.a, e.ty)
+    if e.tag == typed.TExprTag.Join:
+        var fut = lower_expr(b, e.a)
+        if e.ty == types.t_void(b.l.ts):
+            var ins = inst_new(IrTag.FutureJoin)
+            ins.a = fut
+            ins.ty = types.t_void(b.l.ts)
+            emit(b, ins)
+            return const_value(b, consts.cv_unit(), types.t_void(b.l.ts))
+        var dst = value(b, e.ty)
+        var ins = inst_new(IrTag.FutureJoin)
+        ins.dst = dst
+        ins.a = fut
+        ins.ty = e.ty
+        emit(b, ins)
+        return dst
+    if e.tag == typed.TExprTag.Void:
+        return const_value(b, consts.cv_unit(), types.t_void(b.l.ts))
+    if e.tag == typed.TExprTag.Cast:
+        var v = lower_expr(b, e.a)
+        var dst = value(b, e.ty)
+        var ins = inst_new(IrTag.Cast)
+        ins.dst = dst
+        ins.a = v
+        ins.from = e.a.ty
+        ins.to = e.ty
+        emit(b, ins)
+        return dst
+    if e.tag == typed.TExprTag.StructNew:
+        var args = vec(i32)(0)
+        for i in range(e.list.len):
+            args.push(lower_expr(b, e.list[i]))
+        var dst = value(b, e.ty)
+        var ins = inst_new(IrTag.StructNew)
+        ins.dst = dst
+        ins.struct_id = e.struct_id
+        ins.list = args
+        emit(b, ins)
+        return dst
+    if e.tag == typed.TExprTag.NewStruct:
+        var args = vec(i32)(0)
+        for i in range(e.list.len):
+            args.push(lower_expr(b, e.list[i]))
+        var dst = value(b, e.ty)
+        var ins = inst_new(IrTag.NewStruct)
+        ins.dst = dst
+        ins.struct_id = e.struct_id
+        ins.list = args
+        emit(b, ins)
+        return dst
+    if e.tag == typed.TExprTag.Deref:
+        var ptr = lower_expr(b, e.a)
+        var dst = value(b, e.ty)
+        var ins = inst_new(IrTag.Load)
+        ins.dst = dst
+        ins.a = ptr
+        ins.ty = e.ty
+        emit(b, ins)
+        return dst
+    return zero(b, e.ty)
+
+fn vec1i(v i32) vec(i32):
+    var out = vec(i32)(0)
+    out.push(v)
+    return out
+
+fn vec2(a i32, b i32) vec(i32):
+    var out = vec(i32)(0)
+    out.push(a)
+    out.push(b)
+    return out
+
+fn emit_dst(b ref Builder, tag IrTag, dst i32):
+    var ins = inst_new(tag)
+    ins.dst = dst
+    emit(b, ins)
+
+fn emit_dst_a(b ref Builder, tag IrTag, dst i32, a i32):
+    var ins = inst_new(tag)
+    ins.dst = dst
+    ins.a = a
+    emit(b, ins)
+
+fn call_runtime(b ref Builder, dst i32, name str, args vec(i32), ret i32):
+    var ins = inst_new(IrTag.Call)
+    ins.dst = dst
+    ins.target = typed.TargetKind.Runtime
+    ins.target_name = name
+    ins.list = args
+    ins.ret = ret
+    emit(b, ins)
+
+fn lower_logical(b ref Builder, op ast.Op, lhs ref typed.TExpr, rhs ref typed.TExpr) i32:
+    var lhs_v = lower_expr(b, lhs)
+    var pre = clone_env(b.env)
+    var rhs_b = new_block(b)
+    var short_b = new_block(b)
+    var then_b = rhs_b
+    var else_b = short_b
+    if op == ast.Op.Or:
+        then_b = short_b
+        else_b = rhs_b
+    cond_br(b, lhs_v, then_b, else_b)
+    switch(b, rhs_b)
+    b.env = clone_env(pre)
+    var rhs_v = lower_expr(b, rhs)
+    var rhs_live = !b.terminated
+    var rhs_end = b.current
+    switch(b, short_b)
+    var short_v = const_value(b, consts.cv_bool(op == ast.Op.Or), types.t_bool(b.l.ts))
+    var short_live = !b.terminated
+    var short_end = b.current
+    var join = new_block(b)
+    var result = value(b, types.t_bool(b.l.ts))
+    if rhs_live:
+        switch(b, rhs_end)
+        copy_to(b, result, rhs_v)
+        br(b, join)
+    if short_live:
+        switch(b, short_end)
+        copy_to(b, result, short_v)
+        br(b, join)
+    switch(b, join)
+    b.env = pre
+    return result
+
+fn lower_try(b ref Builder, e ref typed.TExpr) i32:
+    var enum_v = lower_expr(b, e.a)
+    var tag = value(b, types.t_i32(b.l.ts))
+    var ti = inst_new(IrTag.EnumTag)
+    ti.dst = tag
+    ti.a = enum_v
+    ti.enum_id = e.enum_id
+    emit(b, ti)
+    var err_c = const_value(b, consts.cv_int(e.some_variant as i64), types.t_i32(b.l.ts))
+    var cond = value(b, types.t_bool(b.l.ts))
+    var ci = inst_new(IrTag.Cmp)
+    ci.dst = cond
+    ci.op = ast.Op.Eq
+    ci.ty = types.t_i32(b.l.ts)
+    ci.a = tag
+    ci.b = err_c
+    emit(b, ci)
+    var err_b = new_block(b)
+    var ok_b = new_block(b)
+    cond_br(b, cond, err_b, ok_b)
+    switch(b, err_b)
+    var err_payload = value(b, e.err_ty)
+    var pi = inst_new(IrTag.EnumPayload)
+    pi.dst = err_payload
+    pi.a = enum_v
+    pi.enum_id = e.enum_id
+    pi.variant = e.some_variant
+    pi.ty = e.err_ty
+    emit(b, pi)
+    var result = value(b, types.t_enum(b.l.ts, e.ret_enum_id))
+    var en = inst_new(IrTag.EnumNew)
+    en.dst = result
+    en.enum_id = e.ret_enum_id
+    en.variant = e.ret_err_variant
+    en.a = err_payload
+    emit(b, en)
+    ret_value(b, result)
+    switch(b, ok_b)
+    var dst = value(b, e.ty)
+    var pi2 = inst_new(IrTag.EnumPayload)
+    pi2.dst = dst
+    pi2.a = enum_v
+    pi2.enum_id = e.enum_id
+    pi2.variant = e.variant
+    pi2.ty = e.ty
+    emit(b, pi2)
+    return dst
+
+fn lower_get_option(b ref Builder, e ref typed.TExpr) i32:
+    var base = lower_expr(b, e.a)
+    var idx = lower_expr(b, e.b)
+    var len = value(b, types.t_usize(b.l.ts))
+    if e.a.ty == types.t_vec(b.l.ts, e.elem_ty) or (node_kind(b, e.a.ty) == types.TyKind.Ref and node_kind(b, types.node(b.l.ts, e.a.ty).a) == types.TyKind.Vector):
+        emit_dst_a(b, IrTag.VectorLen, len, base)
+    else:
+        var n = types.node(b.l.ts, e.a.ty)
+        if n.kind == types.TyKind.Array:
+            var c = const_value(b, consts.cv_int(n.n as i64), types.t_usize(b.l.ts))
+            copy_to(b, len, c)
+        elif n.kind == types.TyKind.Ref and node_kind(b, n.a) == types.TyKind.Array:
+            var c = const_value(b, consts.cv_int(types.node(b.l.ts, n.a).n as i64), types.t_usize(b.l.ts))
+            copy_to(b, len, c)
+    var cond = value(b, types.t_bool(b.l.ts))
+    var ci = inst_new(IrTag.Cmp)
+    ci.dst = cond
+    ci.op = ast.Op.Lt
+    ci.ty = types.t_usize(b.l.ts)
+    ci.a = idx
+    ci.b = len
+    emit(b, ci)
+    var found = new_block(b)
+    var missing = new_block(b)
+    var join = new_block(b)
+    var result = value(b, e.ty)
+    cond_br(b, cond, found, missing)
+    switch(b, found)
+    var is_vec = e.a.ty == types.t_vec(b.l.ts, e.elem_ty)
+    var v = 0
+    if is_vec:
+        v = value(b, e.elem_ty)
+        var gi = inst_new(IrTag.VectorGet)
+        gi.dst = v
+        gi.a = base
+        gi.b = idx
+        gi.elem_ty = e.elem_ty
+        emit(b, gi)
+    else:
+        var ptr = value(b, types.t_ptr(b.l.ts, e.elem_ty))
+        var ep = inst_new(IrTag.ElemPtr)
+        ep.dst = ptr
+        ep.a = base
+        ep.b = idx
+        ep.elem_ty = e.elem_ty
+        emit(b, ep)
+        v = value(b, e.elem_ty)
+        var ld = inst_new(IrTag.Load)
+        ld.dst = v
+        ld.a = ptr
+        ld.ty = e.elem_ty
+        emit(b, ld)
+    var si = inst_new(IrTag.EnumNew)
+    si.dst = result
+    si.enum_id = e.option_id
+    si.variant = e.some_variant
+    si.a = v
+    emit(b, si)
+    br(b, join)
+    switch(b, missing)
+    var ni = inst_new(IrTag.EnumNew)
+    ni.dst = result
+    ni.enum_id = e.option_id
+    ni.variant = e.none_variant
+    ni.a = -1
+    emit(b, ni)
+    br(b, join)
+    switch(b, join)
+    return result
+
+fn lower_builtin(b ref Builder, e ref typed.TExpr) i32:
+    var args = vec(i32)(0)
+    for i in range(e.list.len):
+        args.push(lower_expr(b, e.list[i]))
+    if e.builtin == typed.Builtin.Print:
+        for i in range(args.len):
+            var arg = args[i]
+            var ty = b.func.value_tys[arg]
+            if node_kind(b, ty) == types.TyKind.Enum:
+                var tag = value(b, types.t_i32(b.l.ts))
+                var ti = inst_new(IrTag.EnumTag)
+                ti.dst = tag
+                ti.a = arg
+                ti.enum_id = types.node(b.l.ts, ty).n
+                emit(b, ti)
+                call_runtime(b, -1, "oc_print_i32", vec1i(tag), types.t_void(b.l.ts))
+            else:
+                call_runtime(b, -1, print_name(b, ty), vec1i(arg), types.t_void(b.l.ts))
+        return const_value(b, consts.cv_unit(), types.t_void(b.l.ts))
+    if e.builtin == typed.Builtin.Sqrt or e.builtin == typed.Builtin.Floor or e.builtin == typed.Builtin.Ceil:
+        var name = "sqrt"
+        if e.builtin == typed.Builtin.Floor:
+            name = "floor"
+        if e.builtin == typed.Builtin.Ceil:
+            name = "ceil"
+        var dst = value(b, types.t_f64(b.l.ts))
+        call_runtime(b, dst, name, args, types.t_f64(b.l.ts))
+        return dst
+    if e.builtin == typed.Builtin.Abs:
+        var ty = b.func.value_tys[args[0]]
+        var dst = value(b, ty)
+        call_runtime(b, dst, "oc_abs_" + type_suffix(b, ty), args, ty)
+        return dst
+    if e.builtin == typed.Builtin.Min or e.builtin == typed.Builtin.Max:
+        var ty = b.func.value_tys[args[0]]
+        var dst = value(b, ty)
+        var prefix = "oc_min"
+        if e.builtin == typed.Builtin.Max:
+            prefix = "oc_max"
+        call_runtime(b, dst, prefix + "_" + type_suffix(b, ty), args, ty)
+        return dst
+    var call = inst_new(IrTag.Call)
+    call.dst = -1
+    call.target = typed.TargetKind.Runtime
+    call.target_name = "oc_panic"
+    call.ret = types.t_void(b.l.ts)
+    emit(b, call)
+    set_term(b, term_new(TermKind.Unreachable))
+    return const_value(b, consts.cv_unit(), types.t_void(b.l.ts))
+
+fn print_name(b ref Builder, ty i32) str:
+    var k = node_kind(b, ty)
+    if k == types.TyKind.Str:
+        return "oc_print_str"
+    if k == types.TyKind.Bool:
+        return "oc_print_bool"
+    if k == types.TyKind.Rune:
+        return "oc_print_rune"
+    if k == types.TyKind.Int:
+        return "oc_print_" + types.int_name(types.node(b.l.ts, ty).n as types.IntKind)
+    if k == types.TyKind.Float:
+        return "oc_print_" + types.float_name(types.node(b.l.ts, ty).n as types.FloatKind)
+    if k == types.TyKind.Ref or k == types.TyKind.Vector:
+        return "oc_print_ptr"
+    if k == types.TyKind.Enum:
+        return "oc_print_i32"
+    if k == types.TyKind.Struct:
+        return "oc_print_struct"
+    return "oc_print_ptr"
+
+fn type_suffix(b ref Builder, ty i32) str:
+    var k = node_kind(b, ty)
+    if k == types.TyKind.Int:
+        return types.int_name(types.node(b.l.ts, ty).n as types.IntKind)
+    if k == types.TyKind.Float:
+        return types.float_name(types.node(b.l.ts, ty).n as types.FloatKind)
+    if k == types.TyKind.Bool:
+        return "bool"
+    if k == types.TyKind.Rune:
+        return "rune"
+    return "i32"
+
+fn build_capture_ctx(b ref Builder, keys vec(i32)) i32:
+    var ctx_len = keys.len
+    if ctx_len < 1:
+        ctx_len = 1
+    var ctx_ty = types.t_array(b.l.ts, types.t_ref(b.l.ts, types.t_void(b.l.ts)), ctx_len as i32)
+    var ctx_ptr = value(b, types.t_ref(b.l.ts, ctx_ty))
+    var al = inst_new(IrTag.Alloca)
+    al.dst = ctx_ptr
+    al.ty = ctx_ty
+    emit(b, al)
+    for i in range(keys.len):
+        var val = env_get(b.env, keys[i])
+        var ty = b.func.value_tys[val]
+        var slot = value(b, types.t_ref(b.l.ts, ty))
+        var sa = inst_new(IrTag.Alloca)
+        sa.dst = slot
+        sa.ty = ty
+        emit(b, sa)
+        var st = inst_new(IrTag.Store)
+        st.a = slot
+        st.b = val
+        st.ty = ty
+        emit(b, st)
+        var void_ptr = value(b, types.t_ref(b.l.ts, types.t_void(b.l.ts)))
+        var cast = inst_new(IrTag.Cast)
+        cast.dst = void_ptr
+        cast.a = slot
+        cast.from = types.t_ref(b.l.ts, ty)
+        cast.to = types.t_ref(b.l.ts, types.t_void(b.l.ts))
+        emit(b, cast)
+        var index = const_value(b, consts.cv_int(i as i64), types.t_usize(b.l.ts))
+        var elem_ptr = value(b, types.t_ref(b.l.ts, types.t_void(b.l.ts)))
+        var ep = inst_new(IrTag.ElemPtr)
+        ep.dst = elem_ptr
+        ep.a = ctx_ptr
+        ep.b = index
+        ep.elem_ty = types.t_ref(b.l.ts, types.t_void(b.l.ts))
+        emit(b, ep)
+        var st2 = inst_new(IrTag.Store)
+        st2.a = elem_ptr
+        st2.b = void_ptr
+        st2.ty = types.t_ref(b.l.ts, types.t_void(b.l.ts))
+        emit(b, st2)
+    return ctx_ptr
+
+fn lower_loop_values(b ref Builder, var_id i32, lo i32, hi i32, body vec(ref typed.TStmt)):
+    var pre = clone_env(b.env)
+    var idx = value(b, types.t_usize(b.l.ts))
+    copy_to(b, idx, lo)
+    b.env = clone_env(pre)
+    env_set(b.env, var_id, idx)
+    var header = new_block(b)
+    var body_b = new_block(b)
+    var latch = new_block(b)
+    var exit = new_block(b)
+    br(b, header)
+    switch(b, header)
+    var one = const_value(b, consts.cv_int(1), types.t_usize(b.l.ts))
+    var cond = value(b, types.t_bool(b.l.ts))
+    var ci = inst_new(IrTag.Cmp)
+    ci.dst = cond
+    ci.op = ast.Op.Lt
+    ci.ty = types.t_usize(b.l.ts)
+    ci.a = idx
+    ci.b = hi
+    emit(b, ci)
+    cond_br(b, cond, body_b, exit)
+    switch(b, body_b)
+    emit(b, inst_safepoint())
+    b.loops.push(loop_ctx_new(exit, latch))
+    lower_stmts(b, body)
+    b.loops.pop()
+    if !b.terminated:
+        br(b, latch)
+    switch(b, latch)
+    var next = value(b, types.t_usize(b.l.ts))
+    var add = inst_new(IrTag.Bin)
+    add.dst = next
+    add.op = ast.Op.Add
+    add.ty = types.t_usize(b.l.ts)
+    add.a = idx
+    add.b = one
+    emit(b, add)
+    copy_to(b, idx, next)
+    br(b, header)
+    switch(b, exit)
+    b.env = pre
+
+fn lower_outlined_par_body(b ref Builder, var_id i32, keys vec(i32), body vec(ref typed.TStmt)) str:
+    var name = b.func.name + "__par" + util.int_text(b.l.outlined.len as i64)
+    var c_name = b.func.c_name + "_par" + util.int_text(b.l.outlined.len as i64)
+    var f = function_new(name, c_name, types.t_void(b.l.ts))
+    var b2 = make Builder(b.l, f, 0, util.imap_new(), false, vec(ref LoopCtx)(0))
+    var ctx_v = value(b2, types.t_ref(b.l.ts, types.t_void(b.l.ts)))
+    var lo_v = value(b2, types.t_usize(b.l.ts))
+    var hi_v = value(b2, types.t_usize(b.l.ts))
+    f.params = vec3(ctx_v, lo_v, hi_v)
+    for i in range(keys.len):
+        var ty = b.func.value_tys[env_get(b.env, keys[i])]
+        var index = const_value(b2, consts.cv_int(i as i64), types.t_usize(b.l.ts))
+        var elem_ptr = value(b2, types.t_ref(b.l.ts, types.t_void(b.l.ts)))
+        var ep = inst_new(IrTag.ElemPtr)
+        ep.dst = elem_ptr
+        ep.a = ctx_v
+        ep.b = index
+        ep.elem_ty = types.t_ref(b.l.ts, types.t_void(b.l.ts))
+        emit(b2, ep)
+        var loaded = value(b2, types.t_ref(b.l.ts, types.t_void(b.l.ts)))
+        var ld = inst_new(IrTag.Load)
+        ld.dst = loaded
+        ld.a = elem_ptr
+        ld.ty = types.t_ref(b.l.ts, types.t_void(b.l.ts))
+        emit(b2, ld)
+        var typed = value(b2, types.t_ref(b.l.ts, ty))
+        var cast = inst_new(IrTag.Cast)
+        cast.dst = typed
+        cast.a = loaded
+        cast.from = types.t_ref(b.l.ts, types.t_void(b.l.ts))
+        cast.to = types.t_ref(b.l.ts, ty)
+        emit(b2, cast)
+        var val = value(b2, ty)
+        var ld2 = inst_new(IrTag.Load)
+        ld2.dst = val
+        ld2.a = typed
+        ld2.ty = ty
+        emit(b2, ld2)
+        env_set(b2.env, keys[i], val)
+    emit(b2, inst_safepoint())
+    lower_loop_values(b2, var_id, lo_v, hi_v, body)
+    if !b2.terminated:
+        ret_none(b2)
+    b.l.outlined.push(f)
+    return c_name
+
+fn lower_outlined_reduce_body(b ref Builder, var_id i32, keys vec(i32), body vec(ref typed.TStmt), reduce_var i32, elem_ty i32) str:
+    var name = b.func.name + "__reduce" + util.int_text(b.l.outlined.len as i64)
+    var c_name = b.func.c_name + "_reduce" + util.int_text(b.l.outlined.len as i64)
+    var f = function_new(name, c_name, types.t_void(b.l.ts))
+    var b2 = make Builder(b.l, f, 0, util.imap_new(), false, vec(ref LoopCtx)(0))
+    var ctx_v = value(b2, types.t_ref(b.l.ts, types.t_void(b.l.ts)))
+    var lo_v = value(b2, types.t_usize(b.l.ts))
+    var hi_v = value(b2, types.t_usize(b.l.ts))
+    var acc_v = value(b2, types.t_ref(b.l.ts, types.t_void(b.l.ts)))
+    f.params = vec4(ctx_v, lo_v, hi_v, acc_v)
+    for i in range(keys.len):
+        var ty = b.func.value_tys[env_get(b.env, keys[i])]
+        var index = const_value(b2, consts.cv_int(i as i64), types.t_usize(b.l.ts))
+        var elem_ptr = value(b2, types.t_ref(b.l.ts, types.t_void(b.l.ts)))
+        var ep = inst_new(IrTag.ElemPtr)
+        ep.dst = elem_ptr
+        ep.a = ctx_v
+        ep.b = index
+        ep.elem_ty = types.t_ref(b.l.ts, types.t_void(b.l.ts))
+        emit(b2, ep)
+        var loaded = value(b2, types.t_ref(b.l.ts, types.t_void(b.l.ts)))
+        var ld = inst_new(IrTag.Load)
+        ld.dst = loaded
+        ld.a = elem_ptr
+        ld.ty = types.t_ref(b.l.ts, types.t_void(b.l.ts))
+        emit(b2, ld)
+        var typed = value(b2, types.t_ref(b.l.ts, ty))
+        var cast = inst_new(IrTag.Cast)
+        cast.dst = typed
+        cast.a = loaded
+        cast.from = types.t_ref(b.l.ts, types.t_void(b.l.ts))
+        cast.to = types.t_ref(b.l.ts, ty)
+        emit(b2, cast)
+        var val = value(b2, ty)
+        var ld2 = inst_new(IrTag.Load)
+        ld2.dst = val
+        ld2.a = typed
+        ld2.ty = ty
+        emit(b2, ld2)
+        env_set(b2.env, keys[i], val)
+    emit(b2, inst_safepoint())
+    var typed_acc = value(b2, types.t_ref(b.l.ts, elem_ty))
+    var acc_cast = inst_new(IrTag.Cast)
+    acc_cast.dst = typed_acc
+    acc_cast.a = acc_v
+    acc_cast.from = types.t_ref(b.l.ts, types.t_void(b.l.ts))
+    acc_cast.to = types.t_ref(b.l.ts, elem_ty)
+    emit(b2, acc_cast)
+    var initial = value(b2, elem_ty)
+    var ild = inst_new(IrTag.Load)
+    ild.dst = initial
+    ild.a = typed_acc
+    ild.ty = elem_ty
+    emit(b2, ild)
+    env_set(b2.env, reduce_var, initial)
+    lower_loop_values(b2, var_id, lo_v, hi_v, body)
+    var out = env_get(b2.env, reduce_var)
+    if out < 0:
+        out = initial
+    var st = inst_new(IrTag.Store)
+    st.a = typed_acc
+    st.b = out
+    st.ty = elem_ty
+    emit(b2, st)
+    if !b2.terminated:
+        ret_none(b2)
+    b.l.outlined.push(f)
+    return c_name
+
+fn vec3(a i32, b i32, c i32) vec(i32):
+    var out = vec(i32)(0)
+    out.push(a)
+    out.push(b)
+    out.push(c)
+    return out
+
+fn vec4(a i32, b i32, c i32, d i32) vec(i32):
+    var out = vec(i32)(0)
+    out.push(a)
+    out.push(b)
+    out.push(c)
+    out.push(d)
+    return out
+
+fn lower_par(b ref Builder, s ref typed.TStmt):
+    var keys = sorted_keys(b.env)
+    if s.reduce_var >= 0:
+        var filtered = vec(i32)(0)
+        for i in range(keys.len):
+            if keys[i] != s.reduce_var:
+                filtered.push(keys[i])
+        keys = filtered
+    var ctx = build_capture_ctx(b, keys)
+    var lo = lower_expr(b, s.lo)
+    var hi = lower_expr(b, s.hi)
+    if s.reduce_var >= 0:
+        var acc_ty = b.func.value_tys[env_get(b.env, s.reduce_var)]
+        var acc = value(b, types.t_ref(b.l.ts, acc_ty))
+        var aa = inst_new(IrTag.Alloca)
+        aa.dst = acc
+        aa.ty = acc_ty
+        emit(b, aa)
+        var initial = env_get(b.env, s.reduce_var)
+        var st = inst_new(IrTag.Store)
+        st.a = acc
+        st.b = initial
+        st.ty = acc_ty
+        emit(b, st)
+        var body_name = lower_outlined_reduce_body(b, s.var_id, keys, s.then_body, s.reduce_var, acc_ty)
+        var ins = inst_new(IrTag.ParReduce)
+        ins.a = lo
+        ins.b = hi
+        ins.c = ctx
+        ins.dst = acc
+        ins.name = body_name
+        ins.elem_ty = acc_ty
+        ins.op = s.reduce_op
+        emit(b, ins)
+        var result = value(b, acc_ty)
+        var ld = inst_new(IrTag.Load)
+        ld.dst = result
+        ld.a = acc
+        ld.ty = acc_ty
+        emit(b, ld)
+        env_set(b.env, s.reduce_var, result)
+    else:
+        var body_name = lower_outlined_par_body(b, s.var_id, keys, s.then_body)
+        var ins = inst_new(IrTag.ParFor)
+        ins.a = lo
+        ins.b = hi
+        ins.c = ctx
+        ins.name = body_name
+        emit(b, ins)
+
+fn add_ctx_struct(l ref Lowerer, func_name str, fields vec(i32)) i32:
+    var id = l.next_struct_id
+    l.next_struct_id += 1
+    var name = func_name + "__spawn_ctx_" + util.int_text(id as i64)
+    var c_name = func_name + "__ctx" + util.int_text(id as i64)
+    var fis = types.field_vec()
+    for i in range(fields.len):
+        fis.push(types.field_info_new("a" + util.int_text(i as i64), fields[i], i as i32, ast.Span(0, 0, 0)))
+    l.extra_structs.push(types.struct_info_new(id, -1, name, c_name, vec(i32)(0), fis, ast.Span(0, 0, 0)))
+    return id
+
+fn lower_spawn(b ref Builder, inner ref typed.TExpr, future_ty i32) i32:
+    if inner.tag == typed.TExprTag.Call and inner.target == typed.TargetKind.Fn:
+        var vals = vec(i32)(0)
+        for i in range(inner.list.len):
+            vals.push(lower_expr(b, inner.list[i]))
+        var field_tys = vec(i32)(0)
+        for i in range(vals.len):
+            field_tys.push(b.func.value_tys[vals[i]])
+        var struct_id = add_ctx_struct(b.l, b.func.name, field_tys)
+        var ctx_ty = types.t_ref(b.l.ts, types.t_struct(b.l.ts, struct_id))
+        var ctx_val = value(b, ctx_ty)
+        var ns = inst_new(IrTag.NewStruct)
+        ns.dst = ctx_val
+        ns.struct_id = struct_id
+        ns.list = vals
+        emit(b, ns)
+        var name = b.func.name + "__spawn" + util.int_text(b.l.outlined.len as i64)
+        var c_name = b.func.c_name + "_spawn" + util.int_text(b.l.outlined.len as i64)
+        var f = function_new(name, c_name, types.t_void(b.l.ts))
+        var b2 = make Builder(b.l, f, 0, util.imap_new(), false, vec(ref LoopCtx)(0))
+        var ctx_v = value(b2, types.t_ref(b.l.ts, types.t_void(b.l.ts)))
+        var fut_v = value(b2, types.t_ref(b.l.ts, types.t_void(b.l.ts)))
+        f.params = vec2(ctx_v, fut_v)
+        emit(b2, inst_safepoint())
+        var typed_ctx = value(b2, ctx_ty)
+        var cast = inst_new(IrTag.Cast)
+        cast.dst = typed_ctx
+        cast.a = ctx_v
+        cast.from = types.t_ref(b.l.ts, types.t_void(b.l.ts))
+        cast.to = ctx_ty
+        emit(b2, cast)
+        var call_args = vec(i32)(0)
+        for i in range(field_tys.len):
+            var ty = field_tys[i]
+            var ptr = value(b2, types.t_ref(b.l.ts, ty))
+            var fp = inst_new(IrTag.FieldPtr)
+            fp.dst = ptr
+            fp.a = typed_ctx
+            fp.struct_id = struct_id
+            fp.field = i
+            fp.ty = ty
+            emit(b2, fp)
+            var val = value(b2, ty)
+            var ld = inst_new(IrTag.Load)
+            ld.dst = val
+            ld.a = ptr
+            ld.ty = ty
+            emit(b2, ld)
+            call_args.push(val)
+        if inner.ty == types.t_void(b.l.ts):
+            var call = inst_new(IrTag.Call)
+            call.dst = -1
+            call.target = typed.TargetKind.Fn
+            call.target_id = inner.target_id
+            call.list = call_args
+            call.ret = types.t_void(b.l.ts)
+            emit(b2, call)
+        else:
+            var result = value(b2, inner.ty)
+            var call = inst_new(IrTag.Call)
+            call.dst = result
+            call.target = typed.TargetKind.Fn
+            call.target_id = inner.target_id
+            call.list = call_args
+            call.ret = inner.ty
+            emit(b2, call)
+            var fs = inst_new(IrTag.FutureSet)
+            fs.a = fut_v
+            fs.b = result
+            fs.ty = inner.ty
+            emit(b2, fs)
+        if !b2.terminated:
+            ret_none(b2)
+        b.l.outlined.push(f)
+        var dst = value(b, future_ty)
+        var sp = inst_new(IrTag.Spawn)
+        sp.dst = dst
+        sp.name = c_name
+        sp.a = ctx_val
+        sp.ret = inner.ty
+        emit(b, sp)
+        return dst
+    var val = lower_expr(b, inner)
+    var dst = value(b, future_ty)
+    var ins = inst_new(IrTag.FutureReady)
+    ins.dst = dst
+    ins.a = val
+    ins.ty = inner.ty
+    emit(b, ins)
+    return dst
+
+export fn dump(m ref IrModule, ts ref types.TypeStore) str:
+    var out = ""
+    for i in range(m.funcs.len):
+        var f = m.funcs[i]
+        out = out + "fn " + f.name + " -> " + types.display(ts, f.ret) + " {\n"
+        for j in range(f.blocks.len):
+            out = out + "b" + util.int_text(j as i64) + ":\n"
+            var block = f.blocks[j]
+            for k in range(block.insts.len):
+                var ins = block.insts[k]
+                out = out + "  " + tag_name(ins.tag)
+                if ins.dst >= 0:
+                    out = out + " v" + util.int_text(ins.dst as i64) + ": " + types.display(ts, ins.ty)
+                out = out + "\n"
+            var t = block.term
+            if t.kind == TermKind.Br:
+                out = out + "  br b" + util.int_text(t.target as i64) + "\n"
+            elif t.kind == TermKind.CondBr:
+                out = out + "  condbr v" + util.int_text(t.cond as i64) + " b" + util.int_text(t.then_target as i64) + " b" + util.int_text(t.else_target as i64) + "\n"
+            elif t.kind == TermKind.Ret:
+                out = out + "  ret\n"
+            else:
+                out = out + "  unreachable\n"
+        out = out + "}\n\n"
+    return out
+
+fn tag_name(tag IrTag) str:
+    if tag == IrTag.Const:
+        return "const"
+    if tag == IrTag.Copy:
+        return "copy"
+    if tag == IrTag.Bin:
+        return "bin"
+    if tag == IrTag.Cmp:
+        return "cmp"
+    if tag == IrTag.Call:
+        return "call"
+    if tag == IrTag.Load:
+        return "load"
+    if tag == IrTag.Store:
+        return "store"
+    if tag == IrTag.VectorGet:
+        return "vecget"
+    if tag == IrTag.VectorSet:
+        return "vecset"
+    if tag == IrTag.Assert:
+        return "assert"
+    if tag == IrTag.Safepoint:
+        return "safepoint"
+    return "inst"

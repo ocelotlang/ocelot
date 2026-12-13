@@ -1,0 +1,760 @@
+## Indentation-sensitive lexer for Ocelot source text.
+
+use ast
+use diag
+use util
+
+export enum TokenKind:
+    Newline
+    Indent
+    Dedent
+    Eof
+    Int
+    Float
+    Str
+    Rune
+    Ident
+    KwFn
+    KwPure
+    KwStatic
+    KwConst
+    KwType
+    KwEnum
+    KwTrait
+    KwInst
+    KwReturn
+    KwIf
+    KwElif
+    KwElse
+    KwFor
+    KwIn
+    KwMatch
+    KwPar
+    KwWith
+    KwDefer
+    KwSpawn
+    KwTask
+    KwReduce
+    KwAs
+    KwWhere
+    KwSelf
+    KwRef
+    KwVar
+    KwBreak
+    KwContinue
+    KwPass
+    KwAssert
+    KwTest
+    KwUse
+    KwExport
+    KwImport
+    KwExtern
+    KwTrue
+    KwFalse
+    KwAnd
+    KwOr
+    KwNot
+    KwMake
+    KwAlloc
+    KwAllocUninit
+    KwIs
+    KwComptime
+    Plus
+    Minus
+    Star
+    Slash
+    Percent
+    EqEq
+    NotEq
+    Lt
+    Le
+    Gt
+    Ge
+    Assign
+    PlusEq
+    MinusEq
+    StarEq
+    SlashEq
+    PercentEq
+    Arrow
+    LParen
+    RParen
+    LBracket
+    RBracket
+    LBrace
+    RBrace
+    Comma
+    Colon
+    Dot
+    Ellipsis
+    Underscore
+    Question
+    Amp
+    Pipe
+    Caret
+    Tilde
+    Shl
+    Shr
+    Bang
+    Semicolon
+
+export type Token:
+    kind TokenKind
+    text str
+    ival i64
+    fval f64
+    start i32
+    end i32
+
+export type Lexer:
+    src str
+    file i32
+    pos i32
+    tokens vec(ref Token)
+    indents vec(i32)
+    at_line_start bool
+    paren_depth i32
+    d ref diag.Diags
+
+export fn lex(file i32, text str, d ref diag.Diags) vec(ref Token):
+    var l = make Lexer(text, file, 0, vec(ref Token)(0), vec(i32)(0), true, 0, d)
+    l.indents.push(0)
+    run(l)
+    return l.tokens
+
+fn push_tok(l ref Lexer, kind TokenKind, start i32, text str, ival i64, fval f64):
+    l.tokens.push(make Token(kind, text, ival, fval, start, l.pos))
+
+fn last_is(l ref Lexer, kind TokenKind) bool:
+    if l.tokens.len == 0:
+        return false
+    return l.tokens[l.tokens.len - 1].kind == kind
+
+fn peek(l ref Lexer) u8:
+    if l.pos >= l.src.len as i32:
+        return 0
+    return l.src.ptr()[l.pos]
+
+fn peek_at(l ref Lexer, n i32) u8:
+    var at = l.pos + n
+    if at >= l.src.len as i32:
+        return 0
+    return l.src.ptr()[at]
+
+fn run(l ref Lexer):
+    for l.pos < l.src.len as i32:
+        if l.at_line_start and l.paren_depth == 0:
+            if !handle_line_start(l):
+                break
+            continue
+        var b = peek(l)
+        if b == 32 or b == 9:
+            l.pos += 1
+        elif b == 35:
+            for l.pos < l.src.len as i32 and peek(l) != 10:
+                l.pos += 1
+        elif b == 10 or b == 13:
+            handle_newline(l)
+        elif b == 34:
+            string(l)
+        elif b == 39:
+            char_literal(l)
+        elif b >= 48 and b <= 57:
+            number(l)
+        elif util.is_alpha(b) or b >= 128:
+            ident(l)
+        else:
+            punct(l)
+    if !last_is(l, TokenKind.Newline) and !last_is(l, TokenKind.Indent) and !last_is(l, TokenKind.Dedent) and !last_is(l, TokenKind.Eof):
+        push_tok(l, TokenKind.Newline, l.pos, "", 0, 0.0)
+    for l.indents.len > 1:
+        l.indents.pop()
+        push_tok(l, TokenKind.Dedent, l.pos, "", 0, 0.0)
+    push_tok(l, TokenKind.Eof, l.pos, "", 0, 0.0)
+
+fn handle_line_start(l ref Lexer) bool:
+    l.at_line_start = false
+    var start = l.pos
+    var spaces = 0
+    for l.pos < l.src.len as i32:
+        var b = peek(l)
+        if b == 32:
+            l.pos += 1
+            spaces += 1
+        elif b == 9:
+            l.pos += 1
+            spaces += 4
+        else:
+            break
+    if l.pos >= l.src.len as i32:
+        return false
+    var b = peek(l)
+    if b == 10 or b == 13:
+        handle_newline(l)
+        l.at_line_start = true
+        return true
+    if b == 35:
+        for l.pos < l.src.len as i32 and peek(l) != 10:
+            l.pos += 1
+        if l.pos < l.src.len as i32:
+            handle_newline(l)
+        l.at_line_start = true
+        return true
+    var top = l.indents[l.indents.len - 1]
+    if spaces > top:
+        l.indents.push(spaces)
+        push_tok(l, TokenKind.Indent, start, "", 0, 0.0)
+    elif spaces < top:
+        for l.indents.len > 1 and l.indents[l.indents.len - 1] > spaces:
+            l.indents.pop()
+            push_tok(l, TokenKind.Dedent, start, "", 0, 0.0)
+        if l.indents[l.indents.len - 1] != spaces:
+            diag.error(l.d, "E0003", "inconsistent dedent", ast.Span(l.file, start, l.pos))
+            l.indents.push(spaces)
+    return true
+
+fn handle_newline(l ref Lexer):
+    var start = l.pos
+    if peek(l) == 13:
+        l.pos += 1
+        if peek(l) == 10:
+            l.pos += 1
+    else:
+        l.pos += 1
+    if l.paren_depth == 0:
+        if continues_with_dot(l) or continues_with_operator(l) or ends_with_operator(l):
+            return
+        if !last_is(l, TokenKind.Newline) and !last_is(l, TokenKind.Indent):
+            push_tok(l, TokenKind.Newline, start, "", 0, 0.0)
+        l.at_line_start = true
+
+fn continues_with_dot(l ref Lexer) bool:
+    var i = l.pos
+    for i < l.src.len as i32 and (l.src.ptr()[i] == 32 or l.src.ptr()[i] == 9):
+        i += 1
+    if i >= l.src.len as i32:
+        return false
+    return l.src.ptr()[i] == 46
+
+fn continues_with_operator(l ref Lexer) bool:
+    var i = l.pos
+    for i < l.src.len as i32 and (l.src.ptr()[i] == 32 or l.src.ptr()[i] == 9):
+        i += 1
+    if i >= l.src.len as i32:
+        return false
+    var first = l.src.ptr()[i]
+    if first == 43 or first == 45 or first == 42 or first == 47 or first == 37 or first == 38 or first == 124 or first == 94 or first == 60 or first == 62:
+        return true
+    if first == 61:
+        return peek_rel(l, i + 1) == 61
+    if first == 33:
+        return peek_rel(l, i + 1) == 61
+    if first == 97:
+        return word_at(l, i, "and") or word_at(l, i, "as")
+    if first == 111:
+        return word_at(l, i, "or")
+    if first == 105:
+        return word_at(l, i, "is")
+    return false
+
+fn peek_rel(l ref Lexer, at i32) u8:
+    if at >= l.src.len as i32:
+        return 0
+    return l.src.ptr()[at]
+
+fn word_at(l ref Lexer, at i32, word str) bool:
+    var end = at + word.len as i32
+    if end > l.src.len as i32:
+        return false
+    var p = l.src.ptr()
+    var w = word.ptr()
+    for j in range(word.len as i32):
+        if p[at + j] != w[j]:
+            return false
+    if end < l.src.len as i32:
+        var b = p[end]
+        if util.is_alnum(b):
+            return false
+    return true
+
+fn ends_with_operator(l ref Lexer) bool:
+    if l.tokens.len == 0:
+        return false
+    var k = l.tokens[l.tokens.len - 1].kind
+    return k == TokenKind.Plus or k == TokenKind.Minus or k == TokenKind.Star or k == TokenKind.Slash or k == TokenKind.Percent or k == TokenKind.EqEq or k == TokenKind.NotEq or k == TokenKind.Lt or k == TokenKind.Le or k == TokenKind.Gt or k == TokenKind.Ge or k == TokenKind.Amp or k == TokenKind.Pipe or k == TokenKind.Caret or k == TokenKind.Shl or k == TokenKind.Shr or k == TokenKind.KwAnd or k == TokenKind.KwOr or k == TokenKind.KwAs or k == TokenKind.KwIs
+
+fn number(l ref Lexer):
+    var start = l.pos
+    var buf = vec(u8)(0)
+    var is_float = false
+    if peek(l) == 48 and (peek_at(l, 1) == 120 or peek_at(l, 1) == 88):
+        l.pos += 2
+        var value i64 = 0
+        for util.is_hex(peek(l)) or peek(l) == 95:
+            if peek(l) != 95:
+                value = value * 16 + util.hex_value(peek(l)) as i64
+            l.pos += 1
+        push_tok(l, TokenKind.Int, start, "", value, 0.0)
+        return
+    if peek(l) == 48 and (peek_at(l, 1) == 98 or peek_at(l, 1) == 66):
+        l.pos += 2
+        var value i64 = 0
+        for peek(l) == 48 or peek(l) == 49 or peek(l) == 95:
+            if peek(l) != 95:
+                value = value * 2 + (peek(l) - 48) as i64
+            l.pos += 1
+        push_tok(l, TokenKind.Int, start, "", value, 0.0)
+        return
+    for util.is_digit(peek(l)) or peek(l) == 95:
+        if peek(l) != 95:
+            buf.push(peek(l))
+        l.pos += 1
+    if peek(l) == 46 and util.is_digit(peek_at(l, 1)):
+        is_float = true
+        buf.push(46)
+        l.pos += 1
+        for util.is_digit(peek(l)) or peek(l) == 95:
+            if peek(l) != 95:
+                buf.push(peek(l))
+            l.pos += 1
+    if peek(l) == 101 or peek(l) == 69:
+        is_float = true
+        buf.push(101)
+        l.pos += 1
+        if peek(l) == 43 or peek(l) == 45:
+            buf.push(peek(l))
+            l.pos += 1
+        for util.is_digit(peek(l)) or peek(l) == 95:
+            if peek(l) != 95:
+                buf.push(peek(l))
+            l.pos += 1
+    var text = buf.to_str()
+    if is_float:
+        push_tok(l, TokenKind.Float, start, text, 0, parse_float(text))
+    else:
+        push_tok(l, TokenKind.Int, start, text, parse_int(text), 0.0)
+
+fn parse_int(text str) i64:
+    var value i64 = 0
+    var p = text.ptr()
+    for i in range(text.len):
+        value = value * 10 + (p[i] - 48) as i64
+    return value
+
+fn parse_float(text str) f64:
+    var value = 0.0
+    var p = text.ptr()
+    var i = 0
+    var frac = false
+    var scale = 1.0
+    var exp = 0
+    var exp_neg = false
+    for i < text.len as i32:
+        var b = p[i]
+        if b == 46:
+            frac = true
+            i += 1
+            continue
+        if b == 101 or b == 69:
+            i += 1
+            if i < text.len as i32 and p[i] == 45:
+                exp_neg = true
+                i += 1
+            elif i < text.len as i32 and p[i] == 43:
+                i += 1
+            for i < text.len as i32 and util.is_digit(p[i]):
+                exp = exp * 10 + (p[i] - 48) as i32
+                i += 1
+            break
+        if util.is_digit(b):
+            if frac:
+                scale = scale * 10.0
+                value = value + (b - 48) as f64 / scale
+            else:
+                value = value * 10.0 + (b - 48) as f64
+        i += 1
+    for exp > 0:
+        if exp_neg:
+            value = value / 10.0
+        else:
+            value = value * 10.0
+        exp -= 1
+    return value
+
+fn ident(l ref Lexer):
+    var start = l.pos
+    var buf = vec(u8)(0)
+    for l.pos < l.src.len as i32:
+        var b = peek(l)
+        if util.is_alnum(b) or b >= 128:
+            buf.push(b)
+            l.pos += 1
+        else:
+            break
+    var text = buf.to_str()
+    push_tok(l, ident_kind(text), start, text, 0, 0.0)
+
+fn ident_kind(text str) TokenKind:
+    if text == "fn":
+        return TokenKind.KwFn
+    if text == "pure":
+        return TokenKind.KwPure
+    if text == "static":
+        return TokenKind.KwStatic
+    if text == "const":
+        return TokenKind.KwConst
+    if text == "type":
+        return TokenKind.KwType
+    if text == "enum":
+        return TokenKind.KwEnum
+    if text == "trait":
+        return TokenKind.KwTrait
+    if text == "inst":
+        return TokenKind.KwInst
+    if text == "return":
+        return TokenKind.KwReturn
+    if text == "if":
+        return TokenKind.KwIf
+    if text == "elif":
+        return TokenKind.KwElif
+    if text == "else":
+        return TokenKind.KwElse
+    if text == "for":
+        return TokenKind.KwFor
+    if text == "in":
+        return TokenKind.KwIn
+    if text == "match":
+        return TokenKind.KwMatch
+    if text == "par":
+        return TokenKind.KwPar
+    if text == "with":
+        return TokenKind.KwWith
+    if text == "defer":
+        return TokenKind.KwDefer
+    if text == "spawn":
+        return TokenKind.KwSpawn
+    if text == "task":
+        return TokenKind.KwTask
+    if text == "reduce":
+        return TokenKind.KwReduce
+    if text == "as":
+        return TokenKind.KwAs
+    if text == "where":
+        return TokenKind.KwWhere
+    if text == "Self":
+        return TokenKind.KwSelf
+    if text == "ref":
+        return TokenKind.KwRef
+    if text == "var":
+        return TokenKind.KwVar
+    if text == "break":
+        return TokenKind.KwBreak
+    if text == "continue":
+        return TokenKind.KwContinue
+    if text == "pass":
+        return TokenKind.KwPass
+    if text == "assert":
+        return TokenKind.KwAssert
+    if text == "test":
+        return TokenKind.KwTest
+    if text == "use":
+        return TokenKind.KwUse
+    if text == "export":
+        return TokenKind.KwExport
+    if text == "import":
+        return TokenKind.KwImport
+    if text == "extern":
+        return TokenKind.KwExtern
+    if text == "true":
+        return TokenKind.KwTrue
+    if text == "false":
+        return TokenKind.KwFalse
+    if text == "and":
+        return TokenKind.KwAnd
+    if text == "or":
+        return TokenKind.KwOr
+    if text == "not":
+        return TokenKind.KwNot
+    if text == "make":
+        return TokenKind.KwMake
+    if text == "alloc":
+        return TokenKind.KwAlloc
+    if text == "alloc_uninit":
+        return TokenKind.KwAllocUninit
+    if text == "is":
+        return TokenKind.KwIs
+    if text == "comptime":
+        return TokenKind.KwComptime
+    if text == "_":
+        return TokenKind.Underscore
+    return TokenKind.Ident
+
+fn string(l ref Lexer):
+    var start = l.pos
+    l.pos += 1
+    var out = vec(u8)(0)
+    for l.pos < l.src.len as i32:
+        var b = peek(l)
+        if b == 34:
+            l.pos += 1
+            push_tok(l, TokenKind.Str, start, out.to_str(), 0, 0.0)
+            return
+        if b == 10 or b == 13:
+            break
+        if b == 92:
+            l.pos += 1
+            if l.pos >= l.src.len as i32:
+                break
+            var esc = peek(l)
+            l.pos += 1
+            if esc == 110:
+                out.push(10)
+            elif esc == 116:
+                out.push(9)
+            elif esc == 114:
+                out.push(13)
+            elif esc == 92:
+                out.push(92)
+            elif esc == 34:
+                out.push(34)
+            elif esc == 39:
+                out.push(39)
+            elif esc == 48:
+                out.push(0)
+            elif esc == 120:
+                var h1 = peek(l)
+                var h2 = peek_at(l, 1)
+                if util.is_hex(h1) and util.is_hex(h2):
+                    out.push((util.hex_value(h1) * 16 + util.hex_value(h2)) as u8)
+                    l.pos += 2
+            elif esc == 117:
+                var cp = unicode_escape(l, start)
+                push_utf8(out, cp)
+            else:
+                out.push(esc)
+            continue
+        out.push(b)
+        l.pos += 1
+    diag.error(l.d, "E0005", "unterminated string literal", ast.Span(l.file, start, l.pos))
+    push_tok(l, TokenKind.Str, start, out.to_str(), 0, 0.0)
+
+fn char_literal(l ref Lexer):
+    var start = l.pos
+    l.pos += 1
+    var value i64 = 0
+    if l.pos < l.src.len as i32:
+        var b = peek(l)
+        if b == 92:
+            l.pos += 1
+            var esc = peek(l)
+            l.pos += 1
+            if esc == 110:
+                value = 10
+            elif esc == 116:
+                value = 9
+            elif esc == 114:
+                value = 13
+            elif esc == 92:
+                value = 92
+            elif esc == 39:
+                value = 39
+            elif esc == 48:
+                value = 0
+            elif esc == 117:
+                value = unicode_escape(l, start)
+            else:
+                value = esc as i64
+        else:
+            var decoded = decode_rune(l, l.pos)
+            value = decoded / 1000000
+            l.pos += (decoded % 1000000) as i32
+    if peek(l) == 39:
+        l.pos += 1
+    else:
+        diag.error(l.d, "E0006", "unterminated rune literal", ast.Span(l.file, start, l.pos))
+    push_tok(l, TokenKind.Rune, start, "", value, 0.0)
+
+fn decode_rune(l ref Lexer, at i32) i64:
+    var p = l.src.ptr()
+    var b = p[at]
+    if b < 128:
+        return (b as i64) * 1000000 + 1
+    var need = 2
+    var value = (b & 31) as i64
+    if b >= 240:
+        need = 4
+        value = (b & 7) as i64
+    elif b >= 224:
+        need = 3
+        value = (b & 15) as i64
+    var i = 1
+    for i < need and at + i < l.src.len as i32:
+        value = (value << 6) | (p[at + i] & 63) as i64
+        i += 1
+    return value * 1000000 + need as i64
+
+fn unicode_escape(l ref Lexer, start i32) i64:
+    if peek(l) == 123:
+        l.pos += 1
+    else:
+        diag.error(l.d, "E0006", "expected `{` after `\\u`", ast.Span(l.file, start, l.pos))
+        return 65533
+    var value i64 = 0
+    for util.is_hex(peek(l)):
+        value = value * 16 + util.hex_value(peek(l)) as i64
+        l.pos += 1
+    if peek(l) == 125:
+        l.pos += 1
+    else:
+        diag.error(l.d, "E0006", "expected `}` after unicode escape", ast.Span(l.file, start, l.pos))
+    return value
+
+fn push_utf8(out vec(u8), cp i64):
+    if cp < 128:
+        out.push(cp as u8)
+    elif cp < 2048:
+        out.push((192 | (cp >> 6)) as u8)
+        out.push((128 | (cp & 63)) as u8)
+    elif cp < 65536:
+        out.push((224 | (cp >> 12)) as u8)
+        out.push((128 | ((cp >> 6) & 63)) as u8)
+        out.push((128 | (cp & 63)) as u8)
+    else:
+        out.push((240 | (cp >> 18)) as u8)
+        out.push((128 | ((cp >> 12) & 63)) as u8)
+        out.push((128 | ((cp >> 6) & 63)) as u8)
+        out.push((128 | (cp & 63)) as u8)
+
+fn punct(l ref Lexer):
+    var start = l.pos
+    var b = peek(l)
+    var b1 = peek_at(l, 1)
+    if b == 43 and b1 == 61:
+        l.pos += 2
+        push_tok(l, TokenKind.PlusEq, start, "", 0, 0.0)
+    elif b == 43:
+        l.pos += 1
+        push_tok(l, TokenKind.Plus, start, "", 0, 0.0)
+    elif b == 45 and b1 == 61:
+        l.pos += 2
+        push_tok(l, TokenKind.MinusEq, start, "", 0, 0.0)
+    elif b == 45 and b1 == 62:
+        l.pos += 2
+        push_tok(l, TokenKind.Arrow, start, "", 0, 0.0)
+    elif b == 45:
+        l.pos += 1
+        push_tok(l, TokenKind.Minus, start, "", 0, 0.0)
+    elif b == 42 and b1 == 61:
+        l.pos += 2
+        push_tok(l, TokenKind.StarEq, start, "", 0, 0.0)
+    elif b == 42:
+        l.pos += 1
+        push_tok(l, TokenKind.Star, start, "", 0, 0.0)
+    elif b == 47 and b1 == 61:
+        l.pos += 2
+        push_tok(l, TokenKind.SlashEq, start, "", 0, 0.0)
+    elif b == 47:
+        l.pos += 1
+        push_tok(l, TokenKind.Slash, start, "", 0, 0.0)
+    elif b == 37 and b1 == 61:
+        l.pos += 2
+        push_tok(l, TokenKind.PercentEq, start, "", 0, 0.0)
+    elif b == 37:
+        l.pos += 1
+        push_tok(l, TokenKind.Percent, start, "", 0, 0.0)
+    elif b == 61 and b1 == 62:
+        l.pos += 2
+        push_tok(l, TokenKind.Arrow, start, "", 0, 0.0)
+    elif b == 61 and b1 == 61:
+        l.pos += 2
+        push_tok(l, TokenKind.EqEq, start, "", 0, 0.0)
+    elif b == 61:
+        l.pos += 1
+        push_tok(l, TokenKind.Assign, start, "", 0, 0.0)
+    elif b == 33 and b1 == 61:
+        l.pos += 2
+        push_tok(l, TokenKind.NotEq, start, "", 0, 0.0)
+    elif b == 33:
+        l.pos += 1
+        push_tok(l, TokenKind.Bang, start, "", 0, 0.0)
+    elif b == 60 and b1 == 61:
+        l.pos += 2
+        push_tok(l, TokenKind.Le, start, "", 0, 0.0)
+    elif b == 60 and b1 == 60:
+        l.pos += 2
+        push_tok(l, TokenKind.Shl, start, "", 0, 0.0)
+    elif b == 60:
+        l.pos += 1
+        push_tok(l, TokenKind.Lt, start, "", 0, 0.0)
+    elif b == 62 and b1 == 61:
+        l.pos += 2
+        push_tok(l, TokenKind.Ge, start, "", 0, 0.0)
+    elif b == 62 and b1 == 62:
+        l.pos += 2
+        push_tok(l, TokenKind.Shr, start, "", 0, 0.0)
+    elif b == 62:
+        l.pos += 1
+        push_tok(l, TokenKind.Gt, start, "", 0, 0.0)
+    elif b == 40:
+        l.pos += 1
+        l.paren_depth += 1
+        push_tok(l, TokenKind.LParen, start, "", 0, 0.0)
+    elif b == 41:
+        l.pos += 1
+        l.paren_depth -= 1
+        if l.paren_depth < 0:
+            l.paren_depth = 0
+        push_tok(l, TokenKind.RParen, start, "", 0, 0.0)
+    elif b == 91:
+        l.pos += 1
+        push_tok(l, TokenKind.LBracket, start, "", 0, 0.0)
+    elif b == 93:
+        l.pos += 1
+        push_tok(l, TokenKind.RBracket, start, "", 0, 0.0)
+    elif b == 123:
+        l.pos += 1
+        push_tok(l, TokenKind.LBrace, start, "", 0, 0.0)
+    elif b == 125:
+        l.pos += 1
+        push_tok(l, TokenKind.RBrace, start, "", 0, 0.0)
+    elif b == 44:
+        l.pos += 1
+        push_tok(l, TokenKind.Comma, start, "", 0, 0.0)
+    elif b == 58:
+        l.pos += 1
+        push_tok(l, TokenKind.Colon, start, "", 0, 0.0)
+    elif b == 46:
+        if peek_at(l, 1) == 46 and peek_at(l, 2) == 46:
+            l.pos += 3
+            push_tok(l, TokenKind.Ellipsis, start, "", 0, 0.0)
+        else:
+            l.pos += 1
+            push_tok(l, TokenKind.Dot, start, "", 0, 0.0)
+    elif b == 63:
+        l.pos += 1
+        push_tok(l, TokenKind.Question, start, "", 0, 0.0)
+    elif b == 38 and b1 == 38:
+        l.pos += 2
+        push_tok(l, TokenKind.KwAnd, start, "", 0, 0.0)
+    elif b == 38:
+        l.pos += 1
+        push_tok(l, TokenKind.Amp, start, "", 0, 0.0)
+    elif b == 124 and b1 == 124:
+        l.pos += 2
+        push_tok(l, TokenKind.KwOr, start, "", 0, 0.0)
+    elif b == 124:
+        l.pos += 1
+        push_tok(l, TokenKind.Pipe, start, "", 0, 0.0)
+    elif b == 94:
+        l.pos += 1
+        push_tok(l, TokenKind.Caret, start, "", 0, 0.0)
+    elif b == 126:
+        l.pos += 1
+        push_tok(l, TokenKind.Tilde, start, "", 0, 0.0)
+    elif b == 59:
+        l.pos += 1
+        push_tok(l, TokenKind.Semicolon, start, "", 0, 0.0)
+    else:
+        l.pos += 1
+        diag.error(l.d, "E0007", "unexpected character", ast.Span(l.file, start, l.pos))
+        push_tok(l, TokenKind.Eof, start, "", 0, 0.0)

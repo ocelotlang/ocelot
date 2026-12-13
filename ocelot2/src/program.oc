@@ -1,0 +1,54 @@
+## Semantic program representation shared by the interpreter and code generator.
+
+use consts
+use types
+use typed
+use util
+
+export type Program:
+    ts ref types.TypeStore
+    funcs vec(ref typed.TFunction)
+    structs vec(ref types.StructInfo)
+    enums vec(ref types.EnumInfo)
+    const_names vec(str)
+    const_vals vec(ref consts.CVal)
+    externs vec(ref types.ExternInfo)
+    module str
+
+export fn program_new(module str) ref Program:
+    return make Program(types.ts_new(), typed.tfunc_vec(), types.struct_vec(), types.enum_vec(), vec(str)(0), consts.cval_vec(), types.extern_vec(), module)
+
+export fn struct_vec() vec(ref types.StructInfo):
+    return types.struct_vec()
+
+export fn extern_vec() vec(ref types.ExternInfo):
+    return types.extern_vec()
+
+export fn fn_by_id(p ref Program, id i32) ref typed.TFunction:
+    return p.funcs[id]
+
+export fn struct_by_id(p ref Program, id i32) ref types.StructInfo:
+    return p.structs[id]
+
+export fn enum_by_id(p ref Program, id i32) ref types.EnumInfo:
+    return p.enums[id]
+
+export fn const_get(p ref Program, name str) ref consts.CVal:
+    for i in range(p.const_names.len):
+        if p.const_names[i] == name:
+            return p.const_vals[i]
+    return 0 as ref consts.CVal
+
+export fn const_has(p ref Program, name str) bool:
+    for i in range(p.const_names.len):
+        if p.const_names[i] == name:
+            return true
+    return false
+
+export fn const_set(p ref Program, name str, value ref consts.CVal):
+    for i in range(p.const_names.len):
+        if p.const_names[i] == name:
+            p.const_vals[i] = value
+            return
+    p.const_names.push(name)
+    p.const_vals.push(value)

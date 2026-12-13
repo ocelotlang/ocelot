@@ -1,0 +1,559 @@
+## Type interning, type constructors, and shared semantic program metadata.
+
+use ast
+use util
+
+export enum IntKind:
+    I8
+    I16
+    I32
+    I64
+    U8
+    U16
+    U32
+    U64
+    Isize
+    Usize
+
+export enum FloatKind:
+    F32
+    F64
+
+export enum TyKind:
+    Void
+    Bool
+    Str
+    Rune
+    Int
+    Float
+    Ref
+    Ptr
+    Vector
+    Future
+    Slice
+    Chan
+    Atomic
+    Lock
+    Fn
+    Struct
+    Enum
+    Array
+    Tuple
+    Param
+    Value
+    Infer
+    Never
+
+export type TyNode:
+    kind TyKind
+    a i32
+    n i32
+    list vec(i32)
+    value i64
+
+export type TypeStore:
+    nodes vec(ref TyNode)
+    infer_count i32
+
+export type FieldInfo:
+    name str
+    ty i32
+    index i32
+    span ast.Span
+
+export type StructInfo:
+    id i32
+    def_index i32
+    name str
+    c_name str
+    args vec(i32)
+    fields vec(ref FieldInfo)
+    span ast.Span
+
+export type EnumVariantInfo:
+    name str
+    payload i32
+    tag i32
+    span ast.Span
+
+export type EnumInfo:
+    id i32
+    def_index i32
+    name str
+    c_name str
+    args vec(i32)
+    variants vec(ref EnumVariantInfo)
+    span ast.Span
+
+export type ExternInfo:
+    name str
+    symbol str
+    abi str
+    library str
+    params vec(i32)
+    variadic bool
+    ret i32
+    span ast.Span
+
+export fn ts_new() ref TypeStore:
+    return make TypeStore(vec(ref TyNode)(0), 0)
+
+fn mk(ts ref TypeStore, kind TyKind, a i32, n i32, list vec(i32), value i64) i32:
+    for i in range(ts.nodes.len):
+        var node = ts.nodes[i]
+        if node.kind == kind and node.a == a and node.n == n and node.value == value and node.list.len == list.len:
+            var same = true
+            for j in range(list.len):
+                if node.list[j] != list[j]:
+                    same = false
+                    break
+            if same:
+                return i as i32
+    var id = ts.nodes.len as i32
+    ts.nodes.push(make TyNode(kind, a, n, list, value))
+    return id
+
+export fn t_void(ts ref TypeStore) i32:
+    return mk(ts, TyKind.Void, 0, 0, vec(i32)(0), 0)
+
+export fn t_bool(ts ref TypeStore) i32:
+    return mk(ts, TyKind.Bool, 0, 0, vec(i32)(0), 0)
+
+export fn t_str(ts ref TypeStore) i32:
+    return mk(ts, TyKind.Str, 0, 0, vec(i32)(0), 0)
+
+export fn t_rune(ts ref TypeStore) i32:
+    return mk(ts, TyKind.Rune, 0, 0, vec(i32)(0), 0)
+
+export fn t_int(ts ref TypeStore, k IntKind) i32:
+    return mk(ts, TyKind.Int, 0, k as i32, vec(i32)(0), 0)
+
+export fn t_float(ts ref TypeStore, k FloatKind) i32:
+    return mk(ts, TyKind.Float, 0, k as i32, vec(i32)(0), 0)
+
+export fn t_i32(ts ref TypeStore) i32:
+    return t_int(ts, IntKind.I32)
+
+export fn t_i64(ts ref TypeStore) i32:
+    return t_int(ts, IntKind.I64)
+
+export fn t_u32(ts ref TypeStore) i32:
+    return t_int(ts, IntKind.U32)
+
+export fn t_u64(ts ref TypeStore) i32:
+    return t_int(ts, IntKind.U64)
+
+export fn t_usize(ts ref TypeStore) i32:
+    return t_int(ts, IntKind.Usize)
+
+export fn t_f64(ts ref TypeStore) i32:
+    return t_float(ts, FloatKind.F64)
+
+export fn t_ref(ts ref TypeStore, inner i32) i32:
+    return mk(ts, TyKind.Ref, inner, 0, vec(i32)(0), 0)
+
+export fn t_ptr(ts ref TypeStore, inner i32) i32:
+    return mk(ts, TyKind.Ptr, inner, 0, vec(i32)(0), 0)
+
+export fn t_vec(ts ref TypeStore, inner i32) i32:
+    return mk(ts, TyKind.Vector, inner, 0, vec(i32)(0), 0)
+
+export fn t_future(ts ref TypeStore, inner i32) i32:
+    return mk(ts, TyKind.Future, inner, 0, vec(i32)(0), 0)
+
+export fn t_slice(ts ref TypeStore, inner i32) i32:
+    return mk(ts, TyKind.Slice, inner, 0, vec(i32)(0), 0)
+
+export fn t_chan(ts ref TypeStore, inner i32) i32:
+    return mk(ts, TyKind.Chan, inner, 0, vec(i32)(0), 0)
+
+export fn t_atomic(ts ref TypeStore, inner i32) i32:
+    return mk(ts, TyKind.Atomic, inner, 0, vec(i32)(0), 0)
+
+export fn t_lock(ts ref TypeStore, inner i32) i32:
+    return mk(ts, TyKind.Lock, inner, 0, vec(i32)(0), 0)
+
+export fn t_fn(ts ref TypeStore, params vec(i32), ret i32) i32:
+    return mk(ts, TyKind.Fn, ret, 0, params, 0)
+
+export fn t_struct(ts ref TypeStore, id i32) i32:
+    return mk(ts, TyKind.Struct, 0, id, vec(i32)(0), 0)
+
+export fn t_enum(ts ref TypeStore, id i32) i32:
+    return mk(ts, TyKind.Enum, 0, id, vec(i32)(0), 0)
+
+export fn t_array(ts ref TypeStore, elem i32, n i32) i32:
+    return mk(ts, TyKind.Array, elem, n, vec(i32)(0), 0)
+
+export fn t_tuple(ts ref TypeStore, items vec(i32)) i32:
+    return mk(ts, TyKind.Tuple, 0, 0, items, 0)
+
+export fn t_param(ts ref TypeStore, index i32) i32:
+    return mk(ts, TyKind.Param, 0, index, vec(i32)(0), 0)
+
+export fn t_value(ts ref TypeStore, value i64) i32:
+    return mk(ts, TyKind.Value, 0, 0, vec(i32)(0), value)
+
+export fn t_infer(ts ref TypeStore) i32:
+    var id = ts.infer_count
+    ts.infer_count += 1
+    return mk(ts, TyKind.Infer, 0, id, vec(i32)(0), 0)
+
+export fn t_never(ts ref TypeStore) i32:
+    return mk(ts, TyKind.Never, 0, 0, vec(i32)(0), 0)
+
+export fn node(ts ref TypeStore, ty i32) ref TyNode:
+    if ty < 0 or ty >= ts.nodes.len:
+        return ts.nodes[0]
+    return ts.nodes[ty]
+
+export fn kind(ts ref TypeStore, ty i32) TyKind:
+    return node(ts, ty).kind
+
+export fn inner(ts ref TypeStore, ty i32) i32:
+    return node(ts, ty).a
+
+export fn is_int(ts ref TypeStore, ty i32) bool:
+    return kind(ts, ty) == TyKind.Int
+
+export fn is_float(ts ref TypeStore, ty i32) bool:
+    return kind(ts, ty) == TyKind.Float
+
+export fn is_numeric(ts ref TypeStore, ty i32) bool:
+    return is_int(ts, ty) or is_float(ts, ty)
+
+export fn int_kind(ts ref TypeStore, ty i32) IntKind:
+    return node(ts, ty).n as IntKind
+
+export fn float_kind(ts ref TypeStore, ty i32) FloatKind:
+    return node(ts, ty).n as FloatKind
+
+export fn int_signed(k IntKind) bool:
+    return k == IntKind.I8 or k == IntKind.I16 or k == IntKind.I32 or k == IntKind.I64 or k == IntKind.Isize
+
+export fn int_bits(k IntKind) i32:
+    if k == IntKind.I8 or k == IntKind.U8:
+        return 8
+    if k == IntKind.I16 or k == IntKind.U16:
+        return 16
+    if k == IntKind.I32 or k == IntKind.U32:
+        return 32
+    if k == IntKind.I64 or k == IntKind.U64:
+        return 64
+    return 64
+
+export fn int_name(k IntKind) str:
+    if k == IntKind.I8:
+        return "i8"
+    if k == IntKind.I16:
+        return "i16"
+    if k == IntKind.I32:
+        return "i32"
+    if k == IntKind.I64:
+        return "i64"
+    if k == IntKind.U8:
+        return "u8"
+    if k == IntKind.U16:
+        return "u16"
+    if k == IntKind.U32:
+        return "u32"
+    if k == IntKind.U64:
+        return "u64"
+    if k == IntKind.Isize:
+        return "isize"
+    return "usize"
+
+export fn int_cname(k IntKind) str:
+    if k == IntKind.I8:
+        return "int8_t"
+    if k == IntKind.I16:
+        return "int16_t"
+    if k == IntKind.I32:
+        return "int32_t"
+    if k == IntKind.I64:
+        return "int64_t"
+    if k == IntKind.U8:
+        return "uint8_t"
+    if k == IntKind.U16:
+        return "uint16_t"
+    if k == IntKind.U32:
+        return "uint32_t"
+    if k == IntKind.U64:
+        return "uint64_t"
+    if k == IntKind.Isize:
+        return "intptr_t"
+    return "uintptr_t"
+
+export fn int_from_name(name str) i32:
+    if name == "i8":
+        return 0
+    if name == "i16":
+        return 1
+    if name == "i32":
+        return 2
+    if name == "i64":
+        return 3
+    if name == "u8":
+        return 4
+    if name == "u16":
+        return 5
+    if name == "u32":
+        return 6
+    if name == "u64":
+        return 7
+    if name == "isize":
+        return 8
+    if name == "usize":
+        return 9
+    return -1
+
+export fn float_name(k FloatKind) str:
+    if k == FloatKind.F32:
+        return "f32"
+    return "f64"
+
+export fn float_cname(k FloatKind) str:
+    if k == FloatKind.F32:
+        return "float"
+    return "double"
+
+export fn float_from_name(name str) i32:
+    if name == "f32":
+        return 0
+    if name == "f64":
+        return 1
+    return -1
+
+export fn default_int_kind(value i64) IntKind:
+    if value >= -2147483648 and value <= 2147483647:
+        return IntKind.I32
+    return IntKind.I64
+
+export fn int_fits(k IntKind, value i64) bool:
+    if int_signed(k):
+        var bits = int_bits(k)
+        if bits >= 64:
+            return true
+        var bound = 1 as i64 << (bits - 1)
+        return value >= -bound and value < bound
+    if value < 0:
+        return false
+    var bits = int_bits(k)
+    if bits >= 64:
+        return true
+    return value < (1 as i64 << bits)
+
+export fn common_numeric(ts ref TypeStore, a i32, b i32) i32:
+    if a == b:
+        return a
+    if is_float(ts, a) and is_float(ts, b):
+        if float_kind(ts, a) == FloatKind.F64 or float_kind(ts, b) == FloatKind.F64:
+            return t_f64(ts)
+        return t_float(ts, FloatKind.F32)
+    if is_float(ts, a) and is_int(ts, b):
+        return t_float(ts, float_kind(ts, a))
+    if is_int(ts, a) and is_float(ts, b):
+        return t_float(ts, float_kind(ts, b))
+    if is_int(ts, a) and is_int(ts, b):
+        var ka = int_kind(ts, a)
+        var kb = int_kind(ts, b)
+        if ka == kb:
+            return a
+        if int_signed(ka) == int_signed(kb):
+            if int_bits(ka) >= int_bits(kb):
+                return a
+            return b
+        var signed = ka
+        var unsigned = kb
+        if int_signed(kb):
+            signed = kb
+            unsigned = ka
+        if int_bits(signed) > int_bits(unsigned):
+            return t_int(ts, signed)
+        return t_int(ts, unsigned)
+    return a
+
+export fn contains_refs(ts ref TypeStore, ty i32, structs vec(ref StructInfo), enums vec(ref EnumInfo)) bool:
+    var n = node(ts, ty)
+    if n.kind == TyKind.Ref or n.kind == TyKind.Vector or n.kind == TyKind.Future or n.kind == TyKind.Slice or n.kind == TyKind.Str or n.kind == TyKind.Chan or n.kind == TyKind.Atomic or n.kind == TyKind.Lock:
+        return true
+    if n.kind == TyKind.Struct:
+        if n.n >= 0 and n.n < structs.len:
+            var s = structs[n.n]
+            for i in range(s.fields.len):
+                if contains_refs(ts, s.fields[i].ty, structs, enums):
+                    return true
+        return false
+    if n.kind == TyKind.Enum:
+        if n.n >= 0 and n.n < enums.len:
+            var e = enums[n.n]
+            for i in range(e.variants.len):
+                if e.variants[i].payload >= 0 and contains_refs(ts, e.variants[i].payload, structs, enums):
+                    return true
+        return false
+    if n.kind == TyKind.Array:
+        return contains_refs(ts, n.a, structs, enums)
+    if n.kind == TyKind.Tuple:
+        for i in range(n.list.len):
+            if contains_refs(ts, n.list[i], structs, enums):
+                return true
+    return false
+
+export fn display(ts ref TypeStore, ty i32) str:
+    var n = node(ts, ty)
+    if n.kind == TyKind.Void:
+        return "void"
+    if n.kind == TyKind.Bool:
+        return "bool"
+    if n.kind == TyKind.Str:
+        return "str"
+    if n.kind == TyKind.Rune:
+        return "rune"
+    if n.kind == TyKind.Int:
+        return int_name(n.n as IntKind)
+    if n.kind == TyKind.Float:
+        return float_name(n.n as FloatKind)
+    if n.kind == TyKind.Ref:
+        return "ref " + display(ts, n.a)
+    if n.kind == TyKind.Ptr:
+        return "ptr(" + display(ts, n.a) + ")"
+    if n.kind == TyKind.Vector:
+        return "vec(" + display(ts, n.a) + ")"
+    if n.kind == TyKind.Future:
+        return "Future(" + display(ts, n.a) + ")"
+    if n.kind == TyKind.Slice:
+        return "[]" + display(ts, n.a)
+    if n.kind == TyKind.Chan:
+        return "chan(" + display(ts, n.a) + ")"
+    if n.kind == TyKind.Atomic:
+        return "atomic(" + display(ts, n.a) + ")"
+    if n.kind == TyKind.Lock:
+        return "lock(" + display(ts, n.a) + ")"
+    if n.kind == TyKind.Fn:
+        var out = "fn("
+        for i in range(n.list.len):
+            if i > 0:
+                out = out + ", "
+            out = out + display(ts, n.list[i])
+        return out + ") " + display(ts, n.a)
+    if n.kind == TyKind.Struct:
+        return "struct#" + util.int_text(n.n as i64)
+    if n.kind == TyKind.Enum:
+        return "enum#" + util.int_text(n.n as i64)
+    if n.kind == TyKind.Array:
+        return "[" + display(ts, n.a) + "; " + util.int_text(n.n as i64) + "]"
+    if n.kind == TyKind.Tuple:
+        var out = "("
+        for i in range(n.list.len):
+            if i > 0:
+                out = out + ", "
+            out = out + display(ts, n.list[i])
+        return out + ")"
+    if n.kind == TyKind.Param:
+        return "T" + util.int_text(n.n as i64)
+    if n.kind == TyKind.Value:
+        return util.int_text(n.value)
+    if n.kind == TyKind.Infer:
+        return "?" + util.int_text(n.n as i64)
+    return "never"
+
+export fn sanitize(name str) str:
+    var out = vec(u8)(0)
+    var p = name.ptr()
+    for i in range(name.len):
+        var b = p[i]
+        if util.is_alnum(b):
+            out.push(b)
+        else:
+            out.push(95)
+    if out.len == 0:
+        out.push(95)
+    return out.to_str()
+
+export fn mangle_ty(ts ref TypeStore, ty i32, structs vec(ref StructInfo), enums vec(ref EnumInfo)) str:
+    var n = node(ts, ty)
+    if n.kind == TyKind.Void:
+        return "void"
+    if n.kind == TyKind.Bool:
+        return "bool"
+    if n.kind == TyKind.Str:
+        return "str"
+    if n.kind == TyKind.Rune:
+        return "rune"
+    if n.kind == TyKind.Int:
+        return int_name(n.n as IntKind)
+    if n.kind == TyKind.Float:
+        return float_name(n.n as FloatKind)
+    if n.kind == TyKind.Ref:
+        return "ref_" + mangle_ty(ts, n.a, structs, enums)
+    if n.kind == TyKind.Ptr:
+        return "ptr_" + mangle_ty(ts, n.a, structs, enums)
+    if n.kind == TyKind.Vector:
+        return "vec_" + mangle_ty(ts, n.a, structs, enums)
+    if n.kind == TyKind.Future:
+        return "future_" + mangle_ty(ts, n.a, structs, enums)
+    if n.kind == TyKind.Slice:
+        return "slice_" + mangle_ty(ts, n.a, structs, enums)
+    if n.kind == TyKind.Chan:
+        return "chan_" + mangle_ty(ts, n.a, structs, enums)
+    if n.kind == TyKind.Atomic:
+        return "atomic_" + mangle_ty(ts, n.a, structs, enums)
+    if n.kind == TyKind.Lock:
+        return "lock_" + mangle_ty(ts, n.a, structs, enums)
+    if n.kind == TyKind.Fn:
+        var out = "fn_"
+        for i in range(n.list.len):
+            out = out + mangle_ty(ts, n.list[i], structs, enums) + "_"
+        return out + "to_" + mangle_ty(ts, n.a, structs, enums)
+    if n.kind == TyKind.Struct:
+        if n.n >= 0 and n.n < structs.len:
+            return structs[n.n].c_name
+        return "s" + util.int_text(n.n as i64)
+    if n.kind == TyKind.Enum:
+        if n.n >= 0 and n.n < enums.len:
+            return enums[n.n].c_name
+        return "e" + util.int_text(n.n as i64)
+    if n.kind == TyKind.Array:
+        return "arr" + util.int_text(n.n as i64) + "_" + mangle_ty(ts, n.a, structs, enums)
+    if n.kind == TyKind.Tuple:
+        var out = "tuple_"
+        for i in range(n.list.len):
+            out = out + mangle_ty(ts, n.list[i], structs, enums) + "_"
+        return out
+    if n.kind == TyKind.Param:
+        return "p" + util.int_text(n.n as i64)
+    if n.kind == TyKind.Value:
+        return "v" + util.int_text(n.value)
+    if n.kind == TyKind.Infer:
+        return "infer" + util.int_text(n.n as i64)
+    return "never"
+
+export fn struct_vec() vec(ref StructInfo):
+    return vec(ref StructInfo)(0)
+
+export fn enum_vec() vec(ref EnumInfo):
+    return vec(ref EnumInfo)(0)
+
+export fn field_vec() vec(ref FieldInfo):
+    return vec(ref FieldInfo)(0)
+
+export fn variant_info_vec() vec(ref EnumVariantInfo):
+    return vec(ref EnumVariantInfo)(0)
+
+export fn extern_vec() vec(ref ExternInfo):
+    return vec(ref ExternInfo)(0)
+
+export fn struct_info_new(id i32, def_index i32, name str, c_name str, args vec(i32), fields vec(ref FieldInfo), span ast.Span) ref StructInfo:
+    return make StructInfo(id, def_index, name, c_name, args, fields, span)
+
+export fn field_info_new(name str, ty i32, index i32, span ast.Span) ref FieldInfo:
+    return make FieldInfo(name, ty, index, span)
+
+export fn enum_info_new(id i32, def_index i32, name str, c_name str, args vec(i32), variants vec(ref EnumVariantInfo), span ast.Span) ref EnumInfo:
+    return make EnumInfo(id, def_index, name, c_name, args, variants, span)
+
+export fn enum_variant_info_new(name str, payload i32, tag i32, span ast.Span) ref EnumVariantInfo:
+    return make EnumVariantInfo(name, payload, tag, span)
+
+export fn extern_info_new(name str, symbol str, abi str, library str, params vec(i32), variadic bool, ret i32, span ast.Span) ref ExternInfo:
+    return make ExternInfo(name, symbol, abi, library, params, variadic, ret, span)

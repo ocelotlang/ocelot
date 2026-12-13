@@ -1,0 +1,608 @@
+## Module loading, import resolution, renaming, and top-level static expansion.
+
+use ast
+use diag
+use lexer
+use parser
+use util
+
+export type Loaded:
+    module ref ast.Module
+    paths vec(str)
+    texts vec(str)
+
+type ModuleRec:
+    path str
+    items vec(ref ast.Item)
+
+type Value:
+    kind i32
+    ival i64
+    sval str
+    bval bool
+
+type Scope:
+    m ref util.Map(i32)
+
+type Loader:
+    d ref diag.Diags
+    os str
+    arch str
+    paths vec(str)
+    texts vec(str)
+    module_paths vec(str)
+    modules vec(ref ModuleRec)
+    dep_order vec(str)
+    loading vec(str)
+    renames ref util.Map(str)
+    exported ref util.Map(str)
+    all ref util.Map(i32)
+    imports ref util.Map(i32)
+    scopes vec(ref Scope)
+
+export fn load(entry str, d ref diag.Diags, os str, arch str) ref Loaded:
+    var l = make Loader(d, os, arch, vec(str)(0), vec(str)(0), vec(str)(0), vec(ref ModuleRec)(0), vec(str)(0), vec(str)(0), util.map_new(str)(), util.map_new(str)(), util.map_new(i32)(), util.map_new(i32)(), vec(ref Scope)(0))
+    l.scopes.push(make Scope(util.map_new(i32)()))
+    var module = ast.module_new()
+    var ast_entry = parse_file(l, entry)
+    if ast_entry != 0 as ref ast.Module:
+        module.stmts = ast_entry.stmts
+        var dir = util.dirname(entry)
+        resolve_uses(l, ast_entry, dir)
+        l.renames = util.map_new(str)()
+        for i in range(ast_entry.items.len):
+            renamer_item(l, ast_entry.items[i])
+        var all_items = ast.item_vec()
+        expand_items(l, ast_entry.items, all_items, module.stmts)
+        for i in range(l.dep_order.len):
+            var rec = find_module(l, l.dep_order[i])
+            if rec != 0 as ref ModuleRec:
+                for j in range(rec.items.len):
+                    module.items.push(rec.items[j])
+        for i in range(all_items.len):
+            module.items.push(all_items[i])
+    return make Loaded(module, l.paths, l.texts)
+
+fn add_source(l ref Loader, path str, text str) i32:
+    var id = l.paths.len as i32
+    l.paths.push(path)
+    l.texts.push(text)
+    return id
+
+fn parse_file(l ref Loader, path str) ref ast.Module:
+    var text = util.read_text(path) else:
+        diag.error(l.d, "E0401", "cannot read " + path, ast.Span(0, 0, 0))
+        return 0 as ref ast.Module
+    var fid = add_source(l, path, text)
+    var tokens = lexer.lex(fid, text, l.d)
+    return parser.parse(fid, tokens, l.d)
+
+fn resolve_uses(l ref Loader, m ref ast.Module, dir str):
+    var seen = util.map_new(i32)()
+    for i in range(m.items.len):
+        var item = m.items[i]
+        if item.tag != ast.ItemTag.Use:
+            continue
+        if item.path.len == 0:
+            continue
+        var alias = item.path[item.path.len - 1]
+        if util.map_has(i32)(seen, alias):
+            diag.error(l.d, "E0403", "module `" + alias + "` is imported more than once", item.span)
+            continue
+        util.map_set(i32)(seen, alias, 1)
+        var target = resolve_module_path(l, dir, item.path)
+        if target == "":
+            diag.error(l.d, "E0401", "cannot find module `" + alias + "`", item.span)
+            util.map_set(i32)(l.imports, alias, 0)
+            continue
+        load_module(l, target, alias, item.span)
+
+fn resolve_module_path(l ref Loader, dir str, parts vec(str)) str:
+    if parts.len > 0 and parts[0] == "std":
+        var root = util.env_get("OCELIB")
+        if root == "":
+            var cwd = util.current_dir()
+            var candidate = util.join_path(cwd, "ocelib")
+            if util.file_exists(util.join_path(candidate, "fs.oc")) or util.file_exists(util.join_path(candidate, "fs/mod.oc")):
+                root = candidate
+        if root == "":
+            return ""
+        var p = root
+        for i in range(1, parts.len):
+            p = util.join_path(p, parts[i])
+        return module_path(p)
+    var p = dir
+    for i in range(parts.len):
+        p = util.join_path(p, parts[i])
+    return module_path(p)
+
+fn module_path(path str) str:
+    if util.file_exists(path) and util.ends_with(path, ".oc"):
+        return path
+    if util.file_exists(path + ".oc"):
+        return path + ".oc"
+    if util.file_exists(util.join_path(path, "mod.oc")):
+        return util.join_path(path, "mod.oc")
+    return ""
+
+fn find_module(l ref Loader, path str) ref ModuleRec:
+    for i in range(l.module_paths.len):
+        if l.module_paths[i] == path:
+            return l.modules[i]
+    return 0 as ref ModuleRec
+
+fn load_module(l ref Loader, path str, alias str, use_span ast.Span):
+    var cached = find_module(l, path)
+    if cached != 0 as ref ModuleRec:
+        util.map_set(i32)(l.imports, alias, 1)
+        return
+    for i in range(l.loading.len):
+        if l.loading[i] == path:
+            diag.error(l.d, "E0404", "module `" + alias + "` imports itself", use_span)
+            return
+    l.loading.push(path)
+    var m = parse_file(l, path)
+    if m == 0 as ref ast.Module:
+        l.loading.pop()
+        util.map_set(i32)(l.imports, alias, 0)
+        return
+    resolve_uses(l, m, util.dirname(path))
+    l.renames = util.map_new(str)()
+    for i in range(m.items.len):
+        var item = m.items[i]
+        var name = top_name(item)
+        if name != "":
+            var qualified = alias + "." + name
+            util.map_set(str)(l.renames, name, qualified)
+            util.map_set(i32)(l.all, qualified, item_kind(item))
+            if item.is_exported:
+                util.map_set(str)(l.exported, qualified, qualified)
+    for i in range(m.items.len):
+        renamer_item(l, m.items[i])
+    l.renames = util.map_new(str)()
+    var expanded = ast.item_vec()
+    var module_stmts = ast.stmt_vec()
+    expand_items(l, m.items, expanded, module_stmts)
+    var rec = make ModuleRec(path, expanded)
+    l.module_paths.push(path)
+    l.modules.push(rec)
+    l.dep_order.push(path)
+    util.map_set(i32)(l.imports, alias, 1)
+    l.loading.pop()
+
+fn top_name(item ref ast.Item) str:
+    if item.tag == ast.ItemTag.Fn or item.tag == ast.ItemTag.Const or item.tag == ast.ItemTag.Struct or item.tag == ast.ItemTag.Enum or item.tag == ast.ItemTag.Trait or item.tag == ast.ItemTag.Extern:
+        return item.name
+    return ""
+
+fn item_kind(item ref ast.Item) i32:
+    if item.tag == ast.ItemTag.Fn:
+        return 1
+    if item.tag == ast.ItemTag.Const:
+        return 2
+    if item.tag == ast.ItemTag.Struct:
+        return 3
+    if item.tag == ast.ItemTag.Enum:
+        return 4
+    if item.tag == ast.ItemTag.Trait:
+        return 5
+    if item.tag == ast.ItemTag.Extern:
+        return 6
+    return 0
+
+fn expand_items(l ref Loader, items vec(ref ast.Item), out vec(ref ast.Item), out_stmts vec(ref ast.Stmt)):
+    for i in range(items.len):
+        var item = items[i]
+        if item.tag == ast.ItemTag.TopIf:
+            var chosen = 0 as ref ast.TopBlock
+            var selected = false
+            for j in range(item.branches.len):
+                var br = item.branches[j]
+                var v = eval_top_bool(l, br.cond)
+                if v == 1:
+                    chosen = br.block
+                    selected = true
+                    break
+                if v < 0:
+                    diag.error(l.d, "E0900", "top-level `static if` condition is not constant", br.cond.span)
+                    selected = true
+                    break
+            if !selected:
+                if item.else_block != 0 as ref ast.TopBlock:
+                    chosen = item.else_block
+            if chosen != 0 as ref ast.TopBlock:
+                expand_items(l, chosen.items, out, out_stmts)
+                for k in range(chosen.stmts.len):
+                    out_stmts.push(chosen.stmts[k])
+        elif item.tag == ast.ItemTag.Use:
+            pass
+        else:
+            out.push(item)
+
+fn eval_top_bool(l ref Loader, e ref ast.Expr) i32:
+    if e.tag == ast.ExprTag.Bool:
+        return e.rval
+    if e.tag == ast.ExprTag.Unary and e.unop == ast.UnOp.Not:
+        var v = eval_top_bool(l, e.a)
+        if v < 0:
+            return v
+        return 1 - v
+    if e.tag == ast.ExprTag.Binary:
+        if e.op == ast.Op.And:
+            var a = eval_top_bool(l, e.a)
+            var b = eval_top_bool(l, e.b)
+            if a == 0 or b == 0:
+                return 0
+            if a == 1 and b == 1:
+                return 1
+            return -1
+        if e.op == ast.Op.Or:
+            var a = eval_top_bool(l, e.a)
+            var b = eval_top_bool(l, e.b)
+            if a == 1 or b == 1:
+                return 1
+            if a == 0 and b == 0:
+                return 0
+            return -1
+        var va = eval_top_value(l, e.a)
+        var vb = eval_top_value(l, e.b)
+        if va == 0 as ref Value or vb == 0 as ref Value:
+            return -1
+        if e.op == ast.Op.Eq:
+            if value_equal(va, vb):
+                return 1
+            return 0
+        if e.op == ast.Op.Ne:
+            if value_equal(va, vb):
+                return 0
+            return 1
+        if e.op == ast.Op.Lt or e.op == ast.Op.Le or e.op == ast.Op.Gt or e.op == ast.Op.Ge:
+            var c = value_compare(va, vb)
+            if c == 2:
+                return -1
+            if e.op == ast.Op.Lt:
+                if c < 0:
+                    return 1
+                return 0
+            if e.op == ast.Op.Le:
+                if c <= 0:
+                    return 1
+                return 0
+            if e.op == ast.Op.Gt:
+                if c > 0:
+                    return 1
+                return 0
+            if c >= 0:
+                return 1
+            return 0
+    return -1
+
+fn eval_top_value(l ref Loader, e ref ast.Expr) ref Value:
+    if e.tag == ast.ExprTag.Bool:
+        return make Value(0, 0, "", e.rval != 0)
+    if e.tag == ast.ExprTag.Int:
+        return make Value(1, e.ival, "", false)
+    if e.tag == ast.ExprTag.Str:
+        return make Value(2, 0, e.text, false)
+    if e.tag == ast.ExprTag.Rune:
+        return make Value(3, e.rval as i64, "", false)
+    if e.tag == ast.ExprTag.Var:
+        if e.text == "os":
+            return make Value(2, 0, l.os, false)
+        if e.text == "arch":
+            return make Value(2, 0, l.arch, false)
+        return 0 as ref Value
+    if e.tag == ast.ExprTag.Member and e.a.tag == ast.ExprTag.Var and e.a.text == "target":
+        if e.text == "os":
+            return make Value(2, 0, l.os, false)
+        if e.text == "arch":
+            return make Value(2, 0, l.arch, false)
+    return 0 as ref Value
+
+fn value_equal(a ref Value, b ref Value) bool:
+    if a.kind != b.kind:
+        return false
+    if a.kind == 0:
+        return a.bval == b.bval
+    if a.kind == 1 or a.kind == 3:
+        return a.ival == b.ival
+    return a.sval == b.sval
+
+fn value_compare(a ref Value, b ref Value) i32:
+    if a.kind != b.kind:
+        return 2
+    if a.kind == 1 or a.kind == 3:
+        if a.ival < b.ival:
+            return -1
+        if a.ival > b.ival:
+            return 1
+        return 0
+    if a.kind == 2:
+        if a.sval < b.sval:
+            return -1
+        if a.sval > b.sval:
+            return 1
+        return 0
+    return 2
+
+fn is_local(l ref Loader, name str) bool:
+    for i in range(l.scopes.len):
+        if util.map_has(i32)(l.scopes[i].m, name):
+            return true
+    return false
+
+fn define(l ref Loader, name str):
+    util.map_set(i32)(l.scopes[l.scopes.len - 1].m, name, 1)
+
+fn push_scope(l ref Loader):
+    l.scopes.push(make Scope(util.map_new(i32)()))
+
+fn pop_scope(l ref Loader):
+    l.scopes.pop()
+
+fn var_name(l ref Loader, name str) str:
+    if is_local(l, name):
+        return name
+    return util.map_get_or(str)(l.renames, name, name)
+
+fn check_qualified(l ref Loader, name str, sp ast.Span) bool:
+    var dot = util.str_index(name, ".")
+    if dot < 0:
+        return true
+    var alias = util.str_sub(name, 0, dot)
+    var item = util.str_sub(name, dot + 1, name.len as i32)
+    if !util.map_has(i32)(l.imports, alias):
+        return true
+    if util.map_get_or(i32)(l.imports, alias, 0) == 0:
+        return false
+    if util.map_has(str)(l.exported, name):
+        return true
+    if util.map_has(i32)(l.all, name):
+        diag.error(l.d, "E0402", "`" + item + "` is private to module `" + alias + "`", sp)
+    else:
+        diag.error(l.d, "E0402", "module `" + alias + "` has no item `" + item + "`", sp)
+    return false
+
+fn trait_ref(l ref Loader, name str, sp ast.Span) str:
+    var renamed = var_name(l, name)
+    if check_qualified(l, renamed, sp):
+        return renamed
+    return "Any"
+
+fn renamer_item(l ref Loader, item ref ast.Item):
+    if item.tag == ast.ItemTag.Fn:
+        item.name = var_name(l, item.name)
+        fn_item(l, item)
+    elif item.tag == ast.ItemTag.Const:
+        item.name = var_name(l, item.name)
+        type_expr(l, item.ty)
+        expr(l, item.value)
+    elif item.tag == ast.ItemTag.Struct:
+        item.name = var_name(l, item.name)
+        generics(l, item.generics)
+        for i in range(item.fields.len):
+            type_expr(l, item.fields[i].ty)
+    elif item.tag == ast.ItemTag.Enum:
+        item.name = var_name(l, item.name)
+        generics(l, item.generics)
+        for i in range(item.variants.len):
+            if item.variants[i].payload.tag != ast.TypeTag.None:
+                type_expr(l, item.variants[i].payload)
+    elif item.tag == ast.ItemTag.Trait:
+        item.name = var_name(l, item.name)
+        generics(l, item.generics)
+        for i in range(item.methods.len):
+            fn_item(l, item.methods[i])
+    elif item.tag == ast.ItemTag.Inst:
+        item.name = trait_ref(l, item.name, item.span)
+        item.name2 = item.name
+        generics(l, item.generics)
+        type_expr(l, item.ty)
+        for i in range(item.methods.len):
+            fn_item(l, item.methods[i])
+    elif item.tag == ast.ItemTag.Test:
+        push_scope(l)
+        stmts(l, item.body)
+        pop_scope(l)
+    elif item.tag == ast.ItemTag.Extern:
+        item.name = var_name(l, item.name)
+        for i in range(item.params.len):
+            type_expr(l, item.params[i].ty)
+        if item.ret.tag != ast.TypeTag.None:
+            type_expr(l, item.ret)
+    elif item.tag == ast.ItemTag.TopIf:
+        for i in range(item.branches.len):
+            var br = item.branches[i]
+            expr(l, br.cond)
+            for j in range(br.block.items.len):
+                renamer_item(l, br.block.items[j])
+            stmts(l, br.block.stmts)
+        if item.else_block != 0 as ref ast.TopBlock:
+            for j in range(item.else_block.items.len):
+                renamer_item(l, item.else_block.items[j])
+            stmts(l, item.else_block.stmts)
+
+fn generics(l ref Loader, params vec(ref ast.GenericParam)):
+    for i in range(params.len):
+        if params[i].value_ty.tag != ast.TypeTag.None:
+            type_expr(l, params[i].value_ty)
+
+fn fn_item(l ref Loader, f ref ast.Item):
+    push_scope(l)
+    for i in range(f.generics.len):
+        define(l, f.generics[i].name)
+    generics(l, f.generics)
+    for i in range(f.params.len):
+        type_expr(l, f.params[i].ty)
+        define(l, f.params[i].name)
+    if f.ret.tag != ast.TypeTag.None:
+        type_expr(l, f.ret)
+    for i in range(f.where_clauses.len):
+        var c = f.where_clauses[i]
+        if c.fn_sig.tag != ast.TypeTag.None:
+            type_expr(l, c.fn_sig)
+        else:
+            c.trait_name = trait_ref(l, c.trait_name, c.span)
+    stmts(l, f.body)
+    pop_scope(l)
+
+fn type_expr(l ref Loader, t ref ast.TypeExpr):
+    if t.tag == ast.TypeTag.Name:
+        var renamed = var_name(l, t.name)
+        if check_qualified(l, renamed, t.span):
+            t.name = renamed
+        else:
+            t.name = "i32"
+        for i in range(t.args.len):
+            type_expr(l, t.args[i])
+    elif t.tag == ast.TypeTag.Ref or t.tag == ast.TypeTag.Slice:
+        type_expr(l, t.inner)
+    elif t.tag == ast.TypeTag.Fn:
+        for i in range(t.params.len):
+            type_expr(l, t.params[i])
+        if t.ret.tag != ast.TypeTag.None:
+            type_expr(l, t.ret)
+
+fn define_pattern(l ref Loader, p ref ast.Pattern):
+    if p.tag == ast.PatternTag.Variant:
+        for i in range(p.names.len):
+            define(l, p.names[i])
+        if p.nested != 0 as ref ast.Pattern:
+            define_pattern(l, p.nested)
+
+fn stmts(l ref Loader, body vec(ref ast.Stmt)):
+    for i in range(body.len):
+        stmt(l, body[i])
+
+fn stmt(l ref Loader, s ref ast.Stmt):
+    if s.tag == ast.StmtTag.Var:
+        if s.value != 0 as ref ast.Expr:
+            expr(l, s.value)
+        if s.ty.tag != ast.TypeTag.None:
+            type_expr(l, s.ty)
+        if s.else_body.len > 0:
+            push_scope(l)
+            stmts(l, s.else_body)
+            pop_scope(l)
+        define(l, s.name)
+    elif s.tag == ast.StmtTag.Assign:
+        expr(l, s.target)
+        expr(l, s.value)
+    elif s.tag == ast.StmtTag.Expr:
+        expr(l, s.value)
+    elif s.tag == ast.StmtTag.Return:
+        if s.value != 0 as ref ast.Expr:
+            expr(l, s.value)
+    elif s.tag == ast.StmtTag.If or s.tag == ast.StmtTag.StaticIf:
+        for i in range(s.branches.len):
+            expr(l, s.branches[i].cond)
+            push_scope(l)
+            stmts(l, s.branches[i].body)
+            pop_scope(l)
+        if s.else_body.len > 0:
+            push_scope(l)
+            stmts(l, s.else_body)
+            pop_scope(l)
+    elif s.tag == ast.StmtTag.While:
+        expr(l, s.cond)
+        push_scope(l)
+        stmts(l, s.body)
+        pop_scope(l)
+    elif s.tag == ast.StmtTag.For or s.tag == ast.StmtTag.StaticFor:
+        expr(l, s.iter)
+        push_scope(l)
+        define(l, s.name)
+        stmts(l, s.body)
+        pop_scope(l)
+    elif s.tag == ast.StmtTag.Match:
+        expr(l, s.value)
+        for i in range(s.arms.len):
+            push_scope(l)
+            define_pattern(l, s.arms[i].pattern)
+            stmts(l, s.arms[i].body)
+            pop_scope(l)
+    elif s.tag == ast.StmtTag.ParFor:
+        expr(l, s.iter)
+        push_scope(l)
+        define(l, s.name)
+        if s.reduce_clause != 0 as ref ast.ReduceClause:
+            define(l, s.reduce_clause.var_name)
+        stmts(l, s.body)
+        pop_scope(l)
+    elif s.tag == ast.StmtTag.ParBlock:
+        stmts(l, s.body)
+    elif s.tag == ast.StmtTag.With:
+        expr(l, s.target)
+        push_scope(l)
+        define(l, s.name)
+        stmts(l, s.body)
+        pop_scope(l)
+    elif s.tag == ast.StmtTag.Defer:
+        push_scope(l)
+        stmts(l, s.body)
+        pop_scope(l)
+    elif s.tag == ast.StmtTag.Assert or s.tag == ast.StmtTag.StaticAssert:
+        expr(l, s.cond)
+
+fn expr(l ref Loader, e ref ast.Expr):
+    if e.tag == ast.ExprTag.Call and e.a.tag == ast.ExprTag.Member and e.a.a.tag == ast.ExprTag.Var:
+        var root = e.a.a.text
+        if !is_local(l, root) and util.map_has(i32)(l.imports, root):
+            var name = e.a.text
+            var key = root + "." + name
+            match util.map_get(str)(l.exported, key):
+                Some(qualified):
+                    e.a = ast.expr_var(qualified, e.a.span)
+                None:
+                    check_qualified(l, key, e.span)
+                    e.a = ast.expr_var("i32", e.a.span)
+    if e.tag == ast.ExprTag.Member and e.a.tag == ast.ExprTag.Var:
+        var root = e.a.text
+        if !is_local(l, root) and util.map_has(i32)(l.imports, root):
+            var key = root + "." + e.text
+            match util.map_get(str)(l.exported, key):
+                Some(qualified):
+                    e.tag = ast.ExprTag.Var
+                    e.text = qualified
+                    e.a = 0 as ref ast.Expr
+                None:
+                    check_qualified(l, key, e.span)
+                    e.tag = ast.ExprTag.Var
+                    e.text = "i32"
+                    e.a = 0 as ref ast.Expr
+    if e.tag == ast.ExprTag.Var:
+        e.text = var_name(l, e.text)
+    elif e.tag == ast.ExprTag.Unary or e.tag == ast.ExprTag.Spawn or e.tag == ast.ExprTag.Static or e.tag == ast.ExprTag.Try or e.tag == ast.ExprTag.Spread:
+        expr(l, e.a)
+    elif e.tag == ast.ExprTag.Binary:
+        expr(l, e.a)
+        expr(l, e.b)
+    elif e.tag == ast.ExprTag.Call:
+        expr(l, e.a)
+        for i in range(e.list.len):
+            expr(l, e.list[i])
+    elif e.tag == ast.ExprTag.Index:
+        expr(l, e.a)
+        expr(l, e.b)
+    elif e.tag == ast.ExprTag.Member:
+        expr(l, e.a)
+    elif e.tag == ast.ExprTag.Cast:
+        expr(l, e.a)
+        type_expr(l, e.ty)
+    elif e.tag == ast.ExprTag.Make:
+        type_expr(l, e.ty)
+        for i in range(e.list.len):
+            expr(l, e.list[i])
+    elif e.tag == ast.ExprTag.List:
+        for i in range(e.list.len):
+            expr(l, e.list[i])
+    elif e.tag == ast.ExprTag.VecLiteral:
+        type_expr(l, e.ty)
+        for i in range(e.list.len):
+            expr(l, e.list[i])
+    elif e.tag == ast.ExprTag.ListComp:
+        expr(l, e.b)
+        push_scope(l)
+        define(l, e.text)
+        expr(l, e.a)
+        pop_scope(l)

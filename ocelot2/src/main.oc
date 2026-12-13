@@ -1,0 +1,4 @@
+use driver
+
+fn main() i32:
+    return driver.run()
