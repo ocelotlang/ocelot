@@ -1102,6 +1102,30 @@ fn emit_inst(
                 c_type(elem, program)
             );
         }
+        Inst::LockEnter { lock } => {
+            let _ = writeln!(out, "  oc_lock_enter(v{});", lock);
+        }
+        Inst::LockRead { dst, lock, elem } => {
+            let _ = writeln!(
+                out,
+                "  oc_lock_read(v{}, (void *)&v{}, sizeof({}));",
+                lock,
+                dst,
+                c_type(elem, program)
+            );
+        }
+        Inst::LockWrite { lock, value, elem } => {
+            let _ = writeln!(
+                out,
+                "  oc_lock_write(v{}, (const void *)&v{}, sizeof({}));",
+                lock,
+                value,
+                c_type(elem, program)
+            );
+        }
+        Inst::LockLeave { lock } => {
+            let _ = writeln!(out, "  oc_lock_leave(v{});", lock);
+        }
         Inst::ChanNew { dst, elem, cap } => {
             let _ = writeln!(
                 out,

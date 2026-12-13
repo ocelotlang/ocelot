@@ -1442,6 +1442,7 @@ fn is_keyword(word: &str) -> bool {
             | "in"
             | "match"
             | "par"
+            | "with"
             | "spawn"
             | "task"
             | "reduce"

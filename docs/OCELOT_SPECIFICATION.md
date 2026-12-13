@@ -643,7 +643,25 @@ A `par for` body may only write:
 2. to `reduce` variables, or
 3. through `atomic` or `lock`.
 
-Anything else is a compile error. The escape hatch is `par unsafe for`.
+Anything else is a compile error. Reads that alias another iteration's write are rejected too: `xs[i] = xs[i - 1]` is a cross-iteration dependency. `spawn` and `join` are rejected inside `par for`, and nested parallel loops are not supported. The escape hatch is `par unsafe for`.
+
+`pure` is an enforced effect. A `pure fn` may only call other `pure` functions, and may not write through a reference, use I/O, `spawn`, `join`, or access atomics, locks, and channels. Because Ocelot has no mutable globals or closures, effects flow only through parameters, so the checker can reason about `par for` calls precisely.
+
+Futures are linear: `join()` consumes a future, joining it twice is an error, and using the future afterwards is an error.
+
+Compound lock updates should use a guard block or `update`:
+
+```
+var state = lock(i32)(0)
+
+with state as value:
+    value = value + 1
+    value = value + 1
+
+state.update(bump)      # returns the new value
+```
+
+A `with` block holds the lock for its whole body, so the read-modify-write is atomic. `return`, `break`, and `continue` cannot escape the block.
 
 ### 5.3 Parallelism and the GC
 

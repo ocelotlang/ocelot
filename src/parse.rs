@@ -1117,6 +1117,7 @@ impl<'a> Parser<'a> {
             TokenKind::For => Some(self.parse_for(false)),
             TokenKind::Match => Some(self.parse_match()),
             TokenKind::Par => Some(self.parse_par()),
+            TokenKind::With => Some(self.parse_with()),
             TokenKind::Static => {
                 if self.peek_at(1) == &TokenKind::If {
                     self.bump();
@@ -1506,6 +1507,73 @@ impl<'a> Parser<'a> {
             bindings,
             nested,
             span: start.merge(end),
+        }
+    }
+
+    fn parse_with(&mut self) -> Stmt {
+        let start = self.span();
+        self.expect(&TokenKind::With, "`with`");
+        let mut lock = self.parse_primary();
+        loop {
+            match self.peek().clone() {
+                TokenKind::LParen => {
+                    self.bump();
+                    let mut args = Vec::new();
+                    while !self.at(&TokenKind::RParen) && !self.at(&TokenKind::Eof) {
+                        args.push(self.parse_expr());
+                        if !self.eat(&TokenKind::Comma) {
+                            break;
+                        }
+                    }
+                    self.expect(&TokenKind::RParen, "`)`");
+                    let span = lock.span.merge(self.span());
+                    lock = Expr {
+                        kind: ExprKind::Call {
+                            callee: Box::new(lock),
+                            args,
+                        },
+                        span,
+                    };
+                }
+                TokenKind::LBracket => {
+                    self.bump();
+                    let index = self.parse_expr();
+                    self.expect(&TokenKind::RBracket, "`]`");
+                    let span = lock.span.merge(self.span());
+                    lock = Expr {
+                        kind: ExprKind::Index {
+                            base: Box::new(lock),
+                            index: Box::new(index),
+                        },
+                        span,
+                    };
+                }
+                TokenKind::Dot => {
+                    self.bump();
+                    let (name, name_span) = self.expect_member_name();
+                    let span = lock.span.merge(name_span);
+                    lock = Expr {
+                        kind: ExprKind::Member {
+                            base: Box::new(lock),
+                            name,
+                            name_span,
+                        },
+                        span,
+                    };
+                }
+                _ => break,
+            }
+        }
+        self.expect(&TokenKind::As, "`as`");
+        let (name, name_span) = self.expect_ident("lock binding name");
+        self.expect(&TokenKind::Colon, "`:`");
+        let body = self.parse_indented_block();
+        Stmt::With {
+            lock,
+            name,
+            name_span,
+            body,
+            span: start,
         }
     }
 
@@ -2429,6 +2497,7 @@ fn token_text(kind: &TokenKind) -> &'static str {
         TokenKind::In => "in",
         TokenKind::Match => "match",
         TokenKind::Par => "par",
+        TokenKind::With => "with",
         TokenKind::Spawn => "spawn",
         TokenKind::Task => "task",
         TokenKind::Reduce => "reduce",

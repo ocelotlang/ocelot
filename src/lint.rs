@@ -296,6 +296,7 @@ impl<'a> Collector<'a> {
             Stmt::While { body, .. }
             | Stmt::For { body, .. }
             | Stmt::ParFor { body, .. }
+            | Stmt::With { body, .. }
             | Stmt::StaticFor { body, .. } => self.stmts(body),
             Stmt::Assign { .. }
             | Stmt::Expr(_)

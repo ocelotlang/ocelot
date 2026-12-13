@@ -179,6 +179,14 @@ fn inst_text(inst: &Inst, _func: &Function) -> String {
         Inst::LockSet { lock, value, elem } => {
             format!("lock.set<{}>(v{}, v{})", elem, lock, value)
         }
+        Inst::LockEnter { lock } => format!("lock.enter(v{})", lock),
+        Inst::LockRead { dst, lock, elem } => {
+            format!("v{} = lock.read<{}>(v{})", dst, elem, lock)
+        }
+        Inst::LockWrite { lock, value, elem } => {
+            format!("lock.write<{}>(v{}, v{})", elem, lock, value)
+        }
+        Inst::LockLeave { lock } => format!("lock.leave(v{})", lock),
         Inst::ChanNew { dst, elem, cap } => format!("v{} = chan<{}>(v{})", dst, elem, cap),
         Inst::ChanSend { chan, value, elem } => {
             format!("chan.send<{}>(v{}, v{})", elem, chan, value)

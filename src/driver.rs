@@ -1027,6 +1027,14 @@ fn escape_json(s: &str) -> String {
 fn explain(code: &str) -> String {
     match code {
         "E0412" => "E0412: par for body writes to shared state.\nA parallel loop may only write through the loop index, to a reduce variable, or through atomic/lock.".into(),
+        "E0414" => "E0414: spawn is not allowed inside a par for body.\nMove the spawn outside the loop so the task graph stays bounded.".into(),
+        "E0415" => "E0415: join is not allowed inside a par for body.\nA future must be joined once, outside the loop.".into(),
+        "E0416" => "E0416: nested parallel constructs are not supported.\nA par for or par block cannot contain another parallel loop or block.".into(),
+        "E0417" => "E0417: runtime or external call in a par for body.\nThe compiler cannot prove that the call is free of shared writes.".into(),
+        "E0421" => "E0421: a pure function performs an effect.\nA pure fn may only call other pure functions and may not mutate shared state, use I/O, spawn, or join.".into(),
+        "E0423" => "E0423: a future was joined more than once or used after join.\njoin() consumes the future; join each future exactly once.".into(),
+        "E0424" => "E0424: with expects a lock value.".into(),
+        "E0425" => "E0425: control flow cannot escape a with block.\nA with block holds its lock until the end of the block.".into(),
         "E0277" => "E0277: a type does not satisfy a trait bound required by a where clause.".into(),
         "E0308" => "E0308: type mismatch. The expected and found types are shown in the labels.".into(),
         "E0401" => "E0401: a module could not be read.\n`use some/module` loads `some/module.oc` relative to the importing file.".into(),

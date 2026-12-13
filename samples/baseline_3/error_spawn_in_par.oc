@@ -1,0 +1,8 @@
+fn work(n i32) i32:
+    return n + 1
+
+fn main():
+    var xs = vec(i32)(4)
+    par for i in range(4):
+        var f = spawn work(i as i32)
+        xs[i] = f.join()

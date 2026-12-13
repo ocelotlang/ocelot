@@ -1,0 +1,4 @@
+fn main():
+    var xs = vec(i32)(8)
+    par for i in range(8):
+        xs[i] = xs[(i + 7) % 8]

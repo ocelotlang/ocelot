@@ -231,6 +231,33 @@ impl Builder {
                     self.lower_expr(task);
                 }
             }
+            TStmt::With {
+                lock,
+                var,
+                ty,
+                body,
+                ..
+            } => {
+                let lock_v = self.lower_expr(lock);
+                self.emit(Inst::LockEnter { lock: lock_v });
+                let dst = self.value(ty.clone());
+                self.emit(Inst::LockRead {
+                    dst,
+                    lock: lock_v,
+                    elem: ty.clone(),
+                });
+                self.env.insert(*var, dst);
+                self.lower_stmts(body);
+                if !self.terminated {
+                    let value = self.env.get(var).copied().unwrap_or(dst);
+                    self.emit(Inst::LockWrite {
+                        lock: lock_v,
+                        value,
+                        elem: ty.clone(),
+                    });
+                    self.emit(Inst::LockLeave { lock: lock_v });
+                }
+            }
             TStmt::Assert { cond, span } => {
                 let c = self.lower_expr(cond);
                 self.emit(Inst::Assert {
@@ -1785,6 +1812,32 @@ impl Builder {
                     elem: elem.clone(),
                 });
                 self.const_value(ConstValue::Unit, Ty::Void)
+            }
+            TExprKind::LockUpdate { lock, func, elem } => {
+                let func_v = self.lower_expr(func);
+                let lock_v = self.lower_expr(lock);
+                self.emit(Inst::LockEnter { lock: lock_v });
+                let dst = self.value(elem.clone());
+                self.emit(Inst::LockRead {
+                    dst,
+                    lock: lock_v,
+                    elem: elem.clone(),
+                });
+                let result = self.value(elem.clone());
+                self.emit(Inst::CallIndirect {
+                    dst: Some(result),
+                    callee: func_v,
+                    args: vec![dst],
+                    params: vec![elem.clone()],
+                    ret: elem.clone(),
+                });
+                self.emit(Inst::LockWrite {
+                    lock: lock_v,
+                    value: result,
+                    elem: elem.clone(),
+                });
+                self.emit(Inst::LockLeave { lock: lock_v });
+                result
             }
             TExprKind::ChanNew { elem, cap } => {
                 let cap_v = self.lower_expr(cap);

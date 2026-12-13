@@ -1,0 +1,24 @@
+pure fn bump(value i32) i32:
+    return value + 1
+
+pure fn square(value i32) i32:
+    return value * value
+
+test "with holds the lock across updates":
+    var state = lock(i32)(0)
+    with state as value:
+        value = value + 1
+        value = value + 1
+    assert state.get() == 2
+
+test "lock update returns the new value":
+    var state = lock(i32)(4)
+    var next = state.update(bump)
+    assert next == 5
+    assert state.get() == 5
+
+test "pure calls and indexed parallel writes":
+    var xs = vec(i32)(16)
+    par for i in range(xs.len):
+        xs[i] = square(i as i32)
+    assert xs[3] == 9

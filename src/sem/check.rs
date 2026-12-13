@@ -1,4 +1,4 @@
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 
 use crate::ast::*;
 use crate::diag::{Diagnostic, Diagnostics};
@@ -459,7 +459,7 @@ impl<'a> Checker<'a> {
             return;
         }
         let asserts = std::mem::take(&mut self.static_asserts);
-        let mut fc = FnChecker::new(self, HashMap::new(), Ty::Void);
+        let mut fc = FnChecker::new(self, HashMap::new(), Ty::Void, true);
         let _ = fc.check_stmts(&asserts);
     }
 
@@ -542,7 +542,7 @@ impl<'a> Checker<'a> {
         self.const_state
             .insert(name.to_string(), ConstState::InProgress);
         let def = self.const_defs[def_idx];
-        let mut fc = FnChecker::new(self, HashMap::new(), Ty::Void);
+        let mut fc = FnChecker::new(self, HashMap::new(), Ty::Void, false);
         let mut expr = fc.check_expr(&def.value);
         if let Some(t) = &def.ty {
             let t = fc.resolve_type(t);
@@ -1094,7 +1094,7 @@ impl<'a> Checker<'a> {
         self.program.funcs.push(placeholder);
         self.fn_instances.insert(key, id);
         let body = if let Some(body) = &def.body {
-            let mut fc = FnChecker::new(self, subst, ret_ty);
+            let mut fc = FnChecker::new(self, subst, ret_ty, def.is_pure);
             for p in &params {
                 fc.scopes[0].insert(p.name.clone(), p.var);
                 fc.vars.insert(p.var, (p.name.clone(), p.ty.clone()));
@@ -1327,7 +1327,12 @@ impl<'a> Checker<'a> {
 }
 
 impl<'c, 'a> FnChecker<'c, 'a> {
-    fn new(checker: &'c mut Checker<'a>, subst: HashMap<String, Ty>, ret: Ty) -> Self {
+    fn new(
+        checker: &'c mut Checker<'a>,
+        subst: HashMap<String, Ty>,
+        ret: Ty,
+        is_pure: bool,
+    ) -> Self {
         Self {
             ck: checker,
             subst,
@@ -1337,6 +1342,9 @@ impl<'c, 'a> FnChecker<'c, 'a> {
             consts: HashMap::new(),
             ret,
             loop_depth: 0,
+            is_pure,
+            joined: HashSet::new(),
+            future_alias: HashMap::new(),
         }
     }
 
@@ -1352,6 +1360,40 @@ impl<'c, 'a> FnChecker<'c, 'a> {
             span,
             constant: None,
         }
+    }
+
+    fn pure_error(&mut self, message: impl Into<String>, span: Span) {
+        self.ck.diags.items.push(
+            Diagnostic::error("E0421", message, span)
+                .note("`pure fn` may only call other `pure` functions and may not mutate shared state")
+                .help("remove the operation, or drop `pure` from the declaration"),
+        );
+    }
+
+    fn pure_write_allowed(&self, target: &TExpr) -> bool {
+        match &target.kind {
+            TExprKind::Local(_) => true,
+            TExprKind::Field {
+                base, through_ref, ..
+            } => !*through_ref && !matches!(self.ck.resolve_ty(&base.ty), Ty::Ref(_)),
+            TExprKind::Index { base, .. } | TExprKind::BufIndex { base, .. } => {
+                matches!(self.ck.resolve_ty(&base.ty), Ty::Array(_, _))
+            }
+            _ => false,
+        }
+    }
+
+    fn future_root(&self, var: VarId) -> VarId {
+        let mut current = var;
+        let mut guard = 0;
+        while let Some(next) = self.future_alias.get(&current).copied() {
+            if next == current || guard > 64 {
+                break;
+            }
+            current = next;
+            guard += 1;
+        }
+        current
     }
 
     fn lookup(&self, name: &str) -> Option<VarId> {
@@ -1605,6 +1647,14 @@ impl<'c, 'a> FnChecker<'c, 'a> {
                     (None, Some(v)) => Some(self.coerce(v, &final_ty, *span)),
                     _ => None,
                 };
+                if matches!(self.ck.resolve_ty(&final_ty), Ty::Future(_)) {
+                    if let Some(value) = &value {
+                        if let TExprKind::Local(root) = value.kind {
+                            let root = self.future_root(root);
+                            self.future_alias.insert(var, root);
+                        }
+                    }
+                }
                 out.push(TStmt::Var {
                     var,
                     name: name.clone(),
@@ -1734,7 +1784,15 @@ impl<'c, 'a> FnChecker<'c, 'a> {
                 let body = self.check_stmts(body);
                 self.loop_depth -= 1;
                 self.scopes.pop();
-                self.check_par_writes(&body, vid, reduce_var, *span);
+                let diags = crate::sem::race::check_par_for(
+                    &body,
+                    vid,
+                    reduce_var,
+                    &self.vars,
+                    &self.ck.program,
+                    *span,
+                );
+                self.ck.diags.items.extend(diags);
                 out.push(TStmt::ParFor {
                     var: vid,
                     lo,
@@ -1749,8 +1807,58 @@ impl<'c, 'a> FnChecker<'c, 'a> {
                 for t in tasks {
                     exprs.push(self.check_expr(t));
                 }
+                let diags =
+                    crate::sem::race::check_par_block(&exprs, &self.vars, &self.ck.program, *span);
+                self.ck.diags.items.extend(diags);
                 out.push(TStmt::ParBlock {
                     tasks: exprs,
+                    span: *span,
+                });
+            }
+            Stmt::With {
+                lock,
+                name,
+                name_span: _,
+                body,
+                span,
+            } => {
+                if self.is_pure {
+                    self.pure_error("`with` is not allowed in a `pure` function", *span);
+                }
+                let lock = self.check_expr(lock);
+                let lock_ty = self.ck.resolve_ty(&lock.ty);
+                let Ty::Lock(elem) = lock_ty else {
+                    self.ck.diags.items.push(Diagnostic::error(
+                        "E0424",
+                        format!("`with` expects a `lock`, found `{}`", lock.ty),
+                        lock.span,
+                    ));
+                    return;
+                };
+                let elem = (*elem).clone();
+                self.scopes.push(HashMap::new());
+                let var = self.define(name, elem.clone());
+                let body = self.check_stmts(body);
+                self.scopes.pop();
+                let mut escapes = Vec::new();
+                scan_with_escapes(&body, 0, &mut escapes);
+                for (escape_span, text) in escapes {
+                    self.ck.diags.items.push(
+                        Diagnostic::error(
+                            "E0425",
+                            format!("`{}` cannot escape a `with` block", text),
+                            escape_span,
+                        )
+                        .note("a `with` block holds a lock until its end")
+                        .help("move the control flow outside the block"),
+                    );
+                }
+                out.push(TStmt::With {
+                    lock,
+                    var,
+                    name: name.clone(),
+                    ty: elem,
+                    body,
                     span: *span,
                 });
             }
@@ -2164,6 +2272,15 @@ impl<'c, 'a> FnChecker<'c, 'a> {
                 self.consts.remove(&var);
                 let rhs = self.check_expr(value);
                 let rhs = self.coerce(rhs, &ty, span);
+                if matches!(self.ck.resolve_ty(&ty), Ty::Future(_)) {
+                    let root = self.future_root(var);
+                    self.joined.remove(&root);
+                    self.future_alias.remove(&var);
+                    if let TExprKind::Local(source) = &rhs.kind {
+                        let source = self.future_root(*source);
+                        self.future_alias.insert(var, source);
+                    }
+                }
                 out.push(TStmt::Assign {
                     target: TExpr {
                         kind: TExprKind::Local(var),
@@ -2236,6 +2353,12 @@ impl<'c, 'a> FnChecker<'c, 'a> {
             };
             let rhs = self.check_expr(value);
             let rhs = self.coerce(rhs, &elem_ty, span);
+            if self.is_pure && !self.pure_write_allowed(&lvalue) {
+                self.pure_error(
+                    "`pure` function cannot mutate through a reference or vector",
+                    span,
+                );
+            }
             out.push(TStmt::Assign {
                 target: lvalue,
                 op,
@@ -2248,6 +2371,9 @@ impl<'c, 'a> FnChecker<'c, 'a> {
         let ty = self.ck.resolve_ty(&lvalue.ty);
         let rhs = self.check_expr(value);
         let rhs = self.coerce(rhs, &ty, span);
+        if self.is_pure && !self.pure_write_allowed(&lvalue) {
+            self.pure_error("`pure` function cannot mutate shared state", span);
+        }
         out.push(TStmt::Assign {
             target: lvalue,
             op,
@@ -2294,59 +2420,6 @@ impl<'c, 'a> FnChecker<'c, 'a> {
             iter.span,
         ));
         (None, None)
-    }
-
-    fn check_par_writes(
-        &mut self,
-        body: &[TStmt],
-        loop_var: VarId,
-        reduce_var: Option<VarId>,
-        span: Span,
-    ) {
-        fn walk(
-            fc: &mut FnChecker<'_, '_>,
-            body: &[TStmt],
-            loop_var: VarId,
-            reduce_var: Option<VarId>,
-            span: Span,
-        ) {
-            for stmt in body {
-                match stmt {
-                    TStmt::Assign { target, .. } => {
-                        if let TExprKind::Local(var) = target.kind {
-                            if var != loop_var && Some(var) != reduce_var {
-                                fc.ck.diags.items.push(
-                                    Diagnostic::error(
-                                        "E0412",
-                                        "par for body writes to shared state",
-                                        target.span,
-                                    )
-                                    .label(target.span, "every iteration writes to the same variable")
-                                    .note("a `par for` body may only write through the loop index, to a `reduce` variable, or through `atomic`/`lock`")
-                                    .help("make it a reduction"),
-                                );
-                                let _ = span;
-                            }
-                        }
-                    }
-                    TStmt::If {
-                        then_body,
-                        else_body,
-                        ..
-                    } => {
-                        walk(fc, then_body, loop_var, reduce_var, span);
-                        walk(fc, else_body, loop_var, reduce_var, span);
-                    }
-                    TStmt::While { body, .. }
-                    | TStmt::ForRange { body, .. }
-                    | TStmt::ParFor { body, .. } => {
-                        walk(fc, body, loop_var, reduce_var, span);
-                    }
-                    _ => {}
-                }
-            }
-        }
-        walk(self, body, loop_var, reduce_var, span);
     }
 
     fn check_expr(&mut self, expr: &Expr) -> TExpr {
@@ -2597,6 +2670,9 @@ impl<'c, 'a> FnChecker<'c, 'a> {
                 iter,
             } => self.check_list_comp(value, var, *var_span, iter, expr.span),
             ExprKind::Spawn(inner) => {
+                if self.is_pure {
+                    self.pure_error("`spawn` is not allowed in a `pure` function", expr.span);
+                }
                 let inner = self.check_expr(inner);
                 let ty = Ty::Future(Box::new(inner.ty.clone()));
                 TExpr {
@@ -2698,6 +2774,18 @@ impl<'c, 'a> FnChecker<'c, 'a> {
                 };
             }
             let ty = self.var_ty(var);
+            let root = self.future_root(var);
+            if self.joined.contains(&root) {
+                self.ck.diags.items.push(
+                    Diagnostic::error(
+                        "E0423",
+                        format!("future `{}` was used after it was joined", name),
+                        span,
+                    )
+                    .label(span, "this future has already been consumed")
+                    .help("store the result of `join()` in a variable instead"),
+                );
+            }
             let constant = self.consts.get(&var).cloned();
             return TExpr {
                 kind: TExprKind::Local(var),
@@ -3415,6 +3503,9 @@ impl<'c, 'a> FnChecker<'c, 'a> {
                             let a = self.check_expr(arg);
                             checked.push(self.coerce(a, param, span));
                         }
+                        if self.is_pure {
+                            self.pure_error("`pure` function cannot call a function value", span);
+                        }
                         return TExpr {
                             kind: TExprKind::IndirectCall {
                                 callee: Box::new(callee),
@@ -3468,6 +3559,9 @@ impl<'c, 'a> FnChecker<'c, 'a> {
     }
 
     fn check_extern_call(&mut self, idx: usize, args: &[Expr], span: Span) -> TExpr {
+        if self.is_pure {
+            self.pure_error("`pure` function cannot call an external function", span);
+        }
         let Some(info) = self.ck.program.externs.get(idx).cloned() else {
             return self.error("E0202", "unknown external function", span);
         };
@@ -3530,6 +3624,17 @@ impl<'c, 'a> FnChecker<'c, 'a> {
     }
 
     fn check_builtin(&mut self, b: Builtin, args: &[Expr], span: Span) -> TExpr {
+        if self.is_pure && matches!(b, Builtin::Print | Builtin::Panic) {
+            let name = if b == Builtin::Print {
+                "print"
+            } else {
+                "panic"
+            };
+            self.pure_error(
+                format!("`{}` is not allowed in a `pure` function", name),
+                span,
+            );
+        }
         match b {
             Builtin::Print => {
                 if args.is_empty() {
@@ -3678,6 +3783,12 @@ impl<'c, 'a> FnChecker<'c, 'a> {
     }
 
     fn check_ns_call(&mut self, name: &str, args: &[Expr], span: Span) -> TExpr {
+        if self.is_pure {
+            self.pure_error(
+                format!("`{}` is not allowed in a `pure` function", name),
+                span,
+            );
+        }
         match name {
             ":immix.collect" => {
                 if !args.is_empty() {
@@ -3832,10 +3943,40 @@ impl<'c, 'a> FnChecker<'c, 'a> {
 
     fn check_method(&mut self, base: TExpr, name: &str, args: &[Expr], span: Span) -> TExpr {
         let ty = self.ck.resolve_ty(&base.ty);
+        if self.is_pure {
+            let impure = match &ty {
+                Ty::Vector(_) => matches!(name, "push" | "pop" | "clear" | "set"),
+                Ty::Ref(inner) if matches!(**inner, Ty::Vector(_)) => {
+                    matches!(name, "push" | "pop" | "clear" | "set")
+                }
+                Ty::Atomic(_) => matches!(name, "load" | "store" | "add"),
+                Ty::Lock(_) => matches!(name, "get" | "set" | "update"),
+                Ty::Chan(_) => matches!(name, "send" | "recv" | "close"),
+                _ => false,
+            };
+            if impure {
+                self.pure_error(format!("`{}` mutates or reads shared state", name), span);
+            }
+        }
         if let Ty::Future(inner) = &ty {
             if name == "join" {
                 if !args.is_empty() {
                     return self.error("E0316", "`join` takes no arguments", span);
+                }
+                if self.is_pure {
+                    self.pure_error("`join` is not allowed in a `pure` function", span);
+                }
+                if let TExprKind::Local(var) = base.kind {
+                    let root = self.future_root(var);
+                    if self.joined.contains(&root) {
+                        self.ck.diags.items.push(
+                            Diagnostic::error("E0423", "future joined more than once", span)
+                                .label(span, "`join()` consumes a future")
+                                .help("each future must be joined exactly once"),
+                        );
+                    } else {
+                        self.joined.insert(root);
+                    }
                 }
                 return TExpr {
                     kind: TExprKind::Join {
@@ -4237,6 +4378,38 @@ impl<'c, 'a> FnChecker<'c, 'a> {
                         constant: None,
                     };
                 }
+                "update" => {
+                    if args.len() != 1 {
+                        return self.error("E0316", "`update` expects one function argument", span);
+                    }
+                    let func = self.check_expr(&args[0]);
+                    let elem_ty = (**elem).clone();
+                    let fty = self.ck.resolve_ty(&func.ty);
+                    let ok = matches!(
+                        &fty,
+                        Ty::Fn(params, ret)
+                            if params.len() == 1
+                                && params[0] == elem_ty
+                                && **ret == elem_ty
+                    );
+                    if !ok {
+                        return self.error(
+                            "E0316",
+                            format!("`update` expects a `fn({}) {}`", elem_ty, elem_ty),
+                            span,
+                        );
+                    }
+                    return TExpr {
+                        kind: TExprKind::LockUpdate {
+                            lock: Box::new(base),
+                            func: Box::new(func),
+                            elem: elem_ty.clone(),
+                        },
+                        ty: elem_ty,
+                        span,
+                        constant: None,
+                    };
+                }
                 _ => {}
             }
         }
@@ -4409,6 +4582,12 @@ impl<'c, 'a> FnChecker<'c, 'a> {
             }
         };
         let func = self.ck.program.fn_by_id(id).clone();
+        if self.is_pure && !func.is_pure {
+            self.pure_error(
+                format!("`pure` function calls non-pure function `{}`", func.name),
+                span,
+            );
+        }
         let mut final_args = Vec::new();
         for (arg, param) in checked_args.into_iter().zip(func.params.iter()) {
             final_args.push(self.coerce(arg, &param.ty, span));
@@ -4877,6 +5056,12 @@ impl<'c, 'a> FnChecker<'c, 'a> {
             }
         };
         let func = self.ck.program.fn_by_id(id).clone();
+        if self.is_pure && !func.is_pure {
+            self.pure_error(
+                format!("`pure` function calls non-pure function `{}`", func.name),
+                span,
+            );
+        }
         let mut final_args = Vec::new();
         for (arg, param) in checked_args.into_iter().zip(func.params.iter()) {
             final_args.push(self.coerce(arg, &param.ty, span));
@@ -5121,6 +5306,47 @@ struct FnChecker<'c, 'a> {
     consts: HashMap<VarId, ConstValue>,
     ret: Ty,
     loop_depth: usize,
+    is_pure: bool,
+    joined: HashSet<VarId>,
+    future_alias: HashMap<VarId, VarId>,
+}
+
+fn scan_with_escapes(stmts: &[TStmt], loop_depth: usize, out: &mut Vec<(Span, &'static str)>) {
+    for stmt in stmts {
+        match stmt {
+            TStmt::Return { span, .. } => out.push((*span, "return")),
+            TStmt::Break { span } if loop_depth == 0 => out.push((*span, "break")),
+            TStmt::Continue { span } if loop_depth == 0 => out.push((*span, "continue")),
+            TStmt::If {
+                then_body,
+                else_body,
+                ..
+            } => {
+                scan_with_escapes(then_body, loop_depth, out);
+                scan_with_escapes(else_body, loop_depth, out);
+            }
+            TStmt::Match { arms, .. } => {
+                for arm in arms {
+                    scan_with_escapes(&arm.body, loop_depth, out);
+                }
+            }
+            TStmt::While { body, .. }
+            | TStmt::ForRange { body, .. }
+            | TStmt::ParFor { body, .. } => {
+                scan_with_escapes(body, loop_depth + 1, out);
+            }
+            TStmt::ParBlock { tasks, .. } => {
+                let _ = tasks;
+            }
+            TStmt::With { body, .. } => scan_with_escapes(body, loop_depth, out),
+            TStmt::Var { unwrap, .. } => {
+                if let Some(unwrap) = unwrap {
+                    scan_with_escapes(&unwrap.else_body, loop_depth, out);
+                }
+            }
+            _ => {}
+        }
+    }
 }
 
 fn builtin(name: &str) -> Option<Builtin> {

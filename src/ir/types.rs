@@ -158,6 +158,22 @@ pub enum Inst {
         value: ValueId,
         elem: Ty,
     },
+    LockEnter {
+        lock: ValueId,
+    },
+    LockRead {
+        dst: ValueId,
+        lock: ValueId,
+        elem: Ty,
+    },
+    LockWrite {
+        lock: ValueId,
+        value: ValueId,
+        elem: Ty,
+    },
+    LockLeave {
+        lock: ValueId,
+    },
     ChanNew {
         dst: ValueId,
         elem: Ty,

@@ -479,6 +479,15 @@ fn stmt_node(stmt: &Stmt, f: Fmt) -> Node {
                 children,
             )
         }
+        Stmt::With {
+            lock, name, body, ..
+        } => Node::branch(
+            format!("{} {}", f.keyword("with"), f.name(name)),
+            vec![
+                labelled(f, "lock", expr_node(lock, f)),
+                body_node("body", body, f),
+            ],
+        ),
         Stmt::ParBlock { tasks, .. } => Node::branch(
             f.keyword("par"),
             tasks

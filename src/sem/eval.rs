@@ -169,6 +169,9 @@ impl<'a> Interp<'a> {
                         self.eval_expr(task)?;
                     }
                 }
+                TStmt::With { .. } => {
+                    return Err("`with` is not supported at comptime".into());
+                }
                 TStmt::Assert { cond, .. } => {
                     if !self.eval_cond(cond)? {
                         return Err("assertion failed during comptime evaluation".into());

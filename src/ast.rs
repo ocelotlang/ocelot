@@ -244,6 +244,13 @@ pub enum Stmt {
         tasks: Vec<Expr>,
         span: Span,
     },
+    With {
+        lock: Expr,
+        name: String,
+        name_span: Span,
+        body: Vec<Stmt>,
+        span: Span,
+    },
     StaticIf {
         branches: Vec<(Expr, Vec<Stmt>)>,
         else_body: Option<Vec<Stmt>>,
@@ -291,6 +298,7 @@ impl Stmt {
             | Stmt::For { span, .. }
             | Stmt::ParFor { span, .. }
             | Stmt::ParBlock { span, .. }
+            | Stmt::With { span, .. }
             | Stmt::StaticIf { span, .. }
             | Stmt::StaticFor { span, .. }
             | Stmt::Match { span, .. }

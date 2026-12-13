@@ -841,6 +841,15 @@ impl<'d> Renamer<'d> {
                     self.expr(task);
                 }
             }
+            Stmt::With {
+                lock, name, body, ..
+            } => {
+                self.expr(lock);
+                self.push();
+                self.define(name);
+                self.stmts(body);
+                self.pop();
+            }
             Stmt::Assert { cond, .. } => self.expr(cond),
             Stmt::StaticAssert { cond, .. } => self.expr(cond),
             Stmt::Break { .. } | Stmt::Continue { .. } | Stmt::Pass { .. } => {}

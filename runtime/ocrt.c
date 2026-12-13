@@ -1792,22 +1792,46 @@ oc_lock *oc_lock_new(uint32_t value_desc, size_t elem_size, const void *init)
     return l;
 }
 
-void oc_lock_get(oc_lock *l, void *out, size_t size)
+void oc_lock_enter(oc_lock *l)
+{
+    if (!l)
+        abort();
+    oc_flag_lock(&l->lock);
+}
+
+void oc_lock_leave(oc_lock *l)
+{
+    if (!l)
+        abort();
+    oc_flag_unlock(&l->lock);
+}
+
+void oc_lock_read(oc_lock *l, void *out, size_t size)
 {
     if (!l || size != l->elem_size)
         abort();
-    oc_flag_lock(&l->lock);
     memcpy(out, l->value, size);
-    oc_flag_unlock(&l->lock);
+}
+
+void oc_lock_write(oc_lock *l, const void *v, size_t size)
+{
+    if (!l || size != l->elem_size)
+        abort();
+    memcpy(l->value, v, size);
+}
+
+void oc_lock_get(oc_lock *l, void *out, size_t size)
+{
+    oc_lock_enter(l);
+    oc_lock_read(l, out, size);
+    oc_lock_leave(l);
 }
 
 void oc_lock_set(oc_lock *l, const void *v, size_t size)
 {
-    if (!l || size != l->elem_size)
-        abort();
-    oc_flag_lock(&l->lock);
-    memcpy(l->value, v, size);
-    oc_flag_unlock(&l->lock);
+    oc_lock_enter(l);
+    oc_lock_write(l, v, size);
+    oc_lock_leave(l);
 }
 
 oc_chan *oc_chan_new(size_t cap, size_t elem_size, uint32_t data_desc)

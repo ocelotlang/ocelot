@@ -1,0 +1,9 @@
+fn side(value i32) i32:
+    print(value)
+    return value
+
+pure fn bad(value i32) i32:
+    return side(value)
+
+fn main():
+    print(bad(1))

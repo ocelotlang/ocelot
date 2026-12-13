@@ -185,6 +185,11 @@ pub enum TExprKind {
         value: Box<TExpr>,
         elem: Ty,
     },
+    LockUpdate {
+        lock: Box<TExpr>,
+        func: Box<TExpr>,
+        elem: Ty,
+    },
     ChanNew {
         elem: Ty,
         cap: Box<TExpr>,
@@ -330,6 +335,14 @@ pub enum TStmt {
         tasks: Vec<TExpr>,
         span: Span,
     },
+    With {
+        lock: TExpr,
+        var: VarId,
+        name: String,
+        ty: Ty,
+        body: Vec<TStmt>,
+        span: Span,
+    },
     Assert {
         cond: TExpr,
         span: Span,
@@ -354,6 +367,7 @@ impl TStmt {
             | TStmt::Match { span, .. }
             | TStmt::ParFor { span, .. }
             | TStmt::ParBlock { span, .. }
+            | TStmt::With { span, .. }
             | TStmt::Assert { span, .. }
             | TStmt::Break { span }
             | TStmt::Continue { span } => *span,

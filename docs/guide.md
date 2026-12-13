@@ -427,7 +427,9 @@ A `par for` body is checked for shared writes at compile time. It may write only
 - to a variable named by a `reduce` clause;
 - through an `atomic` or a `lock`.
 
-Writing to any other local is error E0412. Reads of shared values are allowed, but they must not race with writes. There is no implicit locking. `par for` currently accepts `range` expressions only. A loop with very few iterations may run serially as an optimization, so never depend on the iteration order or on every iteration using a separate thread.
+Writing to any other local is error E0412. Reads of shared values are allowed, but they must not race with writes. `spawn` and `join` are rejected inside `par for`, and nested parallel loops are not supported. `par for` currently accepts `range` expressions only. A loop with very few iterations may run serially as an optimization, so never depend on the iteration order or on every iteration using a separate thread.
+
+The checker follows access paths, so `xs[i] = xs[i] + 1` is fine while `xs[i] = xs[i - 1]` is rejected as a cross-iteration read. Writes through `xs[0]`, `xs.push(...)`, struct fields, and `match` arms are all checked.
 
 ### Reductions
 
@@ -462,7 +464,7 @@ var f = spawn worker(jobs)
 f.join()
 ```
 
-Join each future once; `join()` consumes the future and releases its result.
+Join each future once; `join()` consumes the future and releases its result. Joining the same future twice, or using it after `join()`, is a compile error.
 
 ## Channels
 
@@ -521,7 +523,22 @@ var state = lock(i32)(0)
 state.set(state.get() + 1)
 ```
 
-Because `get()` and `set()` are separate critical sections, `state.set(state.get() + 1)` is not itself atomic. Use `atomic.add` for counters, or the higher-level helpers in `std/sync` for compound updates.
+Because `get()` and `set()` are separate critical sections, `state.set(state.get() + 1)` is not itself atomic. Use a `with` block to hold the lock for a compound update, `atomic.add` for counters, or the higher-level helpers in `std/sync` for compound updates:
+
+```
+var state = lock(i32)(0)
+
+with state as value:
+    value = value + 1
+
+state.update(bump)      # fn(T) T, returns the new value
+```
+
+`return`, `break`, and `continue` cannot escape a `with` block.
+
+## Effects: `pure`
+
+`pure fn` is enforced. A pure function may only call other pure functions, and may not write through references or vectors, use I/O, `spawn`, `join`, or touch atomics, locks, and channels. This lets the compiler use pure calls freely inside `par for` and during compile-time evaluation.
 
 ## Standard library helpers
 
