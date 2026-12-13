@@ -735,6 +735,7 @@ impl<'d> Renamer<'d> {
                 }
             }
             Stmt::Assert { cond, .. } => self.expr(cond),
+            Stmt::StaticAssert { cond, .. } => self.expr(cond),
             Stmt::Break { .. } | Stmt::Continue { .. } => {}
         }
     }

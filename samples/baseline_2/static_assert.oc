@@ -1,0 +1,17 @@
+const LIMIT = 4
+
+pure fn square(x i32) i32 => x * x
+
+static assert true
+static assert LIMIT == 4
+static assert square(3) == 9
+static assert target.os != "not-an-os"
+
+fn add(a i32, b i32) i32:
+    static assert 2 + 2 == 4
+    a + b
+
+fn main():
+    static for i in range(LIMIT):
+        static assert i < LIMIT
+    print(add(1, 2))

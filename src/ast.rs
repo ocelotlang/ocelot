@@ -265,6 +265,10 @@ pub enum Stmt {
         cond: Expr,
         span: Span,
     },
+    StaticAssert {
+        cond: Expr,
+        span: Span,
+    },
 }
 
 impl Stmt {
@@ -283,7 +287,8 @@ impl Stmt {
             | Stmt::Match { span, .. }
             | Stmt::Break { span }
             | Stmt::Continue { span }
-            | Stmt::Assert { span, .. } => *span,
+            | Stmt::Assert { span, .. }
+            | Stmt::StaticAssert { span, .. } => *span,
             Stmt::Expr(e) => e.span,
         }
     }

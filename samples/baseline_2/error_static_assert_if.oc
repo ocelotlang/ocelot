@@ -1,0 +1,2 @@
+static if true:
+    static assert false

@@ -974,6 +974,9 @@ impl<'a> Parser<'a> {
                 } else if self.peek_at(1) == &TokenKind::For {
                     self.bump();
                     Some(self.parse_for(true))
+                } else if self.peek_at(1) == &TokenKind::Assert {
+                    self.bump();
+                    Some(self.parse_static_assert(start))
                 } else {
                     let expr = self.parse_expr();
                     self.end_line();
@@ -987,6 +990,9 @@ impl<'a> Parser<'a> {
                 } else if self.peek_at(1) == &TokenKind::For {
                     self.bump();
                     Some(self.parse_for(true))
+                } else if self.peek_at(1) == &TokenKind::Assert {
+                    self.bump();
+                    Some(self.parse_static_assert(start))
                 } else {
                     let expr = self.parse_expr();
                     self.end_line();
@@ -1062,6 +1068,14 @@ impl<'a> Parser<'a> {
                 }
             }
         }
+    }
+
+    fn parse_static_assert(&mut self, start: Span) -> Stmt {
+        self.expect(&TokenKind::Assert, "`assert`");
+        let cond = self.parse_expr();
+        let span = start.merge(cond.span);
+        self.end_line();
+        Stmt::StaticAssert { cond, span }
     }
 
     fn parse_if(&mut self, is_static: bool) -> Stmt {

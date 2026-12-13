@@ -1,0 +1,16 @@
+static if false:
+    static assert false
+elif true:
+    static assert true
+
+static if true:
+    static if true:
+        static assert 1 < 2
+
+fn main():
+    static if false:
+        static assert false
+    static for i in range(3):
+        static if i % 2 == 0:
+            static assert i <= 2
+    print("ok")

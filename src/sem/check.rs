@@ -42,6 +42,7 @@ pub struct Checker<'a> {
     enum_instances: HashMap<EnumKey, EnumId>,
     var_counter: u32,
     infer: Vec<Option<Ty>>,
+    static_asserts: Vec<Stmt>,
 }
 
 fn add_builtin_enums(ast: &mut Module) {
@@ -199,6 +200,17 @@ pub fn check(
         .items
         .iter()
         .any(|item| matches!(item, Item::Fn(f) if f.name == "main"));
+    let mut static_asserts = Vec::new();
+    if has_main {
+        ast.stmts.retain(|stmt| {
+            if matches!(stmt, Stmt::StaticAssert { .. }) {
+                static_asserts.push(stmt.clone());
+                false
+            } else {
+                true
+            }
+        });
+    }
     if !ast.stmts.is_empty() {
         if has_main {
             let span = ast.stmts.first().map(|s| s.span()).unwrap_or_default();
@@ -255,10 +267,12 @@ pub fn check(
         enum_instances: HashMap::new(),
         var_counter: 0,
         infer: Vec::new(),
+        static_asserts,
     };
     checker.collect();
     checker.check_externs();
     checker.check_consts();
+    checker.check_static_asserts();
     checker.check_entry();
     checker.program
 }
@@ -350,6 +364,15 @@ impl<'a> Checker<'a> {
         for name in names {
             self.check_const_named(&name, Span::default());
         }
+    }
+
+    fn check_static_asserts(&mut self) {
+        if self.static_asserts.is_empty() {
+            return;
+        }
+        let asserts = std::mem::take(&mut self.static_asserts);
+        let mut fc = FnChecker::new(self, HashMap::new(), Ty::Void);
+        let _ = fc.check_stmts(&asserts);
     }
 
     fn check_entry(&mut self) {
@@ -951,6 +974,7 @@ impl<'c, 'a> FnChecker<'c, 'a> {
             subst,
             scopes: vec![HashMap::new()],
             vars: HashMap::new(),
+            consts: HashMap::new(),
             ret,
             loop_depth: 0,
         }
@@ -1399,6 +1423,7 @@ impl<'c, 'a> FnChecker<'c, 'a> {
                 for i in lo..hi {
                     self.scopes.push(HashMap::new());
                     let vid = self.define(var, Ty::i32());
+                    self.consts.insert(vid, ConstValue::Int(i));
                     out.push(TStmt::Let {
                         var: vid,
                         name: var.clone(),
@@ -1537,6 +1562,31 @@ impl<'c, 'a> FnChecker<'c, 'a> {
                 let cond = self.coerce(cond, &Ty::Bool, *span);
                 out.push(TStmt::Assert { cond, span: *span });
             }
+            Stmt::StaticAssert { cond, span } => {
+                let cond_span = cond.span;
+                let checked = self.check_expr(cond);
+                let checked = self.coerce(checked, &Ty::Bool, *span);
+                if self.ck.resolve_ty(&checked.ty) != Ty::Bool {
+                    return;
+                }
+                match checked.constant {
+                    Some(ConstValue::Bool(true)) => {}
+                    Some(ConstValue::Bool(false)) => {
+                        self.ck.diags.items.push(Diagnostic::error(
+                            "E0903",
+                            "static assertion failed",
+                            cond_span,
+                        ));
+                    }
+                    _ => {
+                        self.ck.diags.items.push(Diagnostic::error(
+                            "E0903",
+                            "`static assert` condition is not a compile-time constant",
+                            cond_span,
+                        ));
+                    }
+                }
+            }
         }
     }
 
@@ -1551,6 +1601,7 @@ impl<'c, 'a> FnChecker<'c, 'a> {
         if let ExprKind::Var(name) = &target.kind {
             if let Some(var) = self.lookup(name) {
                 let ty = self.var_ty(var);
+                self.consts.remove(&var);
                 let rhs = self.check_expr(value);
                 let rhs = self.coerce(rhs, &ty, span);
                 out.push(TStmt::Assign {
@@ -1908,11 +1959,12 @@ impl<'c, 'a> FnChecker<'c, 'a> {
     fn check_var(&mut self, name: &str, span: Span) -> TExpr {
         if let Some(var) = self.lookup(name) {
             let ty = self.var_ty(var);
+            let constant = self.consts.get(&var).cloned();
             return TExpr {
                 kind: TExprKind::Local(var),
                 ty,
                 span,
-                constant: None,
+                constant,
             };
         }
         if name == "None" {
@@ -3400,6 +3452,7 @@ struct FnChecker<'c, 'a> {
     subst: HashMap<String, Ty>,
     scopes: Vec<HashMap<String, VarId>>,
     vars: HashMap<VarId, (String, Ty)>,
+    consts: HashMap<VarId, ConstValue>,
     ret: Ty,
     loop_depth: usize,
 }
