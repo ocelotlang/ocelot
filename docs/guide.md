@@ -284,6 +284,20 @@ var p = make Point(1, 2)
 p.x = 3
 ```
 
+Fields may have function types and can be called directly:
+
+```
+type Handler:
+    run fn(i32) i32
+
+fn double(value i32) i32:
+    return value * 2
+
+fn main():
+    var handler = Handler(double)
+    print(handler.run(4))
+```
+
 ## Enums and Result
 
 Enums are tagged unions. Variants may carry one payload:
@@ -535,6 +549,21 @@ state.update(bump)      # fn(T) T, returns the new value
 ```
 
 `return`, `break`, and `continue` cannot escape a `with` block.
+
+### Defer
+
+`defer` registers cleanup that runs when the enclosing block exits. Deferred statements run in
+reverse order, including when the block exits through `return`, `break`, or `continue`:
+
+```
+fn send(socket net.Socket):
+    defer net.close(socket)
+    defer print("connection closed")
+    socket.send("hello")
+```
+
+Use `defer:` for a block of statements. `return`, `break`, and `continue` cannot escape a
+deferred body, and `defer` is not available during compile-time evaluation.
 
 ## Effects: `pure`
 

@@ -1,0 +1,103 @@
+use std/time
+
+extern "C" fn oc_signal_install(sig i32, handler fn(i32)) i32 :: "oc_signal_install"
+extern "C" fn oc_signal_install_data(sig i32, handler fn(i32, ptr(void)), data ptr(void)) i32 :: "oc_signal_install_data"
+extern "C" fn oc_signal_reset(sig i32) i32 :: "oc_signal_reset"
+extern "C" fn oc_signal_ignore(sig i32) i32 :: "oc_signal_ignore"
+extern "C" fn oc_signal_raise(sig i32) i32 :: "oc_signal_raise"
+
+extern "C" fn oc_signal_sigint() i32 :: "oc_signal_sigint"
+extern "C" fn oc_signal_sigterm() i32 :: "oc_signal_sigterm"
+extern "C" fn oc_signal_sigabrt() i32 :: "oc_signal_sigabrt"
+extern "C" fn oc_signal_sigfpe() i32 :: "oc_signal_sigfpe"
+extern "C" fn oc_signal_sigill() i32 :: "oc_signal_sigill"
+extern "C" fn oc_signal_sigsegv() i32 :: "oc_signal_sigsegv"
+extern "C" fn oc_signal_sighup() i32 :: "oc_signal_sighup"
+extern "C" fn oc_signal_sigquit() i32 :: "oc_signal_sigquit"
+extern "C" fn oc_signal_sigtrap() i32 :: "oc_signal_sigtrap"
+extern "C" fn oc_signal_sigusr1() i32 :: "oc_signal_sigusr1"
+extern "C" fn oc_signal_sigusr2() i32 :: "oc_signal_sigusr2"
+extern "C" fn oc_signal_sigbus() i32 :: "oc_signal_sigbus"
+
+export fn install(sig i32, handler fn(i32)) bool:
+    return oc_signal_install(sig, handler) == 0
+
+export fn install_data(sig i32, handler fn(i32, ptr(void)), data ptr(void)) bool:
+    return oc_signal_install_data(sig, handler, data) == 0
+
+export fn on(handler fn(i32)) bool:
+    return install(sigint(), handler)
+
+export fn on_data(handler fn(i32, ptr(void)), data ptr(void)) bool:
+    return install_data(sigint(), handler, data)
+
+export fn reset(sig i32) bool:
+    return oc_signal_reset(sig) == 0
+
+export fn ignore(sig i32) bool:
+    return oc_signal_ignore(sig) == 0
+
+export fn raise(sig i32) bool:
+    return oc_signal_raise(sig) == 0
+
+export fn sigint() i32:
+    return oc_signal_sigint()
+
+export fn sigterm() i32:
+    return oc_signal_sigterm()
+
+export fn sigabrt() i32:
+    return oc_signal_sigabrt()
+
+export fn sigfpe() i32:
+    return oc_signal_sigfpe()
+
+export fn sigill() i32:
+    return oc_signal_sigill()
+
+export fn sigsegv() i32:
+    return oc_signal_sigsegv()
+
+export fn sighup() i32:
+    return oc_signal_sighup()
+
+export fn sigquit() i32:
+    return oc_signal_sigquit()
+
+export fn sigtrap() i32:
+    return oc_signal_sigtrap()
+
+export fn sigusr1() i32:
+    return oc_signal_sigusr1()
+
+export fn sigusr2() i32:
+    return oc_signal_sigusr2()
+
+export fn sigbus() i32:
+    return oc_signal_sigbus()
+
+type Flag:
+    value atomic(bool)
+
+fn set_flag(sig i32, data ptr(void)):
+    var flag = data as ref Flag
+    flag.value.store(true)
+
+test "signal callback":
+    var flag = make Flag(atomic(bool)(false))
+    assert install_data(sigusr1(), set_flag, flag as ptr(void))
+    assert raise(sigusr1())
+    var waited = 0
+    for waited < 1000 and !flag.value.load():
+        time.sleep_ms(1)
+        waited += 1
+    assert flag.value.load()
+    assert reset(sigusr1())
+
+test "signal constants":
+    assert sigint() > 0
+    assert sigterm() > 0
+    assert sigabrt() > 0
+    assert sigfpe() > 0
+    assert sigill() > 0
+    assert sigsegv() > 0

@@ -128,6 +128,7 @@ void oc_print_ptr(void *v);
 void oc_print_struct(void *v);
 bool oc_str_eq(const char *a, const char *b);
 const char *oc_str_concat(const char *a, const char *b);
+const char *oc_str_new(const char *data, size_t len);
 size_t oc_str_rune_len(const char *s);
 uint32_t oc_str_rune_at(const char *s, size_t index);
 

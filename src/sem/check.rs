@@ -1862,6 +1862,26 @@ impl<'c, 'a> FnChecker<'c, 'a> {
                     span: *span,
                 });
             }
+            Stmt::Defer { body, span } => {
+                let body = self.check_block(body);
+                let mut escapes = Vec::new();
+                scan_with_escapes(&body, 0, &mut escapes);
+                for (escape_span, text) in escapes {
+                    self.ck.diags.items.push(
+                        Diagnostic::error(
+                            "E0426",
+                            format!("`{}` cannot escape a `defer` block", text),
+                            escape_span,
+                        )
+                        .note("deferred statements run when the enclosing block exits")
+                        .help("move the control flow outside the deferred statement"),
+                    );
+                }
+                out.push(TStmt::Defer {
+                    body,
+                    span: *span,
+                });
+            }
             Stmt::StaticIf {
                 branches,
                 else_body,
@@ -3943,6 +3963,9 @@ impl<'c, 'a> FnChecker<'c, 'a> {
 
     fn check_method(&mut self, base: TExpr, name: &str, args: &[Expr], span: Span) -> TExpr {
         let ty = self.ck.resolve_ty(&base.ty);
+        if let Some(call) = self.check_field_call(&base, &ty, name, args, span) {
+            return call;
+        }
         if self.is_pure {
             let impure = match &ty {
                 Ty::Vector(_) => matches!(name, "push" | "pop" | "clear" | "set"),
@@ -4508,6 +4531,71 @@ impl<'c, 'a> FnChecker<'c, 'a> {
             format!("no method `{}` on type `{}`", name, ty),
             span,
         )
+    }
+
+    fn check_field_call(
+        &mut self,
+        base: &TExpr,
+        ty: &Ty,
+        name: &str,
+        args: &[Expr],
+        span: Span,
+    ) -> Option<TExpr> {
+        let (struct_id, through_ref) = match ty {
+            Ty::Struct(id) => (*id, false),
+            Ty::Ref(inner) => match &**inner {
+                Ty::Struct(id) => (*id, true),
+                _ => return None,
+            },
+            _ => return None,
+        };
+        let info = self.ck.program.struct_by_id(struct_id).clone();
+        let field = info.fields.iter().find(|field| field.name == name)?.clone();
+        let Ty::Fn(params, ret) = self.ck.resolve_ty(&field.ty) else {
+            return None;
+        };
+        if self.is_pure {
+            self.pure_error("`pure` function cannot call a function value", span);
+        }
+        if args.len() != params.len() {
+            return Some(self.error(
+                "E0321",
+                format!(
+                    "function field expects {} argument(s), found {}",
+                    params.len(),
+                    args.len()
+                ),
+                span,
+            ));
+        }
+        let callee = TExpr {
+            kind: TExprKind::Field {
+                base: Box::new(base.clone()),
+                struct_id,
+                field: field.index,
+                through_ref,
+            },
+            ty: Ty::Fn(params.clone(), ret.clone()),
+            span,
+            constant: None,
+        };
+        let mut checked = Vec::new();
+        for (arg, param) in args.iter().zip(params.iter()) {
+            let value = self.check_expr(arg);
+            checked.push(self.coerce(value, param, span));
+        }
+        let ret_ty = (*ret).clone();
+        Some(TExpr {
+            kind: TExprKind::IndirectCall {
+                callee: Box::new(callee),
+                args: checked,
+                params,
+                ret: ret_ty.clone(),
+            },
+            ty: ret_ty,
+            span,
+            constant: None,
+        })
     }
 
     fn instantiate_inst_call(
@@ -5339,6 +5427,7 @@ fn scan_with_escapes(stmts: &[TStmt], loop_depth: usize, out: &mut Vec<(Span, &'
                 let _ = tasks;
             }
             TStmt::With { body, .. } => scan_with_escapes(body, loop_depth, out),
+            TStmt::Defer { body, .. } => scan_with_escapes(body, 0, out),
             TStmt::Var { unwrap, .. } => {
                 if let Some(unwrap) = unwrap {
                     scan_with_escapes(&unwrap.else_body, loop_depth, out);

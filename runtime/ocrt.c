@@ -1998,6 +1998,13 @@ static const char *oc_alloc_str(const char *src, size_t n)
     return p;
 }
 
+const char *oc_str_new(const char *data, size_t len)
+{
+    if (!data)
+        len = 0;
+    return oc_alloc_str(data, len);
+}
+
 static char *oc_read_all(FILE *f, size_t *out_len)
 {
     size_t cap = 4096;

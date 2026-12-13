@@ -1,0 +1,146 @@
+extern "C" fn oc_net_init() i32 :: "oc_net_init"
+extern "C" fn oc_net_tcp_listen(host str, port i32, backlog i32) isize :: "oc_net_tcp_listen"
+extern "C" fn oc_net_tcp_connect(host str, port i32) isize :: "oc_net_tcp_connect"
+extern "C" fn oc_net_udp_bind(host str, port i32) isize :: "oc_net_udp_bind"
+extern "C" fn oc_net_udp_connect(host str, port i32) isize :: "oc_net_udp_connect"
+extern "C" fn oc_net_accept(handle isize) isize :: "oc_net_accept"
+extern "C" fn oc_net_send(handle isize, data ptr(u8), len usize) isize :: "oc_net_send"
+extern "C" fn oc_net_recv(handle isize, data ptr(u8), cap usize) isize :: "oc_net_recv"
+extern "C" fn oc_net_close(handle isize) void :: "oc_net_close"
+extern "C" fn oc_net_shutdown(handle isize, how i32) i32 :: "oc_net_shutdown"
+extern "C" fn oc_net_set_timeout(handle isize, ms i32) i32 :: "oc_net_set_timeout"
+extern "C" fn oc_net_local_port(handle isize) i32 :: "oc_net_local_port"
+extern "C" fn oc_net_last_error() i32 :: "oc_net_last_error"
+
+export type Socket:
+    handle isize
+
+export fn init() bool:
+    return oc_net_init() == 0
+
+export fn tcp_listen(host str, port i32) Result(Socket, Err):
+    var handle = oc_net_tcp_listen(host, port, 128)
+    if handle < 0:
+        return Err.Message("could not listen")
+    return Fine(Socket(handle))
+
+export fn tcp_connect(host str, port i32) Result(Socket, Err):
+    var handle = oc_net_tcp_connect(host, port)
+    if handle < 0:
+        return Err.Message("could not connect")
+    return Fine(Socket(handle))
+
+export fn udp_bind(host str, port i32) Result(Socket, Err):
+    var handle = oc_net_udp_bind(host, port)
+    if handle < 0:
+        return Err.Message("could not bind")
+    return Fine(Socket(handle))
+
+export fn udp_connect(host str, port i32) Result(Socket, Err):
+    var handle = oc_net_udp_connect(host, port)
+    if handle < 0:
+        return Err.Message("could not connect")
+    return Fine(Socket(handle))
+
+export fn accept(listener Socket) Result(Socket, Err):
+    var handle = oc_net_accept(listener.handle)
+    if handle < 0:
+        return Err.Message("could not accept")
+    return Fine(Socket(handle))
+
+export fn send(socket Socket, data vec(u8)) Result(usize, Err):
+    var sent = oc_net_send(socket.handle, data.ptr(), data.len)
+    if sent < 0:
+        return Err.Message("could not send")
+    return Fine(sent as usize)
+
+export fn send_bytes(socket Socket, data ptr(u8), length usize) Result(usize, Err):
+    var sent = oc_net_send(socket.handle, data, length)
+    if sent < 0:
+        return Err.Message("could not send")
+    return Fine(sent as usize)
+
+export fn send_text(socket Socket, text str) Result(usize, Err):
+    return send_bytes(socket, text.ptr(), text.len)
+
+export fn recv(socket Socket, capacity usize) Result(vec(u8), Err):
+    var buffer = vec(u8)(capacity)
+    var count = oc_net_recv(socket.handle, buffer.ptr(), capacity)
+    if count < 0:
+        return Err.Message("could not receive")
+    var out = vec(u8)(0)
+    for i in range(count as usize):
+        out.push(buffer[i])
+    return Fine(out)
+
+export fn recv_text(socket Socket, capacity usize) Result(str, Err):
+    match recv(socket, capacity):
+        Fine(data):
+            return Fine(data.to_str())
+        Err(e):
+            return Err(e)
+
+export fn recv_into(socket Socket, buffer ptr(u8), capacity usize) isize:
+    return oc_net_recv(socket.handle, buffer, capacity)
+
+export fn close(socket Socket):
+    oc_net_close(socket.handle)
+
+export fn shutdown(socket Socket, how i32) bool:
+    return oc_net_shutdown(socket.handle, how) == 0
+
+export fn set_timeout(socket Socket, ms i32) bool:
+    return oc_net_set_timeout(socket.handle, ms) == 0
+
+export fn local_port(socket Socket) i32:
+    return oc_net_local_port(socket.handle)
+
+export fn last_error() i32:
+    return oc_net_last_error()
+
+fn serve_once(listener Socket) i32:
+    match accept(listener):
+        Fine(client):
+            match recv(client, 64):
+                Fine(data):
+                    send_text(client, "pong:" + data.to_str())
+                Err(_):
+                    pass
+            close(client)
+            return 0
+        Err(_):
+            return -1
+
+test "tcp listen and exchange":
+    match tcp_listen("127.0.0.1", 0):
+        Fine(listener):
+            var port = local_port(listener)
+            assert port > 0
+            var server = spawn serve_once(listener)
+            match tcp_connect("127.0.0.1", port):
+                Fine(client):
+                    match send_text(client, "ping"):
+                        Fine(_):
+                            assert true
+                        Err(_):
+                            assert false
+                    match recv_text(client, 64):
+                        Fine(text):
+                            assert text == "pong:ping"
+                        Err(_):
+                            assert false
+                    close(client)
+                Err(_):
+                    assert false
+            assert server.join() == 0
+            close(listener)
+        Err(_):
+            assert false
+
+test "socket timeout and close":
+    match tcp_listen("127.0.0.1", 0):
+        Fine(listener):
+            assert set_timeout(listener, 1)
+            close(listener)
+        Err(_):
+            assert false

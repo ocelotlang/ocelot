@@ -488,6 +488,9 @@ fn stmt_node(stmt: &Stmt, f: Fmt) -> Node {
                 body_node("body", body, f),
             ],
         ),
+        Stmt::Defer { body, .. } => {
+            Node::branch(f.keyword("defer"), vec![body_node("body", body, f)])
+        }
         Stmt::ParBlock { tasks, .. } => Node::branch(
             f.keyword("par"),
             tasks

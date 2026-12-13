@@ -1,0 +1,85 @@
+fn record(order vec(i32), value i32):
+    order.push(value)
+
+fn returns(order vec(i32), flag bool) i32:
+    defer record(order, 1)
+    defer record(order, 2)
+    record(order, 3)
+    if flag:
+        return 10
+    record(order, 4)
+    return 20
+
+fn loops(order vec(i32)):
+    for i in range(3):
+        defer record(order, 100 + i)
+        if i == 1:
+            continue
+        record(order, 200 + i)
+        if i == 2:
+            break
+
+fn break_value() i32:
+    var value = 0
+    for i in range(3):
+        defer value = 5
+        if i == 0:
+            break
+    return value
+
+fn continue_value() i32:
+    var value = 0
+    for i in range(3):
+        defer value = value + 1
+        if i == 1:
+            continue
+        value = value + 10
+    return value
+
+fn blocks(order vec(i32)):
+    defer:
+        record(order, 301)
+        record(order, 302)
+    if true:
+        defer record(order, 300)
+        record(order, 400)
+
+test "defer runs in reverse order":
+    var order = vec(i32)(0)
+    assert returns(order, false) == 20
+    assert order.len == 4
+    assert order[0] == 3
+    assert order[1] == 4
+    assert order[2] == 2
+    assert order[3] == 1
+
+test "defer runs on return":
+    var order = vec(i32)(0)
+    assert returns(order, true) == 10
+    assert order.len == 3
+    assert order[0] == 3
+    assert order[1] == 2
+    assert order[2] == 1
+
+test "defer runs on break and continue":
+    var order = vec(i32)(0)
+    loops(order)
+    assert order.len == 5
+    assert order[0] == 200
+    assert order[1] == 100
+    assert order[2] == 101
+    assert order[3] == 202
+    assert order[4] == 102
+
+test "defer updates survive break and continue":
+    assert break_value() == 5
+    assert continue_value() == 23
+
+test "defer blocks":
+    var order = vec(i32)(0)
+    blocks(order)
+    assert order.len == 4
+    assert order[0] == 400
+    assert order[1] == 300
+    assert order[2] == 301
+    assert order[3] == 302

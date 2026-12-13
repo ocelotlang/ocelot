@@ -1,0 +1,276 @@
+use std/fmt
+use std/net
+use std/string
+
+export type Request:
+    method str
+    path str
+    query str
+    version str
+    headers vec(str)
+    body str
+
+export type Response:
+    status i32
+    content_type str
+    body str
+
+export type Route:
+    method str
+    path str
+    handler fn(Request) Response
+
+export type Router:
+    routes vec(Route)
+    not_found Response
+
+fn reason(status i32) str:
+    if status == 200:
+        return "OK"
+    elif status == 201:
+        return "Created"
+    elif status == 204:
+        return "No Content"
+    elif status == 301:
+        return "Moved Permanently"
+    elif status == 302:
+        return "Found"
+    elif status == 304:
+        return "Not Modified"
+    elif status == 400:
+        return "Bad Request"
+    elif status == 401:
+        return "Unauthorized"
+    elif status == 403:
+        return "Forbidden"
+    elif status == 404:
+        return "Not Found"
+    elif status == 405:
+        return "Method Not Allowed"
+    elif status == 409:
+        return "Conflict"
+    elif status == 422:
+        return "Unprocessable Entity"
+    elif status == 500:
+        return "Internal Server Error"
+    elif status == 503:
+        return "Service Unavailable"
+    return "Unknown"
+
+export fn text(body str) Response:
+    return Response(200, "text/plain; charset=utf-8", body)
+
+export fn html(body str) Response:
+    return Response(200, "text/html; charset=utf-8", body)
+
+export fn json(body str) Response:
+    return Response(200, "application/json; charset=utf-8", body)
+
+export fn status(code i32, body str) Response:
+    return Response(code, "text/plain; charset=utf-8", body)
+
+export fn new_router() ref Router:
+    return make Router(
+        vec(Route)(0),
+        Response(404, "text/plain; charset=utf-8", "not found"))
+
+export fn route(router ref Router, method str, path str, handler fn(Request) Response):
+    router.routes.push(Route(method, path, handler))
+
+export fn get(router ref Router, path str, handler fn(Request) Response):
+    route(router, "GET", path, handler)
+
+export fn post(router ref Router, path str, handler fn(Request) Response):
+    route(router, "POST", path, handler)
+
+export fn put(router ref Router, path str, handler fn(Request) Response):
+    route(router, "PUT", path, handler)
+
+export fn delete(router ref Router, path str, handler fn(Request) Response):
+    route(router, "DELETE", path, handler)
+
+export fn dispatch(router ref Router, request Request) Response:
+    for i in range(router.routes.len):
+        var item = router.routes[i]
+        if item.method == request.method and item.path == request.path:
+            return item.handler(request)
+    return router.not_found
+
+fn parse_request(text str) Option(Request):
+    var marker = string.index_of(text, "\r\n\r\n") else:
+        return None
+    var header_end = marker + 4
+    var head = string.substring(text, 0, marker)
+    var lines = string.split(head, "\r\n")
+    if lines.len == 0:
+        return None
+    var parts = string.split_whitespace(lines[0])
+    if parts.len < 2:
+        return None
+    var method = parts[0]
+    var target = parts[1]
+    var version = ""
+    if parts.len > 2:
+        version = parts[2]
+    var path = target
+    var query = ""
+    match string.index_of(target, "?"):
+        Some(index):
+            path = string.substring(target, 0, index)
+            query = string.substring(target, index + 1, target.len)
+        None:
+            pass
+    var headers = vec(str)(0)
+    var content_length usize = 0
+    for i in range(1, lines.len):
+        var line = lines[i]
+        if line.len == 0:
+            continue
+        headers.push(line)
+        match string.index_of(line, ":"):
+            Some(colon):
+                var name = string.trim(string.substring(line, 0, colon))
+                if string.equals_ignore_case(name, "Content-Length"):
+                    var value = string.trim(string.substring(line, colon + 1, line.len))
+                    match string.parse_u64(value):
+                        Fine(length):
+                            content_length = length as usize
+                        Err(_):
+                            pass
+            None:
+                pass
+    var body = string.substring(text, header_end, text.len)
+    return Some(Request(method, path, query, version, headers, body))
+
+fn read_request(socket net.Socket) Option(Request):
+    var text = ""
+    for:
+        match net.recv(socket, 4096):
+            Fine(chunk):
+                if chunk.len == 0:
+                    return None
+                text = text + chunk.to_str()
+                match parse_request(text):
+                    Some(request):
+                        var content_length usize = 0
+                        for i in range(request.headers.len):
+                            var line = request.headers[i]
+                            match string.index_of(line, ":"):
+                                Some(colon):
+                                    var name = string.trim(string.substring(line, 0, colon))
+                                    if string.equals_ignore_case(name, "Content-Length"):
+                                        var value = string.trim(string.substring(line, colon + 1, line.len))
+                                        match string.parse_u64(value):
+                                            Fine(length):
+                                                content_length = length as usize
+                                            Err(_):
+                                                pass
+                                None:
+                                    pass
+                        for request.body.len < content_length:
+                            match net.recv(socket, 4096):
+                                Fine(more):
+                                    if more.len == 0:
+                                        break
+                                    request.body = request.body + more.to_str()
+                                Err(_):
+                                    return None
+                        if request.body.len > content_length:
+                            request.body = string.substring(request.body, 0, content_length)
+                        return Some(request)
+                    None:
+                        if text.len > 1_048_576:
+                            return None
+            Err(_):
+                return None
+
+fn response_text(value Response) str:
+    return fmt.format(
+        "HTTP/1.1 {} {}\r\nContent-Type: {}\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{}",
+        value.status,
+        reason(value.status),
+        value.content_type,
+        value.body.len,
+        value.body)
+
+fn handle(router ref Router, socket net.Socket) bool:
+    var request = read_request(socket) else:
+        net.close(socket)
+        return false
+    var response = dispatch(router, request)
+    var data = response_text(response)
+    match net.send_text(socket, data):
+        Fine(_):
+            pass
+        Err(_):
+            pass
+    net.close(socket)
+    return true
+
+export fn listen(host str, port i32) Result(net.Socket, Err):
+    return net.tcp_listen(host, port)
+
+export fn serve(router ref Router, listener net.Socket) bool:
+    for:
+        match net.accept(listener):
+            Fine(socket):
+                handle(router, socket)
+            Err(_):
+                pass
+    return true
+
+export fn serve_once(router ref Router, listener net.Socket) bool:
+    match net.accept(listener):
+        Fine(socket):
+            return handle(router, socket)
+        Err(_):
+            return false
+
+export fn serve_address(router ref Router, host str, port i32) bool:
+    match net.tcp_listen(host, port):
+        Fine(listener):
+            var result = serve(router, listener)
+            net.close(listener)
+            return result
+        Err(_):
+            return false
+
+fn hello(request Request) Response:
+    return text("hello " + request.query)
+
+test "router dispatch":
+    var router = new_router()
+    get(router, "/hello", hello)
+    var response = dispatch(router, Request("GET", "/hello", "world", "HTTP/1.1", vec(str)(0), ""))
+    assert response.status == 200
+    assert response.body == "hello world"
+    var missing = dispatch(router, Request("GET", "/missing", "", "HTTP/1.1", vec(str)(0), ""))
+    assert missing.status == 404
+
+test "http server":
+    var router = new_router()
+    get(router, "/hello", hello)
+    match listen("127.0.0.1", 0):
+        Fine(listener):
+            var port = net.local_port(listener)
+            var server = spawn serve_once(router, listener)
+            match net.tcp_connect("127.0.0.1", port):
+                Fine(client):
+                    var request = "GET /hello?ocelot HTTP/1.1\r\nHost: localhost\r\nConnection: close\r\n\r\n"
+                    match net.send_text(client, request):
+                        Fine(_):
+                            match net.recv_text(client, 4096):
+                                Fine(response):
+                                    assert string.contains(response, "200 OK")
+                                    assert string.contains(response, "hello ocelot")
+                                Err(_):
+                                    assert false
+                        Err(_):
+                            assert false
+                    net.close(client)
+                Err(_):
+                    assert false
+            assert server.join()
+            net.close(listener)
+        Err(_):
+            assert false

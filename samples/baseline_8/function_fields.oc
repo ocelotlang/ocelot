@@ -1,0 +1,36 @@
+type Callback:
+    name str
+    apply fn(i32) i32
+
+type Binary:
+    apply fn(i32, i32) i32
+
+fn double(value i32) i32:
+    return value * 2
+
+fn add_one(value i32) i32:
+    return value + 1
+
+fn add(a i32, b i32) i32:
+    return a + b
+
+fn invoke(callback Callback, value i32) i32:
+    return callback.apply(value)
+
+test "call function pointer fields":
+    var callback = Callback("double", double)
+    assert callback.apply(4) == 8
+    assert invoke(callback, 5) == 10
+    callback.apply = add_one
+    assert callback.apply(4) == 5
+    assert invoke(callback, 5) == 6
+
+test "call function pointer fields through ref":
+    var callback = make Callback("double", double)
+    assert callback.apply(3) == 6
+    callback.apply = add_one
+    assert callback.apply(3) == 4
+
+test "call multi-argument function pointer fields":
+    var binary = Binary(add)
+    assert binary.apply(2, 3) == 5

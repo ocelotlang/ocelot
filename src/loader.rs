@@ -850,6 +850,11 @@ impl<'d> Renamer<'d> {
                 self.stmts(body);
                 self.pop();
             }
+            Stmt::Defer { body, .. } => {
+                self.push();
+                self.stmts(body);
+                self.pop();
+            }
             Stmt::Assert { cond, .. } => self.expr(cond),
             Stmt::StaticAssert { cond, .. } => self.expr(cond),
             Stmt::Break { .. } | Stmt::Continue { .. } | Stmt::Pass { .. } => {}

@@ -1,4 +1,4 @@
-use std::collections::{BTreeSet, HashMap};
+use std::collections::{BTreeSet, HashMap, HashSet};
 
 use crate::ast::{AssignOp, BinOp, UnOp};
 use crate::ir::types::*;
@@ -14,6 +14,12 @@ struct LoopCtx {
     exit_values: Vec<(VarId, ValueId)>,
 }
 
+#[derive(Clone)]
+struct DeferScope {
+    start: usize,
+    is_loop: bool,
+}
+
 struct Builder {
     func: Function,
     current: BlockId,
@@ -23,6 +29,9 @@ struct Builder {
     outlined: Vec<Function>,
     extra_structs: Vec<StructInfo>,
     next_struct_id: u32,
+    defers: Vec<Vec<TStmt>>,
+    defer_scopes: Vec<DeferScope>,
+    next_scope_loop: bool,
 }
 
 impl Builder {
@@ -36,6 +45,9 @@ impl Builder {
             outlined: Vec::new(),
             extra_structs: Vec::new(),
             next_struct_id,
+            defers: Vec::new(),
+            defer_scopes: Vec::new(),
+            next_scope_loop: false,
         }
     }
 
@@ -152,11 +164,53 @@ impl Builder {
     }
 
     fn lower_stmts(&mut self, stmts: &[TStmt]) {
+        let saved_defers = self.defers.clone();
+        let saved_scopes = self.defer_scopes.clone();
+        let is_loop = self.next_scope_loop;
+        self.next_scope_loop = false;
+        self.defer_scopes.push(DeferScope {
+            start: self.defers.len(),
+            is_loop,
+        });
         for stmt in stmts {
             if self.terminated {
                 break;
             }
             self.lower_stmt(stmt);
+        }
+        let scope = self.defer_scopes.pop().expect("defer scope");
+        if !self.terminated {
+            self.run_defers_from(scope.start);
+        }
+        self.defers = saved_defers;
+        self.defer_scopes = saved_scopes;
+    }
+
+    fn run_defers_from(&mut self, start: usize) {
+        let bodies: Vec<Vec<TStmt>> = self.defers[start..].iter().cloned().collect();
+        for body in bodies.into_iter().rev() {
+            if self.terminated {
+                break;
+            }
+            let keys: HashSet<VarId> = self.env.keys().copied().collect();
+            self.next_scope_loop = false;
+            self.lower_stmts(&body);
+            self.env.retain(|key, _| keys.contains(key));
+        }
+    }
+
+    fn run_escaping_defers(&mut self, to_loop: bool) {
+        let start = if to_loop {
+            self.defer_scopes
+                .iter()
+                .rposition(|scope| scope.is_loop)
+                .map(|index| self.defer_scopes[index].start)
+        } else {
+            Some(0)
+        };
+        if let Some(start) = start {
+            self.run_defers_from(start);
+            self.defers.truncate(start);
         }
     }
 
@@ -187,6 +241,7 @@ impl Builder {
             }
             TStmt::Return { value, .. } => {
                 let v = value.as_ref().map(|e| self.lower_expr(e));
+                self.run_escaping_defers(false);
                 self.ret(v);
             }
             TStmt::If {
@@ -258,6 +313,9 @@ impl Builder {
                     self.emit(Inst::LockLeave { lock: lock_v });
                 }
             }
+            TStmt::Defer { body, .. } => {
+                self.defers.push(body.clone());
+            }
             TStmt::Assert { cond, span } => {
                 let c = self.lower_expr(cond);
                 self.emit(Inst::Assert {
@@ -268,8 +326,9 @@ impl Builder {
             TStmt::Break { .. } => {
                 if let Some(ctx) = self.loops.last() {
                     let exit = ctx.exit;
-                    let args = ctx
-                        .exit_values
+                    let exit_values = ctx.exit_values.clone();
+                    self.run_escaping_defers(true);
+                    let args = exit_values
                         .iter()
                         .map(|(var, default)| self.env.get(var).copied().unwrap_or(*default))
                         .collect();
@@ -282,6 +341,7 @@ impl Builder {
                     .last()
                     .map(|c| (c.continue_block, c.params.clone()))
                 {
+                    self.run_escaping_defers(true);
                     let args = ctx
                         .1
                         .iter()
@@ -602,6 +662,7 @@ impl Builder {
         self.switch(body_block);
         self.emit(Inst::Safepoint);
         self.env = header_env.clone();
+        self.next_scope_loop = true;
         self.lower_stmts(body);
         if !self.terminated {
             let args = keys
@@ -653,6 +714,7 @@ impl Builder {
         });
         self.switch(body_block);
         self.env = header_env.clone();
+        self.next_scope_loop = true;
         self.lower_stmts(body);
         if !self.terminated {
             let args = keys

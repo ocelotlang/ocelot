@@ -466,6 +466,7 @@ impl<'a> Analysis<'a> {
                 self.fresh.insert(*var);
                 self.stmts(body);
             }
+            TStmt::Defer { body, .. } => self.stmts(body),
             TStmt::Assert { cond, .. } => self.expr(cond),
             TStmt::Break { .. } | TStmt::Continue { .. } => {}
         }

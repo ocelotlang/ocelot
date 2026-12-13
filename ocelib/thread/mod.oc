@@ -1,5 +1,19 @@
+extern "C" fn oc_time_sleep_ms(ms i64) void :: "oc_time_sleep_ms"
+
 export type Thread(T):
     future Future(T)
+
+export type TimedThread(T):
+    future Future(void)
+    done atomic(bool)
+    result lock(Option(T))
+
+export type TimedVoidThread:
+    future Future(void)
+    done atomic(bool)
+
+export fn sleep_ms(ms i64):
+    oc_time_sleep_ms(ms)
 
 fn call0(T)(f fn() T) T:
     return f()
@@ -45,6 +59,140 @@ export fn start3(A, B, C, T)(f fn(A, B, C) T, a A, b B, c C) Thread(T):
 
 export fn start4(A, B, C, D, T)(f fn(A, B, C, D) T, a A, b B, c C, d D) Thread(T):
     return Thread(T)(spawn call4(f, a, b, c, d))
+
+fn timed0(T)(f fn() T, result lock(Option(T)), done atomic(bool)):
+    var value = f()
+    result.set(Some(value))
+    done.store(true)
+
+fn timed1(A, T)(f fn(A) T, a A, result lock(Option(T)), done atomic(bool)):
+    var value = f(a)
+    result.set(Some(value))
+    done.store(true)
+
+fn timed2(A, B, T)(f fn(A, B) T, a A, b B, result lock(Option(T)), done atomic(bool)):
+    var value = f(a, b)
+    result.set(Some(value))
+    done.store(true)
+
+fn timed3(A, B, C, T)(f fn(A, B, C) T, a A, b B, c C, result lock(Option(T)), done atomic(bool)):
+    var value = f(a, b, c)
+    result.set(Some(value))
+    done.store(true)
+
+fn timed4(A, B, C, D, T)(f fn(A, B, C, D) T, a A, b B, c C, d D, result lock(Option(T)), done atomic(bool)):
+    var value = f(a, b, c, d)
+    result.set(Some(value))
+    done.store(true)
+
+fn timed0_void(f fn(), done atomic(bool)):
+    f()
+    done.store(true)
+
+fn timed1_void(A)(f fn(A), a A, done atomic(bool)):
+    f(a)
+    done.store(true)
+
+fn timed2_void(A, B)(f fn(A, B), a A, b B, done atomic(bool)):
+    f(a, b)
+    done.store(true)
+
+fn timed3_void(A, B, C)(f fn(A, B, C), a A, b B, c C, done atomic(bool)):
+    f(a, b, c)
+    done.store(true)
+
+fn timed4_void(A, B, C, D)(f fn(A, B, C, D), a A, b B, c C, d D, done atomic(bool)):
+    f(a, b, c, d)
+    done.store(true)
+
+export fn start_timed(T)(f fn() T) TimedThread(T):
+    var cell = lock(Option(T))(None)
+    var flag = atomic(bool)(false)
+    return TimedThread(T)(spawn timed0(f, cell, flag), flag, cell)
+
+export fn start_timed1(A, T)(f fn(A) T, a A) TimedThread(T):
+    var cell = lock(Option(T))(None)
+    var flag = atomic(bool)(false)
+    return TimedThread(T)(spawn timed1(f, a, cell, flag), flag, cell)
+
+export fn start_timed2(A, B, T)(f fn(A, B) T, a A, b B) TimedThread(T):
+    var cell = lock(Option(T))(None)
+    var flag = atomic(bool)(false)
+    return TimedThread(T)(spawn timed2(f, a, b, cell, flag), flag, cell)
+
+export fn start_timed3(A, B, C, T)(f fn(A, B, C) T, a A, b B, c C) TimedThread(T):
+    var cell = lock(Option(T))(None)
+    var flag = atomic(bool)(false)
+    return TimedThread(T)(spawn timed3(f, a, b, c, cell, flag), flag, cell)
+
+export fn start_timed4(A, B, C, D, T)(f fn(A, B, C, D) T, a A, b B, c C, d D) TimedThread(T):
+    var cell = lock(Option(T))(None)
+    var flag = atomic(bool)(false)
+    return TimedThread(T)(spawn timed4(f, a, b, c, d, cell, flag), flag, cell)
+
+export fn start_timed_void(f fn()) TimedVoidThread:
+    var flag = atomic(bool)(false)
+    return TimedVoidThread(spawn timed0_void(f, flag), flag)
+
+export fn start_timed1_void(A)(f fn(A), a A) TimedVoidThread:
+    var flag = atomic(bool)(false)
+    return TimedVoidThread(spawn timed1_void(f, a, flag), flag)
+
+export fn start_timed2_void(A, B)(f fn(A, B), a A, b B) TimedVoidThread:
+    var flag = atomic(bool)(false)
+    return TimedVoidThread(spawn timed2_void(f, a, b, flag), flag)
+
+export fn start_timed3_void(A, B, C)(f fn(A, B, C), a A, b B, c C) TimedVoidThread:
+    var flag = atomic(bool)(false)
+    return TimedVoidThread(spawn timed3_void(f, a, b, c, flag), flag)
+
+export fn start_timed4_void(A, B, C, D)(f fn(A, B, C, D), a A, b B, c C, d D) TimedVoidThread:
+    var flag = atomic(bool)(false)
+    return TimedVoidThread(spawn timed4_void(f, a, b, c, d, flag), flag)
+
+export fn timed_join(T)(thread TimedThread(T)) T:
+    thread.future.join()
+    match thread.result.get():
+        Some(value):
+            return value
+        None:
+            panic("timed thread has no result")
+
+export fn timed_join_timeout(T)(thread TimedThread(T), timeout_ms i64) Option(T):
+    if timeout_ms <= 0:
+        if thread.done.load():
+            return Some(timed_join(thread))
+        return None
+    var waited = 0 as i64
+    for waited < timeout_ms:
+        if thread.done.load():
+            return Some(timed_join(thread))
+        sleep_ms(1)
+        waited += 1
+    if thread.done.load():
+        return Some(timed_join(thread))
+    return None
+
+export fn timed_join_void(thread TimedVoidThread):
+    thread.future.join()
+
+export fn timed_join_void_timeout(thread TimedVoidThread, timeout_ms i64) bool:
+    if timeout_ms <= 0:
+        if thread.done.load():
+            thread.future.join()
+            return true
+        return false
+    var waited = 0 as i64
+    for waited < timeout_ms:
+        if thread.done.load():
+            thread.future.join()
+            return true
+        sleep_ms(1)
+        waited += 1
+    if thread.done.load():
+        thread.future.join()
+        return true
+    return false
 
 export fn start_void(f fn()) Thread(void):
     return Thread(void)(spawn call0_void(f))
@@ -168,4 +316,37 @@ test "thread void argument helpers":
 test "thread noop result":
     var thread = start_void(noop)
     join_void(thread)
+    assert true
+
+fn quick_value() i32:
+    return 9
+
+fn slow_value() i32:
+    sleep_ms(100)
+    return 7
+
+fn slow_noop():
+    sleep_ms(100)
+
+test "timed thread result":
+    var quick = start_timed(i32)(quick_value)
+    match timed_join_timeout(quick, 1000):
+        Some(value):
+            assert value == 9
+        None:
+            assert false
+
+test "timed thread timeout":
+    var slow = start_timed(i32)(slow_value)
+    match timed_join_timeout(slow, 0):
+        Some(_):
+            assert false
+        None:
+            assert true
+    assert timed_join(slow) == 7
+
+test "timed void thread timeout":
+    var slow = start_timed_void(slow_noop)
+    assert !timed_join_void_timeout(slow, 0)
+    timed_join_void(slow)
     assert true

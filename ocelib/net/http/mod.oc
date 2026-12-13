@@ -1,0 +1,93 @@
+# HTTP client built on the libcurl easy API. Importing this module links libcurl.
+use std/fmt
+use std/net
+
+extern "C" fn oc_http_request(method str, url str, headers str, body str, timeout_ms i64, follow i32) isize :: "oc_http_request"
+extern "C" fn oc_http_status(handle isize) i32 :: "oc_http_status"
+extern "C" fn oc_http_body(handle isize) str :: "oc_http_body"
+extern "C" fn oc_http_error(handle isize) str :: "oc_http_error"
+extern "C" fn oc_http_free(handle isize) void :: "oc_http_free"
+
+export type Response:
+    status i32
+    body str
+    error str
+    ok bool
+
+const DEFAULT_TIMEOUT_MS = 30_000
+
+fn header_text(headers vec(str)) str:
+    var out = ""
+    for i in range(headers.len):
+        out = out + headers[i] + "\r\n"
+    return out
+
+fn from_handle(handle isize) Response:
+    if handle == 0:
+        return Response(0, "", "could not initialize request", false)
+    var status = oc_http_status(handle)
+    var body = oc_http_body(handle)
+    var error = oc_http_error(handle)
+    oc_http_free(handle)
+    var ok = error.len == 0 and status >= 200 and status < 400
+    return Response(status, body, error, ok)
+
+export fn request(method str, url str, headers vec(str), body str) Response:
+    return request_timeout(method, url, headers, body, DEFAULT_TIMEOUT_MS, true)
+
+export fn request_timeout(method str, url str, headers vec(str), body str, timeout_ms i64, follow bool) Response:
+    var follow_flag = 0
+    if follow:
+        follow_flag = 1
+    var handle = oc_http_request(method, url, header_text(headers), body, timeout_ms, follow_flag)
+    return from_handle(handle)
+
+export fn get(url str) Response:
+    return request("GET", url, vec(str)(0), "")
+
+export fn get_with(url str, headers vec(str)) Response:
+    return request("GET", url, headers, "")
+
+export fn post(url str, body str) Response:
+    return post_with(url, body, vec(str)(0))
+
+export fn post_with(url str, body str, headers vec(str)) Response:
+    return request("POST", url, headers, body)
+
+export fn put(url str, body str) Response:
+    return request("PUT", url, vec(str)(0), body)
+
+export fn del(url str) Response:
+    return request("DELETE", url, vec(str)(0), "")
+
+export fn head(url str) Response:
+    return request("HEAD", url, vec(str)(0), "")
+
+fn serve_once(listener net.Socket) i32:
+    match net.accept(listener):
+        Fine(client):
+            match net.recv(client, 2048):
+                Fine(_):
+                    var response = "HTTP/1.1 200 OK\r\nContent-Type: text/plain\r\nContent-Length: 5\r\nConnection: close\r\n\r\nhello"
+                    net.send_text(client, response)
+                Err(_):
+                    pass
+            net.close(client)
+            return 0
+        Err(_):
+            return -1
+
+test "http get":
+    match net.tcp_listen("127.0.0.1", 0):
+        Fine(listener):
+            var port = net.local_port(listener)
+            var server = spawn serve_once(listener)
+            var response = get("http://127.0.0.1:" + fmt.int(port as i64) + "/")
+            assert response.ok
+            assert response.status == 200
+            assert response.body == "hello"
+            assert response.error == ""
+            assert server.join() == 0
+            net.close(listener)
+        Err(_):
+            assert false

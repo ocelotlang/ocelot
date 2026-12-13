@@ -172,6 +172,9 @@ impl<'a> Interp<'a> {
                 TStmt::With { .. } => {
                     return Err("`with` is not supported at comptime".into());
                 }
+                TStmt::Defer { .. } => {
+                    return Err("`defer` is not supported at comptime".into());
+                }
                 TStmt::Assert { cond, .. } => {
                     if !self.eval_cond(cond)? {
                         return Err("assertion failed during comptime evaluation".into());

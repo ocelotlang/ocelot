@@ -19,6 +19,9 @@ const OCPAL_LINUX_C: &str = include_str!("../runtime/ocpal_linux.c");
 const OCPAL_NONE_C: &str = include_str!("../runtime/ocpal_none.c");
 const OC_ATOMIC_H: &str = include_str!("../runtime/oc_atomic.h");
 const TCC_STDATOMIC_H: &str = include_str!("../runtime/tcc_stdatomic.h");
+const OCNET_C: &str = include_str!("../runtime/ocnet.c");
+const OCOS_C: &str = include_str!("../runtime/ocos.c");
+const OCHTTP_C: &str = include_str!("../runtime/ochttp.c");
 
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum Cmd {
@@ -45,6 +48,7 @@ struct Options {
     output: Option<PathBuf>,
     cc: String,
     target: Target,
+    libs: Vec<String>,
     threads: Option<String>,
     deterministic: bool,
     gc_verify: bool,
@@ -71,6 +75,7 @@ impl Default for Options {
             output: None,
             cc: std::env::var("CC").unwrap_or_else(|_| "cc".into()),
             target: Target::host(),
+            libs: Vec::new(),
             threads: None,
             deterministic: false,
             gc_verify: false,
@@ -184,6 +189,10 @@ fn execute(args: &[String]) -> Result<i32, String> {
                 "-cc" => {
                     i += 1;
                     opts.cc = value(args, i, "-cc")?;
+                }
+                "-l" => {
+                    i += 1;
+                    opts.libs.push(value(args, i, "-l")?);
                 }
                 "-target" => {
                     i += 1;
@@ -661,7 +670,8 @@ fn build(
         }
     }
 
-    let objects = runtime_objects(opts, &threads, pal_file, &dir)?;
+    let needs_http = uses_http(program);
+    let objects = runtime_objects(opts, &threads, pal_file, &dir, needs_http)?;
     let mut cmd = Proc::new(&opts.cc);
     cmd.current_dir(&dir)
         .arg("-std=c11")
@@ -680,11 +690,17 @@ fn build(
     if opts.deterministic {
         cmd.arg("-DOC_DETERMINISTIC=1");
     }
-    if threads != "none" {
+    if opts.target.os == "linux" {
         cmd.arg("-lpthread");
+    }
+    if opts.target.os == "windows" {
+        cmd.arg("-lws2_32");
     }
     cmd.arg("-lm");
     for lib in extern_libs(program) {
+        cmd.arg(lib);
+    }
+    for lib in user_libs(opts) {
         cmd.arg(lib);
     }
     vstage(opts, "cc", "begin", Some(opts.cc.clone()));
@@ -732,7 +748,18 @@ fn jit_compile(
         .arg("program.c")
         .arg("ocrt.c")
         .arg(pal_file)
-        .arg("-lm");
+        .arg("ocnet.c")
+        .arg("ocos.c");
+    if uses_http(program) {
+        cmd.arg("ochttp.c");
+    }
+    cmd.arg("-lm");
+    if opts.target.os == "linux" {
+        cmd.arg("-lpthread");
+    }
+    if opts.target.os == "windows" {
+        cmd.arg("-lws2_32");
+    }
     if opts.gc_verify {
         cmd.arg("-DOC_GC_VERIFY=1");
     }
@@ -740,6 +767,9 @@ fn jit_compile(
         cmd.arg("-DOC_DETERMINISTIC=1");
     }
     for lib in extern_libs(program) {
+        cmd.arg(lib);
+    }
+    for lib in user_libs(opts) {
         cmd.arg(lib);
     }
     let status = cmd
@@ -794,6 +824,9 @@ fn write_runtime(dir: &Path) -> Result<(), String> {
     fs::write(dir.join("ocrt.c"), OCRT_C).map_err(|e| e.to_string())?;
     fs::write(dir.join("ocpal.h"), OCPAL_H).map_err(|e| e.to_string())?;
     fs::write(dir.join("oc_atomic.h"), OC_ATOMIC_H).map_err(|e| e.to_string())?;
+    fs::write(dir.join("ocnet.c"), OCNET_C).map_err(|e| e.to_string())?;
+    fs::write(dir.join("ocos.c"), OCOS_C).map_err(|e| e.to_string())?;
+    fs::write(dir.join("ochttp.c"), OCHTTP_C).map_err(|e| e.to_string())?;
     Ok(())
 }
 
@@ -813,12 +846,22 @@ fn runtime_objects(
     threads: &str,
     pal_file: &str,
     src_dir: &Path,
+    needs_http: bool,
 ) -> Result<Vec<PathBuf>, String> {
-    let key = runtime_cache_key(opts, threads, pal_file);
+    let key = runtime_cache_key(opts, threads, pal_file, needs_http);
     let cache = cache_root().join(format!("runtime-{:016x}", key));
     fs::create_dir_all(&cache).map_err(|e| format!("cannot create {}: {}", cache.display(), e))?;
+    let mut sources = vec![
+        ("ocrt.c", "ocrt.o"),
+        (pal_file, "ocpal.o"),
+        ("ocnet.c", "ocnet.o"),
+        ("ocos.c", "ocos.o"),
+    ];
+    if needs_http {
+        sources.push(("ochttp.c", "ochttp.o"));
+    }
     let mut objects = Vec::new();
-    for (src, name) in [("ocrt.c", "ocrt.o"), (pal_file, "ocpal.o")] {
+    for (src, name) in sources {
         let object = cache.join(name);
         if !object.exists() {
             let tmp = cache.join(format!(".{}.{}.tmp", name, std::process::id()));
@@ -853,13 +896,16 @@ fn runtime_objects(
     Ok(objects)
 }
 
-fn runtime_cache_key(opts: &Options, threads: &str, pal_file: &str) -> u64 {
+fn runtime_cache_key(opts: &Options, threads: &str, pal_file: &str, needs_http: bool) -> u64 {
     let mut hash = 0xcbf29ce484222325u64;
     for part in [
         OCRT_H,
         OCRT_C,
         OCPAL_H,
         OC_ATOMIC_H,
+        OCNET_C,
+        OCOS_C,
+        if needs_http { OCHTTP_C } else { "" },
         if pal_file == "ocpal_linux.c" {
             OCPAL_LINUX_C
         } else {
@@ -871,7 +917,10 @@ fn runtime_cache_key(opts: &Options, threads: &str, pal_file: &str) -> u64 {
         hash = fnv1a(hash, part.as_bytes());
         hash = fnv1a(hash, &[0]);
     }
-    hash = fnv1a(hash, &[opts.gc_verify as u8, opts.deterministic as u8]);
+    hash = fnv1a(
+        hash,
+        &[opts.gc_verify as u8, opts.deterministic as u8, needs_http as u8],
+    );
     hash
 }
 
@@ -881,6 +930,28 @@ fn fnv1a(mut hash: u64, bytes: &[u8]) -> u64 {
         hash = hash.wrapping_mul(0x100000001b3);
     }
     hash
+}
+
+fn user_libs(opts: &Options) -> Vec<String> {
+    let mut out = Vec::new();
+    for lib in &opts.libs {
+        let name = lib.strip_prefix("-l").unwrap_or(lib);
+        if name.is_empty() {
+            continue;
+        }
+        let flag = format!("-l{}", name);
+        if !out.contains(&flag) {
+            out.push(flag);
+        }
+    }
+    out
+}
+
+fn uses_http(program: &crate::sem::program::Program) -> bool {
+    program
+        .externs
+        .iter()
+        .any(|ext| ext.symbol.starts_with("oc_http_"))
 }
 
 fn extern_libs(program: &crate::sem::program::Program) -> Vec<String> {
@@ -897,6 +968,9 @@ fn extern_libs(program: &crate::sem::program::Program) -> Vec<String> {
         if !libs.contains(&flag) {
             libs.push(flag);
         }
+    }
+    if uses_http(program) && !libs.iter().any(|flag| flag == "-lcurl") {
+        libs.push("-lcurl".into());
     }
     libs
 }
@@ -1035,6 +1109,7 @@ fn explain(code: &str) -> String {
         "E0423" => "E0423: a future was joined more than once or used after join.\njoin() consumes the future; join each future exactly once.".into(),
         "E0424" => "E0424: with expects a lock value.".into(),
         "E0425" => "E0425: control flow cannot escape a with block.\nA with block holds its lock until the end of the block.".into(),
+        "E0426" => "E0426: control flow cannot escape a defer block.\nDeferred statements run when the enclosing block exits, so they cannot return, break, or continue.".into(),
         "E0277" => "E0277: a type does not satisfy a trait bound required by a where clause.".into(),
         "E0308" => "E0308: type mismatch. The expected and found types are shown in the labels.".into(),
         "E0401" => "E0401: a module could not be read.\n`use some/module` loads `some/module.oc` relative to the importing file.".into(),
@@ -1070,6 +1145,7 @@ fn usage() {
  flags:
      -o  file        the output file
      -cc compiler    the compiler to use for the generated code
+     -l  library     link an extra system library (for example `-l curl`)
      -target os/arch the target os/architecture
      -threads b/e    the threading backend
      -deterministic  static chunking and ordered combination

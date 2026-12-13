@@ -48,7 +48,7 @@ is the reference. It targets Linux and single-threaded hosts today; the `-thread
 the platform-abstraction backend and `-target` supplies target facts for static evaluation.
 
 Some facilities described in older sketches are intentionally absent from the implementation and
-from this document. There is no `while` keyword (use `for cond:`), no `loop`, no `defer`, no
+from this document. There is no `while` keyword (use `for cond:`), no `loop`, no
 `dyn Trait`, no `impl`, no `unsafe` blocks, no `par unsafe for`, no `new`, no `type` aliases,
 no default or named parameters, no tuple type, no string interpolation, no slice expressions
 (`a[i:j]`), and no user-defined operator overloading. Appendix <<appendix-absent>> records these
@@ -259,7 +259,7 @@ Type expressions are:
 | `Option(T)`, `Result(T, E)`, `Future(T)` | prelude generic types
 | `Name`, `module.Name` | a declared type
 | `Name(T, ...)` | a generic instantiation
-| `fn(T, ...) R` | function type, used in `where` bounds
+| `fn(T, ...) R` | function type; usable for parameters, fields, and values
 | `_` | infer this type argument
 |===
 
@@ -539,11 +539,13 @@ print('é' as u32)
 
 === 4.4. Calls and uniform call syntax
 
-A call is `f(args)` or `receiver.name(args)`. Method syntax is uniform call syntax. The checker
-first tries the receiver's builtin methods, then `inst` methods, and finally a free function
-whose name (or last dotted segment) matches and whose arity is one greater than the argument
-count, passing the receiver as the first argument. Arguments are positional. A trailing comma is
-allowed. Spread a type pack with `args...` (<<variadic>>).
+A call is `f(args)` or `receiver.name(args)`. Method syntax is uniform call syntax. When the
+receiver is a struct or a `ref` to a struct and `name` is a function-typed field, the call
+invokes that field directly. Otherwise the checker tries the receiver's builtin methods, then
+`inst` methods, and finally a free function whose name (or last dotted segment) matches and whose
+arity is one greater than the argument count, passing the receiver as the first argument.
+Arguments are positional. A trailing comma is allowed. Spread a type pack with `args...`
+(<<variadic>>).
 
 [source,ocelot]
 ----
@@ -551,6 +553,11 @@ print("hello")
 print "hello"             # print-style statement sugar
 text.len                  # field-style accessor
 vec(i32)(4).len           # builtin method
+
+type Handler:
+    run fn(i32) i32
+
+handler.run(4)            # call a function-typed field
 ----
 
 `print value` without parentheses is accepted as sugar for `print(value)`.
@@ -888,6 +895,25 @@ protected value into a local, runs the body, writes the local back, and unlocks.
 
 `state.update(f)` is the expression form: it applies `fn(T) T` while holding the lock and
 returns the new value.
+
+=== 5.6.1. `defer` blocks
+
+[[defer]]
+`defer` registers cleanup for the enclosing block. The deferred statement runs when that block
+exits, in reverse order of registration. It runs on normal fallthrough, `return`, `break`, and
+`continue`, so it is suitable for closing files and sockets:
+
+[source,ocelot]
+----
+fn handle(socket Socket):
+    defer socket.close()
+    defer print("finished")
+    socket.send("hello")
+----
+
+Use `defer:` with an indented block for several statements, or a single statement after
+`defer`. `return`, `break`, and `continue` cannot escape a deferred body (`E0426`). `defer` is
+not available during compile-time evaluation.
 
 === 5.7. Assertions
 
@@ -1944,6 +1970,7 @@ accepted but currently has no effect.
 | `E0423` | future joined twice or used after join
 | `E0424` | `with` expects a `lock`
 | `E0425` | control flow escapes a `with` block
+| `E0426` | control flow escapes a `defer` block
 | `E0900` | `static if` condition is not constant
 | `E0901` | compile-time evaluation failed
 | `E0902` | `static for` requires a constant range
@@ -1961,7 +1988,6 @@ part of this implementation. The table gives the supported alternative.
 | absent | alternative
 | `while` | `for cond:`
 | `loop` | `for:`
-| `defer` | explicit cleanup or a `with` block
 | `unsafe` | raw `ptr(T)` and `extern`
 | `par unsafe for` | restructure the loop; the checker has no override
 | `new` | `make T(...)` for references, `T(...)` for values
@@ -2006,8 +2032,8 @@ fn_decl       := ["export"] ["pure" | "static"] "fn" ident [generic_params]
                  "(" params ")" [type] [where] (":" block | ("=>" | "->") expr)
 test_decl     := "test" (string | ident) ":" block
 statement     := var_decl | var_block | assignment | return | if_stmt | for_stmt
-               | match_stmt | par_stmt | with_stmt | static_stmt | assert_stmt
-               | "break" | "continue" | "pass" | "task" ":" expr | expr
+               | match_stmt | par_stmt | with_stmt | defer_stmt | static_stmt
+               | assert_stmt | "break" | "continue" | "pass" | "task" ":" expr | expr
 var_decl      := "var" ident [type] ["=" expr] ["else" ":" block]
 var_block     := "var" ":" INDENT { ident [type] ["=" expr] } DEDENT
 if_stmt       := "if" expr ":" block { "elif" expr ":" block } ["else" ":" block]
@@ -2016,6 +2042,7 @@ par_stmt      := "par" "for" ident "in" expr ["reduce" "(" op ":" ident ")"] ":"
                | "par" ":" block
 match_stmt    := "match" expr ":" INDENT { pattern ":" block } DEDENT
 with_stmt     := "with" expr "as" ident ":" block
+defer_stmt    := "defer" (statement | ":" block)
 static_stmt   := ("static" | "comptime") ("if" | "for" | "assert" | expr)
 expr          := precedence climbing over the operators in §4.1
 ----

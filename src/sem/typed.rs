@@ -343,6 +343,10 @@ pub enum TStmt {
         body: Vec<TStmt>,
         span: Span,
     },
+    Defer {
+        body: Vec<TStmt>,
+        span: Span,
+    },
     Assert {
         cond: TExpr,
         span: Span,
@@ -368,6 +372,7 @@ impl TStmt {
             | TStmt::ParFor { span, .. }
             | TStmt::ParBlock { span, .. }
             | TStmt::With { span, .. }
+            | TStmt::Defer { span, .. }
             | TStmt::Assert { span, .. }
             | TStmt::Break { span }
             | TStmt::Continue { span } => *span,

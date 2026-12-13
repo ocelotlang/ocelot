@@ -1118,6 +1118,19 @@ impl<'a> Parser<'a> {
             TokenKind::Match => Some(self.parse_match()),
             TokenKind::Par => Some(self.parse_par()),
             TokenKind::With => Some(self.parse_with()),
+            TokenKind::Defer => {
+                self.bump();
+                let body = if self.eat(&TokenKind::Colon) {
+                    self.parse_indented_block()
+                } else {
+                    match self.parse_stmt() {
+                        Some(stmt) => vec![stmt],
+                        None => Vec::new(),
+                    }
+                };
+                let span = start.merge(self.span());
+                Some(Stmt::Defer { body, span })
+            }
             TokenKind::Static => {
                 if self.peek_at(1) == &TokenKind::If {
                     self.bump();
@@ -2498,6 +2511,7 @@ fn token_text(kind: &TokenKind) -> &'static str {
         TokenKind::Match => "match",
         TokenKind::Par => "par",
         TokenKind::With => "with",
+        TokenKind::Defer => "defer",
         TokenKind::Spawn => "spawn",
         TokenKind::Task => "task",
         TokenKind::Reduce => "reduce",

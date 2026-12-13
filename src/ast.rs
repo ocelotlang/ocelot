@@ -251,6 +251,10 @@ pub enum Stmt {
         body: Vec<Stmt>,
         span: Span,
     },
+    Defer {
+        body: Vec<Stmt>,
+        span: Span,
+    },
     StaticIf {
         branches: Vec<(Expr, Vec<Stmt>)>,
         else_body: Option<Vec<Stmt>>,
@@ -299,6 +303,7 @@ impl Stmt {
             | Stmt::ParFor { span, .. }
             | Stmt::ParBlock { span, .. }
             | Stmt::With { span, .. }
+            | Stmt::Defer { span, .. }
             | Stmt::StaticIf { span, .. }
             | Stmt::StaticFor { span, .. }
             | Stmt::Match { span, .. }
