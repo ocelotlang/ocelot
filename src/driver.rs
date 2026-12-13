@@ -799,7 +799,7 @@ fn usage() {
      -errtrace       show error traces or not
      -werror         promote warnings to errors
      -keep           keep the generated code
-     -v, -vv         show compiler stage progress ( -vv is structured JSON )
+     -v, -vv         show compiler stage progress
         "#
     );
 }
