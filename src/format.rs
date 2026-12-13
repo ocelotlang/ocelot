@@ -404,6 +404,19 @@ fn is_continuation_tail(kind: &TokenKind) -> bool {
     )
 }
 
+fn depth_for_width(stack: &[(usize, usize)], width: usize) -> usize {
+    for &(entry_width, entry_depth) in stack.iter().rev() {
+        if entry_width <= width {
+            return if entry_width == width {
+                entry_depth
+            } else {
+                entry_depth + 1
+            };
+        }
+    }
+    0
+}
+
 fn assign_depths(lines: &mut [Line], toks: &[Tok]) {
     let mut stack: Vec<(usize, usize)> = vec![(0, 0)];
     let mut statement_depth = 0;
@@ -412,8 +425,17 @@ fn assign_depths(lines: &mut [Line], toks: &[Tok]) {
     let mut pending: Option<(usize, usize)> = None;
     let mut open_indents: Vec<usize> = Vec::new();
     for line in lines.iter_mut() {
-        if line.blank || line.comment_only {
+        if line.blank {
             line.depth = stack.last().map(|entry| entry.1).unwrap_or(0);
+            continue;
+        }
+        if line.comment_only {
+            let width = line.indent;
+            line.depth = if let Some((parent_depth, _)) = pending {
+                parent_depth + 1
+            } else {
+                depth_for_width(&stack, width)
+            };
             continue;
         }
         let line_indent;
@@ -1383,5 +1405,128 @@ mod tests {
         let source = "export const:\n    x = 1\n    whatever = 2\n";
         let expected = "export const:\n    x        = 1\n    whatever = 2\n";
         assert_eq!(format_source(source), expected);
+    }
+
+    fn assert_format(source: &str, expected: &str) {
+        assert_eq!(format_source(source), expected);
+        assert_idempotent(source);
+    }
+
+    fn assert_idempotent(source: &str) {
+        let once = format_source(source);
+        let twice = format_source(&once);
+        assert_eq!(twice, once, "formatter is not idempotent for:\n{}", source);
+    }
+
+    #[test]
+    fn keeps_doc_comments_indented() {
+        let source = "fn hello():\n    ## hi\n    pass\n";
+        assert_format(source, source);
+    }
+
+    #[test]
+    fn keeps_multiple_doc_comment_lines_indented() {
+        let source = "fn hello():\n    ## first line\n    ## second line\n    pass\n";
+        assert_format(source, source);
+    }
+
+    #[test]
+    fn keeps_doc_comments_in_nested_blocks() {
+        let source = "fn outer():\n    if true:\n        ## nested\n        pass\n    ## after\n    pass\n";
+        assert_format(source, source);
+    }
+
+    #[test]
+    fn keeps_doc_comments_on_type_fields() {
+        let source =
+            "type Pair:\n    ## first\n    first i32\n    ## second\n    second i32\n";
+        assert_format(source, source);
+    }
+
+    #[test]
+    fn keeps_comments_before_declarations() {
+        let source = "## module docs\n# note\nfn hello():\n    pass\n";
+        assert_format(source, source);
+    }
+
+    #[test]
+    fn keeps_blank_lines_between_doc_comment_groups() {
+        let source = "fn main():\n    ## first group\n\n    ## second group\n    pass\n";
+        assert_format(source, source);
+    }
+
+    #[test]
+    fn keeps_standalone_comments_at_block_depth() {
+        let source = "fn main():\n    # note\n    var x = 1\n    # tail\n    print(x)\n";
+        assert_format(source, source);
+    }
+
+    #[test]
+    fn folds_long_function_signatures() {
+        let source = "fn checker_new(d ref diag.Diags, ts ref types.TypeStore, module str, os str, arch str, run_tests bool, color bool) ref Checker:\n    return 0\n";
+        let expected = "fn checker_new(\n    d ref diag.Diags,\n    ts ref types.TypeStore,\n    module str,\n    os str,\n    arch str,\n    run_tests bool,\n    color bool\n) ref Checker:\n    return 0\n";
+        assert_format(source, expected);
+    }
+
+    #[test]
+    fn folds_long_bracket_literals() {
+        let source = "fn main():\n    var order = vec(i32)[16, 17, 18, 0, 8, 7, 9, 6, 10, 5, 11, 4, 12, 3, 13, 2, 14, 1, 15, 99]\n";
+        let expected = "fn main():\n    var order = vec(i32)[\n        16,\n        17,\n        18,\n        0,\n        8,\n        7,\n        9,\n        6,\n        10,\n        5,\n        11,\n        4,\n        12,\n        3,\n        13,\n        2,\n        14,\n        1,\n        15,\n        99\n    ]\n";
+        assert_format(source, expected);
+    }
+
+    #[test]
+    fn folds_long_binary_expressions() {
+        let source = "fn main():\n    var total = first_long_variable_name + second_long_variable_name + third_long_variable_name + fourth_long_variable_name\n";
+        let expected = "fn main():\n    var total = first_long_variable_name + second_long_variable_name\n        + third_long_variable_name + fourth_long_variable_name\n";
+        assert_format(source, expected);
+    }
+
+    #[test]
+    fn folds_nested_calls() {
+        let source = "fn main():\n    print(make Whatever(asdf, asdfg, asdf, asdf, asdoiasdoiasjdosiad, more_asdf, another_arg)) # trailing note\n";
+        let expected = "fn main():\n    print(\n        make Whatever(\n            asdf,\n            asdfg,\n            asdf,\n            asdf,\n            asdoiasdoiasjdosiad,\n            more_asdf,\n            another_arg\n        )\n    ) # trailing note\n";
+        assert_format(source, expected);
+    }
+
+    #[test]
+    fn does_not_split_string_literals() {
+        let source = "fn main():\n    print(\"abcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghij\")\n";
+        let expected = "fn main():\n    print(\n        \"abcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghij\"\n    )\n";
+        assert_format(source, expected);
+    }
+
+    #[test]
+    fn keeps_unary_minus_and_tilde_attached_to_parentheses() {
+        let source = "fn main():\n    if !(a == b):\n        print(-(x + y))\n    if ~(a & b) == 0:\n        print(\"ok\")\n";
+        assert_format(source, source);
+    }
+
+    #[test]
+    fn keeps_exported_const_declarations() {
+        let source = "export const ANSWER = 42\nexport const GREETING str = \"hello\"\n";
+        assert_format(source, source);
+    }
+
+    #[test]
+    fn already_folded_code_is_stable() {
+        let source = "fn add(\n    a i32,\n    b i32,\n    c i32\n) i32:\n    return a + b\n        + c\n\nfn main():\n    print(add(\n        1,\n        2,\n        3\n    ))\n";
+        assert_idempotent(source);
+    }
+
+    #[test]
+    fn formatter_is_idempotent_across_representative_cases() {
+        let cases = [
+            "fn hello():\n    ## hi\n    pass\n",
+            "fn outer():\n    if true:\n        ## nested\n        pass\n",
+            "type Pair:\n    ## first\n    first i32\n    ## second\n    second i32\n",
+            "fn main():\n    var total = first_long_variable_name + second_long_variable_name + third_long_variable_name + fourth_long_variable_name\n",
+            "fn main():\n    print(make Whatever(asdf, asdfg, asdf, asdf, asdoiasdoiasjdosiad, more_asdf, another_arg))\n",
+            "fn checker_new(d ref diag.Diags, ts ref types.TypeStore, module str, os str, arch str, run_tests bool, color bool) ref Checker:\n    return 0\n",
+            "export const:\n    x = 1\n    whatever = 2\n",
+        ];
+        for source in cases {
+            assert_idempotent(source);
+        }
     }
 }
