@@ -32,7 +32,7 @@ On Linux the default concurrency backend uses native threads. The `none` backend
 
 # Language tour
 
-Ocelot has no semicolons and no braces. Indentation opens blocks, just like Python. Comments start with `#`. Docstrings are the first line of the function body and begin with two hashes, as demonstrated below:
+Ocelot has no semicolons and no braces. Indentation opens blocks, rather Pythonically. Comments start with `#`. Docstrings are the first line of the function body and begin with two hashes, as demonstrated below:
 
 ```
 fn add(a i32, b i32) i32:
