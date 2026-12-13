@@ -1,0 +1,24 @@
+[package]
+name = "ocelot2"
+version = "0.1.0"
+type = "binary"
+authors = ["Navid M <navidmomtahen@gmail.com>"]
+license = "GPL-3.0-only"
+ocelot = "0.1.0"
+entry = "src/main.oc"
+
+[bin]
+default = "ocelot2"
+windows = "ocelot2.exe"
+
+[build]
+cflags = []
+ldflags = []
+
+[profile.dev]
+opt = 0
+cflags = []
+
+[profile.release]
+opt = 3
+cflags = []
