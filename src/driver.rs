@@ -84,7 +84,7 @@ pub fn main() -> i32 {
     match execute(&args) {
         Ok(code) => code,
         Err(msg) => {
-            eprintln!("oce: {}", msg);
+            eprintln!("ocelot: {}", msg);
             2
         }
     }
@@ -590,7 +590,7 @@ fn test_note(color: bool, passed: bool) {
 
 fn cleanup(opts: &Options, dir: &Path) {
     if opts.keep {
-        eprintln!("oce: kept build directory {}", dir.display());
+        eprintln!("ocelot: kept build directory {}", dir.display());
     } else {
         let _ = fs::remove_dir_all(dir);
     }
