@@ -29,6 +29,7 @@ enum Cmd {
     Prof,
     EmitC,
     EmitIr,
+    Ast,
     Explain,
     Fmt,
 }
@@ -127,6 +128,10 @@ fn execute(args: &[String]) -> Result<i32, String> {
             opts.cmd = Cmd::EmitIr;
             start = 1;
         }
+        "ast" => {
+            opts.cmd = Cmd::Ast;
+            start = 1;
+        }
         "explain" => {
             opts.cmd = Cmd::Explain;
             start = 1;
@@ -207,7 +212,27 @@ fn execute(args: &[String]) -> Result<i32, String> {
     if opts.cmd == Cmd::Fmt {
         return format_path(&opts, &file);
     }
+    if opts.cmd == Cmd::Ast {
+        return ast_path(&opts, &file);
+    }
     compile(&opts, &file)
+}
+
+fn ast_path(opts: &Options, file: &Path) -> Result<i32, String> {
+    let text =
+        fs::read_to_string(file).map_err(|e| format!("cannot read {}: {}", file.display(), e))?;
+    let mut sources = SourceMap::default();
+    let mut diags = Diagnostics::default();
+    let fid = sources.add(file, text.clone());
+    let tokens = crate::lex::lex(fid, &text, &mut diags);
+    let module = crate::parse::parse(tokens, &mut diags);
+    let failed = diags.has_errors();
+    print_diagnostics(opts, &diags, &sources);
+    print!(
+        "{}",
+        crate::ast::display::dump(&module, &file.display().to_string(), color_enabled(opts))
+    );
+    Ok(if failed { 1 } else { 0 })
 }
 
 fn format_path(opts: &Options, path: &Path) -> Result<i32, String> {
@@ -366,28 +391,7 @@ fn compile(opts: &Options, file: &Path) -> Result<i32, String> {
     );
 
     if !diags.items.is_empty() {
-        match opts.diag.as_str() {
-            "short" => {
-                for diag in &diags.items {
-                    print_short(diag, &sources);
-                }
-            }
-            "json" => {
-                for diag in &diags.items {
-                    println!(
-                        "{{\"code\":\"{}\",\"message\":\"{}\"}}",
-                        diag.code,
-                        escape_json(&diag.message)
-                    );
-                }
-            }
-            _ => {
-                print!(
-                    "{}",
-                    diags.render_all(&sources, opts.ascii, color_enabled(opts))
-                );
-            }
-        }
+        print_diagnostics(opts, &diags, &sources);
     }
     let has_warnings = diags
         .items
@@ -428,7 +432,7 @@ fn compile(opts: &Options, file: &Path) -> Result<i32, String> {
             Ok(code)
         }
         Cmd::Prof => build(opts, &program, &ir, true, &sources),
-        Cmd::Explain | Cmd::Fmt => Ok(0),
+        Cmd::Ast | Cmd::Explain | Cmd::Fmt => Ok(0),
     }
 }
 
@@ -811,6 +815,34 @@ fn sanitize(name: &str) -> String {
     out
 }
 
+fn print_diagnostics(opts: &Options, diags: &Diagnostics, sources: &SourceMap) {
+    if diags.items.is_empty() {
+        return;
+    }
+    match opts.diag.as_str() {
+        "short" => {
+            for diag in &diags.items {
+                print_short(diag, sources);
+            }
+        }
+        "json" => {
+            for diag in &diags.items {
+                println!(
+                    "{{\"code\":\"{}\",\"message\":\"{}\"}}",
+                    diag.code,
+                    escape_json(&diag.message)
+                );
+            }
+        }
+        _ => {
+            print!(
+                "{}",
+                diags.render_all(sources, opts.ascii, color_enabled(opts))
+            );
+        }
+    }
+}
+
 fn print_short(diag: &crate::diag::Diagnostic, sources: &SourceMap) {
     if let Some(span) = diag.primary {
         let file = sources.file(span.file);
@@ -866,6 +898,7 @@ fn usage() {
      prof            compile, run and profile every function
      emit-c          emit the generated code for the program
      emit-ir         emit the generated IR code for the program
+     ast             show the parsed syntax tree of the program
      explain         explain a given error message
      fmt             format a source file, or a directory in place
 

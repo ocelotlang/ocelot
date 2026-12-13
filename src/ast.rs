@@ -1,3 +1,5 @@
+pub mod display;
+
 use crate::source::Span;
 
 #[derive(Clone, Debug)]
