@@ -144,6 +144,27 @@ print(add(1, 2))
 print(add(f64)(1.0, 2.0))
 ```
 
+### Variadic generics
+
+A trailing `...` on a generic parameter makes it a type pack. A parameter typed with that pack captures all remaining arguments:
+
+```
+fn printf(T...)(template str, args T...) bool where T...: Format:
+    return write(fmt.format(template, args...))
+
+printf("{} is {}", "x", 42)       # T... = (str, i32)
+```
+
+Packs expose `.len`, allow compile-time indexing with `args[i]`, and spread into another variadic call with `args...`. `where T...: Format` applies the bound to every element. Use `static for` to walk a pack:
+
+```
+fn concat(T...)(parts T...) str where T...: Format:
+    var out = ""
+    static for i in range(parts.len):
+        out = out + fmt.to_text(parts[i])
+    return out
+```
+
 `pure fn` is evaluated at compile time when its arguments are constant. `static fn` is always available to compile-time code.
 
 # Types and data

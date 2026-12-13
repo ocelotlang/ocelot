@@ -1,0 +1,633 @@
+extern "C" fn snprintf(buf ptr(u8), n usize, fmt str, ...) i32 :: "snprintf"
+extern "C" fn oc_fmt_i64(v i64) str :: "oc_fmt_i64"
+extern "C" fn oc_fmt_u64(v u64) str :: "oc_fmt_u64"
+extern "C" fn oc_fmt_f64(v f64) str :: "oc_fmt_f64"
+
+export type Arg:
+    text str
+    kind i32
+    ival i64
+    uval u64
+    real f64
+
+export trait Format:
+    fn show(x Self) Arg
+
+fn rune_text(value rune) str:
+    var cp = value as u32
+    var out = vec(u8)(4)
+    out.clear()
+    if cp < 0x80:
+        out.push(cp as u8)
+    elif cp < 0x800:
+        out.push((0xC0 | (cp >> 6)) as u8)
+        out.push((0x80 | (cp & 0x3F)) as u8)
+    elif cp < 0x10000:
+        out.push((0xE0 | (cp >> 12)) as u8)
+        out.push((0x80 | ((cp >> 6) & 0x3F)) as u8)
+        out.push((0x80 | (cp & 0x3F)) as u8)
+    elif cp <= 0x10FFFF:
+        out.push((0xF0 | (cp >> 18)) as u8)
+        out.push((0x80 | ((cp >> 12) & 0x3F)) as u8)
+        out.push((0x80 | ((cp >> 6) & 0x3F)) as u8)
+        out.push((0x80 | (cp & 0x3F)) as u8)
+    else:
+        out.push(0xEF)
+        out.push(0xBF)
+        out.push(0xBD)
+    return out.to_str()
+
+export fn int(value i64) str:
+    return oc_fmt_i64(value)
+
+export fn uint(value u64) str:
+    return oc_fmt_u64(value)
+
+export fn float(value f64) str:
+    return oc_fmt_f64(value)
+
+export fn boolean(value bool) str:
+    if value:
+        return "true"
+    return "false"
+
+export fn character(value rune) str:
+    return rune_text(value)
+
+export fn string(value str) str:
+    return value
+
+export fn arg_str(value str) Arg:
+    return Arg(value, 0, 0, 0 as u64, 0.0)
+
+export fn arg_int(value i64) Arg:
+    return Arg(oc_fmt_i64(value), 1, value, 0 as u64, 0.0)
+
+export fn arg_uint(value u64) Arg:
+    return Arg(oc_fmt_u64(value), 2, 0, value, 0.0)
+
+export fn arg_float(value f64) Arg:
+    return Arg(oc_fmt_f64(value), 3, 0, 0 as u64, value)
+
+export fn arg_bool(value bool) Arg:
+    if value:
+        return Arg("true", 4, 1, 0 as u64, 0.0)
+    return Arg("false", 4, 0, 0 as u64, 0.0)
+
+export fn arg_rune(value rune) Arg:
+    return Arg(rune_text(value), 5, value as i64, 0 as u64, 0.0)
+
+inst Format of i8:
+    fn show(x i8) Arg:
+        return arg_int(x as i64)
+
+inst Format of i16:
+    fn show(x i16) Arg:
+        return arg_int(x as i64)
+
+inst Format of i32:
+    fn show(x i32) Arg:
+        return arg_int(x as i64)
+
+inst Format of i64:
+    fn show(x i64) Arg:
+        return arg_int(x)
+
+inst Format of isize:
+    fn show(x isize) Arg:
+        return arg_int(x as i64)
+
+inst Format of u8:
+    fn show(x u8) Arg:
+        return arg_uint(x as u64)
+
+inst Format of u16:
+    fn show(x u16) Arg:
+        return arg_uint(x as u64)
+
+inst Format of u32:
+    fn show(x u32) Arg:
+        return arg_uint(x as u64)
+
+inst Format of u64:
+    fn show(x u64) Arg:
+        return arg_uint(x)
+
+inst Format of usize:
+    fn show(x usize) Arg:
+        return arg_uint(x as u64)
+
+inst Format of f32:
+    fn show(x f32) Arg:
+        return arg_float(x as f64)
+
+inst Format of f64:
+    fn show(x f64) Arg:
+        return arg_float(x)
+
+inst Format of bool:
+    fn show(x bool) Arg:
+        return arg_bool(x)
+
+inst Format of rune:
+    fn show(x rune) Arg:
+        return arg_rune(x)
+
+inst Format of str:
+    fn show(x str) Arg:
+        return arg_str(x)
+
+type Spec:
+    align     i32
+    fill      u8
+    plus      bool
+    space     bool
+    hash      bool
+    zero      bool
+    width     usize
+    precision i32
+    conv      u8
+    index     i64
+    has_index bool
+    end       usize
+
+fn spec_new() Spec:
+    return Spec(-1, 32 as u8, false, false, false, false, 0, -1, 0 as u8, -1, false, 0)
+
+fn is_digit(c u8) bool:
+    return c >= 48 and c <= 57
+
+fn push_text(out vec(u8), text str) void:
+    var data = text.ptr()
+    for i in range(text.len):
+        out.push(data[i])
+
+fn push_repeat(out vec(u8), ch u8, count usize) void:
+    for i in range(count):
+        out.push(ch)
+
+fn push_usize(out vec(u8), value usize) void:
+    push_text(out, oc_fmt_u64(value as u64))
+
+fn size_hint(template str, count usize) usize:
+    return template.len + count * 8 + 16
+
+fn spec_text(spec Spec, length str) str:
+    var out = vec(u8)(16)
+    out.clear()
+    out.push(37)
+    if spec.align == 0:
+        out.push(45)
+    if spec.plus:
+        out.push(43)
+    if spec.space:
+        out.push(32)
+    if spec.hash:
+        out.push(35)
+    if spec.zero and spec.align != 0 and spec.align != 2:
+        out.push(48)
+    if spec.width > 0:
+        push_usize(out, spec.width)
+    if spec.precision >= 0:
+        out.push(46)
+        push_usize(out, spec.precision as usize)
+    push_text(out, length)
+    if spec.conv != 0:
+        out.push(spec.conv)
+    return out.to_str()
+
+fn snprintf_i64(value i64, spec str) str:
+    var n = snprintf(0 as ptr(u8), 0, spec, value)
+    if n <= 0:
+        return ""
+    var out = vec(u8)((n as usize) + 1)
+    out.clear()
+    for i in range(n as usize):
+        out.push(0)
+    snprintf(out.ptr(), (n as usize) + 1, spec, value)
+    return out.to_str()
+
+fn snprintf_u64(value u64, spec str) str:
+    var n = snprintf(0 as ptr(u8), 0, spec, value)
+    if n <= 0:
+        return ""
+    var out = vec(u8)((n as usize) + 1)
+    out.clear()
+    for i in range(n as usize):
+        out.push(0)
+    snprintf(out.ptr(), (n as usize) + 1, spec, value)
+    return out.to_str()
+
+fn snprintf_f64(value f64, spec str) str:
+    var n = snprintf(0 as ptr(u8), 0, spec, value)
+    if n <= 0:
+        return ""
+    var out = vec(u8)((n as usize) + 1)
+    out.clear()
+    for i in range(n as usize):
+        out.push(0)
+    snprintf(out.ptr(), (n as usize) + 1, spec, value)
+    return out.to_str()
+
+fn pad_value(text str, spec Spec, numeric bool) str:
+    var limit = text.len
+    if !numeric and spec.precision >= 0 and (spec.precision as usize) < limit:
+        limit = spec.precision as usize
+    var width = spec.width
+    if width <= limit:
+        if limit == text.len:
+            return text
+        var exact = vec(u8)(limit)
+        exact.clear()
+        var data = text.ptr()
+        for i in range(limit):
+            exact.push(data[i])
+        return exact.to_str()
+    var align = spec.align
+    if align < 0:
+        if numeric:
+            align = 1
+        else:
+            align = 0
+    var fill = spec.fill
+    if spec.zero and numeric:
+        fill = 48
+    var pad = width - limit
+    var out = vec(u8)(width)
+    out.clear()
+    var left = 0
+    var right = 0
+    if align == 2:
+        left = pad / 2
+        right = pad - left
+    elif align == 1:
+        left = pad
+    else:
+        right = pad
+    push_repeat(out, fill, left)
+    var data = text.ptr()
+    for i in range(limit):
+        out.push(data[i])
+    push_repeat(out, fill, right)
+    return out.to_str()
+
+fn binary_text(arg Arg) str:
+    var value u64 = 0
+    if arg.kind == 2:
+        value = arg.uval
+    else:
+        value = arg.ival as u64
+    if value == 0:
+        return "0"
+    var digits = vec(u8)(64)
+    digits.clear()
+    for:
+        if value == 0:
+            break
+        digits.push(48 + ((value % 2) as u8))
+        value = value / 2
+    var out = vec(u8)(digits.len)
+    out.clear()
+    var i = digits.len
+    for:
+        if i == 0:
+            break
+        i -= 1
+        out.push(digits[i])
+    return out.to_str()
+
+fn emit_text(out vec(u8), text str, spec Spec, numeric bool) void:
+    push_text(out, pad_value(text, spec, numeric))
+
+fn emit_integer(out vec(u8), arg Arg, spec Spec, conv u8) void:
+    var unsigned_conv = conv == 117 or conv == 111 or conv == 120 or conv == 88
+    var text = ""
+    if arg.kind == 0:
+        emit_text(out, arg.text, spec, true)
+        return
+    if unsigned_conv:
+        var value u64 = 0
+        if arg.kind == 2:
+            value = arg.uval
+        elif arg.kind == 3:
+            value = arg.real as u64
+        else:
+            value = arg.ival as u64
+        text = formatted_uint(value, spec, conv)
+    else:
+        var value i64 = 0
+        if arg.kind == 2:
+            value = arg.uval as i64
+        elif arg.kind == 3:
+            value = arg.real as i64
+        else:
+            value = arg.ival
+        text = formatted_int(value, spec, conv)
+    push_text(out, text)
+
+fn formatted_int(value i64, spec Spec, conv u8) str:
+    var local = spec
+    var pad_after = local.align == 2 or (local.fill != 32 and !local.zero)
+    if pad_after:
+        local.width = 0
+        local.align = -1
+        local.zero = false
+    local.conv = conv
+    var text = snprintf_i64(value, spec_text(local, "ll"))
+    if pad_after:
+        return pad_value(text, spec, true)
+    return text
+
+fn formatted_uint(value u64, spec Spec, conv u8) str:
+    var local = spec
+    var pad_after = local.align == 2 or (local.fill != 32 and !local.zero)
+    if pad_after:
+        local.width = 0
+        local.align = -1
+        local.zero = false
+    local.conv = conv
+    var text = snprintf_u64(value, spec_text(local, "ll"))
+    if pad_after:
+        return pad_value(text, spec, true)
+    return text
+
+fn emit_float(out vec(u8), arg Arg, spec Spec, conv u8) void:
+    var value f64 = 0.0
+    if arg.kind == 3:
+        value = arg.real
+    elif arg.kind == 1 or arg.kind == 4 or arg.kind == 5:
+        value = arg.ival as f64
+    elif arg.kind == 2:
+        value = arg.uval as f64
+    else:
+        emit_text(out, arg.text, spec, false)
+        return
+    var local = spec
+    var pad_after = local.align == 2 or (local.fill != 32 and !local.zero)
+    if pad_after:
+        local.width = 0
+        local.align = -1
+        local.zero = false
+    local.conv = conv
+    var text = snprintf_f64(value, spec_text(local, ""))
+    if pad_after:
+        text = pad_value(text, spec, true)
+    push_text(out, text)
+
+fn emit_arg(out vec(u8), arg Arg, spec Spec) void:
+    var conv = spec.conv
+    if conv == 0:
+        if arg.kind == 1 or arg.kind == 2 or arg.kind == 5:
+            if spec.width > 0 or spec.plus or spec.space or spec.hash or spec.zero or spec.precision >= 0:
+                if arg.kind == 1 or arg.kind == 5:
+                    emit_integer(out, arg, spec, 100)
+                else:
+                    emit_integer(out, arg, spec, 117)
+            else:
+                push_text(out, arg.text)
+            return
+        if arg.kind == 3 and spec.precision >= 0:
+            emit_float(out, arg, spec, 102)
+            return
+        if arg.kind == 3 and (spec.width > 0 or spec.zero):
+            emit_text(out, arg.text, spec, true)
+            return
+        push_text(out, pad_value(arg.text, spec, false))
+        return
+    if conv == 115:
+        emit_text(out, arg.text, spec, false)
+    elif conv == 99:
+        if arg.kind == 5:
+            emit_text(out, arg.text, spec, false)
+        elif arg.kind == 1 or arg.kind == 2:
+            var cp rune = 0 as rune
+            if arg.kind == 1:
+                cp = (arg.ival as u32) as rune
+            else:
+                cp = (arg.uval as u32) as rune
+            emit_text(out, rune_text(cp), spec, false)
+        else:
+            emit_text(out, arg.text, spec, false)
+    elif conv == 98:
+        if arg.kind == 4:
+            emit_text(out, arg.text, spec, false)
+        elif arg.kind == 1 or arg.kind == 2:
+            var binary = binary_text(arg)
+            if spec.hash:
+                binary = "0b" + binary
+            emit_text(out, binary, spec, true)
+        else:
+            emit_text(out, arg.text, spec, false)
+    elif conv == 100 or conv == 105 or conv == 117 or conv == 111 or conv == 120 or conv == 88:
+        emit_integer(out, arg, spec, conv)
+    elif conv == 102 or conv == 70 or conv == 101 or conv == 69 or conv == 103 or conv == 71 or conv == 97 or conv == 65:
+        emit_float(out, arg, spec, conv)
+    elif conv == 112 or conv == 118:
+        emit_text(out, arg.text, spec, false)
+    elif conv == 113:
+        var quoted = vec(u8)(arg.text.len + 2)
+        quoted.clear()
+        quoted.push(34)
+        push_text(quoted, arg.text)
+        quoted.push(34)
+        emit_text(out, quoted.to_str(), spec, false)
+    else:
+        push_text(out, arg.text)
+
+fn parse_brace_spec(template str, start usize, end usize) Spec:
+    var spec = spec_new()
+    spec.end = end + 1
+    var data = template.ptr()
+    var i = start
+    if i < end and is_digit(data[i]):
+        var idx i64 = 0
+        for:
+            if i >= end or !is_digit(data[i]):
+                break
+            idx = idx * 10 + ((data[i] - 48) as i64)
+            i += 1
+        spec.index = idx
+        spec.has_index = true
+        if i >= end:
+            return spec
+        if data[i] != 58:
+            return spec
+    if i < end and data[i] == 58:
+        i += 1
+    if i + 1 < end and (data[i + 1] == 60 or data[i + 1] == 62 or data[i + 1] == 94):
+        spec.fill = data[i]
+        if data[i + 1] == 60:
+            spec.align = 0
+        elif data[i + 1] == 62:
+            spec.align = 1
+        else:
+            spec.align = 2
+        i += 2
+    elif i < end and (data[i] == 60 or data[i] == 62 or data[i] == 94):
+        if data[i] == 60:
+            spec.align = 0
+        elif data[i] == 62:
+            spec.align = 1
+        else:
+            spec.align = 2
+        i += 1
+    if i < end and data[i] == 43:
+        spec.plus = true
+        i += 1
+    elif i < end and data[i] == 32:
+        spec.space = true
+        i += 1
+    elif i < end and data[i] == 45:
+        i += 1
+    if i < end and data[i] == 35:
+        spec.hash = true
+        i += 1
+    if i < end and data[i] == 48:
+        spec.zero = true
+        i += 1
+    for:
+        if i >= end or !is_digit(data[i]):
+            break
+        spec.width = spec.width * 10 + ((data[i] - 48) as usize)
+        i += 1
+    if i < end and data[i] == 46:
+        i += 1
+        spec.precision = 0
+        for:
+            if i >= end or !is_digit(data[i]):
+                break
+            spec.precision = spec.precision * 10 + ((data[i] - 48) as i32)
+            i += 1
+    if i < end:
+        spec.conv = data[i]
+    return spec
+
+fn parse_percent_spec(template str, start usize) Spec:
+    var spec = spec_new()
+    spec.align = 1
+    var data = template.ptr()
+    var i = start + 1
+    for:
+        if i >= template.len:
+            return spec
+        var c = data[i]
+        if c == 45:
+            spec.align = 0
+        elif c == 43:
+            spec.plus = true
+        elif c == 32:
+            spec.space = true
+        elif c == 35:
+            spec.hash = true
+        elif c == 48:
+            spec.zero = true
+        else:
+            break
+        i += 1
+    for:
+        if i >= template.len or !is_digit(data[i]):
+            break
+        spec.width = spec.width * 10 + ((data[i] - 48) as usize)
+        i += 1
+    if i < template.len and data[i] == 46:
+        i += 1
+        spec.precision = 0
+        for:
+            if i >= template.len or !is_digit(data[i]):
+                break
+            spec.precision = spec.precision * 10 + ((data[i] - 48) as i32)
+            i += 1
+    for:
+        if i >= template.len:
+            return spec
+        var c = data[i]
+        if c == 104 or c == 108 or c == 106 or c == 122 or c == 116 or c == 76:
+            i += 1
+        else:
+            break
+    if i >= template.len:
+        return spec
+    spec.conv = data[i]
+    spec.end = i + 1
+    return spec
+
+fn percent_known(conv u8) bool:
+    if conv == 100 or conv == 105 or conv == 117 or conv == 111 or conv == 120 or conv == 88:
+        return true
+    if conv == 102 or conv == 70 or conv == 101 or conv == 69 or conv == 103 or conv == 71 or conv == 97 or conv == 65:
+        return true
+    if conv == 115 or conv == 99 or conv == 98 or conv == 112 or conv == 118 or conv == 113:
+        return true
+    return false
+
+export fn render(template str, args vec(Arg)) str:
+    var out = vec(u8)(size_hint(template, args.len))
+    out.clear()
+    var data = template.ptr()
+    var next usize = 0
+    var i usize = 0
+    for:
+        if i >= template.len:
+            break
+        var c = data[i]
+        if c == 123:
+            if i + 1 < template.len and data[i + 1] == 123:
+                out.push(123)
+                i += 2
+                continue
+            var end = i + 1
+            for:
+                if end >= template.len:
+                    break
+                if data[end] == 125:
+                    break
+                end += 1
+            if end >= template.len:
+                out.push(123)
+                i += 1
+                continue
+            var spec = parse_brace_spec(template, i + 1, end)
+            var at = next
+            if spec.has_index:
+                at = spec.index as usize
+            if at < args.len:
+                emit_arg(out, args[at], spec)
+            if !spec.has_index:
+                next += 1
+            i = end + 1
+            continue
+        if c == 125 and i + 1 < template.len and data[i + 1] == 125:
+            out.push(125)
+            i += 2
+            continue
+        if c == 37:
+            if i + 1 < template.len and data[i + 1] == 37:
+                out.push(37)
+                i += 2
+                continue
+            var spec = parse_percent_spec(template, i)
+            if spec.conv == 0 or !percent_known(spec.conv):
+                out.push(37)
+                i += 1
+                continue
+            if next < args.len:
+                emit_arg(out, args[next], spec)
+                next += 1
+            i = spec.end
+            continue
+        out.push(c)
+        i += 1
+    return out.to_str()
+
+export fn to_text(T)(value T) str where T: Format:
+    return value.show().text
+
+export fn format_value(T)(value T) str where T: Format:
+    return value.show().text
+
+export fn format(T ...)(template str, args T ...) str where T ...: Format:
+    var values = vec(Arg)(args.len)
+    values.clear()
+    static for i in range(args.len):
+        values.push(args[i].show())
+    return render(template, values)

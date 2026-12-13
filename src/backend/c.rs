@@ -541,6 +541,7 @@ fn contains_refs(ty: &Ty, program: &Program) -> bool {
                 .unwrap_or(false)
         }),
         Ty::Array(inner, _) => contains_refs(inner, program),
+        Ty::Tuple(items) => items.iter().any(|t| contains_refs(t, program)),
         _ => false,
     }
 }
@@ -1554,6 +1555,7 @@ fn c_type(ty: &Ty, program: &Program) -> String {
         Ty::Struct(id) => program.struct_by_id(*id).c_name.clone(),
         Ty::Enum(id) => program.enum_by_id(*id).c_name.clone(),
         Ty::Array(t, _) => format!("{}*", c_type(t, program)),
+        Ty::Tuple(_) => "void".into(),
         Ty::Param(_) | Ty::Infer(_) | Ty::Value(_) => "int32_t".into(),
         Ty::Never => "void".into(),
     }

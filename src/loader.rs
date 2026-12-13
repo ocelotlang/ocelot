@@ -16,6 +16,7 @@ enum ItemKind {
     Enum,
     Trait,
     Constant,
+    Extern,
 }
 
 impl ItemKind {
@@ -26,6 +27,7 @@ impl ItemKind {
             ItemKind::Enum => "enum",
             ItemKind::Trait => "trait",
             ItemKind::Constant => "const",
+            ItemKind::Extern => "extern fn",
         }
     }
 
@@ -423,6 +425,7 @@ fn top_level_name(item: &Item) -> Option<(&str, ItemKind, bool)> {
         Item::Struct(s) => Some((&s.name, ItemKind::Type, s.is_exported)),
         Item::Enum(e) => Some((&e.name, ItemKind::Enum, e.is_exported)),
         Item::Trait(t) => Some((&t.name, ItemKind::Trait, t.is_exported)),
+        Item::Extern(e) => Some((&e.name, ItemKind::Extern, e.is_exported)),
         _ => None,
     }
 }
@@ -616,6 +619,7 @@ impl<'d> Renamer<'d> {
                 self.pop();
             }
             Item::Extern(e) => {
+                e.name = self.var_name(&e.name);
                 for p in &mut e.params {
                     self.type_expr(&mut p.ty);
                 }
@@ -872,9 +876,9 @@ impl<'d> Renamer<'d> {
                             callee: Box::new(gc),
                             args: Vec::new(),
                         };
+                        return;
                     }
                 }
-                return;
             }
         }
         if let ExprKind::Member { base, name, .. } = &e.kind {
@@ -944,9 +948,10 @@ impl<'d> Renamer<'d> {
                 self.expr(value);
                 self.pop();
             }
-            ExprKind::Spawn(inner) | ExprKind::Static(inner) | ExprKind::Try(inner) => {
-                self.expr(inner)
-            }
+            ExprKind::Spawn(inner)
+            | ExprKind::Static(inner)
+            | ExprKind::Try(inner)
+            | ExprKind::Spread(inner) => self.expr(inner),
             ExprKind::Int(_)
             | ExprKind::Float(_)
             | ExprKind::Str(_)

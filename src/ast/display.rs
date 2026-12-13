@@ -277,7 +277,8 @@ fn item_node(item: &Item, f: Fmt) -> Node {
         Item::Extern(external) => {
             let mut node = Node::branch(
                 format!(
-                    "{} {} {} {}",
+                    "{}{} {} {} {}",
+                    flag(f, external.is_exported),
                     f.keyword("extern"),
                     f.literal(&format!("{:?}", external.abi)),
                     f.keyword("fn"),
@@ -693,6 +694,10 @@ fn expr_node(expr: &Expr, f: Fmt) -> Node {
         ),
         ExprKind::Try(body) => Node::branch(
             f.field("try"),
+            vec![labelled(f, "body", expr_node(body, f))],
+        ),
+        ExprKind::Spread(body) => Node::branch(
+            f.field("spread"),
             vec![labelled(f, "body", expr_node(body, f))],
         ),
     }

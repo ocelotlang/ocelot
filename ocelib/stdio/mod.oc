@@ -1,3 +1,5 @@
+use std/fmt
+
 extern "C" fn oc_stdio_write(s str) bool :: "oc_stdio_write"
 extern "C" fn oc_stdio_writeln(s str) bool :: "oc_stdio_writeln"
 extern "C" fn oc_stdio_ewrite(s str) bool :: "oc_stdio_ewrite"
@@ -29,3 +31,42 @@ export fn read_line() Option(str):
 
 export fn read_all() str:
     return oc_stdio_read_all()
+
+export fn format(T ...)(template str, args T ...) str where T ...: fmt.Format:
+    return fmt.format(template, args ...)
+
+export fn printf(T ...)(template str, args T ...) bool where T ...: fmt.Format:
+    return write(fmt.format(template, args ...))
+
+export fn writef(T ...)(template str, args T ...) bool where T ...: fmt.Format:
+    return write(fmt.format(template, args ...))
+
+export fn printfln(T ...)(template str, args T ...) bool where T ...: fmt.Format:
+    return writeln(fmt.format(template, args ...))
+
+export fn writelnf(T ...)(template str, args T ...) bool where T ...: fmt.Format:
+    return writeln(fmt.format(template, args ...))
+
+export fn println(T ...)(template str, args T ...) bool where T ...: fmt.Format:
+    return writeln(fmt.format(template, args ...))
+
+export fn print(T ...)(template str, args T ...) bool where T ...: fmt.Format:
+    return writeln(fmt.format(template, args ...))
+
+export fn eprintf(T ...)(template str, args T ...) bool where T ...: fmt.Format:
+    return ewrite(fmt.format(template, args ...))
+
+export fn ewritef(T ...)(template str, args T ...) bool where T ...: fmt.Format:
+    return ewrite(fmt.format(template, args ...))
+
+export fn eprintfln(T ...)(template str, args T ...) bool where T ...: fmt.Format:
+    return ewriteln(fmt.format(template, args ...))
+
+export fn ewritelnf(T ...)(template str, args T ...) bool where T ...: fmt.Format:
+    return ewriteln(fmt.format(template, args ...))
+
+export fn eprintln(T ...)(template str, args T ...) bool where T ...: fmt.Format:
+    return ewriteln(fmt.format(template, args ...))
+
+export fn eprint(T ...)(template str, args T ...) bool where T ...: fmt.Format:
+    return ewriteln(fmt.format(template, args ...))

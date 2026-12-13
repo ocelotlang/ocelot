@@ -181,6 +181,35 @@ test "add works as expected":
 - `where` constraints are checked at the definition, so errors never leak out of monomorphized C.
 - Generics are monomorphized to mangled C names like `hi__add__i32`, with no `void*` and no runtime dispatch.
 
+### Variadic generics: `(T...)`
+
+A trailing `...` on a generic parameter makes it a **type pack**. A value parameter typed with that pack captures the remaining arguments as a heterogeneous, tuple-like value:
+
+```
+fn printf(T...)(template str, args T...) bool where T...: Format:
+    return write(fmt.format(template, args...))
+
+printf("{} is {}", "x", 42)       # T... = (str, i32)
+```
+
+Inside the function the pack supports:
+
+- `args.len`, a compile-time constant.
+- `args[i]` with a compile-time index, giving the element at that position with its own type.
+- Spreading back into another variadic call as `args...`.
+
+A `where T...: Format` clause applies the trait to every element of the pack. Packs are monomorphized per call site, so `printf("{}", 1)` and `printf("{}", "x")` produce different specialized functions. A pack with no elements, such as `concat()`, is valid.
+
+Packs are not first-class runtime values: they cannot be stored, returned, or passed without spreading. Use `static for` to walk one:
+
+```
+fn concat(T...)(parts T...) str where T...: Format:
+    var out = ""
+    static for i in range(parts.len):
+        out = out + parts[i].show().text
+    return out
+```
+
 ### Reserved type constructors (the implicit prelude)
 
 These are reserved words. They are always in scope, cannot be redefined or shadowed, and need no import or namespace.
@@ -304,6 +333,7 @@ The bundled standard library lives in a directory named `ocelib` beside the comp
 ```
 ocelib/
     stdio/mod.oc
+    fmt/mod.oc
     fs/mod.oc
     json/mod.oc
     yaml/mod.oc
@@ -319,7 +349,8 @@ The first modules are:
 
 | module | contents |
 | --- | --- |
-| `std/stdio` | `write`, `writeln`, `ewrite`, `ewriteln`, `flush`, `read_line`, `read_all` |
+| `std/stdio` | `write`, `writeln`, `ewrite`, `ewriteln`, `flush`, `read_line`, `read_all`, formatted `format`, `printf`, `printfln`, `print`, `println`, `writef`, `writelnf` and stderr variants |
+| `std/fmt` | `Format`, `Arg`, `format`, `render`, `to_text`, integer/float/bool/rune/string conversion helpers |
 | `std/fs` | `read_text`, `write_text`, `append_text`, `exists`, `remove`, `rename` |
 | `std/json` | `Value` tree, `parse`, `stringify`, `pretty`, accessors |
 | `std/yaml` | common-subset YAML mappings, lists, scalars, comments |
@@ -327,6 +358,28 @@ The first modules are:
 | `std/ini` | sections, key/value strings, comments, ordered output |
 | `std/fastrand` | seeded non-cryptographic xorshift generator |
 | `std/crypto` | FNV-1a 32/64 hashing and OS-backed secure random values |
+
+`std/fmt` accepts both `{}` placeholders and printf-style `%` conversions. Values are converted through the `Format` trait, so integers, floats, strings, booleans and runes work out of the box:
+
+```
+use std/fmt
+
+var name = "ocelot"
+var count = 3
+print(fmt.format("{} has {} lives", name, count))
+print(fmt.format("{:>8} {:04d}", "id", 42))
+print(fmt.format("%s=%d (%.2f%%)", name, count, 75.0))
+```
+
+`{{` and `}}` insert literal braces. `{0}`, `{1}` and so on select arguments explicitly. Width, alignment (`<`, `>`, `^`), zero padding, precision and integer bases (`b`, `o`, `x`, `X`) are supported, as are the usual printf flags and width/precision fields. `std/stdio` wraps the same engine in `printf`, `printfln`, `writef`, `writelnf`, `eprintf`, `eprintfln`, `ewritef` and `ewritelnf`.
+
+Custom types join formatting by implementing `Format`:
+
+```
+inst fmt.Format of Point:
+    fn show(p Point) fmt.Arg:
+        return fmt.arg_str(fmt.format("({}, {})", p.x, p.y))
+```
 
 ---
 

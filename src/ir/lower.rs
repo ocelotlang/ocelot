@@ -1270,6 +1270,7 @@ impl Builder {
                 let ty = expr.ty.clone();
                 self.zero(&ty)
             }),
+            TExprKind::Tuple(_) => self.zero(&expr.ty),
             TExprKind::Unary(op, value) => {
                 let v = self.lower_expr(value);
                 let dst = self.value(expr.ty.clone());

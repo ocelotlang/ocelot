@@ -71,6 +71,7 @@ fn add_builtin_enums(ast: &mut Module) {
         name: name.into(),
         name_span: span,
         value_ty: None,
+        is_variadic: false,
         span,
     };
     let variant = |name: &str, payload: Option<TypeExpr>| EnumVariant {
@@ -590,6 +591,7 @@ impl<'a> Checker<'a> {
                 Box::new(self.resolve_ty(ret)),
             ),
             Ty::Array(t, n) => Ty::Array(Box::new(self.resolve_ty(t)), *n),
+            Ty::Tuple(items) => Ty::Tuple(items.iter().map(|t| self.resolve_ty(t)).collect()),
             _ => ty.clone(),
         }
     }
@@ -609,6 +611,7 @@ impl<'a> Checker<'a> {
                 params.iter().any(|p| self.occurs(id, p)) || self.occurs(id, &ret)
             }
             Ty::Array(t, _) => self.occurs(id, &t),
+            Ty::Tuple(items) => items.iter().any(|t| self.occurs(id, t)),
             _ => false,
         }
     }
@@ -650,6 +653,13 @@ impl<'a> Checker<'a> {
                 ok && self.unify(rx, ry, span)
             }
             (Ty::Array(x, n), Ty::Array(y, m)) if n == m => self.unify(x, y, span),
+            (Ty::Tuple(xs), Ty::Tuple(ys)) if xs.len() == ys.len() => {
+                let mut ok = true;
+                for (x, y) in xs.iter().zip(ys.iter()) {
+                    ok &= self.unify(x, y, span);
+                }
+                ok
+            }
             (Ty::Struct(x), Ty::Struct(y)) if x == y => true,
             (Ty::Struct(x), Ty::Struct(y)) => {
                 let sx = self.program.struct_by_id(*x).clone();
@@ -1000,14 +1010,42 @@ impl<'a> Checker<'a> {
             .map(|t| self.resolve_type_expr(t, &subst))
             .unwrap_or(Ty::Void);
         let mut params = Vec::new();
+        let mut pack_bindings: Vec<(String, VarId, Ty, Vec<VarId>)> = Vec::new();
         for (p, ty) in def.params.iter().zip(params_tys.iter()) {
-            let var = self.new_var();
-            params.push(TParam {
-                var,
-                name: p.name.clone(),
-                ty: ty.clone(),
-                span: p.name_span,
-            });
+            if p.is_variadic {
+                let elems = match self.resolve_ty(ty) {
+                    Ty::Tuple(items) => items,
+                    _ => {
+                        self.diags.items.push(Diagnostic::error(
+                            "E0328",
+                            "a variadic parameter must use a variadic type parameter",
+                            p.name_span,
+                        ));
+                        return Err(());
+                    }
+                };
+                let pack_var = self.new_var();
+                let mut elem_vars = Vec::new();
+                for (index, elem_ty) in elems.iter().enumerate() {
+                    let var = self.new_var();
+                    elem_vars.push(var);
+                    params.push(TParam {
+                        var,
+                        name: format!("{}_{}", p.name, index),
+                        ty: elem_ty.clone(),
+                        span: p.name_span,
+                    });
+                }
+                pack_bindings.push((p.name.clone(), pack_var, Ty::Tuple(elems), elem_vars));
+            } else {
+                let var = self.new_var();
+                params.push(TParam {
+                    var,
+                    name: p.name.clone(),
+                    ty: ty.clone(),
+                    span: p.name_span,
+                });
+            }
         }
         let id = self.program.funcs.len() as FnInstId;
         let mut c_name = self.mangle_name(&def.name, &clean_args);
@@ -1038,6 +1076,11 @@ impl<'a> Checker<'a> {
             for p in &params {
                 fc.scopes[0].insert(p.name.clone(), p.var);
                 fc.vars.insert(p.var, (p.name.clone(), p.ty.clone()));
+            }
+            for (name, pack_var, pack_ty, elems) in &pack_bindings {
+                fc.scopes[0].insert(name.clone(), *pack_var);
+                fc.vars.insert(*pack_var, (name.clone(), pack_ty.clone()));
+                fc.packs.insert(*pack_var, elems.clone());
             }
             fc.check_block(body)
         } else {
@@ -1268,6 +1311,7 @@ impl<'c, 'a> FnChecker<'c, 'a> {
             subst,
             scopes: vec![HashMap::new()],
             vars: HashMap::new(),
+            packs: HashMap::new(),
             consts: HashMap::new(),
             ret,
             loop_depth: 0,
@@ -2186,6 +2230,30 @@ impl<'c, 'a> FnChecker<'c, 'a> {
                 let base_ty = self.ck.resolve_ty(&base.ty);
                 let base_ty = deref_vec(&base_ty);
                 match base_ty {
+                    Ty::Tuple(items) => {
+                        let Some(ConstValue::Int(i)) = index.constant else {
+                            return self.error(
+                                "E0327",
+                                "variadic pack indices must be compile-time constants",
+                                index.span,
+                            );
+                        };
+                        if i < 0 || i as usize >= items.len() {
+                            return self.error(
+                                "E0307",
+                                "variadic pack index is out of bounds",
+                                index.span,
+                            );
+                        }
+                        match &base.kind {
+                            TExprKind::Tuple(values) => values[i as usize].clone(),
+                            _ => self.error(
+                                "E0327",
+                                "variadic pack value is not available here",
+                                base.span,
+                            ),
+                        }
+                    }
                     Ty::Vector(elem) => {
                         let index = self.coerce(index, &Ty::usize(), expr.span);
                         TExpr {
@@ -2368,11 +2436,39 @@ impl<'c, 'a> FnChecker<'c, 'a> {
                 }
             }
             ExprKind::Static(inner) => self.check_expr(inner),
+            ExprKind::Spread(inner) => {
+                let _ = self.check_expr(inner);
+                self.error(
+                    "E0326",
+                    "`...` can only expand a variadic pack in a call argument list",
+                    expr.span,
+                )
+            }
         }
     }
 
     fn check_var(&mut self, name: &str, span: Span) -> TExpr {
         if let Some(var) = self.lookup(name) {
+            if let Some(elems) = self.packs.get(&var).cloned() {
+                let mut items = Vec::new();
+                let mut tys = Vec::new();
+                for elem in elems {
+                    let ty = self.var_ty(elem);
+                    tys.push(ty.clone());
+                    items.push(TExpr {
+                        kind: TExprKind::Local(elem),
+                        ty,
+                        span,
+                        constant: None,
+                    });
+                }
+                return TExpr {
+                    kind: TExprKind::Tuple(items),
+                    ty: Ty::Tuple(tys),
+                    span,
+                    constant: None,
+                };
+            }
             let ty = self.var_ty(var);
             let constant = self.consts.get(&var).cloned();
             return TExpr {
@@ -2814,6 +2910,15 @@ impl<'c, 'a> FnChecker<'c, 'a> {
                 span,
                 constant: None,
             },
+            Ty::Tuple(items) if name == "len" => {
+                let c = ConstValue::Int(items.len() as i128);
+                TExpr {
+                    kind: TExprKind::Const(c.clone()),
+                    ty: Ty::usize(),
+                    span,
+                    constant: Some(c),
+                }
+            }
             Ty::Struct(id) => {
                 let info = self.ck.program.struct_by_id(id).clone();
                 if let Some(field) = info.fields.iter().find(|f| f.name == name) {
@@ -4306,6 +4411,38 @@ impl<'c, 'a> FnChecker<'c, 'a> {
         self.instantiate_call_impl(def_idx, None, Some(base), args, span)
     }
 
+    fn check_call_args(&mut self, args: &[Expr]) -> Vec<TExpr> {
+        let mut checked = Vec::new();
+        for arg in args {
+            if let ExprKind::Spread(inner) = &arg.kind {
+                let value = self.check_expr(inner);
+                let ty = self.ck.resolve_ty(&value.ty);
+                match (ty, value.kind) {
+                    (Ty::Tuple(elems), TExprKind::Tuple(items)) if elems.len() == items.len() => {
+                        checked.extend(items);
+                    }
+                    (Ty::Tuple(_), _) => {
+                        self.ck.diags.items.push(Diagnostic::error(
+                            "E0327",
+                            "cannot expand this variadic pack here",
+                            arg.span,
+                        ));
+                    }
+                    _ => {
+                        self.ck.diags.items.push(Diagnostic::error(
+                            "E0327",
+                            "`...` expects a variadic argument pack",
+                            arg.span,
+                        ));
+                    }
+                }
+            } else {
+                checked.push(self.check_expr(arg));
+            }
+        }
+        checked
+    }
+
     fn instantiate_call_impl(
         &mut self,
         def_idx: usize,
@@ -4315,15 +4452,40 @@ impl<'c, 'a> FnChecker<'c, 'a> {
         span: Span,
     ) -> TExpr {
         let def = self.ck.fn_defs[def_idx].clone();
-        let total = args.len() + usize::from(base.is_some());
-        if def.params.len() != total {
+        let variadic = def.params.last().map(|p| p.is_variadic).unwrap_or(false);
+        let fixed = def.params.len() - usize::from(variadic);
+        let mut checked_args = Vec::new();
+        if let Some(base) = base {
+            checked_args.push(base);
+        }
+        checked_args.extend(self.check_call_args(args));
+        if variadic {
+            if checked_args.len() < fixed {
+                self.ck.diags.items.push(Diagnostic::error(
+                    "E0321",
+                    format!(
+                        "`{}` expects at least {} argument(s), found {}",
+                        def.name,
+                        fixed,
+                        checked_args.len()
+                    ),
+                    span,
+                ));
+                return TExpr {
+                    kind: TExprKind::Void,
+                    ty: Ty::Void,
+                    span,
+                    constant: None,
+                };
+            }
+        } else if def.params.len() != checked_args.len() {
             self.ck.diags.items.push(Diagnostic::error(
                 "E0321",
                 format!(
                     "`{}` expects {} argument(s), found {}",
                     def.name,
                     def.params.len(),
-                    total
+                    checked_args.len()
                 ),
                 span,
             ));
@@ -4333,13 +4495,6 @@ impl<'c, 'a> FnChecker<'c, 'a> {
                 span,
                 constant: None,
             };
-        }
-        let mut checked_args = Vec::new();
-        if let Some(base) = base {
-            checked_args.push(base);
-        }
-        for a in args {
-            checked_args.push(self.check_expr(a));
         }
         let n = def.generics.len();
         let mut targs: Vec<Ty> = Vec::new();
@@ -4359,13 +4514,29 @@ impl<'c, 'a> FnChecker<'c, 'a> {
         for (i, g) in def.generics.iter().enumerate() {
             subst.insert(g.name.clone(), targs[i].clone());
         }
-        let param_tys: Vec<Ty> = def
-            .params
-            .iter()
-            .map(|p| self.ck.resolve_type_expr(&p.ty, &subst))
-            .collect();
-        for (param, arg) in param_tys.iter().zip(checked_args.iter()) {
-            self.ck.unify(param, &arg.ty, span);
+        for (param, arg) in def.params.iter().take(fixed).zip(checked_args.iter()) {
+            let param_ty = self.ck.resolve_type_expr(&param.ty, &subst);
+            self.ck.unify(&param_ty, &arg.ty, span);
+        }
+        if variadic {
+            let param = &def.params[def.params.len() - 1];
+            let rest = &checked_args[fixed..];
+            let pack_pos = match &param.ty.kind {
+                TypeExprKind::Name(name, args) if args.is_empty() => def
+                    .generics
+                    .iter()
+                    .position(|g| g.name == *name && g.is_variadic),
+                _ => None,
+            };
+            if let Some(pos) = pack_pos {
+                let pack: Vec<Ty> = rest.iter().map(|arg| self.ck.resolve_ty(&arg.ty)).collect();
+                targs[pos] = Ty::Tuple(pack);
+            } else {
+                let param_ty = self.ck.resolve_type_expr(&param.ty, &subst);
+                for arg in rest {
+                    self.ck.unify(&param_ty, &arg.ty, span);
+                }
+            }
         }
         let concrete: Vec<Ty> = targs.iter().map(|t| self.ck.resolve_ty(t)).collect();
         let mut concrete_subst = HashMap::new();
@@ -4379,30 +4550,43 @@ impl<'c, 'a> FnChecker<'c, 'a> {
             let Some(ty) = concrete.get(pos) else {
                 continue;
             };
-            if let Some(sig) = &clause.fn_sig {
-                let expected = self.ck.resolve_type_expr(sig, &concrete_subst);
-                if !self.ck.unify(ty, &expected, span) {
+            let checks: Vec<Ty> = if def.generics[pos].is_variadic {
+                match ty {
+                    Ty::Tuple(items) => items.clone(),
+                    _ => vec![ty.clone()],
+                }
+            } else {
+                vec![ty.clone()]
+            };
+            for check_ty in checks {
+                if let Some(sig) = &clause.fn_sig {
+                    let expected = self.ck.resolve_type_expr(sig, &concrete_subst);
+                    if !self.ck.unify(&check_ty, &expected, span) {
+                        self.ck.diags.items.push(
+                            Diagnostic::error(
+                                "E0277",
+                                format!("`{}` does not satisfy `{}`", check_ty, expected),
+                                span,
+                            )
+                            .note(format!("`{}` must be `{}`", clause.param, expected)),
+                        );
+                    }
+                } else if !self
+                    .ck
+                    .trait_ok(&clause.trait_name, &check_ty, clause.trait_span)
+                {
                     self.ck.diags.items.push(
                         Diagnostic::error(
                             "E0277",
-                            format!("`{}` does not satisfy `{}`", ty, expected),
+                            format!("`{}` does not satisfy `{}`", check_ty, clause.trait_name),
                             span,
                         )
-                        .note(format!("`{}` must be `{}`", clause.param, expected)),
+                        .note(format!(
+                            "`{}` must be `{}`",
+                            clause.param, clause.trait_name
+                        )),
                     );
                 }
-            } else if !self.ck.trait_ok(&clause.trait_name, ty, clause.trait_span) {
-                self.ck.diags.items.push(
-                    Diagnostic::error(
-                        "E0277",
-                        format!("`{}` does not satisfy `{}`", ty, clause.trait_name),
-                        span,
-                    )
-                    .note(format!(
-                        "`{}` must be `{}`",
-                        clause.param, clause.trait_name
-                    )),
-                );
             }
         }
         let id = match self.ck.instantiate_fn(def_idx, concrete.clone()) {
@@ -4527,10 +4711,17 @@ impl<'c, 'a> FnChecker<'c, 'a> {
 
     fn pick_fn(&mut self, name: &str, argc: usize) -> usize {
         let candidates = self.ck.fn_names.get(name).cloned().unwrap_or_default();
-        if let Some(idx) = candidates
-            .iter()
-            .find(|idx| self.ck.fn_defs[**idx].params.len() == argc)
-        {
+        if let Some(idx) = candidates.iter().find(|idx| {
+            let def = &self.ck.fn_defs[**idx];
+            !def.params.last().map(|p| p.is_variadic).unwrap_or(false) && def.params.len() == argc
+        }) {
+            return *idx;
+        }
+        if let Some(idx) = candidates.iter().find(|idx| {
+            let def = &self.ck.fn_defs[**idx];
+            def.params.last().map(|p| p.is_variadic).unwrap_or(false)
+                && argc + 1 >= def.params.len()
+        }) {
             return *idx;
         }
         *candidates.first().unwrap_or(&0)
@@ -4650,6 +4841,7 @@ struct FnChecker<'c, 'a> {
     subst: HashMap<String, Ty>,
     scopes: Vec<HashMap<String, VarId>>,
     vars: HashMap<VarId, (String, Ty)>,
+    packs: HashMap<VarId, Vec<VarId>>,
     consts: HashMap<VarId, ConstValue>,
     ret: Ty,
     loop_depth: usize,

@@ -1,0 +1,49 @@
+use std/fmt
+use std/stdio
+
+test "format placeholders":
+    assert fmt.format("hello {}", "world") == "hello world"
+    assert fmt.format("{} + {} = {}", 1, 2, 3) == "1 + 2 = 3"
+    assert fmt.format("{} {} {} {}", true, 'A', 3.5, 7 as u64) == "true A 3.5 7"
+    assert fmt.format("{1} {0}", "a", "b") == "b a"
+    assert fmt.format("{{literal}}") == "{literal}"
+    assert fmt.format("no placeholders") == "no placeholders"
+    assert fmt.format("{} {} {} {} {} {} {} {} {} {}", 1, 2, 3, 4, 5, 6, 7, 8, 9, 10) == "1 2 3 4 5 6 7 8 9 10"
+
+test "format specifiers":
+    assert fmt.format("%s=%d", "x", 7) == "x=7"
+    assert fmt.format("%05d", 42) == "00042"
+    assert fmt.format("%+d", 42) == "+42"
+    assert fmt.format("%.2f", 3.14159) == "3.14"
+    assert fmt.format("%5s", "x") == "    x"
+    assert fmt.format("%-5s", "x") == "x    "
+    assert fmt.format("{:x}", 255) == "ff"
+    assert fmt.format("{:b}", 5) == "101"
+    assert fmt.format("{:>5}", "x") == "    x"
+    assert fmt.format("{:<5}", "x") == "x    "
+    assert fmt.format("{:^5}", "x") == "  x  "
+    assert fmt.format("{:08}", 42) == "00000042"
+
+test "format values":
+    assert fmt.int(-12) == "-12"
+    assert fmt.uint(12) == "12"
+    assert fmt.float(1.5) == "1.5"
+    assert fmt.boolean(true) == "true"
+    assert fmt.boolean(false) == "false"
+    assert fmt.character('A') == "A"
+    assert fmt.character('é') == "é"
+    assert fmt.string("text") == "text"
+    assert fmt.to_text(99) == "99"
+
+test "stdio formats":
+    assert stdio.format("{}:{}", "a", 1) == "a:1"
+    assert stdio.writef("")
+    assert stdio.writelnf("")
+    assert stdio.ewritef("")
+    assert stdio.ewritelnf("")
+    assert stdio.printf("")
+    assert stdio.printfln("")
+    assert stdio.eprintf("")
+    assert stdio.eprintfln("")
+    assert stdio.print("")
+    assert stdio.eprint("")

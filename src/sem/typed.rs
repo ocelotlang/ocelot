@@ -35,6 +35,7 @@ pub struct TExpr {
 pub enum TExprKind {
     Const(ConstValue),
     Local(VarId),
+    Tuple(Vec<TExpr>),
     Unary(UnOp, Box<TExpr>),
     Binary(BinOp, Box<TExpr>, Box<TExpr>),
     Call {

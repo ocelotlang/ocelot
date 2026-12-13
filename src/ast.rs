@@ -32,6 +32,7 @@ pub struct ExternItem {
     pub library: Option<String>,
     pub params: Vec<Param>,
     pub variadic: bool,
+    pub is_exported: bool,
     pub ret: Option<TypeExpr>,
     pub span: Span,
 }
@@ -90,6 +91,7 @@ pub struct Param {
     pub name: String,
     pub name_span: Span,
     pub ty: TypeExpr,
+    pub is_variadic: bool,
     pub span: Span,
 }
 
@@ -98,6 +100,7 @@ pub struct GenericParam {
     pub name: String,
     pub name_span: Span,
     pub value_ty: Option<TypeExpr>,
+    pub is_variadic: bool,
     pub span: Span,
 }
 
@@ -383,6 +386,7 @@ pub enum ExprKind {
     Spawn(Box<Expr>),
     Static(Box<Expr>),
     Try(Box<Expr>),
+    Spread(Box<Expr>),
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

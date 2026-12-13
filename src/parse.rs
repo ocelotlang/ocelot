@@ -13,6 +13,7 @@ struct RawParam {
     name: String,
     name_span: Span,
     ty: Option<TypeExpr>,
+    variadic: bool,
     span: Span,
 }
 
@@ -163,7 +164,7 @@ impl<'a> Parser<'a> {
     fn parse_top_entry(&mut self, items: &mut Vec<Item>, stmts: &mut Vec<Stmt>) {
         match self.peek() {
             TokenKind::Extern => {
-                items.extend(self.parse_extern_items());
+                items.extend(self.parse_extern_items(false));
                 return;
             }
             TokenKind::Static if self.peek_at(1) == &TokenKind::If => {
@@ -206,8 +207,11 @@ impl<'a> Parser<'a> {
                     TokenKind::Type => self.parse_struct(true).map(Item::Struct),
                     TokenKind::Enum => self.parse_enum(true).map(Item::Enum),
                     TokenKind::Trait => self.parse_trait(true).map(Item::Trait),
+                    TokenKind::Extern => self.parse_extern_items(true).into_iter().next(),
                     _ => {
-                        self.error_here("expected `fn`, `type`, `enum` or `trait` after `export`");
+                        self.error_here(
+                            "expected `fn`, `type`, `enum`, `trait` or `extern` after `export`",
+                        );
                         None
                     }
                 }
@@ -235,7 +239,7 @@ impl<'a> Parser<'a> {
                     }
                 }
             }
-            TokenKind::Extern => self.parse_extern_items().into_iter().next(),
+            TokenKind::Extern => self.parse_extern_items(false).into_iter().next(),
             _ => {
                 self.error_here("expected an item declaration");
                 self.skip_statement();
@@ -244,7 +248,7 @@ impl<'a> Parser<'a> {
         }
     }
 
-    fn parse_extern_items(&mut self) -> Vec<Item> {
+    fn parse_extern_items(&mut self, is_exported: bool) -> Vec<Item> {
         let start = self.span();
         self.expect(&TokenKind::Extern, "`extern`");
         let abi = match self.peek().clone() {
@@ -270,12 +274,13 @@ impl<'a> Parser<'a> {
             None
         };
         if self.eat(&TokenKind::Colon) {
-            let block = self.parse_extern_block(&abi, library.as_deref(), start);
+            let block = self.parse_extern_block(&abi, library.as_deref(), start, is_exported);
             return block.into_iter().map(Item::Extern).collect();
         }
         vec![Item::Extern(self.parse_extern_fn(
             &abi,
             library.clone(),
+            is_exported,
             start,
         ))]
     }
@@ -285,6 +290,7 @@ impl<'a> Parser<'a> {
         abi: &str,
         library: Option<&str>,
         start: Span,
+        is_exported: bool,
     ) -> Vec<ExternItem> {
         let mut out = Vec::new();
         if !self.expect(&TokenKind::Newline, "newline") {
@@ -300,7 +306,12 @@ impl<'a> Parser<'a> {
                 break;
             }
             if self.at(&TokenKind::Fn) {
-                out.push(self.parse_extern_fn(abi, library.map(str::to_string), start));
+                out.push(self.parse_extern_fn(
+                    abi,
+                    library.map(str::to_string),
+                    is_exported,
+                    start,
+                ));
             } else {
                 self.error_here("expected `fn` in extern block");
                 self.skip_statement();
@@ -310,7 +321,13 @@ impl<'a> Parser<'a> {
         out
     }
 
-    fn parse_extern_fn(&mut self, abi: &str, library: Option<String>, outer: Span) -> ExternItem {
+    fn parse_extern_fn(
+        &mut self,
+        abi: &str,
+        library: Option<String>,
+        is_exported: bool,
+        outer: Span,
+    ) -> ExternItem {
         let start = self.span();
         self.expect(&TokenKind::Fn, "`fn`");
         let (name, name_span) = self.expect_ident("function name");
@@ -361,6 +378,7 @@ impl<'a> Parser<'a> {
             library,
             params,
             variadic,
+            is_exported,
             ret,
             span: outer.merge(start).merge(symbol_span),
         }
@@ -774,6 +792,7 @@ impl<'a> Parser<'a> {
                         name: p.name,
                         name_span: p.name_span,
                         value_ty: p.ty,
+                        is_variadic: p.variadic,
                         span: p.span,
                     })
                     .collect();
@@ -837,6 +856,7 @@ impl<'a> Parser<'a> {
                             name,
                             name_span,
                             ty: ty.clone(),
+                            is_variadic: false,
                             span,
                         });
                     }
@@ -844,6 +864,7 @@ impl<'a> Parser<'a> {
                         name: p.name,
                         name_span: p.name_span,
                         ty,
+                        is_variadic: p.variadic,
                         span: p.span,
                     });
                 }
@@ -873,12 +894,26 @@ impl<'a> Parser<'a> {
                     name: "...".into(),
                     name_span: span,
                     ty: None,
+                    variadic: true,
                     span,
                 });
                 break;
             }
             let start = self.span();
             let (name, name_span) = self.expect_ident("parameter name");
+            if self.eat(&TokenKind::Ellipsis) {
+                out.push(RawParam {
+                    name,
+                    name_span,
+                    ty: None,
+                    variadic: true,
+                    span: start,
+                });
+                if !self.eat(&TokenKind::Comma) {
+                    break;
+                }
+                continue;
+            }
             let ty = if self.at(&TokenKind::Comma)
                 || self.at(&TokenKind::RParen)
                 || self.at(&TokenKind::Newline)
@@ -887,10 +922,12 @@ impl<'a> Parser<'a> {
             } else {
                 Some(self.parse_type_expr())
             };
+            let variadic = self.eat(&TokenKind::Ellipsis);
             out.push(RawParam {
                 name,
                 name_span,
                 ty,
+                variadic,
                 span: start,
             });
             if !self.eat(&TokenKind::Comma) {
@@ -908,6 +945,7 @@ impl<'a> Parser<'a> {
                 name: p.name,
                 name_span: p.name_span,
                 value_ty: p.ty,
+                is_variadic: p.variadic,
                 span: p.span,
             })
             .collect()
@@ -917,6 +955,7 @@ impl<'a> Parser<'a> {
         let mut out = Vec::new();
         loop {
             let (param, param_span) = self.expect_ident("type parameter");
+            self.eat(&TokenKind::Ellipsis);
             self.expect(&TokenKind::Colon, "`:`");
             if self.at(&TokenKind::Fn) {
                 let sig = self.parse_type_expr();
@@ -1710,7 +1749,16 @@ impl<'a> Parser<'a> {
                     self.bump();
                     let mut args = Vec::new();
                     while !self.at(&TokenKind::RParen) && !self.at(&TokenKind::Eof) {
-                        args.push(self.parse_expr());
+                        let arg = self.parse_expr();
+                        if self.eat(&TokenKind::Ellipsis) {
+                            let span = arg.span.merge(self.span());
+                            args.push(Expr {
+                                kind: ExprKind::Spread(Box::new(arg)),
+                                span,
+                            });
+                        } else {
+                            args.push(arg);
+                        }
                         if !self.eat(&TokenKind::Comma) {
                             break;
                         }

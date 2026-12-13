@@ -133,6 +133,7 @@ pub enum Ty {
     Struct(StructId),
     Enum(EnumId),
     Array(Box<Ty>, usize),
+    Tuple(Vec<Ty>),
     Param(u32),
     Value(i128),
     Infer(u32),
@@ -181,6 +182,7 @@ impl Ty {
                 .unwrap_or(false),
             Ty::Enum(_) => true,
             Ty::Array(inner, _) => inner.contains_refs(structs),
+            Ty::Tuple(items) => items.iter().any(|t| t.contains_refs(structs)),
             Ty::Ptr(_) => false,
             _ => false,
         }
@@ -217,6 +219,16 @@ impl fmt::Display for Ty {
             Ty::Struct(id) => write!(f, "struct#{}", id),
             Ty::Enum(id) => write!(f, "enum#{}", id),
             Ty::Array(t, n) => write!(f, "[{}; {}]", t, n),
+            Ty::Tuple(items) => {
+                write!(f, "(")?;
+                for (i, item) in items.iter().enumerate() {
+                    if i > 0 {
+                        write!(f, ", ")?;
+                    }
+                    write!(f, "{}", item)?;
+                }
+                write!(f, ")")
+            }
             Ty::Param(i) => write!(f, "T{}", i),
             Ty::Value(v) => write!(f, "{}", v),
             Ty::Infer(i) => write!(f, "?{}", i),
@@ -323,6 +335,17 @@ pub fn mangle_ty(
             .map(|e| e.c_name.clone())
             .unwrap_or_else(|| format!("e{}", id)),
         Ty::Array(t, n) => format!("arr{}_{}", n, mangle_ty(t, structs, enums)),
+        Ty::Tuple(items) => {
+            let mut out = String::from("tuple_");
+            for item in items {
+                out.push_str(&mangle_ty(item, structs, enums));
+                out.push('_');
+            }
+            if items.is_empty() {
+                out.push_str("empty");
+            }
+            out
+        }
         Ty::Param(i) => format!("p{}", i),
         Ty::Value(v) => format!("v{}", v),
         Ty::Infer(i) => format!("infer{}", i),

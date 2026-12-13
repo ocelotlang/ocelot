@@ -1,0 +1,39 @@
+trait Label:
+    fn label(x Self) str
+
+inst Label of i32:
+    fn label(x i32) str:
+        return "i"
+
+inst Label of bool:
+    fn label(x bool) str:
+        if x:
+            return "t"
+        return "f"
+
+inst Label of str:
+    fn label(x str) str:
+        return x
+
+fn concat(T ...)(parts T ...) str where T ...: Label:
+    var out = ""
+    static for i in range(parts.len):
+        out = out + parts[i].label()
+    return out
+
+fn wrap(T ...)(parts T ...) str where T ...: Label:
+    return "[" + concat(parts ...) + "]"
+
+fn arity(T ...)(parts T ...) usize:
+    return parts.len
+
+test "variadic packs":
+    assert arity() == 0
+    assert arity(1) == 1
+    assert arity(1, "two", true) == 3
+    assert concat() == ""
+    assert concat("a", 1, true, "b") == "aitb"
+
+test "variadic forwarding":
+    assert wrap("x", 2, false) == "[xif]"
+    assert wrap() == "[]"
