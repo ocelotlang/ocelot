@@ -617,11 +617,15 @@ var stdin = :io.stdin()
 
 # Tooling
 
-`fmt` formats a file, a directory, or stdout:
+`fmt` formats a file, a directory, stdin, or stdout. Without `-w`, a single file is printed to
+stdout. `-` reads source from stdin, and `-o -` explicitly writes the result to stdout, so editors
+can pipe source through the formatter:
 
 ```
 ocelot fmt hello.oc
 ocelot fmt src/ -w
+cat hello.oc | ocelot fmt -
+ocelot fmt hello.oc -o -
 ```
 
 `ast` prints the parsed tree. `emit-ir` prints the lowered IR. `emit-c` writes the generated C.

@@ -1,5 +1,5 @@
 use std::fs;
-use std::io::IsTerminal;
+use std::io::{IsTerminal, Read};
 use std::path::{Path, PathBuf};
 use std::process::Command as Proc;
 use std::time::{Instant, SystemTime, UNIX_EPOCH};
@@ -255,7 +255,12 @@ fn execute(args: &[String]) -> Result<i32, String> {
     let mut i = start;
     while i < args.len() {
         let arg = &args[i];
-        if arg.starts_with('-') {
+        if arg == "-" && opts.cmd == Cmd::Fmt {
+            if opts.file.is_some() {
+                return Err("unexpected argument `-`".into());
+            }
+            opts.file = Some(PathBuf::from("-"));
+        } else if arg.starts_with('-') {
             match arg.as_str() {
                 "-o" => {
                     i += 1;
@@ -649,12 +654,34 @@ fn collect_source_files(dir: &Path, files: &mut Vec<PathBuf>) -> Result<(), Stri
 }
 
 fn format_file(opts: &Options, file: &Path) -> Result<i32, String> {
-    let text =
-        fs::read_to_string(file).map_err(|e| format!("cannot read {}: {}", file.display(), e))?;
+    let from_stdin = file == Path::new("-");
+    let text = if from_stdin {
+        let mut text = String::new();
+        std::io::stdin()
+            .lock()
+            .read_to_string(&mut text)
+            .map_err(|e| format!("cannot read stdin: {}", e))?;
+        text
+    } else {
+        fs::read_to_string(file).map_err(|e| format!("cannot read {}: {}", file.display(), e))?
+    };
     let formatted = crate::format::format_source(&text);
-    if let Some(output) = &opts.output {
+    let to_stdout = opts
+        .output
+        .as_deref()
+        .is_some_and(|output| output == Path::new("-"));
+    if to_stdout {
+        print!("{}", formatted);
+    } else if let Some(output) = &opts.output {
         fs::write(output, formatted)
             .map_err(|e| format!("cannot write {}: {}", output.display(), e))?;
+    } else if from_stdin {
+        if opts.write {
+            return Err(
+                "`-w` cannot be used with stdin; formatted output is written to stdout".into(),
+            );
+        }
+        print!("{}", formatted);
     } else if opts.write {
         fs::write(file, formatted)
             .map_err(|e| format!("cannot write {}: {}", file.display(), e))?;
@@ -1594,7 +1621,7 @@ fn usage() {
      emit-ir         emit the generated IR code for the program
      ast             show the parsed syntax tree of the program
      explain         explain a given error message
-     fmt             format a source file, or a directory in place
+     fmt             format a source file, a directory in place, or stdin with `-`
      lint            report non-critical lint findings as JSON
      doc             write HTML documentation for a file or directory
      ref             write the Ocelot language reference to the current directory
@@ -1623,7 +1650,7 @@ fn usage() {
      -ocelot-min ver minimum Ocelot version for `init`
 
  flags:
-     -o  file        the output file
+     -o  file        the output file; `-o -` writes to stdout
      -cc compiler    the compiler to use for the generated code
      -l  library     link an extra system library (for example `-l curl`)
      -target os/arch the target os/architecture

@@ -1755,7 +1755,7 @@ module into one flat program before checking.
 | `emit-ir` | print the lowered IR
 | `ast` | print the parsed syntax tree
 | `explain CODE` | print the long-form explanation for an error code
-| `fmt [file or dir]` | format a source file, or a directory in place
+| `fmt [file or dir]` | format a source file, a directory in place, or stdin with `-`; `-o -` writes stdout
 | `lint [file or dir]` | report lint findings as JSON
 | `doc [file or dir]` | write a static HTML documentation site; `-md` also writes Markdown
 | `ref` | write `OCELOT_LANGUAGE_REFERENCE.adoc` to the current directory
