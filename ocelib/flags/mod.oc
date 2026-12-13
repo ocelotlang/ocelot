@@ -528,21 +528,15 @@ test "flags: positionals, terminator and negative numbers":
     assert count(parsed, "verbose") == 0
     assert parsed.positional.len == 4
     assert t_value(parsed, "verbose") == "<none>"
-    match positional(parsed, 0):
-        Some(value):
-            assert value == "input.oc"
-        None:
-            assert false
-    match positional(parsed, 1):
-        Some(value):
-            assert value == "-3"
-        None:
-            assert false
-    match positional(parsed, 2):
-        Some(value):
-            assert value == "-v"
-        None:
-            assert false
+    var value = positional(parsed, 0) else:
+        assert false
+    assert value == "input.oc"
+    var value = positional(parsed, 1) else:
+        assert false
+    assert value == "-3"
+    var value = positional(parsed, 2) else:
+        assert false
+    assert value == "-v"
     match positional(parsed, 4):
         None:
             assert true
@@ -615,26 +609,18 @@ test "flags: help":
     assert string.contains(styled_text, "-o, -output <file>")
 
 test "flags: integers":
-    match parse_int("0"):
-        Some(value):
-            assert value == 0
-        None:
-            assert false
-    match parse_int("42"):
-        Some(value):
-            assert value == 42
-        None:
-            assert false
-    match parse_int("+7"):
-        Some(value):
-            assert value == 7
-        None:
-            assert false
-    match parse_int("-13"):
-        Some(value):
-            assert value == -13
-        None:
-            assert false
+    var value = parse_int("0") else:
+        assert false
+    assert value == 0
+    var value = parse_int("42") else:
+        assert false
+    assert value == 42
+    var value = parse_int("+7") else:
+        assert false
+    assert value == 7
+    var value = parse_int("-13") else:
+        assert false
+    assert value == -13
     match parse_int(""):
         None:
             assert true
@@ -653,11 +639,9 @@ test "flags: integers":
     var specs = vec(Spec)[flag("n", "number", "n", "a number")]
     var parsed = parse(specs, vec(str)["prog", "-number", "-9"])
     assert ok(parsed)
-    match get_int(parsed, "number"):
-        Some(value):
-            assert value == -9
-        None:
-            assert false
+    var value = get_int(parsed, "number") else:
+        assert false
+    assert value == -9
     var bad = parse(specs, vec(str)["prog", "-number", "nope"])
     assert ok(bad)
     match get_int(bad, "number"):
@@ -667,11 +651,9 @@ test "flags: integers":
             assert false
     var gnu = parse_gnu(specs, vec(str)["prog", "--number=12"])
     assert ok(gnu)
-    match get_int(gnu, "number"):
-        Some(value):
-            assert value == 12
-        None:
-            assert false
+    var value = get_int(gnu, "number") else:
+        assert false
+    assert value == 12
 
 test "flags: empty command line":
     var specs = vec(Spec)[switch("v", "verbose", "verbose")]

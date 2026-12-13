@@ -131,43 +131,35 @@ fn t_leb_bytes_eq(actual vec(u8), expected vec(u8)) bool:
 fn t_leb_u64(value u64, expected vec(u8)):
     var encoded = encode_u64(value)
     assert t_leb_bytes_eq(encoded, expected)
-    match decode_u64(encoded, 0):
-        Fine(decoded):
-            assert decoded.value == value
-            assert decoded.next == encoded.len
-        Err(_):
-            assert false
+    var decoded = decode_u64(encoded, 0) else:
+        assert false
+    assert decoded.value == value
+    assert decoded.next == encoded.len
 
 fn t_leb_i64(value i64, expected vec(u8)):
     var encoded = encode_i64(value)
     assert t_leb_bytes_eq(encoded, expected)
-    match decode_i64(encoded, 0):
-        Fine(decoded):
-            assert decoded.value == value
-            assert decoded.next == encoded.len
-        Err(_):
-            assert false
+    var decoded = decode_i64(encoded, 0) else:
+        assert false
+    assert decoded.value == value
+    assert decoded.next == encoded.len
 
 test "leb128 unsigned":
     var bytes = encode_u64(300)
     assert bytes.len == 2
-    match decode_u64(bytes, 0):
-        Fine(decoded):
-            assert decoded.value == 300
-            assert decoded.next == 2
-        Err(_):
-            assert false
+    var decoded = decode_u64(bytes, 0) else:
+        assert false
+    assert decoded.value == 300
+    assert decoded.next == 2
     assert encoded_len_u64(0) == 1
     assert encoded_len_u64(300) == 2
 
 test "leb128 signed":
     var bytes = encode_i64(-123)
-    match decode_i64(bytes, 0):
-        Fine(decoded):
-            assert decoded.value == -123
-            assert decoded.next == bytes.len
-        Err(_):
-            assert false
+    var decoded = decode_i64(bytes, 0) else:
+        assert false
+    assert decoded.value == -123
+    assert decoded.next == bytes.len
     match decode_u64(vec(u8)(0), 0):
         Fine(_):
             assert false
@@ -219,34 +211,26 @@ test "leb128 all i64 roundtrip":
     values.push(0 - 9223372036854775807 - 1)
     for i in range(values.len):
         var encoded = encode_i64(values[i])
-        match decode_i64(encoded, 0):
-            Fine(decoded):
-                assert decoded.value == values[i]
-                assert decoded.next == encoded.len
-            Err(_):
-                assert false
+        var decoded = decode_i64(encoded, 0) else:
+            assert false
+        assert decoded.value == values[i]
+        assert decoded.next == encoded.len
 
 test "leb128 bounds and errors":
-    match decode_u32(encode_u64(4294967295), 0):
-        Fine(decoded):
-            assert decoded.value == 4294967295
-        Err(_):
-            assert false
+    var decoded = decode_u32(encode_u64(4294967295), 0) else:
+        assert false
+    assert decoded.value == 4294967295
     match decode_u32(encode_u64(4294967296), 0):
         Fine(_):
             assert false
         Err(_):
             assert true
-    match decode_i32(encode_i64(2147483647), 0):
-        Fine(decoded):
-            assert decoded.value == 2147483647
-        Err(_):
-            assert false
-    match decode_i32(encode_i64(0 - 2147483648), 0):
-        Fine(decoded):
-            assert decoded.value == 0 - 2147483648
-        Err(_):
-            assert false
+    var decoded = decode_i32(encode_i64(2147483647), 0) else:
+        assert false
+    assert decoded.value == 2147483647
+    var decoded = decode_i32(encode_i64(0 - 2147483648), 0) else:
+        assert false
+    assert decoded.value == 0 - 2147483648
     match decode_i32(encode_i64(2147483648), 0):
         Fine(_):
             assert false

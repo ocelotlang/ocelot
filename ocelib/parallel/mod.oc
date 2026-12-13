@@ -34,11 +34,9 @@ export fn find_index(T, F)(items vec(T), pred F) Option(usize) where F: fn(T) bo
     return None
 
 export fn find(T, F)(items vec(T), pred F) Option(T) where F: fn(T) bool:
-    match find_index(items, pred):
-        Some(index):
-            return Some(items[index])
-        None:
-            return None
+    var index = find_index(items, pred) else:
+        return None
+    return Some(items[index])
 
 export fn any(T, F)(items vec(T), pred F) bool where F: fn(T) bool:
     var found = atomic(bool)(false)
@@ -157,21 +155,15 @@ test "parallel filter and find":
     assert evens.len == 3
     assert evens[0] == 2
     assert evens[2] == 6
-    match find_index(items, greater_than_two):
-        Some(index):
-            assert index == 2
-        None:
-            assert false
-    match find(items, even):
-        Some(value):
-            assert value == 2
-        None:
-            assert false
-    match find(items, positive):
-        Some(value):
-            assert value == 1
-        None:
-            assert false
+    var index = find_index(items, greater_than_two) else:
+        assert false
+    assert index == 2
+    var value = find(items, even) else:
+        assert false
+    assert value == 2
+    var value = find(items, positive) else:
+        assert false
+    assert value == 1
 
 test "parallel any and all":
     var items = vec(i32)[1, 2, 3, 4]

@@ -99,48 +99,36 @@ export fn last_error() i32:
     return oc_net_last_error()
 
 fn serve_once(listener Socket) i32:
-    match accept(listener):
-        Fine(client):
-            match recv(client, 64):
-                Fine(data):
-                    send_text(client, "pong:" + data.to_str())
-                Err(_):
-                    pass
-            close(client)
-            return 0
+    var client = accept(listener) else:
+        return -1
+    match recv(client, 64):
+        Fine(data):
+            send_text(client, "pong:" + data.to_str())
         Err(_):
-            return -1
+            pass
+    close(client)
+    return 0
 
 test "tcp listen and exchange":
-    match tcp_listen("127.0.0.1", 0):
-        Fine(listener):
-            var port = local_port(listener)
-            assert port > 0
-            var server = spawn serve_once(listener)
-            match tcp_connect("127.0.0.1", port):
-                Fine(client):
-                    match send_text(client, "ping"):
-                        Fine(_):
-                            assert true
-                        Err(_):
-                            assert false
-                    match recv_text(client, 64):
-                        Fine(text):
-                            assert text == "pong:ping"
-                        Err(_):
-                            assert false
-                    close(client)
-                Err(_):
-                    assert false
-            assert server.join() == 0
-            close(listener)
-        Err(_):
-            assert false
+    var listener = tcp_listen("127.0.0.1", 0) else:
+        assert false
+    var port = local_port(listener)
+    assert port > 0
+    var server = spawn serve_once(listener)
+    var client = tcp_connect("127.0.0.1", port) else:
+        assert false
+    if send_text(client, "ping") is Err(_):
+        assert false
+    assert true
+    var text = recv_text(client, 64) else:
+        assert false
+    assert text == "pong:ping"
+    close(client)
+    assert server.join() == 0
+    close(listener)
 
 test "socket timeout and close":
-    match tcp_listen("127.0.0.1", 0):
-        Fine(listener):
-            assert set_timeout(listener, 1)
-            close(listener)
-        Err(_):
-            assert false
+    var listener = tcp_listen("127.0.0.1", 0) else:
+        assert false
+    assert set_timeout(listener, 1)
+    close(listener)

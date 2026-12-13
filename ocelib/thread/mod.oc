@@ -152,11 +152,9 @@ export fn start_timed4_void(A, B, C, D)(f fn(A, B, C, D), a A, b B, c C, d D) Ti
 
 export fn timed_join(T)(thread TimedThread(T)) T:
     thread.future.join()
-    match thread.result.get():
-        Some(value):
-            return value
-        None:
-            panic("timed thread has no result")
+    var value = thread.result.get() else:
+        panic("timed thread has no result")
+    return value
 
 export fn timed_join_timeout(T)(thread TimedThread(T), timeout_ms i64) Option(T):
     if timeout_ms <= 0:
@@ -330,11 +328,9 @@ fn slow_noop():
 
 test "timed thread result":
     var quick = start_timed(i32)(quick_value)
-    match timed_join_timeout(quick, 1000):
-        Some(value):
-            assert value == 9
-        None:
-            assert false
+    var value = timed_join_timeout(quick, 1000) else:
+        assert false
+    assert value == 9
 
 test "timed thread timeout":
     var slow = start_timed(i32)(slow_value)

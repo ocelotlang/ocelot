@@ -48,11 +48,9 @@ export type Cell(T):
     value lock(T)
 
 fn take(token chan(bool)):
-    match token.recv():
-        Some(_):
-            return
-        None:
-            return
+    if token.recv() is None:
+        return
+    return
 
 fn give(token chan(bool)):
     token.send(true)

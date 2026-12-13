@@ -92,88 +92,62 @@ test "process execution":
     assert run("exit 3") == 3
     assert success(0)
     assert !success(1)
-    match run_checked("exit 0"):
-        Fine(code):
-            assert code == 0
-        Err(_):
-            assert false
-    match output("echo hello"):
-        Fine(value):
-            assert value.status == 0
-            assert value.text.len >= 5
-        Err(_):
-            assert false
-    match start("exit 0"):
-        Fine(child):
-            assert id(child) >= 0
-            assert wait(child) == 0
-        Err(_):
-            assert false
+    var code = run_checked("exit 0") else:
+        assert false
+    assert code == 0
+    var value = output("echo hello") else:
+        assert false
+    assert value.status == 0
+    assert value.text.len >= 5
+    var child = start("exit 0") else:
+        assert false
+    assert id(child) >= 0
+    assert wait(child) == 0
 
 test "process output and checks":
     assert run("exit 0") == 0
     assert run("exit 7") == 7
-    match run_checked("exit 7"):
-        Fine(code):
-            assert code == 7
-        Err(_):
-            assert false
-    match output("echo hello"):
-        Fine(value):
-            assert value.status == 0
-            assert value.text.len >= 5
-        Err(_):
-            assert false
-    match output("printf abc"):
-        Fine(value):
-            assert value.status == 0
-            assert value.text == "abc"
-        Err(_):
-            assert false
-    match output("exit 4"):
-        Fine(value):
-            assert value.status == 4
-        Err(_):
-            assert false
-    match output_text("echo text"):
-        Fine(text):
-            assert text.len >= 4
-        Err(_):
-            assert false
+    var code = run_checked("exit 7") else:
+        assert false
+    assert code == 7
+    var value = output("echo hello") else:
+        assert false
+    assert value.status == 0
+    assert value.text.len >= 5
+    var value = output("printf abc") else:
+        assert false
+    assert value.status == 0
+    assert value.text == "abc"
+    var value = output("exit 4") else:
+        assert false
+    assert value.status == 4
+    var text = output_text("echo text") else:
+        assert false
+    assert text.len >= 4
 
 test "process waiting":
-    match start("exit 5"):
-        Fine(child):
-            match wait_checked(child):
-                Fine(code):
-                    assert code == 5
-                Err(_):
-                    assert false
-        Err(_):
-            assert false
-    match start("exit 0"):
-        Fine(child):
-            match try_wait(child):
-                Some(code):
-                    assert code == 0
-                None:
-                    assert wait(child) == 0
-        Err(_):
-            assert false
-    match start("sleep 0.02"):
-        Fine(child):
-            var state = poll(child)
-            if state is Running:
-                assert true
-            elif state is Exited(_):
-                assert true
-            elif state is Failed:
-                assert false
-            match wait_checked(child):
-                Fine(code):
-                    assert code == 0
-                Err(_):
-                    assert false
-            assert t_process_status(poll(child)) != "running"
-        Err(_):
-            assert false
+    var child = start("exit 5") else:
+        assert false
+    var code = wait_checked(child) else:
+        assert false
+    assert code == 5
+    var child = start("exit 0") else:
+        assert false
+    match try_wait(child):
+        Some(code):
+            assert code == 0
+        None:
+            assert wait(child) == 0
+    var child = start("sleep 0.02") else:
+        assert false
+    var state = poll(child)
+    if state is Running:
+        assert true
+    elif state is Exited(_):
+        assert true
+    elif state is Failed:
+        assert false
+    var code = wait_checked(child) else:
+        assert false
+    assert code == 0
+    assert t_process_status(poll(child)) != "running"

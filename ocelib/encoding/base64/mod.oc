@@ -148,17 +148,13 @@ test "base64 encoding":
     assert encode(data) == "aGVsbG8="
     assert encode_str("hello") == "aGVsbG8="
     assert encode_str_url("hello") == "aGVsbG8="
-    match decode("aGVsbG8="):
-        Fine(bytes):
-            assert bytes.len == 5
-            assert bytes[0] == 104
-        Err(_):
-            assert false
-    match decode_str("aGVsbG8="):
-        Fine(text):
-            assert text == "hello"
-        Err(_):
-            assert false
+    var bytes = decode("aGVsbG8=") else:
+        assert false
+    assert bytes.len == 5
+    assert bytes[0] == 104
+    var text = decode_str("aGVsbG8=") else:
+        assert false
+    assert text == "hello"
     match decode("!!!"):
         Fine(_):
             assert false
@@ -173,23 +169,17 @@ test "base64 rfc vectors":
     assert encode_str("foob") == "Zm9vYg=="
     assert encode_str("fooba") == "Zm9vYmE="
     assert encode_str("foobar") == "Zm9vYmFy"
-    match decode_str("Zg=="):
-        Fine(text):
-            assert text == "f"
-        Err(_):
-            assert false
-    match decode_str("Zm9vYmE="):
-        Fine(text):
-            assert text == "fooba"
-        Err(_):
-            assert false
+    var text = decode_str("Zg==") else:
+        assert false
+    assert text == "f"
+    var text = decode_str("Zm9vYmE=") else:
+        assert false
+    assert text == "fooba"
     var url_data = vec(u8)[251, 255]
     assert encode_url(url_data) == "-_8="
-    match decode_url("-_8="):
-        Fine(bytes):
-            assert bytes.len == 2 and bytes[0] == 251 and bytes[1] == 255
-        Err(_):
-            assert false
+    var bytes = decode_url("-_8=") else:
+        assert false
+    assert bytes.len == 2 and bytes[0] == 251 and bytes[1] == 255
 
 test "base64 validation and roundtrip":
     match decode("TWFu="):
@@ -227,34 +217,24 @@ test "base64 validation and roundtrip":
             assert false
         Err(_):
             assert true
-    match decode("AA"):
-        Fine(bytes):
-            assert bytes.len == 1 and bytes[0] == 0
-        Err(_):
-            assert false
-    match decode(" T Q = = \n"):
-        Fine(bytes):
-            assert bytes.len == 1 and bytes[0] == 77
-        Err(_):
-            assert false
-    match decode(""):
-        Fine(bytes):
-            assert bytes.len == 0
-        Err(_):
-            assert false
+    var bytes = decode("AA") else:
+        assert false
+    assert bytes.len == 1 and bytes[0] == 0
+    var bytes = decode(" T Q = = \n") else:
+        assert false
+    assert bytes.len == 1 and bytes[0] == 77
+    var bytes = decode("") else:
+        assert false
+    assert bytes.len == 0
     var all = vec(u8)(0)
     for i in range(256):
         all.push(i as u8)
     var encoded = encode(all)
-    match decode(encoded):
-        Fine(bytes):
-            assert bytes.len == 256
-            for i in range(256):
-                assert bytes[i] == all[i]
-        Err(_):
-            assert false
-    match decode_str_url(encode_str_url("url-safe ?>")):
-        Fine(text):
-            assert text == "url-safe ?>"
-        Err(_):
-            assert false
+    var bytes = decode(encoded) else:
+        assert false
+    assert bytes.len == 256
+    for i in range(256):
+        assert bytes[i] == all[i]
+    var text = decode_str_url(encode_str_url("url-safe ?>")) else:
+        assert false
+    assert text == "url-safe ?>"

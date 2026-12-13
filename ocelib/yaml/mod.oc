@@ -410,12 +410,10 @@ export fn index(value Value, at usize) Option(Value):
         return None
 
 fn t_yaml_ok(text str) Value:
-    match parse(text):
-        Fine(value):
-            return value
-        Err(_):
-            assert false
-            return Value.Null
+    var value = parse(text) else:
+        assert false
+        return Value.Null
+    return value
 
 fn t_yaml_err(text str):
     match parse(text):
@@ -425,28 +423,20 @@ fn t_yaml_err(text str):
             assert true
 
 fn t_yaml_get(value Value, key str) str:
-    match get(value, key):
-        Some(found):
-            return stringify(found)
-        None:
-            return "<missing>"
+    var found = get(value, key) else:
+        return "<missing>"
+    return stringify(found)
 
 test "yaml parse and stringify":
     var doc = "name: ocelot\nitems:\n  - one\n  - two\n"
-    match parse(doc):
-        Fine(value):
-            match get(value, "name"):
-                Some(name):
-                    assert stringify(name) == "\"ocelot\""
-                None:
-                    assert false
-            match get(value, "items"):
-                Some(items):
-                    assert stringify(items) == "- \"one\"\n- \"two\""
-                None:
-                    assert false
-        Err(_):
-            assert false
+    var value = parse(doc) else:
+        assert false
+    var name = get(value, "name") else:
+        assert false
+    assert stringify(name) == "\"ocelot\""
+    var items = get(value, "items") else:
+        assert false
+    assert stringify(items) == "- \"one\"\n- \"two\""
 
 test "yaml scalars":
     assert stringify(t_yaml_ok("hello")) == "\"hello\""
@@ -473,39 +463,31 @@ test "yaml maps and lists":
     assert t_yaml_get(value, "missing") == "null"
     assert t_yaml_get(value, "absent") == "<missing>"
     var nested = t_yaml_ok("outer:\n  inner: 1\n  list:\n    - a\n    - b\n")
-    match get(nested, "outer"):
-        Some(inner):
-            assert t_yaml_get(inner, "inner") == "1"
-            match get(inner, "list"):
-                Some(items):
-                    assert stringify(items) == "- \"a\"\n- \"b\""
-                    match index(items, 1):
-                        Some(second):
-                            assert stringify(second) == "\"b\""
-                        None:
-                            assert false
-                    match index(items, 5):
-                        Some(_):
-                            assert false
-                        None:
-                            assert true
-                None:
+    var inner = get(nested, "outer") else:
+        assert false
+    assert t_yaml_get(inner, "inner") == "1"
+    match get(inner, "list"):
+        Some(items):
+            assert stringify(items) == "- \"a\"\n- \"b\""
+            var second = index(items, 1) else:
+                assert false
+            assert stringify(second) == "\"b\""
+            match index(items, 5):
+                Some(_):
                     assert false
+                None:
+                    assert true
         None:
             assert false
     var same_indent = t_yaml_ok("items:\n- 1\n- 2\n")
-    match get(same_indent, "items"):
-        Some(items):
-            assert stringify(items) == "- 1\n- 2"
-        None:
-            assert false
+    var items = get(same_indent, "items") else:
+        assert false
+    assert stringify(items) == "- 1\n- 2"
     var list = t_yaml_ok("- a\n- b\n- c\n")
     assert stringify(list) == "- \"a\"\n- \"b\"\n- \"c\""
-    match index(list, 0):
-        Some(item):
-            assert stringify(item) == "\"a\""
-        None:
-            assert false
+    var item = index(list, 0) else:
+        assert false
+    assert stringify(item) == "\"a\""
     assert stringify(t_yaml_ok("- \n- x\n")) == "- null\n- \"x\""
     var empty_items = t_yaml_ok("empty:\n")
     assert t_yaml_get(empty_items, "empty") == "null"
@@ -529,11 +511,9 @@ test "yaml stringify roundtrip":
     var roundtrip = t_yaml_ok(text)
     assert t_yaml_get(roundtrip, "a") == "1"
     assert t_yaml_get(roundtrip, "b") == "- \"x\"\n- \"y\""
-    match get(roundtrip, "c"):
-        Some(inner):
-            assert t_yaml_get(inner, "d") == "true"
-        None:
-            assert false
+    var inner = get(roundtrip, "c") else:
+        assert false
+    assert t_yaml_get(inner, "d") == "true"
     assert stringify(Value.Null) == "null"
     assert stringify(Value.Bool(true)) == "true"
     assert stringify(Value.Int(0 - 2)) == "-2"

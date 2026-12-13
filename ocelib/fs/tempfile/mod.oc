@@ -64,61 +64,47 @@ export fn remove(value TempFile) bool:
     return fs.remove(value.path)
 
 test "temporary files":
-    match create("ocelib-module-test"):
-        Fine(file):
-            assert exists(file)
-            assert write(file, "hello\n")
-            assert append(file, "world\n")
-            match read(file):
-                Some(text):
-                    assert text == "hello\nworld\n"
-                None:
-                    assert false
-            assert remove(file)
-            assert !exists(file)
-        Err(_):
-            assert false
+    var file = create("ocelib-module-test") else:
+        assert false
+    assert exists(file)
+    assert write(file, "hello\n")
+    assert append(file, "world\n")
+    var text = read(file) else:
+        assert false
+    assert text == "hello\nworld\n"
+    assert remove(file)
+    assert !exists(file)
 
 test "temporary file variants":
-    match create_with_suffix("ocelib-module-test-suffix", ".dat"):
-        Fine(file):
-            assert path.extension(path_of(file)) == "dat"
-            assert exists(file)
-            assert write(file, "x")
-            assert remove(file)
-            assert !exists(file)
-        Err(_):
-            assert false
-    match create_in(path.temp_dir(), "ocelib-module-test-dir", ".tmp"):
-        Fine(file):
-            assert path_of(file).len > 0
-            assert exists(file)
-            assert remove(file)
-        Err(_):
-            assert false
-    match create_path("ocelib-module-test-path"):
-        Fine(created):
-            assert created.len > 0
-            assert fs.exists(created)
-            assert fs.remove(created)
-            assert !fs.exists(created)
-        Err(_):
-            assert false
-    match create(""):
-        Fine(file):
-            assert exists(file)
-            assert remove(file)
-        Err(_):
-            assert false
+    var file = create_with_suffix("ocelib-module-test-suffix", ".dat") else:
+        assert false
+    assert path.extension(path_of(file)) == "dat"
+    assert exists(file)
+    assert write(file, "x")
+    assert remove(file)
+    assert !exists(file)
+    var file = create_in(path.temp_dir(), "ocelib-module-test-dir", ".tmp") else:
+        assert false
+    assert path_of(file).len > 0
+    assert exists(file)
+    assert remove(file)
+    var created = create_path("ocelib-module-test-path") else:
+        assert false
+    assert created.len > 0
+    assert fs.exists(created)
+    assert fs.remove(created)
+    assert !fs.exists(created)
+    var file = create("") else:
+        assert false
+    assert exists(file)
+    assert remove(file)
+    var first = create("ocelib-module-test-unique") else:
+        assert false
     match create("ocelib-module-test-unique"):
-        Fine(first):
-            match create("ocelib-module-test-unique"):
-                Fine(second):
-                    assert path_of(first) != path_of(second)
-                    assert remove(first)
-                    assert remove(second)
-                Err(_):
-                    assert false
-                    remove(first)
+        Fine(second):
+            assert path_of(first) != path_of(second)
+            assert remove(first)
+            assert remove(second)
         Err(_):
             assert false
+            remove(first)

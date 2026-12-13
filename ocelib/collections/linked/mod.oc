@@ -99,19 +99,15 @@ fn node_at(T)(list ref List(T), index usize) Option(ref Node(T)):
             return None
 
 export fn get(T)(list ref List(T), index usize) Option(T):
-    match node_at(list, index):
-        Some(node):
-            return Some(node.value)
-        None:
-            return None
+    var node = node_at(list, index) else:
+        return None
+    return Some(node.value)
 
 export fn set(T)(list ref List(T), index usize, value T) bool:
-    match node_at(list, index):
-        Some(node):
-            node.value = value
-            return true
-        None:
-            return false
+    var node = node_at(list, index) else:
+        return false
+    node.value = value
+    return true
 
 export fn insert(T)(list ref List(T), index usize, value T) bool:
     if index > list.size:
@@ -122,14 +118,12 @@ export fn insert(T)(list ref List(T), index usize, value T) bool:
     if index == list.size:
         push_back(list, value)
         return true
-    match node_at(list, index - 1):
-        Some(prev):
-            var node = make Node(value, prev.next)
-            prev.next = Some(node)
-            list.size += 1
-            return true
-        None:
-            return false
+    var prev = node_at(list, index - 1) else:
+        return false
+    var node = make Node(value, prev.next)
+    prev.next = Some(node)
+    list.size += 1
+    return true
 
 export fn remove(T)(list ref List(T), index usize) Option(T):
     if index >= list.size:
@@ -138,17 +132,15 @@ export fn remove(T)(list ref List(T), index usize) Option(T):
         return pop_front(list)
     if index == list.size - 1:
         return pop_back(list)
-    match node_at(list, index - 1):
-        Some(prev):
-            if prev.next is Some(node):
-                prev.next = node.next
-                node.next = None
-                list.size -= 1
-                return Some(node.value)
-            elif prev.next is None:
-                return None
-        None:
-            return None
+    var prev = node_at(list, index - 1) else:
+        return None
+    if prev.next is Some(node):
+        prev.next = node.next
+        node.next = None
+        list.size -= 1
+        return Some(node.value)
+    elif prev.next is None:
+        return None
 
 export fn clear(T)(list ref List(T)):
     list.head = None
@@ -168,11 +160,9 @@ export fn index_of(T)(list ref List(T), value T) Option(usize):
             return None
 
 export fn contains(T)(list ref List(T), value T) bool:
-    match index_of(list, value):
-        Some(_):
-            return true
-        None:
-            return false
+    if index_of(list, value) is None:
+        return false
+    return true
 
 export fn reverse(T)(list ref List(T)):
     var old_head = list.head

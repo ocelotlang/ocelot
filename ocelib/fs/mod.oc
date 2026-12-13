@@ -31,17 +31,13 @@ test "file operations":
     var renamed = "ocelib-fs-module-test-renamed.tmp"
     assert write_text(path, "one\n")
     assert exists(path)
-    match read_text(path):
-        Some(text):
-            assert text == "one\n"
-        None:
-            assert false
+    var text = read_text(path) else:
+        assert false
+    assert text == "one\n"
     assert append_text(path, "two\n")
-    match read_text(path):
-        Some(text):
-            assert text == "one\ntwo\n"
-        None:
-            assert false
+    var text = read_text(path) else:
+        assert false
+    assert text == "one\ntwo\n"
     assert rename(path, renamed)
     assert exists(renamed)
     assert remove(renamed)
@@ -60,23 +56,17 @@ test "file operation edges":
     assert !rename(path, renamed)
 
     assert write_text(path, "")
-    match read_text(path):
-        Some(text):
-            assert text.len == 0
-        None:
-            assert false
+    var text = read_text(path) else:
+        assert false
+    assert text.len == 0
     assert append_text(path, "héllo\n")
-    match read_text(path):
-        Some(text):
-            assert text == "héllo\n"
-        None:
-            assert false
+    var text = read_text(path) else:
+        assert false
+    assert text == "héllo\n"
     assert write_text(path, "replaced")
-    match read_text(path):
-        Some(text):
-            assert text == "replaced"
-        None:
-            assert false
+    var text = read_text(path) else:
+        assert false
+    assert text == "replaced"
     assert rename(path, renamed)
     assert !exists(path)
     assert exists(renamed)
@@ -90,9 +80,7 @@ test "file operation edges":
     var appended = "ocelib-fs-module-test-appended.tmp"
     remove(appended)
     assert append_text(appended, "created")
-    match read_text(appended):
-        Some(text):
-            assert text == "created"
-        None:
-            assert false
+    var text = read_text(appended) else:
+        assert false
+    assert text == "created"
     assert remove(appended)

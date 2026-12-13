@@ -155,18 +155,14 @@ export fn v5(namespace Uuid, name str) Uuid:
     return apply_version(Uuid(data), 5)
 
 test "uuid parse and format":
-    match parse("6ba7b810-9dad-11d1-80b4-00c04fd430c8"):
-        Fine(value):
-            assert to_string(value) == "6ba7b810-9dad-11d1-80b4-00c04fd430c8"
-            assert version(value) == 1
-            assert is_rfc4122(value)
-        Err(_):
-            assert false
-    match parse("6BA7B8109DAD11D180B400C04FD430C8"):
-        Fine(value):
-            assert to_string(value) == "6ba7b810-9dad-11d1-80b4-00c04fd430c8"
-        Err(_):
-            assert false
+    var value = parse("6ba7b810-9dad-11d1-80b4-00c04fd430c8") else:
+        assert false
+    assert to_string(value) == "6ba7b810-9dad-11d1-80b4-00c04fd430c8"
+    assert version(value) == 1
+    assert is_rfc4122(value)
+    var value = parse("6BA7B8109DAD11D180B400C04FD430C8") else:
+        assert false
+    assert to_string(value) == "6ba7b810-9dad-11d1-80b4-00c04fd430c8"
     match parse("not-a-uuid"):
         Fine(_):
             assert false
@@ -180,12 +176,10 @@ fn t_uuid_bytes(value u8) vec(u8):
     return data
 
 fn t_uuid_ok(text str) Uuid:
-    match parse(text):
-        Fine(value):
-            return value
-        Err(_):
-            assert false
-            return nil()
+    var value = parse(text) else:
+        assert false
+        return nil()
+    return value
 
 fn t_uuid_err(text str):
     match parse(text):
@@ -211,25 +205,21 @@ test "uuid construction and bytes":
     assert version(zero) == 0
     assert !is_rfc4122(zero)
     assert to_string(zero) == "00000000-0000-0000-0000-000000000000"
-    match from_bytes(t_uuid_bytes(7)):
-        Fine(value):
-            assert bytes(value).len == 16
-            assert bytes(value)[0] == 7
-            var copy = bytes(value)
-            copy[0] = 8
-            assert bytes(value)[0] == 7
-        Err(_):
-            assert false
+    var value = from_bytes(t_uuid_bytes(7)) else:
+        assert false
+    assert bytes(value).len == 16
+    assert bytes(value)[0] == 7
+    var copy = bytes(value)
+    copy[0] = 8
+    assert bytes(value)[0] == 7
     match from_bytes(vec(u8)(0)):
         Fine(_):
             assert false
         Err(_):
             assert true
-    match from_bytes(t_uuid_bytes(0)):
-        Fine(value):
-            assert is_nil(value)
-        Err(_):
-            assert false
+    var value = from_bytes(t_uuid_bytes(0)) else:
+        assert false
+    assert is_nil(value)
     var sized = vec(u8)(0)
     for i in range(15):
         sized.push(0)

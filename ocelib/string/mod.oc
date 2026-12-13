@@ -93,11 +93,9 @@ export fn trim(text str) str:
     return trim_end(trim_start(text))
 
 export fn contains(text str, needle str) bool:
-    match index_of(text, needle):
-        Some(_):
-            return true
-        None:
-            return false
+    if index_of(text, needle) is None:
+        return false
+    return true
 
 export fn starts_with(text str, prefix str) bool:
     if prefix.len > text.len:
@@ -200,12 +198,10 @@ export fn split(text str, separator str) vec(str):
         return out
     var start usize = 0
     for:
-        match index_of_from(text, separator, start):
-            Some(at):
-                out.push(substring(text, start, at))
-                start = at + separator.len
-            None:
-                break
+        var at = index_of_from(text, separator, start) else:
+            break
+        out.push(substring(text, start, at))
+        start = at + separator.len
     out.push(substring(text, start, text.len))
     return out
 
@@ -218,12 +214,10 @@ export fn splitn(text str, separator str, limit usize) vec(str):
         return out
     var start usize = 0
     for out.len + 1 < limit:
-        match index_of_from(text, separator, start):
-            Some(at):
-                out.push(substring(text, start, at))
-                start = at + separator.len
-            None:
-                break
+        var at = index_of_from(text, separator, start) else:
+            break
+        out.push(substring(text, start, at))
+        start = at + separator.len
     out.push(substring(text, start, text.len))
     return out
 
@@ -274,15 +268,13 @@ export fn concat(parts vec(str)) str:
 export fn replace(text str, from str, to str) str:
     if from.len == 0:
         return text
-    match index_of(text, from):
-        Some(at):
-            var out = vec(u8)(0)
-            put_text(out, substring(text, 0, at))
-            put_text(out, to)
-            put_text(out, substring(text, at + from.len, text.len))
-            return out.to_str()
-        None:
-            return text
+    var at = index_of(text, from) else:
+        return text
+    var out = vec(u8)(0)
+    put_text(out, substring(text, 0, at))
+    put_text(out, to)
+    put_text(out, substring(text, at + from.len, text.len))
+    return out.to_str()
 
 export fn replace_all(text str, from str, to str) str:
     if from.len == 0:
@@ -290,13 +282,11 @@ export fn replace_all(text str, from str, to str) str:
     var out = vec(u8)(0)
     var start usize = 0
     for:
-        match index_of_from(text, from, start):
-            Some(at):
-                put_text(out, substring(text, start, at))
-                put_text(out, to)
-                start = at + from.len
-            None:
-                break
+        var at = index_of_from(text, from, start) else:
+            break
+        put_text(out, substring(text, start, at))
+        put_text(out, to)
+        start = at + from.len
     put_text(out, substring(text, start, text.len))
     return out.to_str()
 
@@ -355,12 +345,10 @@ export fn count(text str, needle str) usize:
     var total usize = 0
     var start usize = 0
     for:
-        match index_of_from(text, needle, start):
-            Some(at):
-                total += 1
-                start = at + needle.len
-            None:
-                break
+        var at = index_of_from(text, needle, start) else:
+            break
+        total += 1
+        start = at + needle.len
     return total
 
 export fn pad_left(text str, width usize, fill rune) str:
@@ -629,23 +617,17 @@ test "string split and join":
     assert split_whitespace(" a  b\tc ").len == 3
     assert lines("a\nb\r\nc").len == 3
     assert count("banana", "an") == 2
-    match index_of("hello", "ll"):
-        Some(at):
-            assert at == 2
-        None:
-            assert false
+    var at = index_of("hello", "ll") else:
+        assert false
+    assert at == 2
 
 test "string parsing and builder":
-    match parse_i64("-123"):
-        Fine(value):
-            assert value == -123
-        Err(_):
-            assert false
-    match parse_u64("18446744073709551615"):
-        Fine(value):
-            assert value == 18446744073709551615
-        Err(_):
-            assert false
+    var value = parse_i64("-123") else:
+        assert false
+    assert value == -123
+    var value = parse_u64("18446744073709551615") else:
+        assert false
+    assert value == 18446744073709551615
     var sb = builder()
     append(sb, "x=")
     append_i64(sb, -42)
@@ -799,26 +781,18 @@ test "string replacement and case":
     assert equals_ignore_case("é", "é")
 
 test "string parsing edges":
-    match parse_i64("0"):
-        Fine(value):
-            assert value == 0
-        Err(_):
-            assert false
-    match parse_i64("9223372036854775807"):
-        Fine(value):
-            assert value == 9223372036854775807
-        Err(_):
-            assert false
-    match parse_i64("-9223372036854775808"):
-        Fine(value):
-            assert value == 0 - 9223372036854775807 - 1
-        Err(_):
-            assert false
-    match parse_i64("+42"):
-        Fine(value):
-            assert value == 42
-        Err(_):
-            assert false
+    var value = parse_i64("0") else:
+        assert false
+    assert value == 0
+    var value = parse_i64("9223372036854775807") else:
+        assert false
+    assert value == 9223372036854775807
+    var value = parse_i64("-9223372036854775808") else:
+        assert false
+    assert value == 0 - 9223372036854775807 - 1
+    var value = parse_i64("+42") else:
+        assert false
+    assert value == 42
     match parse_i64("9223372036854775808"):
         Fine(_):
             assert false
@@ -859,51 +833,37 @@ test "string parsing edges":
             assert false
         Err(_):
             assert true
-    match parse_u64("18446744073709551615"):
-        Fine(value):
-            assert value == 18446744073709551615
-        Err(_):
-            assert false
+    var value = parse_u64("18446744073709551615") else:
+        assert false
+    assert value == 18446744073709551615
     match parse_u64("18446744073709551616"):
         Fine(_):
             assert false
         Err(_):
             assert true
-    match parse_u64("+7"):
-        Fine(value):
-            assert value == 7
-        Err(_):
-            assert false
+    var value = parse_u64("+7") else:
+        assert false
+    assert value == 7
     match parse_u64("-1"):
         Fine(_):
             assert false
         Err(_):
             assert true
-    match parse_f64("1.5"):
-        Fine(value):
-            assert value == 1.5
-        Err(_):
-            assert false
-    match parse_f64("-2.5e2"):
-        Fine(value):
-            assert value == 0.0 - 250.0
-        Err(_):
-            assert false
-    match parse_f64("+1"):
-        Fine(value):
-            assert value == 1.0
-        Err(_):
-            assert false
-    match parse_f64(".5"):
-        Fine(value):
-            assert value == 0.5
-        Err(_):
-            assert false
-    match parse_f64("1."):
-        Fine(value):
-            assert value == 1.0
-        Err(_):
-            assert false
+    var value = parse_f64("1.5") else:
+        assert false
+    assert value == 1.5
+    var value = parse_f64("-2.5e2") else:
+        assert false
+    assert value == 0.0 - 250.0
+    var value = parse_f64("+1") else:
+        assert false
+    assert value == 1.0
+    var value = parse_f64(".5") else:
+        assert false
+    assert value == 0.5
+    var value = parse_f64("1.") else:
+        assert false
+    assert value == 1.0
     match parse_f64("abc"):
         Fine(_):
             assert false

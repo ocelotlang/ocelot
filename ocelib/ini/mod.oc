@@ -166,110 +166,76 @@ test "ini parse and set":
     var doc = "; comment\nroot = yes\n[server]\nhost = localhost\n"
     match parse(doc):
         Fine(document):
-            match get(document, "server", "host"):
-                Some(value):
-                    assert value == "localhost"
-                None:
-                    assert false
+            var value = get(document, "server", "host") else:
+                assert false
+            assert value == "localhost"
             var document = set(document, "server", "port", "8080")
-            match get(document, "server", "port"):
-                Some(value):
-                    assert value == "8080"
-                None:
-                    assert false
-            match get(document, "", "root"):
-                Some(value):
-                    assert value == "yes"
-                None:
-                    assert false
+            var value = get(document, "server", "port") else:
+                assert false
+            assert value == "8080"
+            var value = get(document, "", "root") else:
+                assert false
+            assert value == "yes"
         Err(_):
             assert false
 
 test "ini parsing edge cases":
     var text = "; comment\n\nroot = yes\n[server]\nhost = localhost\nport = 8080\n[server]\nextra = 1\n[a] ; trailing\nx = y = z\n"
-    match parse(text):
-        Fine(document):
-            assert document.globals.len == 1
-            assert document.sections.len == 2
-            match get(document, "", "root"):
-                Some(value):
-                    assert value == "yes"
-                None:
-                    assert false
-            match get(document, "server", "host"):
-                Some(value):
-                    assert value == "localhost"
-                None:
-                    assert false
-            match get(document, "server", "port"):
-                Some(value):
-                    assert value == "8080"
-                None:
-                    assert false
-            match get(document, "server", "extra"):
-                Some(value):
-                    assert value == "1"
-                None:
-                    assert false
-            match get(document, "a", "x"):
-                Some(value):
-                    assert value == "y = z"
-                None:
-                    assert false
-            match get(document, "missing", "x"):
-                Some(_):
-                    assert false
-                None:
-                    assert true
-            match get(document, "", "missing"):
-                Some(_):
-                    assert false
-                None:
-                    assert true
-            var updated = set(document, "server", "port", "9090")
-            match get(updated, "server", "port"):
-                Some(value):
-                    assert value == "9090"
-                None:
-                    assert false
-            var added = set(updated, "new", "key", "value")
-            match get(added, "new", "key"):
-                Some(value):
-                    assert value == "value"
-                None:
-                    assert false
-            var global_added = set(added, "", "global", "g")
-            match get(global_added, "", "global"):
-                Some(value):
-                    assert value == "g"
-                None:
-                    assert false
-        Err(_):
+    var document = parse(text) else:
+        assert false
+    assert document.globals.len == 1
+    assert document.sections.len == 2
+    var value = get(document, "", "root") else:
+        assert false
+    assert value == "yes"
+    var value = get(document, "server", "host") else:
+        assert false
+    assert value == "localhost"
+    var value = get(document, "server", "port") else:
+        assert false
+    assert value == "8080"
+    var value = get(document, "server", "extra") else:
+        assert false
+    assert value == "1"
+    var value = get(document, "a", "x") else:
+        assert false
+    assert value == "y = z"
+    match get(document, "missing", "x"):
+        Some(_):
             assert false
-    match parse("a = 1\r\n[b]\r\nk = v\r\n"):
-        Fine(document):
-            match get(document, "b", "k"):
-                Some(value):
-                    assert value == "v"
-                None:
-                    assert false
-        Err(_):
+        None:
+            assert true
+    match get(document, "", "missing"):
+        Some(_):
             assert false
-    match parse(""):
-        Fine(document):
-            assert document.globals.len == 0
-            assert document.sections.len == 0
-        Err(_):
-            assert false
-    match parse("plain = value"):
-        Fine(document):
-            match get(document, "", "plain"):
-                Some(value):
-                    assert value == "value"
-                None:
-                    assert false
-        Err(_):
-            assert false
+        None:
+            assert true
+    var updated = set(document, "server", "port", "9090")
+    var value = get(updated, "server", "port") else:
+        assert false
+    assert value == "9090"
+    var added = set(updated, "new", "key", "value")
+    var value = get(added, "new", "key") else:
+        assert false
+    assert value == "value"
+    var global_added = set(added, "", "global", "g")
+    var value = get(global_added, "", "global") else:
+        assert false
+    assert value == "g"
+    var document = parse("a = 1\r\n[b]\r\nk = v\r\n") else:
+        assert false
+    var value = get(document, "b", "k") else:
+        assert false
+    assert value == "v"
+    var document = parse("") else:
+        assert false
+    assert document.globals.len == 0
+    assert document.sections.len == 0
+    var document = parse("plain = value") else:
+        assert false
+    var value = get(document, "", "plain") else:
+        assert false
+    assert value == "value"
 
 test "ini stringify and errors":
     var document = Document(vec(Entry)(0), vec(Section)(0))

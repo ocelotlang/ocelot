@@ -129,11 +129,9 @@ test "seq map filter fold":
     assert any(xs, seq_test_even)
     assert !all(xs, seq_test_even)
     assert count(xs, seq_test_even) == 2
-    match find(xs, seq_test_even):
-        Some(value):
-            assert value == 2
-        None:
-            assert false
+    var value = find(xs, seq_test_even) else:
+        assert false
+    assert value == 2
     assert take(xs, 2).len == 2
     assert skip(xs, 3).len == 2
     assert concat(take(xs, 2), skip(xs, 3)).len == 4
@@ -171,8 +169,6 @@ test "seq edges and ordering":
     assert fold(words, "", seq_test_append_right) == "abc"
     assert fold_right(words, "", seq_test_prepend) == "cba"
     each(vec(i32)[1, 2, 3], seq_test_positive)
-    match find_index(vec(i32)[5, 6, 7], seq_test_even):
-        Some(index):
-            assert index == 1
-        None:
-            assert false
+    var index = find_index(vec(i32)[5, 6, 7], seq_test_even) else:
+        assert false
+    assert index == 1

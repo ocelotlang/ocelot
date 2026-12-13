@@ -133,17 +133,13 @@ test "base32 encoding":
     data.push(111)
     assert encode(data) == "NBSWY3DP"
     assert encode_str("hello") == "NBSWY3DP"
-    match decode("NBSWY3DP"):
-        Fine(bytes):
-            assert bytes.len == 5
-            assert bytes[0] == 104
-        Err(_):
-            assert false
-    match decode_str("nbswy3dp"):
-        Fine(text):
-            assert text == "hello"
-        Err(_):
-            assert false
+    var bytes = decode("NBSWY3DP") else:
+        assert false
+    assert bytes.len == 5
+    assert bytes[0] == 104
+    var text = decode_str("nbswy3dp") else:
+        assert false
+    assert text == "hello"
     match decode("!!!"):
         Fine(_):
             assert false
@@ -158,23 +154,17 @@ test "base32 rfc vectors":
     assert encode_str("foob") == "MZXW6YQ="
     assert encode_str("fooba") == "MZXW6YTB"
     assert encode_str("foobar") == "MZXW6YTBOI======"
-    match decode_str("MY======"):
-        Fine(text):
-            assert text == "f"
-        Err(_):
-            assert false
-    match decode_str("MZXW6YTBOI======"):
-        Fine(text):
-            assert text == "foobar"
-        Err(_):
-            assert false
+    var text = decode_str("MY======") else:
+        assert false
+    assert text == "f"
+    var text = decode_str("MZXW6YTBOI======") else:
+        assert false
+    assert text == "foobar"
     assert encode_str_hex("f") == "CO======"
     assert encode_str_hex("foobar") == "CPNMUOJ1E8======"
-    match decode_str_hex("cpnmuoj1e8======"):
-        Fine(text):
-            assert text == "foobar"
-        Err(_):
-            assert false
+    var text = decode_str_hex("cpnmuoj1e8======") else:
+        assert false
+    assert text == "foobar"
 
 test "base32 validation and roundtrip":
     match decode("MY====="):
@@ -202,16 +192,12 @@ test "base32 validation and roundtrip":
             assert false
         Err(_):
             assert true
-    match decode("MY"):
-        Fine(bytes):
-            assert bytes.len == 1 and bytes[0] == 102
-        Err(_):
-            assert false
-    match decode("my"):
-        Fine(bytes):
-            assert bytes.len == 1 and bytes[0] == 102
-        Err(_):
-            assert false
+    var bytes = decode("MY") else:
+        assert false
+    assert bytes.len == 1 and bytes[0] == 102
+    var bytes = decode("my") else:
+        assert false
+    assert bytes.len == 1 and bytes[0] == 102
     match decode("1"):
         Fine(_):
             assert false
@@ -220,15 +206,11 @@ test "base32 validation and roundtrip":
     var all = vec(u8)(0)
     for i in range(256):
         all.push(i as u8)
-    match decode(encode(all)):
-        Fine(bytes):
-            assert bytes.len == 256
-            for i in range(256):
-                assert bytes[i] == all[i]
-        Err(_):
-            assert false
-    match decode_hex(encode_hex(all)):
-        Fine(bytes):
-            assert bytes.len == 256
-        Err(_):
-            assert false
+    var bytes = decode(encode(all)) else:
+        assert false
+    assert bytes.len == 256
+    for i in range(256):
+        assert bytes[i] == all[i]
+    var bytes = decode_hex(encode_hex(all)) else:
+        assert false
+    assert bytes.len == 256

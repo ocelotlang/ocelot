@@ -427,12 +427,10 @@ export fn table(doc Document, name str) Option(Table):
     return Some(doc.tables[at as usize])
 
 fn t_toml_ok(text str) Document:
-    match parse(text):
-        Fine(document):
-            return document
-        Err(_):
-            assert false
-            return Document(vec(Entry)(0), vec(Table)(0))
+    var document = parse(text) else:
+        assert false
+        return Document(vec(Entry)(0), vec(Table)(0))
+    return document
 
 fn t_toml_err(text str):
     match parse(text):
@@ -442,48 +440,32 @@ fn t_toml_err(text str):
             assert true
 
 fn t_toml_root(doc Document, key str) str:
-    match get_root(doc, key):
-        Some(value):
-            return stringify_value(value)
-        None:
-            return "<missing>"
+    var value = get_root(doc, key) else:
+        return "<missing>"
+    return stringify_value(value)
 
 fn t_toml_table_value(doc Document, table_name str, key str) str:
-    match table(doc, table_name):
-        Some(found):
-            match get(found, key):
-                Some(value):
-                    return stringify_value(value)
-                None:
-                    return "<missing>"
-        None:
-            return "<missing table>"
+    var found = table(doc, table_name) else:
+        return "<missing table>"
+    var value = get(found, key) else:
+        return "<missing>"
+    return stringify_value(value)
 
 test "toml parse and tables":
     var doc = "title = \"demo\"\n[server]\nhost = \"localhost\"\nport = 8080\n"
-    match parse(doc):
-        Fine(document):
-            match get_root(document, "title"):
-                Some(title):
-                    assert stringify_value(title) == "\"demo\""
-                None:
-                    assert false
-            match table(document, "server"):
-                Some(server):
-                    match get(server, "host"):
-                        Some(host):
-                            assert stringify_value(host) == "\"localhost\""
-                        None:
-                            assert false
-                    match get(server, "port"):
-                        Some(port):
-                            assert stringify_value(port) == "8080"
-                        None:
-                            assert false
-                None:
-                    assert false
-        Err(_):
-            assert false
+    var document = parse(doc) else:
+        assert false
+    var title = get_root(document, "title") else:
+        assert false
+    assert stringify_value(title) == "\"demo\""
+    var server = table(document, "server") else:
+        assert false
+    var host = get(server, "host") else:
+        assert false
+    assert stringify_value(host) == "\"localhost\""
+    var port = get(server, "port") else:
+        assert false
+    assert stringify_value(port) == "8080"
 
 test "toml values and comments":
     var document = t_toml_ok("title = \"demo\" # comment\nsingle = 'literal'\nescaped = \"a\\nb\"\nhash = \"x#y\"\n")

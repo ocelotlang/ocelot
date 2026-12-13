@@ -88,13 +88,11 @@ fn remove_node(T, F)(root Option(ref Node(T)), value T, less F) Option(ref Node(
             if node.right is None:
                 return node.left
             elif node.right is Some(_):
-                match min_node(node.right):
-                    Some(successor):
-                        node.value = successor.value
-                        node.right = remove_node(node.right, successor.value, less)
-                        return Some(node)
-                    None:
-                        return node.left
+                var successor = min_node(node.right) else:
+                    return node.left
+                node.value = successor.value
+                node.right = remove_node(node.right, successor.value, less)
+                return Some(node)
 
 export fn remove(T, F)(tree ref Tree(T), value T, less F) bool where F: fn(T, T) bool:
     if !contains_node(tree.root, value, less):
@@ -104,18 +102,14 @@ export fn remove(T, F)(tree ref Tree(T), value T, less F) bool where F: fn(T, T)
     return true
 
 export fn min(T)(tree ref Tree(T), default T) T:
-    match min_node(tree.root):
-        Some(node):
-            return node.value
-        None:
-            return default
+    var node = min_node(tree.root) else:
+        return default
+    return node.value
 
 export fn max(T)(tree ref Tree(T), default T) T:
-    match max_node(tree.root):
-        Some(node):
-            return node.value
-        None:
-            return default
+    var node = max_node(tree.root) else:
+        return default
+    return node.value
 
 fn collect_into(T)(node Option(ref Node(T)), out vec(T)) vec(T):
     if node is Some(n):

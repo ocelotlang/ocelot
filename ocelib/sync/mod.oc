@@ -7,11 +7,9 @@ export type WaitGroup:
     state lock(WaitGroupState)
 
 fn take(token chan(bool)):
-    match token.recv():
-        Some(_):
-            return
-        None:
-            return
+    if token.recv() is None:
+        return
+    return
 
 fn give(token chan(bool)):
     token.send(true)
@@ -50,11 +48,9 @@ export fn waitgroup_wait(wg ref WaitGroup):
     var count = state.count
     give(wg.guard)
     if count > 0:
-        match gate.recv():
-            Some(_):
-                return
-            None:
-                return
+        if gate.recv() is None:
+            return
+        return
 
 export fn waitgroup_count(wg ref WaitGroup) i64:
     take(wg.guard)
@@ -88,11 +84,9 @@ export fn barrier_wait(barrier ref Barrier):
     if trip:
         gate.close()
     else:
-        match gate.recv():
-            Some(_):
-                return
-            None:
-                return
+        if gate.recv() is None:
+            return
+        return
 
 export fn barrier_parties(barrier ref Barrier) usize:
     take(barrier.guard)
@@ -113,11 +107,9 @@ export fn new_semaphore(permits usize) ref Semaphore:
     return make Semaphore(tokens)
 
 export fn semaphore_acquire(semaphore ref Semaphore):
-    match semaphore.tokens.recv():
-        Some(_):
-            return
-        None:
-            return
+    if semaphore.tokens.recv() is None:
+        return
+    return
 
 export fn semaphore_release(semaphore ref Semaphore):
     semaphore.tokens.send(true)

@@ -134,11 +134,9 @@ export fn lookup(ext str) Option(str):
     return None
 
 export fn from_extension(ext str) str:
-    match lookup(ext):
-        Some(value):
-            return value
-        None:
-            return "application/octet-stream"
+    var value = lookup(ext) else:
+        return "application/octet-stream"
+    return value
 
 export fn from_path(file_path str) str:
     return from_extension(path.extension(file_path))
@@ -279,16 +277,14 @@ export fn parse(text str) Result(MediaType, Err):
         var item = string.trim(parts[i])
         if item.len == 0:
             continue
-        match string.index_of(item, "="):
-            Some(eq):
-                var name = string.to_lower(string.trim(string.substring(item, 0, eq)))
-                var value = string.trim(string.substring(item, eq + 1, item.len))
-                value = unquote_parameter(value)
-                if name.len == 0:
-                    return Err.Message("invalid media type parameter")
-                parameters.push(Parameter(name, value))
-            None:
-                return Err.Message("invalid media type parameter")
+        var eq = string.index_of(item, "=") else:
+            return Err.Message("invalid media type parameter")
+        var name = string.to_lower(string.trim(string.substring(item, 0, eq)))
+        var value = string.trim(string.substring(item, eq + 1, item.len))
+        value = unquote_parameter(value)
+        if name.len == 0:
+            return Err.Message("invalid media type parameter")
+        parameters.push(Parameter(name, value))
     return Fine(MediaType(main, sub, parameters))
 
 fn parameter_text(value str) str:
@@ -338,12 +334,10 @@ export fn with_parameter(media MediaType, name str, value str) MediaType:
     return MediaType(media.main_type, media.subtype, params)
 
 fn t_mime_ok(text str) MediaType:
-    match parse(text):
-        Fine(media):
-            return media
-        Err(_):
-            assert false
-            return MediaType("", "", vec(Parameter)(0))
+    var media = parse(text) else:
+        assert false
+        return MediaType("", "", vec(Parameter)(0))
+    return media
 
 fn t_mime_err(text str):
     match parse(text):
@@ -356,29 +350,23 @@ test "mime lookup":
     assert from_path("file.html") == "text/html"
     assert from_extension(".JSON") == "application/json"
     assert from_path("unknown.xyz") == "application/octet-stream"
-    match lookup("png"):
-        Some(value):
-            assert value == "image/png"
-        None:
-            assert false
+    var value = lookup("png") else:
+        assert false
+    assert value == "image/png"
     assert extension_for("text/html; charset=utf-8") == "html"
     assert is_text("application/json")
     assert !is_text("image/png")
     assert charset("text/plain") == "utf-8"
 
 test "mime parsing":
-    match parse("Text/HTML; Charset=UTF-8"):
-        Fine(media):
-            assert media.main_type == "text"
-            assert media.subtype == "html"
-            match parameter(media, "charset"):
-                Some(value):
-                    assert value == "UTF-8"
-                None:
-                    assert false
-            assert format(media) == "text/html; charset=UTF-8"
-        Err(_):
-            assert false
+    var media = parse("Text/HTML; Charset=UTF-8") else:
+        assert false
+    assert media.main_type == "text"
+    assert media.subtype == "html"
+    var value = parameter(media, "charset") else:
+        assert false
+    assert value == "UTF-8"
+    assert format(media) == "text/html; charset=UTF-8"
     match parse("invalid"):
         Fine(_):
             assert false
@@ -460,16 +448,12 @@ test "mime parse and parameters":
     assert media.main_type == "text"
     assert media.subtype == "html"
     assert media.parameters.len == 2
-    match parameter(media, "charset"):
-        Some(value):
-            assert value == "UTF-8"
-        None:
-            assert false
-    match parameter(media, "boundary"):
-        Some(value):
-            assert value == "a;b"
-        None:
-            assert false
+    var value = parameter(media, "charset") else:
+        assert false
+    assert value == "UTF-8"
+    var value = parameter(media, "boundary") else:
+        assert false
+    assert value == "a;b"
     match parameter(media, "missing"):
         Some(_):
             assert false
@@ -477,27 +461,21 @@ test "mime parse and parameters":
             assert true
     assert format(media) == "text/html; charset=UTF-8; boundary=\"a;b\""
     var updated = with_parameter(media, "charset", "ascii")
-    match parameter(updated, "charset"):
-        Some(value):
-            assert value == "ascii"
-        None:
-            assert false
+    var value = parameter(updated, "charset") else:
+        assert false
+    assert value == "ascii"
     assert updated.parameters.len == 2
     var added = with_parameter(updated, "format", "flowed")
     assert added.parameters.len == 3
-    match parameter(added, "format"):
-        Some(value):
-            assert value == "flowed"
-        None:
-            assert false
+    var value = parameter(added, "format") else:
+        assert false
+    assert value == "flowed"
     assert format(t_mime_ok("application/json")) == "application/json"
     assert format(t_mime_ok(" text/plain ; charset = utf-8 ")) == "text/plain; charset=utf-8"
     var escaped = t_mime_ok("text/plain; name=\"a\\\"b\"")
-    match parameter(escaped, "name"):
-        Some(value):
-            assert value == "a\"b"
-        None:
-            assert false
+    var value = parameter(escaped, "name") else:
+        assert false
+    assert value == "a\"b"
     assert format(escaped) == "text/plain; name=\"a\\\"b\""
 
 test "mime errors":

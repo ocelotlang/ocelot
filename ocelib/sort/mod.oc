@@ -117,11 +117,9 @@ test "sort numbers and strings":
     var ordered = sort_i32(numbers)
     assert ordered[0] == 1 and ordered[4] == 5
     assert is_sorted(ordered, less_i32)
-    match binary_search(ordered, 3, less_i32):
-        Some(at):
-            assert ordered[at] == 3
-        None:
-            assert false
+    var at = binary_search(ordered, 3, less_i32) else:
+        assert false
+    assert ordered[at] == 3
     var words = vec(str)(0)
     words.push("pear")
     words.push("apple")
@@ -158,21 +156,17 @@ test "sort edges and stability":
     assert ordered[0] == 1 and ordered[1] == 1 and ordered[2] == 2
     assert is_sorted(ordered, less_i32)
     assert !is_sorted(unsorted, less_i32)
-    match binary_search(ordered, 2, less_i32):
-        Some(at):
-            assert at == 2
-        None:
-            assert false
+    var at = binary_search(ordered, 2, less_i32) else:
+        assert false
+    assert at == 2
     match binary_search(ordered, 9, less_i32):
         Some(_):
             assert false
         None:
             assert true
-    match binary_search(ordered, 1, less_i32):
-        Some(at):
-            assert at == 0 or at == 1
-        None:
-            assert false
+    var at = binary_search(ordered, 1, less_i32) else:
+        assert false
+    assert at == 0 or at == 1
 
     var stable = vec(SortItem)(0)
     stable.push(SortItem(2, 0))

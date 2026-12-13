@@ -417,22 +417,18 @@ export fn to_f64(value Big) f64:
     return result
 
 fn test_from(text str) Big:
-    match from_str(text):
-        Fine(value):
-            return value
-        Err(_):
-            panic()
+    var value = from_str(text) else:
+        panic()
+    return value
 
 test "big construction and conversion":
     assert to_str(from_i64(0)) == "0"
     assert to_str(from_i64(-123)) == "-123"
     assert to_str(from_u64(18446744073709551615)) == "18446744073709551615"
     assert to_str(test_from("1000000000000000000000")) == "1000000000000000000000"
-    match to_i64(from_i64(-42)):
-        Some(value):
-            assert value == -42
-        None:
-            assert false
+    var value = to_i64(from_i64(-42)) else:
+        assert false
+    assert value == -42
 
 test "big arithmetic":
     var a = test_from("12345678901234567890")
@@ -445,12 +441,10 @@ test "big arithmetic":
     assert equals(from_i64(3), from_i64(3))
 
 test "big division and powers":
-    match divmod(test_from("100000000000000000000"), test_from("7")):
-        Fine(result):
-            assert to_str(result.quotient) == "14285714285714285714"
-            assert to_str(result.remainder) == "2"
-        Err(_):
-            assert false
+    var result = divmod(test_from("100000000000000000000"), test_from("7")) else:
+        assert false
+    assert to_str(result.quotient) == "14285714285714285714"
+    assert to_str(result.remainder) == "2"
     assert to_str(pow(from_i64(2), 100)) == "1267650600228229401496703205376"
     assert to_str(factorial(20)) == "2432902008176640000"
     assert to_str(gcd(from_i64(48), from_i64(18))) == "6"
@@ -509,30 +503,22 @@ test "big arithmetic with signs":
     assert to_str(factorial(10)) == "3628800"
 
 test "big division signs and edges":
-    match divmod(from_i64(0 - 7), from_i64(2)):
-        Fine(result):
-            assert to_str(result.quotient) == "-3"
-            assert to_str(result.remainder) == "-1"
-        Err(_):
-            assert false
-    match divmod(from_i64(7), from_i64(0 - 2)):
-        Fine(result):
-            assert to_str(result.quotient) == "-3"
-            assert to_str(result.remainder) == "1"
-        Err(_):
-            assert false
-    match divmod(from_i64(0 - 7), from_i64(0 - 2)):
-        Fine(result):
-            assert to_str(result.quotient) == "3"
-            assert to_str(result.remainder) == "-1"
-        Err(_):
-            assert false
-    match divmod(from_i64(3), from_i64(5)):
-        Fine(result):
-            assert to_str(result.quotient) == "0"
-            assert to_str(result.remainder) == "3"
-        Err(_):
-            assert false
+    var result = divmod(from_i64(0 - 7), from_i64(2)) else:
+        assert false
+    assert to_str(result.quotient) == "-3"
+    assert to_str(result.remainder) == "-1"
+    var result = divmod(from_i64(7), from_i64(0 - 2)) else:
+        assert false
+    assert to_str(result.quotient) == "-3"
+    assert to_str(result.remainder) == "1"
+    var result = divmod(from_i64(0 - 7), from_i64(0 - 2)) else:
+        assert false
+    assert to_str(result.quotient) == "3"
+    assert to_str(result.remainder) == "-1"
+    var result = divmod(from_i64(3), from_i64(5)) else:
+        assert false
+    assert to_str(result.quotient) == "0"
+    assert to_str(result.remainder) == "3"
     match div(from_i64(9), from_i64(0)):
         Fine(_):
             assert false
@@ -545,16 +531,12 @@ test "big division signs and edges":
             assert true
 
 test "big conversion limits and parse errors":
-    match to_i64(from_i64(9223372036854775807)):
-        Some(value):
-            assert value == 9223372036854775807
-        None:
-            assert false
-    match to_i64(from_i64(0 - 9223372036854775807 - 1)):
-        Some(value):
-            assert value == 0 - 9223372036854775807 - 1
-        None:
-            assert false
+    var value = to_i64(from_i64(9223372036854775807)) else:
+        assert false
+    assert value == 9223372036854775807
+    var value = to_i64(from_i64(0 - 9223372036854775807 - 1)) else:
+        assert false
+    assert value == 0 - 9223372036854775807 - 1
     match to_i64(test_from("9223372036854775808")):
         Some(_):
             assert false
