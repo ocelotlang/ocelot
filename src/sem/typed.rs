@@ -114,6 +114,10 @@ pub enum TExprKind {
         elem: Ty,
         cap: Box<TExpr>,
     },
+    VectorLiteral {
+        elem: Ty,
+        values: Vec<TExpr>,
+    },
     VectorPush {
         vec: Box<TExpr>,
         value: Box<TExpr>,

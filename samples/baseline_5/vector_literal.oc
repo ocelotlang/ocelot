@@ -1,0 +1,21 @@
+test "vector literals":
+    var numbers = vec(i32)[1, 2, 3, 4]
+    assert numbers.len == 4
+    assert numbers[0] == 1 and numbers[3] == 4
+    var words = vec(str)["a", "b", "c"]
+    assert words[1] == "b"
+    var empty = vec(u8)[]
+    assert empty.len == 0
+    var nested = vec(vec(i32))[vec(i32)[1, 2], vec(i32)[3]]
+    assert nested.len == 2
+    assert nested[0][1] == 2
+
+test "multiline vector literals":
+    var table = vec(u32)[
+        0x811C9DC5,
+        0x01000193,
+        0x00000001,
+    ]
+    assert table.len == 3
+    assert table[0] == 0x811C9DC5
+    assert table[2] == 1

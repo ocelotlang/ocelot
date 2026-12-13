@@ -675,6 +675,20 @@ fn expr_node(expr: &Expr, f: Fmt) -> Node {
                 })
                 .collect(),
         ),
+        ExprKind::VecLiteral { elem, values } => {
+            let mut node = Node::branch(
+                format!("{} {}", f.field("vec literal"), type_text(elem, f)),
+                Vec::new(),
+            );
+            for (index, value) in values.iter().enumerate() {
+                node.children.push(labelled(
+                    f,
+                    &format!("item {}", index + 1),
+                    expr_node(value, f),
+                ));
+            }
+            node
+        }
         ExprKind::ListComp {
             value, var, iter, ..
         } => Node::branch(

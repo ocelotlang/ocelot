@@ -382,6 +382,10 @@ pub enum ExprKind {
         span: Span,
     },
     List(Vec<Expr>),
+    VecLiteral {
+        elem: TypeExpr,
+        values: Vec<Expr>,
+    },
     ListComp {
         value: Box<Expr>,
         var: String,

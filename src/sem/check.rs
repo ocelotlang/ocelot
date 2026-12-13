@@ -2525,6 +2525,9 @@ impl<'c, 'a> FnChecker<'c, 'a> {
             }
             ExprKind::Make { ty, args, span } => self.check_make(ty, args, *span),
             ExprKind::List(values) => self.check_list(values, expr.span),
+            ExprKind::VecLiteral { elem, values } => {
+                self.check_vec_literal(elem, values, expr.span)
+            }
             ExprKind::ListComp {
                 value,
                 var,
@@ -4480,6 +4483,24 @@ impl<'c, 'a> FnChecker<'c, 'a> {
                 }
             },
             ty,
+            span,
+            constant: None,
+        }
+    }
+
+    fn check_vec_literal(&mut self, elem: &TypeExpr, values: &[Expr], span: Span) -> TExpr {
+        let elem_ty = self.resolve_type(elem);
+        let mut checked = Vec::new();
+        for value in values {
+            let value = self.check_expr(value);
+            checked.push(self.coerce(value, &elem_ty, span));
+        }
+        TExpr {
+            kind: TExprKind::VectorLiteral {
+                elem: elem_ty.clone(),
+                values: checked,
+            },
+            ty: Ty::Vector(Box::new(elem_ty)),
             span,
             constant: None,
         }

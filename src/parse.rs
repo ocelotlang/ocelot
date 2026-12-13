@@ -1794,6 +1794,15 @@ impl<'a> Parser<'a> {
                     };
                 }
                 TokenKind::LBracket => {
+                    if let Some(elem) = Self::vec_type_arg(&expr) {
+                        let (values, list_span) = self.parse_vector_values();
+                        let span = expr.span.merge(list_span);
+                        expr = Expr {
+                            kind: ExprKind::VecLiteral { elem, values },
+                            span,
+                        };
+                        continue;
+                    }
                     self.bump();
                     let index = self.parse_expr();
                     self.expect(&TokenKind::RBracket, "`]`");
@@ -2002,6 +2011,83 @@ impl<'a> Parser<'a> {
                 }
             }
         }
+    }
+
+    fn vec_type_arg(expr: &Expr) -> Option<TypeExpr> {
+        let ExprKind::Call { callee, args } = &expr.kind else {
+            return None;
+        };
+        let ExprKind::Var(name) = &callee.kind else {
+            return None;
+        };
+        if name != "vec" || args.len() != 1 {
+            return None;
+        }
+        Self::expr_as_type(&args[0])
+    }
+
+    fn expr_as_type(expr: &Expr) -> Option<TypeExpr> {
+        match &expr.kind {
+            ExprKind::Var(name) => Some(TypeExpr {
+                kind: TypeExprKind::Name(name.clone(), Vec::new()),
+                span: expr.span,
+            }),
+            ExprKind::Call { callee, args } => {
+                let ExprKind::Var(name) = &callee.kind else {
+                    return None;
+                };
+                if name == "ref" && args.len() == 1 {
+                    return Some(TypeExpr {
+                        kind: TypeExprKind::Ref(Box::new(Self::expr_as_type(&args[0])?)),
+                        span: expr.span,
+                    });
+                }
+                let mut type_args = Vec::new();
+                for arg in args {
+                    type_args.push(Self::expr_as_type(arg)?);
+                }
+                Some(TypeExpr {
+                    kind: TypeExprKind::Name(name.clone(), type_args),
+                    span: expr.span,
+                })
+            }
+            _ => None,
+        }
+    }
+
+    fn skip_bracket_trivia(&mut self) {
+        loop {
+            match self.peek() {
+                TokenKind::Newline | TokenKind::Indent | TokenKind::Dedent => {
+                    self.bump();
+                }
+                _ => break,
+            }
+        }
+    }
+
+    fn parse_vector_values(&mut self) -> (Vec<Expr>, Span) {
+        let start = self.span();
+        self.expect(&TokenKind::LBracket, "`[`");
+        self.skip_bracket_trivia();
+        let mut values = Vec::new();
+        if !self.eat(&TokenKind::RBracket) {
+            loop {
+                self.skip_bracket_trivia();
+                values.push(self.parse_expr());
+                self.skip_bracket_trivia();
+                if !self.eat(&TokenKind::Comma) {
+                    break;
+                }
+                self.skip_bracket_trivia();
+                if self.at(&TokenKind::RBracket) {
+                    break;
+                }
+            }
+            self.skip_bracket_trivia();
+            self.expect(&TokenKind::RBracket, "`]`");
+        }
+        (values, start.merge(self.span()))
     }
 
     fn parse_list(&mut self) -> Expr {

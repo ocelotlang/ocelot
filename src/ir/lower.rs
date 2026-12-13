@@ -2033,6 +2033,26 @@ impl Builder {
                 });
                 dst
             }
+            TExprKind::VectorLiteral { elem, values } => {
+                let cap = self.const_value(ConstValue::Int(values.len() as i128), Ty::usize());
+                let dst = self.value(expr.ty.clone());
+                self.emit(Inst::VectorNew {
+                    dst,
+                    elem: elem.clone(),
+                    cap,
+                });
+                for (index, value) in values.iter().enumerate() {
+                    let value = self.lower_expr(value);
+                    let index = self.const_value(ConstValue::Int(index as i128), Ty::usize());
+                    self.emit(Inst::VectorSet {
+                        vec: dst,
+                        index,
+                        value,
+                        elem: elem.clone(),
+                    });
+                }
+                dst
+            }
             TExprKind::VectorPush { vec, value, elem } => {
                 let vec_v = self.lower_expr(vec);
                 let val_v = self.lower_expr(value);

@@ -951,6 +951,12 @@ impl<'d> Renamer<'d> {
                     self.expr(value);
                 }
             }
+            ExprKind::VecLiteral { elem, values } => {
+                self.type_expr(elem);
+                for value in values {
+                    self.expr(value);
+                }
+            }
             ExprKind::ListComp {
                 value, var, iter, ..
             } => {
