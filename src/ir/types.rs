@@ -1,7 +1,7 @@
 use crate::ast::{BinOp, UnOp};
 use crate::sem::program::Program;
 use crate::sem::typed::Builtin;
-use crate::sem::types::{ConstValue, FnInstId, StructId, Ty};
+use crate::sem::types::{ConstValue, EnumId, FnInstId, StructId, Ty};
 use crate::source::Span;
 
 pub type ValueId = u32;
@@ -107,6 +107,78 @@ pub enum Inst {
         dst: ValueId,
         struct_id: StructId,
         args: Vec<ValueId>,
+    },
+    NewEnum {
+        dst: ValueId,
+        enum_id: EnumId,
+        value: ValueId,
+    },
+    SliceNew {
+        dst: ValueId,
+        vec: ValueId,
+        elem: Ty,
+    },
+    SliceLen {
+        dst: ValueId,
+        slice: ValueId,
+    },
+    SlicePtr {
+        dst: ValueId,
+        slice: ValueId,
+        index: ValueId,
+        elem: Ty,
+    },
+    AtomicNew {
+        dst: ValueId,
+        elem: Ty,
+        value: ValueId,
+    },
+    AtomicLoad {
+        dst: ValueId,
+        cell: ValueId,
+        elem: Ty,
+    },
+    AtomicStore {
+        cell: ValueId,
+        value: ValueId,
+        elem: Ty,
+    },
+    LockNew {
+        dst: ValueId,
+        elem: Ty,
+        value: ValueId,
+    },
+    LockGet {
+        dst: ValueId,
+        lock: ValueId,
+        elem: Ty,
+    },
+    LockSet {
+        lock: ValueId,
+        value: ValueId,
+        elem: Ty,
+    },
+    ChanNew {
+        dst: ValueId,
+        elem: Ty,
+        cap: ValueId,
+    },
+    ChanSend {
+        chan: ValueId,
+        value: ValueId,
+        elem: Ty,
+    },
+    ChanRecv {
+        dst: ValueId,
+        chan: ValueId,
+        elem: Ty,
+    },
+    ChanClose {
+        chan: ValueId,
+    },
+    ChanLen {
+        dst: ValueId,
+        chan: ValueId,
     },
     EnumNew {
         dst: ValueId,

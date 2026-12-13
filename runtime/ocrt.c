@@ -542,6 +542,16 @@ static LargeObj *large_find(const void *p)
     return NULL;
 }
 
+static LargeObj *large_find_containing(const void *p)
+{
+    for (uint32_t i = 0; i < large_count; i++) {
+        char *base = (char *)large_objs[i].base;
+        if ((char *)p >= base && (char *)p < base + large_objs[i].size)
+            return &large_objs[i];
+    }
+    return NULL;
+}
+
 static void *large_alloc(size_t total, uint32_t type_id, uint32_t aux)
 {
     oc_flag_lock(&large_lock);
@@ -866,13 +876,26 @@ static void *mark_ref(void *child, int conservative, MarkCtx *ctx)
 {
     if (!child)
         return NULL;
-    child = resolve_forward(child);
     if (!in_heap(child)) {
-        if (large_find(child))
-            mark_object(child, conservative, ctx);
+        LargeObj *l = large_find(child);
+        if (!l)
+            l = large_find_containing(child);
+        if (l) {
+            mark_object(l->base, conservative, ctx);
+            if (l->base != child)
+                return child;
+        }
         return child;
     }
     void *start = resolve_start(child);
+    if (!start)
+        return child;
+    if (start != child) {
+        mark_object(start, 1, ctx);
+        return child;
+    }
+    child = resolve_forward(child);
+    start = resolve_start(child);
     if (!start)
         return child;
     child = start;
@@ -1627,6 +1650,245 @@ void oc_vec_clear(oc_vec *v)
     v->len = 0;
 }
 
+void *oc_vec_ptr(oc_vec *v)
+{
+    if (!v || !v->data)
+        return NULL;
+    return (char *)v->data + OC_HEADER_SIZE;
+}
+
+oc_slice *oc_slice_new(oc_vec *v, size_t elem_size)
+{
+    oc_slice *s = (oc_slice *)oc_alloc(OC_DESC_SLICE);
+    if (!s)
+        abort();
+    s->data = v ? v->data : NULL;
+    s->len = v ? v->len : 0;
+    s->elem_size = elem_size;
+    return s;
+}
+
+size_t oc_slice_len(oc_slice *s) { return s ? s->len : 0; }
+
+void *oc_slice_ptr(oc_slice *s, size_t index, size_t elem_size)
+{
+    if (!s || index >= s->len || elem_size != s->elem_size)
+        abort();
+    return (char *)s->data + OC_HEADER_SIZE + index * s->elem_size;
+}
+
+static void *oc_cell_new(uint32_t desc, size_t elem_size, const void *init)
+{
+    void *base = oc_alloc_array(desc, 1);
+    if (!base)
+        abort();
+    char *p = (char *)base + OC_HEADER_SIZE;
+    memcpy(p, init, elem_size);
+    return p;
+}
+
+oc_atomic *oc_atomic_new(uint32_t value_desc, size_t elem_size, const void *init)
+{
+    oc_atomic *a = (oc_atomic *)oc_alloc(OC_DESC_ATOMIC);
+    if (!a)
+        abort();
+    void *volatile slot = a;
+    oc_root_entry entry;
+    oc_root_frame frame;
+    entry.addr = (void *)&slot;
+    entry.type_id = OC_ROOT_REF;
+    oc_root_push(&frame, &entry, 1);
+    memset((void *)a, 0, sizeof(*a));
+    atomic_flag_clear(&a->lock);
+    a->elem_size = elem_size;
+    a->value = oc_cell_new(value_desc, elem_size, init);
+    oc_root_pop(&frame);
+    return a;
+}
+
+void oc_atomic_cell_load(oc_atomic *a, void *out, size_t size)
+{
+    if (!a || size != a->elem_size)
+        abort();
+    oc_flag_lock(&a->lock);
+    memcpy(out, a->value, size);
+    oc_flag_unlock(&a->lock);
+}
+
+void oc_atomic_cell_store(oc_atomic *a, const void *v, size_t size)
+{
+    if (!a || size != a->elem_size)
+        abort();
+    oc_flag_lock(&a->lock);
+    memcpy(a->value, v, size);
+    oc_flag_unlock(&a->lock);
+}
+
+#define OC_ATOMIC_ADD(T, S) \
+    T oc_atomic_add_##S(oc_atomic *a, T v) \
+    { \
+        T out; \
+        oc_flag_lock(&a->lock); \
+        memcpy(&out, a->value, sizeof(T)); \
+        out += v; \
+        memcpy(a->value, &out, sizeof(T)); \
+        oc_flag_unlock(&a->lock); \
+        return out; \
+    }
+
+OC_ATOMIC_ADD(int8_t, i8)
+OC_ATOMIC_ADD(int16_t, i16)
+OC_ATOMIC_ADD(int32_t, i32)
+OC_ATOMIC_ADD(int64_t, i64)
+OC_ATOMIC_ADD(uint8_t, u8)
+OC_ATOMIC_ADD(uint16_t, u16)
+OC_ATOMIC_ADD(uint32_t, u32)
+OC_ATOMIC_ADD(uint64_t, u64)
+OC_ATOMIC_ADD(intptr_t, isize)
+OC_ATOMIC_ADD(uintptr_t, usize)
+OC_ATOMIC_ADD(float, f32)
+OC_ATOMIC_ADD(double, f64)
+
+oc_lock *oc_lock_new(uint32_t value_desc, size_t elem_size, const void *init)
+{
+    oc_lock *l = (oc_lock *)oc_alloc(OC_DESC_LOCK);
+    if (!l)
+        abort();
+    void *volatile slot = l;
+    oc_root_entry entry;
+    oc_root_frame frame;
+    entry.addr = (void *)&slot;
+    entry.type_id = OC_ROOT_REF;
+    oc_root_push(&frame, &entry, 1);
+    memset((void *)l, 0, sizeof(*l));
+    atomic_flag_clear(&l->lock);
+    l->elem_size = elem_size;
+    l->value = oc_cell_new(value_desc, elem_size, init);
+    oc_root_pop(&frame);
+    return l;
+}
+
+void oc_lock_get(oc_lock *l, void *out, size_t size)
+{
+    if (!l || size != l->elem_size)
+        abort();
+    oc_flag_lock(&l->lock);
+    memcpy(out, l->value, size);
+    oc_flag_unlock(&l->lock);
+}
+
+void oc_lock_set(oc_lock *l, const void *v, size_t size)
+{
+    if (!l || size != l->elem_size)
+        abort();
+    oc_flag_lock(&l->lock);
+    memcpy(l->value, v, size);
+    oc_flag_unlock(&l->lock);
+}
+
+oc_chan *oc_chan_new(size_t cap, size_t elem_size, uint32_t data_desc)
+{
+    if (cap == 0)
+        cap = 1;
+    oc_chan *c = (oc_chan *)oc_alloc(OC_DESC_CHAN);
+    if (!c)
+        abort();
+    void *volatile slot = c;
+    oc_root_entry entry;
+    oc_root_frame frame;
+    entry.addr = (void *)&slot;
+    entry.type_id = OC_ROOT_REF;
+    oc_root_push(&frame, &entry, 1);
+    memset((void *)c, 0, sizeof(*c));
+    atomic_flag_clear(&c->lock);
+    c->cap = cap;
+    c->elem_size = elem_size;
+    c->data_desc = data_desc;
+    c->data = oc_alloc_array(data_desc, cap);
+    if (!c->data)
+        abort();
+    oc_root_pop(&frame);
+    return c;
+}
+
+void oc_chan_send(oc_chan *c, const void *v, size_t elem_size)
+{
+    if (!c || elem_size != c->elem_size)
+        abort();
+    for (;;) {
+        oc_flag_lock(&c->lock);
+        if (c->closed) {
+            oc_flag_unlock(&c->lock);
+            fprintf(stderr, "send on closed channel\n");
+            abort();
+        }
+        if (c->len < c->cap)
+            break;
+        uint32_t seq = oc_atomic_load(&c->space_seq);
+        oc_flag_unlock(&c->lock);
+        oc_enter_native();
+        oc_pal_wait((uint32_t *)&c->space_seq, seq, UINT64_MAX);
+        oc_leave_native();
+    }
+    size_t idx = (c->head + c->len) % c->cap;
+    memcpy((char *)c->data + OC_HEADER_SIZE + idx * c->elem_size, v, elem_size);
+    c->len++;
+    oc_flag_unlock(&c->lock);
+    uint32_t seq = oc_atomic_load(&c->data_seq);
+    oc_atomic_store(&c->data_seq, seq + 1);
+    oc_pal_wake((uint32_t *)&c->data_seq, 0x7fffffff);
+}
+
+void oc_chan_recv(oc_chan *c, void *out, size_t elem_size)
+{
+    if (!c || elem_size != c->elem_size)
+        abort();
+    for (;;) {
+        oc_flag_lock(&c->lock);
+        if (c->len > 0)
+            break;
+        if (c->closed) {
+            oc_flag_unlock(&c->lock);
+            fprintf(stderr, "recv on closed channel\n");
+            abort();
+        }
+        uint32_t seq = oc_atomic_load(&c->data_seq);
+        oc_flag_unlock(&c->lock);
+        oc_enter_native();
+        oc_pal_wait((uint32_t *)&c->data_seq, seq, UINT64_MAX);
+        oc_leave_native();
+    }
+    size_t idx = c->head;
+    memcpy(out, (char *)c->data + OC_HEADER_SIZE + idx * c->elem_size, elem_size);
+    c->head = (c->head + 1) % c->cap;
+    c->len--;
+    oc_flag_unlock(&c->lock);
+    uint32_t seq = oc_atomic_load(&c->space_seq);
+    oc_atomic_store(&c->space_seq, seq + 1);
+    oc_pal_wake((uint32_t *)&c->space_seq, 0x7fffffff);
+}
+
+void oc_chan_close(oc_chan *c)
+{
+    if (!c)
+        return;
+    oc_flag_lock(&c->lock);
+    c->closed = 1;
+    oc_flag_unlock(&c->lock);
+    oc_pal_wake((uint32_t *)&c->data_seq, 0x7fffffff);
+    oc_pal_wake((uint32_t *)&c->space_seq, 0x7fffffff);
+}
+
+size_t oc_chan_len(oc_chan *c)
+{
+    if (!c)
+        return 0;
+    oc_flag_lock(&c->lock);
+    size_t n = c->len;
+    oc_flag_unlock(&c->lock);
+    return n;
+}
+
 typedef struct {
     _Atomic size_t next;
     size_t lo;
@@ -2148,6 +2410,15 @@ void oc_print_ptr(void *v) { printf("%p\n", v); }
 void oc_print_struct(void *v) { (void)v; printf("<struct>\n"); }
 bool oc_str_eq(const char *a, const char *b) { return strcmp(a ? a : "", b ? b : "") == 0; }
 
+int oc_str_cmp(const char *a, const char *b)
+{
+    return strcmp(a ? a : "", b ? b : "");
+}
+
+size_t oc_str_len(const char *s) { return s ? strlen(s) : 0; }
+
+uint8_t *oc_str_ptr(const char *s) { return (uint8_t *)s; }
+
 const char *oc_str_concat(const char *a, const char *b)
 {
     if (!a)
@@ -2156,9 +2427,10 @@ const char *oc_str_concat(const char *a, const char *b)
         b = "";
     size_t na = strlen(a);
     size_t nb = strlen(b);
-    char *p = (char *)malloc(na + nb + 1);
-    if (!p)
+    void *base = oc_alloc_array(OC_DESC_BYTES, na + nb + 1);
+    if (!base)
         abort();
+    char *p = (char *)base + OC_HEADER_SIZE;
     memcpy(p, a, na);
     memcpy(p + na, b, nb + 1);
     return p;

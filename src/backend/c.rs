@@ -11,14 +11,23 @@ use crate::source::SourceMap;
 enum Desc {
     Dummy,
     Vector,
+    Slice,
+    Bytes,
+    Atomic,
+    Lock,
+    Chan,
     Struct(StructId),
+    Enum(EnumId),
     Elem(Ty),
+    Array(Ty, usize),
 }
 
 struct TypeTable {
     descs: Vec<Desc>,
     elem_ids: HashMap<Ty, u32>,
+    array_ids: HashMap<(Ty, usize), u32>,
     struct_base: u32,
+    enum_base: u32,
 }
 
 impl TypeTable {
@@ -27,7 +36,14 @@ impl TypeTable {
         for func in &ir.funcs {
             for block in &func.blocks {
                 for inst in &block.insts {
-                    if let Inst::VectorNew { elem, .. } = inst {
+                    let elem = match inst {
+                        Inst::VectorNew { elem, .. } => Some(elem),
+                        Inst::AtomicNew { elem, .. }
+                        | Inst::LockNew { elem, .. }
+                        | Inst::ChanNew { elem, .. } => Some(elem),
+                        _ => None,
+                    };
+                    if let Some(elem) = elem {
                         if !elem_types.contains(elem) {
                             elem_types.push(elem.clone());
                         }
@@ -35,21 +51,49 @@ impl TypeTable {
                 }
             }
         }
-        let mut descs = vec![Desc::Dummy, Desc::Vector];
+        let mut descs = vec![
+            Desc::Dummy,
+            Desc::Vector,
+            Desc::Slice,
+            Desc::Bytes,
+            Desc::Atomic,
+            Desc::Lock,
+            Desc::Chan,
+        ];
+        let struct_base = descs.len() as u32;
         for s in &program.structs {
             descs.push(Desc::Struct(s.id));
         }
-        let struct_base = 2;
+        let enum_base = descs.len() as u32;
+        for e in &program.enums {
+            descs.push(Desc::Enum(e.id));
+        }
         let mut elem_ids = HashMap::new();
         for ty in elem_types {
             let id = descs.len() as u32;
             descs.push(Desc::Elem(ty.clone()));
             elem_ids.insert(ty, id);
         }
+        let mut array_ids = HashMap::new();
+        for func in &ir.funcs {
+            for ty in &func.value_tys {
+                if let Ty::Array(inner, n) = ty {
+                    if contains_refs(inner, program)
+                        && !array_ids.contains_key(&(*inner.clone(), *n))
+                    {
+                        let id = descs.len() as u32;
+                        descs.push(Desc::Array((**inner).clone(), *n));
+                        array_ids.insert((*inner.clone(), *n), id);
+                    }
+                }
+            }
+        }
         Self {
             descs,
             elem_ids,
+            array_ids,
             struct_base,
+            enum_base,
         }
     }
 
@@ -57,8 +101,16 @@ impl TypeTable {
         self.struct_base + id
     }
 
+    fn enum_id(&self, id: EnumId) -> u32 {
+        self.enum_base + id
+    }
+
     fn elem_id(&self, ty: &Ty) -> u32 {
         self.elem_ids.get(ty).copied().unwrap_or(0)
+    }
+
+    fn array_id(&self, ty: &Ty, n: usize) -> u32 {
+        self.array_ids.get(&(ty.clone(), n)).copied().unwrap_or(0)
     }
 }
 
@@ -114,28 +166,84 @@ fn emit_types(program: &Program, out: &mut String) {
         }
     }
     out.push('\n');
-    for s in &program.structs {
-        let _ = writeln!(out, "struct {} {{", s.c_name);
-        out.push_str("  uint64_t __oc_header;\n");
-        for f in &s.fields {
-            let _ = writeln!(out, "  {} {};", c_type(&f.ty, program), f.name);
-        }
-        out.push_str("};\n");
+
+    #[derive(Clone, Copy, PartialEq, Eq, Hash)]
+    enum Rec {
+        Struct(StructId),
+        Enum(EnumId),
     }
-    for e in &program.enums {
-        if !enum_has_payload(e) {
-            continue;
+    fn direct(ty: &Ty, out: &mut Vec<Rec>) {
+        match ty {
+            Ty::Struct(id) => out.push(Rec::Struct(*id)),
+            Ty::Enum(id) => out.push(Rec::Enum(*id)),
+            Ty::Array(inner, _) => direct(inner, out),
+            _ => {}
         }
-        let _ = writeln!(out, "struct {} {{", e.c_name);
-        out.push_str("  int32_t tag;\n");
-        out.push_str("  union {\n");
-        for (tag, variant) in e.variants.iter().enumerate() {
-            if let Some(payload) = &variant.payload {
-                let _ = writeln!(out, "    {} v{};", c_type(payload, program), tag);
+    }
+    fn deps(rec: Rec, program: &Program) -> Vec<Rec> {
+        let mut out = Vec::new();
+        match rec {
+            Rec::Struct(id) => {
+                for f in &program.struct_by_id(id).fields {
+                    direct(&f.ty, &mut out);
+                }
+            }
+            Rec::Enum(id) => {
+                for v in &program.enum_by_id(id).variants {
+                    if let Some(payload) = &v.payload {
+                        direct(payload, &mut out);
+                    }
+                }
             }
         }
-        out.push_str("  } value;\n");
-        out.push_str("};\n");
+        out
+    }
+    fn visit(rec: Rec, program: &Program, state: &mut HashMap<Rec, u8>, order: &mut Vec<Rec>) {
+        if state.get(&rec).copied().unwrap_or(0) != 0 {
+            return;
+        }
+        state.insert(rec, 1);
+        for dep in deps(rec, program) {
+            visit(dep, program, state, order);
+        }
+        state.insert(rec, 2);
+        order.push(rec);
+    }
+    let mut state = HashMap::new();
+    let mut order = Vec::new();
+    for s in &program.structs {
+        visit(Rec::Struct(s.id), program, &mut state, &mut order);
+    }
+    for e in &program.enums {
+        if enum_has_payload(e) {
+            visit(Rec::Enum(e.id), program, &mut state, &mut order);
+        }
+    }
+    for rec in order {
+        match rec {
+            Rec::Struct(id) => {
+                let s = program.struct_by_id(id);
+                let _ = writeln!(out, "struct {} {{", s.c_name);
+                out.push_str("  uint64_t __oc_header;\n");
+                for f in &s.fields {
+                    let _ = writeln!(out, "  {} {};", c_type(&f.ty, program), f.name);
+                }
+                out.push_str("};\n");
+            }
+            Rec::Enum(id) => {
+                let e = program.enum_by_id(id);
+                let _ = writeln!(out, "struct {} {{", e.c_name);
+                out.push_str("  int32_t tag;\n");
+                out.push_str("  union {\n");
+                for (tag, variant) in e.variants.iter().enumerate() {
+                    if let Some(payload) = &variant.payload {
+                        let _ = writeln!(out, "    {} v{};", c_type(payload, program), tag);
+                    }
+                }
+                out.push_str("  } value;\n");
+                out.push_str("};\n");
+            }
+        }
     }
     out.push('\n');
 }
@@ -146,6 +254,10 @@ fn enum_has_payload(e: &crate::sem::program::EnumInfo) -> bool {
 
 fn emit_descriptors(program: &Program, table: &TypeTable, out: &mut String) {
     out.push_str("static const size_t oc_off_vec[] = { offsetof(oc_vec, data) };\n");
+    out.push_str("static const size_t oc_off_slice[] = { offsetof(oc_slice, data) };\n");
+    out.push_str("static const size_t oc_off_atomic[] = { offsetof(oc_atomic, value) };\n");
+    out.push_str("static const size_t oc_off_lock[] = { offsetof(oc_lock, value) };\n");
+    out.push_str("static const size_t oc_off_chan[] = { offsetof(oc_chan, data) };\n");
     for s in &program.structs {
         let mut offsets = Vec::new();
         for f in &s.fields {
@@ -163,15 +275,72 @@ fn emit_descriptors(program: &Program, table: &TypeTable, out: &mut String) {
             out.push_str(" };\n");
         }
     }
+    for e in &program.enums {
+        if !enum_has_payload(e) {
+            continue;
+        }
+        let mut offsets = Vec::new();
+        for (tag, variant) in e.variants.iter().enumerate() {
+            if let Some(payload) = &variant.payload {
+                let base = format!("offsetof({}, value.v{})", e.c_name, tag);
+                collect_offsets(payload, &base, program, &mut offsets);
+            }
+        }
+        if !offsets.is_empty() {
+            let _ = write!(out, "static const size_t oc_off_e{}[] = {{ ", e.id);
+            for (i, o) in offsets.iter().enumerate() {
+                if i > 0 {
+                    out.push_str(", ");
+                }
+                out.push_str(o);
+            }
+            out.push_str(" };\n");
+        }
+    }
+    for (id, desc) in table.descs.iter().enumerate() {
+        if let Desc::Array(elem, n) = desc {
+            let mut offsets = Vec::new();
+            for i in 0..*n {
+                let base = format!("(sizeof({}) * {})", c_type(elem, program), i);
+                collect_offsets(elem, &base, program, &mut offsets);
+            }
+            if !offsets.is_empty() {
+                let _ = write!(out, "static const size_t oc_off_a{}[] = {{ ", id);
+                for (i, o) in offsets.iter().enumerate() {
+                    if i > 0 {
+                        out.push_str(", ");
+                    }
+                    out.push_str(o);
+                }
+                out.push_str(" };\n");
+            }
+        }
+    }
     out.push('\n');
     out.push_str("const oc_type oc_types[] = {\n");
-    for (id, desc) in table.descs.iter().enumerate() {
+    for (idx, desc) in table.descs.iter().enumerate() {
+        let id = idx as u32;
         match desc {
             Desc::Dummy => {
                 out.push_str("  { 0, 0, OC_NOSCAN, 0, NULL, 0 },\n");
             }
             Desc::Vector => {
                 out.push_str("  { sizeof(oc_vec), 0, OC_OFFSETS, 1, oc_off_vec, 0 },\n");
+            }
+            Desc::Slice => {
+                out.push_str("  { sizeof(oc_slice), 0, OC_OFFSETS, 1, oc_off_slice, 0 },\n");
+            }
+            Desc::Bytes => {
+                out.push_str("  { 0, 1, OC_NOSCAN, 0, NULL, 0 },\n");
+            }
+            Desc::Atomic => {
+                out.push_str("  { sizeof(oc_atomic), 0, OC_OFFSETS, 1, oc_off_atomic, 0 },\n");
+            }
+            Desc::Lock => {
+                out.push_str("  { sizeof(oc_lock), 0, OC_OFFSETS, 1, oc_off_lock, 0 },\n");
+            }
+            Desc::Chan => {
+                out.push_str("  { sizeof(oc_chan), 0, OC_OFFSETS, 1, oc_off_chan, 0 },\n");
             }
             Desc::Struct(sid) => {
                 let s = program.struct_by_id(*sid);
@@ -198,6 +367,32 @@ fn emit_descriptors(program: &Program, table: &TypeTable, out: &mut String) {
                     s.c_name, kind, nptrs, offs_expr
                 );
             }
+            Desc::Enum(eid) => {
+                let e = program.enum_by_id(*eid);
+                let mut nptrs = 0;
+                let mut kind = "OC_NOSCAN";
+                let mut offs = String::new();
+                if enum_has_payload(e) {
+                    let mut offsets = Vec::new();
+                    for (tag, variant) in e.variants.iter().enumerate() {
+                        if let Some(payload) = &variant.payload {
+                            let base = format!("offsetof({}, value.v{})", e.c_name, tag);
+                            collect_offsets(payload, &base, program, &mut offsets);
+                        }
+                    }
+                    if !offsets.is_empty() {
+                        nptrs = offsets.len();
+                        kind = "OC_OFFSETS";
+                        offs = format!("oc_off_e{}", eid);
+                    }
+                }
+                let offs_expr = if nptrs == 0 { "NULL".to_string() } else { offs };
+                let _ = writeln!(
+                    out,
+                    "  {{ sizeof({}), 0, {}, {}, {}, 0 }},",
+                    e.c_name, kind, nptrs, offs_expr
+                );
+            }
             Desc::Elem(ty) => {
                 let (kind, stride, elem_type) = elem_desc(ty, program, table);
                 let _ = writeln!(
@@ -206,8 +401,30 @@ fn emit_descriptors(program: &Program, table: &TypeTable, out: &mut String) {
                     stride, kind, elem_type
                 );
             }
+            Desc::Array(elem, n) => {
+                let nptrs = {
+                    let mut offsets = Vec::new();
+                    for i in 0..*n {
+                        let base = format!("(sizeof({}) * {})", c_type(elem, program), i);
+                        collect_offsets(elem, &base, program, &mut offsets);
+                    }
+                    offsets.len()
+                };
+                let offs = if nptrs == 0 {
+                    "NULL".to_string()
+                } else {
+                    format!("oc_off_a{}", id)
+                };
+                let _ = writeln!(
+                    out,
+                    "  {{ sizeof({}) * {}, 0, OC_OFFSETS, {}, {}, 0 }},",
+                    c_type(elem, program),
+                    (*n).max(1),
+                    nptrs,
+                    offs
+                );
+            }
         }
-        let _ = id;
     }
     out.push_str("};\n");
     let _ = writeln!(out, "const size_t oc_types_len = {};", table.descs.len());
@@ -216,8 +433,11 @@ fn emit_descriptors(program: &Program, table: &TypeTable, out: &mut String) {
 
 fn elem_desc(ty: &Ty, program: &Program, table: &TypeTable) -> (&'static str, String, u32) {
     match ty {
-        Ty::Ref(_) | Ty::Vector(_) | Ty::Slice(_) => ("OC_PTRARRAY", "sizeof(void*)".into(), 0),
+        Ty::Ref(_) | Ty::Vector(_) | Ty::Slice(_) | Ty::Chan(_) | Ty::Atomic(_) | Ty::Lock(_) => {
+            ("OC_PTRARRAY", "sizeof(void*)".into(), 0)
+        }
         Ty::Future(_) => ("OC_PTRARRAY", "sizeof(void*)".into(), 0),
+        Ty::Str => ("OC_PTRARRAY", "sizeof(const char*)".into(), 0),
         Ty::Struct(id) => {
             let s = program.struct_by_id(*id);
             if s.fields.iter().any(|f| contains_refs(&f.ty, program)) {
@@ -230,7 +450,24 @@ fn elem_desc(ty: &Ty, program: &Program, table: &TypeTable) -> (&'static str, St
                 ("OC_NOSCAN", format!("sizeof({})", s.c_name), 0)
             }
         }
-        Ty::Str => ("OC_NOSCAN", "sizeof(const char*)".into(), 0),
+        Ty::Enum(id) => {
+            let e = program.enum_by_id(*id);
+            let has_refs = e.variants.iter().any(|v| {
+                v.payload
+                    .as_ref()
+                    .map(|p| contains_refs(p, program))
+                    .unwrap_or(false)
+            });
+            if has_refs {
+                (
+                    "OC_OBJARRAY",
+                    format!("sizeof({})", e.c_name),
+                    table.enum_id(*id),
+                )
+            } else {
+                ("OC_NOSCAN", format!("sizeof({})", e.c_name), 0)
+            }
+        }
         Ty::Array(inner, n) => (
             "OC_NOSCAN",
             format!("sizeof({}) * {}", c_type(inner, program), (*n).max(1)),
@@ -242,15 +479,36 @@ fn elem_desc(ty: &Ty, program: &Program, table: &TypeTable) -> (&'static str, St
 
 fn collect_offsets(ty: &Ty, base: &str, program: &Program, out: &mut Vec<String>) {
     match ty {
-        Ty::Ref(_) | Ty::Vector(_) | Ty::Slice(_) => {
+        Ty::Ref(_)
+        | Ty::Vector(_)
+        | Ty::Slice(_)
+        | Ty::Future(_)
+        | Ty::Str
+        | Ty::Chan(_)
+        | Ty::Atomic(_)
+        | Ty::Lock(_) => {
             out.push(base.to_string());
         }
-        Ty::Future(_) => out.push(base.to_string()),
         Ty::Struct(id) => {
             let s = program.struct_by_id(*id);
             for f in &s.fields {
                 let expr = format!("(offsetof({}, {}) + {})", s.c_name, f.name, base);
                 collect_offsets(&f.ty, &expr, program, out);
+            }
+        }
+        Ty::Enum(id) => {
+            let e = program.enum_by_id(*id);
+            for (tag, variant) in e.variants.iter().enumerate() {
+                if let Some(payload) = &variant.payload {
+                    let expr = format!("(offsetof({}, value.v{}) + {})", e.c_name, tag, base);
+                    collect_offsets(payload, &expr, program, out);
+                }
+            }
+        }
+        Ty::Array(inner, n) => {
+            for i in 0..*n {
+                let expr = format!("(({}) + sizeof({}) * {})", base, c_type(inner, program), i);
+                collect_offsets(inner, &expr, program, out);
             }
         }
         _ => {}
@@ -259,12 +517,25 @@ fn collect_offsets(ty: &Ty, base: &str, program: &Program, out: &mut Vec<String>
 
 fn contains_refs(ty: &Ty, program: &Program) -> bool {
     match ty {
-        Ty::Ref(_) | Ty::Vector(_) | Ty::Future(_) | Ty::Slice(_) => true,
+        Ty::Ref(_)
+        | Ty::Vector(_)
+        | Ty::Future(_)
+        | Ty::Slice(_)
+        | Ty::Str
+        | Ty::Chan(_)
+        | Ty::Atomic(_)
+        | Ty::Lock(_) => true,
         Ty::Struct(id) => program
             .struct_by_id(*id)
             .fields
             .iter()
             .any(|f| contains_refs(&f.ty, program)),
+        Ty::Enum(id) => program.enum_by_id(*id).variants.iter().any(|v| {
+            v.payload
+                .as_ref()
+                .map(|p| contains_refs(p, program))
+                .unwrap_or(false)
+        }),
         Ty::Array(inner, _) => contains_refs(inner, program),
         _ => false,
     }
@@ -375,6 +646,37 @@ fn emit_function(
         }
     }
 
+    let mut array_allocas: std::collections::HashSet<ValueId> = std::collections::HashSet::new();
+    for block in &func.blocks {
+        for inst in &block.insts {
+            if let Inst::Alloca { dst, ty } = inst {
+                match ty {
+                    Ty::Array(inner, n) => {
+                        array_allocas.insert(*dst);
+                        let _ = writeln!(
+                            out,
+                            "  {} slot{}[{}];",
+                            c_type(inner, program),
+                            dst,
+                            (*n).max(1)
+                        );
+                        let _ = writeln!(out, "  v{} = slot{};", dst, dst);
+                        if contains_refs(inner, program) {
+                            let _ = writeln!(
+                                out,
+                                "  memset((void*)slot{}, 0, sizeof(slot{}));",
+                                dst, dst
+                            );
+                        }
+                    }
+                    _ => {
+                        let _ = writeln!(out, "  {} slot{};", c_type(ty, program), dst);
+                    }
+                }
+            }
+        }
+    }
+
     for value in &func.params {
         let _ = writeln!(out, "  v{} = a{};", value, value);
     }
@@ -382,6 +684,9 @@ fn emit_function(
     let mut roots: Vec<(ValueId, String)> = Vec::new();
     for value in 0..func.next_value {
         let ty = func.value_ty(value);
+        if matches!(ty, Ty::Array(_, _)) && !array_allocas.contains(&value) {
+            continue;
+        }
         if let Some(tid) = root_type_id(&ty, program, table) {
             roots.push((value, tid));
         }
@@ -389,15 +694,20 @@ fn emit_function(
     let _ = writeln!(out, "  oc_root_entry __oc_roots[{}];", roots.len().max(1));
     out.push_str("  oc_root_frame __oc_rf;\n");
     for (i, (value, tid)) in roots.iter().enumerate() {
-        if !param_set.contains(value) {
-            let ty = func.value_ty(*value);
-            if matches!(ty, Ty::Struct(_)) {
+        let ty = func.value_ty(*value);
+        let is_array = matches!(ty, Ty::Array(_, _));
+        if !param_set.contains(value) && !is_array {
+            if matches!(ty, Ty::Struct(_) | Ty::Enum(_)) {
                 let _ = writeln!(out, "  memset((void*)&v{}, 0, sizeof(v{}));", value, value);
             } else {
                 let _ = writeln!(out, "  v{} = 0;", value);
             }
         }
-        let _ = writeln!(out, "  __oc_roots[{}].addr = (void*)&v{};", i, value);
+        if is_array {
+            let _ = writeln!(out, "  __oc_roots[{}].addr = (void*)v{};", i, value);
+        } else {
+            let _ = writeln!(out, "  __oc_roots[{}].addr = (void*)&v{};", i, value);
+        }
         let _ = writeln!(out, "  __oc_roots[{}].type_id = {};", i, tid);
     }
     let _ = writeln!(
@@ -410,27 +720,6 @@ fn emit_function(
             out,
             "  uint64_t __oc_prof_t0 = oc_prof_begin(); (void)__oc_prof_t0;"
         );
-    }
-
-    for block in &func.blocks {
-        for inst in &block.insts {
-            if let Inst::Alloca { dst, ty } = inst {
-                match ty {
-                    Ty::Array(inner, n) => {
-                        let _ = writeln!(
-                            out,
-                            "  {} slot{}[{}];",
-                            c_type(inner, program),
-                            dst,
-                            (*n).max(1)
-                        );
-                    }
-                    _ => {
-                        let _ = writeln!(out, "  {} slot{};", c_type(ty, program), dst);
-                    }
-                }
-            }
-        }
     }
 
     for (idx, block) in func.blocks.iter().enumerate() {
@@ -455,7 +744,13 @@ fn declare_type(ty: &Ty, program: &Program) -> String {
 
 fn root_type_id(ty: &Ty, program: &Program, table: &TypeTable) -> Option<String> {
     match ty {
-        Ty::Ref(_) | Ty::Vector(_) | Ty::Slice(_) => Some("OC_ROOT_REF".to_string()),
+        Ty::Ref(_)
+        | Ty::Vector(_)
+        | Ty::Slice(_)
+        | Ty::Str
+        | Ty::Chan(_)
+        | Ty::Atomic(_)
+        | Ty::Lock(_) => Some("OC_ROOT_REF".to_string()),
         Ty::Struct(id) => {
             if program
                 .struct_by_id(*id)
@@ -464,6 +759,26 @@ fn root_type_id(ty: &Ty, program: &Program, table: &TypeTable) -> Option<String>
                 .any(|f| contains_refs(&f.ty, program))
             {
                 Some(table.struct_id(*id).to_string())
+            } else {
+                None
+            }
+        }
+        Ty::Enum(id) => {
+            let e = program.enum_by_id(*id);
+            if e.variants.iter().any(|v| {
+                v.payload
+                    .as_ref()
+                    .map(|p| contains_refs(p, program))
+                    .unwrap_or(false)
+            }) {
+                Some(table.enum_id(*id).to_string())
+            } else {
+                None
+            }
+        }
+        Ty::Array(inner, n) => {
+            if contains_refs(inner, program) {
+                Some(table.array_id(inner, *n).to_string())
             } else {
                 None
             }
@@ -678,6 +993,138 @@ fn emit_inst(
                 let _ = writeln!(out, "  v{}->{} = v{};", dst, field.name, arg);
             }
         }
+        Inst::NewEnum {
+            dst,
+            enum_id,
+            value,
+        } => {
+            let e = program.enum_by_id(*enum_id);
+            let _ = writeln!(
+                out,
+                "  v{} = ({}*)oc_alloc({});",
+                dst,
+                e.c_name,
+                table.enum_id(*enum_id)
+            );
+            let _ = writeln!(out, "  *v{} = v{};", dst, value);
+        }
+        Inst::SliceNew { dst, vec, elem } => {
+            let _ = writeln!(
+                out,
+                "  v{} = oc_slice_new(v{}, sizeof({}));",
+                dst,
+                vec,
+                c_type(elem, program)
+            );
+        }
+        Inst::SliceLen { dst, slice } => {
+            let _ = writeln!(out, "  v{} = oc_slice_len(v{});", dst, slice);
+        }
+        Inst::SlicePtr {
+            dst,
+            slice,
+            index,
+            elem,
+        } => {
+            let _ = writeln!(
+                out,
+                "  v{} = oc_slice_ptr(v{}, v{}, sizeof({}));",
+                dst,
+                slice,
+                index,
+                c_type(elem, program)
+            );
+        }
+        Inst::AtomicNew { dst, elem, value } => {
+            let _ = writeln!(
+                out,
+                "  v{} = oc_atomic_new({}, sizeof({}), (const void *)&v{});",
+                dst,
+                table.elem_id(elem),
+                c_type(elem, program),
+                value
+            );
+        }
+        Inst::AtomicLoad { dst, cell, elem } => {
+            let _ = writeln!(
+                out,
+                "  oc_atomic_cell_load(v{}, (void *)&v{}, sizeof({}));",
+                cell,
+                dst,
+                c_type(elem, program)
+            );
+        }
+        Inst::AtomicStore { cell, value, elem } => {
+            let _ = writeln!(
+                out,
+                "  oc_atomic_cell_store(v{}, (const void *)&v{}, sizeof({}));",
+                cell,
+                value,
+                c_type(elem, program)
+            );
+        }
+        Inst::LockNew { dst, elem, value } => {
+            let _ = writeln!(
+                out,
+                "  v{} = oc_lock_new({}, sizeof({}), (const void *)&v{});",
+                dst,
+                table.elem_id(elem),
+                c_type(elem, program),
+                value
+            );
+        }
+        Inst::LockGet { dst, lock, elem } => {
+            let _ = writeln!(
+                out,
+                "  oc_lock_get(v{}, (void *)&v{}, sizeof({}));",
+                lock,
+                dst,
+                c_type(elem, program)
+            );
+        }
+        Inst::LockSet { lock, value, elem } => {
+            let _ = writeln!(
+                out,
+                "  oc_lock_set(v{}, (const void *)&v{}, sizeof({}));",
+                lock,
+                value,
+                c_type(elem, program)
+            );
+        }
+        Inst::ChanNew { dst, elem, cap } => {
+            let _ = writeln!(
+                out,
+                "  v{} = oc_chan_new(v{}, sizeof({}), {});",
+                dst,
+                cap,
+                c_type(elem, program),
+                table.elem_id(elem)
+            );
+        }
+        Inst::ChanSend { chan, value, elem } => {
+            let _ = writeln!(
+                out,
+                "  oc_chan_send(v{}, (const void *)&v{}, sizeof({}));",
+                chan,
+                value,
+                c_type(elem, program)
+            );
+        }
+        Inst::ChanRecv { dst, chan, elem } => {
+            let _ = writeln!(
+                out,
+                "  oc_chan_recv(v{}, (void *)&v{}, sizeof({}));",
+                chan,
+                dst,
+                c_type(elem, program)
+            );
+        }
+        Inst::ChanClose { chan } => {
+            let _ = writeln!(out, "  oc_chan_close(v{});", chan);
+        }
+        Inst::ChanLen { dst, chan } => {
+            let _ = writeln!(out, "  v{} = oc_chan_len(v{});", dst, chan);
+        }
         Inst::EnumNew {
             dst,
             enum_id,
@@ -686,7 +1133,7 @@ fn emit_inst(
         } => {
             let info = program.enum_by_id(*enum_id);
             if enum_has_payload(info) {
-                let _ = writeln!(out, "  memset(&v{}, 0, sizeof(v{}));", dst, dst);
+                let _ = writeln!(out, "  memset((void*)&v{}, 0, sizeof(v{}));", dst, dst);
                 let _ = writeln!(out, "  v{}.tag = {};", dst, variant);
                 if let Some(payload) = payload {
                     let _ = writeln!(out, "  v{}.value.v{} = v{};", dst, variant, payload);
@@ -1024,9 +1471,16 @@ fn c_type(ty: &Ty, program: &Program) -> String {
             Ty::Array(t, _) => format!("{}*", c_type(t, program)),
             _ => format!("{}*", c_type(inner, program)),
         },
+        Ty::Ptr(inner) => match &**inner {
+            Ty::Void => "void*".into(),
+            other => format!("{}*", c_type(other, program)),
+        },
         Ty::Vector(_) => "oc_vec*".into(),
         Ty::Future(_) => "oc_future*".into(),
-        Ty::Slice(_) => "void*".into(),
+        Ty::Slice(_) => "oc_slice*".into(),
+        Ty::Chan(_) => "oc_chan*".into(),
+        Ty::Atomic(_) => "oc_atomic*".into(),
+        Ty::Lock(_) => "oc_lock*".into(),
         Ty::Fn(_, _) => "oc_fnptr".into(),
         Ty::Struct(id) => program.struct_by_id(*id).c_name.clone(),
         Ty::Enum(id) => program.enum_by_id(*id).c_name.clone(),
@@ -1055,9 +1509,15 @@ fn const_c(value: &ConstValue, ty: &Ty, program: &Program) -> String {
         }
         ConstValue::Str(v) => escape_string(v),
         ConstValue::Unit => match ty {
-            Ty::Ref(_) | Ty::Vector(_) | Ty::Slice(_) | Ty::Array(_, _) | Ty::Fn(_, _) => {
-                "NULL".into()
-            }
+            Ty::Ref(_)
+            | Ty::Vector(_)
+            | Ty::Slice(_)
+            | Ty::Array(_, _)
+            | Ty::Fn(_, _)
+            | Ty::Ptr(_)
+            | Ty::Chan(_)
+            | Ty::Atomic(_)
+            | Ty::Lock(_) => "NULL".into(),
             Ty::Str => "\"\"".into(),
             Ty::Struct(_) => format!("({}){{0}}", c_type(ty, program)),
             Ty::Bool => "false".into(),

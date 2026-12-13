@@ -62,6 +62,9 @@ pub enum TExprKind {
         value: Box<TExpr>,
         to: Ty,
     },
+    Deref {
+        value: Box<TExpr>,
+    },
     StructNew {
         struct_id: StructId,
         args: Vec<TExpr>,
@@ -69,6 +72,10 @@ pub enum TExprKind {
     NewStruct {
         struct_id: StructId,
         args: Vec<TExpr>,
+    },
+    NewEnum {
+        enum_id: EnumId,
+        value: Box<TExpr>,
     },
     EnumNew {
         enum_id: EnumId,
@@ -129,6 +136,66 @@ pub enum TExprKind {
     },
     VectorClear {
         vec: Box<TExpr>,
+    },
+    SliceNew {
+        vec: Box<TExpr>,
+        elem: Ty,
+    },
+    SliceLen {
+        slice: Box<TExpr>,
+    },
+    SliceGet {
+        slice: Box<TExpr>,
+        index: Box<TExpr>,
+        elem: Ty,
+    },
+    StrLen {
+        value: Box<TExpr>,
+    },
+    AtomicNew {
+        elem: Ty,
+        value: Box<TExpr>,
+    },
+    AtomicLoad {
+        cell: Box<TExpr>,
+        elem: Ty,
+    },
+    AtomicStore {
+        cell: Box<TExpr>,
+        value: Box<TExpr>,
+        elem: Ty,
+    },
+    LockNew {
+        elem: Ty,
+        value: Box<TExpr>,
+    },
+    LockGet {
+        lock: Box<TExpr>,
+        elem: Ty,
+    },
+    LockSet {
+        lock: Box<TExpr>,
+        value: Box<TExpr>,
+        elem: Ty,
+    },
+    ChanNew {
+        elem: Ty,
+        cap: Box<TExpr>,
+    },
+    ChanSend {
+        chan: Box<TExpr>,
+        value: Box<TExpr>,
+        elem: Ty,
+    },
+    ChanRecv {
+        chan: Box<TExpr>,
+        elem: Ty,
+    },
+    ChanClose {
+        chan: Box<TExpr>,
+    },
+    ChanLen {
+        chan: Box<TExpr>,
     },
     List(Vec<TExpr>),
     Spawn(Box<TExpr>),

@@ -302,9 +302,20 @@ fn build(
         .map_err(|e| format!("cannot write program.c: {}", e))?;
     write_runtime(&dir)?;
 
+    let jit_needs_threads = ir.funcs.iter().any(|f| {
+        f.blocks.iter().any(|b| {
+            b.insts
+                .iter()
+                .any(|i| matches!(i, crate::ir::types::Inst::Spawn { .. }))
+        })
+    });
     let threads = opts.threads.clone().unwrap_or_else(|| {
         if opts.cmd == Cmd::Jit {
-            "none".into()
+            if jit_needs_threads && opts.target.os == "linux" {
+                "linux".into()
+            } else {
+                "none".into()
+            }
         } else if opts.target.os == "linux" {
             "linux".into()
         } else {

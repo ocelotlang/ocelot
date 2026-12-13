@@ -14,9 +14,17 @@ enum ConstState {
     Done,
 }
 
-type FnKey = (usize, Vec<Ty>);
+type FnKey = (usize, Vec<Ty>, Vec<(String, Ty)>);
 type StructKey = (usize, Vec<Ty>);
 type EnumKey = (usize, Vec<Ty>);
+
+#[derive(Clone)]
+struct InstMethod {
+    target: TypeExpr,
+    generics: Vec<String>,
+    where_clauses: Vec<WhereClause>,
+    def_idx: usize,
+}
 
 pub struct Checker<'a> {
     ast: &'a Module,
@@ -29,6 +37,7 @@ pub struct Checker<'a> {
     const_defs: Vec<&'a ConstItem>,
     trait_defs: Vec<&'a TraitItem>,
     inst_defs: Vec<&'a InstItem>,
+    inst_methods: Vec<InstMethod>,
     extern_defs: Vec<&'a ExternItem>,
     fn_names: HashMap<String, Vec<usize>>,
     struct_names: HashMap<String, usize>,
@@ -254,6 +263,7 @@ pub fn check(
         const_defs: Vec::new(),
         trait_defs: Vec::new(),
         inst_defs: Vec::new(),
+        inst_methods: Vec::new(),
         extern_defs: Vec::new(),
         fn_names: HashMap::new(),
         struct_names: HashMap::new(),
@@ -323,17 +333,82 @@ impl<'a> Checker<'a> {
                     self.trait_defs.push(t);
                     self.trait_names.insert(t.name.clone(), idx);
                 }
-                Item::Inst(i) => {
-                    self.inst_defs.push(i);
-                }
                 Item::Extern(e) => {
                     let idx = self.extern_defs.len();
                     self.extern_defs.push(e);
                     self.extern_names.insert(e.name.clone(), idx);
                 }
-                Item::Test(_) | Item::Use(_) | Item::TopIf(_) => {}
+                Item::Test(_) | Item::Use(_) | Item::TopIf(_) | Item::Inst(_) => {}
             }
         }
+        let insts: Vec<&InstItem> = self
+            .ast
+            .items
+            .iter()
+            .filter_map(|item| match item {
+                Item::Inst(i) => Some(i),
+                _ => None,
+            })
+            .collect();
+        for inst in insts {
+            self.inst_defs.push(inst);
+            let generics = self.inst_generics(&inst.target);
+            for method in &inst.methods {
+                let def_idx = self.fn_defs.len();
+                self.fn_defs.push(method);
+                self.inst_methods.push(InstMethod {
+                    target: inst.target.clone(),
+                    generics: generics.clone(),
+                    where_clauses: inst.where_clauses.clone(),
+                    def_idx,
+                });
+            }
+        }
+    }
+
+    fn inst_generics(&self, target: &TypeExpr) -> Vec<String> {
+        fn walk(ck: &Checker, te: &TypeExpr, out: &mut Vec<String>) {
+            match &te.kind {
+                TypeExprKind::Name(name, args) => {
+                    let known = matches!(
+                        name.as_str(),
+                        "bool"
+                            | "str"
+                            | "void"
+                            | "vec"
+                            | "Future"
+                            | "ptr"
+                            | "chan"
+                            | "atomic"
+                            | "lock"
+                            | "Self"
+                    ) || IntKind::from_name(name).is_some()
+                        || FloatKind::from_name(name).is_some()
+                        || ck.struct_names.contains_key(name)
+                        || ck.enum_names.contains_key(name)
+                        || ck.trait_names.contains_key(name);
+                    if !known && args.is_empty() && !out.iter().any(|n| n == name) {
+                        out.push(name.clone());
+                    }
+                    for arg in args {
+                        walk(ck, arg, out);
+                    }
+                }
+                TypeExprKind::Ref(inner) | TypeExprKind::Slice(inner) => walk(ck, inner, out),
+                TypeExprKind::Fn(params, ret) => {
+                    for p in params {
+                        walk(ck, p, out);
+                    }
+                    if let Some(ret) = ret {
+                        walk(ck, ret, out);
+                    }
+                }
+                TypeExprKind::Infer | TypeExprKind::Value(_) => {}
+            }
+        }
+        let mut out = Vec::new();
+        walk(self, target, &mut out);
+        out
     }
 
     fn check_externs(&mut self) {
@@ -501,9 +576,13 @@ impl<'a> Checker<'a> {
                 None => ty.clone(),
             },
             Ty::Ref(t) => Ty::Ref(Box::new(self.resolve_ty(t))),
+            Ty::Ptr(t) => Ty::Ptr(Box::new(self.resolve_ty(t))),
             Ty::Vector(t) => Ty::Vector(Box::new(self.resolve_ty(t))),
             Ty::Future(t) => Ty::Future(Box::new(self.resolve_ty(t))),
             Ty::Slice(t) => Ty::Slice(Box::new(self.resolve_ty(t))),
+            Ty::Chan(t) => Ty::Chan(Box::new(self.resolve_ty(t))),
+            Ty::Atomic(t) => Ty::Atomic(Box::new(self.resolve_ty(t))),
+            Ty::Lock(t) => Ty::Lock(Box::new(self.resolve_ty(t))),
             Ty::Fn(params, ret) => Ty::Fn(
                 params.iter().map(|p| self.resolve_ty(p)).collect(),
                 Box::new(self.resolve_ty(ret)),
@@ -516,7 +595,14 @@ impl<'a> Checker<'a> {
     fn occurs(&self, id: u32, ty: &Ty) -> bool {
         match self.resolve_ty(ty) {
             Ty::Infer(other) => other == id,
-            Ty::Ref(t) | Ty::Vector(t) | Ty::Future(t) | Ty::Slice(t) => self.occurs(id, &t),
+            Ty::Ref(t)
+            | Ty::Vector(t)
+            | Ty::Future(t)
+            | Ty::Slice(t)
+            | Ty::Ptr(t)
+            | Ty::Chan(t)
+            | Ty::Atomic(t)
+            | Ty::Lock(t) => self.occurs(id, &t),
             Ty::Fn(params, ret) => {
                 params.iter().any(|p| self.occurs(id, p)) || self.occurs(id, &ret)
             }
@@ -547,9 +633,13 @@ impl<'a> Checker<'a> {
             (_, Ty::Infer(y)) => self.bind_infer(*y, a.clone()),
             (Ty::Never, _) | (_, Ty::Never) => true,
             (Ty::Ref(x), Ty::Ref(y)) => self.unify(x, y, span),
+            (Ty::Ptr(x), Ty::Ptr(y)) => self.unify(x, y, span),
             (Ty::Vector(x), Ty::Vector(y)) => self.unify(x, y, span),
             (Ty::Future(x), Ty::Future(y)) => self.unify(x, y, span),
             (Ty::Slice(x), Ty::Slice(y)) => self.unify(x, y, span),
+            (Ty::Chan(x), Ty::Chan(y)) => self.unify(x, y, span),
+            (Ty::Atomic(x), Ty::Atomic(y)) => self.unify(x, y, span),
+            (Ty::Lock(x), Ty::Lock(y)) => self.unify(x, y, span),
             (Ty::Fn(px, rx), Ty::Fn(py, ry)) if px.len() == py.len() => {
                 let mut ok = true;
                 for (x, y) in px.iter().zip(py.iter()) {
@@ -657,15 +747,43 @@ impl<'a> Checker<'a> {
                             return Ty::Void;
                         }
                         let inner = self.resolve_type_expr(&args[0], subst);
-                        return Ty::Ref(Box::new(inner));
+                        return Ty::Ptr(Box::new(inner));
                     }
-                    "chan" | "atomic" | "lock" => {
-                        self.diags.items.push(Diagnostic::error(
-                            "E0210",
-                            format!("`{}` is not implemented yet", name),
-                            te.span,
-                        ));
-                        return Ty::Void;
+                    "chan" => {
+                        if args.len() != 1 {
+                            self.diags.items.push(Diagnostic::error(
+                                "E0209",
+                                "`chan` expects exactly one type argument",
+                                te.span,
+                            ));
+                            return Ty::Void;
+                        }
+                        let inner = self.resolve_type_expr(&args[0], subst);
+                        return Ty::Chan(Box::new(inner));
+                    }
+                    "atomic" => {
+                        if args.len() != 1 {
+                            self.diags.items.push(Diagnostic::error(
+                                "E0209",
+                                "`atomic` expects exactly one type argument",
+                                te.span,
+                            ));
+                            return Ty::Void;
+                        }
+                        let inner = self.resolve_type_expr(&args[0], subst);
+                        return Ty::Atomic(Box::new(inner));
+                    }
+                    "lock" => {
+                        if args.len() != 1 {
+                            self.diags.items.push(Diagnostic::error(
+                                "E0209",
+                                "`lock` expects exactly one type argument",
+                                te.span,
+                            ));
+                            return Ty::Void;
+                        }
+                        let inner = self.resolve_type_expr(&args[0], subst);
+                        return Ty::Lock(Box::new(inner));
                     }
                     "Self" => {
                         self.diags.items.push(Diagnostic::error(
@@ -812,7 +930,18 @@ impl<'a> Checker<'a> {
     }
 
     fn instantiate_fn(&mut self, def_idx: usize, args: Vec<Ty>) -> Result<FnInstId, ()> {
-        let key = (def_idx, args.clone());
+        self.instantiate_fn_extra(def_idx, args, Vec::new())
+    }
+
+    fn instantiate_fn_extra(
+        &mut self,
+        def_idx: usize,
+        args: Vec<Ty>,
+        extra: Vec<(String, Ty)>,
+    ) -> Result<FnInstId, ()> {
+        let mut extra = extra;
+        extra.sort_by(|a, b| a.0.cmp(&b.0));
+        let key = (def_idx, args.clone(), extra.clone());
         if let Some(id) = self.fn_instances.get(&key) {
             return Ok(*id);
         }
@@ -831,8 +960,13 @@ impl<'a> Checker<'a> {
             return Err(());
         }
         let clean_args: Vec<Ty> = args.iter().map(|t| self.resolve_ty(t)).collect();
+        let clean_extra: Vec<(String, Ty)> = extra
+            .iter()
+            .map(|(n, t)| (n.clone(), self.resolve_ty(t)))
+            .collect();
         if clean_args
             .iter()
+            .chain(clean_extra.iter().map(|(_, t)| t))
             .any(|t| matches!(t, Ty::Infer(_) | Ty::Param(_)))
         {
             self.diags.items.push(Diagnostic::error(
@@ -848,6 +982,9 @@ impl<'a> Checker<'a> {
                 g.name.clone(),
                 clean_args.get(i).cloned().unwrap_or(Ty::Void),
             );
+        }
+        for (name, ty) in &clean_extra {
+            subst.insert(name.clone(), ty.clone());
         }
         let params_tys: Vec<Ty> = def
             .params
@@ -870,7 +1007,14 @@ impl<'a> Checker<'a> {
             });
         }
         let id = self.program.funcs.len() as FnInstId;
-        let c_name = self.mangle_name(&def.name, &clean_args);
+        let mut c_name = self.mangle_name(&def.name, &clean_args);
+        for (name, ty) in &clean_extra {
+            c_name.push_str("__");
+            c_name.push_str(&sanitize(name));
+            c_name.push('_');
+            c_name.push_str(&mangle_ty(ty, &self.program.structs, &self.program.enums));
+        }
+        let c_name = sanitize(&c_name);
         let placeholder = TFunction {
             id,
             def_index: def_idx,
@@ -922,7 +1066,24 @@ impl<'a> Checker<'a> {
             if inst.trait_name != trait_name {
                 continue;
             }
-            if self.inst_matches(&inst.target, &ty) {
+            let generics = self.inst_generics(&inst.target);
+            let mut bind = HashMap::new();
+            if !self.match_target(&inst.target, &ty, &generics, &mut bind) {
+                continue;
+            }
+            let mut ok = true;
+            for clause in &inst.where_clauses {
+                if clause.fn_sig.is_some() {
+                    continue;
+                }
+                if let Some(t) = bind.get(&clause.param) {
+                    if !self.trait_ok(&clause.trait_name, t, clause.trait_span) {
+                        ok = false;
+                        break;
+                    }
+                }
+            }
+            if ok {
                 return true;
             }
         }
@@ -930,10 +1091,64 @@ impl<'a> Checker<'a> {
         false
     }
 
-    fn inst_matches(&self, target: &TypeExpr, ty: &Ty) -> bool {
+    fn match_target(
+        &self,
+        target: &TypeExpr,
+        ty: &Ty,
+        generics: &[String],
+        bind: &mut HashMap<String, Ty>,
+    ) -> bool {
         match (&target.kind, ty) {
+            (TypeExprKind::Ref(inner), Ty::Ref(t)) => self.match_target(inner, t, generics, bind),
+            (TypeExprKind::Slice(inner), Ty::Slice(t)) => {
+                self.match_target(inner, t, generics, bind)
+            }
+            (TypeExprKind::Value(v), Ty::Value(w)) => v == w,
+            (TypeExprKind::Fn(params, ret), Ty::Fn(ty_params, ty_ret)) => {
+                if params.len() != ty_params.len() {
+                    return false;
+                }
+                if !params
+                    .iter()
+                    .zip(ty_params.iter())
+                    .all(|(p, t)| self.match_target(p, t, generics, bind))
+                {
+                    return false;
+                }
+                match ret {
+                    Some(r) => self.match_target(r, ty_ret, generics, bind),
+                    None => **ty_ret == Ty::Void,
+                }
+            }
             (TypeExprKind::Name(name, args), Ty::Vector(inner)) => {
-                name == "vec" && args.len() == 1 && self.inst_matches(&args[0], inner)
+                name == "vec"
+                    && args.len() == 1
+                    && self.match_target(&args[0], inner, generics, bind)
+            }
+            (TypeExprKind::Name(name, args), Ty::Future(inner)) => {
+                name == "Future"
+                    && args.len() == 1
+                    && self.match_target(&args[0], inner, generics, bind)
+            }
+            (TypeExprKind::Name(name, args), Ty::Chan(inner)) => {
+                name == "chan"
+                    && args.len() == 1
+                    && self.match_target(&args[0], inner, generics, bind)
+            }
+            (TypeExprKind::Name(name, args), Ty::Atomic(inner)) => {
+                name == "atomic"
+                    && args.len() == 1
+                    && self.match_target(&args[0], inner, generics, bind)
+            }
+            (TypeExprKind::Name(name, args), Ty::Lock(inner)) => {
+                name == "lock"
+                    && args.len() == 1
+                    && self.match_target(&args[0], inner, generics, bind)
+            }
+            (TypeExprKind::Name(name, args), Ty::Ptr(inner)) => {
+                name == "ptr"
+                    && args.len() == 1
+                    && self.match_target(&args[0], inner, generics, bind)
             }
             (TypeExprKind::Name(name, args), Ty::Struct(id)) => {
                 let info = self.program.struct_by_id(*id);
@@ -942,9 +1157,25 @@ impl<'a> Checker<'a> {
                     && args
                         .iter()
                         .zip(info.args.iter())
-                        .all(|(a, t)| self.inst_matches(a, t))
+                        .all(|(a, t)| self.match_target(a, t, generics, bind))
+            }
+            (TypeExprKind::Name(name, args), Ty::Enum(id)) => {
+                let info = self.program.enum_by_id(*id);
+                name == &info.name
+                    && args.len() == info.args.len()
+                    && args
+                        .iter()
+                        .zip(info.args.iter())
+                        .all(|(a, t)| self.match_target(a, t, generics, bind))
             }
             (TypeExprKind::Name(name, args), _) if args.is_empty() => {
+                if generics.iter().any(|g| g == name) {
+                    if let Some(prev) = bind.get(name) {
+                        return prev == ty;
+                    }
+                    bind.insert(name.clone(), ty.clone());
+                    return true;
+                }
                 if let Some(k) = IntKind::from_name(name) {
                     return matches!(ty, Ty::Int(t) if *t == k);
                 }
@@ -954,11 +1185,67 @@ impl<'a> Checker<'a> {
                 match name.as_str() {
                     "bool" => matches!(ty, Ty::Bool),
                     "str" => matches!(ty, Ty::Str),
+                    "void" => matches!(ty, Ty::Void),
                     _ => false,
                 }
             }
             _ => false,
         }
+    }
+
+    fn find_inst_method(
+        &self,
+        recv: &Ty,
+        name: &str,
+        argc: usize,
+    ) -> Option<(usize, Vec<(String, Ty)>)> {
+        let recv = self.resolve_ty(recv);
+        for im in &self.inst_methods {
+            let def = self.fn_defs[im.def_idx];
+            if def.name != name || def.params.len() != argc + 1 {
+                continue;
+            }
+            let mut bind = HashMap::new();
+            if !self.match_target(&im.target, &recv, &im.generics, &mut bind) {
+                continue;
+            }
+            let mut extra = Vec::new();
+            let mut ok = true;
+            for g in &im.generics {
+                let Some(t) = bind.get(g) else {
+                    ok = false;
+                    break;
+                };
+                let t = self.resolve_ty(t);
+                if matches!(t, Ty::Infer(_) | Ty::Param(_)) {
+                    ok = false;
+                    break;
+                }
+                extra.push((g.clone(), t));
+            }
+            if !ok {
+                continue;
+            }
+            extra.push(("Self".into(), recv.clone()));
+            let map: HashMap<String, Ty> = extra.iter().cloned().collect();
+            let mut clauses_ok = true;
+            for clause in &im.where_clauses {
+                let Some(ty) = map.get(&clause.param) else {
+                    continue;
+                };
+                if clause.fn_sig.is_some() {
+                    continue;
+                }
+                if !self.trait_ok(&clause.trait_name, ty, clause.trait_span) {
+                    clauses_ok = false;
+                    break;
+                }
+            }
+            if clauses_ok {
+                return Some((im.def_idx, extra));
+            }
+        }
+        None
     }
 
     fn fold(&self, expr: &TExpr) -> Option<ConstValue> {
@@ -1062,6 +1349,22 @@ impl<'c, 'a> FnChecker<'c, 'a> {
         }
         if let (Ty::Str, Ty::Ref(inner)) = (&actual, &expected) {
             if matches!(**inner, Ty::Int(IntKind::I8) | Ty::Int(IntKind::U8)) {
+                return TExpr {
+                    kind: TExprKind::Cast {
+                        value: Box::new(expr),
+                        to: expected.clone(),
+                    },
+                    ty: expected,
+                    span,
+                    constant: None,
+                };
+            }
+        }
+        if let (Ty::Str, Ty::Ptr(inner)) = (&actual, &expected) {
+            if matches!(
+                **inner,
+                Ty::Int(IntKind::I8) | Ty::Int(IntKind::U8) | Ty::Void
+            ) {
                 return TExpr {
                     kind: TExprKind::Cast {
                         value: Box::new(expr),
@@ -1443,8 +1746,23 @@ impl<'c, 'a> FnChecker<'c, 'a> {
                 }
             }
             Stmt::Match { value, arms, span } => {
-                let value = self.check_expr(value);
-                let ty = self.ck.resolve_ty(&value.ty);
+                let mut value = self.check_expr(value);
+                let mut ty = self.ck.resolve_ty(&value.ty);
+                if let Ty::Ref(inner) = &ty {
+                    if matches!(**inner, Ty::Enum(_)) {
+                        let inner = (**inner).clone();
+                        let value_span = value.span;
+                        value = TExpr {
+                            kind: TExprKind::Deref {
+                                value: Box::new(value),
+                            },
+                            ty: inner.clone(),
+                            span: value_span,
+                            constant: None,
+                        };
+                        ty = inner;
+                    }
+                }
                 let Ty::Enum(id) = ty else {
                     self.ck.diags.items.push(Diagnostic::error(
                         "E0325",
@@ -1627,9 +1945,11 @@ impl<'c, 'a> FnChecker<'c, 'a> {
             let base = self.check_expr(base);
             let index = self.check_expr(index);
             let base_ty = deref_vec(&self.ck.resolve_ty(&base.ty));
-            let elem_ty = match base_ty {
-                Ty::Vector(elem) => (*elem).clone(),
-                Ty::Array(elem, _) => (*elem).clone(),
+            let elem_ty = match &base_ty {
+                Ty::Vector(elem) => (**elem).clone(),
+                Ty::Array(elem, _) => (**elem).clone(),
+                Ty::Slice(elem) => (**elem).clone(),
+                Ty::Ptr(elem) => (**elem).clone(),
                 other => {
                     self.ck.diags.items.push(Diagnostic::error(
                         "E0308",
@@ -1640,14 +1960,26 @@ impl<'c, 'a> FnChecker<'c, 'a> {
                 }
             };
             let index = self.coerce(index, &Ty::usize(), span);
-            let lvalue = TExpr {
-                kind: TExprKind::Index {
-                    base: Box::new(base),
-                    index: Box::new(index),
+            let lvalue = match &base_ty {
+                Ty::Slice(_) => TExpr {
+                    kind: TExprKind::SliceGet {
+                        slice: Box::new(base),
+                        index: Box::new(index),
+                        elem: elem_ty.clone(),
+                    },
+                    ty: elem_ty.clone(),
+                    span: target.span,
+                    constant: None,
                 },
-                ty: elem_ty.clone(),
-                span: target.span,
-                constant: None,
+                _ => TExpr {
+                    kind: TExprKind::Index {
+                        base: Box::new(base),
+                        index: Box::new(index),
+                    },
+                    ty: elem_ty.clone(),
+                    span: target.span,
+                    constant: None,
+                },
             };
             let rhs = self.check_expr(value);
             let rhs = self.coerce(rhs, &elem_ty, span);
@@ -1850,6 +2182,31 @@ impl<'c, 'a> FnChecker<'c, 'a> {
                                 ));
                             }
                         }
+                        TExpr {
+                            kind: TExprKind::Index {
+                                base: Box::new(base),
+                                index: Box::new(index),
+                            },
+                            ty: (*elem).clone(),
+                            span: expr.span,
+                            constant: None,
+                        }
+                    }
+                    Ty::Slice(elem) => {
+                        let index = self.coerce(index, &Ty::usize(), expr.span);
+                        TExpr {
+                            kind: TExprKind::SliceGet {
+                                slice: Box::new(base),
+                                index: Box::new(index),
+                                elem: (*elem).clone(),
+                            },
+                            ty: (*elem).clone(),
+                            span: expr.span,
+                            constant: None,
+                        }
+                    }
+                    Ty::Ptr(elem) => {
+                        let index = self.coerce(index, &Ty::usize(), expr.span);
                         TExpr {
                             kind: TExprKind::Index {
                                 base: Box::new(base),
@@ -2132,6 +2489,22 @@ impl<'c, 'a> FnChecker<'c, 'a> {
         let b = self.check_expr(rhs);
         let at = self.ck.resolve_ty(&a.ty);
         let bt = self.ck.resolve_ty(&b.ty);
+        if matches!(at, Ty::Ptr(_)) && bt.is_int() && matches!(op, BinOp::Add | BinOp::Sub) {
+            return TExpr {
+                kind: TExprKind::Binary(op, Box::new(a), Box::new(b)),
+                ty: at,
+                span,
+                constant: None,
+            };
+        }
+        if at.is_int() && matches!(bt, Ty::Ptr(_)) && op == BinOp::Add {
+            return TExpr {
+                kind: TExprKind::Binary(op, Box::new(a), Box::new(b)),
+                ty: bt,
+                span,
+                constant: None,
+            };
+        }
         let (a, b, result_ty) = match op {
             BinOp::And | BinOp::Or => {
                 let a = self.coerce(a, &Ty::Bool, span);
@@ -2294,6 +2667,22 @@ impl<'c, 'a> FnChecker<'c, 'a> {
                 span,
                 constant: None,
             },
+            Ty::Str if name == "len" => TExpr {
+                kind: TExprKind::StrLen {
+                    value: Box::new(base),
+                },
+                ty: Ty::usize(),
+                span,
+                constant: None,
+            },
+            Ty::Slice(_) if name == "len" => TExpr {
+                kind: TExprKind::SliceLen {
+                    slice: Box::new(base),
+                },
+                ty: Ty::usize(),
+                span,
+                constant: None,
+            },
             Ty::Struct(id) => {
                 let info = self.ck.program.struct_by_id(id).clone();
                 if let Some(field) = info.fields.iter().find(|f| f.name == name) {
@@ -2406,6 +2795,21 @@ impl<'c, 'a> FnChecker<'c, 'a> {
                         return self.check_vec_ctor(tys[0].clone(), args, span);
                     }
                     return self.error("E0209", "`vec` expects exactly one type argument", span);
+                }
+                if name == "atomic" || name == "lock" || name == "chan" {
+                    let tys = self.resolve_type_args(targs);
+                    if tys.len() != 1 {
+                        return self.error(
+                            "E0209",
+                            format!("`{}` expects exactly one type argument", name),
+                            span,
+                        );
+                    }
+                    return match name.as_str() {
+                        "atomic" => self.check_atomic_ctor(tys[0].clone(), args, span),
+                        "lock" => self.check_lock_ctor(tys[0].clone(), args, span),
+                        _ => self.check_chan_ctor(tys[0].clone(), args, span),
+                    };
                 }
                 if self.ck.fn_names.contains_key(name) {
                     let def_idx = self.pick_fn(name, args.len());
@@ -2714,6 +3118,57 @@ impl<'c, 'a> FnChecker<'c, 'a> {
         }
     }
 
+    fn check_atomic_ctor(&mut self, elem: Ty, args: &[Expr], span: Span) -> TExpr {
+        if args.len() != 1 {
+            return self.error("E0314", "atomic construction expects one argument", span);
+        }
+        let value = self.check_expr(&args[0]);
+        let value = self.coerce(value, &elem, span);
+        TExpr {
+            kind: TExprKind::AtomicNew {
+                elem: elem.clone(),
+                value: Box::new(value),
+            },
+            ty: Ty::Atomic(Box::new(elem)),
+            span,
+            constant: None,
+        }
+    }
+
+    fn check_lock_ctor(&mut self, elem: Ty, args: &[Expr], span: Span) -> TExpr {
+        if args.len() != 1 {
+            return self.error("E0314", "lock construction expects one argument", span);
+        }
+        let value = self.check_expr(&args[0]);
+        let value = self.coerce(value, &elem, span);
+        TExpr {
+            kind: TExprKind::LockNew {
+                elem: elem.clone(),
+                value: Box::new(value),
+            },
+            ty: Ty::Lock(Box::new(elem)),
+            span,
+            constant: None,
+        }
+    }
+
+    fn check_chan_ctor(&mut self, elem: Ty, args: &[Expr], span: Span) -> TExpr {
+        if args.len() != 1 {
+            return self.error("E0314", "chan construction expects a capacity", span);
+        }
+        let cap = self.check_expr(&args[0]);
+        let cap = self.coerce(cap, &Ty::usize(), span);
+        TExpr {
+            kind: TExprKind::ChanNew {
+                elem: elem.clone(),
+                cap: Box::new(cap),
+            },
+            ty: Ty::Chan(Box::new(elem)),
+            span,
+            constant: None,
+        }
+    }
+
     fn check_get_option(&mut self, base: TExpr, index: TExpr, elem: Ty, span: Span) -> TExpr {
         let Some(def_idx) = self.ck.enum_names.get("Option").copied() else {
             return self.error("E0328", "`Option` is not available", span);
@@ -2856,6 +3311,34 @@ impl<'c, 'a> FnChecker<'c, 'a> {
                         constant: None,
                     };
                 }
+                "slice" => {
+                    if !args.is_empty() {
+                        return self.error("E0316", "`slice` takes no arguments", span);
+                    }
+                    return TExpr {
+                        kind: TExprKind::SliceNew {
+                            vec: Box::new(base),
+                            elem: elem.clone(),
+                        },
+                        ty: Ty::Slice(Box::new(elem)),
+                        span,
+                        constant: None,
+                    };
+                }
+                "ptr" => {
+                    if !args.is_empty() {
+                        return self.error("E0316", "`ptr` takes no arguments", span);
+                    }
+                    return TExpr {
+                        kind: TExprKind::Call {
+                            target: CallTarget::Runtime("oc_vec_ptr".into()),
+                            args: vec![base],
+                        },
+                        ty: Ty::Ptr(Box::new(elem)),
+                        span,
+                        constant: None,
+                    };
+                }
                 _ => {}
             }
         }
@@ -2891,6 +3374,252 @@ impl<'c, 'a> FnChecker<'c, 'a> {
                 }
             }
         }
+        if ty == Ty::Str {
+            match name {
+                "len" => {
+                    if !args.is_empty() {
+                        return self.error("E0316", "`len` takes no arguments", span);
+                    }
+                    return TExpr {
+                        kind: TExprKind::StrLen {
+                            value: Box::new(base),
+                        },
+                        ty: Ty::usize(),
+                        span,
+                        constant: None,
+                    };
+                }
+                "ptr" => {
+                    if !args.is_empty() {
+                        return self.error("E0316", "`ptr` takes no arguments", span);
+                    }
+                    return TExpr {
+                        kind: TExprKind::Call {
+                            target: CallTarget::Runtime("oc_str_ptr".into()),
+                            args: vec![base],
+                        },
+                        ty: Ty::Ptr(Box::new(Ty::Int(IntKind::U8))),
+                        span,
+                        constant: None,
+                    };
+                }
+                _ => {}
+            }
+        }
+        if let Ty::Slice(elem) = &ty {
+            match name {
+                "len" => {
+                    if !args.is_empty() {
+                        return self.error("E0316", "`len` takes no arguments", span);
+                    }
+                    return TExpr {
+                        kind: TExprKind::SliceLen {
+                            slice: Box::new(base),
+                        },
+                        ty: Ty::usize(),
+                        span,
+                        constant: None,
+                    };
+                }
+                "get" => {
+                    if args.len() != 1 {
+                        return self.error("E0316", "`get` expects one argument", span);
+                    }
+                    let idx = self.check_expr(&args[0]);
+                    let idx = self.coerce(idx, &Ty::usize(), span);
+                    return TExpr {
+                        kind: TExprKind::SliceGet {
+                            slice: Box::new(base),
+                            index: Box::new(idx),
+                            elem: (**elem).clone(),
+                        },
+                        ty: (**elem).clone(),
+                        span,
+                        constant: None,
+                    };
+                }
+                _ => {}
+            }
+        }
+        if let Some((def_idx, extra)) = self.ck.find_inst_method(&ty, name, args.len()) {
+            return self.instantiate_inst_call(def_idx, extra, base.clone(), args, span);
+        }
+        if let Ty::Ref(inner) = &ty {
+            if matches!(**inner, Ty::Struct(_) | Ty::Enum(_)) {
+                if let Some((def_idx, extra)) = self.ck.find_inst_method(inner, name, args.len()) {
+                    let value = TExpr {
+                        kind: TExprKind::Deref {
+                            value: Box::new(base.clone()),
+                        },
+                        ty: (**inner).clone(),
+                        span: base.span,
+                        constant: None,
+                    };
+                    return self.instantiate_inst_call(def_idx, extra, value, args, span);
+                }
+            }
+        }
+        if let Ty::Atomic(elem) = &ty {
+            match name {
+                "load" => {
+                    if !args.is_empty() {
+                        return self.error("E0316", "`load` takes no arguments", span);
+                    }
+                    return TExpr {
+                        kind: TExprKind::AtomicLoad {
+                            cell: Box::new(base),
+                            elem: (**elem).clone(),
+                        },
+                        ty: (**elem).clone(),
+                        span,
+                        constant: None,
+                    };
+                }
+                "store" => {
+                    if args.len() != 1 {
+                        return self.error("E0316", "`store` expects one argument", span);
+                    }
+                    let v = self.check_expr(&args[0]);
+                    let v = self.coerce(v, &elem, span);
+                    return TExpr {
+                        kind: TExprKind::AtomicStore {
+                            cell: Box::new(base),
+                            value: Box::new(v),
+                            elem: (**elem).clone(),
+                        },
+                        ty: Ty::Void,
+                        span,
+                        constant: None,
+                    };
+                }
+                "add" => {
+                    if args.len() != 1 {
+                        return self.error("E0316", "`add` expects one argument", span);
+                    }
+                    let suffix = match &**elem {
+                        Ty::Int(k) => k.name(),
+                        Ty::Float(k) => k.name(),
+                        _ => {
+                            return self.error(
+                                "E0316",
+                                "`add` requires a numeric atomic value",
+                                span,
+                            );
+                        }
+                    };
+                    let v = self.check_expr(&args[0]);
+                    let v = self.coerce(v, &elem, span);
+                    return TExpr {
+                        kind: TExprKind::Call {
+                            target: CallTarget::Runtime(format!("oc_atomic_add_{}", suffix)),
+                            args: vec![base, v],
+                        },
+                        ty: (**elem).clone(),
+                        span,
+                        constant: None,
+                    };
+                }
+                _ => {}
+            }
+        }
+        if let Ty::Lock(elem) = &ty {
+            match name {
+                "get" => {
+                    if !args.is_empty() {
+                        return self.error("E0316", "`get` takes no arguments", span);
+                    }
+                    return TExpr {
+                        kind: TExprKind::LockGet {
+                            lock: Box::new(base),
+                            elem: (**elem).clone(),
+                        },
+                        ty: (**elem).clone(),
+                        span,
+                        constant: None,
+                    };
+                }
+                "set" => {
+                    if args.len() != 1 {
+                        return self.error("E0316", "`set` expects one argument", span);
+                    }
+                    let v = self.check_expr(&args[0]);
+                    let v = self.coerce(v, &elem, span);
+                    return TExpr {
+                        kind: TExprKind::LockSet {
+                            lock: Box::new(base),
+                            value: Box::new(v),
+                            elem: (**elem).clone(),
+                        },
+                        ty: Ty::Void,
+                        span,
+                        constant: None,
+                    };
+                }
+                _ => {}
+            }
+        }
+        if let Ty::Chan(elem) = &ty {
+            match name {
+                "send" => {
+                    if args.len() != 1 {
+                        return self.error("E0316", "`send` expects one argument", span);
+                    }
+                    let v = self.check_expr(&args[0]);
+                    let v = self.coerce(v, &elem, span);
+                    return TExpr {
+                        kind: TExprKind::ChanSend {
+                            chan: Box::new(base),
+                            value: Box::new(v),
+                            elem: (**elem).clone(),
+                        },
+                        ty: Ty::Void,
+                        span,
+                        constant: None,
+                    };
+                }
+                "recv" => {
+                    if !args.is_empty() {
+                        return self.error("E0316", "`recv` takes no arguments", span);
+                    }
+                    return TExpr {
+                        kind: TExprKind::ChanRecv {
+                            chan: Box::new(base),
+                            elem: (**elem).clone(),
+                        },
+                        ty: (**elem).clone(),
+                        span,
+                        constant: None,
+                    };
+                }
+                "close" => {
+                    if !args.is_empty() {
+                        return self.error("E0316", "`close` takes no arguments", span);
+                    }
+                    return TExpr {
+                        kind: TExprKind::ChanClose {
+                            chan: Box::new(base),
+                        },
+                        ty: Ty::Void,
+                        span,
+                        constant: None,
+                    };
+                }
+                "len" => {
+                    if !args.is_empty() {
+                        return self.error("E0316", "`len` takes no arguments", span);
+                    }
+                    return TExpr {
+                        kind: TExprKind::ChanLen {
+                            chan: Box::new(base),
+                        },
+                        ty: Ty::usize(),
+                        span,
+                        constant: None,
+                    };
+                }
+                _ => {}
+            }
+        }
         if let Some(call) = self.check_ufcs(base, name, args, span) {
             return call;
         }
@@ -2899,6 +3628,99 @@ impl<'c, 'a> FnChecker<'c, 'a> {
             format!("no method `{}` on type `{}`", name, ty),
             span,
         )
+    }
+
+    fn instantiate_inst_call(
+        &mut self,
+        def_idx: usize,
+        extra: Vec<(String, Ty)>,
+        base: TExpr,
+        args: &[Expr],
+        span: Span,
+    ) -> TExpr {
+        let def = self.ck.fn_defs[def_idx].clone();
+        let total = args.len() + 1;
+        if def.params.len() != total {
+            return self.error(
+                "E0321",
+                format!(
+                    "`{}` expects {} argument(s), found {}",
+                    def.name,
+                    def.params.len().saturating_sub(1),
+                    total - 1
+                ),
+                span,
+            );
+        }
+        let mut checked_args = vec![base];
+        for a in args {
+            checked_args.push(self.check_expr(a));
+        }
+        let mut subst: HashMap<String, Ty> = extra.iter().cloned().collect();
+        let mut targs = Vec::new();
+        for _ in &def.generics {
+            targs.push(self.ck.fresh_infer());
+        }
+        for (i, g) in def.generics.iter().enumerate() {
+            subst.insert(g.name.clone(), targs[i].clone());
+        }
+        let param_tys: Vec<Ty> = def
+            .params
+            .iter()
+            .map(|p| self.ck.resolve_type_expr(&p.ty, &subst))
+            .collect();
+        for (param, arg) in param_tys.iter().zip(checked_args.iter()) {
+            self.ck.unify(param, &arg.ty, span);
+        }
+        let concrete: Vec<Ty> = targs.iter().map(|t| self.ck.resolve_ty(t)).collect();
+        if concrete
+            .iter()
+            .any(|t| matches!(t, Ty::Infer(_) | Ty::Param(_)))
+        {
+            return self.error(
+                "E0213",
+                format!("could not infer all type arguments for `{}`", def.name),
+                span,
+            );
+        }
+        let extra_concrete: Vec<(String, Ty)> = extra
+            .into_iter()
+            .map(|(n, t)| (n, self.ck.resolve_ty(&t)))
+            .collect();
+        let id = match self
+            .ck
+            .instantiate_fn_extra(def_idx, concrete, extra_concrete)
+        {
+            Ok(id) => id,
+            Err(()) => {
+                return TExpr {
+                    kind: TExprKind::Void,
+                    ty: Ty::Void,
+                    span,
+                    constant: None,
+                };
+            }
+        };
+        let func = self.ck.program.fn_by_id(id).clone();
+        let mut final_args = Vec::new();
+        for (arg, param) in checked_args.into_iter().zip(func.params.iter()) {
+            final_args.push(self.coerce(arg, &param.ty, span));
+        }
+        let out = TExpr {
+            kind: TExprKind::Call {
+                target: CallTarget::Fn(id),
+                args: final_args,
+            },
+            ty: func.ret.clone(),
+            span,
+            constant: None,
+        };
+        let constant = if func.is_pure || func.is_static {
+            self.ck.fold(&out)
+        } else {
+            None
+        };
+        TExpr { constant, ..out }
     }
 
     fn check_ufcs(&mut self, base: TExpr, name: &str, args: &[Expr], span: Span) -> Option<TExpr> {
@@ -2940,10 +3762,29 @@ impl<'c, 'a> FnChecker<'c, 'a> {
         let resolved = self.resolve_type(ty);
         match self.ck.resolve_ty(&resolved) {
             Ty::Struct(id) => self.check_struct_construct(id, args, span, true),
-            Ty::Enum(_) => self.error("E0317", "`make` on enums is not supported", span),
+            Ty::Enum(id) => {
+                if args.len() != 1 {
+                    return self.error(
+                        "E0317",
+                        "`make` on an enum expects exactly one value argument",
+                        span,
+                    );
+                }
+                let value = self.check_expr(&args[0]);
+                let value = self.coerce(value, &Ty::Enum(id), span);
+                TExpr {
+                    kind: TExprKind::NewEnum {
+                        enum_id: id,
+                        value: Box::new(value),
+                    },
+                    ty: Ty::Ref(Box::new(Ty::Enum(id))),
+                    span,
+                    constant: None,
+                }
+            }
             other => self.error(
                 "E0318",
-                format!("`make` expects a struct type, found `{}`", other),
+                format!("`make` expects a struct or enum type, found `{}`", other),
                 span,
             ),
         }
@@ -3397,6 +4238,18 @@ impl<'c, 'a> FnChecker<'c, 'a> {
             ExprKind::Int(v) => Ty::Value(*v),
             ExprKind::Call { callee, args } => {
                 if let ExprKind::Var(name) = &callee.kind {
+                    if name == "ref" {
+                        if args.len() != 1 {
+                            self.ck.diags.items.push(Diagnostic::error(
+                                "E0209",
+                                "`ref` expects exactly one type argument",
+                                expr.span,
+                            ));
+                            return Ty::Void;
+                        }
+                        let inner = self.expr_to_ty(&args[0]);
+                        return Ty::Ref(Box::new(inner));
+                    }
                     if name == "vec" {
                         if args.len() != 1 {
                             self.ck.diags.items.push(Diagnostic::error(

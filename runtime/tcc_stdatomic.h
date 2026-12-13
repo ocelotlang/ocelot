@@ -41,6 +41,8 @@ static inline int oc_tcc_cas_u32(uint32_t *p, uint32_t *e, uint32_t v)
 #define atomic_thread_fence(o) ((void)0)
 #define atomic_flag_test_and_set_explicit(f, o) ({ int __oc_t = *(f); *(f) = 1; __oc_t; })
 #define atomic_flag_clear_explicit(f, o) (*(f) = 0)
+#define atomic_flag_test_and_set(f) atomic_flag_test_and_set_explicit(f, 0)
+#define atomic_flag_clear(f) atomic_flag_clear_explicit(f, 0)
 
 static inline int oc_tcc_popcountll(unsigned long long x)
 {

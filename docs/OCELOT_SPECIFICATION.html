@@ -112,15 +112,15 @@ redefined or shadowed, and need no import or namespace.</p>
 </tr>
 <tr class="even">
 <td><code>chan(T)</code></td>
-<td>bounded MPMC channel (planned)</td>
+<td>bounded MPMC channel</td>
 </tr>
 <tr class="odd">
 <td><code>atomic(T)</code></td>
-<td>atomic cell (planned)</td>
+<td>atomic cell</td>
 </tr>
 <tr class="even">
 <td><code>lock(T)</code></td>
-<td>mutex that owns its data (planned)</td>
+<td>mutex that owns its data</td>
 </tr>
 </tbody>
 </table>
@@ -136,24 +136,36 @@ type vec(T):
     cap  usize</code></pre>
 <p>Construction is <code>vec(T)(n)</code>. Methods are
 <code>push</code>, <code>pop</code>, <code>len</code>,
-<code>slice</code>, <code>clear</code> and so on. Indexing
+<code>slice</code>, <code>ptr</code>, <code>get</code>,
+<code>set</code> and <code>clear</code>. Indexing
 <code>v[i]</code> is bounds-checked. The compiler knows
 <code>vec</code> directly, so it can special-case growth, bulk copies
 and <code>par for</code> over <code>range(v.len)</code>.</p>
+<p><code>chan(T)(cap)</code> creates a bounded MPMC channel with
+<code>send</code>, <code>recv</code>, <code>close</code> and
+<code>len</code> methods. <code>atomic(T)(value)</code> creates an
+atomic cell with <code>load</code>, <code>store</code> and
+<code>add</code>. <code>lock(T)(value)</code> creates a lock owning a
+value, with <code>get</code> and <code>set</code>.</p>
+<p>A slice <code>[]T</code> is a GC-managed view with <code>.len</code>
+and bounds-checked indexing. <code>vec.slice()</code> returns one over
+the vector's storage. <code>vec.ptr()</code> and
+<code>str.ptr()</code> return a raw <code>ptr(T)</code>, which is not
+traced by the GC and can be indexed for FFI.</p>
 <h3 id="traits-types-refs">Traits, types, refs</h3>
 <pre><code>trait Num:
-    pure fn zero() Self
+    pure fn zero(x Self) Self
     pure fn add(a Self, b Self) Self
 
 inst Num of i32:
-    pure fn zero() i32:
+    pure fn zero(x Self) i32:
         return 0
 
-    pure fn add(a i32, b i32) i32:
+    pure fn add(a Self, b Self) i32:
         return a + b
 
 inst Num of vec(T) where T: Num:       # generic instance
-    pure fn zero() vec(T):
+    pure fn zero(x Self) vec(T):
         return vec(T)(0)
     ...
 
@@ -165,18 +177,20 @@ enum Option(T):
     some(T)
     none</code></pre>
 <ul>
+<li><code>inst</code> methods are collected and dispatched statically
+from the receiver type. <code>Self</code> is substituted with the
+instance target, and instance <code>where</code> clauses are checked
+before dispatch.</li>
 <li><code>ref T</code> is non-null, auto-dereferenced and traced by the
-GC. Nullable is <code>Option(ref T)</code>, niche-optimized to a
-nullable C pointer.</li>
+GC. Nullable is <code>Option(ref T)</code>.</li>
 <li><code>T(...)</code> constructs a value type directly, without heap
 allocation. <code>make T(...)</code> returns a <code>ref T</code>
-allocated in the GC heap. There is no <code>new</code> keyword.
-<code>alloc(T, n)</code> returns a <code>ref T</code> to a buffer whose
-length lives in the object header. <code>alloc_uninit(T, n)</code> is
-for pointer-free <code>T</code> only.</li>
-<li>User code uses slices <code>[]T</code> (base ref plus offset and
-length) with bounds checks. Unchecked buffer indexing is only allowed in
-<code>trusted:</code> blocks.</li>
+allocated in the GC heap and also works on enums. There is no
+<code>new</code> keyword. <code>alloc(T, n)</code> is not implemented
+yet.</li>
+<li>Enum payloads are traced by the collector, including nested enums
+and references.</li>
+<li>User code uses slices <code>[]T</code> with bounds checks.</li>
 <li>There is no <code>free</code>.</li>
 <li>Escape analysis can still turn non-escaping <code>make</code> into
 stack or scalar-replaced values. Most small temporaries never reach the
@@ -618,9 +632,9 @@ OpenMP)</h2>
     par:
         task: load_assets()
         task: build_index()</code></pre>
-<p>Planned primitives are <code>chan(T)</code>, <code>atomic(T)</code>
-and <code>lock(T)</code>. They are reserved words like
-<code>vec</code> (§1).</p>
+<p>The primitives <code>chan(T)</code>, <code>atomic(T)</code> and
+<code>lock(T)</code> are reserved words like <code>vec</code>
+(§1).</p>
 <h3 id="51-runtime-design">5.1 Runtime design</h3>
 <ul>
 <li><strong>Workers:</strong> one per available CPU

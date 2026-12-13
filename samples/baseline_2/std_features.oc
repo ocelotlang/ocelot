@@ -1,0 +1,51 @@
+trait Show:
+    pure fn show(x Self) str
+
+inst Show of i32:
+    pure fn show(x Self) str:
+        return "int"
+
+fn label(T)(x T) str where T: Show:
+    return x.show()
+
+test "strings":
+    assert "ab".len == 2
+    assert "abc" < "abd"
+    assert "x" + "y" == "xy"
+
+test "slices":
+    var v = vec(i32)(3)
+    v[0] = 1
+    v[1] = 2
+    v[2] = 3
+    var s = v.slice()
+    assert s.len == 3
+    assert s[1] == 2
+    s[1] = 9
+    assert v[1] == 9
+
+test "traits":
+    assert label(1) == "int"
+
+test "atomics and locks":
+    var a = atomic(i32)(1)
+    assert a.load() == 1
+    a.store(3)
+    assert a.add(4) == 7
+    var l = lock(i32)(2)
+    l.set(l.get() + 5)
+    assert l.get() == 7
+
+test "channels":
+    var c = chan(i32)(2)
+    c.send(4)
+    c.send(5)
+    assert c.recv() == 4
+    assert c.recv() == 5
+
+test "pointers":
+    var v = vec(i32)(2)
+    v[0] = 1
+    var p = v.ptr()
+    p[0] = 8
+    assert v[0] == 8

@@ -96,17 +96,37 @@ fn main():
 
 ### 1.2 Strings: `str`
 
-`str` is an immutable string. It is represented as a NUL-terminated C string, copied by pointer on assignment and never mutated in place; `+` allocates a fresh string.
+`str` is an immutable string. It is represented as a NUL-terminated C string, copied by pointer on assignment and never mutated in place; `+` allocates a fresh, GC-managed string.
 
 ```
 var greeting str = "hello " + "world"   # concatenation
 print(greeting)                          # hello world
+print(greeting.len)                      # 11
 if greeting == "hello world": ...        # comparison
+if greeting < "zebra": ...               # lexicographic ordering
 ```
 
-- String literals, `+`, `==`/`!=`, ordering, and `print` are supported.
+- String literals, `+`, `==`/`!=`, lexicographic ordering (`<`, `<=`, `>`, `>=`), `.len`, and `print` are supported.
 - `str` is accepted anywhere a type is expected, including parameters: `fn say(x str)`.
-- No interpolation or slicing yet; build new strings with `+` and the prelude helpers.
+- `.ptr()` returns a raw `ptr(u8)` to the string bytes for FFI.
+- No interpolation or slicing yet; build new strings with `+`.
+- Concatenated strings are allocated in the GC heap and traced by the collector.
+
+### Slices: `[]T`
+
+A slice is a GC-managed view over contiguous elements. The compiler knows the element type, so indexing is bounds-checked.
+
+```
+var xs = vec(i32)(3)
+var view []i32 = xs.slice()
+print(view.len)
+view[0] = 7
+print(xs[0])
+```
+
+- `vec(T)` has `slice()` and `ptr()` methods.
+- Slices have `.len` and indexing. `.get(i)` returns the element with the same bounds check.
+- `xs.slice()` shares the vector's backing storage; it does not copy.
 
 ### Generics: `(T, T2)`
 
@@ -143,10 +163,10 @@ These are reserved words. They are always in scope, cannot be redefined or shado
 
 | word        | meaning                              |
 | ----------- | ------------------------------------ |
-| `vec(T)` | growable contiguous array, GC-backed |
-| `chan(T)`   | bounded MPMC channel (planned)       |
-| `atomic(T)` | atomic cell (planned)                |
-| `lock(T)`   | mutex that owns its data (planned)   |
+| `vec(T)`    | growable contiguous array, GC-backed |
+| `chan(T)`   | bounded MPMC channel                 |
+| `atomic(T)` | atomic cell                          |
+| `lock(T)`   | mutex that owns its data             |
 
 `Option(T)`, `Result(T, E)` and `Future(T)` are ordinary generic types defined in the always-imported prelude. They are not reserved, but they are in scope without qualification.
 
@@ -160,24 +180,44 @@ type vec(T):
     cap  usize
 ```
 
-Construction is `vec(T)(n)`. Methods are `push`, `pop`, `len`, `slice`, `clear` and so on. Indexing `v[i]` is bounds-checked. The compiler knows `vec` directly, so it can special-case growth, bulk copies and `par for` over `range(v.len)`.
+Construction is `vec(T)(n)`. Methods are `push`, `pop`, `len`, `slice`, `ptr`, `get`, `set` and `clear`. Indexing `v[i]` is bounds-checked. The compiler knows `vec` directly, so it can special-case growth, bulk copies and `par for` over `range(v.len)`.
+
+`chan(T)(cap)` creates a bounded MPMC channel. Methods are `send`, `recv`, `close` and `len`; sends block while full and receives block while empty.
+
+`atomic(T)(value)` creates an atomic cell. Methods are `load`, `store` and `add` (numeric types).
+
+`lock(T)(value)` creates a mutex owning a value. Methods are `get` and `set`.
+
+### Raw pointers: `ptr(T)`
+
+`ptr(T)` is a non-traced C pointer, used for FFI and unchecked access. It can be null, indexed with `p[i]`, and obtained from `vec.ptr()` or `str.ptr()`. Unlike `ref T`, raw pointers are never scanned or freed by the GC.
+
+```
+extern "C" fn puts(s ptr(u8)) i32 :: "puts"
+
+fn main():
+    var xs = vec(i32)(2)
+    var p = xs.ptr()
+    p[0] = 42
+    puts("hello")
+```
 
 ### Traits, types, refs
 
 ```
 trait Num:
-    pure fn zero() Self
+    pure fn zero(x Self) Self
     pure fn add(a Self, b Self) Self
 
 inst Num of i32:
-    pure fn zero() i32:
+    pure fn zero(x Self) i32:
         return 0
 
-    pure fn add(a i32, b i32) i32:
+    pure fn add(a Self, b Self) i32:
         return a + b
 
 inst Num of vec(T) where T: Num:       # generic instance
-    pure fn zero() vec(T):
+    pure fn zero(x Self) vec(T):
         return vec(T)(0)
     ...
 
@@ -190,9 +230,13 @@ enum Option(T):
     none
 ```
 
-- `ref T` is non-null, auto-dereferenced and traced by the GC. Nullable is `Option(ref T)`, niche-optimized to a nullable C pointer.
-- `T(...)` constructs a value type directly, without heap allocation. `make T(...)` returns a `ref T` allocated in the GC heap. There is no `new` keyword. `alloc(T, n)` returns a `ref T` to a buffer whose length lives in the object header. `alloc_uninit(T, n)` is for pointer-free `T` only.
-- User code uses slices `[]T` (base ref plus offset and length) with bounds checks. Unchecked buffer indexing is only allowed in `trusted:` blocks.
+- `inst` methods are collected and dispatched statically from the receiver type. `Self` is substituted with the instance target, and `where` clauses on an instance are checked before dispatch.
+- Generic instance targets such as `vec(T)` bind their free type variables when the receiver is matched.
+- There is no `dyn Trait` and no runtime trait lookup; generic code is monomorphized.
+- `ref T` is non-null, auto-dereferenced and traced by the GC. Nullable is `Option(ref T)`.
+- `T(...)` constructs a value type directly, without heap allocation. `make T(...)` returns a `ref T` allocated in the GC heap; `make` also works on enums. There is no `new` keyword. `alloc(T, n)` is not implemented yet.
+- Enums with payloads are traced by the collector, including nested enums and references.
+- User code uses slices `[]T` with bounds checks.
 - There is no `free`.
 - Escape analysis can still turn non-escaping `make` into stack or scalar-replaced values. Most small temporaries never reach the GC.
 
@@ -431,7 +475,7 @@ fn main():
         task: build_index()
 ```
 
-Planned primitives are `chan(T)`, `atomic(T)` and `lock(T)`. They are reserved words like `vec` (§1).
+The primitives `chan(T)`, `atomic(T)` and `lock(T)` are reserved words like `vec` (§1).
 
 ### 5.1 Runtime design
 

@@ -148,6 +148,44 @@ fn inst_text(inst: &Inst, _func: &Function) -> String {
                 .collect::<Vec<_>>()
                 .join(", ")
         ),
+        Inst::NewEnum {
+            dst,
+            enum_id,
+            value,
+        } => format!("v{} = new enum #{} (v{})", dst, enum_id, value),
+        Inst::SliceNew { dst, vec, elem } => {
+            format!("v{} = slice<{}>(v{})", dst, elem, vec)
+        }
+        Inst::SliceLen { dst, slice } => format!("v{} = slice.len(v{})", dst, slice),
+        Inst::SlicePtr {
+            dst,
+            slice,
+            index,
+            elem,
+        } => format!("v{} = slice.get<{}>(v{}, v{})", dst, elem, slice, index),
+        Inst::AtomicNew { dst, elem, value } => {
+            format!("v{} = atomic<{}>(v{})", dst, elem, value)
+        }
+        Inst::AtomicLoad { dst, cell, elem } => {
+            format!("v{} = atomic.load<{}>(v{})", dst, elem, cell)
+        }
+        Inst::AtomicStore { cell, value, elem } => {
+            format!("atomic.store<{}>(v{}, v{})", elem, cell, value)
+        }
+        Inst::LockNew { dst, elem, value } => {
+            format!("v{} = lock<{}>(v{})", dst, elem, value)
+        }
+        Inst::LockGet { dst, lock, elem } => format!("v{} = lock.get<{}>(v{})", dst, elem, lock),
+        Inst::LockSet { lock, value, elem } => {
+            format!("lock.set<{}>(v{}, v{})", elem, lock, value)
+        }
+        Inst::ChanNew { dst, elem, cap } => format!("v{} = chan<{}>(v{})", dst, elem, cap),
+        Inst::ChanSend { chan, value, elem } => {
+            format!("chan.send<{}>(v{}, v{})", elem, chan, value)
+        }
+        Inst::ChanRecv { dst, chan, elem } => format!("v{} = chan.recv<{}>(v{})", dst, elem, chan),
+        Inst::ChanClose { chan } => format!("chan.close(v{})", chan),
+        Inst::ChanLen { dst, chan } => format!("v{} = chan.len(v{})", dst, chan),
         Inst::EnumNew {
             dst,
             enum_id,

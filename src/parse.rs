@@ -1693,6 +1693,21 @@ impl<'a> Parser<'a> {
                     span: start,
                 }
             }
+            TokenKind::Ref => {
+                self.bump();
+                let inner = self.parse_primary();
+                let span = start.merge(inner.span);
+                Expr {
+                    kind: ExprKind::Call {
+                        callee: Box::new(Expr {
+                            kind: ExprKind::Var("ref".into()),
+                            span: start,
+                        }),
+                        args: vec![inner],
+                    },
+                    span,
+                }
+            }
             TokenKind::Ident(name) => {
                 self.bump();
                 Expr {

@@ -1165,7 +1165,7 @@ impl Builder {
                         });
                     }
                     _ => {
-                        let ptr = self.value(Ty::Ref(Box::new(target.ty.clone())));
+                        let ptr = self.value(Ty::Ptr(Box::new(target.ty.clone())));
                         self.emit(Inst::ElemPtr {
                             dst: ptr,
                             base: base_v,
@@ -1180,6 +1180,42 @@ impl Builder {
                         });
                     }
                 }
+            }
+            TExprKind::SliceGet { slice, index, elem } => {
+                let slice_v = self.lower_expr(slice);
+                let index_v = self.lower_expr(index);
+                let ptr = self.value(Ty::Ptr(Box::new(elem.clone())));
+                self.emit(Inst::SlicePtr {
+                    dst: ptr,
+                    slice: slice_v,
+                    index: index_v,
+                    elem: elem.clone(),
+                });
+                let new = if op == AssignOp::Assign {
+                    self.lower_expr(value)
+                } else {
+                    let old = self.value(elem.clone());
+                    self.emit(Inst::Load {
+                        dst: old,
+                        ptr,
+                        ty: elem.clone(),
+                    });
+                    let rhs = self.lower_expr(value);
+                    let dst = self.value(elem.clone());
+                    self.emit(Inst::Bin {
+                        dst,
+                        op: assign_binop(op),
+                        ty: elem.clone(),
+                        lhs: old,
+                        rhs,
+                    });
+                    dst
+                };
+                self.emit(Inst::Store {
+                    ptr,
+                    value: new,
+                    ty: elem.clone(),
+                });
             }
             _ => {}
         }
@@ -1238,6 +1274,26 @@ impl Builder {
                         op: UnOp::Not,
                         ty: Ty::Bool,
                         value: eq,
+                    });
+                    return dst;
+                }
+                if lhs.ty == Ty::Str && matches!(op, BinOp::Lt | BinOp::Le | BinOp::Gt | BinOp::Ge)
+                {
+                    let cmp = self.value(Ty::i32());
+                    self.emit(Inst::Call {
+                        dst: Some(cmp),
+                        target: FnRef::Runtime("oc_str_cmp".into()),
+                        args: vec![a, b],
+                        ret: Ty::i32(),
+                    });
+                    let zero = self.const_value(ConstValue::Int(0), Ty::i32());
+                    let dst = self.value(Ty::Bool);
+                    self.emit(Inst::Cmp {
+                        dst,
+                        op: *op,
+                        ty: Ty::i32(),
+                        lhs: cmp,
+                        rhs: zero,
                     });
                     return dst;
                 }
@@ -1384,7 +1440,7 @@ impl Builder {
                     });
                     dst
                 } else {
-                    let ptr = self.value(Ty::Ref(Box::new(elem.clone())));
+                    let ptr = self.value(Ty::Ptr(Box::new(elem.clone())));
                     self.emit(Inst::ElemPtr {
                         dst: ptr,
                         base: base_v,
@@ -1395,6 +1451,175 @@ impl Builder {
                     self.emit(Inst::Load { dst, ptr, ty: elem });
                     dst
                 }
+            }
+            TExprKind::SliceGet { slice, index, elem } => {
+                let slice_v = self.lower_expr(slice);
+                let index_v = self.lower_expr(index);
+                let ptr = self.value(Ty::Ptr(Box::new(elem.clone())));
+                self.emit(Inst::SlicePtr {
+                    dst: ptr,
+                    slice: slice_v,
+                    index: index_v,
+                    elem: elem.clone(),
+                });
+                let dst = self.value(elem.clone());
+                self.emit(Inst::Load {
+                    dst,
+                    ptr,
+                    ty: elem.clone(),
+                });
+                dst
+            }
+            TExprKind::SliceNew { vec, elem } => {
+                let vec_v = self.lower_expr(vec);
+                let dst = self.value(Ty::Slice(Box::new(elem.clone())));
+                self.emit(Inst::SliceNew {
+                    dst,
+                    vec: vec_v,
+                    elem: elem.clone(),
+                });
+                dst
+            }
+            TExprKind::SliceLen { slice } => {
+                let slice_v = self.lower_expr(slice);
+                let dst = self.value(Ty::usize());
+                self.emit(Inst::SliceLen {
+                    dst,
+                    slice: slice_v,
+                });
+                dst
+            }
+            TExprKind::StrLen { value } => {
+                let value_v = self.lower_expr(value);
+                let dst = self.value(Ty::usize());
+                self.emit(Inst::Call {
+                    dst: Some(dst),
+                    target: FnRef::Runtime("oc_str_len".into()),
+                    args: vec![value_v],
+                    ret: Ty::usize(),
+                });
+                dst
+            }
+            TExprKind::AtomicNew { elem, value } => {
+                let value_v = self.lower_expr(value);
+                let dst = self.value(Ty::Atomic(Box::new(elem.clone())));
+                self.emit(Inst::AtomicNew {
+                    dst,
+                    elem: elem.clone(),
+                    value: value_v,
+                });
+                dst
+            }
+            TExprKind::AtomicLoad { cell, elem } => {
+                let cell_v = self.lower_expr(cell);
+                let dst = self.value(elem.clone());
+                self.emit(Inst::AtomicLoad {
+                    dst,
+                    cell: cell_v,
+                    elem: elem.clone(),
+                });
+                dst
+            }
+            TExprKind::AtomicStore { cell, value, elem } => {
+                let cell_v = self.lower_expr(cell);
+                let value_v = self.lower_expr(value);
+                self.emit(Inst::AtomicStore {
+                    cell: cell_v,
+                    value: value_v,
+                    elem: elem.clone(),
+                });
+                self.const_value(ConstValue::Unit, Ty::Void)
+            }
+            TExprKind::LockNew { elem, value } => {
+                let value_v = self.lower_expr(value);
+                let dst = self.value(Ty::Lock(Box::new(elem.clone())));
+                self.emit(Inst::LockNew {
+                    dst,
+                    elem: elem.clone(),
+                    value: value_v,
+                });
+                dst
+            }
+            TExprKind::LockGet { lock, elem } => {
+                let lock_v = self.lower_expr(lock);
+                let dst = self.value(elem.clone());
+                self.emit(Inst::LockGet {
+                    dst,
+                    lock: lock_v,
+                    elem: elem.clone(),
+                });
+                dst
+            }
+            TExprKind::LockSet { lock, value, elem } => {
+                let lock_v = self.lower_expr(lock);
+                let value_v = self.lower_expr(value);
+                self.emit(Inst::LockSet {
+                    lock: lock_v,
+                    value: value_v,
+                    elem: elem.clone(),
+                });
+                self.const_value(ConstValue::Unit, Ty::Void)
+            }
+            TExprKind::ChanNew { elem, cap } => {
+                let cap_v = self.lower_expr(cap);
+                let dst = self.value(Ty::Chan(Box::new(elem.clone())));
+                self.emit(Inst::ChanNew {
+                    dst,
+                    elem: elem.clone(),
+                    cap: cap_v,
+                });
+                dst
+            }
+            TExprKind::ChanSend { chan, value, elem } => {
+                let chan_v = self.lower_expr(chan);
+                let value_v = self.lower_expr(value);
+                self.emit(Inst::ChanSend {
+                    chan: chan_v,
+                    value: value_v,
+                    elem: elem.clone(),
+                });
+                self.const_value(ConstValue::Unit, Ty::Void)
+            }
+            TExprKind::ChanRecv { chan, elem } => {
+                let chan_v = self.lower_expr(chan);
+                let dst = self.value(elem.clone());
+                self.emit(Inst::ChanRecv {
+                    dst,
+                    chan: chan_v,
+                    elem: elem.clone(),
+                });
+                dst
+            }
+            TExprKind::ChanClose { chan } => {
+                let chan_v = self.lower_expr(chan);
+                self.emit(Inst::ChanClose { chan: chan_v });
+                self.const_value(ConstValue::Unit, Ty::Void)
+            }
+            TExprKind::ChanLen { chan } => {
+                let chan_v = self.lower_expr(chan);
+                let dst = self.value(Ty::usize());
+                self.emit(Inst::ChanLen { dst, chan: chan_v });
+                dst
+            }
+            TExprKind::NewEnum { enum_id, value } => {
+                let value_v = self.lower_expr(value);
+                let dst = self.value(expr.ty.clone());
+                self.emit(Inst::NewEnum {
+                    dst,
+                    enum_id: *enum_id,
+                    value: value_v,
+                });
+                dst
+            }
+            TExprKind::Deref { value } => {
+                let ptr = self.lower_expr(value);
+                let dst = self.value(expr.ty.clone());
+                self.emit(Inst::Load {
+                    dst,
+                    ptr,
+                    ty: expr.ty.clone(),
+                });
+                dst
             }
             TExprKind::Cast { value, to } => {
                 let v = self.lower_expr(value);

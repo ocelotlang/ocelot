@@ -5,6 +5,8 @@
 #include <stddef.h>
 #include <stdint.h>
 
+#include "oc_atomic.h"
+
 #define OC_HEADER_SIZE 8
 #define OC_AUTO 0
 
@@ -35,6 +37,49 @@ typedef struct oc_vec {
     size_t elem_size;
     uint32_t data_desc;
 } oc_vec;
+
+typedef struct oc_slice {
+    uint64_t __oc_header;
+    void *data;
+    size_t len;
+    size_t elem_size;
+} oc_slice;
+
+#define OC_DESC_DUMMY 0u
+#define OC_DESC_VECTOR 1u
+#define OC_DESC_SLICE 2u
+#define OC_DESC_BYTES 3u
+#define OC_DESC_ATOMIC 4u
+#define OC_DESC_LOCK 5u
+#define OC_DESC_CHAN 6u
+
+typedef struct oc_atomic {
+    uint64_t __oc_header;
+    oc_atomic_flag lock;
+    void *value;
+    size_t elem_size;
+} oc_atomic;
+
+typedef struct oc_lock {
+    uint64_t __oc_header;
+    oc_atomic_flag lock;
+    void *value;
+    size_t elem_size;
+} oc_lock;
+
+typedef struct oc_chan {
+    uint64_t __oc_header;
+    oc_atomic_flag lock;
+    void *data;
+    size_t cap;
+    size_t len;
+    size_t head;
+    size_t elem_size;
+    uint32_t data_desc;
+    oc_atomic_u32 data_seq;
+    oc_atomic_u32 space_seq;
+    int closed;
+} oc_chan;
 
 #define OC_ROOT_REF 0xFFFFFFFFu
 
@@ -124,6 +169,36 @@ void *oc_vec_get(oc_vec *v, size_t index);
 void oc_vec_set(oc_vec *v, size_t index, const void *elem, size_t elem_size);
 size_t oc_vec_len(oc_vec *v);
 void oc_vec_clear(oc_vec *v);
+void *oc_vec_ptr(oc_vec *v);
+oc_slice *oc_slice_new(oc_vec *v, size_t elem_size);
+size_t oc_slice_len(oc_slice *s);
+void *oc_slice_ptr(oc_slice *s, size_t index, size_t elem_size);
+size_t oc_str_len(const char *s);
+int oc_str_cmp(const char *a, const char *b);
+uint8_t *oc_str_ptr(const char *s);
+oc_atomic *oc_atomic_new(uint32_t value_desc, size_t elem_size, const void *init);
+void oc_atomic_cell_load(oc_atomic *a, void *out, size_t size);
+void oc_atomic_cell_store(oc_atomic *a, const void *v, size_t size);
+int8_t oc_atomic_add_i8(oc_atomic *a, int8_t v);
+int16_t oc_atomic_add_i16(oc_atomic *a, int16_t v);
+int32_t oc_atomic_add_i32(oc_atomic *a, int32_t v);
+int64_t oc_atomic_add_i64(oc_atomic *a, int64_t v);
+uint8_t oc_atomic_add_u8(oc_atomic *a, uint8_t v);
+uint16_t oc_atomic_add_u16(oc_atomic *a, uint16_t v);
+uint32_t oc_atomic_add_u32(oc_atomic *a, uint32_t v);
+uint64_t oc_atomic_add_u64(oc_atomic *a, uint64_t v);
+intptr_t oc_atomic_add_isize(oc_atomic *a, intptr_t v);
+uintptr_t oc_atomic_add_usize(oc_atomic *a, uintptr_t v);
+float oc_atomic_add_f32(oc_atomic *a, float v);
+double oc_atomic_add_f64(oc_atomic *a, double v);
+oc_lock *oc_lock_new(uint32_t value_desc, size_t elem_size, const void *init);
+void oc_lock_get(oc_lock *l, void *out, size_t size);
+void oc_lock_set(oc_lock *l, const void *v, size_t size);
+oc_chan *oc_chan_new(size_t cap, size_t elem_size, uint32_t data_desc);
+void oc_chan_send(oc_chan *c, const void *v, size_t elem_size);
+void oc_chan_recv(oc_chan *c, void *out, size_t elem_size);
+void oc_chan_close(oc_chan *c);
+size_t oc_chan_len(oc_chan *c);
 
 typedef void (*oc_par_body)(void *ctx, size_t lo, size_t hi);
 void oc_parallel_for(size_t lo, size_t hi, size_t grain, oc_par_body body, void *ctx);

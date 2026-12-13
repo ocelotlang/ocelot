@@ -121,9 +121,13 @@ pub enum Ty {
     Int(IntKind),
     Float(FloatKind),
     Ref(Box<Ty>),
+    Ptr(Box<Ty>),
     Vector(Box<Ty>),
     Future(Box<Ty>),
     Slice(Box<Ty>),
+    Chan(Box<Ty>),
+    Atomic(Box<Ty>),
+    Lock(Box<Ty>),
     Fn(Vec<Ty>, Box<Ty>),
     Struct(StructId),
     Enum(EnumId),
@@ -168,13 +172,15 @@ impl Ty {
 
     pub fn contains_refs(&self, structs: &[crate::sem::program::StructInfo]) -> bool {
         match self {
-            Ty::Ref(_) | Ty::Vector(_) | Ty::Future(_) | Ty::Slice(_) => true,
+            Ty::Ref(_) | Ty::Vector(_) | Ty::Future(_) | Ty::Slice(_) | Ty::Str => true,
+            Ty::Chan(_) | Ty::Atomic(_) | Ty::Lock(_) => true,
             Ty::Struct(id) => structs
                 .get(*id as usize)
                 .map(|s| s.fields.iter().any(|f| f.ty.contains_refs(structs)))
                 .unwrap_or(false),
             Ty::Enum(_) => true,
             Ty::Array(inner, _) => inner.contains_refs(structs),
+            Ty::Ptr(_) => false,
             _ => false,
         }
     }
@@ -189,9 +195,13 @@ impl fmt::Display for Ty {
             Ty::Int(k) => write!(f, "{}", k.name()),
             Ty::Float(k) => write!(f, "{}", k.name()),
             Ty::Ref(t) => write!(f, "ref {}", t),
+            Ty::Ptr(t) => write!(f, "ptr({})", t),
             Ty::Vector(t) => write!(f, "vec({})", t),
             Ty::Future(t) => write!(f, "Future({})", t),
             Ty::Slice(t) => write!(f, "[]{}", t),
+            Ty::Chan(t) => write!(f, "chan({})", t),
+            Ty::Atomic(t) => write!(f, "atomic({})", t),
+            Ty::Lock(t) => write!(f, "lock({})", t),
             Ty::Fn(params, ret) => {
                 write!(f, "fn(")?;
                 for (i, param) in params.iter().enumerate() {
@@ -282,9 +292,13 @@ pub fn mangle_ty(
         Ty::Int(k) => k.name().into(),
         Ty::Float(k) => k.name().into(),
         Ty::Ref(t) => format!("ref_{}", mangle_ty(t, structs, enums)),
+        Ty::Ptr(t) => format!("ptr_{}", mangle_ty(t, structs, enums)),
         Ty::Vector(t) => format!("vec_{}", mangle_ty(t, structs, enums)),
         Ty::Future(t) => format!("future_{}", mangle_ty(t, structs, enums)),
         Ty::Slice(t) => format!("slice_{}", mangle_ty(t, structs, enums)),
+        Ty::Chan(t) => format!("chan_{}", mangle_ty(t, structs, enums)),
+        Ty::Atomic(t) => format!("atomic_{}", mangle_ty(t, structs, enums)),
+        Ty::Lock(t) => format!("lock_{}", mangle_ty(t, structs, enums)),
         Ty::Fn(params, ret) => {
             let mut out = String::from("fn_");
             for param in params {
