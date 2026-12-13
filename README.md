@@ -9,6 +9,8 @@ Ocelot is a elegant, ergonomic programming language that aims to solve the follo
 
 The full specification will be available as a link to this README, once it is completed.
 
+## Example
+
 An example program:
 
 ```
