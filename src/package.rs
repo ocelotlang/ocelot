@@ -1631,6 +1631,7 @@ fn build_external(
         for include in &include_dirs {
             command.arg(format!("-I{}", include.display()));
         }
+        command.arg("-w");
         run_checked(
             &mut command,
             &format!(

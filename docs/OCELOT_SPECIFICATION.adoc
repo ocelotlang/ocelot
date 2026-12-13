@@ -1695,10 +1695,10 @@ into a local, body, write back, and leave.
 
 The compiler writes `program.c`, `ocrt.c`, the chosen PAL, and headers into a temporary directory.
 It compiles `ocrt.c` and the PAL to object files, cached by a hash of the runtime sources and
-build flags, then links them with `program.c`. The C compiler is invoked with `-std=c11 -O2
--fno-strict-aliasing -Wno-builtin-declaration-mismatch`, plus `-lpthread` for a non-`none`
-backend, `-lm`, and any libraries named by `extern from "lib"`. `-gc-verify` and
-`-deterministic` add their `-D` definitions. `-keep` preserves the build directory.
+build flags, then links them with `program.c`. The C compiler is invoked with `-w -std=c11 -O2
+-fno-strict-aliasing`, plus `-lpthread` for a non-`none` backend, `-lm`, and any libraries named
+by `extern from "lib"`. `-gc-verify` and `-deterministic` add their `-D` definitions. `-keep`
+preserves the build directory.
 
 `jit` prefers `tcc` when the target uses the `none` backend and a `tcc` executable is available,
 and otherwise falls back to the configured C compiler. The TCC path compiles the program and the

@@ -1074,13 +1074,13 @@ fn build(
     cmd.current_dir(&work_dir)
         .arg("-std=c11")
         .arg("-fno-strict-aliasing")
-        .arg("-Wno-builtin-declaration-mismatch")
         .arg("-o")
         .arg(&output)
         .arg(dir.join("program.c"));
     for flag in &settings.cflags {
         cmd.arg(flag);
     }
+    cmd.arg("-w");
     for object in &objects {
         cmd.arg(object);
     }
@@ -1163,6 +1163,7 @@ fn jit_compile(
     for flag in &settings.cflags {
         cmd.arg(flag);
     }
+    cmd.arg("-w");
     if uses_http(program) {
         cmd.arg(dir.join("ochttp.c"));
     }
@@ -1282,7 +1283,9 @@ fn runtime_objects(
     needs_term: bool,
     work_dir: &Path,
 ) -> Result<Vec<PathBuf>, String> {
-    let key = runtime_cache_key(opts, settings, threads, pal_file, needs_http, needs_tls, needs_term);
+    let key = runtime_cache_key(
+        opts, settings, threads, pal_file, needs_http, needs_tls, needs_term,
+    );
     let cache = cache_root().join(format!("runtime-{:016x}", key));
     fs::create_dir_all(&cache).map_err(|e| format!("cannot create {}: {}", cache.display(), e))?;
     let mut sources = vec![
@@ -1319,6 +1322,7 @@ fn runtime_objects(
             for flag in &settings.cflags {
                 cmd.arg(flag);
             }
+            cmd.arg("-w");
             if opts.gc_verify {
                 cmd.arg("-DOC_GC_VERIFY=1");
             }
