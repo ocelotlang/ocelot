@@ -17,14 +17,6 @@ fn fold(T, A, F)(xs vec(T), init A, f F) A where F: fn(A, T) A:
         acc = f(acc, xs[i])
     return acc
 
-fn reduce(T, F)(xs vec(T), f F) Option(T) where F: fn(T, T) T:
-    if xs.len == 0:
-        return None
-    var acc = xs[0]
-    for i in range(1, xs.len):
-        acc = f(acc, xs[i])
-    return Some(acc)
-
 fn is_even(x int) bool:
     return x % 2 == 0
 
