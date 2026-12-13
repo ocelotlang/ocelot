@@ -2,10 +2,10 @@ const BASE = 1000000000
 
 export type Big:
     negative bool
-    limbs vec(u32)
+    limbs    vec(u32)
 
 export type DivMod:
-    quotient Big
+    quotient  Big
     remainder Big
 
 fn normalize(limbs vec(u32)) vec(u32):

@@ -5,12 +5,12 @@ export type Thread(T):
 
 export type TimedThread(T):
     future Future(void)
-    done atomic(bool)
+    done   atomic(bool)
     result lock(Option(T))
 
 export type TimedVoidThread:
     future Future(void)
-    done atomic(bool)
+    done   atomic(bool)
 
 export fn sleep_ms(ms i64):
     oc_time_sleep_ms(ms)

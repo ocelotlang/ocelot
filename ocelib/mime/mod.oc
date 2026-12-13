@@ -2,12 +2,12 @@ use std/path
 use std/string
 
 export type Parameter:
-    name str
+    name  str
     value str
 
 export type MediaType:
-    main_type str
-    subtype str
+    main_type  str
+    subtype    str
     parameters vec(Parameter)
 
 fn strip_dot(ext str) str:

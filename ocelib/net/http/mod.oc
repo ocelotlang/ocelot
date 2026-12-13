@@ -10,9 +10,9 @@ extern "C" fn oc_http_free(handle isize) void :: "oc_http_free"
 
 export type Response:
     status i32
-    body str
-    error str
-    ok bool
+    body   str
+    error  str
+    ok     bool
 
 const DEFAULT_TIMEOUT_MS = 30_000
 

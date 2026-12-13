@@ -7,18 +7,18 @@ extern "C" fn oc_time_format(secs i64, nanos i32, utc i32, layout str) str :: "o
 extern "C" fn oc_time_sleep_ms(ms i64) void :: "oc_time_sleep_ms"
 
 export type DateTime:
-    year i32
-    month i32
-    day i32
-    hour i32
-    minute i32
-    second i32
-    nanosecond i32
-    weekday i32
-    yearday i32
-    is_dst i32
+    year           i32
+    month          i32
+    day            i32
+    hour           i32
+    minute         i32
+    second         i32
+    nanosecond     i32
+    weekday        i32
+    yearday        i32
+    is_dst         i32
     offset_seconds i32
-    utc bool
+    utc            bool
 
 fn from_parts(parts vec(i32), utc bool) DateTime:
     return DateTime(

@@ -12,7 +12,7 @@ export type Quat:
     z f64
 
 export type AxisAngle:
-    axis Vec3
+    axis  Vec3
     angle f64
 
 export fn vec3(x f64, y f64, z f64) Vec3:

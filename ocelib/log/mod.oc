@@ -10,9 +10,9 @@ export enum Level:
     Error
 
 export type Logger:
-    name str
-    minimum Level
-    to_stderr bool
+    name       str
+    minimum    Level
+    to_stderr  bool
     timestamps bool
 
 export fn new(name str) ref Logger:

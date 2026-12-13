@@ -589,7 +589,6 @@ export fn sb_clear(sb ref StringBuilder):
 export fn build(sb ref StringBuilder) str:
     return sb.data.to_str()
 
-
 fn t_opt_str(value Option(str)) str:
     if value is Some(found):
         return found

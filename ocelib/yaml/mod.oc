@@ -3,7 +3,7 @@ extern "C" fn oc_fmt_i64(v i64) str :: "oc_fmt_i64"
 extern "C" fn oc_fmt_f64(v f64) str :: "oc_fmt_f64"
 
 export type Entry:
-    key str
+    key   str
     value Value
 
 export enum Value:
@@ -17,11 +17,11 @@ export enum Value:
 
 type Line:
     indent usize
-    text str
+    text   str
 
 type Parser:
     lines vec(Line)
-    pos usize
+    pos   usize
 
 fn slice_str(text str, start usize, end usize) str:
     var out = vec(u8)(0)

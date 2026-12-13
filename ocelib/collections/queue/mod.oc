@@ -60,7 +60,6 @@ export fn to_vec(T)(queue ref Queue(T)) vec(T):
         out.push(queue.data[i])
     return out
 
-
 fn test_some(T)(value Option(T), expected T) bool:
     if value is Some(actual):
         return actual == expected

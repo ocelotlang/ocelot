@@ -1,13 +1,13 @@
 export type Entry:
-    key str
+    key   str
     value str
 
 export type Section:
-    name str
+    name    str
     entries vec(Entry)
 
 export type Document:
-    globals vec(Entry)
+    globals  vec(Entry)
     sections vec(Section)
 
 fn slice_str(text str, start usize, end usize) str:

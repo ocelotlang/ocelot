@@ -1,10 +1,10 @@
 export type Node(T):
     value T
-    left Option(ref Node(T))
+    left  Option(ref Node(T))
     right Option(ref Node(T))
 
 export type Tree(T):
-    root Option(ref Node(T))
+    root  Option(ref Node(T))
     count usize
 
 export fn new(T)() ref Tree(T):

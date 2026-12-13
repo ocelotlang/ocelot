@@ -101,7 +101,7 @@ export fn sort_strings(items vec(str)) vec(str):
     return sort(items, less_str)
 
 type SortItem:
-    key i32
+    key   i32
     order i32
 
 fn less_item(a SortItem, b SortItem) bool:

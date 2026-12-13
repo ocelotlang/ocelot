@@ -3,11 +3,11 @@ extern "C" fn oc_fmt_i64(v i64) str :: "oc_fmt_i64"
 extern "C" fn oc_fmt_f64(v f64) str :: "oc_fmt_f64"
 
 export type Entry:
-    key str
+    key   str
     value Value
 
 export type Table:
-    name str
+    name    str
     entries vec(Entry)
 
 export enum Value:
@@ -18,7 +18,7 @@ export enum Value:
     Array(vec(Value))
 
 export type Document:
-    root vec(Entry)
+    root   vec(Entry)
     tables vec(Table)
 
 type Line:

@@ -6,7 +6,7 @@ extern "C" fn oc_process_try_wait(pid isize, status ptr(i32)) i32 :: "oc_process
 
 export type Output:
     status i32
-    text str
+    text   str
 
 export type Child:
     id isize
@@ -140,7 +140,6 @@ test "process output and checks":
             assert text.len >= 4
         Err(_):
             assert false
-
 
 test "process waiting":
     match start("exit 5"):

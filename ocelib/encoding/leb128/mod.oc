@@ -1,10 +1,10 @@
 export type U64Result:
     value u64
-    next usize
+    next  usize
 
 export type I64Result:
     value i64
-    next usize
+    next  usize
 
 export fn append_u64(out vec(u8), value u64):
     var v = value
@@ -99,7 +99,7 @@ export fn decode_i64(data vec(u8), offset usize) Result(I64Result, Err):
         if more and shift > 70:
             return Err.Message("LEB128 value overflows i64")
     if shift < 64 and (last & 0x40) != 0:
-        result = result | ((~(0 as u64)) << shift)
+        result = result | ((~ (0 as u64)) << shift)
     return Fine(I64Result(result as i64, pos))
 
 export fn decode_u32(data vec(u8), offset usize) Result(U64Result, Err):

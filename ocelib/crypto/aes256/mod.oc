@@ -362,12 +362,12 @@ test "aes key expansion and errors":
             assert false
         Err(_):
             assert true
-    match expand_key(test_from_hex("000102030405060708090a0b0c0d0e")) :
+    match expand_key(test_from_hex("000102030405060708090a0b0c0d0e")):
         Fine(_):
             assert false
         Err(_):
             assert true
-    match expand_key(test_from_hex("000102030405060708090a0b0c0d0e0f10")) :
+    match expand_key(test_from_hex("000102030405060708090a0b0c0d0e0f10")):
         Fine(_):
             assert false
         Err(_):

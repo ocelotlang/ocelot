@@ -9,31 +9,31 @@
 use std/string
 
 export type Spec:
-    short_name str
-    long_name str
-    value_name str
-    help str
+    short_name  str
+    long_name   str
+    value_name  str
+    help        str
     takes_value bool
-    multiple bool
+    multiple    bool
 
 export type Occurrence:
-    name str
+    name       str
     short_name str
-    long_name str
-    value str
+    long_name  str
+    value      str
 
 export type Parsed:
     occurrences vec(Occurrence)
-    positional vec(str)
-    errors vec(str)
-    help bool
+    positional  vec(str)
+    errors      vec(str)
+    help        bool
 
 export enum Style:
     Plan9
     Gnu
 
 type Step:
-    index usize
+    index  usize
     parsed Parsed
 
 export fn flag(short_name str, long_name str, value_name str, help str) Spec:
@@ -62,11 +62,10 @@ fn name_of(spec Spec) str:
     return spec.short_name
 
 fn is_gnu(style Style) bool:
-    match style:
-        Gnu:
-            return true
-        Plan9:
-            return false
+    if style is Gnu:
+        return true
+    elif style is Plan9:
+        return false
 
 fn find_long(specs vec(Spec), name str) i32:
     for i in range(specs.len):

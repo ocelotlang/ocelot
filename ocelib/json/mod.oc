@@ -3,7 +3,7 @@ extern "C" fn oc_fmt_i64(v i64) str :: "oc_fmt_i64"
 extern "C" fn oc_fmt_f64(v f64) str :: "oc_fmt_f64"
 
 export type Field:
-    key str
+    key   str
     value Value
 
 export enum Value:
@@ -18,8 +18,8 @@ export enum Value:
 type Parser:
     text str
     data ptr(u8)
-    len usize
-    pos usize
+    len  usize
+    pos  usize
 
 fn parser(text str) ref Parser:
     return make Parser(text, text.ptr(), text.len, 0)

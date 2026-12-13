@@ -1,5 +1,5 @@
 export type Pair(A, B):
-    first A
+    first  A
     second B
 
 export type List(T):
@@ -7,7 +7,7 @@ export type List(T):
 
 type NestedPair:
     inner Pair(i32, str)
-    tag i32
+    tag   i32
 
 export fn new(T)() ref List(T):
     return make List(vec(T)(0))
@@ -182,7 +182,6 @@ export fn zip(A, B)(left vec(A), right vec(B)) vec(Pair(A, B)):
     for i in range(n):
         out.push(Pair(left[i], right[i]))
     return out
-
 
 fn test_some(T)(value Option(T), expected T) bool:
     if value is Some(actual):

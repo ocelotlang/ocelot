@@ -3,25 +3,25 @@ use std/net
 use std/string
 
 export type Request:
-    method str
-    path str
-    query str
+    method  str
+    path    str
+    query   str
     version str
     headers vec(str)
-    body str
+    body    str
 
 export type Response:
-    status i32
+    status       i32
     content_type str
-    body str
+    body         str
 
 export type Route:
-    method str
-    path str
+    method  str
+    path    str
     handler fn(Request) Response
 
 export type Router:
-    routes vec(Route)
+    routes    vec(Route)
     not_found Response
 
 fn reason(status i32) str:
