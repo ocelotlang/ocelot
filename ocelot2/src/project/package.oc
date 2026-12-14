@@ -247,7 +247,12 @@ fn lists_equal(left vec(str), right vec(str)) bool:
             return false
     return true
 
-fn merge_list(name str, field str, current vec(str), other vec(str)) Result(vec(str), Err):
+fn merge_list(
+    name    str,
+    field   str,
+    current vec(str),
+    other   vec(str)
+) Result(vec(str), Err):
     if current.len == 0:
         return Fine(other)
     if other.len == 0 or lists_equal(current, other):
@@ -304,7 +309,11 @@ export fn external_configs(
                 manifest.external_config_set(configs, key, value)
     return Fine(configs)
 
-fn external_entry(name str, dependency ref manifest.ExternalDependency, base str) ref DepSpec:
+fn external_entry(
+    name       str,
+    dependency ref manifest.ExternalDependency,
+    base       str
+) ref DepSpec:
     return make DepSpec(
         name,
         normalize_declared_url(base, dependency.url),
@@ -510,9 +519,9 @@ fn resolve_vcs(spec ref DepSpec, old ref manifest.LockDep) Result(Vcs, Err):
     return vcs_detect(spec.url, "")
 
 fn insert_lock_entry(
-    lock ref manifest.Lockfile,
-    spec ref DepSpec,
-    vcs  Vcs,
+    lock   ref manifest.Lockfile,
+    spec   ref DepSpec,
+    vcs    Vcs,
     commit str
 ):
     var dep = manifest.lock_dep_entry(spec.url, vcs_name(vcs), spec.rev, spec.tag, commit)
@@ -644,11 +653,11 @@ fn install_vcs(vcs Vcs, url str, dest str, revspec str) Result(str, Err):
             return install_veins(url, dest, revspec)
 
 fn install_temp(
-    root    str,
-    vcs     Vcs,
-    url     str,
-    rev     str,
-    tag     str
+    root str,
+    vcs  Vcs,
+    url  str,
+    rev  str,
+    tag  str
 ) Result(ref CloneResult, Err):
     var lib = util.join_path(root, "lib")
     if !common.is_dir(lib):
@@ -1482,11 +1491,11 @@ fn build_external(
     return Fine(true)
 
 fn compiler_for(
-    source     str,
-    dependency ref manifest.ExternalDependency,
-    default_cc str,
-    default_cxx str,
-    default_objc str,
+    source         str,
+    dependency     ref manifest.ExternalDependency,
+    default_cc     str,
+    default_cxx    str,
+    default_objc   str,
     default_objcxx str
 ) Result(str, Err):
     var extension = path.extension(source)
@@ -1691,7 +1700,10 @@ test "project discovery and sources":
     var manifest_text = "[package]\nname = \"demo\"\nversion = \"0.1.0\"\n"
         + "ocelot = \"0.1.0\"\nentry = \"src/main.oc\"\n"
     assert util.write_text(util.join_path(root, "ocelot.toml"), manifest_text)
-    assert util.write_text(util.join_path(util.join_path(root, "src"), "main.oc"), "fn main():\n    pass\n")
+    assert util.write_text(
+        util.join_path(util.join_path(root, "src"), "main.oc"),
+        "fn main():\n    pass\n"
+    )
     assert util.write_text(util.join_path(util.join_path(root, "src"), "a.c"), "int a;\n")
     assert util.make_dir(util.join_path(util.join_path(root, "src"), "nested"))
     assert util.write_text(
@@ -1701,7 +1713,8 @@ test "project discovery and sources":
     var lookup = discover(util.join_path(root, "src"))
     assert lookup.err == ""
     assert lookup.project != 0 as ref Project
-    assert entry_path(lookup.project) == util.join_path(util.join_path(root, "src"), "main.oc")
+    assert entry_path(lookup.project)
+        == util.join_path(util.join_path(root, "src"), "main.oc")
     assert dep_roots(lookup.project).len == 0
     var ignored = ensure_ignores(root) else:
         assert false
@@ -1732,7 +1745,10 @@ test "external dependency build":
         "src"
     )
     assert util.make_dir(libdir)
-    assert util.write_text(util.join_path(libdir, "mylib.c"), "int mylib_add(int a, int b) { return a + b; }\n")
+    assert util.write_text(
+        util.join_path(libdir, "mylib.c"),
+        "int mylib_add(int a, int b) { return a + b; }\n"
+    )
     var manifest_text = "[package]\nname = \"extdemo\"\nversion = \"0.1.0\"\n"
         + "ocelot = \"0.1.0\"\nentry = \"src/main.oc\"\n"
         + "\n[external.mylib]\n"
@@ -1748,7 +1764,13 @@ test "external dependency build":
         lock,
         true,
         "mylib",
-        manifest.lock_dep_entry("https://example.com/mylib.git", "git", "", "", "deadbeef")
+        manifest.lock_dep_entry(
+            "https://example.com/mylib.git",
+            "git",
+            "",
+            "",
+            "deadbeef"
+        )
     )
     var project = make Project(root, m, lock)
     var settings = manifest.resolve_build_settings(

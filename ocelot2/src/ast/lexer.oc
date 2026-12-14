@@ -553,7 +553,8 @@ fn long_string(l ref Lexer):
         else:
             l.pos += 1
         var scan = l.pos
-        for scan < l.src.len as i32 and (l.src.ptr()[scan] == 32 or l.src.ptr()[scan] == 9):
+        for scan < l.src.len as i32
+            and (l.src.ptr()[scan] == 32 or l.src.ptr()[scan] == 9):
             scan += 1
         if scan < l.src.len as i32 and l.src.ptr()[scan] == 34:
             var segment_start = scan

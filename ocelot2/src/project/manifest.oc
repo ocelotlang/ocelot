@@ -10,18 +10,18 @@ export fn compiler_version() str:
     return COMPILER_VERSION
 
 export type PackageInfo:
-    name      str
-    version   str
-    kind      str
-    authors   vec(str)
-    license   str
-    ocelot    str
+    name       str
+    version    str
+    kind       str
+    authors    vec(str)
+    license    str
+    ocelot     str
     ocelot_min str
-    entry     str
+    entry      str
 
 export type BinInfo:
     default_name str
-    by_os       ref util.Map(str)
+    by_os        ref util.Map(str)
 
 export type BuildInfo:
     cc         str
@@ -1110,7 +1110,11 @@ export fn remove_dependency(text str, name str) Result(str, Err):
         Err(_):
             return remove_section(text, "dependencies." + key_text(name))
 
-export fn insert_external(text str, name str, dep ref ExternalDependency) Result(str, Err):
+export fn insert_external(
+    text str,
+    name str,
+    dep  ref ExternalDependency
+) Result(str, Err):
     var section = "[external." + key_text(name) + "]\n"
     section = section + "url = " + toml.quote(dep.url) + "\n"
     if dep.rev != "":
@@ -1168,14 +1172,14 @@ export fn remove_external(text str, name str) Result(str, Err):
                     return remove_key_from_section(text, "external-deps", name)
 
 export fn template(
-    name        str,
-    version     str,
-    kind        str,
-    authors     vec(str),
-    license     str,
-    ocelot      str,
-    ocelot_min  str,
-    entry       str
+    name       str,
+    version    str,
+    kind       str,
+    authors    vec(str),
+    license    str,
+    ocelot     str,
+    ocelot_min str,
+    entry      str
 ) str:
     var exe = with_windows_extension(name, "windows")
     var quoted_authors = vec(str)(0)
@@ -1314,7 +1318,16 @@ test "manifest parsing and build settings":
     assert util.map_get_or(str)(m.computed, "hash", "") == "jj log -r @"
     assert executable_name(m, "windows") == "demo.exe"
     assert executable_name(m, "linux") == "demo"
-    var settings = resolve_build_settings(m, "release", "", false, 0, false, false, false) else:
+    var settings = resolve_build_settings(
+        m,
+        "release",
+        "",
+        false,
+        0,
+        false,
+        false,
+        false
+    ) else:
         assert false
         return
     assert settings.cc == "clang"

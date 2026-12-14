@@ -42,21 +42,26 @@ export fn vcs_hash(root str) str:
     for depth in range(64):
         if util.file_exists(util.join_path(dir, ".git")):
             var value = string.trim(
-                util.command_output("git -C " + shell_quote(dir) + " rev-parse --short HEAD 2>/dev/null")
+                util.command_output(
+                    "git -C " + shell_quote(dir) + " rev-parse --short HEAD 2>/dev/null"
+                )
             )
             if value != "":
                 return value
         if util.file_exists(util.join_path(dir, ".veins"))
             or util.file_exists(util.join_path(dir, ".vn")):
             var value = string.trim(
-                util.command_output("cd " + shell_quote(dir) + " && vn hash -short 2>/dev/null")
+                util.command_output(
+                    "cd " + shell_quote(dir) + " && vn hash -short 2>/dev/null"
+                )
             )
             if value != "":
                 return value
         if util.file_exists(util.join_path(dir, ".hg")):
             var value = string.trim(
                 util.command_output(
-                    "hg --cwd " + shell_quote(dir) + " log -r . --template '{node|short}' 2>/dev/null"
+                    "hg --cwd " + shell_quote(dir)
+                    + " log -r . --template '{node|short}' 2>/dev/null"
                 )
             )
             if value != "":
@@ -130,7 +135,9 @@ fn tokenize_command(command str) Result(vec(str), Err):
             elif c == 62 or c == 60:
                 return Err.Message("redirection is not allowed in computed commands")
             elif c == 124 or c == 38 or c == 59:
-                return Err.Message("command separators are not allowed in computed commands")
+                return Err.Message(
+                    "command separators are not allowed in computed commands"
+                )
             else:
                 current.push(c)
                 has_token = true

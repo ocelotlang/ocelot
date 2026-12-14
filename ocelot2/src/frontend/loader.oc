@@ -52,7 +52,13 @@ type Loader:
     scopes       vec(ref Scope)
     deps         vec(ref DepRoot)
 
-export fn load(entry str, d ref diag.Diags, os str, arch str, deps vec(ref DepRoot)) ref Loaded:
+export fn load(
+    entry str,
+    d     ref diag.Diags,
+    os    str,
+    arch  str,
+    deps  vec(ref DepRoot)
+) ref Loaded:
     var entry_path = util.normalize_path(entry)
     var l = make Loader(
         d,
