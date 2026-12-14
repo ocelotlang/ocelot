@@ -1,6 +1,6 @@
 ## Block-based intermediate representation and lowering from the typed tree.
 
-use ../frontend/ast
+use ../ast/ast
 use ../sem/consts
 use ../sem/program
 use ../sem/types

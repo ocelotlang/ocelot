@@ -1,6 +1,6 @@
 ## Compiler diagnostics.
 
-use ast
+use ../ast/ast
 use ../util
 
 export type Diagnostic:

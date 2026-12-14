@@ -1,6 +1,6 @@
 ## Semantic analysis: type inference, monomorphization, constant folding, and checking.
 
-use ../frontend/ast
+use ../ast/ast
 use ../frontend/diag
 use consts
 use program

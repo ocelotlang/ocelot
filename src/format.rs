@@ -1625,7 +1625,7 @@ mod tests {
 
     #[test]
     fn keeps_relative_imports_quoteless_and_spaced() {
-        let source = "use ../frontend/ast\nuse ../../util\nuse ./local\nuse std/stdio\n";
+        let source = "use ../ast/ast\nuse ../../util\nuse ./local\nuse std/stdio\n";
         assert_eq!(format_source(source), source);
     }
 

@@ -1,7 +1,7 @@
 ## Recursive-descent parser for the Ocelot syntax.
 
 use ast
-use diag
+use ../frontend/diag
 use lexer
 use ../util
 

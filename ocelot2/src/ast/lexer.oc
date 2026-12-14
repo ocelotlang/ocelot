@@ -1,7 +1,7 @@
 ## Indentation-sensitive lexer for Ocelot source text.
 
 use ast
-use diag
+use ../frontend/diag
 use ../util
 
 extern "C" fn strtod(s str, end ptr(u8)) f64 :: "strtod"

@@ -1,9 +1,9 @@
 ## Module loading, import resolution, renaming, and top-level static expansion.
 
-use ast
+use ../ast/ast
 use diag
-use lexer
-use parser
+use ../ast/lexer
+use ../ast/parser
 use ../util
 
 export type Loaded:

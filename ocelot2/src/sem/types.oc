@@ -1,6 +1,6 @@
 ## Type interning, type constructors, and shared semantic program metadata.
 
-use ../frontend/ast
+use ../ast/ast
 use ../util
 
 export enum IntKind:

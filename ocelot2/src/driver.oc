@@ -1,12 +1,12 @@
 ## Command-line driver: load, check, lower, and compile through the C runtime.
 
+use ast/display
+use ast/lexer
+use ast/parser
 use backend/cgen
 use backend/ir
 use frontend/diag
-use frontend/display
-use frontend/lexer
 use frontend/loader
-use frontend/parser
 use sem/checker
 use util
 
