@@ -3,10 +3,16 @@
 use ../ast/ast
 use ../util
 
+export enum Severity:
+    Error
+    Warning
+    Note
+
 export type Diagnostic:
-    code    str
-    message str
-    span    ast.Span
+    code     str
+    message  str
+    span     ast.Span
+    severity Severity
 
 export type Diags:
     items vec(ref Diagnostic)
@@ -15,14 +21,32 @@ export fn diags_new() ref Diags:
     return make Diags(vec(ref Diagnostic)(0))
 
 export fn error(d ref Diags, code str, message str, span ast.Span):
-    d.items.push(make Diagnostic(code, message, span))
+    d.items.push(make Diagnostic(code, message, span, Severity.Error))
+
+export fn warning(d ref Diags, code str, message str, span ast.Span):
+    d.items.push(make Diagnostic(code, message, span, Severity.Warning))
 
 export fn has_errors(d ref Diags) bool:
-    return d.items.len > 0
+    for i in range(d.items.len):
+        if d.items[i].severity == Severity.Error:
+            return true
+    return false
 
-export fn print_diagnostics(d ref Diags, paths vec(str), texts vec(str), short bool):
+export fn has_warnings(d ref Diags) bool:
+    for i in range(d.items.len):
+        if d.items[i].severity == Severity.Warning:
+            return true
+    return false
+
+export fn print_diagnostics(d ref Diags, paths vec(str), texts vec(str), format str):
     for i in range(d.items.len):
         var item = d.items[i]
+        if format == "json":
+            print(
+                "{\"code\":\"" + util.json_escape(item.code) + "\",\"message\":\""
+                + util.json_escape(item.message) + "\"}"
+            )
+            continue
         var file = item.span.file
         var path = "<input>"
         if file >= 0 and file < paths.len:
@@ -33,9 +57,18 @@ export fn print_diagnostics(d ref Diags, paths vec(str), texts vec(str), short b
             var lc = util.line_col(texts[file], item.span.start)
             line = util.line_of(lc)
             col = util.col_of(lc)
+        var label = severity_name(item.severity)
         var text = path + ":" + util.int_text(line as i64) + ":"
-            + util.int_text(col as i64) + ": error[" + item.code + "]: " + item.message
-        if short:
+            + util.int_text(col as i64) + ": " + label + "[" + item.code + "]: "
+            + item.message
+        if format == "short":
             util.eprint(text)
         else:
             print(text)
+
+fn severity_name(severity Severity) str:
+    if severity == Severity.Error:
+        return "error"
+    if severity == Severity.Warning:
+        return "warning"
+    return "note"

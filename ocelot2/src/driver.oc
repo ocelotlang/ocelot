@@ -21,6 +21,7 @@ use util
 
 extern "C" fn oc_stdio_write(text str) bool :: "oc_stdio_write"
 extern "C" fn isatty(fd i32) i32 :: "isatty"
+extern "C" fn oc_time_monotonic_ns() i64 :: "oc_time_monotonic_ns"
 
 const:
     RT_OCRT_H        = :embed("../../runtime/ocrt.h")
@@ -31,6 +32,7 @@ const:
     RT_OCOS_C        = :embed("../../runtime/ocos.c")
     RT_OCENC_C       = :embed("../../runtime/ocenc.c")
     RT_OCPAL_LINUX_C = :embed("../../runtime/ocpal_linux.c")
+    RT_OCPAL_NONE_C  = :embed("../../runtime/ocpal_none.c")
 
 type Options:
     cmd            str
@@ -76,6 +78,8 @@ type Options:
     init_entry     str
     ocelot_pin     str
     ocelot_min_pin str
+    prof           bool
+    errtrace       bool
     project        ref package.Project
 
 export fn run() i32:
@@ -259,6 +263,8 @@ export fn run() i32:
     if opts.project != 0 as ref package.Project:
         dep_roots = package.dep_roots(opts.project)
     var d = diag.diags_new()
+    var load_start = oc_time_monotonic_ns()
+    vstage(opts, "load", "begin", opts.file)
     var loaded = loader.load(
         opts.file,
         d,
@@ -266,8 +272,15 @@ export fn run() i32:
         opts.target_arch,
         dep_roots
     )
-    if diag.has_errors(d):
-        diag.print_diagnostics(d, loaded.paths, loaded.texts, opts.diag_format == "short")
+    vstage(
+        opts,
+        "load",
+        "end",
+        util.int_text(loaded.paths.len as i64) + " file(s), " + elapsed(load_start)
+    )
+    if d.items.len > 0:
+        diag.print_diagnostics(d, loaded.paths, loaded.texts, opts.diag_format)
+    if diag.has_errors(d) or (opts.werror and diag.has_warnings(d)):
         return 1
     var module_name = util.basename(opts.file)
     var dot = util.str_index(module_name, ".")
@@ -283,6 +296,8 @@ export fn run() i32:
             opts.target_os,
             opts.target_arch
         )
+    var check_start = oc_time_monotonic_ns()
+    vstage(opts, "check", "begin", "")
     var p = checker.check(
         loaded.module,
         module_name,
@@ -294,14 +309,29 @@ export fn run() i32:
         false,
         env
     )
-    if diag.has_errors(d):
-        diag.print_diagnostics(d, loaded.paths, loaded.texts, opts.diag_format == "short")
+    vstage(
+        opts,
+        "check",
+        "end",
+        util.int_text(d.items.len as i64) + " diagnostic(s), " + elapsed(check_start)
+    )
+    if d.items.len > 0:
+        diag.print_diagnostics(d, loaded.paths, loaded.texts, opts.diag_format)
+    if diag.has_errors(d) or (opts.werror and diag.has_warnings(d)):
         return 1
+    var lower_start = oc_time_monotonic_ns()
+    vstage(opts, "lower", "begin", "")
     var m = ir.lower_program(p)
+    vstage(
+        opts,
+        "lower",
+        "end",
+        util.int_text(m.funcs.len as i64) + " function(s), " + elapsed(lower_start)
+    )
     if opts.emit_ir:
         write_out(ir.dump(m, p.ts))
         return 0
-    var source = cgen.emit_c(p, m, loaded.paths, loaded.texts)
+    var source = cgen.emit_c(p, m, loaded.paths, loaded.texts, opts.prof)
     if opts.emit_c:
         write_out(source)
         return 0
@@ -334,7 +364,7 @@ fn run_ast(opts ref Options) i32:
     var failed = diag.has_errors(d)
     var paths = vec(str)[file]
     var texts = vec(str)[text]
-    diag.print_diagnostics(d, paths, texts, opts.diag_format == "short")
+    diag.print_diagnostics(d, paths, texts, opts.diag_format)
     write_out(display.dump(module, file, color_enabled(opts)))
     if failed:
         return 1
@@ -346,6 +376,27 @@ fn color_enabled(opts ref Options) bool:
     if opts.color == "never":
         return false
     return isatty(1) != 0
+
+fn elapsed(start i64) str:
+    return util.int_text((oc_time_monotonic_ns() - start) / 1000000) + " ms"
+
+fn vstage(opts ref Options, stage str, status str, detail str):
+    if opts.verbose == 0:
+        return
+    if opts.verbose >= 2:
+        var line = "{\"stage\":\"" + util.json_escape(stage) + "\",\"status\":\""
+            + util.json_escape(status) + "\""
+        if detail != "":
+            line = line + ",\"detail\":\"" + util.json_escape(detail) + "\""
+        util.eprint(line + "}")
+        return
+    var width = 10 - stage.len as i32
+    if width < 0:
+        width = 0
+    var text = "[ocelot] " + stage + util.repeat(" ", width) + " " + status
+    if detail != "":
+        text = text + " (" + detail + ")"
+    util.eprint(text)
 
 fn write_out(text str):
     oc_stdio_write(text)
@@ -395,6 +446,8 @@ fn parse_args(args vec(str)) ref Options:
         "",
         "",
         "",
+        false,
+        false,
         0 as ref package.Project
     )
     var i = 1
@@ -417,6 +470,8 @@ fn parse_args(args vec(str)) ref Options:
         o.emit_ir = true
     if o.cmd == "build" or o.cmd == "prof":
         o.profile_name = "release"
+    if o.cmd == "prof":
+        o.prof = true
     for i < args.len:
         var a = args[i]
         if a == "-o":
@@ -457,7 +512,9 @@ fn parse_args(args vec(str)) ref Options:
         elif a == "-gc-verify":
             o.gc_verify = true
         elif a == "-prof":
-            pass
+            o.prof = true
+        elif a == "-errtrace":
+            o.errtrace = true
         elif a == "-threads":
             i += 1
             if i < args.len:
@@ -471,7 +528,7 @@ fn parse_args(args vec(str)) ref Options:
                 var next = args[i + 1]
                 if next.len == 1:
                     var b = next.ptr()[0]
-                    if b >= 48 and b <= 51:
+                    if b >= 48 and b <= 57:
                         i += 1
                         o.opt = (b - 48) as i32
         elif a == "-l":
@@ -546,20 +603,18 @@ fn parse_args(args vec(str)) ref Options:
         elif a == "-vvv":
             o.verbose = 2
         elif util.starts_with(a, "-"):
-            if takes_value(a):
-                i += 1
+            o.err = "unknown flag `" + a + "`"
+            return o
         else:
             if o.cmd == "explain" and o.explain == "":
                 o.explain = a
             elif o.file == "":
                 o.file = a
+            else:
+                o.err = "unexpected argument `" + a + "`"
+                return o
         i += 1
     return o
-
-fn takes_value(flag str) bool:
-    return flag == "-rev" or flag == "-tag" or flag == "-vcs" or flag == "-name"
-        or flag == "-type" or flag == "-license" or flag == "-author"
-        or flag == "-entry" or flag == "-ocelot" or flag == "-ocelot-min"
 
 fn is_command(name str) bool:
     return name == "jit" or name == "run" or name == "build" or name == "test"
@@ -573,6 +628,8 @@ fn build(opts ref Options, source str, settings ref manifest.BuildSettings) i32:
     if dir == "":
         dir = "/tmp/ocelot2-build"
         util.make_dir(dir)
+    var emit_start = oc_time_monotonic_ns()
+    vstage(opts, "emit", "begin", dir)
     if !util.write_text(util.join_path(dir, "program.c"), source):
         util.eprint("ocelot2: cannot write generated C")
         return 1
@@ -585,6 +642,15 @@ fn build(opts ref Options, source str, settings ref manifest.BuildSettings) i32:
         if !util.write_text(util.join_path(dir, files[i]), text):
             util.eprint("ocelot2: cannot write runtime file " + files[i])
             return 1
+    vstage(
+        opts,
+        "emit",
+        "end",
+        util.int_text(source.len as i64) + " bytes, " + elapsed(emit_start)
+    )
+    var pal_file = "ocpal_linux.c"
+    if opts.threads == "none" or opts.target_os != "linux":
+        pal_file = "ocpal_none.c"
     var output = opts.output
     if output == "":
         if opts.cmd == "build" and opts.file != "":
@@ -622,7 +688,7 @@ fn build(opts ref Options, source str, settings ref manifest.BuildSettings) i32:
         + quote(dir) + " -o " + quote(output) + " "
         + quote(util.join_path(dir, "program.c")) + " "
         + quote(util.join_path(dir, "ocrt.c")) + " "
-        + quote(util.join_path(dir, "ocpal_linux.c")) + " "
+        + quote(util.join_path(dir, pal_file)) + " "
         + quote(util.join_path(dir, "ocnet.c")) + " "
         + quote(util.join_path(dir, "ocos.c")) + " "
         + quote(util.join_path(dir, "ocenc.c"))
@@ -642,15 +708,30 @@ fn build(opts ref Options, source str, settings ref manifest.BuildSettings) i32:
             name = util.str_sub(name, 2, name.len as i32)
         if name != "":
             cmd = cmd + " -l" + name
-    cmd = cmd + " -lm -lpthread"
+    cmd = cmd + " -lm"
+    if opts.target_os == "linux":
+        cmd = cmd + " -lpthread"
+    if opts.target_os == "windows":
+        cmd = cmd + " -lws2_32"
+    var cc_start = oc_time_monotonic_ns()
+    vstage(opts, "cc", "begin", settings.cc)
     var code = util.run_command(cmd)
+    vstage(opts, "cc", "end", elapsed(cc_start))
     if code != 0:
         util.eprint("ocelot2: C compilation failed")
         return 1
     var run_code = 0
     if opts.cmd == "run" or opts.cmd == "jit" or opts.cmd == "test"
         or opts.cmd == "prof":
+        var run_start = oc_time_monotonic_ns()
+        vstage(opts, "run", "begin", output)
         run_code = util.run_command(quote(output))
+        vstage(
+            opts,
+            "run",
+            "end",
+            "exit " + util.int_text(run_code as i64) + ", " + elapsed(run_start)
+        )
         if opts.cmd == "test":
             if run_code == 0:
                 print("[NOTE] all tests passed")
@@ -669,7 +750,8 @@ fn runtime_files() vec(str):
         "ocnet.c",
         "ocos.c",
         "ocenc.c",
-        "ocpal_linux.c"
+        "ocpal_linux.c",
+        "ocpal_none.c"
     ]
 
 fn runtime_text(name str) str:
@@ -689,6 +771,8 @@ fn runtime_text(name str) str:
         return RT_OCENC_C
     if name == "ocpal_linux.c":
         return RT_OCPAL_LINUX_C
+    if name == "ocpal_none.c":
+        return RT_OCPAL_NONE_C
     return ""
 
 fn quote(text str) str:

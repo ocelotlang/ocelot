@@ -43,10 +43,11 @@ type Context:
     out   ref Output
 
 export fn emit_c(
-    p     ref program.Program,
-    m     ref ir.IrModule,
-    paths vec(str),
-    texts vec(str)
+    p       ref program.Program,
+    m       ref ir.IrModule,
+    paths   vec(str),
+    texts   vec(str),
+    profile bool
 ) str:
     var table = build_table(p, m)
     var ctx = make Context(p, table, paths, texts, make Output(vec(u8)(0)))
@@ -71,10 +72,16 @@ export fn emit_c(
     emit_descriptors(ctx)
     emit_externs(ctx)
     emit_prototypes(ctx, m)
-    for i in range(m.funcs.len):
-        emit_function(ctx, m.funcs[i])
+    if profile:
+        line(ctx, "static const char *const oc_prof_names[] = {")
+        for i in range(m.funcs.len):
+            line(ctx, "  " + escape_string(m.funcs[i].name) + ",")
+        line(ctx, "};")
         line(ctx, "")
-    emit_main(ctx, m)
+    for i in range(m.funcs.len):
+        emit_function(ctx, m.funcs[i], i as i32, profile)
+        line(ctx, "")
+    emit_main(ctx, m, profile)
     return ctx.out.buf.to_str()
 
 fn push(ctx ref Context, text str):
@@ -544,7 +551,7 @@ fn emit_prototypes(ctx ref Context, m ref ir.IrModule):
         line(ctx, c_type(ctx, f.ret) + " " + f.c_name + "(" + params + ");")
     line(ctx, "")
 
-fn emit_function(ctx ref Context, f ref ir.Function):
+fn emit_function(ctx ref Context, f ref ir.Function, func_id i32, profile bool):
     var params = ""
     for i in range(f.params.len):
         if i > 0:
@@ -652,6 +659,8 @@ fn emit_function(ctx ref Context, f ref ir.Function):
         ctx,
         "  oc_root_push(&__oc_rf, __oc_roots, " + util.int_text(roots.len as i64) + ");"
     )
+    if profile:
+        line(ctx, "  uint64_t __oc_prof_t0 = oc_prof_begin(); (void)__oc_prof_t0;")
     for i in range(f.params.len):
         line(
             ctx,
@@ -664,7 +673,7 @@ fn emit_function(ctx ref Context, f ref ir.Function):
             line(ctx, "b" + util.int_text(i as i64) + ":;")
         for j in range(block.insts.len):
             emit_inst(ctx, f, block.insts[j])
-        emit_term(ctx, f, block.term)
+        emit_term(ctx, f, block.term, func_id, profile)
     line(ctx, "}")
 
 fn maxlen(n usize) i64:
@@ -672,7 +681,13 @@ fn maxlen(n usize) i64:
         return 1
     return n as i64
 
-fn emit_term(ctx ref Context, f ref ir.Function, term ref ir.Term):
+fn emit_term(
+    ctx     ref Context,
+    f       ref ir.Function,
+    term    ref ir.Term,
+    func_id i32,
+    profile bool
+):
     if term.kind == ir.TermKind.Br:
         line(ctx, "  goto b" + util.int_text(term.target as i64) + ";")
     elif term.kind == ir.TermKind.CondBr:
@@ -682,6 +697,11 @@ fn emit_term(ctx ref Context, f ref ir.Function, term ref ir.Term):
         line(ctx, "    goto b" + util.int_text(term.else_target as i64) + ";")
         line(ctx, "  }")
     elif term.kind == ir.TermKind.Ret:
+        if profile:
+            line(
+                ctx,
+                "  oc_prof_end(" + util.int_text(func_id as i64) + ", __oc_prof_t0);"
+            )
         line(ctx, "  oc_root_pop(&__oc_rf);")
         if term.value >= 0:
             line(ctx, "  return v" + util.int_text(term.value as i64) + ";")
@@ -1213,7 +1233,7 @@ fn reduce_type_code(p ref program.Program, ty i32) i32:
         return 11
     return 0
 
-fn emit_main(ctx ref Context, m ref ir.IrModule):
+fn emit_main(ctx ref Context, m ref ir.IrModule, profile bool):
     var main = -1
     for i in range(m.funcs.len):
         if m.funcs[i].name == "main" and m.funcs[i].params.len == 0:
@@ -1221,17 +1241,29 @@ fn emit_main(ctx ref Context, m ref ir.IrModule):
     line(ctx, "int main(int argc, char** argv) {")
     line(ctx, "  oc_set_args(argc, argv);")
     line(ctx, "  oc_rt_init();")
+    if profile:
+        line(
+            ctx,
+            "  oc_prof_set_names(oc_prof_names, " + util.int_text(m.funcs.len as i64)
+            + ");"
+        )
     if main >= 0:
         var f = m.funcs[main]
         if f.ret == types.t_void(ctx.p.ts):
             line(ctx, "  " + f.c_name + "();")
+            if profile:
+                line(ctx, "  oc_prof_report();")
             line(ctx, "  oc_rt_shutdown();")
             line(ctx, "  return 0;")
         else:
             line(ctx, "  " + c_type(ctx, f.ret) + " __oc_main_ret = " + f.c_name + "();")
+            if profile:
+                line(ctx, "  oc_prof_report();")
             line(ctx, "  oc_rt_shutdown();")
             line(ctx, "  return (int)__oc_main_ret;")
     else:
+        if profile:
+            line(ctx, "  oc_prof_report();")
         line(ctx, "  oc_rt_shutdown();")
         line(ctx, "  return 0;")
     line(ctx, "}")

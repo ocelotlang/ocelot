@@ -280,7 +280,7 @@ fn check_text(text str) Option(vec(ref Finding)):
         paths.push("<input>")
         var texts = vec(str)(0)
         texts.push(text)
-        diag.print_diagnostics(d, paths, texts, true)
+        diag.print_diagnostics(d, paths, texts, "short")
         return None
     var items = collect(text, module)
     var findings = vec(ref Finding)(0)
@@ -301,7 +301,7 @@ fn fix_text(text str, findings vec(ref Finding)) Option(str):
                 paths.push("<input>")
                 var texts = vec(str)(0)
                 texts.push(text)
-                diag.print_diagnostics(d, paths, texts, true)
+                diag.print_diagnostics(d, paths, texts, "short")
                 return None
             break
         var items = collect(current, module)
