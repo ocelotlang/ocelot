@@ -1,0 +1,67 @@
+## Shared UTF-8 rune helpers matching Rust `char` classification rules.
+
+use ../util
+use std/string
+
+export fn is_whitespace(cp u32) bool:
+    if cp >= 0x09 and cp <= 0x0D:
+        return true
+    if cp == 0x20 or cp == 0x85 or cp == 0xA0:
+        return true
+    if cp == 0x1680:
+        return true
+    if cp >= 0x2000 and cp <= 0x200A:
+        return true
+    if cp == 0x2028 or cp == 0x2029 or cp == 0x202F or cp == 0x205F
+        or cp == 0x3000:
+        return true
+    return false
+
+export fn byte_len(cp u32) i32:
+    if cp < 0x80:
+        return 1
+    if cp < 0x800:
+        return 2
+    if cp < 0x10000:
+        return 3
+    return 4
+
+export fn trim_ws(text str) str:
+    var count = text.rune_len()
+    if count == 0:
+        return text
+    var start usize = 0
+    for start < count and is_whitespace(text.rune_at(start) as u32):
+        start += 1
+    var end = count
+    for end > start and is_whitespace(text.rune_at(end - 1) as u32):
+        end -= 1
+    if start == 0 and end == count:
+        return text
+    var start_byte usize = 0
+    var i usize = 0
+    for i < start:
+        start_byte += byte_len(text.rune_at(i) as u32) as usize
+        i += 1
+    var end_byte = text.len
+    i = end
+    for i < count:
+        end_byte -= byte_len(text.rune_at(i) as u32) as usize
+        i += 1
+    return string.substring(text, start_byte, end_byte)
+
+export fn push_rune(out vec(u8), cp u32):
+    if cp < 0x80:
+        out.push(cp as u8)
+    elif cp < 0x800:
+        out.push((192 | (cp >> 6)) as u8)
+        out.push((128 | (cp & 63)) as u8)
+    elif cp < 0x10000:
+        out.push((224 | (cp >> 12)) as u8)
+        out.push((128 | ((cp >> 6) & 63)) as u8)
+        out.push((128 | (cp & 63)) as u8)
+    else:
+        out.push((240 | (cp >> 18)) as u8)
+        out.push((128 | ((cp >> 12) & 63)) as u8)
+        out.push((128 | ((cp >> 6) & 63)) as u8)
+        out.push((128 | (cp & 63)) as u8)

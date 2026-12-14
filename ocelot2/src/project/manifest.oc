@@ -1,23 +1,27 @@
 ## ocelot.toml, ocelot.lock, and build-profile handling for the self-hosted driver.
 
 use ../util
-use std/toml
+use ../version
+use tomlx
+use semver
+use spdx_check
 use std/string
 
-const COMPILER_VERSION = "0.1.0"
-
 export fn compiler_version() str:
-    return COMPILER_VERSION
+    return version.version()
 
 export type PackageInfo:
-    name       str
-    version    str
-    kind       str
-    authors    vec(str)
-    license    str
-    ocelot     str
-    ocelot_min str
-    entry      str
+    name           str
+    version        str
+    kind           str
+    authors        vec(str)
+    license        str
+    ocelot         str
+    ocelot_min     str
+    entry          str
+    ocelot_set     bool
+    ocelot_min_set bool
+    entry_set      bool
 
 export type BinInfo:
     default_name str
@@ -34,6 +38,10 @@ export type BuildInfo:
     native_set bool
     opt        i32
     opt_set    bool
+    cc_set     bool
+    cxx_set    bool
+    objc_set   bool
+    objcxx_set bool
 
 export type Profile:
     opt        i32
@@ -44,26 +52,38 @@ export type Profile:
     native_set bool
 
 export type Dependency:
-    url str
-    rev str
-    tag str
-    vcs str
-
-export type ExternalDependency:
     url     str
     rev     str
     tag     str
     vcs     str
-    cc      str
-    cxx     str
-    objc    str
-    objcxx  str
-    cflags  vec(str)
-    sources vec(str)
-    include vec(str)
-    build   str
-    ldflags vec(str)
-    lib     str
+    rev_set bool
+    tag_set bool
+    vcs_set bool
+
+export type ExternalDependency:
+    url        str
+    rev        str
+    tag        str
+    vcs        str
+    cc         str
+    cxx        str
+    objc       str
+    objcxx     str
+    cflags     vec(str)
+    sources    vec(str)
+    include    vec(str)
+    build      str
+    ldflags    vec(str)
+    lib        str
+    rev_set    bool
+    tag_set    bool
+    vcs_set    bool
+    cc_set     bool
+    cxx_set    bool
+    objc_set   bool
+    objcxx_set bool
+    build_set  bool
+    lib_set    bool
 
 export type Manifest:
     source       str
@@ -76,15 +96,18 @@ export type Manifest:
     computed     ref util.Map(str)
 
 export type LockDep:
-    url    str
-    vcs    str
-    rev    str
-    tag    str
-    commit str
+    url     str
+    vcs     str
+    rev     str
+    tag     str
+    commit  str
+    rev_set bool
+    tag_set bool
 
 export type Lockfile:
     version      i32
     ocelot       str
+    ocelot_set   bool
     dependencies ref util.Map(ref LockDep)
     external     ref util.Map(ref LockDep)
 
@@ -100,7 +123,19 @@ export type BuildSettings:
     native  bool
 
 fn package_new() ref PackageInfo:
-    return make PackageInfo("", "", "binary", vec(str)(0), "", "", "", "")
+    return make PackageInfo(
+        "",
+        "",
+        "binary",
+        vec(str)(0),
+        "",
+        "",
+        "",
+        "",
+        false,
+        false,
+        false
+    )
 
 fn bin_new() ref BinInfo:
     return make BinInfo("", util.map_new(str)())
@@ -116,6 +151,10 @@ fn build_new() ref BuildInfo:
         false,
         false,
         0,
+        false,
+        false,
+        false,
+        false,
         false
     )
 
@@ -123,7 +162,7 @@ fn profile_new() ref Profile:
     return make Profile(0, false, vec(str)(0), vec(str)(0), false, false)
 
 fn dependency_new() ref Dependency:
-    return make Dependency("", "", "", "")
+    return make Dependency("", "", "", "", false, false, false)
 
 export fn dependency_new_entry() ref Dependency:
     return dependency_new()
@@ -143,7 +182,16 @@ fn external_new() ref ExternalDependency:
         vec(str)(0),
         "",
         vec(str)(0),
-        ""
+        "",
+        false,
+        false,
+        false,
+        false,
+        false,
+        false,
+        false,
+        false,
+        false
     )
 
 export fn external_new_entry() ref ExternalDependency:
@@ -162,10 +210,16 @@ export fn manifest_new() ref Manifest:
     )
 
 fn lock_dep_new() ref LockDep:
-    return make LockDep("", "", "", "", "")
+    return make LockDep("", "", "", "", "", false, false)
 
 export fn lockfile_new() ref Lockfile:
-    return make Lockfile(1, "", util.map_new(ref LockDep)(), util.map_new(ref LockDep)())
+    return make Lockfile(
+        1,
+        "",
+        false,
+        util.map_new(ref LockDep)(),
+        util.map_new(ref LockDep)()
+    )
 
 export fn lock_dep_entry(
     url    str,
@@ -174,7 +228,18 @@ export fn lock_dep_entry(
     tag    str,
     commit str
 ) ref LockDep:
-    return make LockDep(url, vcs, rev, tag, commit)
+    return make LockDep(url, vcs, rev, tag, commit, rev != "", tag != "")
+
+export fn lock_dep_entry_full(
+    url     str,
+    vcs     str,
+    rev     str,
+    rev_set bool,
+    tag     str,
+    tag_set bool,
+    commit  str
+) ref LockDep:
+    return make LockDep(url, vcs, rev, tag, commit, rev_set, tag_set)
 
 export fn lock_has(lock ref Lockfile, external bool, name str) bool:
     if external:
@@ -192,6 +257,11 @@ export fn dependency_map_new() ref util.Map(ref Dependency):
 
 export fn dependency_has(m ref Manifest, name str) bool:
     return util.map_has(ref Dependency)(m.dependencies, name)
+
+export fn dependency_get(m ref Manifest, name str) ref Dependency:
+    var value = util.map_get(ref Dependency)(m.dependencies, name) else:
+        return 0 as ref Dependency
+    return value
 
 export fn dependency_set(m ref Manifest, name str, dep ref Dependency):
     util.map_set(ref Dependency)(m.dependencies, name, dep)
@@ -226,117 +296,42 @@ export fn external_config_set(
 ):
     util.map_set(ref ExternalDependency)(configs, name, dep)
 
-fn entries_string(entries vec(toml.Entry), key str) Result(str, Err):
-    var value = toml.find_entry(entries, key) else:
-        return Fine("")
-    var text = toml.as_string(value) else:
-        return Err.Message("`" + key + "` must be a string")
-    return Fine(text)
-
-fn entries_strings(entries vec(toml.Entry), key str) Result(vec(str), Err):
-    var value = toml.find_entry(entries, key) else:
-        return Fine(vec(str)(0))
-    var values = toml.as_strings(value) else:
-        return Err.Message("`" + key + "` must be an array of strings")
-    return Fine(values)
-
-fn entries_bool(entries vec(toml.Entry), key str, fallback bool) Result(bool, Err):
-    var value = toml.find_entry(entries, key) else:
-        return Fine(fallback)
-    var flag = toml.as_bool(value) else:
-        return Err.Message("`" + key + "` must be a boolean")
-    return Fine(flag)
-
-fn entries_int(entries vec(toml.Entry), key str, fallback i64) Result(i64, Err):
-    var value = toml.find_entry(entries, key) else:
-        return Fine(fallback)
-    var number = toml.as_int(value) else:
-        return Err.Message("`" + key + "` must be an integer")
-    return Fine(number)
-
-fn entries_has(entries vec(toml.Entry), key str) bool:
-    if toml.find_entry(entries, key) is None:
-        return false
-    return true
-
 fn parse_kind(value str) Result(str, Err):
-    if value == "" or value == "binary" or value == "bin":
+    if value == "binary" or value == "bin":
         return Fine("binary")
     if value == "library" or value == "lib":
         return Fine("library")
     return Err.Message("[package] `type` must be `binary` or `library`")
 
 export fn version_is_valid(value str) bool:
-    var text = string.trim(value)
-    if util.starts_with(text, "v"):
-        text = util.str_sub(text, 1, text.len as i32)
-    var dash = util.str_index(text, "-")
-    if dash >= 0:
-        text = util.str_sub(text, 0, dash)
-    var plus = util.str_index(text, "+")
-    if plus >= 0:
-        text = util.str_sub(text, 0, plus)
-    var parts = string.split(text, ".")
-    if parts.len == 0 or parts[0] == "":
-        return false
-    if string.parse_i64(parts[0]) is Err(_):
-        return false
-    pass
-    if parts.len > 1 and parts[1] != "":
-        if string.parse_i64(parts[1]) is Err(_):
-            return false
-        pass
-    if parts.len > 2 and parts[2] != "":
-        if string.parse_i64(parts[2]) is Err(_):
-            return false
-        pass
-    return true
-
-fn parse_version(value str) Result(i64, Err):
-    var text = string.trim(value)
-    if util.starts_with(text, "v"):
-        text = util.str_sub(text, 1, text.len as i32)
-    var dash = util.str_index(text, "-")
-    if dash >= 0:
-        text = util.str_sub(text, 0, dash)
-    var plus = util.str_index(text, "+")
-    if plus >= 0:
-        text = util.str_sub(text, 0, plus)
-    var parts = string.split(text, ".")
-    if parts.len == 0:
-        return Err.Message("invalid version")
-    var major = 0
-    var minor = 0
-    var patch = 0
-    var value = string.parse_i64(parts[0]) else:
-        return Err.Message("invalid version")
-    major = value as i32
-    if parts.len > 1 and parts[1] != "":
-        var value = string.parse_i64(parts[1]) else:
-            return Err.Message("invalid version")
-        minor = value as i32
-    if parts.len > 2 and parts[2] != "":
-        var value = string.parse_i64(parts[2]) else:
-            return Err.Message("invalid version")
-        patch = value as i32
-    return Fine((major * 1000000 + minor * 1000 + patch) as i64)
+    return semver.is_valid(value)
 
 export fn check_version(m ref Manifest) Result(bool, Err):
-    var current = parse_version(COMPILER_VERSION)?
-    if m.package.ocelot != "":
-        var pin = parse_version(m.package.ocelot)?
-        if current != pin:
+    var current = semver.parse(version.version())
+    if !current.valid:
+        return Err.Message("the compiler version is not a valid version")
+    if m.package.ocelot_set:
+        var pin = semver.parse(m.package.ocelot)
+        if !pin.valid:
+            return Err.Message(
+                "invalid ocelot version `" + m.package.ocelot + "`"
+            )
+        if !semver.equal(current, pin):
             return Err.Message(
                 "this project pins ocelot " + m.package.ocelot
-                + ", but this is ocelot " + COMPILER_VERSION
+                + ", but this is ocelot " + version.version()
             )
         return Fine(true)
-    if m.package.ocelot_min != "":
-        var minimum = parse_version(m.package.ocelot_min)?
-        if current < minimum:
+    if m.package.ocelot_min_set:
+        var minimum = semver.parse(m.package.ocelot_min)
+        if !minimum.valid:
+            return Err.Message(
+                "invalid minimum ocelot version `" + m.package.ocelot_min + "`"
+            )
+        if semver.less(current, minimum):
             return Err.Message(
                 "this project requires ocelot " + m.package.ocelot_min
-                + " or newer, but this is ocelot " + COMPILER_VERSION
+                + " or newer, but this is ocelot " + version.version()
             )
         return Fine(true)
     return Fine(true)
@@ -360,7 +355,7 @@ export fn validate_package_name(name str) Result(bool, Err):
 export fn validate_entry_path(entry str) Result(bool, Err):
     if string.trim(entry) == "":
         return Err.Message("`entry` cannot be empty")
-    if util.is_absolute(entry) or util.str_index(entry, ":") >= 0:
+    if util.is_absolute(entry):
         return Err.Message("`entry` must be a relative path inside the project")
     var parts = string.split(entry, "/")
     for i in range(parts.len):
@@ -378,13 +373,13 @@ fn validate_output_name(name str) Result(bool, Err):
 
 export fn sanitize_name(name str) str:
     var out = vec(u8)(0)
-    var data = name.ptr()
-    for i in range(name.len):
-        var c = data[i]
-        var ok = (c >= 65 and c <= 90) or (c >= 97 and c <= 122)
-            or (c >= 48 and c <= 57) or c == 95
+    var count = name.rune_len()
+    for i in range(count):
+        var cp = name.rune_at(i) as u32
+        var ok = (cp >= 65 and cp <= 90) or (cp >= 97 and cp <= 122)
+            or (cp >= 48 and cp <= 57) or cp == 95
         if ok:
-            out.push(c)
+            out.push(cp as u8)
         else:
             out.push(95)
     if out.len == 0:
@@ -400,204 +395,311 @@ export fn sanitize_name(name str) str:
         return prefix.to_str()
     return out.to_str()
 
-fn parse_dependency_entries(entries vec(toml.Entry)) Result(ref Dependency, Err):
+fn parse_dependency_entries(table ref tomlx.Val) Result(ref Dependency, Err):
     var dep = dependency_new()
-    dep.url = entries_string(entries, "url")?
-    if dep.url == "":
-        dep.url = entries_string(entries, "git")?
-    if dep.url == "":
+    var urlv = tomlx.get_string_opt(table, "url")?
+    var gitv = tomlx.get_string_opt(table, "git")?
+    if urlv != 0 as ref tomlx.Val:
+        dep.url = urlv.text
+    elif gitv != 0 as ref tomlx.Val:
+        dep.url = gitv.text
+    else:
         return Err.Message("dependency is missing `url`")
-    dep.rev = entries_string(entries, "rev")?
-    if dep.rev == "":
-        dep.rev = entries_string(entries, "branch")?
-    dep.tag = entries_string(entries, "tag")?
-    dep.vcs = entries_string(entries, "vcs")?
+    var revv = tomlx.get_string_opt(table, "rev")?
+    var branchv = tomlx.get_string_opt(table, "branch")?
+    if revv != 0 as ref tomlx.Val:
+        dep.rev = revv.text
+        dep.rev_set = true
+    elif branchv != 0 as ref tomlx.Val:
+        dep.rev = branchv.text
+        dep.rev_set = true
+    var tagv = tomlx.get_string_opt(table, "tag")?
+    if tagv != 0 as ref tomlx.Val:
+        dep.tag = tagv.text
+        dep.tag_set = true
+    var vcsv = tomlx.get_string_opt(table, "vcs")?
+    if vcsv != 0 as ref tomlx.Val:
+        dep.vcs = vcsv.text
+        dep.vcs_set = true
     return Fine(dep)
 
-fn parse_dependency_value(value toml.Value) Result(ref Dependency, Err):
-    var url = toml.as_string(value) else:
-        var entries = toml.as_entries(value) else:
-            return Err.Message(
-                "dependency must be a URL string or an inline table"
-            )
-        return parse_dependency_entries(entries)
-    var dep = dependency_new()
-    dep.url = url
-    return Fine(dep)
+fn parse_dependency_value(value ref tomlx.Val) Result(ref Dependency, Err):
+    if value.kind == 0:
+        var dep = dependency_new()
+        dep.url = value.text
+        return Fine(dep)
+    if value.kind == 4:
+        return parse_dependency_entries(value)
+    return Err.Message("dependency must be a URL string or an inline table")
 
-fn parse_external_entries(entries vec(toml.Entry)) Result(ref ExternalDependency, Err):
+fn parse_external_entries(table ref tomlx.Val) Result(ref ExternalDependency, Err):
     var dep = external_new()
-    dep.url = entries_string(entries, "url")?
-    if dep.url == "":
-        dep.url = entries_string(entries, "git")?
-    if dep.url == "":
+    var urlv = tomlx.get_string_opt(table, "url")?
+    var gitv = tomlx.get_string_opt(table, "git")?
+    if urlv != 0 as ref tomlx.Val:
+        dep.url = urlv.text
+    elif gitv != 0 as ref tomlx.Val:
+        dep.url = gitv.text
+    else:
         return Err.Message("external dependency is missing `url`")
-    dep.rev = entries_string(entries, "rev")?
-    if dep.rev == "":
-        dep.rev = entries_string(entries, "branch")?
-    dep.tag = entries_string(entries, "tag")?
-    dep.vcs = entries_string(entries, "vcs")?
-    dep.cc = entries_string(entries, "cc")?
-    dep.cxx = entries_string(entries, "cxx")?
-    dep.objc = entries_string(entries, "objc")?
-    dep.objcxx = entries_string(entries, "objcxx")?
-    dep.cflags = entries_strings(entries, "cflags")?
-    dep.sources = entries_strings(entries, "sources")?
-    dep.include = entries_strings(entries, "include")?
-    dep.build = entries_string(entries, "build")?
-    dep.ldflags = entries_strings(entries, "ldflags")?
-    dep.lib = entries_string(entries, "lib")?
-    if dep.lib != "":
-        if dep.lib == "." or dep.lib == ".." or util.str_index(dep.lib, "/") >= 0
-            or util.str_index(dep.lib, "\\") >= 0 or util.str_index(dep.lib, ":") >= 0:
-            return Err.Message("external dependency `lib` must be a simple library name")
+    var revv = tomlx.get_string_opt(table, "rev")?
+    var branchv = tomlx.get_string_opt(table, "branch")?
+    if revv != 0 as ref tomlx.Val:
+        dep.rev = revv.text
+        dep.rev_set = true
+    elif branchv != 0 as ref tomlx.Val:
+        dep.rev = branchv.text
+        dep.rev_set = true
+    var tagv = tomlx.get_string_opt(table, "tag")?
+    if tagv != 0 as ref tomlx.Val:
+        dep.tag = tagv.text
+        dep.tag_set = true
+    var vcsv = tomlx.get_string_opt(table, "vcs")?
+    if vcsv != 0 as ref tomlx.Val:
+        dep.vcs = vcsv.text
+        dep.vcs_set = true
+    var ccv = tomlx.get_string_opt(table, "cc")?
+    if ccv != 0 as ref tomlx.Val:
+        dep.cc = ccv.text
+        dep.cc_set = true
+    var cxxv = tomlx.get_string_opt(table, "cxx")?
+    if cxxv != 0 as ref tomlx.Val:
+        dep.cxx = cxxv.text
+        dep.cxx_set = true
+    var objcv = tomlx.get_string_opt(table, "objc")?
+    if objcv != 0 as ref tomlx.Val:
+        dep.objc = objcv.text
+        dep.objc_set = true
+    var objcxxv = tomlx.get_string_opt(table, "objcxx")?
+    if objcxxv != 0 as ref tomlx.Val:
+        dep.objcxx = objcxxv.text
+        dep.objcxx_set = true
+    dep.cflags = tomlx.get_strings(table, "cflags")?
+    dep.sources = tomlx.get_strings(table, "sources")?
+    dep.include = tomlx.get_strings(table, "include")?
+    var buildv = tomlx.get_string_opt(table, "build")?
+    if buildv != 0 as ref tomlx.Val:
+        dep.build = buildv.text
+        dep.build_set = true
+    dep.ldflags = tomlx.get_strings(table, "ldflags")?
+    var libv = tomlx.get_string_opt(table, "lib")?
+    if libv != 0 as ref tomlx.Val:
+        dep.lib = libv.text
+        dep.lib_set = true
+    if dep.lib_set:
+        if dep.lib == "" or dep.lib == "." or dep.lib == ".."
+            or util.str_index(dep.lib, "/") >= 0
+            or util.str_index(dep.lib, "\\") >= 0
+            or util.str_index(dep.lib, ":") >= 0:
+            return Err.Message(
+                "external dependency `lib` must be a simple library name"
+            )
     return Fine(dep)
 
-fn parse_external_value(value toml.Value) Result(ref ExternalDependency, Err):
-    var entries = toml.as_entries(value) else:
+fn parse_external_value(value ref tomlx.Val) Result(ref ExternalDependency, Err):
+    if value.kind != 4:
         return Err.Message("external dependency must be a table")
-    return parse_external_entries(entries)
+    return parse_external_entries(value)
 
-fn must_name(name str) Result(bool, Err):
-    return validate_package_name(name)
+type OptState:
+    value i32
+    ok    bool
+
+fn parse_opt(table ref tomlx.Val) Result(ref OptState, Err):
+    var v = tomlx.get_int_opt(table, "opt")?
+    if v == 0 as ref tomlx.Val:
+        return Fine(make OptState(0, false))
+    if v.number < 0 or v.number > 255:
+        return Err.Message(
+            "`opt` is out of range: " + util.int_text(v.number)
+        )
+    return Fine(make OptState(v.number as i32, true))
+
+fn validate_package_entry(entry str) Result(bool, Err):
+    match validate_entry_path(entry):
+        Fine(_):
+            return Fine(true)
+        Err(e):
+            if e is Message(message):
+                return Err.Message("[package] " + message)
+    return Fine(true)
+
+fn parse_build_section(table ref tomlx.Val, build ref BuildInfo) Result(bool, Err):
+    var v = tomlx.get_string_opt(table, "cc")?
+    if v != 0 as ref tomlx.Val:
+        build.cc = v.text
+        build.cc_set = true
+    v = tomlx.get_string_opt(table, "cxx")?
+    if v != 0 as ref tomlx.Val:
+        build.cxx = v.text
+        build.cxx_set = true
+    v = tomlx.get_string_opt(table, "objc")?
+    if v != 0 as ref tomlx.Val:
+        build.objc = v.text
+        build.objc_set = true
+    v = tomlx.get_string_opt(table, "objcxx")?
+    if v != 0 as ref tomlx.Val:
+        build.objcxx = v.text
+        build.objcxx_set = true
+    build.cflags = tomlx.get_strings(table, "cflags")?
+    build.ldflags = tomlx.get_strings(table, "ldflags")?
+    var nv = tomlx.get_bool_opt(table, "native")?
+    if nv != 0 as ref tomlx.Val:
+        build.native = nv.flag
+        build.native_set = true
+    var opt_result = parse_opt(table)?
+    build.opt = opt_result.value
+    build.opt_set = opt_result.ok
+    return Fine(true)
+
+fn parse_profile_section(table ref tomlx.Val, profile ref Profile) Result(bool, Err):
+    var opt_result = parse_opt(table)?
+    profile.opt = opt_result.value
+    profile.opt_set = opt_result.ok
+    profile.cflags = tomlx.get_strings(table, "cflags")?
+    profile.ldflags = tomlx.get_strings(table, "ldflags")?
+    var nv = tomlx.get_bool_opt(table, "native")?
+    if nv != 0 as ref tomlx.Val:
+        profile.native = nv.flag
+        profile.native_set = true
+    return Fine(true)
 
 export fn parse(text str) Result(ref Manifest, Err):
-    match toml.parse(text):
-        Fine(doc):
-            return parse_document(doc, text)
+    match tomlx.parse(text):
+        Fine(root):
+            return parse_document(root, text)
         Err(e):
             return Err(e)
 
-fn parse_document(doc toml.Document, text str) Result(ref Manifest, Err):
+fn parse_document(root ref tomlx.Val, text str) Result(ref Manifest, Err):
     var m = manifest_new()
     m.source = text
 
-    match toml.table(doc, "package"):
-        Some(pkg):
-            m.package.name = entries_string(pkg.entries, "name")?
-            m.package.version = entries_string(pkg.entries, "version")?
-            m.package.authors = entries_strings(pkg.entries, "authors")?
-            m.package.license = entries_string(pkg.entries, "license")?
-            m.package.entry = entries_string(pkg.entries, "entry")?
-            m.package.ocelot_min = entries_string(pkg.entries, "ocelot-min")?
-            var kind_value = entries_string(pkg.entries, "type")?
-            m.package.kind = parse_kind(kind_value)?
-            if m.package.name != "":
-                must_name(m.package.name)?
-            if m.package.entry != "":
-                validate_entry_path(m.package.entry)?
-            match toml.find_entry(pkg.entries, "ocelot"):
-                Some(value):
-                    match toml.as_string(value):
-                        Some(pin):
-                            m.package.ocelot = pin
-                        None:
-                            var entries = toml.as_entries(value) else:
-                                return Err.Message(
-                                    "[package] `ocelot` must be a string or a table"
-                                )
-                            m.package.ocelot = entries_string(
-                                entries,
-                                "version"
-                            )?
-                            var minimum = entries_string(entries, "min")?
-                            if minimum == "":
-                                minimum = entries_string(entries, "minimum")?
-                            if minimum != "":
-                                m.package.ocelot_min = minimum
-                None:
-                    pass
-        None:
-            pass
+    var pkg = tomlx.table_field(root, "package")
+    if pkg != 0 as ref tomlx.Val:
+        var v = tomlx.get_string_opt(pkg, "name")?
+        if v != 0 as ref tomlx.Val:
+            m.package.name = v.text
+        v = tomlx.get_string_opt(pkg, "version")?
+        if v != 0 as ref tomlx.Val:
+            m.package.version = v.text
+        var typev = tomlx.get_string_opt(pkg, "type")?
+        if typev != 0 as ref tomlx.Val:
+            m.package.kind = parse_kind(typev.text)?
+        m.package.authors = tomlx.get_strings(pkg, "authors")?
+        v = tomlx.get_string_opt(pkg, "license")?
+        if v != 0 as ref tomlx.Val:
+            m.package.license = v.text
+        var entryv = tomlx.get_string_opt(pkg, "entry")?
+        if entryv != 0 as ref tomlx.Val:
+            m.package.entry = entryv.text
+            m.package.entry_set = true
+        var minv = tomlx.get_string_opt(pkg, "ocelot-min")?
+        if minv != 0 as ref tomlx.Val:
+            m.package.ocelot_min = minv.text
+            m.package.ocelot_min_set = true
+        if m.package.name != "":
+            validate_package_name(m.package.name)?
+        if m.package.entry_set:
+            validate_package_entry(m.package.entry)?
+        var ocelot_value = tomlx.table_get(pkg, "ocelot")
+        if ocelot_value != 0 as ref tomlx.Val:
+            if ocelot_value.kind == 0:
+                m.package.ocelot = ocelot_value.text
+                m.package.ocelot_set = true
+            elif ocelot_value.kind == 4:
+                var pinv = tomlx.get_string_opt(ocelot_value, "version")?
+                if pinv != 0 as ref tomlx.Val:
+                    m.package.ocelot = pinv.text
+                    m.package.ocelot_set = true
+                var min1 = tomlx.get_string_opt(ocelot_value, "min")?
+                if min1 != 0 as ref tomlx.Val:
+                    m.package.ocelot_min = min1.text
+                    m.package.ocelot_min_set = true
+                else:
+                    var min2 = tomlx.get_string_opt(ocelot_value, "minimum")?
+                    if min2 != 0 as ref tomlx.Val:
+                        m.package.ocelot_min = min2.text
+                        m.package.ocelot_min_set = true
+            else:
+                return Err.Message(
+                    "[package] `ocelot` must be a string or a table"
+                )
 
-    for i in range(doc.tables.len):
-        var sec = doc.tables[i]
-        if sec.name == "bin":
-            for j in range(sec.entries.len):
-                var entry = sec.entries[j]
-                match toml.as_string(entry.value):
-                    Some(name):
-                        validate_output_name(name)?
-                        if entry.key == "default" or entry.key == "name":
-                            m.bin.default_name = name
-                        else:
-                            util.map_set(str)(m.bin.by_os, entry.key, name)
-                    None:
-                        return Err.Message("[bin] `" + entry.key + "` must be a string")
-        elif sec.name == "build":
-            var build = m.build
-            build.cc = entries_string(sec.entries, "cc")?
-            build.cxx = entries_string(sec.entries, "cxx")?
-            build.objc = entries_string(sec.entries, "objc")?
-            build.objcxx = entries_string(sec.entries, "objcxx")?
-            build.cflags = entries_strings(sec.entries, "cflags")?
-            build.ldflags = entries_strings(sec.entries, "ldflags")?
-            build.native = entries_bool(sec.entries, "native", false)?
-            build.native_set = entries_has(sec.entries, "native")
-            if entries_has(sec.entries, "opt"):
-                build.opt = entries_int(sec.entries, "opt", 0)? as i32
-                build.opt_set = true
-        elif util.starts_with(sec.name, "profile."):
+    var bin = tomlx.table_field(root, "bin")
+    if bin != 0 as ref tomlx.Val:
+        for i in range(bin.entries.len):
+            var entry = bin.entries[i]
+            if entry.value.kind != 0:
+                return Err.Message("[bin] `" + entry.key + "` must be a string")
+            validate_output_name(entry.value.text)?
+            if entry.key == "default" or entry.key == "name":
+                m.bin.default_name = entry.value.text
+            else:
+                util.map_set(str)(m.bin.by_os, entry.key, entry.value.text)
+
+    var build = tomlx.table_field(root, "build")
+    if build != 0 as ref tomlx.Val:
+        parse_build_section(build, m.build)?
+
+    var profiles = tomlx.table_field(root, "profile")
+    if profiles != 0 as ref tomlx.Val:
+        for i in range(profiles.entries.len):
+            var entry = profiles.entries[i]
+            if entry.value.kind != 4:
+                return Err.Message(
+                    "[profile] `" + entry.key + "` must be a table"
+                )
             var profile = profile_new()
-            profile.opt = entries_int(sec.entries, "opt", 0)? as i32
-            profile.opt_set = entries_has(sec.entries, "opt")
-            profile.cflags = entries_strings(sec.entries, "cflags")?
-            profile.ldflags = entries_strings(sec.entries, "ldflags")?
-            profile.native = entries_bool(sec.entries, "native", false)?
-            profile.native_set = entries_has(sec.entries, "native")
-            util.map_set(ref Profile)(
-                m.profiles,
-                util.str_sub(sec.name, 8, sec.name.len as i32),
-                profile
-            )
-        elif sec.name == "dependencies":
-            for j in range(sec.entries.len):
-                var entry = sec.entries[j]
-                must_name(entry.key)?
-                var dep = parse_dependency_value(entry.value)?
-                util.map_set(ref Dependency)(m.dependencies, entry.key, dep)
-        elif util.starts_with(sec.name, "dependencies."):
-            var name = util.str_sub(sec.name, 13, sec.name.len as i32)
-            must_name(name)?
-            var dep = parse_dependency_entries(sec.entries)?
-            util.map_set(ref Dependency)(m.dependencies, name, dep)
-        elif sec.name == "external" or sec.name == "external-dependencies"
-            or sec.name == "external-deps":
-            for j in range(sec.entries.len):
-                var entry = sec.entries[j]
-                must_name(entry.key)?
-                var dep = parse_external_value(entry.value)?
+            parse_profile_section(entry.value, profile)?
+            util.map_set(ref Profile)(m.profiles, entry.key, profile)
+
+    var deps = tomlx.table_field(root, "dependencies")
+    if deps != 0 as ref tomlx.Val:
+        for i in range(deps.entries.len):
+            var entry = deps.entries[i]
+            validate_package_name(entry.key)?
+            var dep = parse_dependency_value(entry.value)?
+            util.map_set(ref Dependency)(m.dependencies, entry.key, dep)
+
+    var ext_names = vec(str)["external", "external-dependencies"]
+    for s in range(ext_names.len):
+        var section = tomlx.table_field(root, ext_names[s])
+        if section != 0 as ref tomlx.Val:
+            for i in range(section.entries.len):
+                var entry = section.entries[i]
+                validate_package_name(entry.key)?
                 if util.map_has(ref ExternalDependency)(m.external, entry.key):
                     return Err.Message(
                         "external dependency `" + entry.key + "` is defined twice"
                     )
-                util.map_set(ref ExternalDependency)(m.external, entry.key, dep)
-        elif util.starts_with(sec.name, "external."):
-            var name = util.str_sub(sec.name, 9, sec.name.len as i32)
-            must_name(name)?
-            var dep = parse_external_entries(sec.entries)?
-            if util.map_has(ref ExternalDependency)(m.external, name):
-                return Err.Message("external dependency `" + name + "` is defined twice")
-            util.map_set(ref ExternalDependency)(m.external, name, dep)
-        elif util.starts_with(sec.name, "external-dependencies."):
-            var name = util.str_sub(sec.name, 22, sec.name.len as i32)
-            must_name(name)?
-            var dep = parse_external_entries(sec.entries)?
-            if util.map_has(ref ExternalDependency)(m.external, name):
-                return Err.Message("external dependency `" + name + "` is defined twice")
-            util.map_set(ref ExternalDependency)(m.external, name, dep)
-        elif util.starts_with(sec.name, "external-deps."):
-            var name = util.str_sub(sec.name, 14, sec.name.len as i32)
-            must_name(name)?
-            var dep = parse_external_entries(sec.entries)?
-            if util.map_has(ref ExternalDependency)(m.external, name):
-                return Err.Message("external dependency `" + name + "` is defined twice")
-            util.map_set(ref ExternalDependency)(m.external, name, dep)
-        elif sec.name == "computed.attribs":
-            for j in range(sec.entries.len):
-                var entry = sec.entries[j]
-                var command = entries_string(sec.entries, entry.key)?
-                util.map_set(str)(m.computed, entry.key, command)
+                var external = parse_external_value(entry.value)?
+                util.map_set(ref ExternalDependency)(
+                    m.external,
+                    entry.key,
+                    external
+                )
+
+    var legacy_ext = tomlx.table_field(root, "external-deps")
+    if legacy_ext != 0 as ref tomlx.Val:
+        for i in range(legacy_ext.entries.len):
+            var entry = legacy_ext.entries[i]
+            validate_package_name(entry.key)?
+            var external = parse_external_value(entry.value)?
+            util.map_set(ref ExternalDependency)(m.external, entry.key, external)
+
+    var computed = tomlx.table_field(root, "computed")
+    if computed != 0 as ref tomlx.Val:
+        var attribs = tomlx.table_field(computed, "attribs")
+        if attribs != 0 as ref tomlx.Val:
+            for i in range(attribs.entries.len):
+                var entry = attribs.entries[i]
+                if entry.value.kind != 0:
+                    return Err.Message(
+                        "[computed.attribs] `" + entry.key
+                        + "` must be a command string"
+                    )
+                util.map_set(str)(m.computed, entry.key, entry.value.text)
     return Fine(m)
 
 fn with_windows_extension(name str, os str) str:
@@ -607,22 +709,23 @@ fn with_windows_extension(name str, os str) str:
 
 export fn executable_name(m ref Manifest, os str) str:
     var explicit = util.map_get_or(str)(m.bin.by_os, os, "")
-    if explicit == "":
-        var family = "posix"
-        if os == "windows":
-            family = "windows"
-        explicit = util.map_get_or(str)(m.bin.by_os, family, "")
-    if explicit == "":
-        explicit = m.bin.default_name
     if explicit != "":
-        return with_windows_extension(explicit, os)
+        return explicit
+    var family = "posix"
+    if os == "windows":
+        family = "windows"
+    explicit = util.map_get_or(str)(m.bin.by_os, family, "")
+    if explicit != "":
+        return explicit
+    if m.bin.default_name != "":
+        return with_windows_extension(m.bin.default_name, os)
     var name = m.package.name
     if name == "":
         name = "ocelot-out"
     return with_windows_extension(name, os)
 
 export fn entry_path(m ref Manifest, root str) str:
-    if m.package.entry != "":
+    if m.package.entry_set:
         return util.join_path(root, m.package.entry)
     var src = util.join_path(util.join_path(root, "src"), "main.oc")
     if util.file_exists(src):
@@ -761,17 +864,17 @@ export fn resolve_build_settings(
 
     if cc_set:
         settings.cc = cc_override
-    elif m.build.cc != "":
+    elif m.build.cc_set:
         settings.cc = m.build.cc
     elif env_cc != "":
         settings.cc = env_cc
-    if m.build.cxx != "":
+    if m.build.cxx_set:
         settings.cxx = m.build.cxx
-    if m.build.objc != "":
+    if m.build.objc_set:
         settings.objc = m.build.objc
     else:
         settings.objc = settings.cc
-    if m.build.objcxx != "":
+    if m.build.objcxx_set:
         settings.objcxx = m.build.objcxx
     else:
         settings.objcxx = settings.cxx
@@ -820,46 +923,70 @@ export fn resolve_build_settings(
         settings.cflags.push("-march=native")
     return Fine(settings)
 
-fn lock_dep_entries(entries vec(toml.Entry), section str) Result(ref LockDep, Err):
+fn lock_dep_from_table(
+    table   ref tomlx.Val,
+    section str,
+    name    str
+) Result(ref LockDep, Err):
     var dep = lock_dep_new()
-    dep.url = entries_string(entries, "url")?
-    if dep.url == "":
-        return Err.Message("[" + section + "] is missing `url`")
-    dep.vcs = entries_string(entries, "vcs")?
-    if dep.vcs == "":
-        return Err.Message("[" + section + "] is missing `vcs`")
-    dep.rev = entries_string(entries, "rev")?
-    dep.tag = entries_string(entries, "tag")?
-    dep.commit = entries_string(entries, "commit")?
-    if dep.commit == "":
-        return Err.Message("[" + section + "] is missing `commit`")
+    var urlv = tomlx.get_string_opt(table, "url")?
+    if urlv == 0 as ref tomlx.Val:
+        return Err.Message("[" + section + "] `" + name + "` is missing `url`")
+    dep.url = urlv.text
+    var vcsv = tomlx.get_string_opt(table, "vcs")?
+    if vcsv == 0 as ref tomlx.Val:
+        return Err.Message("[" + section + "] `" + name + "` is missing `vcs`")
+    dep.vcs = vcsv.text
+    var revv = tomlx.get_string_opt(table, "rev")?
+    if revv != 0 as ref tomlx.Val:
+        dep.rev = revv.text
+        dep.rev_set = true
+    var tagv = tomlx.get_string_opt(table, "tag")?
+    if tagv != 0 as ref tomlx.Val:
+        dep.tag = tagv.text
+        dep.tag_set = true
+    var commitv = tomlx.get_string_opt(table, "commit")?
+    if commitv == 0 as ref tomlx.Val:
+        return Err.Message("[" + section + "] `" + name + "` is missing `commit`")
+    dep.commit = commitv.text
     return Fine(dep)
 
 export fn lockfile_parse(text str) Result(ref Lockfile, Err):
-    match toml.parse(text):
-        Fine(doc):
-            return lockfile_document(doc)
+    match tomlx.parse(text):
+        Fine(root):
+            return lockfile_document(root)
         Err(e):
             return Err(e)
 
-fn lockfile_document(doc toml.Document) Result(ref Lockfile, Err):
+fn lockfile_document(root ref tomlx.Val) Result(ref Lockfile, Err):
     var lock = lockfile_new()
-    lock.version = entries_int(doc.root, "version", 1)? as i32
-    lock.ocelot = entries_string(doc.root, "ocelot")?
-    for i in range(doc.tables.len):
-        var sec = doc.tables[i]
-        if util.starts_with(sec.name, "dependencies."):
-            var name = util.str_sub(sec.name, 13, sec.name.len as i32)
-            if name == "":
-                return Err.Message("[" + sec.name + "] has an empty dependency name")
-            var dep = lock_dep_entries(sec.entries, sec.name)?
-            util.map_set(ref LockDep)(lock.dependencies, name, dep)
-        elif util.starts_with(sec.name, "external."):
-            var name = util.str_sub(sec.name, 9, sec.name.len as i32)
-            if name == "":
-                return Err.Message("[" + sec.name + "] has an empty dependency name")
-            var dep = lock_dep_entries(sec.entries, sec.name)?
-            util.map_set(ref LockDep)(lock.external, name, dep)
+    var versionv = tomlx.get_int_opt(root, "version")?
+    if versionv != 0 as ref tomlx.Val:
+        lock.version = versionv.number as i32
+    var ocelotv = tomlx.get_string_opt(root, "ocelot")?
+    if ocelotv != 0 as ref tomlx.Val:
+        lock.ocelot = ocelotv.text
+        lock.ocelot_set = true
+    var deps = tomlx.table_field(root, "dependencies")
+    if deps != 0 as ref tomlx.Val:
+        for i in range(deps.entries.len):
+            var entry = deps.entries[i]
+            if entry.value.kind != 4:
+                return Err.Message(
+                    "[dependencies] `" + entry.key + "` must be a table"
+                )
+            var dep = lock_dep_from_table(entry.value, "dependencies", entry.key)?
+            util.map_set(ref LockDep)(lock.dependencies, entry.key, dep)
+    var ext = tomlx.table_field(root, "external")
+    if ext != 0 as ref tomlx.Val:
+        for i in range(ext.entries.len):
+            var entry = ext.entries[i]
+            if entry.value.kind != 4:
+                return Err.Message(
+                    "[external] `" + entry.key + "` must be a table"
+                )
+            var dep = lock_dep_from_table(entry.value, "external", entry.key)?
+            util.map_set(ref LockDep)(lock.external, entry.key, dep)
     return Fine(lock)
 
 fn sorted_dep_keys(deps ref util.Map(ref LockDep)) vec(str):
@@ -888,24 +1015,27 @@ fn render_lock_section(
         var dep = util.map_get(ref LockDep)(deps, keys[i]) else:
             continue
         out.push(10)
-        util.push_text(out, "[" + section + "." + keys[i] + "]\n")
-        util.push_text(out, "url = " + toml.quote(dep.url) + "\n")
-        util.push_text(out, "vcs = " + toml.quote(dep.vcs) + "\n")
-        if dep.rev != "":
-            util.push_text(out, "rev = " + toml.quote(dep.rev) + "\n")
-        if dep.tag != "":
-            util.push_text(out, "tag = " + toml.quote(dep.tag) + "\n")
-        util.push_text(out, "commit = " + toml.quote(dep.commit) + "\n")
+        util.push_text(
+            out,
+            "[" + section + "." + tomlx.key(keys[i]) + "]\n"
+        )
+        util.push_text(out, "url = " + tomlx.quote(dep.url) + "\n")
+        util.push_text(out, "vcs = " + tomlx.quote(dep.vcs) + "\n")
+        if dep.rev_set or dep.rev != "":
+            util.push_text(out, "rev = " + tomlx.quote(dep.rev) + "\n")
+        if dep.tag_set or dep.tag != "":
+            util.push_text(out, "tag = " + tomlx.quote(dep.tag) + "\n")
+        util.push_text(out, "commit = " + tomlx.quote(dep.commit) + "\n")
 
 export fn lockfile_render(lock ref Lockfile) str:
     var out = vec(u8)(0)
     util.push_text(out, "# This file is generated by ocelot. Do not edit it manually.\n")
-    var version = lock.version
-    if version < 1:
-        version = 1
-    util.push_text(out, "version = " + util.int_text(version as i64) + "\n")
-    if lock.ocelot != "":
-        util.push_text(out, "ocelot = " + toml.quote(lock.ocelot) + "\n")
+    var version_number = lock.version
+    if version_number < 1:
+        version_number = 1
+    util.push_text(out, "version = " + util.int_text(version_number as i64) + "\n")
+    if lock.ocelot_set or lock.ocelot != "":
+        util.push_text(out, "ocelot = " + tomlx.quote(lock.ocelot) + "\n")
     render_lock_section(out, "dependencies", lock.dependencies)
     render_lock_section(out, "external", lock.external)
     return out.to_str()
@@ -927,36 +1057,44 @@ type Bounds:
     end   i32
     found bool
 
-fn normalize_name(name str) str:
+fn trim_quotes(part str) str:
+    var text = string.trim(part)
+    var start = 0
+    var end = text.len as i32
+    for start < end and text.ptr()[start as usize] == 34:
+        start += 1
+    for end > start and text.ptr()[(end - 1) as usize] == 34:
+        end -= 1
+    return util.str_sub(text, start, end)
+
+fn section_name(name str) str:
     var parts = string.split(name, ".")
     var out = vec(str)(0)
     for i in range(parts.len):
-        var part = string.trim(parts[i])
-        if part.len >= 2:
-            var first = part.ptr()[0]
-            var last = part.ptr()[part.len - 1]
-            if (first == 34 and last == 34) or (first == 39 and last == 39):
-                part = util.str_sub(part, 1, part.len as i32 - 1)
-        out.push(part)
+        out.push(trim_quotes(parts[i]))
     return string.join(out, ".")
 
 fn header_name(line str) str:
     var text = string.trim(line)
-    if text.len < 2:
+    if text.len == 0 or text.ptr()[0] != 91:
         return ""
-    var data = text.ptr()
-    if data[0] != 91 or data[text.len - 1] != 93:
+    var rest = util.str_sub(text, 1, text.len as i32)
+    var end = util.str_index(rest, "]")
+    if end < 0:
         return ""
-    if text.len >= 2 and data[1] == 91:
-        return ""
-    return normalize_name(util.str_sub(text, 1, text.len as i32 - 1))
+    return section_name(string.trim(util.str_sub(rest, 0, end)))
 
 fn find_bounds(lines vec(str), header str) ref Bounds:
     var start = -1
     for i in range(lines.len):
         var name = header_name(lines[i])
         if name == "":
-            continue
+            var trimmed = string.trim(lines[i])
+            if trimmed.len == 0 or trimmed.ptr()[0] != 91:
+                continue
+            var rest = util.str_sub(trimmed, 1, trimmed.len as i32)
+            if util.str_index(rest, "]") < 0:
+                continue
         if start >= 0:
             return make Bounds(start, i as i32, true)
         if name == header:
@@ -996,30 +1134,77 @@ fn insert_into_section(text str, section str, line str) str:
         out.push(10)
     return out.to_str()
 
-fn remove_key_from_section(text str, section str, key str) Result(str, Err):
+fn value_is_balanced(text str) bool:
+    var braces = 0
+    var brackets = 0
+    var quotes = false
+    var escaped = false
+    var data = text.ptr()
+    for i in range(text.len):
+        var ch = data[i]
+        if quotes:
+            if escaped:
+                escaped = false
+            elif ch == 92:
+                escaped = true
+            elif ch == 34:
+                quotes = false
+            continue
+        if ch == 34:
+            quotes = true
+        elif ch == 123:
+            braces += 1
+        elif ch == 125:
+            braces -= 1
+        elif ch == 91:
+            brackets += 1
+        elif ch == 93:
+            brackets -= 1
+    return braces <= 0 and brackets <= 0 and !quotes
+
+fn key_matches(line str, key_name str) bool:
+    var eq = util.str_index(line, "=")
+    if eq < 0:
+        return false
+    var left = string.trim(util.str_sub(line, 0, eq))
+    return left == key_name or left == tomlx.quote(key_name)
+        or left == tomlx.key(key_name)
+
+fn lines_slice_balanced(lines vec(str), start i32, stop i32) bool:
+    var out = vec(u8)(0)
+    for i in range(start, stop):
+        if i > start:
+            out.push(10)
+        util.push_text(out, lines[i as usize])
+    return value_is_balanced(out.to_str())
+
+fn remove_key_from_section(
+    text    str,
+    section str,
+    key     str
+) Result(str, Err):
     var lines = string.lines(text)
     var bounds = find_bounds(lines, section)
     if !bounds.found:
         return Err.Message("section `" + section + "` is not present")
     var at = -1
     for i in range(bounds.start + 1, bounds.end):
-        var trimmed = string.trim_start(lines[i])
+        var trimmed = string.trim_start(lines[i as usize])
         if trimmed == "" or util.starts_with(trimmed, "#"):
             continue
-        var eq = util.str_index(trimmed, "=")
-        if eq < 0:
-            continue
-        var left = normalize_name(util.str_sub(trimmed, 0, eq))
-        if left == key:
+        if key_matches(trimmed, key):
             at = i
             break
     if at < 0:
         return Err.Message("key `" + key + "` is not present in `" + section + "`")
+    var stop = at + 1
+    for stop < bounds.end and !lines_slice_balanced(lines, at, stop):
+        stop += 1
     var out = vec(u8)(0)
     for i in range(lines.len):
-        if i == at:
+        if i >= at and i < stop:
             continue
-        util.push_text(out, lines[i])
+        util.push_text(out, lines[i as usize])
         out.push(10)
     return Fine(out.to_str())
 
@@ -1032,85 +1217,82 @@ fn remove_section(text str, header str) Result(str, Err):
     for i in range(lines.len):
         if i >= bounds.start and i < bounds.end:
             continue
-        util.push_text(out, lines[i])
+        util.push_text(out, lines[i as usize])
         out.push(10)
     return Fine(out.to_str())
 
-fn key_text(name str) str:
-    var data = name.ptr()
-    for i in range(name.len):
-        var c = data[i]
-        var ok = (c >= 65 and c <= 90) or (c >= 97 and c <= 122)
-            or (c >= 48 and c <= 57) or c == 95 or c == 45
-        if !ok:
-            return toml.quote(name)
-    if name == "":
-        return toml.quote(name)
-    return name
+fn find_section(text str, header str) bool:
+    var lines = string.lines(text)
+    return find_bounds(lines, header).found
 
 export fn insert_dependency(text str, name str, dep ref Dependency) Result(str, Err):
-    var fields = "url = " + toml.quote(dep.url)
-    if dep.rev != "":
-        fields = fields + ", rev = " + toml.quote(dep.rev)
-    if dep.tag != "":
-        fields = fields + ", tag = " + toml.quote(dep.tag)
-    if dep.vcs != "":
-        fields = fields + ", vcs = " + toml.quote(dep.vcs)
-    var line = key_text(name) + " = { " + fields + " }"
+    var fields = "url = " + tomlx.quote(dep.url)
+    if dep.rev_set or dep.rev != "":
+        fields = fields + ", rev = " + tomlx.quote(dep.rev)
+    if dep.tag_set or dep.tag != "":
+        fields = fields + ", tag = " + tomlx.quote(dep.tag)
+    if dep.vcs_set or dep.vcs != "":
+        fields = fields + ", vcs = " + tomlx.quote(dep.vcs)
+    var line = tomlx.key(name) + " = { " + fields + " }"
     return Fine(insert_into_section(text, "dependencies", line))
 
 export fn remove_dependency(text str, name str) Result(str, Err):
-    var value = remove_key_from_section(text, "dependencies", name) else:
-        return remove_section(text, "dependencies." + key_text(name))
-    return Fine(value)
+    match remove_key_from_section(text, "dependencies", name):
+        Fine(value):
+            return Fine(value)
+        Err(_):
+            pass
+    match remove_section(text, "dependencies." + tomlx.key(name)):
+        Fine(value):
+            return Fine(value)
+        Err(_):
+            pass
+    return Err.Message("dependency `" + name + "` is not listed in ocelot.toml")
 
 export fn insert_external(
     text str,
     name str,
     dep  ref ExternalDependency
 ) Result(str, Err):
-    var section = "[external." + key_text(name) + "]\n"
-    section = section + "url = " + toml.quote(dep.url) + "\n"
-    if dep.rev != "":
-        section = section + "rev = " + toml.quote(dep.rev) + "\n"
-    if dep.tag != "":
-        section = section + "tag = " + toml.quote(dep.tag) + "\n"
-    if dep.vcs != "":
-        section = section + "vcs = " + toml.quote(dep.vcs) + "\n"
-    if dep.cc != "":
-        section = section + "cc = " + toml.quote(dep.cc) + "\n"
-    if dep.cxx != "":
-        section = section + "cxx = " + toml.quote(dep.cxx) + "\n"
-    if dep.objc != "":
-        section = section + "objc = " + toml.quote(dep.objc) + "\n"
-    if dep.objcxx != "":
-        section = section + "objcxx = " + toml.quote(dep.objcxx) + "\n"
+    if find_section(text, "external." + tomlx.key(name)):
+        return Err.Message("external dependency `" + name + "` already exists")
+    var section = "[external." + tomlx.key(name) + "]\n"
+    section = section + "url = " + tomlx.quote(dep.url) + "\n"
+    if dep.rev_set or dep.rev != "":
+        section = section + "rev = " + tomlx.quote(dep.rev) + "\n"
+    if dep.tag_set or dep.tag != "":
+        section = section + "tag = " + tomlx.quote(dep.tag) + "\n"
+    if dep.vcs_set or dep.vcs != "":
+        section = section + "vcs = " + tomlx.quote(dep.vcs) + "\n"
+    if dep.cc_set:
+        section = section + "cc = " + tomlx.quote(dep.cc) + "\n"
+    if dep.cxx_set:
+        section = section + "cxx = " + tomlx.quote(dep.cxx) + "\n"
+    if dep.objc_set:
+        section = section + "objc = " + tomlx.quote(dep.objc) + "\n"
+    if dep.objcxx_set:
+        section = section + "objcxx = " + tomlx.quote(dep.objcxx) + "\n"
     if dep.cflags.len > 0:
-        section = section + "cflags = " + toml.array(dep.cflags) + "\n"
+        section = section + "cflags = " + tomlx.array(dep.cflags) + "\n"
     if dep.sources.len > 0:
-        section = section + "sources = " + toml.array(dep.sources) + "\n"
+        section = section + "sources = " + tomlx.array(dep.sources) + "\n"
     if dep.include.len > 0:
-        section = section + "include = " + toml.array(dep.include) + "\n"
-    if dep.build != "":
-        section = section + "build = " + toml.quote(dep.build) + "\n"
+        section = section + "include = " + tomlx.array(dep.include) + "\n"
+    if dep.build_set:
+        section = section + "build = " + tomlx.quote(dep.build) + "\n"
     if dep.ldflags.len > 0:
-        section = section + "ldflags = " + toml.array(dep.ldflags) + "\n"
-    if dep.lib != "":
-        section = section + "lib = " + toml.quote(dep.lib) + "\n"
+        section = section + "ldflags = " + tomlx.array(dep.ldflags) + "\n"
+    if dep.lib_set:
+        section = section + "lib = " + tomlx.quote(dep.lib) + "\n"
     return Fine(append_section(text, section))
 
 export fn remove_external(text str, name str) Result(str, Err):
-    match remove_section(text, "external." + key_text(name)):
+    match remove_section(text, "external." + tomlx.key(name)):
         Fine(value):
             return Fine(value)
         Err(_):
             pass
-    match remove_section(text, "external-dependencies." + key_text(name)):
-        Fine(value):
-            return Fine(value)
-        Err(_):
-            pass
-    match remove_section(text, "external-deps." + key_text(name)):
+    match remove_section(text, "external-dependencies." + tomlx.key(name)):
         Fine(value):
             return Fine(value)
         Err(_):
@@ -1119,9 +1301,15 @@ export fn remove_external(text str, name str) Result(str, Err):
         Fine(value):
             return Fine(value)
         Err(_):
-            var value = remove_key_from_section(text, "external-dependencies", name) else:
-                return remove_key_from_section(text, "external-deps", name)
+            pass
+    match remove_key_from_section(text, "external-dependencies", name):
+        Fine(value):
             return Fine(value)
+        Err(_):
+            pass
+    return Err.Message(
+        "external dependency `" + name + "` is not listed in ocelot.toml"
+    )
 
 export fn template(
     name       str,
@@ -1136,21 +1324,21 @@ export fn template(
     var exe = with_windows_extension(name, "windows")
     var quoted_authors = vec(str)(0)
     for i in range(authors.len):
-        quoted_authors.push(toml.quote(authors[i]))
-    var ocelot_line = "ocelot = " + toml.quote(ocelot)
+        quoted_authors.push(tomlx.quote(authors[i]))
+    var ocelot_line = "ocelot = " + tomlx.quote(ocelot)
     if ocelot_min != "":
-        ocelot_line = "ocelot-min = " + toml.quote(ocelot_min)
+        ocelot_line = "ocelot-min = " + tomlx.quote(ocelot_min)
     return "[package]\n"
-        + "name = " + toml.quote(name) + "\n"
-        + "version = " + toml.quote(version) + "\n"
-        + "type = " + toml.quote(kind) + "\n"
+        + "name = " + tomlx.quote(name) + "\n"
+        + "version = " + tomlx.quote(version) + "\n"
+        + "type = " + tomlx.quote(kind) + "\n"
         + "authors = [" + string.join(quoted_authors, ", ") + "]\n"
-        + "license = " + toml.quote(license) + "\n"
+        + "license = " + tomlx.quote(license) + "\n"
         + ocelot_line + "\n"
-        + "entry = " + toml.quote(entry) + "\n"
+        + "entry = " + tomlx.quote(entry) + "\n"
         + "\n[bin]\n"
-        + "default = " + toml.quote(name) + "\n"
-        + "windows = " + toml.quote(exe) + "\n"
+        + "default = " + tomlx.quote(name) + "\n"
+        + "windows = " + tomlx.quote(exe) + "\n"
         + "\n[build]\n"
         + "# cc = \"cc\"\n"
         + "cflags = []\n"
@@ -1165,63 +1353,13 @@ export fn template(
         + "\n[external]\n"
         + "# some-c-library = { url = \"https://github.com/acme/some-c-library.git\", sources = [\"src/*.c\"] }\n"
 
-fn known_license(token str) bool:
-    if util.starts_with(token, "LicenseRef-"):
-        return true
-    if token == "0BSD" or token == "AFL-3.0" or token == "AGPL-3.0-only"
-        or token == "AGPL-3.0-or-later" or token == "Apache-2.0"
-        or token == "Artistic-2.0" or token == "BSD-2-Clause"
-        or token == "BSD-3-Clause" or token == "BSD-4-Clause"
-        or token == "BSL-1.0" or token == "CC-BY-3.0" or token == "CC-BY-4.0"
-        or token == "CC-BY-SA-3.0" or token == "CC-BY-SA-4.0"
-        or token == "CC0-1.0" or token == "CDDL-1.0" or token == "CDDL-1.1"
-        or token == "EPL-1.0" or token == "EPL-2.0" or token == "EUPL-1.1"
-        or token == "EUPL-1.2" or token == "GPL-1.0-only"
-        or token == "GPL-1.0-or-later" or token == "GPL-2.0-only"
-        or token == "GPL-2.0-or-later" or token == "GPL-3.0-only"
-        or token == "GPL-3.0-or-later" or token == "ISC"
-        or token == "LGPL-2.0-only" or token == "LGPL-2.0-or-later"
-        or token == "LGPL-2.1-only" or token == "LGPL-2.1-or-later"
-        or token == "LGPL-3.0-only" or token == "LGPL-3.0-or-later"
-        or token == "MIT" or token == "MPL-1.1" or token == "MPL-2.0"
-        or token == "MS-PL" or token == "MS-RL" or token == "NCSA"
-        or token == "NOASSERTION" or token == "OFL-1.1" or token == "PostgreSQL"
-        or token == "Python-2.0" or token == "Ruby" or token == "Unlicense"
-        or token == "WTFPL" or token == "X11" or token == "Zlib":
-        return true
-    if token == "Autoconf-exception-3.0" or token == "Bison-exception-2.2"
-        or token == "Classpath-exception-2.0" or token == "GCC-exception-3.1"
-        or token == "LLVM-exception" or token == "OpenJDK-assembly-exception-1.0"
-        or token == "Universal-FOSS-exception-1.0":
-        return true
-    return false
-
 export fn spdx_problem(expression str) str:
-    var value = string.trim(expression)
-    if value == "":
-        return "invalid: expression is empty"
-    var data = value.ptr()
-    var token = vec(u8)(0)
-    for i in range(value.len):
-        var c = data[i]
-        var ok = (c >= 65 and c <= 90) or (c >= 97 and c <= 122)
-            or (c >= 48 and c <= 57) or c == 46 or c == 43 or c == 45
-            or c == 40 or c == 41 or c == 32
-        if !ok:
-            return "invalid: unexpected character in license expression"
-        if c == 32 or c == 40 or c == 41:
-            if token.len > 0:
-                var word = token.to_str()
-                token.clear()
-                if word != "AND" and word != "OR" and word != "WITH"
-                    and !known_license(word):
-                    return "unknown: `" + word + "` is not a known SPDX identifier"
-        else:
-            token.push(c)
-    if token.len > 0:
-        var word = token.to_str()
-        if word != "AND" and word != "OR" and word != "WITH" and !known_license(word):
-            return "unknown: `" + word + "` is not a known SPDX identifier"
+    var result = spdx_check.check(expression)
+    if result.kind == 2:
+        return "invalid: " + result.text
+    if result.kind == 1:
+        return "`" + result.text
+            + "` is not a known SPDX license identifier"
     return ""
 
 test "manifest parsing and build settings":

@@ -105,8 +105,49 @@ export type Token:
     text  str
     ival  i64
     fval  f64
+    big   bool
     start i32
     end   i32
+
+type Wide:
+    a    u32
+    b    u32
+    c    u32
+    d    u32
+    over bool
+
+fn wide_new() ref Wide:
+    return make Wide(0 as u32, 0 as u32, 0 as u32, 0 as u32, false)
+
+fn wide_step(w ref Wide, mul u64, add u64):
+    if w.over:
+        return
+    var x = (w.a as u64) * mul + add
+    w.a = (x & 4294967295) as u32
+    var carry = x >> 32
+    x = (w.b as u64) * mul + carry
+    w.b = (x & 4294967295) as u32
+    carry = x >> 32
+    x = (w.c as u64) * mul + carry
+    w.c = (x & 4294967295) as u32
+    carry = x >> 32
+    x = (w.d as u64) * mul + carry
+    w.d = (x & 4294967295) as u32
+    if (x >> 32) != 0:
+        w.over = true
+
+fn wide_i128_ok(w ref Wide) bool:
+    if w.over:
+        return false
+    if (w.d & 2147483648) != 0:
+        return false
+    return true
+
+fn wide_is_u64(w ref Wide) bool:
+    return w.c == 0 and w.d == 0
+
+fn wide_low(w ref Wide) u64:
+    return ((w.b as u64) << 32) | (w.a as u64)
 
 export type Lexer:
     src           str
@@ -125,7 +166,12 @@ export fn lex(file i32, text str, d ref diag.Diags) vec(ref Token):
     return l.tokens
 
 fn push_tok(l ref Lexer, kind TokenKind, start i32, text str, ival i64, fval f64):
-    l.tokens.push(make Token(kind, text, ival, fval, start, l.pos))
+    l.tokens.push(make Token(kind, text, ival, fval, false, start, l.pos))
+
+fn mark_big(l ref Lexer):
+    var i = l.tokens.len - 1
+    if i >= 0:
+        l.tokens[i].big = true
 
 fn last_is(l ref Lexer, kind TokenKind) bool:
     if l.tokens.len == 0:
@@ -188,6 +234,12 @@ fn handle_line_start(l ref Lexer) bool:
             spaces += 1
         elif b == 9:
             l.pos += 1
+            diag.error(
+                l.d,
+                "E0002",
+                "tabs are not allowed for indentation",
+                ast.Span(l.file, start, l.pos)
+            )
             spaces += 4
         else:
             break
@@ -306,21 +358,51 @@ fn number(l ref Lexer):
     var is_float = false
     if peek(l) == 48 and (peek_at(l, 1) == 120 or peek_at(l, 1) == 88):
         l.pos += 2
-        var value i64 = 0
+        var w = wide_new()
+        var digits = 0
         for util.is_hex(peek(l)) or peek(l) == 95:
             if peek(l) != 95:
-                value = value * 16 + util.hex_value(peek(l)) as i64
+                digits += 1
+                wide_step(w, 16, util.hex_value(peek(l)) as u64)
             l.pos += 1
-        push_tok(l, TokenKind.Int, start, "", value, 0.0)
+        if digits == 0 or !wide_i128_ok(w):
+            diag.error(
+                l.d,
+                "E0004",
+                "invalid hexadecimal literal",
+                ast.Span(l.file, start, l.pos)
+            )
+            push_tok(l, TokenKind.Int, start, "", 0, 0.0)
+            return
+        if wide_is_u64(w):
+            push_tok(l, TokenKind.Int, start, "", wide_low(w) as i64, 0.0)
+        else:
+            push_tok(l, TokenKind.Int, start, "", 0, 0.0)
+            mark_big(l)
         return
     if peek(l) == 48 and (peek_at(l, 1) == 98 or peek_at(l, 1) == 66):
         l.pos += 2
-        var value i64 = 0
+        var w = wide_new()
+        var digits = 0
         for peek(l) == 48 or peek(l) == 49 or peek(l) == 95:
             if peek(l) != 95:
-                value = value * 2 + (peek(l) - 48) as i64
+                digits += 1
+                wide_step(w, 2, (peek(l) - 48) as u64)
             l.pos += 1
-        push_tok(l, TokenKind.Int, start, "", value, 0.0)
+        if digits == 0 or !wide_i128_ok(w):
+            diag.error(
+                l.d,
+                "E0004",
+                "invalid binary literal",
+                ast.Span(l.file, start, l.pos)
+            )
+            push_tok(l, TokenKind.Int, start, "", 0, 0.0)
+            return
+        if wide_is_u64(w):
+            push_tok(l, TokenKind.Int, start, "", wide_low(w) as i64, 0.0)
+        else:
+            push_tok(l, TokenKind.Int, start, "", 0, 0.0)
+            mark_big(l)
         return
     for util.is_digit(peek(l)) or peek(l) == 95:
         if peek(l) != 95:
@@ -334,8 +416,11 @@ fn number(l ref Lexer):
             if peek(l) != 95:
                 buf.push(peek(l))
             l.pos += 1
+    var exp_digits = 0
+    var has_exp = false
     if peek(l) == 101 or peek(l) == 69:
         is_float = true
+        has_exp = true
         buf.push(101)
         l.pos += 1
         if peek(l) == 43 or peek(l) == 45:
@@ -344,19 +429,39 @@ fn number(l ref Lexer):
         for util.is_digit(peek(l)) or peek(l) == 95:
             if peek(l) != 95:
                 buf.push(peek(l))
+                exp_digits += 1
             l.pos += 1
     var text = buf.to_str()
     if is_float:
+        if has_exp and exp_digits == 0:
+            diag.error(
+                l.d,
+                "E0004",
+                "invalid floating-point literal",
+                ast.Span(l.file, start, l.pos)
+            )
+            push_tok(l, TokenKind.Float, start, text, 0, 0.0)
+            return
         push_tok(l, TokenKind.Float, start, text, 0, parse_float(text))
     else:
-        push_tok(l, TokenKind.Int, start, text, parse_int(text), 0.0)
-
-fn parse_int(text str) i64:
-    var value i64 = 0
-    var p = text.ptr()
-    for i in range(text.len):
-        value = value * 10 + (p[i] - 48) as i64
-    return value
+        var w = wide_new()
+        var p = text.ptr()
+        for i in range(text.len):
+            wide_step(w, 10, (p[i] - 48) as u64)
+        if !wide_i128_ok(w):
+            diag.error(
+                l.d,
+                "E0004",
+                "invalid integer literal",
+                ast.Span(l.file, start, l.pos)
+            )
+            push_tok(l, TokenKind.Int, start, text, 0, 0.0)
+            return
+        if wide_is_u64(w):
+            push_tok(l, TokenKind.Int, start, text, wide_low(w) as i64, 0.0)
+        else:
+            push_tok(l, TokenKind.Int, start, text, 0, 0.0)
+            mark_big(l)
 
 fn parse_float(text str) f64:
     return strtod(text)
@@ -516,9 +621,6 @@ fn string_body(l ref Lexer, out vec(u8), start i32) bool:
                 if util.is_hex(h1) and util.is_hex(h2):
                     out.push((util.hex_value(h1) * 16 + util.hex_value(h2)) as u8)
                     l.pos += 2
-            elif esc == 117:
-                var cp = unicode_escape(l, start)
-                push_utf8(out, cp)
             else:
                 out.push(esc)
             continue
@@ -619,18 +721,58 @@ fn decode_rune(l ref Lexer, at i32) i64:
     var b = p[at]
     if b < 128:
         return (b as i64) * 1000000 + 1
-    var need = 2
-    var value = (b & 31) as i64
-    if b >= 240:
-        need = 4
-        value = (b & 7) as i64
-    elif b >= 224:
+    var need = 0
+    var value i64 = 0
+    var min i64 = 0
+    if b >= 194 and b <= 223:
+        need = 2
+        value = (b & 31) as i64
+        min = 128
+    elif b >= 224 and b <= 239:
         need = 3
         value = (b & 15) as i64
+        min = 2048
+    elif b >= 240 and b <= 244:
+        need = 4
+        value = (b & 7) as i64
+        min = 65536
+    else:
+        diag.error(
+            l.d,
+            "E0006",
+            "invalid UTF-8 in rune literal",
+            ast.Span(l.file, at, at + 1)
+        )
+        return 1
+    if at + need > l.src.len as i32:
+        diag.error(
+            l.d,
+            "E0006",
+            "invalid UTF-8 in rune literal",
+            ast.Span(l.file, at, l.src.len as i32)
+        )
+        return 1
     var i = 1
-    for i < need and at + i < l.src.len as i32:
-        value = (value << 6) | (p[at + i] & 63) as i64
+    for i < need:
+        var c = p[at + i]
+        if c < 128 or c > 191:
+            diag.error(
+                l.d,
+                "E0006",
+                "invalid UTF-8 in rune literal",
+                ast.Span(l.file, at, at + i + 1)
+            )
+            return 1
+        value = (value << 6) | (c & 63) as i64
         i += 1
+    if value < min or value > 1114111 or (value >= 55296 and value <= 57343):
+        diag.error(
+            l.d,
+            "E0006",
+            "invalid UTF-8 in rune literal",
+            ast.Span(l.file, at, at + need)
+        )
+        return 1
     return value * 1000000 + need as i64
 
 fn unicode_escape(l ref Lexer, start i32) i64:
@@ -645,8 +787,11 @@ fn unicode_escape(l ref Lexer, start i32) i64:
         )
         return 65533
     var value i64 = 0
+    var digits = 0
     for util.is_hex(peek(l)):
-        value = value * 16 + util.hex_value(peek(l)) as i64
+        digits += 1
+        if value <= 1114111:
+            value = value * 16 + util.hex_value(peek(l)) as i64
         l.pos += 1
     if peek(l) == 125:
         l.pos += 1
@@ -657,6 +802,14 @@ fn unicode_escape(l ref Lexer, start i32) i64:
             "expected `}` after unicode escape",
             ast.Span(l.file, start, l.pos)
         )
+    if digits == 0 or value > 1114111 or (value >= 55296 and value <= 57343):
+        diag.error(
+            l.d,
+            "E0006",
+            "invalid unicode escape",
+            ast.Span(l.file, start, l.pos)
+        )
+        return 65533
     return value
 
 fn push_utf8(out vec(u8), cp i64):
@@ -806,5 +959,18 @@ fn punct(l ref Lexer):
         push_tok(l, TokenKind.Semicolon, start, "", 0, 0.0)
     else:
         l.pos += 1
-        diag.error(l.d, "E0007", "unexpected character", ast.Span(l.file, start, l.pos))
+        diag.error(
+            l.d,
+            "E0007",
+            "unexpected character `" + char_text(b) + "`",
+            ast.Span(l.file, start, l.pos)
+        )
         push_tok(l, TokenKind.Eof, start, "", 0, 0.0)
+
+fn char_text(b u8) str:
+    if b >= 32 and b < 127:
+        var out = vec(u8)(0)
+        out.push(b)
+        return out.to_str()
+    return "?"
+

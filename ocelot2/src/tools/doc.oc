@@ -27,6 +27,7 @@ type DocItem:
     detail_names  vec(str)
     detail_values vec(str)
     doc           vec(str)
+    has_doc       bool
     children      vec(ref DocItem)
     private       bool
     anchor        str
@@ -53,9 +54,17 @@ export fn command(input str, markdown bool) i32:
         util.eprint("ocelot: cannot read " + input + ": no such file or directory")
         return 2
     if common.is_dir(input):
-        if list_doc_files(input).len == 0:
-            util.eprint("ocelot: no .oc files found in " + input)
-            return 2
+        match list_doc_files(input):
+            Fine(files):
+                if files.len == 0:
+                    util.eprint("ocelot: no .oc files found in " + input)
+                    return 2
+            Err(e):
+                if e is Message(message):
+                    util.eprint("ocelot: " + message)
+                else:
+                    util.eprint("ocelot: cannot read " + input)
+                return 2
     elif !util.ends_with(input, ".oc"):
         util.eprint("ocelot: " + input + " is not an ocelot source file")
         return 2
@@ -83,48 +92,84 @@ export fn generate(input str, markdown bool) Result(str, Err):
     elif problem is None:
         pass
     var site = doc_title(input)
-    write_index(output, site, modules)
+    problem = write_index(output, site, modules)
+    if problem is Some(message):
+        return Err.Message(message)
     for i in range(modules.len):
-        write_module(output, site, modules[i], modules)
+        problem = write_module(output, site, modules[i], modules)
+        if problem is Some(message):
+            return Err.Message(message)
         if markdown:
-            write_markdown(output, modules[i])
-    write_search_index(output, modules)
-    util.write_text(util.join_path(output, "style.css"), STYLE)
+            problem = write_markdown(output, modules[i])
+            if problem is Some(message):
+                return Err.Message(message)
+    problem = write_search_index(output, modules)
+    if problem is Some(message):
+        return Err.Message(message)
+    problem = write_file(util.join_path(output, "style.css"), STYLE)
+    if problem is Some(message):
+        return Err.Message(message)
     if markdown:
-        write_markdown_index(output, modules)
+        problem = write_markdown_index(output, modules)
+        if problem is Some(message):
+            return Err.Message(message)
     return Fine(output)
 
 fn excluded_doc_dir(name str) bool:
     return name == ".git" or name == "lib" or name == "target"
         or util.ends_with(name, "-docs")
 
-fn list_doc_files(input str) vec(str):
+fn collect_doc_files(root str, out vec(str)) Result(bool, Err):
+    var entries = vec(str)(0)
+    match common.list_dir_entries(root):
+        Fine(items):
+            entries = items
+        Err(e):
+            if e is Message(message):
+                return Err.Message(message)
+            return Err.Message("cannot read " + root)
+    for i in range(entries.len):
+        var name = entries[i]
+        var path = util.join_path(root, name)
+        if common.is_dir(path):
+            if excluded_doc_dir(name):
+                continue
+            match collect_doc_files(path, out):
+                Fine(_):
+                    pass
+                Err(e):
+                    if e is Message(message):
+                        return Err.Message(message)
+                    return Err.Message("cannot read " + path)
+        elif common.is_file(path) and util.ends_with(name, ".oc"):
+            out.push(path)
+    return Fine(true)
+
+fn list_doc_files(input str) Result(vec(str), Err):
     var out = vec(str)(0)
-    var text = util.command_output(
-        "find " + common.quote(input)
-        + " -type f -name '*.oc' -print 2>/dev/null | LC_ALL=C sort"
-    )
-    var lines = string.lines(text)
-    for i in range(lines.len):
-        var file = lines[i]
-        if file == "":
-            continue
-        var relative = relative_to(input, file)
-        var parts = string.split(relative, "/")
-        var skip = false
-        for j in range(parts.len - 1):
-            if excluded_doc_dir(parts[j]):
-                skip = true
-        if !skip:
-            out.push(file)
-    return out
+    match collect_doc_files(input, out):
+        Fine(_):
+            pass
+        Err(e):
+            if e is Message(message):
+                return Err.Message(message)
+            return Err.Message("cannot read " + input)
+    return Fine(sort_strings(out))
 
 fn collect_modules(input str) Result(vec(ref DocModule), Err):
+    if !util.file_exists(input):
+        return Err.Message("cannot read " + input + ": no such file or directory")
     var files = vec(str)(0)
     if common.is_dir(input):
-        files = list_doc_files(input)
-    else:
+        match list_doc_files(input):
+            Fine(value):
+                files = value
+            Err(e):
+                return Err(e)
+    elif util.ends_with(input, ".oc"):
         files.push(input)
+    else:
+        return Err.Message(input + " is not an ocelot source file")
     if files.len == 0:
         return Err.Message("no .oc files found in " + input)
     files = sort_strings(files)
@@ -134,7 +179,10 @@ fn collect_modules(input str) Result(vec(ref DocModule), Err):
     for i in range(files.len):
         var file = files[i]
         var text = util.read_text(file) else:
-            return Err.Message("cannot read " + file)
+            return Err.Message(
+                "cannot read " + file
+                + common.error_suffix(common.read_error_detail(file))
+            )
         var name = module_name(input, file)
         var slug = slugify(name)
         if slug == "":
@@ -178,7 +226,7 @@ fn collect_modules(input str) Result(vec(ref DocModule), Err):
             if owner >= 0:
                 var key = util.int_text(owner as i64)
                 var existing = util.map_get_or(str)(assigned, key, "")
-                if existing != "":
+                if util.map_has(str)(assigned, key):
                     existing = existing + "\n"
                 util.map_set(str)(assigned, key, existing + join_lines(comment.lines))
             elif first_item_line == 0 or comment.start_line < first_item_line:
@@ -271,7 +319,7 @@ fn relative_to(input str, file str) str:
 
 fn doc_title(input str) str:
     var name = util.basename(input)
-    if name == "":
+    if name == "" or name == "." or name == "..":
         return "Ocelot docs"
     return name
 
@@ -279,13 +327,15 @@ fn output_dir_for(input str) str:
     var name = ""
     if common.is_dir(input):
         name = util.basename(input)
+        if name == "." or name == ".." or name == "/":
+            name = ""
     else:
         name = common.stem(input)
-    if name == "":
+    if name == "" or name == "." or name == "..":
         name = "docs"
     var directory = name + "-docs"
     var parent = util.dirname(input)
-    if parent == "" or parent == ".":
+    if parent == "" or parent == "." or input == "/" or input == "\\":
         return directory
     return util.join_path(parent, directory)
 
@@ -295,10 +345,16 @@ fn prepare_output(output str) Option(str):
             return Some(
                 "refusing to write documentation: " + output + " is not a directory"
             )
-        if common.list_dir_entries(output).len > 0:
-            return Some(
-                "refusing to write documentation into non-empty folder " + output
-            )
+        match common.list_dir_entries(output):
+            Fine(entries):
+                if entries.len > 0:
+                    return Some(
+                        "refusing to write documentation into non-empty folder " + output
+                    )
+            Err(e):
+                if e is Message(message):
+                    return Some(message)
+                return Some("cannot read " + output)
     else:
         if !util.make_dir(output):
             return Some("cannot create " + output)
@@ -404,6 +460,7 @@ fn build_items(
                     vec(str)(0),
                     vec(str)(0),
                     vec(str)(0),
+                    false,
                     children,
                     !item.is_exported,
                     "",
@@ -433,6 +490,7 @@ fn build_items(
                     vec(str)(0),
                     vec(str)(0),
                     vec(str)(0),
+                    false,
                     children,
                     false,
                     "",
@@ -524,6 +582,7 @@ fn function_item(
         vec(str)(0),
         vec(str)(0),
         vec(str)(0),
+        false,
         vec(ref DocItem)(0),
         !function.is_exported or inherited_private,
         "",
@@ -547,6 +606,7 @@ fn simple_item(
         detail_names,
         detail_values,
         vec(str)(0),
+        false,
         vec(ref DocItem)(0),
         private,
         "",
@@ -713,9 +773,13 @@ fn apply_docs(items vec(ref DocItem), assigned ref util.Map(str)):
     for i in range(items.len):
         var item = items[i]
         var key = util.int_text(item.start_line as i64)
-        var value = util.map_get_or(str)(assigned, key, "")
-        if value != "":
-            item.doc = string.split(value, "\n")
+        if util.map_has(str)(assigned, key):
+            var value = util.map_get_or(str)(assigned, key, "")
+            item.has_doc = true
+            if value == "":
+                item.doc = vec(str)(0)
+            else:
+                item.doc = string.split(value, "\n")
         apply_docs(item.children, assigned)
 
 fn trim_blank_lines(lines vec(str)):
@@ -797,8 +861,13 @@ fn type_text(ty ref ast.TypeExpr) str:
         return util.int_text(ty.value)
     return ""
 
-fn write_file(path str, text str):
-    util.write_text(path, text)
+fn write_file(path str, text str) Option(str):
+    if util.write_text(path, text):
+        return None
+    return Some(
+        "cannot write " + path
+        + common.error_suffix(common.write_error_detail(path))
+    )
 
 fn render_doc_html(lines vec(str)) str:
     var out = vec(u8)(0)
@@ -1155,7 +1224,7 @@ fn item_html(item ref DocItem) str:
         "<pre class=\"signature\"><code>" + highlight_code(item.signature)
         + "</code></pre>\n"
     )
-    if item.doc.len > 0:
+    if item.has_doc:
         util.push_text(
             out,
             "<div class=\"prose\">" + render_doc_html(item.doc) + "</div>\n"
@@ -1228,14 +1297,61 @@ fn render_page(
         var items_nav = nav_items(current.items)
         if items_nav != "":
             util.push_text(nav, "<nav class=\"item-nav\">\n" + items_nav + "</nav>\n")
-    var out = DOC_PAGE
-    out = string.replace(out, "@@TITLE@@", doc_escape_html(title))
-    out = string.replace(out, "@@SITE@@", doc_escape_html(site))
-    out = string.replace(out, "@@NAV@@", nav.to_str())
-    out = string.replace(out, "@@BODY@@", body)
-    out = string.replace(out, "@@NOTE@@", "")
-    out = string.replace(out, "@@SEARCH_JS@@", SEARCH_JS)
-    return out
+    return apply_page_tokens(
+        DOC_PAGE,
+        doc_escape_html(title),
+        doc_escape_html(site),
+        nav.to_str(),
+        body,
+        "",
+        SEARCH_JS
+    )
+
+fn token_at(text str, at i32, token str) bool:
+    if at < 0 or at + token.len as i32 > text.len as i32:
+        return false
+    var p = text.ptr()
+    var q = token.ptr()
+    for i in range(token.len):
+        if p[at + i as i32] != q[i]:
+            return false
+    return true
+
+fn apply_page_tokens(
+    template  str,
+    title     str,
+    site      str,
+    nav       str,
+    body      str,
+    note      str,
+    search_js str
+) str:
+    var out = vec(u8)(0)
+    var p = template.ptr()
+    var i = 0
+    for i < template.len as i32:
+        if token_at(template, i, "@@TITLE@@"):
+            util.push_text(out, title)
+            i += 9
+        elif token_at(template, i, "@@SITE@@"):
+            util.push_text(out, site)
+            i += 8
+        elif token_at(template, i, "@@NAV@@"):
+            util.push_text(out, nav)
+            i += 7
+        elif token_at(template, i, "@@BODY@@"):
+            util.push_text(out, body)
+            i += 8
+        elif token_at(template, i, "@@NOTE@@"):
+            util.push_text(out, note)
+            i += 8
+        elif token_at(template, i, "@@SEARCH_JS@@"):
+            util.push_text(out, search_js)
+            i += 13
+        else:
+            out.push(p[i])
+            i += 1
+    return out.to_str()
 
 fn write_index(output str, site str, modules vec(ref DocModule)) Option(str):
     var body = vec(u8)(0)
@@ -1256,8 +1372,7 @@ fn write_index(output str, site str, modules vec(ref DocModule)) Option(str):
         modules,
         body.to_str()
     )
-    util.write_text(util.join_path(output, "index.html"), page)
-    return None
+    return write_file(util.join_path(output, "index.html"), page)
 
 fn write_module(
     output  str,
@@ -1293,10 +1408,9 @@ fn write_module(
     var page = render_page(
         module.name + " — Ocelot docs", site, module, modules, body.to_str()
     )
-    util.write_text(util.join_path(output, module.slug + ".html"), page)
-    return None
+    return write_file(util.join_path(output, module.slug + ".html"), page)
 
-fn write_markdown(output str, module ref DocModule):
+fn write_markdown(output str, module ref DocModule) Option(str):
     var text = vec(u8)(0)
     util.push_text(text, "# " + module.name + "\n\n`" + module.display_path + "`\n\n")
     if module.description.len > 0:
@@ -1308,7 +1422,7 @@ fn write_markdown(output str, module ref DocModule):
     if module.copyright != "":
         util.push_text(text, "*" + module.copyright + "*\n\n")
     write_markdown_items(text, module.items, 2, true)
-    util.write_text(util.join_path(output, module.slug + ".md"), text.to_str())
+    return write_file(util.join_path(output, module.slug + ".md"), text.to_str())
 
 fn write_markdown_items(
     out          vec(u8),
@@ -1339,7 +1453,7 @@ fn write_markdown_items(
             out.push(10)
         write_markdown_items(out, item.children, level + 1, show_private)
 
-fn write_markdown_index(output str, modules vec(ref DocModule)):
+fn write_markdown_index(output str, modules vec(ref DocModule)) Option(str):
     var text = vec(u8)(0)
     util.push_text(text, "# Ocelot documentation\n\n")
     for i in range(modules.len):
@@ -1350,9 +1464,9 @@ fn write_markdown_index(output str, modules vec(ref DocModule)):
             + module.display_path + "`\n"
         )
     text.push(10)
-    util.write_text(util.join_path(output, "index.md"), text.to_str())
+    return write_file(util.join_path(output, "index.md"), text.to_str())
 
-fn write_search_index(output str, modules vec(ref DocModule)):
+fn write_search_index(output str, modules vec(ref DocModule)) Option(str):
     var text = vec(u8)(0)
     util.push_text(text, "window.OCELOT_SEARCH = [\n")
     var first = true
@@ -1361,7 +1475,7 @@ fn write_search_index(output str, modules vec(ref DocModule)):
         if has_entries(modules[i].items):
             first = false
     util.push_text(text, "];\n")
-    util.write_text(util.join_path(output, "search-data.js"), text.to_str())
+    return write_file(util.join_path(output, "search-data.js"), text.to_str())
 
 fn has_entries(items vec(ref DocItem)) bool:
     return items.len > 0
@@ -1394,6 +1508,39 @@ fn bool_json(value bool) str:
     if value:
         return "true"
     return "false"
+
+export fn library_reference(input str) Result(str, Err):
+    var modules = vec(ref DocModule)(0)
+    match collect_modules(input):
+        Fine(value):
+            modules = value
+        Err(e):
+            return Err(e)
+    modules = sort_modules(modules)
+    var out = vec(u8)(0)
+    util.push_text(out, "# Standard Library\n\n")
+    util.push_text(
+        out,
+        "This section documents the standard library that was active when the reference was generated.\n\n"
+    )
+    for i in range(modules.len):
+        var module = modules[i]
+        util.push_text(
+            out,
+            "## std/" + module.name + "\n\n`"
+            + relative_to(input, module.display_path) + "`\n\n"
+        )
+        if module.description.len > 0:
+            util.push_text(out, render_doc_markdown(module.description))
+        if module.license != "":
+            util.push_text(
+                out,
+                "`" + string.replace_all(module.license, "`", "'") + "`\n\n"
+            )
+        if module.copyright != "":
+            util.push_text(out, "*" + module.copyright + "*\n\n")
+        write_markdown_items(out, module.items, 3, false)
+    return Fine(out.to_str())
 
 export fn library_reference_adoc(input str) Result(str, Err):
     var modules = vec(ref DocModule)(0)

@@ -106,11 +106,107 @@ fn expect_qualified_ident(p ref Parser, what str) ref NameSpan:
         sp = ast.span_merge(sp, ast.Span(p.file, part.start, part.end))
     return make NameSpan(name, sp)
 
+fn member_token_text(t ref lexer.Token) str:
+    var k = t.kind
+    if k == lexer.TokenKind.Newline:
+        return "newline"
+    if k == lexer.TokenKind.Indent:
+        return "indent"
+    if k == lexer.TokenKind.Dedent:
+        return "dedent"
+    if k == lexer.TokenKind.Eof:
+        return "eof"
+    if k == lexer.TokenKind.Int or k == lexer.TokenKind.Float
+        or k == lexer.TokenKind.Str or k == lexer.TokenKind.Rune
+        or k == lexer.TokenKind.Ident:
+        return ""
+    if k == lexer.TokenKind.Dot:
+        return "."
+    if k == lexer.TokenKind.Ellipsis:
+        return "..."
+    if k == lexer.TokenKind.Plus:
+        return "+"
+    if k == lexer.TokenKind.Minus:
+        return "-"
+    if k == lexer.TokenKind.Star:
+        return "*"
+    if k == lexer.TokenKind.Slash:
+        return "/"
+    if k == lexer.TokenKind.Percent:
+        return "%"
+    if k == lexer.TokenKind.EqEq:
+        return "=="
+    if k == lexer.TokenKind.NotEq:
+        return "!="
+    if k == lexer.TokenKind.Lt:
+        return "<"
+    if k == lexer.TokenKind.Le:
+        return "<="
+    if k == lexer.TokenKind.Gt:
+        return ">"
+    if k == lexer.TokenKind.Ge:
+        return ">="
+    if k == lexer.TokenKind.Assign:
+        return "="
+    if k == lexer.TokenKind.PlusEq:
+        return "+="
+    if k == lexer.TokenKind.MinusEq:
+        return "-="
+    if k == lexer.TokenKind.StarEq:
+        return "*="
+    if k == lexer.TokenKind.SlashEq:
+        return "/="
+    if k == lexer.TokenKind.PercentEq:
+        return "%="
+    if k == lexer.TokenKind.Arrow:
+        return "->"
+    if k == lexer.TokenKind.LParen:
+        return "("
+    if k == lexer.TokenKind.RParen:
+        return ")"
+    if k == lexer.TokenKind.LBracket:
+        return "["
+    if k == lexer.TokenKind.RBracket:
+        return "]"
+    if k == lexer.TokenKind.LBrace:
+        return "{"
+    if k == lexer.TokenKind.RBrace:
+        return "}"
+    if k == lexer.TokenKind.Comma:
+        return ","
+    if k == lexer.TokenKind.Colon:
+        return ":"
+    if k == lexer.TokenKind.Question:
+        return "?"
+    if k == lexer.TokenKind.Amp:
+        return "&"
+    if k == lexer.TokenKind.Pipe:
+        return "|"
+    if k == lexer.TokenKind.Caret:
+        return "^"
+    if k == lexer.TokenKind.Tilde:
+        return "~"
+    if k == lexer.TokenKind.Shl:
+        return "<<"
+    if k == lexer.TokenKind.Shr:
+        return ">>"
+    if k == lexer.TokenKind.Bang:
+        return "!"
+    if k == lexer.TokenKind.Semicolon:
+        return ";"
+    if k == lexer.TokenKind.Underscore:
+        return "_"
+    return t.text
+
 fn expect_member_name(p ref Parser) ref NameSpan:
     var t = peek_tok(p)
     if t.kind == lexer.TokenKind.Ident:
         bump(p)
         return make NameSpan(t.text, ast.Span(p.file, t.start, t.end))
+    var text = member_token_text(t)
+    if text != "":
+        bump(p)
+        return make NameSpan(text, ast.Span(p.file, t.start, t.end))
     error_here(p, "expected member name")
     bump(p)
     return make NameSpan("<error>", ast.Span(p.file, t.start, t.end))
@@ -143,8 +239,12 @@ fn parse_top_entry(p ref Parser, items vec(ref ast.Item), stmts vec(ref ast.Stmt
     if at(p, lexer.TokenKind.KwStatic) and peek_at(p, 1) == lexer.TokenKind.KwIf:
         items.push(parse_top_if(p))
         return
+    if is_exported_bulk_const_start(p):
+        bump(p)
+        parse_bulk_const(p, items, true)
+        return
     if is_bulk_const_start(p):
-        parse_bulk_const(p, items)
+        parse_bulk_const(p, items, false)
         return
     if is_bulk_var_start(p):
         parse_bulk_var(p, stmts)
@@ -162,7 +262,7 @@ fn parse_item(p ref Parser) ref ast.Item:
     var start = span(p)
     var k = peek_kind(p)
     if k == lexer.TokenKind.KwConst:
-        return parse_const(p)
+        return parse_const(p, false)
     if k == lexer.TokenKind.KwTest:
         return parse_test(p)
     if k == lexer.TokenKind.KwType:
@@ -178,6 +278,8 @@ fn parse_item(p ref Parser) ref ast.Item:
     if k == lexer.TokenKind.KwExport:
         bump(p)
         var nk = peek_kind(p)
+        if nk == lexer.TokenKind.KwConst:
+            return parse_const_with_start(p, true, start)
         if nk == lexer.TokenKind.KwFn:
             return parse_fn(p, false, false, true, start)
         if nk == lexer.TokenKind.KwType:
@@ -359,12 +461,15 @@ fn skip_statement(p ref Parser):
         else:
             bump(p)
 
-fn parse_const(p ref Parser) ref ast.Item:
+fn parse_const(p ref Parser, exported bool) ref ast.Item:
     var start = span(p)
-    expect(p, lexer.TokenKind.KwConst, "`const`")
-    return parse_const_decl(p, start)
+    return parse_const_with_start(p, exported, start)
 
-fn parse_const_decl(p ref Parser, start ast.Span) ref ast.Item:
+fn parse_const_with_start(p ref Parser, exported bool, start ast.Span) ref ast.Item:
+    expect(p, lexer.TokenKind.KwConst, "`const`")
+    return parse_const_decl(p, start, exported)
+
+fn parse_const_decl(p ref Parser, start ast.Span, exported bool) ref ast.Item:
     var t = expect_ident(p, "constant name")
     var ty = ast.type_none()
     if !at(p, lexer.TokenKind.Assign) and !at(p, lexer.TokenKind.Newline):
@@ -377,16 +482,22 @@ fn parse_const_decl(p ref Parser, start ast.Span) ref ast.Item:
     item.name2 = t.text
     item.ty = ty
     item.value = value
+    item.is_exported = exported
     item.span = ast.span_merge(start, value.span)
     return item
 
 fn is_bulk_const_start(p ref Parser) bool:
     return at(p, lexer.TokenKind.KwConst) and peek_at(p, 1) == lexer.TokenKind.Colon
 
+fn is_exported_bulk_const_start(p ref Parser) bool:
+    return at(p, lexer.TokenKind.KwExport)
+        and peek_at(p, 1) == lexer.TokenKind.KwConst
+        and peek_at(p, 2) == lexer.TokenKind.Colon
+
 fn is_bulk_var_start(p ref Parser) bool:
     return at(p, lexer.TokenKind.KwVar) and peek_at(p, 1) == lexer.TokenKind.Colon
 
-fn parse_bulk_const(p ref Parser, out vec(ref ast.Item)):
+fn parse_bulk_const(p ref Parser, out vec(ref ast.Item), exported bool):
     expect(p, lexer.TokenKind.KwConst, "`const`")
     expect(p, lexer.TokenKind.Colon, "`:`")
     if !expect(p, lexer.TokenKind.Newline, "newline"):
@@ -399,10 +510,13 @@ fn parse_bulk_const(p ref Parser, out vec(ref ast.Item)):
         if at(p, lexer.TokenKind.Dedent) or at(p, lexer.TokenKind.Eof):
             break
         var before = p.pos
-        if is_bulk_const_start(p):
-            parse_bulk_const(p, out)
+        if is_exported_bulk_const_start(p):
+            bump(p)
+            parse_bulk_const(p, out, true)
+        elif is_bulk_const_start(p):
+            parse_bulk_const(p, out, exported)
         else:
-            out.push(parse_const_decl(p, span(p)))
+            out.push(parse_const_decl(p, span(p), exported))
         if p.pos == before:
             bump(p)
         skip_newlines(p)
@@ -1508,6 +1622,7 @@ fn parse_primary(p ref Parser) ref ast.Expr:
         var tok = bump(p)
         var e = ast.expr_int(tok.ival, start)
         e.text2 = tok.text
+        e.big = tok.big
         return e
     if k == lexer.TokenKind.Float:
         var v = bump(p).fval

@@ -679,6 +679,7 @@ fn lower_match(b ref Builder, s ref typed.TStmt):
     var value_v = lower_expr(b, s.value)
     var pre = clone_env(b.env)
     var join = new_block(b)
+    var matched_wildcard = false
     for i in range(s.arms.len):
         var arm = s.arms[i]
         if arm.variant < 0:
@@ -686,7 +687,8 @@ fn lower_match(b ref Builder, s ref typed.TStmt):
             lower_stmts(b, arm.body)
             if !b.terminated:
                 br(b, join)
-            continue
+            matched_wildcard = true
+            break
         var tag = value(b, types.t_i32(b.l.ts))
         var ti = inst_new(IrTag.EnumTag)
         ti.dst = tag
@@ -721,6 +723,9 @@ fn lower_match(b ref Builder, s ref typed.TStmt):
         if !b.terminated:
             br(b, join)
         switch(b, next)
+    if !matched_wildcard and !b.terminated:
+        b.env = clone_env(pre)
+        br(b, join)
     switch(b, join)
     b.env = pre
 
@@ -1781,11 +1786,12 @@ fn lower_get_option(b ref Builder, e ref typed.TExpr) i32:
     var base = lower_expr(b, e.a)
     var idx = lower_expr(b, e.b)
     var len = value(b, types.t_usize(b.l.ts))
-    if e.a.ty == types.t_vec(b.l.ts, e.elem_ty)
+    var base_is_vec = e.a.ty == types.t_vec(b.l.ts, e.elem_ty)
         or (
             node_kind(b, e.a.ty) == types.TyKind.Ref
             and node_kind(b, types.node(b.l.ts, e.a.ty).a) == types.TyKind.Vector
-        ):
+        )
+    if base_is_vec:
         emit_dst_a(b, IrTag.VectorLen, len, base)
     else:
         var n = types.node(b.l.ts, e.a.ty)
@@ -1799,6 +1805,8 @@ fn lower_get_option(b ref Builder, e ref typed.TExpr) i32:
                 types.t_usize(b.l.ts)
             )
             copy_to(b, len, c)
+        else:
+            emit_dst_a(b, IrTag.VectorLen, len, base)
     var cond = value(b, types.t_bool(b.l.ts))
     var ci = inst_new(IrTag.Cmp)
     ci.dst = cond
@@ -1814,6 +1822,10 @@ fn lower_get_option(b ref Builder, e ref typed.TExpr) i32:
     cond_br(b, cond, found, missing)
     switch(b, found)
     var is_vec = e.a.ty == types.t_vec(b.l.ts, e.elem_ty)
+        or (
+            node_kind(b, e.a.ty) == types.TyKind.Ref
+            and node_kind(b, types.node(b.l.ts, e.a.ty).a) == types.TyKind.Vector
+        )
     var v = 0
     if is_vec:
         v = value(b, e.elem_ty)
@@ -2200,6 +2212,8 @@ fn vec4(a i32, b i32, c i32, d i32) vec(i32):
     return out
 
 fn lower_par(b ref Builder, s ref typed.TStmt):
+    var lo = lower_expr(b, s.lo)
+    var hi = lower_expr(b, s.hi)
     var keys = sorted_keys(b.env)
     if s.reduce_var >= 0:
         var filtered = vec(i32)(0)
@@ -2208,8 +2222,6 @@ fn lower_par(b ref Builder, s ref typed.TStmt):
                 filtered.push(keys[i])
         keys = filtered
     var ctx = build_capture_ctx(b, keys)
-    var lo = lower_expr(b, s.lo)
-    var hi = lower_expr(b, s.hi)
     if s.reduce_var >= 0:
         var acc_ty = b.func.value_tys[env_get(b.env, s.reduce_var)]
         var acc = value(b, types.t_ref(b.l.ts, acc_ty))
@@ -2381,52 +2393,331 @@ export fn dump(m ref IrModule, ts ref types.TypeStore) str:
     var out = ""
     for i in range(m.funcs.len):
         var f = m.funcs[i]
-        out = out + "fn " + f.name + " -> " + types.display(ts, f.ret) + " {\n"
+        out = out + "fn " + f.name + " @" + f.c_name + " -> " + types.display(ts, f.ret)
+            + " {\n"
         for j in range(f.blocks.len):
-            out = out + "b" + util.int_text(j as i64) + ":\n"
+            out = out + "  b" + util.int_text(j as i64) + ":\n"
             var block = f.blocks[j]
             for k in range(block.insts.len):
                 var ins = block.insts[k]
-                out = out + "  " + tag_name(ins.tag)
-                if ins.dst >= 0:
-                    out = out + " v" + util.int_text(ins.dst as i64) + ": "
-                        + types.display(ts, ins.ty)
-                out = out + "\n"
+                out = out + "    " + inst_text(ins, ts) + "\n"
             var t = block.term
             if t.kind == TermKind.Br:
-                out = out + "  br b" + util.int_text(t.target as i64) + "\n"
+                out = out + "    br b" + util.int_text(t.target as i64) + "()\n"
             elif t.kind == TermKind.CondBr:
-                out = out + "  condbr v" + util.int_text(t.cond as i64) + " b"
-                    + util.int_text(t.then_target as i64) + " b"
-                    + util.int_text(t.else_target as i64) + "\n"
+                out = out + "    condbr v" + util.int_text(t.cond as i64) + " ? b"
+                    + util.int_text(t.then_target as i64) + "() : b"
+                    + util.int_text(t.else_target as i64) + "()\n"
             elif t.kind == TermKind.Ret:
-                out = out + "  ret\n"
+                if t.value >= 0:
+                    out = out + "    ret v" + util.int_text(t.value as i64) + "\n"
+                else:
+                    out = out + "    ret\n"
             else:
-                out = out + "  unreachable\n"
+                out = out + "    unreachable\n"
         out = out + "}\n\n"
     return out
 
-fn tag_name(tag IrTag) str:
-    if tag == IrTag.Const:
-        return "const"
-    if tag == IrTag.Copy:
-        return "copy"
-    if tag == IrTag.Bin:
-        return "bin"
-    if tag == IrTag.Cmp:
-        return "cmp"
-    if tag == IrTag.Call:
-        return "call"
-    if tag == IrTag.Load:
-        return "load"
-    if tag == IrTag.Store:
-        return "store"
-    if tag == IrTag.VectorGet:
-        return "vecget"
-    if tag == IrTag.VectorSet:
-        return "vecset"
-    if tag == IrTag.Assert:
-        return "assert"
-    if tag == IrTag.Safepoint:
+fn vlist(items vec(i32)) str:
+    var out = ""
+    for i in range(items.len):
+        if i > 0:
+            out = out + ", "
+        out = out + "v" + util.int_text(items[i] as i64)
+    return out
+
+fn tlist(items vec(i32), ts ref types.TypeStore) str:
+    var out = ""
+    for i in range(items.len):
+        if i > 0:
+            out = out + ", "
+        out = out + types.display(ts, items[i])
+    return out
+
+fn op_name(op ast.Op) str:
+    if op == ast.Op.Add:
+        return "Add"
+    if op == ast.Op.Sub:
+        return "Sub"
+    if op == ast.Op.Mul:
+        return "Mul"
+    if op == ast.Op.Div:
+        return "Div"
+    if op == ast.Op.Rem:
+        return "Rem"
+    if op == ast.Op.Eq:
+        return "Eq"
+    if op == ast.Op.Ne:
+        return "Ne"
+    if op == ast.Op.Lt:
+        return "Lt"
+    if op == ast.Op.Le:
+        return "Le"
+    if op == ast.Op.Gt:
+        return "Gt"
+    if op == ast.Op.Ge:
+        return "Ge"
+    if op == ast.Op.And:
+        return "And"
+    if op == ast.Op.Or:
+        return "Or"
+    if op == ast.Op.BitAnd:
+        return "BitAnd"
+    if op == ast.Op.BitOr:
+        return "BitOr"
+    if op == ast.Op.BitXor:
+        return "BitXor"
+    if op == ast.Op.Shl:
+        return "Shl"
+    if op == ast.Op.Shr:
+        return "Shr"
+    return "Is"
+
+fn unop_name(op ast.UnOp) str:
+    if op == ast.UnOp.Neg:
+        return "Neg"
+    if op == ast.UnOp.Not:
+        return "Not"
+    return "BitNot"
+
+fn cval_text(value ref consts.CVal) str:
+    if value == 0 as ref consts.CVal:
+        return "unit"
+    if value.kind == consts.CValKind.Int:
+        return util.int_text(value.ival)
+    if value.kind == consts.CValKind.Float:
+        return util.int_text(value.fval as i64)
+    if value.kind == consts.CValKind.Bool:
+        if value.bval:
+            return "true"
+        return "false"
+    if value.kind == consts.CValKind.Str:
+        return "\"" + value.sval + "\""
+    if value.kind == consts.CValKind.Rune:
+        return "U+" + util.int_text(value.ival)
+    if value.kind == consts.CValKind.List:
+        var out = "["
+        for i in range(value.list.len):
+            if i > 0:
+                out = out + ", "
+            out = out + cval_text(value.list[i])
+        return out + "]"
+    return "unit"
+
+fn target_text(target typed.TargetKind, id i32, name str) str:
+    if target == typed.TargetKind.Fn:
+        return "Fn(" + util.int_text(id as i64) + ")"
+    if target == typed.TargetKind.Builtin:
+        return "Builtin"
+    return "Runtime(\"" + name + "\")"
+
+fn inst_text(ins ref Inst, ts ref types.TypeStore) str:
+    if ins.tag == IrTag.Const:
+        return "v" + util.int_text(ins.dst as i64) + " = const "
+            + cval_text(ins.cval) + " : " + types.display(ts, ins.ty)
+    if ins.tag == IrTag.Copy:
+        return "v" + util.int_text(ins.dst as i64) + " = copy v"
+            + util.int_text(ins.a as i64) + " : " + types.display(ts, ins.ty)
+    if ins.tag == IrTag.Bin:
+        return "v" + util.int_text(ins.dst as i64) + " = " + op_name(ins.op)
+            + " v" + util.int_text(ins.a as i64) + ", v"
+            + util.int_text(ins.b as i64) + " : " + types.display(ts, ins.ty)
+    if ins.tag == IrTag.Cmp:
+        return "v" + util.int_text(ins.dst as i64) + " = cmp " + op_name(ins.op)
+            + " v" + util.int_text(ins.a as i64) + ", v"
+            + util.int_text(ins.b as i64) + " : " + types.display(ts, ins.ty)
+    if ins.tag == IrTag.Un:
+        return "v" + util.int_text(ins.dst as i64) + " = " + unop_name(ins.unop)
+            + " v" + util.int_text(ins.a as i64) + " : " + types.display(ts, ins.ty)
+    if ins.tag == IrTag.Cast:
+        return "v" + util.int_text(ins.dst as i64) + " = cast v"
+            + util.int_text(ins.a as i64) + " " + types.display(ts, ins.from)
+            + " -> " + types.display(ts, ins.to)
+    if ins.tag == IrTag.Call:
+        var d = ""
+        if ins.dst >= 0:
+            d = "v" + util.int_text(ins.dst as i64) + " = "
+        return d + "call " + target_text(ins.target, ins.target_id, ins.target_name)
+            + "(" + vlist(ins.list) + ") : " + types.display(ts, ins.ret)
+    if ins.tag == IrTag.CallIndirect:
+        var d = ""
+        if ins.dst >= 0:
+            d = "v" + util.int_text(ins.dst as i64) + " = "
+        return d + "call v" + util.int_text(ins.a as i64) + "(" + vlist(ins.list)
+            + ") : fn(" + tlist(ins.with_args, ts) + ") -> "
+            + types.display(ts, ins.ret)
+    if ins.tag == IrTag.FnAddr:
+        return "v" + util.int_text(ins.dst as i64) + " = fnaddr @"
+            + util.int_text(ins.target_id as i64)
+    if ins.tag == IrTag.Alloca:
+        return "v" + util.int_text(ins.dst as i64) + " = alloca "
+            + types.display(ts, ins.ty)
+    if ins.tag == IrTag.Load:
+        return "v" + util.int_text(ins.dst as i64) + " = load v"
+            + util.int_text(ins.a as i64) + " : " + types.display(ts, ins.ty)
+    if ins.tag == IrTag.Store:
+        return "store v" + util.int_text(ins.a as i64) + ", v"
+            + util.int_text(ins.b as i64) + " : " + types.display(ts, ins.ty)
+    if ins.tag == IrTag.FieldPtr:
+        return "v" + util.int_text(ins.dst as i64) + " = fieldptr v"
+            + util.int_text(ins.a as i64) + ", #" + util.int_text(ins.struct_id as i64)
+            + " . " + util.int_text(ins.field as i64) + " : " + types.display(ts, ins.ty)
+    if ins.tag == IrTag.FieldGet:
+        return "v" + util.int_text(ins.dst as i64) + " = field v"
+            + util.int_text(ins.a as i64) + ", #" + util.int_text(ins.struct_id as i64)
+            + " . " + util.int_text(ins.field as i64) + " : " + types.display(ts, ins.ty)
+    if ins.tag == IrTag.ElemPtr:
+        return "v" + util.int_text(ins.dst as i64) + " = elemptr v"
+            + util.int_text(ins.a as i64) + "[v" + util.int_text(ins.b as i64)
+            + "] : " + types.display(ts, ins.elem_ty)
+    if ins.tag == IrTag.StructNew:
+        return "v" + util.int_text(ins.dst as i64) + " = struct #"
+            + util.int_text(ins.struct_id as i64) + " (" + vlist(ins.list) + ")"
+    if ins.tag == IrTag.NewStruct:
+        return "v" + util.int_text(ins.dst as i64) + " = new #"
+            + util.int_text(ins.struct_id as i64) + " (" + vlist(ins.list) + ")"
+    if ins.tag == IrTag.NewEnum:
+        return "v" + util.int_text(ins.dst as i64) + " = new enum #"
+            + util.int_text(ins.enum_id as i64) + " (v"
+            + util.int_text(ins.a as i64) + ")"
+    if ins.tag == IrTag.SliceNew:
+        return "v" + util.int_text(ins.dst as i64) + " = slice<"
+            + types.display(ts, ins.elem_ty) + ">(v" + util.int_text(ins.a as i64) + ")"
+    if ins.tag == IrTag.SliceLen:
+        return "v" + util.int_text(ins.dst as i64) + " = slice.len(v"
+            + util.int_text(ins.a as i64) + ")"
+    if ins.tag == IrTag.SlicePtr:
+        return "v" + util.int_text(ins.dst as i64) + " = slice.get<"
+            + types.display(ts, ins.elem_ty) + ">(v" + util.int_text(ins.a as i64)
+            + ", v" + util.int_text(ins.b as i64) + ")"
+    if ins.tag == IrTag.AtomicNew:
+        return "v" + util.int_text(ins.dst as i64) + " = atomic<"
+            + types.display(ts, ins.elem_ty) + ">(v" + util.int_text(ins.a as i64) + ")"
+    if ins.tag == IrTag.AtomicLoad:
+        return "v" + util.int_text(ins.dst as i64) + " = atomic.load<"
+            + types.display(ts, ins.elem_ty) + ">(v" + util.int_text(ins.a as i64) + ")"
+    if ins.tag == IrTag.AtomicStore:
+        return "atomic.store<" + types.display(ts, ins.elem_ty) + ">(v"
+            + util.int_text(ins.a as i64) + ", v" + util.int_text(ins.b as i64) + ")"
+    if ins.tag == IrTag.LockNew:
+        return "v" + util.int_text(ins.dst as i64) + " = lock<"
+            + types.display(ts, ins.elem_ty) + ">(v" + util.int_text(ins.a as i64) + ")"
+    if ins.tag == IrTag.LockGet:
+        return "v" + util.int_text(ins.dst as i64) + " = lock.get<"
+            + types.display(ts, ins.elem_ty) + ">(v" + util.int_text(ins.a as i64) + ")"
+    if ins.tag == IrTag.LockSet:
+        return "lock.set<" + types.display(ts, ins.elem_ty) + ">(v"
+            + util.int_text(ins.a as i64) + ", v" + util.int_text(ins.b as i64) + ")"
+    if ins.tag == IrTag.LockEnter:
+        return "lock.enter(v" + util.int_text(ins.a as i64) + ")"
+    if ins.tag == IrTag.LockRead:
+        return "v" + util.int_text(ins.dst as i64) + " = lock.read<"
+            + types.display(ts, ins.elem_ty) + ">(v" + util.int_text(ins.a as i64) + ")"
+    if ins.tag == IrTag.LockWrite:
+        return "lock.write<" + types.display(ts, ins.elem_ty) + ">(v"
+            + util.int_text(ins.a as i64) + ", v" + util.int_text(ins.b as i64) + ")"
+    if ins.tag == IrTag.LockLeave:
+        return "lock.leave(v" + util.int_text(ins.a as i64) + ")"
+    if ins.tag == IrTag.ChanNew:
+        return "v" + util.int_text(ins.dst as i64) + " = chan<"
+            + types.display(ts, ins.elem_ty) + ">(v" + util.int_text(ins.a as i64) + ")"
+    if ins.tag == IrTag.ChanSend:
+        return "chan.send<" + types.display(ts, ins.elem_ty) + ">(v"
+            + util.int_text(ins.a as i64) + ", v" + util.int_text(ins.b as i64) + ")"
+    if ins.tag == IrTag.ChanRecv:
+        return "v" + util.int_text(ins.dst as i64) + " = chan.recv<"
+            + types.display(ts, ins.elem_ty) + ">(v" + util.int_text(ins.a as i64)
+            + ") option#" + util.int_text(ins.option_id as i64) + " "
+            + util.int_text(ins.some_variant as i64) + " "
+            + util.int_text(ins.none_variant as i64)
+    if ins.tag == IrTag.BufAlloc:
+        var zero = "false"
+        if ins.zero:
+            zero = "true"
+        return "v" + util.int_text(ins.dst as i64) + " = mem.alloc<"
+            + types.display(ts, ins.elem_ty) + ">(v" + util.int_text(ins.a as i64)
+            + ", zero=" + zero + ")"
+    if ins.tag == IrTag.BufPtr:
+        return "v" + util.int_text(ins.dst as i64) + " = buf.get<"
+            + types.display(ts, ins.elem_ty) + ">(v" + util.int_text(ins.a as i64)
+            + ", v" + util.int_text(ins.b as i64) + ")"
+    if ins.tag == IrTag.BufLen:
+        return "v" + util.int_text(ins.dst as i64) + " = buf.len(v"
+            + util.int_text(ins.a as i64) + ")"
+    if ins.tag == IrTag.IoArgv:
+        return "v" + util.int_text(ins.dst as i64) + " = io.argv()"
+    if ins.tag == IrTag.IoStdin:
+        return "v" + util.int_text(ins.dst as i64) + " = io.stdin()"
+    if ins.tag == IrTag.IoFile:
+        return "v" + util.int_text(ins.dst as i64) + " = io.file(v"
+            + util.int_text(ins.a as i64) + ")"
+    if ins.tag == IrTag.ChanClose:
+        return "chan.close(v" + util.int_text(ins.a as i64) + ")"
+    if ins.tag == IrTag.ChanLen:
+        return "v" + util.int_text(ins.dst as i64) + " = chan.len(v"
+            + util.int_text(ins.a as i64) + ")"
+    if ins.tag == IrTag.EnumNew:
+        return "v" + util.int_text(ins.dst as i64) + " = enum #"
+            + util.int_text(ins.enum_id as i64) + " . "
+            + util.int_text(ins.variant as i64) + " v" + util.int_text(ins.a as i64)
+    if ins.tag == IrTag.EnumTag:
+        return "v" + util.int_text(ins.dst as i64) + " = enum.tag #"
+            + util.int_text(ins.enum_id as i64) + " (v"
+            + util.int_text(ins.a as i64) + ")"
+    if ins.tag == IrTag.EnumPayload:
+        return "v" + util.int_text(ins.dst as i64) + " = enum.payload<"
+            + types.display(ts, ins.ty) + "> #" + util.int_text(ins.enum_id as i64)
+            + " . " + util.int_text(ins.variant as i64) + " (v"
+            + util.int_text(ins.a as i64) + ")"
+    if ins.tag == IrTag.VectorNew:
+        return "v" + util.int_text(ins.dst as i64) + " = vec.new<"
+            + types.display(ts, ins.elem_ty) + ">(v" + util.int_text(ins.a as i64) + ")"
+    if ins.tag == IrTag.VectorPush:
+        return "vec.push<" + types.display(ts, ins.elem_ty) + ">(v"
+            + util.int_text(ins.a as i64) + ", v" + util.int_text(ins.b as i64) + ")"
+    if ins.tag == IrTag.VectorPop:
+        return "v" + util.int_text(ins.dst as i64) + " = vec.pop<"
+            + types.display(ts, ins.elem_ty) + ">(v" + util.int_text(ins.a as i64) + ")"
+    if ins.tag == IrTag.VectorLen:
+        return "v" + util.int_text(ins.dst as i64) + " = vec.len(v"
+            + util.int_text(ins.a as i64) + ")"
+    if ins.tag == IrTag.VectorGet:
+        return "v" + util.int_text(ins.dst as i64) + " = vec.get<"
+            + types.display(ts, ins.elem_ty) + ">(v" + util.int_text(ins.a as i64)
+            + ", v" + util.int_text(ins.b as i64) + ")"
+    if ins.tag == IrTag.VectorSet:
+        return "vec.set<" + types.display(ts, ins.elem_ty) + ">(v"
+            + util.int_text(ins.a as i64) + ", v" + util.int_text(ins.b as i64)
+            + ", v" + util.int_text(ins.c as i64) + ")"
+    if ins.tag == IrTag.VectorClear:
+        return "vec.clear(v" + util.int_text(ins.a as i64) + ")"
+    if ins.tag == IrTag.Assert:
+        return "assert v" + util.int_text(ins.a as i64)
+    if ins.tag == IrTag.Safepoint:
         return "safepoint"
+    if ins.tag == IrTag.Spawn:
+        return "v" + util.int_text(ins.dst as i64) + " = spawn @" + ins.name
+            + " ctx v" + util.int_text(ins.a as i64) + " : Future("
+            + types.display(ts, ins.ret) + ")"
+    if ins.tag == IrTag.FutureSet:
+        return "future.set(v" + util.int_text(ins.a as i64) + ", v"
+            + util.int_text(ins.b as i64) + ") : " + types.display(ts, ins.ty)
+    if ins.tag == IrTag.FutureJoin:
+        if ins.dst >= 0:
+            return "v" + util.int_text(ins.dst as i64) + " = future.join(v"
+                + util.int_text(ins.a as i64) + ") : " + types.display(ts, ins.ty)
+        return "future.join(v" + util.int_text(ins.a as i64) + ") : "
+            + types.display(ts, ins.ty)
+    if ins.tag == IrTag.FutureReady:
+        return "v" + util.int_text(ins.dst as i64) + " = future.ready(v"
+            + util.int_text(ins.a as i64) + ") : " + types.display(ts, ins.ty)
+    if ins.tag == IrTag.ParReduce:
+        return "parreduce v" + util.int_text(ins.a as i64) + "..v"
+            + util.int_text(ins.b as i64) + " ctx v" + util.int_text(ins.c as i64)
+            + " acc v" + util.int_text(ins.dst as i64) + " body @" + ins.name
+            + " " + op_name(ins.op) + " : " + types.display(ts, ins.elem_ty)
+    if ins.tag == IrTag.ParFor:
+        return "parfor v" + util.int_text(ins.a as i64) + "..v"
+            + util.int_text(ins.b as i64) + " ctx v" + util.int_text(ins.c as i64)
+            + " body @" + ins.name
     return "inst"

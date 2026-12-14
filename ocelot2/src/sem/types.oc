@@ -387,20 +387,21 @@ export fn float_from_name(name str) i32:
 export fn default_int_kind(value i64) IntKind:
     if value >= -2147483648 and value <= 2147483647:
         return IntKind.I32
-    return IntKind.I64
+    if value >= 0:
+        return IntKind.I64
+    return IntKind.U64
 
 export fn int_fits(k IntKind, value i64) bool:
+    var bits = int_bits(k)
     if int_signed(k):
-        var bits = int_bits(k)
         if bits >= 64:
-            return true
+            return value >= -9223372036854775808
         var bound = 1 as i64 << (bits - 1)
         return value >= -bound and value < bound
-    if value < 0:
-        return false
-    var bits = int_bits(k)
     if bits >= 64:
         return true
+    if value < 0:
+        return false
     return value < (1 as i64 << bits)
 
 export fn common_numeric(ts ref TypeStore, a i32, b i32) i32:
@@ -452,13 +453,7 @@ export fn contains_refs(
                     return true
         return false
     if n.kind == TyKind.Enum:
-        if n.n >= 0 and n.n < enums.len:
-            var e = enums[n.n]
-            for i in range(e.variants.len):
-                if e.variants[i].payload >= 0
-                    and contains_refs(ts, e.variants[i].payload, structs, enums):
-                    return true
-        return false
+        return true
     if n.kind == TyKind.Array:
         return contains_refs(ts, n.a, structs, enums)
     if n.kind == TyKind.Tuple:
@@ -593,6 +588,8 @@ export fn mangle_ty(
         var out = "tuple_"
         for i in range(n.list.len):
             out = out + mangle_ty(ts, n.list[i], structs, enums) + "_"
+        if n.list.len == 0:
+            out = out + "empty"
         return out
     if n.kind == TyKind.Param:
         return "p" + util.int_text(n.n as i64)

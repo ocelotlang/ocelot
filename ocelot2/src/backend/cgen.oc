@@ -120,7 +120,6 @@ fn build_table(p ref program.Program, m ref ir.IrModule) ref TypeTable:
     for i in range(p.enums.len):
         table.descs.push(desc_new(DescKind.Enum, i, 0))
     var elems = vec(i32)(0)
-    elems.push(types.t_str(p.ts))
     for i in range(m.funcs.len):
         var f = m.funcs[i]
         for j in range(f.blocks.len):
@@ -131,6 +130,7 @@ fn build_table(p ref program.Program, m ref ir.IrModule) ref TypeTable:
                     or ins.tag == ir.IrTag.LockNew or ins.tag == ir.IrTag.ChanNew
                     or ins.tag == ir.IrTag.BufAlloc:
                     add_unique(elems, ins.elem_ty)
+    add_unique(elems, types.t_str(p.ts))
     for i in range(elems.len):
         table.descs.push(desc_new(DescKind.Elem, elems[i], 0))
     for i in range(m.funcs.len):
@@ -374,12 +374,15 @@ fn emit_struct_desc(ctx ref Context, sid i32):
                 "offsetof(" + s.c_name + ", " + s.fields[i].name + ")",
                 offsets
             )
-        line(
-            ctx,
-            "  { sizeof(" + s.c_name + "), 0, OC_OFFSETS, "
-            + util.int_text(offsets.len as i64) + ", oc_off_s" + util.int_text(sid as i64)
-            + ", 0 },"
-        )
+        if offsets.len > 0:
+            line(
+                ctx,
+                "  { sizeof(" + s.c_name + "), 0, OC_OFFSETS, "
+                + util.int_text(offsets.len as i64) + ", oc_off_s"
+                + util.int_text(sid as i64) + ", 0 },"
+            )
+        else:
+            line(ctx, "  { sizeof(" + s.c_name + "), 0, OC_NOSCAN, 0, NULL, 0 },")
     else:
         line(ctx, "  { sizeof(" + s.c_name + "), 0, OC_NOSCAN, 0, NULL, 0 },")
 
@@ -388,31 +391,21 @@ fn emit_enum_desc(ctx ref Context, eid i32):
     if !enum_has_payload(e):
         line(ctx, "  { sizeof(" + e.c_name + "), 0, OC_NOSCAN, 0, NULL, 0 },")
         return
-    var has_refs = false
+    var offsets = vec(str)(0)
     for i in range(e.variants.len):
-        if e.variants[i].payload >= 0
-            and types.contains_refs(
-                ctx.p.ts,
+        if e.variants[i].payload >= 0:
+            collect_offsets(
+                ctx,
                 e.variants[i].payload,
-                ctx.p.structs,
-                ctx.p.enums
-            ):
-            has_refs = true
-    if has_refs:
-        var offsets = vec(str)(0)
-        for i in range(e.variants.len):
-            if e.variants[i].payload >= 0:
-                collect_offsets(
-                    ctx,
-                    e.variants[i].payload,
-                    "offsetof(" + e.c_name + ", value.v" + util.int_text(i as i64) + ")",
-                    offsets
-                )
+                "offsetof(" + e.c_name + ", value.v" + util.int_text(i as i64) + ")",
+                offsets
+            )
+    if offsets.len > 0:
         line(
             ctx,
             "  { sizeof(" + e.c_name + "), 0, OC_OFFSETS, "
-            + util.int_text(offsets.len as i64) + ", oc_off_e" + util.int_text(eid as i64)
-            + ", 0 },"
+            + util.int_text(offsets.len as i64) + ", oc_off_e"
+            + util.int_text(eid as i64) + ", 0 },"
         )
     else:
         line(ctx, "  { sizeof(" + e.c_name + "), 0, OC_NOSCAN, 0, NULL, 0 },")
@@ -534,7 +527,7 @@ fn emit_externs(ctx ref Context):
         elif ext.variadic:
             params = params + ", ..."
         var decl = ext.symbol
-        if ext.abi == "stdcall":
+        if ascii_lower(ext.abi) == "stdcall":
             decl = "OC_ABI_STDCALL " + ext.symbol
         line(ctx, "extern " + c_type(ctx, ext.ret) + " " + decl + "(" + params + ");")
     if ctx.p.externs.len > 0:
@@ -761,6 +754,8 @@ fn emit_inst(ctx ref Context, f ref ir.Function, ins ref ir.Inst):
         var name = ins.target_name
         if ins.target == typed.TargetKind.Fn:
             name = p.funcs[ins.target_id].c_name
+        elif ins.target == typed.TargetKind.Builtin:
+            name = "oc_unimplemented"
         var args = ""
         for i in range(ins.list.len):
             if i > 0:
@@ -1239,7 +1234,7 @@ fn reduce_type_code(p ref program.Program, ty i32) i32:
 fn emit_main(ctx ref Context, m ref ir.IrModule, profile bool):
     var main = -1
     for i in range(m.funcs.len):
-        if m.funcs[i].name == "main" and m.funcs[i].params.len == 0:
+        if m.funcs[i].name == "main":
             main = i
     line(ctx, "int main(int argc, char** argv) {")
     line(ctx, "  oc_set_args(argc, argv);")
@@ -1315,7 +1310,19 @@ fn c_type(ctx ref Context, ty i32) str:
         return p.enums[n.n].c_name
     if n.kind == types.TyKind.Array:
         return c_type(ctx, n.a) + "*"
+    if n.kind == types.TyKind.Tuple or n.kind == types.TyKind.Never:
+        return "void"
     return "int32_t"
+
+fn ascii_lower(text str) str:
+    var out = vec(u8)(0)
+    var p = text.ptr()
+    for i in range(text.len):
+        var b = p[i]
+        if b >= 65 and b <= 90:
+            b = b + 32
+        out.push(b)
+    return out.to_str()
 
 fn declare_type(ctx ref Context, ty i32) str:
     var n = types.node(ctx.p.ts, ty)
@@ -1360,10 +1367,12 @@ fn const_c(ctx ref Context, value ref consts.CVal, ty i32) str:
             if k == types.IntKind.U32 or k == types.IntKind.U16 or k == types.IntKind.U8:
                 suffix = "u"
                 unsigned = true
-            elif k == types.IntKind.U64 or k == types.IntKind.Usize:
+            elif k == types.IntKind.U64:
                 suffix = "ull"
                 unsigned = true
-            elif k == types.IntKind.I64 or k == types.IntKind.Isize:
+            elif k == types.IntKind.Usize:
+                unsigned = true
+            elif k == types.IntKind.I64:
                 suffix = "ll"
         if unsigned:
             return "(" + c_type(ctx, ty) + ")" + util.uint_text(value.ival as u64)

@@ -5,6 +5,7 @@ use diag
 use ../ast/lexer
 use ../ast/parser
 use ../util
+use ../stdloc
 use std/process
 
 export type Loaded:
@@ -23,9 +24,21 @@ export fn dep_root_vec() vec(ref DepRoot):
 export fn dep_root_new(name str, root str, entry str) ref DepRoot:
     return make DepRoot(name, root, entry)
 
+type ImportInfo:
+    exported ref util.Map(str)
+    all      ref util.Map(i32)
+    failed   bool
+
+type UseResult:
+    imports ref util.Map(ref ImportInfo)
+    deps    vec(str)
+
 type ModuleRec:
-    path  str
-    items vec(ref ast.Item)
+    path     str
+    items    vec(ref ast.Item)
+    exported ref util.Map(str)
+    all      ref util.Map(i32)
+    deps     vec(str)
 
 type Value:
     kind i32
@@ -44,12 +57,10 @@ type Loader:
     texts         vec(str)
     module_paths  vec(str)
     modules       vec(ref ModuleRec)
-    dep_order     vec(str)
     loading       vec(str)
+    aliases       ref util.Map(str)
     renames       ref util.Map(str)
-    exported      ref util.Map(str)
-    all           ref util.Map(i32)
-    imports       ref util.Map(i32)
+    imports       ref util.Map(ref ImportInfo)
     scopes        vec(ref Scope)
     deps          vec(ref DepRoot)
     overlay_paths vec(str)
@@ -94,11 +105,9 @@ fn load_impl(
         vec(str)(0),
         vec(ref ModuleRec)(0),
         vec(str)(0),
-        vec(str)(0),
         util.map_new(str)(),
         util.map_new(str)(),
-        util.map_new(i32)(),
-        util.map_new(i32)(),
+        util.map_new(ref ImportInfo)(),
         vec(ref Scope)(0),
         deps,
         overlay_paths,
@@ -108,21 +117,26 @@ fn load_impl(
     var module = ast.module_new()
     var ast_entry = parse_file(l, entry_path)
     if ast_entry != 0 as ref ast.Module:
-        module.stmts = ast_entry.stmts
         var dir = util.dirname(entry_path)
-        resolve_uses(l, ast_entry, dir)
+        var uses = resolve_uses(l, ast_entry, dir)
         l.renames = util.map_new(str)()
+        l.imports = uses.imports
         for i in range(ast_entry.items.len):
             renamer_item(l, ast_entry.items[i])
-        var all_items = ast.item_vec()
-        expand_items(l, ast_entry.items, all_items, module.stmts)
-        for i in range(l.dep_order.len):
-            var rec = find_module(l, l.dep_order[i])
+        stmts(l, ast_entry.stmts)
+        var own = ast.item_vec()
+        for i in range(ast_entry.items.len):
+            if ast_entry.items[i].tag != ast.ItemTag.Use:
+                own.push(ast_entry.items[i])
+        module.stmts = ast_entry.stmts
+        for i in range(own.len):
+            module.items.push(own[i])
+        for i in range(uses.deps.len):
+            var rec = find_module(l, uses.deps[i])
             if rec != 0 as ref ModuleRec:
                 for j in range(rec.items.len):
-                    module.items.push(rec.items[j])
-        for i in range(all_items.len):
-            module.items.push(all_items[i])
+                    if rec.items[j].tag != ast.ItemTag.Use:
+                        module.items.push(rec.items[j])
     return make Loaded(module, l.paths, l.texts)
 
 fn add_source(l ref Loader, path str, text str) i32:
@@ -166,9 +180,18 @@ fn parse_file(l ref Loader, path str) ref ast.Module:
         text = value
     var fid = add_source(l, path, text)
     var tokens = lexer.lex(fid, text, l.d)
-    return parser.parse(fid, tokens, l.d)
+    var parsed = parser.parse(fid, tokens, l.d)
+    var expanded = ast.module_new()
+    expanded.stmts = parsed.stmts
+    expand_items(l, parsed.items, expanded.items, expanded.stmts)
+    return expanded
 
-fn resolve_uses(l ref Loader, m ref ast.Module, dir str):
+fn failed_info() ref ImportInfo:
+    return make ImportInfo(util.map_new(str)(), util.map_new(i32)(), true)
+
+fn resolve_uses(l ref Loader, m ref ast.Module, dir str) ref UseResult:
+    var imports = util.map_new(ref ImportInfo)()
+    var deps = vec(str)(0)
     var seen = util.map_new(i32)()
     for i in range(m.items.len):
         var item = m.items[i]
@@ -186,22 +209,66 @@ fn resolve_uses(l ref Loader, m ref ast.Module, dir str):
             )
             continue
         util.map_set(i32)(seen, alias, 1)
-        var target = resolve_module_path(l, dir, item.path)
+        var target = use_target(l, dir, item)
         if target == "":
-            diag.error(l.d, "E0401", "cannot find module `" + alias + "`", item.span)
-            util.map_set(i32)(l.imports, alias, 0)
+            util.map_set(ref ImportInfo)(imports, alias, failed_info())
             continue
-        load_module(l, target, alias, item.span)
+        var rec = load_module(l, target, alias, item.span)
+        if rec == 0 as ref ModuleRec:
+            util.map_set(ref ImportInfo)(imports, alias, failed_info())
+            continue
+        for j in range(rec.deps.len):
+            if !contains_str(deps, rec.deps[j]):
+                deps.push(rec.deps[j])
+        util.map_set(
+            ref ImportInfo
+        )(imports, alias, make ImportInfo(rec.exported, rec.all, false))
+    return make UseResult(imports, deps)
 
-fn resolve_module_path(l ref Loader, dir str, parts vec(str)) str:
+fn contains_str(items vec(str), value str) bool:
+    for i in range(items.len):
+        if items[i] == value:
+            return true
+    return false
+
+fn use_target(l ref Loader, dir str, item ref ast.Item) str:
+    var parts = item.path
     if parts.len > 0 and parts[0] == "std":
-        var root = find_std_root()
+        if parts.len < 2:
+            diag.error(
+                l.d,
+                "E0406",
+                "`std` is reserved and must name a standard library module",
+                item.span
+            )
+            diag.add_help(l.d, "write `use std/stdio`, `use std/json`, and so on")
+            return ""
+        var root = stdloc.find_std_root()
         if root == "":
+            diag.error(
+                l.d,
+                "E0407",
+                "cannot find the standard library",
+                item.span
+            )
+            diag.add_note(
+                l.d,
+                "the compiler expects an `ocelib` directory beside its executable"
+            )
+            diag.add_help(
+                l.d,
+                "set `OCELIB` to the standard library directory if it is installed elsewhere"
+            )
             return ""
         var p = root
         for i in range(1, parts.len):
             p = util.join_path(p, parts[i])
-        return module_path_l(l, p)
+        var found = module_path_l(l, p)
+        if found != "":
+            return found
+        if util.ends_with(p, ".oc"):
+            return util.normalize_path(p)
+        return util.normalize_path(p + ".oc")
     var p = dir
     for i in range(parts.len):
         p = util.join_path(p, parts[i])
@@ -216,48 +283,22 @@ fn resolve_module_path(l ref Loader, dir str, parts vec(str)) str:
             if parts.len == 1:
                 if dep.entry != "":
                     return dep.entry
-                return module_path_l(l, dep.root)
+                var root_path = module_path_l(l, dep.root)
+                if root_path != "":
+                    return root_path
+                return util.normalize_path(dep.root + ".oc")
             var target = dep.root
             for j in range(1, parts.len):
                 target = util.join_path(target, parts[j])
             var found = module_path_l(l, target)
             if found != "":
                 return found
-    return relative
-
-fn find_std_root() str:
-    var explicit = util.env_get("OCELIB")
-    if explicit != "" and std_present(explicit):
-        return util.normalize_path(explicit)
-    var self = process.this_process()
-    if self != "":
-        var exe_dir = util.dirname(self)
-        var beside = util.join_path(exe_dir, "ocelib")
-        if std_present(beside):
-            return util.normalize_path(beside)
-        var near = util.join_path(util.join_path(exe_dir, ".."), "ocelib")
-        if std_present(near):
-            return util.normalize_path(near)
-    var args = util.cli_args()
-    if args.len > 0:
-        var exe_dir = util.dirname(args[0])
-        var beside = util.join_path(exe_dir, "ocelib")
-        if std_present(beside):
-            return util.normalize_path(beside)
-        var near = util.join_path(util.join_path(exe_dir, ".."), "ocelib")
-        if std_present(near):
-            return util.normalize_path(near)
-    var candidate = util.current_dir()
-    for i in range(4):
-        var root = util.join_path(candidate, "ocelib")
-        if std_present(root):
-            return util.normalize_path(root)
-        candidate = util.join_path(candidate, "..")
-    return ""
-
-fn std_present(root str) bool:
-    return util.file_exists(util.join_path(root, "fs/mod.oc"))
-        or util.file_exists(util.join_path(root, "fs.oc"))
+            if util.ends_with(target, ".oc"):
+                return util.normalize_path(target)
+            return util.normalize_path(target + ".oc")
+    if util.ends_with(p, ".oc"):
+        return util.normalize_path(p)
+    return util.normalize_path(p + ".oc")
 
 fn module_path(path str) str:
     if util.file_exists(path) and util.ends_with(path, ".oc"):
@@ -274,44 +315,71 @@ fn find_module(l ref Loader, path str) ref ModuleRec:
             return l.modules[i]
     return 0 as ref ModuleRec
 
-fn load_module(l ref Loader, path str, alias str, use_span ast.Span):
+fn load_module(l ref Loader, path str, alias str, use_span ast.Span) ref ModuleRec:
     var cached = find_module(l, path)
     if cached != 0 as ref ModuleRec:
-        util.map_set(i32)(l.imports, alias, 1)
-        return
+        return cached
+    if util.map_has(str)(l.aliases, alias):
+        var existing = util.map_get_or(str)(l.aliases, alias, "")
+        if existing != path:
+            diag.error(
+                l.d,
+                "E0405",
+                "module name `" + alias + "` refers to both " + existing
+                + " and " + path,
+                use_span
+            )
+            return 0 as ref ModuleRec
     for i in range(l.loading.len):
         if l.loading[i] == path:
             diag.error(l.d, "E0404", "module `" + alias + "` imports itself", use_span)
-            return
+            return 0 as ref ModuleRec
+    if !exists_or_overlay(l, path):
+        diag.error(
+            l.d,
+            "E0401",
+            "cannot load module `" + alias + "` from " + path,
+            use_span
+        )
+        diag.add_note(l.d, "module paths are resolved relative to the importing file")
+        diag.add_help(l.d, "check the path and the file name")
+        return 0 as ref ModuleRec
     l.loading.push(path)
+    util.map_set(str)(l.aliases, alias, path)
     var m = parse_file(l, path)
     if m == 0 as ref ast.Module:
         l.loading.pop()
-        util.map_set(i32)(l.imports, alias, 0)
-        return
-    resolve_uses(l, m, util.dirname(path))
-    l.renames = util.map_new(str)()
+        return 0 as ref ModuleRec
+    var uses = resolve_uses(l, m, util.dirname(path))
+    var renames = util.map_new(str)()
+    var exported = util.map_new(str)()
+    var all = util.map_new(i32)()
     for i in range(m.items.len):
         var item = m.items[i]
         var name = top_name(item)
         if name != "":
             var qualified = alias + "." + name
-            util.map_set(str)(l.renames, name, qualified)
-            util.map_set(i32)(l.all, qualified, item_kind(item))
+            util.map_set(str)(renames, name, qualified)
+            util.map_set(i32)(all, name, item_kind(item))
             if item.is_exported:
-                util.map_set(str)(l.exported, qualified, qualified)
+                util.map_set(str)(exported, name, qualified)
+    l.renames = renames
+    l.imports = uses.imports
     for i in range(m.items.len):
         renamer_item(l, m.items[i])
-    l.renames = util.map_new(str)()
-    var expanded = ast.item_vec()
-    var module_stmts = ast.stmt_vec()
-    expand_items(l, m.items, expanded, module_stmts)
-    var rec = make ModuleRec(path, expanded)
+    l.loading.pop()
+    var deps = copy_str_vec(uses.deps)
+    deps.push(path)
+    var rec = make ModuleRec(path, m.items, exported, all, deps)
     l.module_paths.push(path)
     l.modules.push(rec)
-    l.dep_order.push(path)
-    util.map_set(i32)(l.imports, alias, 1)
-    l.loading.pop()
+    return rec
+
+fn copy_str_vec(items vec(str)) vec(str):
+    var out = vec(str)(0)
+    for i in range(items.len):
+        out.push(items[i])
+    return out
 
 fn top_name(item ref ast.Item) str:
     if item.tag == ast.ItemTag.Fn or item.tag == ast.ItemTag.Const
@@ -369,8 +437,6 @@ fn expand_items(
                 expand_items(l, chosen.items, out, out_stmts)
                 for k in range(chosen.stmts.len):
                     out_stmts.push(chosen.stmts[k])
-        elif item.tag == ast.ItemTag.Use:
-            pass
         else:
             out.push(item)
 
@@ -508,22 +574,30 @@ fn check_qualified(l ref Loader, name str, sp ast.Span) bool:
         return true
     var alias = util.str_sub(name, 0, dot)
     var item = util.str_sub(name, dot + 1, name.len as i32)
-    if !util.map_has(i32)(l.imports, alias):
-        return true
-    if util.map_get_or(i32)(l.imports, alias, 0) == 0:
-        return false
-    if util.map_has(str)(l.exported, name):
-        return true
-    if util.map_has(i32)(l.all, name):
-        diag.error(
-            l.d,
-            "E0402",
-            "`" + item + "` is private to module `" + alias + "`",
-            sp
-        )
-    else:
-        diag.error(l.d, "E0402", "module `" + alias + "` has no item `" + item + "`", sp)
-    return false
+    match util.map_get(ref ImportInfo)(l.imports, alias):
+        None:
+            return true
+        Some(info):
+            if info.failed:
+                return false
+            if util.map_has(str)(info.exported, item):
+                return true
+            if util.map_has(i32)(info.all, item):
+                diag.error(
+                    l.d,
+                    "E0402",
+                    "`" + item + "` is private to module `" + alias + "`",
+                    sp
+                )
+            else:
+                diag.error(
+                    l.d,
+                    "E0402",
+                    "module `" + alias + "` has no item `" + item + "`",
+                    sp
+                )
+            return false
+    return true
 
 fn trait_ref(l ref Loader, name str, sp ast.Span) str:
     var renamed = var_name(l, name)
@@ -710,29 +784,79 @@ fn expr(l ref Loader, e ref ast.Expr):
     if e.tag == ast.ExprTag.Call and e.a.tag == ast.ExprTag.Member
         and e.a.a.tag == ast.ExprTag.Var:
         var root = e.a.a.text
-        if !is_local(l, root) and util.map_has(i32)(l.imports, root):
-            var name = e.a.text
-            var key = root + "." + name
-            match util.map_get(str)(l.exported, key):
-                Some(qualified):
-                    e.a = ast.expr_var(qualified, e.a.span)
+        if !is_local(l, root):
+            match util.map_get(ref ImportInfo)(l.imports, root):
+                Some(info):
+                    var name = e.a.text
+                    if info.failed:
+                        var sp = e.span
+                        e.tag = ast.ExprTag.Call
+                        e.a = ast.expr_var("gc", sp)
+                        e.list = ast.expr_vec()
+                        return
+                    match util.map_get(str)(info.exported, name):
+                        Some(qualified):
+                            e.a = ast.expr_var(qualified, e.a.span)
+                        None:
+                            if util.map_has(i32)(info.all, name):
+                                diag.error(
+                                    l.d,
+                                    "E0402",
+                                    "`" + name + "` is private to module `" + root + "`",
+                                    e.span
+                                )
+                            else:
+                                diag.error(
+                                    l.d,
+                                    "E0402",
+                                    "module `" + root + "` has no item `" + name + "`",
+                                    e.span
+                                )
+                            var sp2 = e.span
+                            e.tag = ast.ExprTag.Call
+                            e.a = ast.expr_var("gc", sp2)
+                            e.list = ast.expr_vec()
+                            return
                 None:
-                    check_qualified(l, key, e.span)
-                    e.a = ast.expr_var("i32", e.a.span)
+                    pass
     if e.tag == ast.ExprTag.Member and e.a.tag == ast.ExprTag.Var:
         var root = e.a.text
-        if !is_local(l, root) and util.map_has(i32)(l.imports, root):
-            var key = root + "." + e.text
-            match util.map_get(str)(l.exported, key):
-                Some(qualified):
-                    e.tag = ast.ExprTag.Var
-                    e.text = qualified
-                    e.a = 0 as ref ast.Expr
+        if !is_local(l, root):
+            match util.map_get(ref ImportInfo)(l.imports, root):
+                Some(info):
+                    if info.failed:
+                        e.tag = ast.ExprTag.Var
+                        e.text = "i32"
+                        e.a = 0 as ref ast.Expr
+                    else:
+                        match util.map_get(str)(info.exported, e.text):
+                            Some(qualified):
+                                e.tag = ast.ExprTag.Var
+                                e.text = qualified
+                                e.a = 0 as ref ast.Expr
+                            None:
+                                var name = e.text
+                                if util.map_has(i32)(info.all, name):
+                                    diag.error(
+                                        l.d,
+                                        "E0402",
+                                        "`" + name + "` is private to module `" + root
+                                        + "`",
+                                        e.span
+                                    )
+                                else:
+                                    diag.error(
+                                        l.d,
+                                        "E0402",
+                                        "module `" + root + "` has no item `" + name
+                                        + "`",
+                                        e.span
+                                    )
+                                e.tag = ast.ExprTag.Var
+                                e.text = "i32"
+                                e.a = 0 as ref ast.Expr
                 None:
-                    check_qualified(l, key, e.span)
-                    e.tag = ast.ExprTag.Var
-                    e.text = "i32"
-                    e.a = 0 as ref ast.Expr
+                    pass
     if e.tag == ast.ExprTag.Var:
         e.text = var_name(l, e.text)
     elif e.tag == ast.ExprTag.Unary or e.tag == ast.ExprTag.Spawn

@@ -2364,7 +2364,7 @@ this repository in several important respects.</p>
 <div class="sect2">
 <h3 id="11-1-heap-layout"><a class="anchor" href="#11-1-heap-layout"></a><a class="link" href="#11-1-heap-layout">11.1. Heap layout</a></h3>
 <div class="paragraph">
-<p>The heap is a single reserved virtual range. It defaults to 256 MiB and is controlled at run
+<p>The heap is a single reserved virtual range. It defaults to 384 MiB and is controlled at run
 time by <code>OC_HEAP_MB</code> (minimum 16 MiB); reservation is halved up to four times if the operating
 system refuses the request. On Linux the range is reserved with <code>mmap(PROT_NONE, MAP_NORESERVE)</code>
 and committed lazily in 2 MiB groups with <code>mprotect</code>.</p>
@@ -2633,7 +2633,7 @@ runtime in a single invocation using a <code>stdatomic.h</code> shim.</p>
 </tr>
 <tr>
 <td class="tableblock halign-left valign-top"><p class="tableblock"><code>OC_HEAP_MB</code></p></td>
-<td class="tableblock halign-left valign-top"><p class="tableblock">heap reservation in MiB (default 256, minimum 16)</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">heap reservation in MiB (default 384, minimum 16)</p></td>
 </tr>
 <tr>
 <td class="tableblock halign-left valign-top"><p class="tableblock"><code>OC_GC_WORKERS</code></p></td>

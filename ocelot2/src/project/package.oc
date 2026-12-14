@@ -3,10 +3,23 @@
 use ../util
 use ../frontend/loader
 use manifest
+use tomlx
 use ../tools/common
 use std/string
 use std/process
 use std/path
+
+extern "C" fn oc_time_monotonic_ns() i64 :: "oc_time_monotonic_ns"
+extern "C" fn oc_fs_list_dir(path str) ptr(ptr(u8)) :: "oc_fs_list_dir"
+extern "C" fn oc_fs_free_list(list ptr(ptr(u8))) void :: "oc_fs_free_list"
+extern "C" fn oc_fs_is_dir(path str) bool :: "oc_fs_is_dir"
+extern "C" fn oc_fs_is_file(path str) bool :: "oc_fs_is_file"
+
+fn fs_is_dir(path str) bool:
+    return oc_fs_is_dir(path)
+
+fn fs_is_file(path str) bool:
+    return oc_fs_is_file(path)
 
 export type Project:
     root     str
@@ -80,12 +93,15 @@ export type SyncResult:
     count i32
 
 type DepSpec:
-    name str
-    url  str
-    rev  str
-    tag  str
-    vcs  str
-    kind i32
+    name    str
+    url     str
+    rev     str
+    tag     str
+    vcs     str
+    kind    i32
+    rev_set bool
+    tag_set bool
+    vcs_set bool
 
 type CloneResult:
     path   str
@@ -106,14 +122,16 @@ export fn find_root(start str) str:
     var current = start
     if current == "":
         current = util.current_dir()
-    current = util.normalize_path(current)
-    if !common.is_dir(current):
+    elif !fs_is_dir(current):
         current = util.dirname(current)
+    if !util.is_absolute(current):
+        current = util.join_path(util.current_dir(), current)
+    current = util.normalize_path(current)
     for depth in range(64):
-        if util.file_exists(util.join_path(current, "ocelot.toml")):
+        if fs_is_file(util.join_path(current, "ocelot.toml")):
             return current
         var parent = util.dirname(current)
-        if parent == current or parent == "." or parent == "":
+        if parent == current or parent == "":
             break
         current = util.normalize_path(parent)
     return ""
@@ -161,7 +179,7 @@ fn dep_dir(root str, external bool, name str) str:
 
 fn read_dep_manifest(dir str) Result(ref manifest.Manifest, Err):
     var path = util.join_path(dir, "ocelot.toml")
-    if !util.file_exists(path):
+    if !fs_is_file(path):
         return Fine(0 as ref manifest.Manifest)
     var text = util.read_text(path) else:
         return Err.Message("cannot read " + path)
@@ -169,12 +187,14 @@ fn read_dep_manifest(dir str) Result(ref manifest.Manifest, Err):
         Fine(value):
             return Fine(value)
         Err(e):
-            return Err(e)
+            if e is Message(message):
+                return Err.Message(path + ": " + message)
+    return Err.Message(path + ": invalid manifest")
 
 fn dep_module_root(dir str) ref ModuleRoot:
     var m = read_dep_manifest(dir)
     if m is Fine(value):
-        if value != 0 as ref manifest.Manifest and value.package.entry != "":
+        if value != 0 as ref manifest.Manifest and value.package.entry_set:
             var entry = util.join_path(dir, value.package.entry)
             if util.file_exists(entry):
                 return make ModuleRoot(util.dirname(entry), entry)
@@ -226,11 +246,26 @@ export fn dep_roots(project ref Project) vec(ref loader.DepRoot):
         i += 1
     return roots
 
-fn merge_value(name str, field str, current str, other str) Result(str, Err):
-    if current == "":
-        return Fine(other)
-    if other == "" or current == other:
-        return Fine(current)
+type Merged:
+    value str
+    set   bool
+
+fn merge_optional(
+    name     str,
+    field    str,
+    current  str,
+    cur_set  bool,
+    other    str,
+    other_set bool
+) Result(ref Merged, Err):
+    if !cur_set and other_set:
+        return Fine(make Merged(other, true))
+    if !cur_set:
+        return Fine(make Merged(current, false))
+    if !other_set:
+        return Fine(make Merged(current, true))
+    if current == other:
+        return Fine(make Merged(current, true))
     return Err.Message(
         "external dependency `" + name + "` has conflicting `" + field
         + "` values: `" + current + "` and `" + other + "`"
@@ -244,6 +279,12 @@ fn lists_equal(left vec(str), right vec(str)) bool:
             return false
     return true
 
+fn debug_list(values vec(str)) str:
+    var parts = vec(str)(0)
+    for i in range(values.len):
+        parts.push(tomlx.quote(values[i]))
+    return "[" + string.join(parts, ", ") + "]"
+
 fn merge_list(
     name    str,
     field   str,
@@ -255,7 +296,8 @@ fn merge_list(
     if other.len == 0 or lists_equal(current, other):
         return Fine(current)
     return Err.Message(
-        "external dependency `" + name + "` has conflicting `" + field + "` values"
+        "external dependency `" + name + "` has conflicting `" + field
+        + "` values: " + debug_list(current) + " and " + debug_list(other)
     )
 
 fn merge_external(
@@ -265,17 +307,51 @@ fn merge_external(
 ) Result(bool, Err):
     if existing.url != other.url:
         return Err.Message(
-            "external dependency `" + name + "` has conflicting URLs: `"
-            + existing.url + "` and `" + other.url + "`"
+            "external dependency `" + name + "` has conflicting URLs:\n  "
+            + existing.url + "\n  " + other.url
         )
-    existing.rev = merge_value(name, "rev", existing.rev, other.rev)?
-    existing.tag = merge_value(name, "tag", existing.tag, other.tag)?
-    existing.cc = merge_value(name, "cc", existing.cc, other.cc)?
-    existing.cxx = merge_value(name, "cxx", existing.cxx, other.cxx)?
-    existing.objc = merge_value(name, "objc", existing.objc, other.objc)?
-    existing.objcxx = merge_value(name, "objcxx", existing.objcxx, other.objcxx)?
-    existing.build = merge_value(name, "build", existing.build, other.build)?
-    existing.lib = merge_value(name, "lib", existing.lib, other.lib)?
+    var merged = merge_optional(
+        name, "rev", existing.rev, existing.rev_set, other.rev, other.rev_set
+    )?
+    existing.rev = merged.value
+    existing.rev_set = merged.set
+    merged = merge_optional(
+        name, "tag", existing.tag, existing.tag_set, other.tag, other.tag_set
+    )?
+    existing.tag = merged.value
+    existing.tag_set = merged.set
+    merged = merge_optional(
+        name, "cc", existing.cc, existing.cc_set, other.cc, other.cc_set
+    )?
+    existing.cc = merged.value
+    existing.cc_set = merged.set
+    merged = merge_optional(
+        name, "cxx", existing.cxx, existing.cxx_set, other.cxx, other.cxx_set
+    )?
+    existing.cxx = merged.value
+    existing.cxx_set = merged.set
+    merged = merge_optional(
+        name, "objc", existing.objc, existing.objc_set, other.objc, other.objc_set
+    )?
+    existing.objc = merged.value
+    existing.objc_set = merged.set
+    merged = merge_optional(
+        name, "objcxx", existing.objcxx, existing.objcxx_set,
+        other.objcxx, other.objcxx_set
+    )?
+    existing.objcxx = merged.value
+    existing.objcxx_set = merged.set
+    merged = merge_optional(
+        name, "build", existing.build, existing.build_set,
+        other.build, other.build_set
+    )?
+    existing.build = merged.value
+    existing.build_set = merged.set
+    merged = merge_optional(
+        name, "lib", existing.lib, existing.lib_set, other.lib, other.lib_set
+    )?
+    existing.lib = merged.value
+    existing.lib_set = merged.set
     existing.cflags = merge_list(name, "cflags", existing.cflags, other.cflags)?
     existing.sources = merge_list(name, "sources", existing.sources, other.sources)?
     existing.include = merge_list(name, "include", existing.include, other.include)?
@@ -286,19 +362,29 @@ export fn external_configs(
     project ref Project
 ) Result(ref util.Map(ref manifest.ExternalDependency), Err):
     var configs = manifest.external_map_new()
-    for i in range(project.manifest.external.keys.len):
-        var key = project.manifest.external.keys[i]
-        var value = project.manifest.external.vals[i]
+    var manifest_keys = sorted_keys(project.manifest.external.keys)
+    for i in range(manifest_keys.len):
+        var key = manifest_keys[i]
+        var value = manifest.external_config_get(project.manifest.external, key)
+        if value == 0 as ref manifest.ExternalDependency:
+            continue
         manifest.external_config_set(configs, key, value)
-    for i in range(project.lock.dependencies.keys.len):
-        var name = project.lock.dependencies.keys[i]
+    var lock_keys = sorted_keys(project.lock.dependencies.keys)
+    for i in range(lock_keys.len):
+        var name = lock_keys[i]
         var dir = dep_dir(project.root, false, name)
         var dep_manifest = read_dep_manifest(dir)?
         if dep_manifest == 0 as ref manifest.Manifest:
             continue
-        for j in range(dep_manifest.external.keys.len):
-            var key = dep_manifest.external.keys[j]
-            var value = dep_manifest.external.vals[j]
+        var ext_keys = sorted_keys(dep_manifest.external.keys)
+        for j in range(ext_keys.len):
+            var key = ext_keys[j]
+            var value = manifest.external_config_get(
+                dep_manifest.external,
+                key
+            )
+            if value == 0 as ref manifest.ExternalDependency:
+                continue
             var existing = manifest.external_config_get(configs, key)
             if existing != 0 as ref manifest.ExternalDependency:
                 merge_external(key, existing, value)?
@@ -317,7 +403,10 @@ fn external_entry(
         dependency.rev,
         dependency.tag,
         dependency.vcs,
-        1
+        1,
+        dependency.rev_set,
+        dependency.tag_set,
+        dependency.vcs_set
     )
 
 fn native_entry(name str, dependency ref manifest.Dependency, base str) ref DepSpec:
@@ -327,28 +416,51 @@ fn native_entry(name str, dependency ref manifest.Dependency, base str) ref DepS
         dependency.rev,
         dependency.tag,
         dependency.vcs,
-        0
+        0,
+        dependency.rev_set,
+        dependency.tag_set,
+        dependency.vcs_set
     )
 
-fn spec_matches_lock(spec ref DepSpec, lock ref manifest.LockDep) bool:
-    if spec.url != lock.url or spec.rev != lock.rev or spec.tag != lock.tag:
+fn optional_equal(
+    left       str,
+    left_set   bool,
+    right      str,
+    right_set  bool
+) bool:
+    if left_set != right_set:
         return false
-    if spec.vcs != "" and spec.vcs != lock.vcs:
+    if left_set and left != right:
+        return false
+    return true
+
+fn spec_matches_lock(spec ref DepSpec, lock ref manifest.LockDep) bool:
+    if spec.url != lock.url:
+        return false
+    if !optional_equal(spec.rev, spec.rev_set, lock.rev, lock.rev_set):
+        return false
+    if !optional_equal(spec.tag, spec.tag_set, lock.tag, lock.tag_set):
+        return false
+    if spec.vcs_set and spec.vcs != lock.vcs:
         return false
     return true
 
 fn spec_same_as(spec ref DepSpec, other ref DepSpec) bool:
-    if spec.url != other.url or spec.rev != other.rev or spec.tag != other.tag:
+    if spec.url != other.url:
         return false
-    if spec.vcs != "" and other.vcs != "" and spec.vcs != other.vcs:
+    if !optional_equal(spec.rev, spec.rev_set, other.rev, other.rev_set):
+        return false
+    if !optional_equal(spec.tag, spec.tag_set, other.tag, other.tag_set):
+        return false
+    if spec.vcs_set and other.vcs_set and spec.vcs != other.vcs:
         return false
     return true
 
 fn spec_describe(spec ref DepSpec) str:
     var text = spec.url
-    if spec.rev != "":
+    if spec.rev_set:
         text = text + " (rev " + spec.rev + ")"
-    if spec.tag != "":
+    if spec.tag_set:
         text = text + " (tag " + spec.tag + ")"
     return text
 
@@ -411,7 +523,7 @@ fn vcs_name(vcs Vcs) str:
         return "veins"
 
 fn vcs_parse(value str) Result(Vcs, Err):
-    var text = string.to_lower(string.trim(value))
+    var text = string.to_lower(value)
     if text == "git":
         return Fine(Vcs.Git)
     if text == "hg" or text == "mercurial":
@@ -420,7 +532,9 @@ fn vcs_parse(value str) Result(Vcs, Err):
         return Fine(Vcs.Subversion)
     if text == "veins" or text == "vn":
         return Fine(Vcs.Veins)
-    return Err.Message("unknown VCS `" + value + "`; expected git, hg, svn, or veins")
+    return Err.Message(
+        "unknown VCS `" + text + "`; expected git, hg, svn, or veins"
+    )
 
 fn vcs_detect(url str, hint str) Result(Vcs, Err):
     if hint != "":
@@ -438,14 +552,15 @@ fn vcs_detect(url str, hint str) Result(Vcs, Err):
         return Fine(Vcs.Git)
     var local = local_path(url)
     if local != "":
-        if common.is_dir(util.join_path(local, ".git")):
+        if util.file_exists(util.join_path(local, ".git"))
+            or (fs_is_file(util.join_path(local, "HEAD"))
+                and fs_is_dir(util.join_path(local, "objects"))):
             return Fine(Vcs.Git)
-        if common.is_dir(util.join_path(local, ".hg")):
+        if util.file_exists(util.join_path(local, ".hg")):
             return Fine(Vcs.Mercurial)
-        if common.is_dir(util.join_path(local, ".svn")):
+        if util.file_exists(util.join_path(local, ".svn")):
             return Fine(Vcs.Subversion)
-        if common.is_dir(util.join_path(local, ".vn"))
-            or common.is_dir(util.join_path(local, ".veins")):
+        if util.file_exists(util.join_path(local, ".vn")):
             return Fine(Vcs.Veins)
     return Err.Message(
         "cannot determine the VCS for `" + url + "`; pass `-vcs git|hg|svn|veins`"
@@ -468,7 +583,7 @@ fn vcs_normalize_url(vcs Vcs, url str) str:
 fn local_path(url str) str:
     if util.starts_with(url, "file://"):
         return util.str_sub(url, 7, url.len as i32)
-    if util.file_exists(url) or common.is_dir(url):
+    if util.file_exists(url):
         return url
     return ""
 
@@ -503,9 +618,9 @@ fn force_contains(force ref util.Map(i32), name str) bool:
     return false
 
 fn resolve_vcs(spec ref DepSpec, old ref manifest.LockDep) Result(Vcs, Err):
-    if spec.vcs != "":
+    if spec.vcs_set:
         return vcs_parse(spec.vcs)
-    if old != 0 as ref manifest.LockDep and old.vcs != "":
+    if old != 0 as ref manifest.LockDep:
         match vcs_parse(old.vcs):
             Fine(value):
                 return Fine(value)
@@ -519,7 +634,15 @@ fn insert_lock_entry(
     vcs    Vcs,
     commit str
 ):
-    var dep = manifest.lock_dep_entry(spec.url, vcs_name(vcs), spec.rev, spec.tag, commit)
+    var dep = manifest.lock_dep_entry_full(
+        spec.url,
+        vcs_name(vcs),
+        spec.rev,
+        spec.rev_set,
+        spec.tag,
+        spec.tag_set,
+        commit
+    )
     if spec.kind == 1:
         manifest.lock_set(lock, true, spec.name, dep)
     else:
@@ -528,14 +651,30 @@ fn insert_lock_entry(
 fn run_status(command str) bool:
     return util.run_command(command + " >/dev/null 2>&1") == 0
 
+fn first_nonempty(first str, second str) str:
+    if string.trim(first) != "":
+        return string.trim(first)
+    if string.trim(second) != "":
+        return string.trim(second)
+    return "unknown error"
+
 fn capture(what str, command str) Result(str, Err):
-    var result = process.output(command + " 2>&1")
+    var errfile = unique_path(util.temp_dir(), ".ocelot-err")
+    var result = process.output(
+        "(" + command + ") 2> " + common.quote(errfile)
+    )
     var output = result else:
+        util.remove_file(errfile)
         return Err.Message("failed to run " + what)
+    var stderr = ""
+    match util.read_text(errfile):
+        Some(value):
+            stderr = value
+        None:
+            pass
+    util.remove_file(errfile)
     if output.status != 0:
-        var detail = string.trim(output.text)
-        if detail == "":
-            detail = "exit status " + util.int_text(output.status as i64)
+        var detail = first_nonempty(stderr, output.text)
         return Err.Message(what + " failed: " + detail)
     return Fine(output.text)
 
@@ -543,12 +682,17 @@ fn run_checked(what str, command str) Result(bool, Err):
     var output = capture(what, command)?
     return Fine(true)
 
-fn install_git(url str, dest str, revspec str) Result(str, Err):
+fn install_git(
+    url         str,
+    dest        str,
+    revspec     str,
+    revspec_set bool
+) Result(str, Err):
     run_checked(
         "git clone",
         "git clone --quiet " + common.quote(url) + " " + common.quote(dest)
     )?
-    if revspec != "":
+    if revspec_set:
         var checkout = "git -C " + common.quote(dest) + " checkout --quiet "
             + common.quote(revspec)
         if !run_status(checkout):
@@ -576,12 +720,17 @@ fn install_git(url str, dest str, revspec str) Result(str, Err):
     )?
     return Fine(string.trim(output))
 
-fn install_mercurial(url str, dest str, revspec str) Result(str, Err):
+fn install_mercurial(
+    url         str,
+    dest        str,
+    revspec     str,
+    revspec_set bool
+) Result(str, Err):
     run_checked(
         "hg clone",
         "hg clone --quiet " + common.quote(url) + " " + common.quote(dest)
     )?
-    if revspec != "":
+    if revspec_set:
         run_checked(
             "hg update",
             "hg -R " + common.quote(dest) + " update -C " + common.quote(revspec)
@@ -592,9 +741,14 @@ fn install_mercurial(url str, dest str, revspec str) Result(str, Err):
     )?
     return Fine(string.trim(output))
 
-fn install_subversion(url str, dest str, revspec str) Result(str, Err):
+fn install_subversion(
+    url         str,
+    dest        str,
+    revspec     str,
+    revspec_set bool
+) Result(str, Err):
     var command = "svn checkout --quiet "
-    if revspec != "":
+    if revspec_set:
         command = command + "-r " + common.quote(revspec) + " "
     command = command + common.quote(url) + " " + common.quote(dest)
     run_checked("svn checkout", command)?
@@ -604,12 +758,17 @@ fn install_subversion(url str, dest str, revspec str) Result(str, Err):
     )?
     return Fine(string.trim(output))
 
-fn install_veins(url str, dest str, revspec str) Result(str, Err):
+fn install_veins(
+    url         str,
+    dest        str,
+    revspec     str,
+    revspec_set bool
+) Result(str, Err):
     run_checked(
         "vn clone",
         "vn clone " + common.quote(url) + " " + common.quote(dest)
     )?
-    if revspec != "":
+    if revspec_set:
         run_checked(
             "vn co",
             "cd " + common.quote(dest) + " && vn co " + common.quote(revspec)
@@ -621,9 +780,7 @@ fn install_veins(url str, dest str, revspec str) Result(str, Err):
     return Fine(string.trim(output))
 
 fn unique_path(parent str, prefix str) str:
-    var stamp = string.trim(util.command_output("date +%s%N"))
-    if stamp == "":
-        stamp = "0"
+    var stamp = util.int_text(oc_time_monotonic_ns())
     var path = util.join_path(parent, prefix + "-" + stamp)
     var suffix = 0
     for util.file_exists(path):
@@ -634,35 +791,48 @@ fn unique_path(parent str, prefix str) str:
         )
     return path
 
-fn install_vcs(vcs Vcs, url str, dest str, revspec str) Result(str, Err):
+fn install_vcs(
+    vcs         Vcs,
+    url         str,
+    dest        str,
+    revspec     str,
+    revspec_set bool
+) Result(str, Err):
     if vcs is Git:
-        return install_git(url, dest, revspec)
+        return install_git(url, dest, revspec, revspec_set)
     elif vcs is Mercurial:
-        return install_mercurial(url, dest, revspec)
+        return install_mercurial(url, dest, revspec, revspec_set)
     elif vcs is Subversion:
-        return install_subversion(url, dest, revspec)
+        return install_subversion(url, dest, revspec, revspec_set)
     elif vcs is Veins:
-        return install_veins(url, dest, revspec)
+        return install_veins(url, dest, revspec, revspec_set)
 
 fn install_temp(
-    root str,
-    vcs  Vcs,
-    url  str,
-    rev  str,
-    tag  str
+    root      str,
+    vcs       Vcs,
+    url       str,
+    rev       str,
+    rev_set   bool,
+    tag       str,
+    tag_set   bool
 ) Result(ref CloneResult, Err):
     var lib = util.join_path(root, "lib")
-    if !common.is_dir(lib):
+    if !fs_is_dir(lib):
         if !util.make_dir(lib):
             return Err.Message("cannot create " + lib)
-    var temp = unique_path(lib, ".ocelot2-tmp")
+    var temp = unique_path(lib, ".ocelot-tmp")
     var resolved = resolve_local_url(root, vcs_normalize_url(vcs, url))
-    var revspec = tag
-    if revspec == "":
+    var revspec = ""
+    var revspec_set = false
+    if tag_set:
+        revspec = tag
+        revspec_set = true
+    elif rev_set:
         revspec = rev
-    if revspec != "" and util.starts_with(revspec, "-"):
+        revspec_set = true
+    if revspec_set and util.starts_with(revspec, "-"):
         return Err.Message("invalid revision `" + revspec + "`")
-    match install_vcs(vcs, resolved, temp, revspec):
+    match install_vcs(vcs, resolved, temp, revspec, revspec_set):
         Fine(commit):
             return Fine(make CloneResult(temp, commit))
         Err(e):
@@ -707,7 +877,7 @@ fn replace_dir(temp str, dest str) Result(bool, Err):
         if !util.make_dir(parent):
             return Err.Message("cannot create " + parent)
     if util.file_exists(dest):
-        var old = unique_path(parent, ".ocelot2-old")
+        var old = unique_path(parent, ".ocelot-old")
         if !run_status("mv " + common.quote(dest) + " " + common.quote(old)):
             return Err.Message("cannot move " + dest + " aside")
         if !run_status("mv " + common.quote(temp) + " " + common.quote(dest)):
@@ -720,30 +890,41 @@ fn replace_dir(temp str, dest str) Result(bool, Err):
     return Fine(true)
 
 fn ensure_installed(
-    root   str,
-    spec   ref DepSpec,
-    vcs    Vcs,
-    pinned str,
-    forced bool
+    root       str,
+    spec       ref DepSpec,
+    vcs        Vcs,
+    pinned     str,
+    pinned_set bool,
+    forced     bool
 ) Result(str, Err):
     var dest = dep_dir(root, spec.kind == 1, spec.name)
-    if !forced and pinned != "":
+    if !forced and pinned_set:
         if is_at_commit(vcs, dest, pinned):
             return Fine(pinned)
-        var result = install_temp(root, vcs, spec.url, pinned, "")?
+        var result = install_temp(root, vcs, spec.url, pinned, true, "", false)?
         replace_dir(result.path, dest)?
         return Fine(result.commit)
-    var result = install_temp(root, vcs, spec.url, spec.rev, spec.tag)?
+    var result = install_temp(
+        root,
+        vcs,
+        spec.url,
+        spec.rev,
+        spec.rev_set,
+        spec.tag,
+        spec.tag_set
+    )?
     replace_dir(result.path, dest)?
     return Fine(result.commit)
 
 fn prune_dependencies(root str, old ref manifest.Lockfile, new ref manifest.Lockfile):
-    for i in range(old.dependencies.keys.len):
-        var name = old.dependencies.keys[i]
+    var dep_keys = sorted_keys(old.dependencies.keys)
+    for i in range(dep_keys.len):
+        var name = dep_keys[i]
         if !manifest.lock_has(new, false, name):
             util.run_command("rm -rf " + common.quote(dep_dir(root, false, name)))
-    for i in range(old.external.keys.len):
-        var name = old.external.keys[i]
+    var ext_keys = sorted_keys(old.external.keys)
+    for i in range(ext_keys.len):
+        var name = ext_keys[i]
         if !manifest.lock_has(new, true, name):
             util.run_command("rm -rf " + common.quote(dep_dir(root, true, name)))
 
@@ -759,26 +940,29 @@ export fn sync(
     var desired = util.map_new(i32)()
     var specs = vec(ref DepSpec)(0)
     var queue = vec(ref DepSpec)(0)
-    for i in range(m.dependencies.keys.len):
-        insert_spec(
-            desired,
-            specs,
-            queue,
-            native_entry(m.dependencies.keys[i], m.dependencies.vals[i], root)
-        )?
-    for i in range(m.external.keys.len):
-        insert_spec(
-            desired,
-            specs,
-            queue,
-            external_entry(m.external.keys[i], m.external.vals[i], root)
-        )?
+    var dep_keys = sorted_keys(m.dependencies.keys)
+    for i in range(dep_keys.len):
+        var name = dep_keys[i]
+        var dep = manifest.dependency_get(m, name)
+        if dep == 0 as ref manifest.Dependency:
+            continue
+        insert_spec(desired, specs, queue, native_entry(name, dep, root))?
+    var ext_keys = sorted_keys(m.external.keys)
+    for i in range(ext_keys.len):
+        var name = ext_keys[i]
+        var dep = manifest.external_config_get(m.external, name)
+        if dep == 0 as ref manifest.ExternalDependency:
+            continue
+        insert_spec(desired, specs, queue, external_entry(name, dep, root))?
 
     var lock = manifest.lockfile_new()
     lock.version = 1
-    lock.ocelot = m.package.ocelot
-    if lock.ocelot == "":
+    if m.package.ocelot_set:
+        lock.ocelot = m.package.ocelot
+        lock.ocelot_set = true
+    elif m.package.ocelot_min_set:
         lock.ocelot = m.package.ocelot_min
+        lock.ocelot_set = true
 
     var index = 0
     var count = 0
@@ -791,10 +975,12 @@ export fn sync(
             old = candidate
         var forced = force_contains(options.force, spec.name)
         var pinned = ""
+        var pinned_set = false
         if !forced and old != 0 as ref manifest.LockDep:
             pinned = old.commit
+            pinned_set = true
         var vcs = resolve_vcs(spec, old)?
-        var commit = ensure_installed(root, spec, vcs, pinned, forced)?
+        var commit = ensure_installed(root, spec, vcs, pinned, pinned_set, forced)?
         insert_lock_entry(lock, spec, vcs, commit)
         count += 1
         if !options.quiet:
@@ -806,28 +992,43 @@ export fn sync(
             var dir = dep_dir(root, false, spec.name)
             var dep_manifest = read_dep_manifest(dir)?
             if dep_manifest != 0 as ref manifest.Manifest:
-                manifest.check_version(dep_manifest)?
-                for j in range(dep_manifest.dependencies.keys.len):
+                match manifest.check_version(dep_manifest):
+                    Fine(_):
+                        pass
+                    Err(e):
+                        if e is Message(message):
+                            return Err.Message(
+                                dir + "/ocelot.toml: " + message
+                            )
+                var sub_deps = sorted_keys(dep_manifest.dependencies.keys)
+                for j in range(sub_deps.len):
+                    var sub_name = sub_deps[j]
+                    var sub_dep = manifest.dependency_get(
+                        dep_manifest,
+                        sub_name
+                    )
+                    if sub_dep == 0 as ref manifest.Dependency:
+                        continue
                     insert_spec(
                         desired,
                         specs,
                         queue,
-                        native_entry(
-                            dep_manifest.dependencies.keys[j],
-                            dep_manifest.dependencies.vals[j],
-                            dir
-                        )
+                        native_entry(sub_name, sub_dep, dir)
                     )?
-                for j in range(dep_manifest.external.keys.len):
+                var sub_exts = sorted_keys(dep_manifest.external.keys)
+                for j in range(sub_exts.len):
+                    var sub_name = sub_exts[j]
+                    var sub_ext = manifest.external_config_get(
+                        dep_manifest.external,
+                        sub_name
+                    )
+                    if sub_ext == 0 as ref manifest.ExternalDependency:
+                        continue
                     insert_spec(
                         desired,
                         specs,
                         queue,
-                        external_entry(
-                            dep_manifest.external.keys[j],
-                            dep_manifest.external.vals[j],
-                            dir
-                        )
+                        external_entry(sub_name, sub_ext, dir)
                     )?
     prune_dependencies(root, old_lock, lock)
     var path = util.join_path(root, "ocelot.lock")
@@ -878,10 +1079,9 @@ fn ensure_ignored_lines(root str, file str) Result(bool, Err):
     var lines = string.lines(text)
     for i in range(lines.len):
         var name = string.trim(lines[i])
-        name = string.trim(name)
-        if util.starts_with(name, "/"):
+        for name.len > 0 and util.starts_with(name, "/"):
             name = util.str_sub(name, 1, name.len as i32)
-        if util.ends_with(name, "/"):
+        for name.len > 0 and util.ends_with(name, "/"):
             name = util.str_sub(name, 0, name.len as i32 - 1)
         if name != "":
             util.map_set(i32)(existing, name, 1)
@@ -903,7 +1103,6 @@ fn ensure_ignored_lines(root str, file str) Result(bool, Err):
 export fn ensure_ignores(root str) Result(bool, Err):
     var has_git = util.file_exists(util.join_path(root, ".git"))
     var has_vn = util.file_exists(util.join_path(root, ".vn"))
-        or util.file_exists(util.join_path(root, ".veins"))
     if has_git or !has_vn:
         ensure_ignored_lines(root, ".gitignore")?
     if has_vn or !has_git:
@@ -913,13 +1112,13 @@ export fn ensure_ignores(root str) Result(bool, Err):
 fn default_package_name(root str) str:
     var raw = util.basename(root)
     var out = vec(u8)(0)
-    var data = raw.ptr()
-    for i in range(raw.len):
-        var c = data[i]
-        var ok = (c >= 65 and c <= 90) or (c >= 97 and c <= 122)
-            or (c >= 48 and c <= 57) or c == 95 or c == 45
+    var count = raw.rune_len()
+    for i in range(count):
+        var cp = raw.rune_at(i) as u32
+        var ok = (cp >= 65 and cp <= 90) or (cp >= 97 and cp <= 122)
+            or (cp >= 48 and cp <= 57) or cp == 95 or cp == 45
         if ok:
-            out.push(c)
+            out.push(cp as u8)
         else:
             out.push(45)
     if out.len == 0:
@@ -990,7 +1189,8 @@ export fn init(request ref InitRequest) Result(i32, Err):
         license = "MIT"
     var problem = manifest.spdx_problem(license)
     if util.starts_with(problem, "invalid:"):
-        return Err.Message("invalid SPDX license expression: " + problem)
+        var detail = util.str_sub(problem, 9, problem.len as i32)
+        return Err.Message("invalid SPDX license expression: " + detail)
     if problem != "":
         util.eprint("ocelot: warning: " + problem)
     if request.ocelot != "" and request.ocelot_min != "":
@@ -1056,20 +1256,20 @@ fn dependency_name(url str) Result(str, Err):
 
 fn sanitize_package_name(name str) str:
     var out = vec(u8)(0)
-    var data = name.ptr()
-    for i in range(name.len):
-        var c = data[i]
-        var ok = (c >= 65 and c <= 90) or (c >= 97 and c <= 122)
-            or (c >= 48 and c <= 57) or c == 95 or c == 45
+    var count = name.rune_len()
+    for i in range(count):
+        var cp = name.rune_at(i) as u32
+        var ok = (cp >= 65 and cp <= 90) or (cp >= 97 and cp <= 122)
+            or (cp >= 48 and cp <= 57) or cp == 95 or cp == 45
         if ok:
-            out.push(c)
+            out.push(cp as u8)
         else:
             out.push(45)
-    if out.len == 0:
-        return "dependency"
-    var first = out.ptr()[0]
-    var valid = (first >= 65 and first <= 90) or (first >= 97 and first <= 122)
-        or first == 95
+    var valid = false
+    if out.len > 0:
+        var first = out.ptr()[0]
+        valid = (first >= 65 and first <= 90) or (first >= 97 and first <= 122)
+            or first == 95
     if !valid:
         var prefixed = vec(u8)(0)
         prefixed.push(95)
@@ -1113,16 +1313,22 @@ export fn add(request ref AddRequest) Result(i32, Err):
         var dep = manifest.external_new_entry()
         dep.url = url
         dep.rev = request.rev
+        dep.rev_set = request.rev != ""
         dep.tag = request.tag
+        dep.tag_set = request.tag != ""
         dep.vcs = vcs_name(vcs)
+        dep.vcs_set = true
         manifest.external_set(project.manifest, name, dep)
         text = manifest.insert_external(project.manifest.source, name, dep)?
     else:
         var dep = manifest.dependency_new_entry()
         dep.url = url
         dep.rev = request.rev
+        dep.rev_set = request.rev != ""
         dep.tag = request.tag
+        dep.tag_set = request.tag != ""
         dep.vcs = vcs_name(vcs)
+        dep.vcs_set = true
         manifest.dependency_set(project.manifest, name, dep)
         text = manifest.insert_dependency(project.manifest.source, name, dep)?
     match manifest.parse(text):
@@ -1166,17 +1372,29 @@ fn find_dependency(m ref manifest.Manifest, target str) Result(ref Found, Err):
         return Err.Message("`" + target + "` is ambiguous; use the exact dependency name")
     return Fine(found[0])
 
-fn find_lock_dependency(lock ref manifest.Lockfile, target str) ref Found:
+fn find_dependency_or_lock(project ref Project, target str) Result(ref Found, Err):
+    var from_manifest = find_dependency(project.manifest, target)?
+    if from_manifest.found:
+        return Fine(from_manifest)
     var sanitized = manifest.sanitize_name(target)
-    for i in range(lock.dependencies.keys.len):
-        var name = lock.dependencies.keys[i]
+    var found = vec(ref Found)(0)
+    var dep_keys = sorted_keys(project.lock.dependencies.keys)
+    for i in range(dep_keys.len):
+        var name = dep_keys[i]
         if name == target or manifest.sanitize_name(name) == sanitized:
-            return make Found(name, false, true)
-    for i in range(lock.external.keys.len):
-        var name = lock.external.keys[i]
+            found.push(make Found(name, false, true))
+    var ext_keys = sorted_keys(project.lock.external.keys)
+    for i in range(ext_keys.len):
+        var name = ext_keys[i]
         if name == target or manifest.sanitize_name(name) == sanitized:
-            return make Found(name, true, true)
-    return make Found("", false, false)
+            found.push(make Found(name, true, true))
+    if found.len == 0:
+        return Fine(make Found("", false, false))
+    if found.len > 1:
+        return Err.Message(
+            "`" + target + "` is ambiguous; use the exact dependency name"
+        )
+    return Fine(found[0])
 
 fn dependency_names(m ref manifest.Manifest) str:
     var names = vec(str)(0)
@@ -1255,11 +1473,7 @@ export fn upgrade(target str) Result(i32, Err):
     if lookup.project == 0 as ref Project:
         return Err.Message("no ocelot.toml found in this directory or its parents")
     var project = lookup.project
-    var found = find_dependency(project.manifest, target)?
-    if !found.found:
-        var from_lock = find_lock_dependency(project.lock, target)
-        if from_lock.found:
-            found = from_lock
+    var found = find_dependency_or_lock(project, target)?
     if !found.found:
         return Err.Message(
             "`" + target + "` is not a dependency; known dependencies: "
@@ -1301,13 +1515,13 @@ export fn upgrade(target str) Result(i32, Err):
 
 fn safe_component(value str) str:
     var out = vec(u8)(0)
-    var data = value.ptr()
-    for i in range(value.len):
-        var c = data[i]
-        var ok = (c >= 65 and c <= 90) or (c >= 97 and c <= 122)
-            or (c >= 48 and c <= 57) or c == 95 or c == 45
+    var count = value.rune_len()
+    for i in range(count):
+        var cp = value.rune_at(i) as u32
+        var ok = (cp >= 65 and cp <= 90) or (cp >= 97 and cp <= 122)
+            or (cp >= 48 and cp <= 57) or cp == 95 or cp == 45
         if ok:
-            out.push(c)
+            out.push(cp as u8)
         else:
             out.push(95)
     return out.to_str()
@@ -1338,8 +1552,9 @@ export fn external_link_args(
     if project.lock.external.keys.len == 0:
         return Fine(args)
     var configs = external_configs(project)?
-    for i in range(project.lock.external.keys.len):
-        var name = project.lock.external.keys[i]
+    var ext_keys = sorted_keys(project.lock.external.keys)
+    for i in range(ext_keys.len):
+        var name = ext_keys[i]
         var config = manifest.external_config_get(configs, name)
         if config == 0 as ref manifest.ExternalDependency:
             return Err.Message(
@@ -1378,18 +1593,18 @@ fn build_external(
     if !common.is_dir(build_dir):
         if !util.make_dir(build_dir):
             return Err.Message("cannot create " + build_dir)
-    var cc = dependency.cc
-    if cc == "":
-        cc = settings.cc
-    var cxx = dependency.cxx
-    if cxx == "":
-        cxx = settings.cxx
-    var objc = dependency.objc
-    if objc == "":
-        objc = settings.objc
-    var objcxx = dependency.objcxx
-    if objcxx == "":
-        objcxx = settings.objcxx
+    var cc = settings.cc
+    if dependency.cc_set:
+        cc = dependency.cc
+    var cxx = settings.cxx
+    if dependency.cxx_set:
+        cxx = dependency.cxx
+    var objc = settings.objc
+    if dependency.objc_set:
+        objc = dependency.objc
+    var objcxx = settings.objcxx
+    if dependency.objcxx_set:
+        objcxx = dependency.objcxx
     var cflags = vec(str)(0)
     for i in range(dependency.cflags.len):
         cflags.push(dependency.cflags[i])
@@ -1407,7 +1622,7 @@ fn build_external(
     for i in range(dependency.ldflags.len):
         ldflags.push(transform_link_flag(dependency.ldflags[i], dir))
 
-    if dependency.build != "":
+    if dependency.build_set:
         var command = "cd " + common.quote(dir) + " && "
             + "CC=" + common.quote(cc) + " "
             + "CXX=" + common.quote(cxx) + " "
@@ -1432,7 +1647,8 @@ fn build_external(
     var sources = collect_sources(dir, dependency.sources)?
     if sources.len == 0:
         return Err.Message(
-            "external dependency `" + name + "` has no source files matching its sources"
+            "external dependency `" + name
+            + "` has no source files matching " + debug_list(dependency.sources)
         )
     var objects = vec(str)(0)
     for i in range(sources.len):
@@ -1459,9 +1675,9 @@ fn build_external(
         )?
         objects.push(object)
 
-    var libname = dependency.lib
-    if libname == "":
-        libname = name
+    var libname = name
+    if dependency.lib_set:
+        libname = dependency.lib
     var archive = util.join_path(build_dir, "lib" + libname + ".a")
     util.run_command("rm -f " + common.quote(archive))
     var command = "ar rcs " + common.quote(archive)
@@ -1488,20 +1704,20 @@ fn compiler_for(
 ) Result(str, Err):
     var extension = path.extension(source)
     if extension == "c":
-        if dependency.cc != "":
+        if dependency.cc_set:
             return Fine(dependency.cc)
         return Fine(default_cc)
     if extension == "cc" or extension == "cpp" or extension == "cxx"
         or extension == "c++":
-        if dependency.cxx != "":
+        if dependency.cxx_set:
             return Fine(dependency.cxx)
         return Fine(default_cxx)
     if extension == "m":
-        if dependency.objc != "":
+        if dependency.objc_set:
             return Fine(dependency.objc)
         return Fine(default_objc)
     if extension == "mm":
-        if dependency.objcxx != "":
+        if dependency.objcxx_set:
             return Fine(dependency.objcxx)
         return Fine(default_objcxx)
     return Err.Message(
@@ -1516,24 +1732,38 @@ fn transform_link_flag(flag str, dir str) str:
             return "-L" + util.join_path(dir, rest)
     return flag
 
-fn relative_to(root str, file str) str:
-    var prefix = root
-    if !util.ends_with(prefix, "/"):
-        prefix = prefix + "/"
-    if util.starts_with(file, prefix):
-        return util.str_sub(file, prefix.len as i32, file.len as i32)
-    return file
+type DirList:
+    ok    bool
+    names vec(str)
 
-fn all_files(dir str) vec(str):
-    var text = util.command_output(
-        "find " + common.quote(dir) + " -type f 2>/dev/null"
-    )
-    var lines = string.lines(text)
+fn cstr_len(value ptr(u8)) usize:
+    var n usize = 0
+    for:
+        if value[n] == 0:
+            break
+        n += 1
+    return n
+
+fn cstr_to_str(value ptr(u8)) str:
+    var out = vec(u8)(0)
+    var n = cstr_len(value)
+    for i in range(n):
+        out.push(value[i])
+    return out.to_str()
+
+fn read_dir_names(dir str) ref DirList:
     var out = vec(str)(0)
-    for i in range(lines.len):
-        if lines[i] != "":
-            out.push(relative_to(dir, lines[i]))
-    return out
+    var list = oc_fs_list_dir(dir)
+    if list == 0 as ptr(ptr(u8)):
+        return make DirList(false, out)
+    var i usize = 0
+    for:
+        if list[i] == 0 as ptr(u8):
+            break
+        out.push(cstr_to_str(list[i]))
+        i += 1
+    oc_fs_free_list(list)
+    return make DirList(true, out)
 
 fn is_source_file(path_value str) bool:
     var extension = path.extension(path_value)
@@ -1544,14 +1774,6 @@ fn is_source_file(path_value str) bool:
 fn has_wildcard(pattern str) bool:
     return util.str_index(pattern, "*") >= 0 or util.str_index(pattern, "?") >= 0
         or util.str_index(pattern, "[") >= 0
-
-fn add_source_file(out vec(str), file str):
-    if !is_source_file(file):
-        return
-    for i in range(out.len):
-        if out[i] == file:
-            return
-    out.push(file)
 
 fn sort_strings(values vec(str)):
     var i = 0
@@ -1565,36 +1787,104 @@ fn sort_strings(values vec(str)):
             j += 1
         i += 1
 
+fn sorted_keys(values vec(str)) vec(str):
+    var out = vec(str)(0)
+    for i in range(values.len):
+        out.push(values[i])
+    sort_strings(out)
+    return out
+
+fn walk_all(dir str, out vec(str)) Result(bool, Err):
+    var listing = read_dir_names(dir)
+    if !listing.ok:
+        return Err.Message("cannot read " + dir)
+    for i in range(listing.names.len):
+        var path_value = util.join_path(dir, listing.names[i])
+        if fs_is_dir(path_value):
+            walk_all(path_value, out)?
+        elif fs_is_file(path_value):
+            out.push(path_value)
+    return Fine(true)
+
+fn walk_pattern(
+    base       str,
+    components vec(str),
+    index      i32,
+    out        vec(str)
+) Result(bool, Err):
+    if index >= components.len as i32:
+        if fs_is_file(base):
+            out.push(base)
+        return Fine(true)
+    var first = components[index as usize]
+    if first == "**":
+        walk_pattern(base, components, index + 1, out)?
+        if fs_is_dir(base):
+            var listing = read_dir_names(base)
+            if !listing.ok:
+                return Err.Message("cannot read " + base)
+            for i in range(listing.names.len):
+                var child = util.join_path(base, listing.names[i])
+                if fs_is_dir(child):
+                    walk_pattern(child, components, index, out)?
+        return Fine(true)
+    if has_wildcard(first):
+        if fs_is_dir(base):
+            var listing = read_dir_names(base)
+            if !listing.ok:
+                return Err.Message("cannot read " + base)
+            for i in range(listing.names.len):
+                var name = listing.names[i]
+                if wildcard_match(first, name):
+                    walk_pattern(
+                        util.join_path(base, name),
+                        components,
+                        index + 1,
+                        out
+                    )?
+        return Fine(true)
+    return walk_pattern(
+        util.join_path(base, first),
+        components,
+        index + 1,
+        out
+    )
+
+fn pattern_components(pattern str) vec(str):
+    var raw = string.split(pattern, "/")
+    var out = vec(str)(0)
+    for i in range(raw.len):
+        if raw[i] != "":
+            out.push(raw[i])
+    return out
+
 fn collect_sources(dir str, patterns vec(str)) Result(vec(str), Err):
     var out = vec(str)(0)
-    var listed = vec(str)(0)
-    var listed_ready = false
     for i in range(patterns.len):
-        var pattern = string.trim(patterns[i])
-        if pattern == "":
-            continue
+        var pattern = patterns[i]
         if has_wildcard(pattern):
-            if !listed_ready:
-                listed = all_files(dir)
-                listed_ready = true
-            for j in range(listed.len):
-                if wildcard_match(pattern, listed[j]):
-                    add_source_file(out, listed[j])
+            walk_pattern(dir, pattern_components(pattern), 0, out)?
         else:
             var target = util.join_path(dir, pattern)
-            if common.is_file(target):
-                add_source_file(out, pattern)
-            elif common.is_dir(target):
-                var files = all_files(target)
-                for j in range(files.len):
-                    add_source_file(out, files[j])
+            if fs_is_file(target):
+                out.push(target)
+            elif fs_is_dir(target):
+                walk_all(target, out)?
             else:
                 return Err.Message(
                     "external dependency source `" + pattern + "` does not exist in "
                     + dir
                 )
-    sort_strings(out)
-    return Fine(out)
+    var kept = vec(str)(0)
+    for i in range(out.len):
+        if is_source_file(out[i]):
+            kept.push(out[i])
+    sort_strings(kept)
+    var dedup = vec(str)(0)
+    for i in range(kept.len):
+        if i == 0 or kept[i] != kept[i - 1]:
+            dedup.push(kept[i])
+    return Fine(dedup)
 
 fn wildcard_match(pattern str, text str) bool:
     return wildcard_at(pattern, 0, text, 0)

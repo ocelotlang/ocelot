@@ -1,6 +1,9 @@
 ## Manifest lint rules and TOML parsing, following the Rust manifest module.
 
 use ../util
+use ../version
+use ../project/semver
+use ../project/spdx_check
 use std/string
 
 export type Finding:
@@ -164,7 +167,7 @@ fn bump(p ref TP) i32:
     if b == 10:
         p.line += 1
         p.column = 1
-    else:
+    elif (b & 192) != 128:
         p.column += 1
     return b as i32
 
@@ -911,34 +914,8 @@ fn parse_line_from_error(message str) i32:
     return 1
 
 fn parse_version(value str) ref SemVer:
-    var text = string.trim(value)
-    for text.len > 0 and text.ptr()[0] == 118:
-        text = util.str_sub(text, 1, text.len as i32)
-    var cut = -1
-    var dash = util.str_index(text, "-")
-    if dash >= 0:
-        cut = dash
-    var plus = util.str_index(text, "+")
-    if plus >= 0 and (cut < 0 or plus < cut):
-        cut = plus
-    if cut >= 0:
-        text = util.str_sub(text, 0, cut)
-    var parts = string.split(text, ".")
-    var major = 0 as u64
-    var minor = 0 as u64
-    var patch = 0 as u64
-    var number = string.parse_u64(parts[0]) else:
-        return make SemVer(false, 0, 0, 0)
-    major = number
-    if parts.len > 1:
-        var number = string.parse_u64(parts[1]) else:
-            return make SemVer(false, 0, 0, 0)
-        minor = number
-    if parts.len > 2:
-        var number = string.parse_u64(parts[2]) else:
-            return make SemVer(false, 0, 0, 0)
-        patch = number
-    return make SemVer(true, major, minor, patch)
+    var parsed = semver.parse(value)
+    return make SemVer(parsed.valid, parsed.major, parsed.minor, parsed.patch)
 
 fn version_is_valid(value str) bool:
     return parse_version(value).valid
@@ -955,7 +932,9 @@ fn semver_equal(left ref SemVer, right ref SemVer) bool:
         and left.patch == right.patch
 
 fn check_ocelot_version(m ref LintManifest) Result(bool, Err):
-    var current = parse_version("0.1.0")
+    var current = parse_version(version.version())
+    if !current.valid:
+        return Err.Message("the compiler version is not a valid version")
     if m.package.ocelot_set:
         var required = parse_version(m.package.ocelot)
         if !required.valid:
@@ -965,7 +944,7 @@ fn check_ocelot_version(m ref LintManifest) Result(bool, Err):
         if !semver_equal(current, required):
             return Err.Message(
                 "this project pins ocelot " + m.package.ocelot
-                + ", but this is ocelot 0.1.0"
+                + ", but this is ocelot " + version.version()
             )
     elif m.package.ocelot_min_set:
         var required = parse_version(m.package.ocelot_min)
@@ -976,19 +955,19 @@ fn check_ocelot_version(m ref LintManifest) Result(bool, Err):
         if semver_less(current, required):
             return Err.Message(
                 "this project requires ocelot " + m.package.ocelot_min
-                + " or newer, but this is ocelot 0.1.0"
+                + " or newer, but this is ocelot " + version.version()
             )
     return Fine(true)
 
 fn sanitize_name(name str) str:
     var out = vec(u8)(0)
-    var data = name.ptr()
-    for i in range(name.len):
-        var c = data[i]
-        var ok = (c >= 65 and c <= 90) or (c >= 97 and c <= 122)
-            or (c >= 48 and c <= 57) or c == 95
+    var count = name.rune_len()
+    for i in range(count):
+        var cp = name.rune_at(i) as u32
+        var ok = (cp >= 65 and cp <= 90) or (cp >= 97 and cp <= 122)
+            or (cp >= 48 and cp <= 57) or cp == 95
         if ok:
-            out.push(c)
+            out.push(cp as u8)
         else:
             out.push(95)
     if out.len == 0:
@@ -1154,27 +1133,8 @@ fn spdx_factor(p ref SPDX) Result(bool, Err):
     return Fine(true)
 
 fn check_spdx(expression str) ref SpdxCheck:
-    var tokens = vec(str)(0)
-    match tokenize_spdx(expression):
-        Fine(value):
-            tokens = value
-        Err(e):
-            if e is Message(message):
-                return make SpdxCheck(2, message)
-    var p = make SPDX(tokens, 0, "", false)
-    match spdx_or(p):
-        Err(e):
-            if e is Message(message):
-                return make SpdxCheck(2, message)
-        Fine(_):
-            pass
-    if p.cursor != p.tokens.len:
-        return make SpdxCheck(
-            2, "unexpected token `" + p.tokens[p.cursor as usize] + "`"
-        )
-    if p.unknown_set:
-        return make SpdxCheck(1, p.unknown)
-    return make SpdxCheck(0, "")
+    var result = spdx_check.check(expression)
+    return make SpdxCheck(result.kind, result.text)
 
 fn sort_findings(findings vec(ref Finding)):
     for i in range(1, findings.len):

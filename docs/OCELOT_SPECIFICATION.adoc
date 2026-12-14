@@ -1553,7 +1553,7 @@ this repository in several important respects.
 
 === 11.1. Heap layout
 
-The heap is a single reserved virtual range. It defaults to 256 MiB and is controlled at run
+The heap is a single reserved virtual range. It defaults to 384 MiB and is controlled at run
 time by `OC_HEAP_MB` (minimum 16 MiB); reservation is halved up to four times if the operating
 system refuses the request. On Linux the range is reserved with `mmap(PROT_NONE, MAP_NORESERVE)`
 and committed lazily in 2 MiB groups with `mprotect`.
@@ -1735,7 +1735,7 @@ runtime in a single invocation using a `stdatomic.h` shim.
 |===
 | variable | effect
 | `OCELIB` | overrides the location of the standard library (loader)
-| `OC_HEAP_MB` | heap reservation in MiB (default 256, minimum 16)
+| `OC_HEAP_MB` | heap reservation in MiB (default 384, minimum 16)
 | `OC_GC_WORKERS` | mark and sweep worker count (default CPU count, maximum 16)
 | `OC_GC_STRESS` | collect every `n` allocation slow paths
 | `OC_GC_EVAC` | enable opportunistic evacuation (`1`)

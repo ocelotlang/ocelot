@@ -1,0 +1,548 @@
+## Strict TOML parser matching the Rust manifest oracle.
+##
+## Tables are kept sorted (like Rust's BTreeMap), strings support the same
+## escapes and errors, and unsupported value forms are rejected identically.
+
+use ../util
+use std/string
+
+export type Entry:
+    key   str
+    value ref Val
+
+export type Val:
+    kind    i32
+    text    str
+    number  i64
+    flag    bool
+    items   vec(ref Val)
+    entries vec(ref Entry)
+
+type TP:
+    text   str
+    pos    i32
+    line   i32
+    column i32
+
+export fn val_str(text str) ref Val:
+    return make Val(0, text, 0, false, vec(ref Val)(0), vec(ref Entry)(0))
+
+export fn val_int(number i64) ref Val:
+    return make Val(1, "", number, false, vec(ref Val)(0), vec(ref Entry)(0))
+
+export fn val_bool(flag bool) ref Val:
+    return make Val(2, "", 0, flag, vec(ref Val)(0), vec(ref Entry)(0))
+
+export fn val_array(items vec(ref Val)) ref Val:
+    return make Val(3, "", 0, false, items, vec(ref Entry)(0))
+
+export fn val_table() ref Val:
+    return make Val(4, "", 0, false, vec(ref Val)(0), vec(ref Entry)(0))
+
+fn table_index(table ref Val, key str) i32:
+    if table == 0 as ref Val:
+        return -1
+    for i in range(table.entries.len):
+        if table.entries[i].key == key:
+            return i as i32
+    return -1
+
+export fn table_get(table ref Val, key str) ref Val:
+    var index = table_index(table, key)
+    if index < 0:
+        return 0 as ref Val
+    return table.entries[index as usize].value
+
+export fn table_field(value ref Val, key str) ref Val:
+    if value == 0 as ref Val or value.kind != 4:
+        return 0 as ref Val
+    return table_get(value, key)
+
+fn table_put(table ref Val, key str, value ref Val):
+    var index = table_index(table, key)
+    if index >= 0:
+        table.entries[index as usize].value = value
+        return
+    table.entries.push(make Entry(key, value))
+    var j = table.entries.len as i32 - 1
+    for j > 0 and string.compare(table.entries[(j - 1) as usize].key, key) > 0:
+        table.entries[j as usize] = table.entries[(j - 1) as usize]
+        j -= 1
+    table.entries[j as usize] = make Entry(key, value)
+
+export fn get_string_opt(table ref Val, key str) Result(ref Val, Err):
+    var value = table_get(table, key)
+    if value == 0 as ref Val:
+        return Fine(0 as ref Val)
+    if value.kind != 0:
+        return Err.Message("`" + key + "` must be a string")
+    return Fine(value)
+
+export fn get_strings(table ref Val, key str) Result(vec(str), Err):
+    var value = table_get(table, key)
+    var out = vec(str)(0)
+    if value == 0 as ref Val:
+        return Fine(out)
+    if value.kind == 0:
+        out.push(value.text)
+        return Fine(out)
+    if value.kind == 3:
+        for i in range(value.items.len):
+            var item = value.items[i]
+            if item.kind != 0:
+                return Err.Message("`" + key + "` must be an array of strings")
+            out.push(item.text)
+        return Fine(out)
+    return Err.Message("`" + key + "` must be an array of strings")
+
+export fn get_bool_opt(table ref Val, key str) Result(ref Val, Err):
+    var value = table_get(table, key)
+    if value == 0 as ref Val:
+        return Fine(0 as ref Val)
+    if value.kind != 2:
+        return Err.Message("`" + key + "` must be a boolean")
+    return Fine(value)
+
+export fn get_int_opt(table ref Val, key str) Result(ref Val, Err):
+    var value = table_get(table, key)
+    if value == 0 as ref Val:
+        return Fine(0 as ref Val)
+    if value.kind != 1:
+        return Err.Message("`" + key + "` must be an integer")
+    return Fine(value)
+
+fn new_parser(text str) ref TP:
+    return make TP(text, 0, 1, 1)
+
+fn eof(p ref TP) bool:
+    return p.pos >= p.text.len as i32
+
+fn peek(p ref TP) i32:
+    if eof(p):
+        return -1
+    return p.text.ptr()[p.pos as usize] as i32
+
+fn bump(p ref TP) i32:
+    if eof(p):
+        return -1
+    var b = p.text.ptr()[p.pos as usize]
+    p.pos += 1
+    if b == 10:
+        p.line += 1
+        p.column = 1
+    elif (b & 192) != 128:
+        p.column += 1
+    return b as i32
+
+fn err_at(p ref TP, message str) str:
+    return util.int_text(p.line as i64) + ":"
+        + util.int_text(p.column as i64) + ": " + message
+
+fn consume_literal(p ref TP, text str) bool:
+    if p.pos + text.len as i32 > p.text.len as i32:
+        return false
+    var data = p.text.ptr()
+    var wanted = text.ptr()
+    for i in range(text.len):
+        if data[(p.pos as usize) + i] != wanted[i]:
+            return false
+    for i in range(text.len):
+        bump(p)
+    return true
+
+fn skip_inline_whitespace(p ref TP):
+    for peek(p) == 32 or peek(p) == 9:
+        bump(p)
+
+fn skip_comment(p ref TP):
+    if peek(p) == 35:
+        for peek(p) != -1 and peek(p) != 10:
+            bump(p)
+
+fn skip_whitespace(p ref TP):
+    for:
+        skip_inline_whitespace(p)
+        var b = peek(p)
+        if b == 10:
+            bump(p)
+        elif b == 35:
+            skip_comment(p)
+        else:
+            break
+
+fn expect_line_end(p ref TP) Result(bool, Err):
+    skip_inline_whitespace(p)
+    var b = peek(p)
+    if b == -1:
+        return Fine(true)
+    if b == 10:
+        bump(p)
+        return Fine(true)
+    return Err.Message(err_at(p, "expected the end of the line"))
+
+fn expect_char(p ref TP, ch i32, what str) Result(bool, Err):
+    if peek(p) == ch:
+        bump(p)
+        return Fine(true)
+    return Err.Message(err_at(p, "expected `" + what + "`"))
+
+fn ascii_alnum(b i32) bool:
+    return (b >= 48 and b <= 57) or (b >= 65 and b <= 90) or (b >= 97 and b <= 122)
+
+fn ascii_hex(b i32) bool:
+    return (b >= 48 and b <= 57) or (b >= 65 and b <= 70) or (b >= 97 and b <= 102)
+
+fn hex_digit(b i32) i32:
+    if b >= 48 and b <= 57:
+        return b - 48
+    if b >= 65 and b <= 70:
+        return b - 55
+    return b - 87
+
+fn push_codepoint(out vec(u8), cp i64):
+    if cp < 128:
+        out.push(cp as u8)
+    elif cp < 2048:
+        out.push((192 | (cp >> 6)) as u8)
+        out.push((128 | (cp & 63)) as u8)
+    elif cp < 65536:
+        out.push((224 | (cp >> 12)) as u8)
+        out.push((128 | ((cp >> 6) & 63)) as u8)
+        out.push((128 | (cp & 63)) as u8)
+    else:
+        out.push((240 | (cp >> 18)) as u8)
+        out.push((128 | ((cp >> 12) & 63)) as u8)
+        out.push((128 | ((cp >> 6) & 63)) as u8)
+        out.push((128 | (cp & 63)) as u8)
+
+fn parse_unicode_escape(p ref TP, digits i32) Result(str, Err):
+    var raw = 0 as i64
+    for i in range(digits):
+        var b = bump(p)
+        if b == -1:
+            return Err.Message(err_at(p, "incomplete unicode escape"))
+        if !ascii_hex(b):
+            return Err.Message(err_at(p, "invalid unicode escape"))
+        raw = raw * 16 + hex_digit(b) as i64
+    if raw > 0x10FFFF or (raw >= 0xD800 and raw <= 0xDFFF):
+        return Err.Message(err_at(p, "invalid unicode scalar value"))
+    var out = vec(u8)(0)
+    push_codepoint(out, raw)
+    return Fine(out.to_str())
+
+fn parse_basic_string(p ref TP) Result(str, Err):
+    expect_char(p, 34, "\"")?
+    var out = vec(u8)(0)
+    for:
+        var b = bump(p)
+        if b == -1:
+            return Err.Message(err_at(p, "unterminated string"))
+        if b == 34:
+            break
+        if b == 92:
+            var esc = bump(p)
+            if esc == -1:
+                return Err.Message(err_at(p, "unterminated escape sequence"))
+            if esc == 34:
+                out.push(34)
+            elif esc == 92:
+                out.push(92)
+            elif esc == 98:
+                out.push(8)
+            elif esc == 116:
+                out.push(9)
+            elif esc == 110:
+                out.push(10)
+            elif esc == 102:
+                out.push(12)
+            elif esc == 114:
+                out.push(13)
+            elif esc == 117:
+                util.push_text(out, parse_unicode_escape(p, 4)?)
+            elif esc == 85:
+                util.push_text(out, parse_unicode_escape(p, 8)?)
+            else:
+                return Err.Message(err_at(p, "invalid escape sequence"))
+        else:
+            out.push(b as u8)
+    return Fine(out.to_str())
+
+fn parse_literal_string(p ref TP) Result(str, Err):
+    expect_char(p, 39, "'")?
+    var out = vec(u8)(0)
+    for:
+        var b = bump(p)
+        if b == -1:
+            return Err.Message(err_at(p, "unterminated string"))
+        if b == 39:
+            break
+        out.push(b as u8)
+    return Fine(out.to_str())
+
+fn parse_key(p ref TP) Result(str, Err):
+    var b = peek(p)
+    if b == 34:
+        return Fine(parse_basic_string(p)?)
+    if b == 39:
+        return Fine(parse_literal_string(p)?)
+    var out = vec(u8)(0)
+    for:
+        var c = peek(p)
+        if ascii_alnum(c) or c == 95 or c == 45:
+            out.push(c as u8)
+            bump(p)
+        else:
+            break
+    if out.len == 0:
+        return Err.Message(err_at(p, "expected a key"))
+    return Fine(out.to_str())
+
+fn parse_key_path(p ref TP) Result(vec(str), Err):
+    var path = vec(str)(0)
+    for:
+        path.push(parse_key(p)?)
+        skip_inline_whitespace(p)
+        if peek(p) == 46:
+            bump(p)
+            skip_inline_whitespace(p)
+        else:
+            break
+    return Fine(path)
+
+fn parse_bool(p ref TP) Result(ref Val, Err):
+    if consume_literal(p, "true"):
+        return Fine(val_bool(true))
+    if consume_literal(p, "false"):
+        return Fine(val_bool(false))
+    return Err.Message(err_at(p, "expected `true` or `false`"))
+
+fn parse_integer(p ref TP) Result(ref Val, Err):
+    var raw = vec(u8)(0)
+    var sign = peek(p)
+    if sign == 43 or sign == 45:
+        raw.push(bump(p) as u8)
+    for:
+        var b = peek(p)
+        if (b >= 48 and b <= 57) or b == 95:
+            if b != 95:
+                raw.push(b as u8)
+            bump(p)
+        elif b == 46 or b == 101 or b == 69:
+            return Err.Message(err_at(p, "floating-point values are not supported"))
+        else:
+            break
+    var number = string.parse_i64(raw.to_str()) else:
+        return Err.Message(err_at(p, "invalid integer"))
+    return Fine(val_int(number))
+
+fn parse_value(p ref TP) Result(ref Val, Err):
+    var b = peek(p)
+    if b == 34:
+        return Fine(val_str(parse_basic_string(p)?))
+    if b == 39:
+        return Fine(val_str(parse_literal_string(p)?))
+    if b == 91:
+        return parse_array(p)
+    if b == 123:
+        return parse_inline_table(p)
+    if b == 116 or b == 102:
+        return parse_bool(p)
+    if b == 43 or b == 45 or (b >= 48 and b <= 57):
+        return parse_integer(p)
+    if b == -1:
+        return Err.Message(err_at(p, "expected a value"))
+    return Err.Message(err_at(p, "unsupported value"))
+
+fn parse_array(p ref TP) Result(ref Val, Err):
+    expect_char(p, 91, "[")?
+    var items = vec(ref Val)(0)
+    for:
+        skip_whitespace(p)
+        if peek(p) == 93:
+            bump(p)
+            break
+        items.push(parse_value(p)?)
+        skip_whitespace(p)
+        var b = peek(p)
+        if b == 44:
+            bump(p)
+        elif b == 93:
+            bump(p)
+            break
+        else:
+            return Err.Message(err_at(p, "expected `,` or `]` in array"))
+    return Fine(val_array(items))
+
+fn insert_value(
+    root    ref Val,
+    current vec(str),
+    key     vec(str),
+    value   ref Val,
+    p       ref TP
+) Result(bool, Err):
+    var table = root
+    for i in range(current.len):
+        var part = current[i]
+        var index = table_index(table, part)
+        if index < 0:
+            var child = val_table()
+            table_put(table, part, child)
+            table = child
+        else:
+            var existing = table.entries[index as usize].value
+            if existing.kind != 4:
+                return Err.Message(
+                    err_at(
+                        p,
+                        "`" + string.join(current, ".")
+                        + "` is already defined as a value"
+                    )
+                )
+            table = existing
+    var last = key[key.len - 1]
+    for i in range(key.len - 1):
+        var part = key[i]
+        var index = table_index(table, part)
+        if index < 0:
+            var child = val_table()
+            table_put(table, part, child)
+            table = child
+        else:
+            var existing = table.entries[index as usize].value
+            if existing.kind != 4:
+                return Err.Message(err_at(p, "cannot nest a value inside a value"))
+            table = existing
+    if table_index(table, last) >= 0:
+        return Err.Message(err_at(p, "duplicate key `" + last + "`"))
+    table_put(table, last, value)
+    return Fine(true)
+
+fn parse_inline_table(p ref TP) Result(ref Val, Err):
+    expect_char(p, 123, "{")?
+    var table = val_table()
+    for:
+        skip_whitespace(p)
+        if peek(p) == 125:
+            bump(p)
+            break
+        var key = parse_key_path(p)?
+        skip_inline_whitespace(p)
+        expect_char(p, 61, "=")?
+        skip_inline_whitespace(p)
+        var value = parse_value(p)?
+        insert_value(table, vec(str)(0), key, value, p)?
+        skip_whitespace(p)
+        var b = peek(p)
+        if b == 44:
+            bump(p)
+        elif b == 125:
+            bump(p)
+            break
+        else:
+            return Err.Message(err_at(p, "expected `,` or `}` in inline table"))
+    return Fine(table)
+
+fn ensure_table(
+    root ref Val,
+    path vec(str),
+    p    ref TP
+) Result(bool, Err):
+    var table = root
+    for i in range(path.len):
+        var part = path[i]
+        var index = table_index(table, part)
+        if index < 0:
+            var child = val_table()
+            table_put(table, part, child)
+            table = child
+        else:
+            var existing = table.entries[index as usize].value
+            if existing.kind != 4:
+                return Err.Message(
+                    err_at(
+                        p,
+                        "`" + string.join(path, ".")
+                        + "` is already defined as a value"
+                    )
+                )
+            table = existing
+    return Fine(true)
+
+fn parse_document(p ref TP) Result(ref Val, Err):
+    var root = val_table()
+    var current = vec(str)(0)
+    for:
+        skip_whitespace(p)
+        if eof(p):
+            break
+        if peek(p) == 91:
+            bump(p)
+            if peek(p) == 91:
+                return Err.Message(err_at(p, "arrays of tables are not supported"))
+            var path = parse_key_path(p)?
+            skip_inline_whitespace(p)
+            expect_char(p, 93, "]")?
+            skip_inline_whitespace(p)
+            skip_comment(p)
+            expect_line_end(p)?
+            ensure_table(root, path, p)?
+            current = path
+        else:
+            var key = parse_key_path(p)?
+            skip_inline_whitespace(p)
+            expect_char(p, 61, "=")?
+            skip_inline_whitespace(p)
+            var value = parse_value(p)?
+            skip_inline_whitespace(p)
+            skip_comment(p)
+            expect_line_end(p)?
+            insert_value(root, current, key, value, p)?
+    return Fine(root)
+
+export fn parse(text str) Result(ref Val, Err):
+    var normalized = string.replace_all(text, "\r\n", "\n")
+    var parser = new_parser(normalized)
+    return parse_document(parser)
+
+export fn quote(value str) str:
+    var out = vec(u8)(0)
+    out.push(34)
+    var data = value.ptr()
+    for i in range(value.len):
+        var c = data[i]
+        if c == 92:
+            util.push_text(out, "\\\\")
+        elif c == 34:
+            util.push_text(out, "\\\"")
+        elif c == 10:
+            util.push_text(out, "\\n")
+        elif c == 13:
+            util.push_text(out, "\\r")
+        elif c == 9:
+            util.push_text(out, "\\t")
+        else:
+            out.push(c)
+    out.push(34)
+    return out.to_str()
+
+export fn array(values vec(str)) str:
+    var out = vec(u8)(0)
+    util.push_text(out, "[")
+    for i in range(values.len):
+        if i > 0:
+            util.push_text(out, ", ")
+        util.push_text(out, quote(values[i]))
+    util.push_text(out, "]")
+    return out.to_str()
+
+export fn key(value str) str:
+    if value.len == 0:
+        return quote(value)
+    var data = value.ptr()
+    for i in range(value.len):
+        var c = data[i]
+        var ok = (c >= 65 and c <= 90) or (c >= 97 and c <= 122)
+            or (c >= 48 and c <= 57) or c == 95 or c == 45
+        if !ok:
+            return quote(value)
+    return value

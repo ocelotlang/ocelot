@@ -126,6 +126,7 @@ export type Expr:
     ival  i64
     fval  f64
     rval  i32
+    big   bool
     span  Span
 
 export type TypeExpr:
@@ -295,6 +296,7 @@ export fn expr_none() ref Expr:
         0,
         0.0,
         0,
+        false,
         Span(0, 0, 0)
     )
 
@@ -320,6 +322,7 @@ export fn expr_int(v i64, span Span) ref Expr:
         v,
         0.0,
         0,
+        false,
         span
     )
 
@@ -342,6 +345,7 @@ export fn expr_bool(v bool, span Span) ref Expr:
         0,
         0.0,
         n,
+        false,
         span
     )
 
@@ -361,6 +365,7 @@ export fn expr_var(name str, span Span) ref Expr:
         0,
         0.0,
         0,
+        false,
         span
     )
 
@@ -380,6 +385,7 @@ export fn expr_call(callee ref Expr, args vec(ref Expr), span Span) ref Expr:
         0,
         0.0,
         0,
+        false,
         span
     )
 
@@ -399,6 +405,7 @@ export fn expr_binary(op Op, a ref Expr, b ref Expr, span Span) ref Expr:
         0,
         0.0,
         0,
+        false,
         span
     )
 
@@ -418,6 +425,7 @@ export fn expr_base(tag ExprTag, span Span) ref Expr:
         0,
         0.0,
         0,
+        false,
         span
     )
 

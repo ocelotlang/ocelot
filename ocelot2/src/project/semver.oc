@@ -1,0 +1,56 @@
+## Strict version parsing and comparison matching the Rust manifest oracle.
+
+use ../util
+use runes
+use std/string
+
+export type SemVer:
+    valid bool
+    major u64
+    minor u64
+    patch u64
+
+fn invalid() ref SemVer:
+    return make SemVer(false, 0, 0, 0)
+
+export fn parse(value str) ref SemVer:
+    var text = runes.trim_ws(value)
+    for text.len > 0 and text.ptr()[0] == 118:
+        text = util.str_sub(text, 1, text.len as i32)
+    var cut = -1
+    var dash = util.str_index(text, "-")
+    if dash >= 0:
+        cut = dash
+    var plus = util.str_index(text, "+")
+    if plus >= 0 and (cut < 0 or plus < cut):
+        cut = plus
+    if cut >= 0:
+        text = util.str_sub(text, 0, cut)
+    var parts = string.split(text, ".")
+    var major = string.parse_u64(parts[0]) else:
+        return invalid()
+    var minor = 0 as u64
+    if parts.len > 1:
+        var number = string.parse_u64(parts[1]) else:
+            return invalid()
+        minor = number
+    var patch = 0 as u64
+    if parts.len > 2:
+        var number = string.parse_u64(parts[2]) else:
+            return invalid()
+        patch = number
+    return make SemVer(true, major, minor, patch)
+
+export fn is_valid(value str) bool:
+    return parse(value).valid
+
+export fn equal(left ref SemVer, right ref SemVer) bool:
+    return left.major == right.major and left.minor == right.minor
+        and left.patch == right.patch
+
+export fn less(left ref SemVer, right ref SemVer) bool:
+    if left.major != right.major:
+        return left.major < right.major
+    if left.minor != right.minor:
+        return left.minor < right.minor
+    return left.patch < right.patch

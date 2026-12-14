@@ -12,17 +12,22 @@ const MAX_WIDTH = 90
 
 export fn run(path str, output str, write bool) i32:
     if path == "-":
-        if write:
+        var text = stdio.read_all()
+        var formatted = format_source(text)
+        if output == "-":
+            common.write_raw(formatted)
+        elif output != "":
+            if !util.write_text(output, formatted):
+                util.eprint(
+                    "ocelot: cannot write " + output
+                    + common.error_suffix(common.write_error_detail(output))
+                )
+                return 2
+        elif write:
             util.eprint(
                 "ocelot: `-w` cannot be used with stdin; formatted output is written to stdout"
             )
             return 2
-        var text = stdio.read_all()
-        var formatted = format_source(text)
-        if output != "" and output != "-":
-            if !util.write_text(output, formatted):
-                util.eprint("ocelot: cannot write " + output)
-                return 2
         else:
             common.write_raw(formatted)
         return 0
@@ -30,35 +35,59 @@ export fn run(path str, output str, write bool) i32:
         if output != "":
             util.eprint("ocelot: `-o` cannot be used when formatting a directory")
             return 2
-        var files = common.list_oc_files(path)
+        var files = vec(str)(0)
+        match common.list_oc_files(path):
+            Fine(value):
+                files = value
+            Err(e):
+                if e is Message(message):
+                    util.eprint("ocelot: " + message)
+                else:
+                    util.eprint("ocelot: cannot read " + path)
+                return 2
         var failed = false
         for i in range(files.len):
             var file = files[i]
             var text = util.read_text(file) else:
-                util.eprint("ocelot: cannot read " + file)
+                util.eprint(
+                    "ocelot: cannot read " + file
+                    + common.error_suffix(common.read_error_detail(file))
+                )
                 failed = true
                 continue
             var formatted = format_source(text)
             if formatted != text:
                 if !util.write_text(file, formatted):
-                    util.eprint("ocelot: cannot write " + file)
+                    util.eprint(
+                        "ocelot: cannot write " + file
+                        + common.error_suffix(common.write_error_detail(file))
+                    )
                     failed = true
         if failed:
             return 1
         return 0
     var text = util.read_text(path) else:
-        util.eprint("ocelot: cannot read " + path)
+        util.eprint(
+            "ocelot: cannot read " + path
+            + common.error_suffix(common.read_error_detail(path))
+        )
         return 2
     var formatted = format_source(text)
     if output != "" and output != "-":
         if !util.write_text(output, formatted):
-            util.eprint("ocelot: cannot write " + output)
+            util.eprint(
+                "ocelot: cannot write " + output
+                + common.error_suffix(common.write_error_detail(output))
+            )
             return 2
     elif output == "-":
         common.write_raw(formatted)
     elif write:
         if !util.write_text(path, formatted):
-            util.eprint("ocelot: cannot write " + path)
+            util.eprint(
+                "ocelot: cannot write " + path
+                + common.error_suffix(common.write_error_detail(path))
+            )
             return 2
     else:
         common.write_raw(formatted)

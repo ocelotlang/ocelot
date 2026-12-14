@@ -11,6 +11,7 @@ use project/build
 use project/manifest
 use project/package
 use sem/checker
+use sem/typed
 use tools/doc
 use tools/doctor
 use tools/format
@@ -18,6 +19,8 @@ use tools/lint
 use tools/lsp
 use tools/reference
 use util
+use version
+use std/fs
 use std/string
 
 extern "C" fn oc_stdio_write(text str) bool :: "oc_stdio_write"
@@ -40,7 +43,8 @@ const:
     RT_OCPAL_LINUX_C  = :embed("../../runtime/ocpal_linux.c")
     RT_OCPAL_DARWIN_C = :embed("../../runtime/ocpal_darwin.c")
     RT_OCPAL_NONE_C   = :embed("../../runtime/ocpal_none.c")
-    SOURCE_PRELUDE = "#if defined(_WIN32)\n#define _CRT_RAND_S\n#endif\n#if !defined(_WIN32)\n#ifndef _POSIX_C_SOURCE\n#define _POSIX_C_SOURCE 200809L\n#endif\n#ifndef _DEFAULT_SOURCE\n#define _DEFAULT_SOURCE 1\n#endif\n#if defined(__linux__)\n#ifndef _GNU_SOURCE\n#define _GNU_SOURCE 1\n#endif\n#endif\n#if defined(__APPLE__)\n#ifndef _DARWIN_C_SOURCE\n#define _DARWIN_C_SOURCE 1\n#endif\n#endif\n#endif\n#include <stdio.h>\n#include <stdlib.h>\n#if defined(_WIN32) && defined(_MSC_VER)\n#include <io.h>\n#define isatty _isatty\n#else\n#include <unistd.h>\n#endif\n"
+    RT_TCC_STDATOMIC_H = :embed("../../runtime/tcc_stdatomic.h")
+    SOURCE_PRELUDE = :embed("../../runtime/oc_sp.c")
 
 type Options:
     cmd            str
@@ -118,7 +122,7 @@ export fn run() i32:
         return 2
     if opts.version:
         var gh = :build.vcs_hash()
-        print("ocelot 0.1.0 (" + gh + ")")
+        print("ocelot " + version.version() + " (" + gh + ")")
         return 0
     if opts.cmd == "help":
         usage()
@@ -193,7 +197,13 @@ export fn run() i32:
             return 2
         return format.run(opts.file, opts.output, opts.write)
     if opts.cmd == "lint":
-        return lint.run(opts.file, opts.fix)
+        return lint.run_with(
+            opts.file,
+            opts.fix,
+            opts.diag_format,
+            opts.ascii,
+            color_enabled(opts)
+        )
     if opts.cmd == "doc":
         if opts.file == "":
             usage()
@@ -335,7 +345,7 @@ export fn run() i32:
         loaded.paths,
         d,
         opts.run_tests,
-        false,
+        color_enabled(opts),
         env
     )
     vstage(
@@ -355,9 +365,14 @@ export fn run() i32:
         )
     if diag.has_errors(d) or (opts.werror and diag.has_warnings(d)):
         return 1
+    loaded.module = 0 as ref ast.Module
     var lower_start = oc_time_monotonic_ns()
     vstage(opts, "lower", "begin", "")
     var m = ir.lower_program(p)
+    for i in range(p.funcs.len):
+        p.funcs[i].body = typed.tstmt_vec()
+        p.funcs[i].params = typed.tparam_vec()
+        p.funcs[i].generic_args = vec(i32)(0)
     vstage(
         opts,
         "lower",
@@ -460,9 +475,15 @@ fn host_arch() str:
     else:
         return target.arch
 
+fn raw_host_arch() str:
+    static if target.arch == "aarch64":
+        return "aarch64"
+    else:
+        return host_arch()
+
 fn parse_args(args vec(str)) ref Options:
     var o = make Options(
-        "run",
+        "jit",
         "",
         "",
         "cc",
@@ -535,49 +556,57 @@ fn parse_args(args vec(str)) ref Options:
     for i < args.len:
         var a = args[i]
         if a == "-o":
+            if i + 1 >= args.len:
+                return flag_value_error(o, "-o")
             i += 1
-            if i < args.len:
-                o.output = args[i]
+            o.output = args[i]
         elif a == "-cc":
+            if i + 1 >= args.len:
+                return flag_value_error(o, "-cc")
             i += 1
-            if i < args.len:
-                o.cc = args[i]
-                o.cc_set = true
+            o.cc = args[i]
+            o.cc_set = true
         elif a == "-keep":
             o.keep = true
         elif a == "-target":
+            if i + 1 >= args.len:
+                return flag_value_error(o, "-target")
             i += 1
-            if i < args.len:
-                var spec = args[i]
-                var sep = util.str_index(spec, ".")
-                if sep < 0:
-                    sep = util.str_index(spec, "/")
-                if sep >= 0:
-                    o.target_os = util.str_sub(spec, 0, sep)
-                    o.target_arch = util.str_sub(spec, sep + 1, spec.len as i32)
-                else:
-                    o.target_os = spec
+            var spec = args[i]
+            var sep = util.str_index(spec, ".")
+            if sep < 0:
+                sep = util.str_index(spec, "/")
+            if sep >= 0:
+                o.target_os = util.str_sub(spec, 0, sep)
+                o.target_arch = util.str_sub(spec, sep + 1, spec.len as i32)
+            else:
+                o.target_os = spec
+                o.target_arch = raw_host_arch()
         elif a == "-src-target":
+            if i + 1 >= args.len:
+                return flag_value_error(o, "-src-target")
             i += 1
-            if i < args.len:
-                var spec = args[i]
-                var sep = util.str_index(spec, ".")
-                if sep < 0:
-                    sep = util.str_index(spec, "/")
-                if sep >= 0:
-                    o.target_os = util.str_sub(spec, 0, sep)
-                    o.target_arch = util.str_sub(spec, sep + 1, spec.len as i32)
-                else:
-                    o.target_os = spec
-                o.src_target = true
+            var spec = args[i]
+            var sep = util.str_index(spec, ".")
+            if sep < 0:
+                sep = util.str_index(spec, "/")
+            if sep >= 0:
+                o.target_os = util.str_sub(spec, 0, sep)
+                o.target_arch = util.str_sub(spec, sep + 1, spec.len as i32)
+            else:
+                o.target_os = spec
+                o.target_arch = raw_host_arch()
+            o.src_target = true
         elif a == "-diag":
+            if i + 1 >= args.len:
+                return flag_value_error(o, "-diag")
             i += 1
-            if i < args.len:
-                o.diag_format = args[i]
+            o.diag_format = args[i]
         elif a == "-color":
+            if i + 1 >= args.len:
+                return flag_value_error(o, "-color")
             i += 1
-            if i < args.len:
-                o.color = args[i]
+            o.color = args[i]
         elif a == "-ascii":
             o.ascii = true
         elif a == "-werror":
@@ -591,9 +620,10 @@ fn parse_args(args vec(str)) ref Options:
         elif a == "-errtrace":
             o.errtrace = true
         elif a == "-threads":
+            if i + 1 >= args.len:
+                return flag_value_error(o, "-threads")
             i += 1
-            if i < args.len:
-                o.threads = args[i]
+            o.threads = args[i]
         elif a == "-native":
             o.native = true
         elif a == "-opt":
@@ -606,15 +636,20 @@ fn parse_args(args vec(str)) ref Options:
                     if b >= 48 and b <= 57:
                         i += 1
                         o.opt = (b - 48) as i32
+                        if o.opt > 3:
+                            o.err = "`-opt` level must be between 0 and 3"
+                            return o
         elif a == "-l":
+            if i + 1 >= args.len:
+                return flag_value_error(o, "-l")
             i += 1
-            if i < args.len:
-                o.libs.push(args[i])
+            o.libs.push(args[i])
         elif a == "-profile":
+            if i + 1 >= args.len:
+                return flag_value_error(o, "-profile")
             i += 1
-            if i < args.len:
-                o.profile_name = args[i]
-                o.profile_set = true
+            o.profile_name = args[i]
+            o.profile_set = true
         elif a == "-w":
             o.write = true
         elif a == "-fix":
@@ -623,60 +658,76 @@ fn parse_args(args vec(str)) ref Options:
             o.markdown = true
         elif a == "-":
             if o.cmd == "fmt":
+                if o.file != "":
+                    o.err = "unexpected argument `-`"
+                    return o
                 o.file = "-"
         elif a == "-v":
             o.version = true
         elif a == "-version":
             if o.cmd == "init":
+                if i + 1 >= args.len:
+                    return flag_value_error(o, "-version")
                 i += 1
-                if i < args.len:
-                    o.init_version = args[i]
+                o.init_version = args[i]
             else:
                 o.version = true
         elif a == "-rev":
+            if i + 1 >= args.len:
+                return flag_value_error(o, "-rev")
             i += 1
-            if i < args.len:
-                o.rev = args[i]
+            o.rev = args[i]
         elif a == "-tag":
+            if i + 1 >= args.len:
+                return flag_value_error(o, "-tag")
             i += 1
-            if i < args.len:
-                o.tag = args[i]
+            o.tag = args[i]
         elif a == "-vcs":
+            if i + 1 >= args.len:
+                return flag_value_error(o, "-vcs")
             i += 1
-            if i < args.len:
-                o.vcs = args[i]
+            o.vcs = args[i]
         elif a == "-name":
+            if i + 1 >= args.len:
+                return flag_value_error(o, "-name")
             i += 1
-            if i < args.len:
-                o.init_name = args[i]
+            o.init_name = args[i]
         elif a == "-type":
+            if i + 1 >= args.len:
+                return flag_value_error(o, "-type")
             i += 1
-            if i < args.len:
-                o.init_type = args[i]
+            o.init_type = args[i]
         elif a == "-license":
+            if i + 1 >= args.len:
+                return flag_value_error(o, "-license")
             i += 1
-            if i < args.len:
-                o.init_license = args[i]
+            o.init_license = args[i]
         elif a == "-author":
+            if i + 1 >= args.len:
+                return flag_value_error(o, "-author")
             i += 1
-            if i < args.len:
-                o.init_authors.push(args[i])
+            o.init_authors.push(args[i])
         elif a == "-entry":
+            if i + 1 >= args.len:
+                return flag_value_error(o, "-entry")
             i += 1
-            if i < args.len:
-                o.init_entry = args[i]
+            o.init_entry = args[i]
         elif a == "-ocelot":
+            if i + 1 >= args.len:
+                return flag_value_error(o, "-ocelot")
             i += 1
-            if i < args.len:
-                o.ocelot_pin = args[i]
+            o.ocelot_pin = args[i]
         elif a == "-ocelot-min":
+            if i + 1 >= args.len:
+                return flag_value_error(o, "-ocelot-min")
             i += 1
-            if i < args.len:
-                o.ocelot_min_pin = args[i]
+            o.ocelot_min_pin = args[i]
         elif a == "-vv":
-            o.verbose = 1
+            if o.verbose < 1:
+                o.verbose = 1
         elif a == "-vvv":
-            o.verbose = 2
+            if o.verbose < 2:
+                o.verbose = 2
         elif util.starts_with(a, "-"):
             o.err = "unknown flag `" + a + "`"
             return o
@@ -689,6 +740,10 @@ fn parse_args(args vec(str)) ref Options:
                 o.err = "unexpected argument `" + a + "`"
                 return o
         i += 1
+    return o
+
+fn flag_value_error(o ref Options, flag str) ref Options:
+    o.err = "`" + flag + "` needs a value"
     return o
 
 fn is_command(name str) bool:
@@ -867,23 +922,100 @@ fn build(
     var needs_tls = uses_runtime(p, "oc_tls_")
     var needs_term = uses_runtime(p, "oc_term_")
     var dep_flags = external_dep_flags(p, opts.target_os, needs_http, needs_tls)
+    if opts.cmd == "jit" and threads == "none":
+        var tcc = find_tcc()
+        if tcc != "":
+            util.write_text(
+                util.join_path(dir, "stdatomic.h"),
+                RT_TCC_STDATOMIC_H
+            )
+            vstage(opts, "tcc", "begin", tcc)
+            var tcc_start = oc_time_monotonic_ns()
+            var tcmd = quote(tcc)
+                + " -std=c11 -I " + quote(dir) + " -include "
+                + quote(util.join_path(dir, "stdatomic.h"))
+                + " -o " + quote(output) + " "
+                + quote(util.join_path(dir, "program.c")) + " "
+                + quote(util.join_path(dir, "ocrt.c")) + " "
+                + quote(util.join_path(dir, pal_file)) + " "
+                + quote(util.join_path(dir, "ocnet.c")) + " "
+                + quote(util.join_path(dir, "ocos.c")) + " "
+                + quote(util.join_path(dir, "ocenc.c"))
+            if needs_http:
+                tcmd = tcmd + " " + quote(util.join_path(dir, "ochttp.c"))
+            if needs_tls:
+                tcmd = tcmd + " " + quote(util.join_path(dir, "octls.c"))
+            if needs_term:
+                tcmd = tcmd + " " + quote(util.join_path(dir, "octerm.c"))
+            for i in range(settings.cflags.len):
+                tcmd = tcmd + " " + quote(settings.cflags[i])
+            tcmd = tcmd + " -w"
+            if opts.gc_verify:
+                tcmd = tcmd + " -DOC_GC_VERIFY=1"
+            if opts.deterministic:
+                tcmd = tcmd + " -DOC_DETERMINISTIC=1"
+            for i in range(external_args.len):
+                tcmd = tcmd + " " + quote(external_args[i])
+            for i in range(settings.ldflags.len):
+                tcmd = tcmd + " " + quote(settings.ldflags[i])
+            for i in range(opts.libs.len):
+                var name = opts.libs[i]
+                if util.starts_with(name, "-l"):
+                    name = util.str_sub(name, 2, name.len as i32)
+                if name != "":
+                    tcmd = tcmd + " -l" + name
+            for i in range(dep_flags.len):
+                tcmd = tcmd + " " + quote(dep_flags[i])
+            tcmd = tcmd + " -lm"
+            if opts.target_os == "linux":
+                tcmd = tcmd + " -lpthread"
+            if opts.target_os == "windows":
+                tcmd = tcmd + " -lws2_32"
+            var tcc_code = util.run_command(tcmd)
+            if tcc_code == 0:
+                vstage(opts, "tcc", "end", elapsed(tcc_start))
+                var run_code = 0
+                if opts.cmd == "run" or opts.cmd == "jit" or opts.cmd == "test"
+                    or opts.cmd == "prof":
+                    var run_start = oc_time_monotonic_ns()
+                    vstage(opts, "run", "begin", output)
+                    run_code = util.run_command(quote(output))
+                    vstage(
+                        opts,
+                        "run",
+                        "end",
+                        "exit " + util.int_text(run_code as i64) + ", "
+                        + elapsed(run_start)
+                    )
+                if !opts.keep:
+                    util.remove_dir_all(dir)
+                return run_code
+            vstage(opts, "tcc", "fallback", "")
+            util.remove_file(util.join_path(dir, "stdatomic.h"))
+            util.eprint(
+                "ocelot: tcc compilation failed; falling back to " + settings.cc
+            )
+    var objects = runtime_objects(
+        opts,
+        settings,
+        threads,
+        pal_file,
+        dir,
+        dep_flags,
+        needs_http,
+        needs_tls,
+        needs_term
+    )
+    if objects.len == 0:
+        return 1
     var cmd = quote(settings.cc)
         + " -std=c11 -w -fno-strict-aliasing -Wno-builtin-declaration-mismatch -I "
         + quote(dir) + " -o " + quote(output) + " "
-        + quote(util.join_path(dir, "program.c")) + " "
-        + quote(util.join_path(dir, "ocrt.c")) + " "
-        + quote(util.join_path(dir, pal_file)) + " "
-        + quote(util.join_path(dir, "ocnet.c")) + " "
-        + quote(util.join_path(dir, "ocos.c")) + " "
-        + quote(util.join_path(dir, "ocenc.c"))
-    if needs_http:
-        cmd = cmd + " " + quote(util.join_path(dir, "ochttp.c"))
-    if needs_tls:
-        cmd = cmd + " " + quote(util.join_path(dir, "octls.c"))
-    if needs_term:
-        cmd = cmd + " " + quote(util.join_path(dir, "octerm.c"))
+        + quote(util.join_path(dir, "program.c"))
     for i in range(settings.cflags.len):
         cmd = cmd + " " + quote(settings.cflags[i])
+    for i in range(objects.len):
+        cmd = cmd + " " + quote(objects[i])
     if opts.gc_verify:
         cmd = cmd + " -DOC_GC_VERIFY=1"
     if opts.deterministic:
@@ -1123,6 +1255,134 @@ fn runtime_text(name str) str:
     if name == "ocpal_none.c":
         return RT_OCPAL_NONE_C
     return ""
+
+fn find_tcc() str:
+    var candidate = util.env_get("TCC")
+    if candidate == "":
+        candidate = "tcc"
+    if util.run_command("command -v " + quote(candidate) + " >/dev/null 2>&1") != 0:
+        return ""
+    if util.run_command(quote(candidate) + " -v >/dev/null 2>&1") != 0:
+        return ""
+    return candidate
+
+fn cache_root() str:
+    if util.file_exists("/tmp/ocelot"):
+        return "/tmp/ocelot/ocelot-cache"
+    var base = util.temp_dir()
+    if base.len > 0 and base.ptr()[base.len - 1] == 47:
+        return base + "ocelot-cache"
+    return base + "/ocelot-cache"
+
+fn hash_text(h u64, text str) u64:
+    var x = h
+    var p = text.ptr()
+    var prime u64 = 1099511628211
+    for i in range(text.len):
+        x = (x ^ (p[i] as u64)) * prime
+    x = (x ^ 0 as u64) * prime
+    return x
+
+fn hash_flag(h u64, value bool) u64:
+    if value:
+        return hash_text(h, "1")
+    return hash_text(h, "0")
+
+fn runtime_objects(
+    opts       ref Options,
+    settings   ref manifest.BuildSettings,
+    threads    str,
+    pal_file   str,
+    dir        str,
+    dep_flags  vec(str),
+    needs_http bool,
+    needs_tls  bool,
+    needs_term bool
+) vec(str):
+    var pal_text = RT_OCPAL_NONE_C
+    if pal_file == "ocpal_linux.c":
+        pal_text = RT_OCPAL_LINUX_C
+    elif pal_file == "ocpal_darwin.c":
+        pal_text = RT_OCPAL_DARWIN_C
+    var h u64 = 1469598103934665603
+    h = hash_text(h, RT_OCRT_H)
+    h = hash_text(h, RT_OCRT_C)
+    h = hash_text(h, RT_OCPAL_H)
+    h = hash_text(h, RT_OC_ATOMIC_H)
+    h = hash_text(h, RT_OCNET_C)
+    h = hash_text(h, RT_OCOS_C)
+    h = hash_text(h, RT_OCENC_C)
+    if needs_http:
+        h = hash_text(h, RT_OCHTTP_C)
+    else:
+        h = hash_text(h, "")
+    if needs_tls:
+        h = hash_text(h, RT_OCTLS_C)
+    else:
+        h = hash_text(h, "")
+    if needs_term:
+        h = hash_text(h, RT_OCTERM_C)
+    else:
+        h = hash_text(h, "")
+    h = hash_text(h, pal_text)
+    h = hash_text(h, settings.cc)
+    h = hash_text(h, threads)
+    for i in range(settings.cflags.len):
+        h = hash_text(h, settings.cflags[i])
+    for i in range(dep_flags.len):
+        h = hash_text(h, dep_flags[i])
+    if opts.project != 0 as ref package.Project:
+        h = hash_text(h, opts.project.root)
+    h = hash_flag(h, opts.gc_verify)
+    h = hash_flag(h, opts.deterministic)
+    h = hash_flag(h, needs_http)
+    h = hash_flag(h, needs_tls)
+    h = hash_flag(h, needs_term)
+    var cache = util.join_path(cache_root(), "runtime-" + util.uint_text(h))
+    util.make_dir(cache)
+    var srcs = vec(str)["ocrt.c", pal_file, "ocnet.c", "ocos.c", "ocenc.c"]
+    var objs = vec(str)["ocrt.o", "ocpal.o", "ocnet.o", "ocos.o", "ocenc.o"]
+    if needs_http:
+        srcs.push("ochttp.c")
+        objs.push("ochttp.o")
+    if needs_tls:
+        srcs.push("octls.c")
+        objs.push("octls.o")
+    if needs_term:
+        srcs.push("octerm.c")
+        objs.push("octerm.o")
+    var out = vec(str)(0)
+    var stamp = util.int_text(oc_time_monotonic_ns())
+    for i in range(srcs.len):
+        var object = util.join_path(cache, objs[i])
+        if !util.file_exists(object):
+            var tmp = util.join_path(
+                cache,
+                "." + objs[i] + "." + stamp + ".tmp"
+            )
+            var cmd = quote(settings.cc)
+                + " -std=c11 -fno-strict-aliasing -I " + quote(dir) + " -c "
+                + quote(util.join_path(dir, srcs[i])) + " -o " + quote(tmp)
+            for j in range(settings.cflags.len):
+                cmd = cmd + " " + quote(settings.cflags[j])
+            for j in range(dep_flags.len):
+                cmd = cmd + " " + quote(dep_flags[j])
+            cmd = cmd + " -w"
+            if opts.gc_verify:
+                cmd = cmd + " -DOC_GC_VERIFY=1"
+            if opts.deterministic:
+                cmd = cmd + " -DOC_DETERMINISTIC=1"
+            var code = util.run_command(cmd)
+            if code != 0:
+                util.remove_file(tmp)
+                util.eprint("ocelot2: runtime compilation failed")
+                return vec(str)(0)
+            if !fs.rename(tmp, object):
+                util.remove_file(tmp)
+                util.eprint("ocelot2: cannot cache runtime object " + object)
+                return vec(str)(0)
+        out.push(object)
+    return out
 
 fn quote(text str) str:
     var out = vec(u8)(0)

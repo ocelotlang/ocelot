@@ -1,0 +1,55 @@
+## Shared standard-library discovery for the compiler and its tools.
+
+use util
+use std/process
+
+extern "C" fn oc_fs_is_dir(path str) bool :: "oc_fs_is_dir"
+
+fn is_dir(path str) bool:
+    return oc_fs_is_dir(path)
+
+fn absolute(path str) str:
+    if util.is_absolute(path):
+        return util.normalize_path(path)
+    return util.normalize_path(util.join_path(util.current_dir(), path))
+
+fn present(root str) bool:
+    return root != "" and is_dir(root)
+
+export fn find_std_root() str:
+    var explicit = util.env_get("OCELIB")
+    if explicit != "" and is_dir(explicit):
+        return absolute(explicit)
+    var self = process.this_process()
+    if self != "":
+        var exe_dir = util.dirname(absolute(self))
+        for depth in range(6):
+            var beside = util.join_path(exe_dir, "ocelib")
+            if is_dir(beside):
+                return absolute(beside)
+            var parent = util.dirname(exe_dir)
+            if parent == exe_dir or parent == "":
+                break
+            exe_dir = parent
+    var args = util.cli_args()
+    if args.len > 0:
+        var argv0 = absolute(args[0])
+        var exe_dir = util.dirname(argv0)
+        for depth in range(6):
+            var beside = util.join_path(exe_dir, "ocelib")
+            if is_dir(beside):
+                return absolute(beside)
+            var parent = util.dirname(exe_dir)
+            if parent == exe_dir or parent == "":
+                break
+            exe_dir = parent
+    var candidate = util.current_dir()
+    for depth in range(5):
+        var root = util.join_path(candidate, "ocelib")
+        if is_dir(root):
+            return absolute(root)
+        var parent = util.dirname(candidate)
+        if parent == candidate or parent == "":
+            break
+        candidate = parent
+    return ""

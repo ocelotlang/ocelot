@@ -1,17 +1,29 @@
 ## Environment and toolchain report (`ocelot doctor`).
 
 use ../util
+use ../stdloc
+use ../version
 use common
+use std/env
 use std/string
 use std/path
 use std/process
 
 const FIELD_WIDTH = 20
 
+fn build_profile() str:
+    var exe = process.this_process()
+    if exe != "":
+        var norm = util.normalize_path(exe)
+        if util.str_index(norm, "/debug/") >= 0
+            or util.str_index(norm, "/dev/") >= 0:
+            return "debug"
+    return "release"
+
 export fn run() i32:
-    row("ocelot", "v0.1.0")
+    row("ocelot", "v" + version.version())
     row("ocelot commit", :build.vcs_hash())
-    row("build", "release")
+    row("build", build_profile())
     row("target", target_os() + "/" + target_arch())
     row("rustc", tool_version("rustc", arg1("--version")))
     row("cargo", tool_version("cargo", arg1("--version")))
@@ -46,11 +58,11 @@ export fn run() i32:
         row("binary size", file_size(exe))
     var home = ocelot_home()
     row("ocelot home", status_path(home))
-    var std = find_ocelib()
-    if std.path != "":
-        row("ocelib", status_path(std.path))
-        row("ocelib source", std.source)
-        row("ocelib modules", util.int_text(count_modules(std.path) as i64))
+    var std_path = stdloc.find_std_root()
+    if std_path != "":
+        row("ocelib", status_path(std_path))
+        row("ocelib source", std_source(std_path))
+        row("ocelib modules", util.int_text(count_modules(std_path) as i64))
     else:
         row("ocelib", "not found")
         row("ocelib source", "n/a")
@@ -128,12 +140,22 @@ fn command_line_ex(program str, args vec(str)) str:
     var command = common.quote(program)
     for i in range(args.len):
         command = command + " " + common.quote(args[i])
-    command = command + " 2>&1"
-    var result = process.output(command) else:
-        return ""
-    if result.status != 0:
-        return ""
-    return first_line(result.text)
+    match process.output(command + " 2>/dev/null"):
+        Fine(result):
+            if result.status != 0:
+                return ""
+            var line = first_line(result.text)
+            if line != "":
+                return line
+        Err(_):
+            return ""
+    match process.output(command + " 2>&1"):
+        Fine(result):
+            if result.status != 0:
+                return ""
+            return first_line(result.text)
+        Err(_):
+            return ""
 
 fn command_line(program str, args vec(str)) str:
     return command_line_ex(program, args)
@@ -145,9 +167,12 @@ fn tool_version(program str, args vec(str)) str:
     return line
 
 fn cc_version() str:
-    var cc = util.env_get("CC")
-    if cc == "":
-        cc = "cc"
+    var cc = "cc"
+    match env.get("CC"):
+        Some(value):
+            cc = value
+        None:
+            pass
     return tool_version(cc, arg1("--version"))
 
 fn libc_version() str:
@@ -207,6 +232,12 @@ fn env_os() str:
 fn env_arch() str:
     static if target.arch == "arm64" or target.arch == "aarch64":
         return "aarch64"
+    elif target.arch == "amd64" or target.arch == "x86_64":
+        return "x86_64"
+    elif target.arch == "i386" or target.arch == "i686":
+        return "x86"
+    elif target.arch == "armv7":
+        return "arm"
     else:
         return target.arch
 
@@ -223,12 +254,17 @@ fn target_arch() str:
         return target.arch
 
 fn arch_text() str:
+    var arch = env_arch()
+    if arch == "" or arch == "unknown":
+        var detected = command_line("uname", arg1("-m"))
+        if detected != "":
+            arch = detected
+            if arch == "arm64" or arch == "aarch64":
+                arch = "aarch64"
+            elif arch == "amd64" or arch == "x86_64":
+                arch = "x86_64"
     var bits = "32"
-    static if target.arch == "x86_64" or target.arch == "amd64"
-        or target.arch == "arm64" or target.arch == "aarch64"
-        or target.arch == "riscv64" or target.arch == "powerpc64"
-        or target.arch == "ppc64" or target.arch == "s390x"
-        or target.arch == "wasm64":
+    if util.ends_with(arch, "64") or arch == "s390x":
         bits = "64"
     var endian = "little"
     static if target.arch == "s390x" or target.arch == "powerpc"
@@ -236,7 +272,7 @@ fn arch_text() str:
         or target.arch == "sparc64" or target.arch == "mips"
         or target.arch == "mips64":
         endian = "big"
-    return env_arch() + ", " + bits + "bit, " + endian + " endian"
+    return arch + ", " + bits + "bit, " + endian + " endian"
 
 fn os_name() str:
     match util.read_text("/etc/os-release"):
@@ -478,51 +514,70 @@ fn size_unit(unit i32) str:
         return "GB"
     return "TB"
 
-type StdInfo:
-    path   str
-    source str
+fn abs_norm(p str) str:
+    if util.is_absolute(p):
+        return util.normalize_path(p)
+    return util.normalize_path(util.join_path(util.current_dir(), p))
 
-fn canonical_path(p str) str:
-    var text = string.trim(
-        util.command_output("cd " + common.quote(p) + " 2>/dev/null && pwd -P")
-    )
-    if text != "":
-        return text
-    return util.normalize_path(p)
+fn tree_label(dir str, depth i32) str:
+    if depth == 0:
+        return "beside the executable"
+    if util.file_exists(util.join_path(dir, "Cargo.toml"))
+        or util.file_exists(util.join_path(dir, "ocelot.toml")):
+        return "compiler build tree"
+    return "beside the executable"
+
+fn std_source(root str) str:
+    var explicit = util.env_get("OCELIB")
+    if explicit != "" and common.is_dir(explicit):
+        if abs_norm(explicit) == root:
+            return "OCELIB environment variable"
+    var exe = process.this_process()
+    if exe != "":
+        var dir = util.dirname(abs_norm(exe))
+        for depth in range(6):
+            var candidate = util.join_path(dir, "ocelib")
+            if common.is_dir(candidate) and abs_norm(candidate) == root:
+                return tree_label(dir, depth)
+            var parent = util.dirname(dir)
+            if parent == dir or parent == "":
+                break
+            dir = parent
+    var args = util.cli_args()
+    if args.len > 0:
+        var dir = util.dirname(abs_norm(args[0]))
+        for depth in range(6):
+            var candidate = util.join_path(dir, "ocelib")
+            if common.is_dir(candidate) and abs_norm(candidate) == root:
+                return tree_label(dir, depth)
+            var parent = util.dirname(dir)
+            if parent == dir or parent == "":
+                break
+            dir = parent
+    var cwd = util.current_dir()
+    for depth in range(5):
+        var candidate = util.join_path(cwd, "ocelib")
+        if common.is_dir(candidate) and abs_norm(candidate) == root:
+            return "working directory"
+        var parent = util.dirname(cwd)
+        if parent == cwd or parent == "":
+            break
+        cwd = parent
+    return ""
 
 fn ocelot_home() str:
     var exe = process.this_process()
     if exe != "":
-        var dir = util.dirname(exe)
-        for depth in range(8):
+        var dir = util.dirname(abs_norm(exe))
+        for depth in range(64):
             if common.is_dir(util.join_path(dir, "ocelib"))
                 and util.file_exists(util.join_path(dir, "Cargo.toml")):
                 return util.normalize_path(dir)
             var parent = util.dirname(dir)
-            if parent == dir or parent == "." or parent == "":
+            if parent == dir or parent == "":
                 break
             dir = parent
     return util.current_dir()
-
-fn find_ocelib() ref StdInfo:
-    var explicit = util.env_get("OCELIB")
-    if explicit != "" and common.is_dir(explicit):
-        return make StdInfo(
-            canonical_path(explicit), "OCELIB environment variable"
-        )
-    var exe = process.this_process()
-    if exe != "":
-        var candidate = util.join_path(util.dirname(exe), "ocelib")
-        if common.is_dir(candidate):
-            return make StdInfo(canonical_path(candidate), "beside the executable")
-    var cwd = util.current_dir()
-    var candidate = util.join_path(cwd, "ocelib")
-    if common.is_dir(candidate):
-        return make StdInfo(canonical_path(candidate), "working directory")
-    candidate = util.join_path(ocelot_home(), "ocelib")
-    if common.is_dir(candidate):
-        return make StdInfo(canonical_path(candidate), "compiler build tree")
-    return make StdInfo("", "")
 
 fn count_modules(root str) i32:
     var text = util.command_output(

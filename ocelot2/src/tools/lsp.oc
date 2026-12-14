@@ -11,7 +11,9 @@ use ../sem/types
 use ../sem/typed
 use ../project/build
 use ../project/package
+use ../stdloc
 use ../util
+use ../version
 use common
 use format
 use std/json
@@ -48,9 +50,14 @@ type Document:
     analysis ref Analysis
     direct   ref ast.Module
 
+type DepEntry:
+    root str
+    deps vec(ref loader.DepRoot)
+
 type Server:
     docs     vec(ref Document)
     root     str
+    deps     vec(ref DepEntry)
     shutdown bool
     exit     bool
 
@@ -125,7 +132,9 @@ type SpanRef:
     span  ast.Span
 
 export fn run() i32:
-    var server = make Server(vec(ref Document)(0), "", false, false)
+    var server = make Server(
+        vec(ref Document)(0), "", vec(ref DepEntry)(0), false, false
+    )
     for true:
         var body = read_message() else:
             break
@@ -138,7 +147,8 @@ export fn run() i32:
                 pass
         elif parsed is Err(e):
             if e is Message(text):
-                util.eprint("ocelot: cannot parse LSP message: " + text)
+                util.eprint("ocelot: " + text)
+            return 2
         if server.exit:
             break
     if server.shutdown:
@@ -304,10 +314,23 @@ fn handle(s ref Server, message json.Value) Option(json.Value):
 
 fn initialize(s ref Server, id json.Value, params json.Value) json.Value:
     var root_uri = text_of(member(params, "rootUri"))
+    var root = ""
     if root_uri != "":
-        s.root = uri_to_path(root_uri)
-    else:
-        s.root = text_of(member(params, "rootPath"))
+        root = uri_to_path(root_uri)
+    if root == "":
+        root = text_of(member(params, "rootPath"))
+    if root != "":
+        s.root = root
+        prefetch_deps(s, root)
+    var folders = array_of(member(params, "workspaceFolders"))
+    for i in range(folders.len):
+        var folder = folders[i]
+        var uri = text_of(member(folder, "uri"))
+        if uri == "":
+            continue
+        var path = uri_to_path(uri)
+        if path != "":
+            prefetch_deps(s, path)
     if s.root == "":
         s.root = util.current_dir()
     var capabilities = object()
@@ -338,7 +361,7 @@ fn initialize(s ref Server, id json.Value, params json.Value) json.Value:
     field(capabilities, "codeActionProvider", obj(code_actions))
     var info = object()
     field(info, "name", str_value("ocelot"))
-    field(info, "version", str_value("0.1.0"))
+    field(info, "version", str_value(version.version()))
     var result = object()
     field(result, "capabilities", obj(capabilities))
     field(result, "serverInfo", obj(info))
@@ -350,7 +373,11 @@ fn absolute_path(path str) str:
     return util.normalize_path(util.join_path(util.current_dir(), path))
 
 fn same_path(a str, b str) bool:
-    return util.normalize_path(a) == util.normalize_path(b)
+    var left = util.normalize_path(a)
+    var right = util.normalize_path(b)
+    if left == right:
+        return true
+    return common.canonical_path(left) == common.canonical_path(right)
 
 fn sanitize_module(name str) str:
     var out = vec(u8)(0)
@@ -394,24 +421,79 @@ fn hex_upper(v u8) u8:
         return 48 + v
     return 55 + v
 
+fn valid_utf8(text str) bool:
+    var p = text.ptr()
+    var n = text.len as i32
+    var i = 0
+    for i < n:
+        var b = p[i]
+        if b < 128:
+            i += 1
+        elif b >= 194 and b <= 223:
+            if i + 1 >= n or (p[i + 1] & 192) != 128:
+                return false
+            i += 2
+        elif b == 224:
+            if i + 2 >= n or p[i + 1] < 160 or p[i + 1] > 191
+                or (p[i + 2] & 192) != 128:
+                return false
+            i += 3
+        elif (b >= 225 and b <= 236) or (b >= 238 and b <= 239):
+            if i + 2 >= n or (p[i + 1] & 192) != 128
+                or (p[i + 2] & 192) != 128:
+                return false
+            i += 3
+        elif b == 237:
+            if i + 2 >= n or p[i + 1] < 128 or p[i + 1] > 159
+                or (p[i + 2] & 192) != 128:
+                return false
+            i += 3
+        elif b == 240:
+            if i + 3 >= n or p[i + 1] < 144 or p[i + 1] > 191
+                or (p[i + 2] & 192) != 128 or (p[i + 3] & 192) != 128:
+                return false
+            i += 4
+        elif b >= 241 and b <= 243:
+            if i + 3 >= n or (p[i + 1] & 192) != 128
+                or (p[i + 2] & 192) != 128 or (p[i + 3] & 192) != 128:
+                return false
+            i += 4
+        elif b == 244:
+            if i + 3 >= n or p[i + 1] < 128 or p[i + 1] > 143
+                or (p[i + 2] & 192) != 128 or (p[i + 3] & 192) != 128:
+                return false
+            i += 4
+        else:
+            return false
+    return true
+
 fn uri_to_path(uri str) str:
     if !util.starts_with(uri, "file://"):
-        return uri
+        return ""
     var rest = util.str_sub(uri, 7, uri.len as i32)
     var out = vec(u8)(0)
     var p = rest.ptr()
     var i = 0
     for i < rest.len:
-        if p[i] == 37 and i + 2 < rest.len:
+        if p[i] == 37:
+            if i + 2 >= rest.len:
+                return ""
             var hi = hex_digit(p[i + 1])
             var lo = hex_digit(p[i + 2])
-            if hi >= 0 and lo >= 0:
-                out.push((hi * 16 + lo) as u8)
-                i += 3
-                continue
+            if hi < 0 or lo < 0:
+                return ""
+            out.push((hi * 16 + lo) as u8)
+            i += 3
+            continue
         out.push(p[i])
         i += 1
-    return out.to_str()
+    var path = out.to_str()
+    if !valid_utf8(path):
+        return ""
+    static if target.os == "windows":
+        if path.len >= 3 and path.ptr()[0] == 47 and path.ptr()[2] == 58:
+            path = util.str_sub(path, 1, path.len as i32)
+    return path
 
 fn hex_digit(b u8) i32:
     if b >= 48 and b <= 57:
@@ -448,15 +530,42 @@ fn position_to_offset(text str, position json.Value) i32:
     var character = int_of(member(position, "character"), 0)
     if line < 0:
         line = 0
-    var start = line_start_offset(text, line)
+    if character < 0:
+        character = 0
     var p = text.ptr()
-    var col = 0
-    var i = start
-    for i < text.len as i32 and col < character and p[i] != 10:
-        if (p[i] & 192) != 128:
-            col += 1
-        i += 1
-    return i
+    var n = text.len as i32
+    var offset = 0
+    var current = 0
+    for offset < n:
+        var part_end = offset
+        for part_end < n:
+            if p[part_end] == 10:
+                part_end += 1
+                break
+            part_end += 1
+        if current == line:
+            var utf16 = 0
+            var j = offset
+            for j < part_end:
+                if utf16 >= character:
+                    return j
+                var b = p[j]
+                if b < 128:
+                    utf16 += 1
+                    j += 1
+                elif b < 224:
+                    utf16 += 1
+                    j += 2
+                elif b < 240:
+                    utf16 += 1
+                    j += 3
+                else:
+                    utf16 += 2
+                    j += 4
+            return part_end
+        offset = part_end
+        current += 1
+    return n
 
 fn offset_to_position(text str, offset i32) json.Value:
     var limit = offset
@@ -468,9 +577,21 @@ fn offset_to_position(text str, offset i32) json.Value:
     var start = line_start_offset(text, line)
     var p = text.ptr()
     var col = 0
-    for i in range(start, limit):
-        if (p[i] & 192) != 128:
+    var i = start
+    for i < limit:
+        var b = p[i]
+        if b < 128:
             col += 1
+            i += 1
+        elif b < 224:
+            col += 1
+            i += 2
+        elif b < 240:
+            col += 1
+            i += 3
+        else:
+            col += 2
+            i += 4
     var fields = object()
     field(fields, "line", int_value(line))
     field(fields, "character", int_value(col))
@@ -888,6 +1009,61 @@ fn word_span_in(text str, start i32, end i32, word str) ast.Span:
             return ast.Span(0, limit + at, limit + at + word.len as i32)
     return ast.Span(0, start, start + word.len as i32)
 
+fn find_ident_span(text str, start i32, end i32, name str) ast.Span:
+    var n = text.len as i32
+    var s = start
+    if s < 0:
+        s = 0
+    var e = end
+    if e > n:
+        e = n
+    if name.len == 0 or e - s < name.len as i32:
+        return ast.Span(0, -1, -1)
+    var p = text.ptr()
+    var q = name.ptr()
+    var i = s
+    for i + name.len as i32 <= e:
+        if (i == 0 or !is_ident_byte(p[i - 1]))
+            and (i + name.len as i32 >= n
+                or !is_ident_byte(p[i + name.len as i32])):
+            var same = true
+            for j in range(name.len):
+                if p[i + j as i32] != q[j]:
+                    same = false
+                    break
+            if same:
+                return ast.Span(0, i, i + name.len as i32)
+        i += 1
+    return ast.Span(0, -1, -1)
+
+fn decl_name_span(text str, span ast.Span, name str) ast.Span:
+    var sp = find_ident_span(text, span.start, span.end, name)
+    if sp.start >= 0:
+        return ast.Span(span.file, sp.start, sp.end)
+    var line = line_of(text, span.start)
+    var line_end = line_end_offset(text, line)
+    sp = find_ident_span(text, span.start, line_end, name)
+    if sp.start >= 0:
+        return ast.Span(span.file, sp.start, sp.end)
+    return ast.Span(
+        span.file, span.start, span.start + name.len as i32
+    )
+
+fn binding_span(text str, pattern ref ast.Pattern, name str) ast.Span:
+    var start = pattern.span.start
+    var line = line_of(text, start)
+    var line_end = line_end_offset(text, line)
+    var from = start + pattern.name.len as i32
+    if from < start:
+        from = start
+    var sp = find_ident_span(text, from, line_end, name)
+    if sp.start >= 0:
+        return ast.Span(pattern.span.file, sp.start, sp.end)
+    sp = find_ident_span(text, start, line_end, name)
+    if sp.start >= 0:
+        return ast.Span(pattern.span.file, sp.start, sp.end)
+    return ast.Span(pattern.span.file, start, start + name.len as i32)
+
 fn last_segment(name str) str:
     var dot = -1
     var p = name.ptr()
@@ -1100,7 +1276,7 @@ fn collect_symbols(
             for j in range(item.fields.len):
                 var fld = item.fields[j]
                 var fsig = fld.name + ": " + type_expr_text(fld.ty)
-                var fsel = ast.Span(fld.span.file, fld.span.start, fld.span.end)
+                var fsel = decl_name_span(text, fld.span, fld.name)
                 out.push(
                     make Symbol(
                         item.name + "." + fld.name,
@@ -1137,11 +1313,12 @@ fn collect_symbols(
                 if v.payload.tag != ast.TypeTag.None:
                     payload = "(" + type_expr_text(v.payload) + ")"
                 var vsig = v.name + payload
+                var vsel = decl_name_span(text, v.span, v.name)
                 out.push(
                     make Symbol(
                         item.name + "." + v.name,
                         22,
-                        v.span,
+                        vsel,
                         vsig,
                         vsig,
                         "",
@@ -1303,7 +1480,19 @@ fn module_path_join(path str) str:
         return util.normalize_path(util.join_path(path, "mod.oc"))
     if util.ends_with(path, ".oc"):
         return util.normalize_path(path)
-    return util.normalize_path(path + ".oc")
+    var dir = util.dirname(path)
+    var name = util.basename(path)
+    var dot = -1
+    var p = name.ptr()
+    for i in range(name.len):
+        if p[i] == 46:
+            dot = i as i32
+    if dot > 0:
+        name = util.str_sub(name, 0, dot)
+    var new_name = name + ".oc"
+    if dir == "" or dir == ".":
+        return util.normalize_path(new_name)
+    return util.normalize_path(util.join_path(dir, new_name))
 
 fn join_parts_path(dir str, parts vec(str), from i32) str:
     var p = dir
@@ -1311,7 +1500,25 @@ fn join_parts_path(dir str, parts vec(str), from i32) str:
         p = util.join_path(p, parts[j])
     return p
 
-fn resolve_use(path str, item ref ast.Item) str:
+fn dep_cache_index(s ref Server, root str) i32:
+    for i in range(s.deps.len):
+        if s.deps[i].root == root:
+            return i as i32
+    return -1
+
+fn prefetch_deps(s ref Server, root_in str):
+    if root_in == "":
+        return
+    var root = common.canonical_path(root_in)
+    if dep_cache_index(s, root) >= 0:
+        return
+    var entries = loader.dep_root_vec()
+    var lookup = package.discover(root)
+    if lookup.project != 0 as ref package.Project:
+        entries = package.dep_roots(lookup.project)
+    s.deps.push(make DepEntry(root, entries))
+
+fn resolve_use(s ref Server, path str, item ref ast.Item) str:
     if item.path.len == 0:
         return ""
     var dir = util.dirname(path)
@@ -1322,10 +1529,14 @@ fn resolve_use(path str, item ref ast.Item) str:
         var first = item.path[0]
         var root = package.find_root(path)
         if root == "":
-            return relative
-        var lookup = package.discover(root)
-        if lookup.project != 0 as ref package.Project:
-            var deps = package.dep_roots(lookup.project)
+            return ""
+        var canonical = common.canonical_path(root)
+        var cache = dep_cache_index(s, canonical)
+        if cache < 0:
+            prefetch_deps(s, canonical)
+            cache = dep_cache_index(s, canonical)
+        if cache >= 0:
+            var deps = s.deps[cache as usize].deps
             for i in range(deps.len):
                 var dep = deps[i]
                 if dep.name != first:
@@ -1337,13 +1548,14 @@ fn resolve_use(path str, item ref ast.Item) str:
                 var target = join_parts_path(dep.root, item.path, 1)
                 return module_path_join(target)
         return relative
-    var root = common.find_ocelib()
+    var root = stdloc.find_std_root()
     if root == "":
         return ""
     var target = join_parts_path(root, item.path, 1)
     return module_path_join(target)
 
 fn use_at(
+    s      ref Server,
     module ref ast.Module,
     text   str,
     offset i32,
@@ -1368,7 +1580,7 @@ fn use_at(
         for line_end < text.len as i32 and p[line_end] != 10:
             line_end += 1
         if line_start <= offset and offset <= line_end:
-            var target = resolve_use(path, item)
+            var target = resolve_use(s, path, item)
             return make UseHit(true, item, target)
     return make UseHit(false, 0 as ref ast.Item, "")
 
@@ -1444,7 +1656,7 @@ fn ensure_document(s ref Server, uri str) i32:
     if index >= 0:
         return index
     var path = uri_to_path(uri)
-    if path == "" or path == uri and !util.file_exists(path):
+    if path == "":
         return -1
     var text = util.read_text(path) else:
         return -1
@@ -1469,14 +1681,18 @@ fn host_arch() str:
     else:
         return target.arch
 
-fn deps_for(path str) vec(ref loader.DepRoot):
+fn deps_for(s ref Server, path str) vec(ref loader.DepRoot):
     var root = package.find_root(path)
     if root == "":
         return loader.dep_root_vec()
-    var lookup = package.discover(root)
-    if lookup.project == 0 as ref package.Project:
-        return loader.dep_root_vec()
-    return package.dep_roots(lookup.project)
+    var canonical = common.canonical_path(root)
+    var index = dep_cache_index(s, canonical)
+    if index < 0:
+        prefetch_deps(s, canonical)
+        index = dep_cache_index(s, canonical)
+    if index >= 0:
+        return s.deps[index as usize].deps
+    return loader.dep_root_vec()
 
 fn build_env_for(path str) ref build.BuildEnv:
     var root = package.find_root(path)
@@ -1537,9 +1753,9 @@ fn update_document(
     text    str,
     version i64
 ):
-    var path = absolute_path(path_in)
+    var path = common.canonical_path(path_in)
     var d = diag.diags_new()
-    var deps = deps_for(path)
+    var deps = deps_for(s, path)
     var opaths = overlay_paths_for(s, path)
     var otexts = overlay_texts_for(s, path, text)
     var loaded = loader.load_with_overlay(
@@ -1694,6 +1910,8 @@ fn did_open(s ref Server, params json.Value):
     if uri == "":
         return
     var path = uri_to_path(uri)
+    if path == "":
+        return
     var text = text_of(member(doc, "text"))
     var version = int_of(member(doc, "version"), 0)
     update_document(s, uri, path, text, version as i64)
@@ -1734,16 +1952,15 @@ fn did_save(s ref Server, params json.Value):
     var uri = text_of(member(doc, "uri"))
     if uri == "":
         return
-    var index = ensure_document(s, uri)
+    var text = member(params, "text")
+    if is_null(text):
+        return
+    var index = doc_index(s, uri)
     if index < 0:
         return
-    var text = member(params, "text")
-    var value = s.docs[index as usize].text
-    if !is_null(text):
-        value = text_of(text)
     var path = s.docs[index as usize].path
     var version = s.docs[index as usize].version
-    update_document(s, uri, path, value, version)
+    update_document(s, uri, path, text_of(text), version)
 
 fn did_close(s ref Server, params json.Value):
     var doc = member(params, "textDocument")
@@ -1795,7 +2012,7 @@ fn hover(s ref Server, params json.Value) json.Value:
     var doc = s.docs[index as usize]
     var text = doc.text
     var offset = position_to_offset(text, member(params, "position"))
-    var hit = use_at(doc.direct, text, offset, doc.path)
+    var hit = use_at(s, doc.direct, text, offset, doc.path)
     if hit.found:
         var value = "```ocelot\nuse " + string.join(hit.item.path, "/")
             + "\n```"
@@ -1862,7 +2079,7 @@ fn definition(s ref Server, params json.Value) json.Value:
     var doc = s.docs[index as usize]
     var text = doc.text
     var offset = position_to_offset(text, member(params, "position"))
-    var hit = use_at(doc.direct, text, offset, doc.path)
+    var hit = use_at(s, doc.direct, text, offset, doc.path)
     if hit.found:
         if hit.target != "":
             var items = vec(json.Value)(0)
@@ -1924,10 +2141,9 @@ fn callee_call_at(text str, offset i32) ref CallSite:
     for cursor > 0 and (p[cursor - 1] == 32 or p[cursor - 1] == 9):
         cursor -= 1
     var end = cursor
-    for cursor > 0 and (is_ident_byte(p[cursor - 1]) or p[cursor - 1] == 46
-        or p[cursor - 1] == 32 or p[cursor - 1] == 9):
+    for cursor > 0 and (is_ident_byte(p[cursor - 1]) or p[cursor - 1] == 46):
         cursor -= 1
-    var name = string.trim(util.str_sub(text, cursor, end))
+    var name = util.str_sub(text, cursor, end)
     if name == "":
         return make CallSite(false, "", 0)
     var active = count_arguments(text, open_pos + 1, at)
@@ -1995,10 +2211,12 @@ fn signature_help(s ref Server, params json.Value) json.Value:
     if sym.params.len == 0 and util.str_index(sym.signature, "(") < 0:
         return null_value()
     var active = call.active
-    if sym.params.len > 0 and active > sym.params.len - 1:
-        active = sym.params.len - 1
     if active < 0:
         active = 0
+    if sym.params.len == 0:
+        active = 0
+    elif active > sym.params.len - 1:
+        active = sym.params.len - 1
     var parameters = vec(json.Value)(0)
     for i in range(sym.params.len):
         var param = object()
@@ -2053,7 +2271,10 @@ fn local_definition(
                 continue
             for j in range(item.params.len):
                 if item.params[j].name == name:
-                    best = make SpanRef(true, item.params[j].span)
+                    best = make SpanRef(
+                        true,
+                        decl_name_span(text, item.params[j].span, name)
+                    )
             local_in_stmts(item.body, text, offset, name, best)
         elif item.tag == ast.ItemTag.Test:
             if block_contains_stmts(item.body, text, offset):
@@ -2113,10 +2334,13 @@ fn local_in_stmts(
                 if block_contains_stmts(arm.body, text, offset):
                     if arm.pattern.tag == ast.PatternTag.Variant:
                         for k in range(arm.pattern.names.len):
-                            if arm.pattern.names[k] == name
-                                and arm.pattern.span.start <= offset:
-                                best.found = true
-                                best.span = arm.pattern.span
+                            if arm.pattern.names[k] == name:
+                                var bspan = binding_span(
+                                    text, arm.pattern, name
+                                )
+                                if bspan.start <= offset:
+                                    best.found = true
+                                    best.span = bspan
                     local_in_stmts(arm.body, text, offset, name, best)
 
 fn line_is_content(text str, line i32) bool:
@@ -2307,9 +2531,8 @@ fn outline_function_item(
     name        str,
     with_params bool
 ) json.Value:
-    var start_line = line_of(text, item.span.start)
     var end_line = item_end_line(text, item)
-    var range_s = line_start_offset(text, start_line)
+    var range_s = item.span.start
     var range_e = line_end_offset(text, end_line)
     var name_pair = item_name_offsets(text, item)
     var children = vec(json.Value)(0)
@@ -2317,8 +2540,13 @@ fn outline_function_item(
         for i in range(item.params.len):
             var param = item.params[i]
             var pline = line_of(text, param.span.start)
+            var psel = decl_name_span(text, param.span, param.name)
             var ps = param.span.start
+            if psel.start < ps:
+                ps = psel.start
             var pe = param.span.end
+            if psel.end > pe:
+                pe = psel.end
             if param.ty != 0 as ref ast.TypeExpr:
                 if param.ty.span.end > pe:
                     pe = param.ty.span.end
@@ -2331,8 +2559,8 @@ fn outline_function_item(
                     text,
                     ps,
                     pe,
-                    param.span.start,
-                    param.span.end,
+                    psel.start,
+                    psel.end,
                     type_expr_text(param.ty),
                     vec(json.Value)(0)
                 )
@@ -2353,9 +2581,8 @@ fn outline_function_item(
     )
 
 fn outline_item(item ref ast.Item, text str) json.Value:
-    var start_line = line_of(text, item.span.start)
     var end_line = item_end_line(text, item)
-    var range_s = line_start_offset(text, start_line)
+    var range_s = item.span.start
     var range_e = line_end_offset(text, end_line)
     var name_pair = item_name_offsets(text, item)
     if item.tag == ast.ItemTag.Fn:
@@ -2364,6 +2591,8 @@ fn outline_item(item ref ast.Item, text str) json.Value:
         var detail = ""
         if item.ty.tag != ast.TypeTag.None:
             detail = type_expr_text(item.ty)
+        if item.span.end > range_s:
+            range_e = item.span.end
         return outline_symbol(
             item.name,
             14,
@@ -2377,16 +2606,26 @@ fn outline_item(item ref ast.Item, text str) json.Value:
         )
     if item.tag == ast.ItemTag.Struct:
         var children = vec(json.Value)(0)
+        var full_end = item.span.end
+        if name_pair.close > full_end:
+            full_end = name_pair.close
         for i in range(item.fields.len):
             var f = item.fields[i]
             var line = line_of(text, f.span.start)
+            var fsel = decl_name_span(text, f.span, f.name)
             var fs = f.span.start
+            if fsel.start < fs:
+                fs = fsel.start
             var fe = f.span.end
+            if fsel.end > fe:
+                fe = fsel.end
             if f.ty != 0 as ref ast.TypeExpr:
                 if f.ty.span.end > fe:
                     fe = f.ty.span.end
             if fe <= fs:
                 fe = line_end_offset(text, line)
+            if fe > full_end:
+                full_end = fe
             children.push(
                 outline_symbol(
                     f.name,
@@ -2394,12 +2633,13 @@ fn outline_item(item ref ast.Item, text str) json.Value:
                     text,
                     fs,
                     fe,
-                    f.span.start,
-                    f.span.end,
+                    fsel.start,
+                    fsel.end,
                     type_expr_text(f.ty),
                     vec(json.Value)(0)
                 )
             )
+        range_e = full_end
         return outline_symbol(
             item.name,
             23,
@@ -2413,16 +2653,26 @@ fn outline_item(item ref ast.Item, text str) json.Value:
         )
     if item.tag == ast.ItemTag.Enum:
         var children = vec(json.Value)(0)
+        var full_end = item.span.end
+        if name_pair.close > full_end:
+            full_end = name_pair.close
         for i in range(item.variants.len):
             var v = item.variants[i]
             var line = line_of(text, v.span.start)
+            var vsel = decl_name_span(text, v.span, v.name)
             var vs = v.span.start
+            if vsel.start < vs:
+                vs = vsel.start
             var ve = v.span.end
+            if vsel.end > ve:
+                ve = vsel.end
             if v.payload != 0 as ref ast.TypeExpr:
                 if v.payload.span.end > ve:
                     ve = v.payload.span.end
             if ve <= vs:
                 ve = line_end_offset(text, line)
+            if ve > full_end:
+                full_end = ve
             var detail = ""
             if v.payload.tag != ast.TypeTag.None:
                 detail = type_expr_text(v.payload)
@@ -2433,12 +2683,13 @@ fn outline_item(item ref ast.Item, text str) json.Value:
                     text,
                     vs,
                     ve,
-                    v.span.start,
-                    v.span.end,
+                    vsel.start,
+                    vsel.end,
                     detail,
                     vec(json.Value)(0)
                 )
             )
+        range_e = full_end
         return outline_symbol(
             item.name,
             10,
@@ -2483,14 +2734,16 @@ fn outline_item(item ref ast.Item, text str) json.Value:
         )
     if item.tag == ast.ItemTag.Use:
         var path_text = string.join(item.path, "/")
+        var use_start = item.span.start
+        var use_end = line_end_offset(text, line_of(text, use_start))
         return outline_symbol(
             path_text,
             2,
             text,
-            range_s,
-            range_e,
-            range_s,
-            range_e,
+            use_start,
+            use_end,
+            use_start,
+            use_end,
             "module",
             vec(json.Value)(0)
         )
@@ -2867,35 +3120,46 @@ fn contains_control_flow(stmt ref ast.Stmt) bool:
         return false
     return false
 
-fn collect_declarations(stmt ref ast.Stmt, out vec(ref NamedSpan)):
+fn collect_declarations(
+    text str,
+    stmt ref ast.Stmt,
+    out  vec(ref NamedSpan)
+):
     if stmt.tag == ast.StmtTag.Var:
         out.push(make NamedSpan(stmt.name, stmt.name_span))
     elif stmt.tag == ast.StmtTag.For or stmt.tag == ast.StmtTag.ParFor
         or stmt.tag == ast.StmtTag.StaticFor:
         out.push(make NamedSpan(stmt.name, stmt.name_span))
         for i in range(stmt.body.len):
-            collect_declarations(stmt.body[i], out)
+            collect_declarations(text, stmt.body[i], out)
     elif stmt.tag == ast.StmtTag.With:
         out.push(make NamedSpan(stmt.name, stmt.name_span))
         for i in range(stmt.body.len):
-            collect_declarations(stmt.body[i], out)
+            collect_declarations(text, stmt.body[i], out)
     elif stmt.tag == ast.StmtTag.If or stmt.tag == ast.StmtTag.StaticIf:
         for i in range(stmt.branches.len):
             for j in range(stmt.branches[i].body.len):
-                collect_declarations(stmt.branches[i].body[j], out)
+                collect_declarations(text, stmt.branches[i].body[j], out)
         for i in range(stmt.else_body.len):
-            collect_declarations(stmt.else_body[i], out)
+            collect_declarations(text, stmt.else_body[i], out)
     elif stmt.tag == ast.StmtTag.While or stmt.tag == ast.StmtTag.Defer:
         for i in range(stmt.body.len):
-            collect_declarations(stmt.body[i], out)
+            collect_declarations(text, stmt.body[i], out)
     elif stmt.tag == ast.StmtTag.Match:
         for i in range(stmt.arms.len):
             var arm = stmt.arms[i]
             if arm.pattern.tag == ast.PatternTag.Variant:
                 for j in range(arm.pattern.names.len):
-                    out.push(make NamedSpan(arm.pattern.names[j], arm.pattern.span))
+                    out.push(
+                        make NamedSpan(
+                            arm.pattern.names[j],
+                            binding_span(
+                                text, arm.pattern, arm.pattern.names[j]
+                            )
+                        )
+                    )
             for j in range(arm.body.len):
-                collect_declarations(arm.body[j], out)
+                collect_declarations(text, arm.body[j], out)
 
 fn collect_assignments(stmt ref ast.Stmt, out vec(ref NamedSpan)):
     if stmt.tag == ast.StmtTag.Assign:
@@ -3001,17 +3265,6 @@ fn hint_type_at(analysis ref Analysis, start i32, end i32) str:
         var h = analysis.typed.hints[i]
         if h.span.file == file and h.span.start == start and h.span.end == end:
             return parse_hint_type(h.text)
-    var best = 0 as ref Hint
-    var best_len = 2147483647
-    for i in range(analysis.typed.hints.len):
-        var h = analysis.typed.hints[i]
-        if h.span.file == file and h.span.start <= start and end <= h.span.end:
-            var length = h.span.end - h.span.start
-            if length < best_len:
-                best_len = length
-                best = h
-    if best != 0 as ref Hint:
-        return parse_hint_type(best.text)
     return ""
 
 fn type_expr_has_generic_name(ty ref ast.TypeExpr) bool:
@@ -3034,7 +3287,7 @@ fn type_expr_has_generic_name(ty ref ast.TypeExpr) bool:
     return false
 
 fn is_generic_name(name str) bool:
-    if name.len < 2:
+    if name.len == 0:
         return false
     var p = name.ptr()
     if p[0] < 65 or p[0] > 90:
@@ -3061,7 +3314,11 @@ fn find_scope_in_methods(
                 params.push(
                     make NamedSpan(
                         method.params[j].name,
-                        method.params[j].span
+                        decl_name_span(
+                            text,
+                            method.params[j].span,
+                            method.params[j].name
+                        )
                     )
                 )
             var generic = outer_generic or method.generics.len > 0
@@ -3098,7 +3355,14 @@ fn find_scope_in_items(
                 var params = vec(ref NamedSpan)(0)
                 for j in range(item.params.len):
                     params.push(
-                        make NamedSpan(item.params[j].name, item.params[j].span)
+                        make NamedSpan(
+                            item.params[j].name,
+                            decl_name_span(
+                                text,
+                                item.params[j].span,
+                                item.params[j].name
+                            )
+                        )
                     )
                 var generic = item.generics.len > 0
                     or item.where_clauses.len > 0
@@ -3229,7 +3493,7 @@ fn scope_visible(
             return true
     var decls = vec(ref NamedSpan)(0)
     for i in range(scope.body.len):
-        collect_declarations(scope.body[i], decls)
+        collect_declarations(text, scope.body[i], decls)
     for i in range(decls.len):
         if decls[i].name == name:
             var dl = line_of(text, decls[i].span.start)
@@ -3286,7 +3550,7 @@ fn collect_function_names(items vec(ref ast.Item), out vec(str)):
                 collect_function_names(item.else_block.items, out)
 
 fn dedent(source str) str:
-    var lines = string.split(source, "\n")
+    var lines = string.lines(source)
     var min_indent = 2147483647
     for i in range(lines.len):
         if string.trim(lines[i]) == "":
@@ -3315,7 +3579,7 @@ fn leading_indent(line str) str:
     return util.str_sub(line, 0, n)
 
 fn expression_body(source str) str:
-    var lines = string.split(source, "\n")
+    var lines = string.lines(source)
     var first = ""
     if lines.len > 0:
         first = lines[0]
@@ -3403,7 +3667,7 @@ fn extract_statements(
     )
     var declared = vec(ref NamedSpan)(0)
     for i in range(selected.len):
-        collect_declarations(selected[i], declared)
+        collect_declarations(text, selected[i], declared)
     var uses = scan_identifiers(text, slice_start, slice_end)
     var scope = find_local_scope(doc.direct, text, first, last)
     if !scope.found or scope.generic:

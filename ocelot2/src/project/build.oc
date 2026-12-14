@@ -3,8 +3,11 @@
 
 use ../util
 use manifest
+use runes
 use std/string
 use std/process
+
+extern "C" fn oc_time_monotonic_ns() i64 :: "oc_time_monotonic_ns"
 
 export type BuildEnv:
     version  str
@@ -37,42 +40,57 @@ fn shell_quote(text str) str:
     out.push(39)
     return out.to_str()
 
+fn command_trimmed(command str) str:
+    var result = process.output(command + " 2>/dev/null")
+    var output = result else:
+        return ""
+    if output.status != 0:
+        return ""
+    return string.trim(output.text)
+
+fn svn_revision(dir str) str:
+    var value = command_trimmed(
+        "cd " + shell_quote(dir)
+        + " && svn info --show-item revision --non-interactive"
+    )
+    if value != "":
+        return value
+    var text = command_trimmed(
+        "cd " + shell_quote(dir) + " && svn info --non-interactive"
+    )
+    var lines = string.lines(text)
+    for i in range(lines.len):
+        var line = lines[i]
+        if util.starts_with(line, "Revision:"):
+            return string.trim(
+                util.str_sub(line, 9, line.len as i32)
+            )
+    return ""
+
 export fn vcs_hash(root str) str:
     var dir = util.normalize_path(root)
     for depth in range(64):
         if util.file_exists(util.join_path(dir, ".git")):
-            var value = string.trim(
-                util.command_output(
-                    "git -C " + shell_quote(dir) + " rev-parse --short HEAD 2>/dev/null"
-                )
+            var value = command_trimmed(
+                "git -C " + shell_quote(dir) + " rev-parse --short HEAD"
             )
             if value != "":
                 return value
-        if util.file_exists(util.join_path(dir, ".veins"))
-            or util.file_exists(util.join_path(dir, ".vn")):
-            var value = string.trim(
-                util.command_output(
-                    "cd " + shell_quote(dir) + " && vn hash -short 2>/dev/null"
-                )
+        if util.file_exists(util.join_path(dir, ".veins")):
+            var value = command_trimmed(
+                "cd " + shell_quote(dir) + " && vn hash -short"
             )
             if value != "":
                 return value
         if util.file_exists(util.join_path(dir, ".hg")):
-            var value = string.trim(
-                util.command_output(
-                    "hg --cwd " + shell_quote(dir)
-                    + " log -r . --template '{node|short}' 2>/dev/null"
-                )
+            var value = command_trimmed(
+                "hg --cwd " + shell_quote(dir)
+                + " log -r . --template '{node|short}'"
             )
             if value != "":
                 return value
         if util.file_exists(util.join_path(dir, ".svn")):
-            var value = string.trim(
-                util.command_output(
-                    "svn info --show-item revision --non-interactive "
-                    + shell_quote(dir) + " 2>/dev/null"
-                )
-            )
+            var value = svn_revision(dir)
             if value != "":
                 return value
         var parent = util.dirname(dir)
@@ -91,55 +109,59 @@ fn tokenize_command(command str) Result(vec(str), Err):
     var current = vec(u8)(0)
     var has_token = false
     var quote = 0
-    var data = command.ptr()
+    var count = command.rune_len()
     var i = 0
-    for i < command.len as i32:
-        var c = data[i as usize]
+    for i < count:
+        var rune = command.rune_at(i as usize)
+        var cp = rune as u32
         if quote == 39:
-            if c == 39:
+            if cp == 39:
                 quote = 0
             else:
-                current.push(c)
+                string.push_rune(current, rune)
         elif quote == 34:
-            if c == 34:
+            if cp == 34:
                 quote = 0
-            elif c == 92:
+            elif cp == 92:
                 i += 1
-                if i < command.len as i32:
-                    var next = data[i as usize]
-                    if next == 34 or next == 92 or next == 36 or next == 96:
-                        current.push(next)
-                    elif next == 10:
+                if i < count:
+                    var next_rune = command.rune_at(i as usize)
+                    var next_cp = next_rune as u32
+                    if next_cp == 34 or next_cp == 92 or next_cp == 36
+                        or next_cp == 96:
+                        string.push_rune(current, next_rune)
+                    elif next_cp == 10:
                         pass
                     else:
                         current.push(92)
-                        current.push(next)
+                        string.push_rune(current, next_rune)
                 else:
                     current.push(92)
             else:
-                current.push(c)
+                string.push_rune(current, rune)
         else:
-            if c == 39 or c == 34:
-                quote = c
+            if cp == 39 or cp == 34:
+                quote = cp as i32
                 has_token = true
-            elif c == 92:
+            elif cp == 92:
                 i += 1
-                if i < command.len as i32:
-                    current.push(data[i as usize])
+                if i < count:
+                    string.push_rune(current, command.rune_at(i as usize))
                     has_token = true
-            elif c == 32 or c == 9 or c == 10 or c == 13:
+            elif runes.is_whitespace(cp):
                 if has_token:
                     args.push(current.to_str())
                     current.clear()
                     has_token = false
-            elif c == 62 or c == 60:
+            elif cp == 62 or cp == 60:
                 return Err.Message("redirection is not allowed in computed commands")
-            elif c == 124 or c == 38 or c == 59:
+            elif cp == 124 or cp == 38 or cp == 59:
                 return Err.Message(
-                    "command separators are not allowed in computed commands"
+                    "`" + string.from_rune(rune)
+                    + "` is not allowed in computed commands"
                 )
             else:
-                current.push(c)
+                string.push_rune(current, rune)
                 has_token = true
         i += 1
     if quote != 0:
@@ -149,6 +171,28 @@ fn tokenize_command(command str) Result(vec(str), Err):
     if has_token:
         args.push(current.to_str())
     return Fine(args)
+
+fn trim_trailing_newlines(text str) str:
+    var end = text.len as i32
+    for end > 0 and (text.ptr()[(end - 1) as usize] == 13
+        or text.ptr()[(end - 1) as usize] == 10):
+        end -= 1
+    return util.str_sub(text, 0, end)
+
+fn computed_stderr_path() str:
+    var stamp = util.int_text(oc_time_monotonic_ns())
+    var path = util.join_path(
+        util.temp_dir(),
+        ".ocelot-computed-" + stamp
+    )
+    var suffix = 0
+    for util.file_exists(path):
+        suffix += 1
+        path = util.join_path(
+            util.temp_dir(),
+            ".ocelot-computed-" + stamp + "-" + util.int_text(suffix as i64)
+        )
+    return path
 
 export fn run_computed(root str, command str) Result(str, Err):
     var args = tokenize_command(command)?
@@ -162,18 +206,31 @@ export fn run_computed(root str, command str) Result(str, Err):
         if i > 0:
             line.push(32)
         util.push_text(line, shell_quote(args[i]))
-    var full = "cd " + shell_quote(root) + " && " + line.to_str() + " 2>&1"
+    var errfile = computed_stderr_path()
+    var full = "cd " + shell_quote(root) + " && " + line.to_str()
+        + " 2> " + shell_quote(errfile)
     var result = process.output(full)
     var output = result else:
+        util.remove_file(errfile)
         return Err.Message("cannot run computed command `" + command + "`")
+    var stderr = ""
+    match util.read_text(errfile):
+        Some(value):
+            stderr = value
+        None:
+            pass
+    util.remove_file(errfile)
     if output.status != 0:
-        var detail = string.trim(output.text)
+        var detail = string.trim(stderr)
         if detail == "":
-            detail = "exit status " + util.int_text(output.status as i64)
+            return Err.Message(
+                "computed command `" + command + "` failed with exit status: "
+                + util.int_text(output.status as i64)
+            )
         return Err.Message(
             "computed command `" + command + "` failed: " + detail
         )
-    return Fine(string.trim_end(output.text))
+    return Fine(trim_trailing_newlines(output.text))
 
 test "computed tokenizer":
     var args = tokenize_command("jj log -T 'commit_id ++ \"\\n\"'") else:

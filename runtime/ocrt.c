@@ -1603,7 +1603,7 @@ void oc_rt_init(void)
     if (initialized)
         return;
     initialized = 1;
-    heap_bytes = (size_t)env_u32("OC_HEAP_MB", 256) << 20;
+    heap_bytes = (size_t)env_u32("OC_HEAP_MB", 384) << 20;
     if (heap_bytes < (16u << 20))
         heap_bytes = 16u << 20;
     heap_bytes &= ~(size_t)(OC_BLOCK_SIZE - 1);

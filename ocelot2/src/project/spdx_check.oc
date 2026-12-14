@@ -1,0 +1,176 @@
+## SPDX license expression validation matching the Rust manifest oracle.
+
+use ../util
+use runes
+use std/string
+
+export type Check:
+    kind i32
+    text str
+
+type SPDX:
+    tokens      vec(str)
+    cursor      i32
+    unknown     str
+    unknown_set bool
+
+fn known_license(token str) bool:
+    if token == "0BSD" or token == "AFL-3.0" or token == "AGPL-1.0-only"
+        or token == "AGPL-1.0-or-later" or token == "AGPL-3.0-only"
+        or token == "AGPL-3.0-or-later":
+        return true
+    if token == "Apache-1.1" or token == "Apache-2.0" or token == "Artistic-2.0"
+        or token == "BSD-2-Clause" or token == "BSD-3-Clause"
+        or token == "BSD-4-Clause" or token == "BSL-1.0":
+        return true
+    if token == "CC-BY-3.0" or token == "CC-BY-4.0" or token == "CC-BY-SA-3.0"
+        or token == "CC-BY-SA-4.0" or token == "CC0-1.0"
+        or token == "CDDL-1.0" or token == "CDDL-1.1":
+        return true
+    if token == "EPL-1.0" or token == "EPL-2.0" or token == "EUPL-1.1"
+        or token == "EUPL-1.2" or token == "GPL-1.0-only"
+        or token == "GPL-1.0-or-later" or token == "GPL-2.0-only"
+        or token == "GPL-2.0-or-later":
+        return true
+    if token == "GPL-3.0-only" or token == "GPL-3.0-or-later" or token == "ISC"
+        or token == "LGPL-2.0-only" or token == "LGPL-2.0-or-later"
+        or token == "LGPL-2.1-only" or token == "LGPL-2.1-or-later":
+        return true
+    if token == "LGPL-3.0-only" or token == "LGPL-3.0-or-later" or token == "MIT"
+        or token == "MPL-1.1" or token == "MPL-2.0" or token == "MS-PL"
+        or token == "MS-RL" or token == "NCSA" or token == "NOASSERTION":
+        return true
+    if token == "OFL-1.1" or token == "PostgreSQL" or token == "Python-2.0"
+        or token == "Ruby" or token == "Unlicense" or token == "WTFPL"
+        or token == "X11" or token == "Zlib":
+        return true
+    return false
+
+fn known_exception(token str) bool:
+    if token == "Autoconf-exception-3.0" or token == "Bison-exception-2.2"
+        or token == "Classpath-exception-2.0" or token == "GCC-exception-3.1"
+        or token == "LLVM-exception" or token == "OpenJDK-assembly-exception-1.0"
+        or token == "Universal-FOSS-exception-1.0":
+        return true
+    return false
+
+fn tokenize(expression str) Result(vec(str), Err):
+    var tokens = vec(str)(0)
+    var current = vec(u8)(0)
+    var count = expression.rune_len()
+    for i in range(count):
+        var rune = expression.rune_at(i)
+        var cp = rune as u32
+        if runes.is_whitespace(cp):
+            if current.len > 0:
+                tokens.push(current.to_str())
+                current.clear()
+        elif cp == 40 or cp == 41:
+            if current.len > 0:
+                tokens.push(current.to_str())
+                current.clear()
+            var one = vec(u8)(0)
+            one.push(cp as u8)
+            tokens.push(one.to_str())
+        elif (cp >= 48 and cp <= 57) or (cp >= 65 and cp <= 90)
+            or (cp >= 97 and cp <= 122) or cp == 46 or cp == 43 or cp == 45:
+            current.push(cp as u8)
+        else:
+            return Err.Message(
+                "unexpected character `" + string.from_rune(rune) + "`"
+            )
+    if current.len > 0:
+        tokens.push(current.to_str())
+    if tokens.len == 0:
+        return Err.Message("expression is empty")
+    return Fine(tokens)
+
+fn license_token(token str) bool:
+    if token == "":
+        return false
+    var data = token.ptr()
+    for i in range(token.len):
+        var c = data[i]
+        var ok = (c >= 48 and c <= 57) or (c >= 65 and c <= 90)
+            or (c >= 97 and c <= 122) or c == 46 or c == 43 or c == 45
+        if !ok:
+            return false
+    return true
+
+fn parse_or(p ref SPDX) Result(bool, Err):
+    parse_and(p)?
+    for:
+        if p.cursor < p.tokens.len and p.tokens[p.cursor as usize] == "OR":
+            p.cursor += 1
+            parse_and(p)?
+        else:
+            break
+    return Fine(true)
+
+fn parse_and(p ref SPDX) Result(bool, Err):
+    parse_factor(p)?
+    for:
+        if p.cursor < p.tokens.len and p.tokens[p.cursor as usize] == "AND":
+            p.cursor += 1
+            parse_factor(p)?
+        else:
+            break
+    return Fine(true)
+
+fn parse_factor(p ref SPDX) Result(bool, Err):
+    if p.cursor >= p.tokens.len:
+        return Err.Message("unexpected end of expression")
+    var token = p.tokens[p.cursor as usize]
+    if token == "(":
+        p.cursor += 1
+        parse_or(p)?
+        if p.cursor >= p.tokens.len or p.tokens[p.cursor as usize] != ")":
+            return Err.Message("missing `)`")
+        p.cursor += 1
+        return Fine(true)
+    if token == ")":
+        return Err.Message("unexpected `)`")
+    if !license_token(token):
+        return Err.Message("invalid license identifier `" + token + "`")
+    if !known_license(token) and !util.starts_with(token, "LicenseRef-"):
+        p.unknown = token
+        p.unknown_set = true
+    p.cursor += 1
+    if p.cursor < p.tokens.len and p.tokens[p.cursor as usize] == "WITH":
+        p.cursor += 1
+        if p.cursor >= p.tokens.len:
+            return Err.Message("expected a license exception after `WITH`")
+        var exception = p.tokens[p.cursor as usize]
+        if !license_token(exception):
+            return Err.Message(
+                "invalid license exception `" + exception + "`"
+            )
+        if !known_exception(exception)
+            and !util.starts_with(exception, "LicenseRef-"):
+            p.unknown = exception
+            p.unknown_set = true
+        p.cursor += 1
+    return Fine(true)
+
+export fn check(expression str) ref Check:
+    var tokens = vec(str)(0)
+    match tokenize(expression):
+        Fine(value):
+            tokens = value
+        Err(e):
+            if e is Message(message):
+                return make Check(2, message)
+    var p = make SPDX(tokens, 0, "", false)
+    match parse_or(p):
+        Err(e):
+            if e is Message(message):
+                return make Check(2, message)
+        Fine(_):
+            pass
+    if p.cursor != p.tokens.len:
+        return make Check(
+            2, "unexpected token `" + p.tokens[p.cursor as usize] + "`"
+        )
+    if p.unknown_set:
+        return make Check(1, p.unknown)
+    return make Check(0, "")

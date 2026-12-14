@@ -4,10 +4,14 @@ use ../ast/ast
 use ../ast/lexer
 use ../ast/parser
 use ../frontend/diag
+use ../project/package
 use ../util
 use common
 use manifest_lint
 use std/string
+
+extern "C" fn isatty(fd i32) i32 :: "isatty"
+extern "C" fn oc_stdio_ewrite(text str) bool :: "oc_stdio_ewrite"
 
 const LINT_MATCH = "L001"
 const LINT_VOID = "L002"
@@ -45,41 +49,109 @@ type ArmRole:
     has_binding bool
 
 export fn run(path str, fix bool) i32:
+    var diag_format = "pretty"
+    var ascii = false
+    var color_mode = "auto"
+    var args = util.cli_args()
+    var i = 1
+    for i < args.len:
+        var a = args[i]
+        if a == "-diag" and i + 1 < args.len:
+            i += 1
+            diag_format = args[i]
+        elif a == "-color" and i + 1 < args.len:
+            i += 1
+            color_mode = args[i]
+        elif a == "-ascii":
+            ascii = true
+        i += 1
+    var color = false
+    if color_mode == "always":
+        color = true
+    elif color_mode == "never":
+        color = false
+    else:
+        color = isatty(1) != 0
+    return run_with(path, fix, diag_format, ascii, color)
+
+export fn run_with(
+    path        str,
+    fix         bool,
+    diag_format str,
+    ascii       bool,
+    color       bool
+) i32:
     if path == "":
-        path = util.current_dir()
+        var lookup = package.discover(util.current_dir())
+        if lookup.err != "":
+            util.eprint("ocelot: " + lookup.err)
+            return 2
+        if lookup.project != 0 as ref package.Project:
+            return lint_manifest(
+                util.join_path(lookup.project.root, "ocelot.toml")
+            )
+        util.eprint("ocelot: no input file")
+        return 2
+    if util.basename(path) == "ocelot.toml":
+        return lint_manifest(path)
     if common.is_dir(path):
-        var files = common.list_oc_files(path)
+        var files = vec(str)(0)
+        match common.list_oc_files(path):
+            Fine(value):
+                files = value
+            Err(e):
+                if e is Message(message):
+                    util.eprint("ocelot: " + message)
+                else:
+                    util.eprint("ocelot: cannot read " + path)
+                return 2
         var code = 0
         for i in range(files.len):
-            var value = lint_file(files[i], fix)
+            var value = lint_file(
+                files[i], fix, diag_format, ascii, color
+            )
             if value > code:
                 code = value
         var manifest = util.join_path(path, "ocelot.toml")
-        if util.file_exists(manifest):
+        if common.is_file(manifest):
             var value = lint_manifest(manifest)
             if value > code:
                 code = value
         return code
-    if util.basename(path) == "ocelot.toml":
-        return lint_manifest(path)
-    return lint_file(path, fix)
+    return lint_file(path, fix, diag_format, ascii, color)
 
-fn lint_file(path str, fix bool) i32:
+fn lint_file(
+    path        str,
+    fix         bool,
+    diag_format str,
+    ascii       bool,
+    color       bool
+) i32:
     var text = util.read_text(path) else:
-        util.eprint("ocelot: cannot read " + path)
+        util.eprint(
+            "ocelot: cannot read " + path
+            + common.error_suffix(common.read_error_detail(path))
+        )
         return 2
     if fix:
         var findings = vec(ref Finding)(0)
-        var fixed = fix_text(text, findings) else:
+        var fixed = fix_text(
+            path, text, findings, diag_format, ascii, color
+        ) else:
             return 1
-        for i in range(findings.len):
-            print_finding(path, findings[i], true)
         if fixed != text:
             if !util.write_text(path, fixed):
-                util.eprint("ocelot: cannot write " + path)
+                util.eprint(
+                    "ocelot: cannot write " + path
+                    + common.error_suffix(common.write_error_detail(path))
+                )
                 return 2
+        for i in range(findings.len):
+            print_finding(path, findings[i], true)
         return 0
-    var findings = check_text(text) else:
+    var findings = check_text(
+        path, text, diag_format, ascii, color
+    ) else:
         return 1
     for i in range(findings.len):
         print_finding(path, findings[i], false)
@@ -120,7 +192,10 @@ fn escape_json(text str) str:
 
 fn lint_manifest(path str) i32:
     var text = util.read_text(path) else:
-        util.eprint("ocelot: cannot read " + path)
+        util.eprint(
+            "ocelot: cannot read " + path
+            + common.error_suffix(common.read_error_detail(path))
+        )
         return 2
     var raw = manifest_lint.lint_text(text)
     var findings = vec(ref Finding)(0)
@@ -167,16 +242,68 @@ fn version_valid(value str) bool:
                 return false
     return true
 
-fn check_text(text str) Option(vec(ref Finding)):
+fn severity_name(severity diag.Severity) str:
+    if severity == diag.Severity.Error:
+        return "error"
+    if severity == diag.Severity.Warning:
+        return "warning"
+    return "note"
+
+fn print_parse_diagnostics(
+    d           ref diag.Diags,
+    path        str,
+    text        str,
+    diag_format str,
+    ascii       bool,
+    color       bool
+):
+    if d.items.len == 0:
+        return
+    if diag_format == "json":
+        for i in range(d.items.len):
+            var item = d.items[i]
+            util.eprint(
+                "{\"code\":\"" + util.json_escape(item.code)
+                + "\",\"message\":\"" + util.json_escape(item.message) + "\"}"
+            )
+        return
+    if diag_format == "short":
+        for i in range(d.items.len):
+            var item = d.items[i]
+            if item.span.file < 0:
+                util.eprint(
+                    "error[" + item.code + "]: " + item.message
+                )
+                continue
+            var lc = util.line_col(text, item.span.start)
+            var line = util.line_of(lc)
+            var col = util.col_of(lc)
+            util.eprint(
+                path + ":" + util.int_text(line as i64) + ":"
+                + util.int_text(col as i64) + ": "
+                + severity_name(item.severity) + "[" + item.code + "]: "
+                + item.message
+            )
+        return
+    var paths = vec(str)(0)
+    paths.push(path)
+    var texts = vec(str)(0)
+    texts.push(text)
+    for i in range(d.items.len):
+        oc_stdio_ewrite(diag.render(d.items[i], paths, texts, ascii, color))
+
+fn check_text(
+    path        str,
+    text        str,
+    diag_format str,
+    ascii       bool,
+    color       bool
+) Option(vec(ref Finding)):
     var d = diag.diags_new()
     var tokens = lexer.lex(0, text, d)
     var module = parser.parse(0, tokens, d)
     if diag.has_errors(d):
-        var paths = vec(str)(0)
-        paths.push("<input>")
-        var texts = vec(str)(0)
-        texts.push(text)
-        diag.print_diagnostics(d, paths, texts, "short", false, false)
+        print_parse_diagnostics(d, path, text, diag_format, ascii, color)
         return None
     var items = collect(text, module)
     var findings = vec(ref Finding)(0)
@@ -185,7 +312,14 @@ fn check_text(text str) Option(vec(ref Finding)):
     sort_findings(findings)
     return Some(findings)
 
-fn fix_text(text str, findings vec(ref Finding)) Option(str):
+fn fix_text(
+    path        str,
+    text        str,
+    findings    vec(ref Finding),
+    diag_format str,
+    ascii       bool,
+    color       bool
+) Option(str):
     var current = text
     for round in range(128):
         var d = diag.diags_new()
@@ -193,11 +327,9 @@ fn fix_text(text str, findings vec(ref Finding)) Option(str):
         var module = parser.parse(0, tokens, d)
         if diag.has_errors(d):
             if current == text:
-                var paths = vec(str)(0)
-                paths.push("<input>")
-                var texts = vec(str)(0)
-                texts.push(text)
-                diag.print_diagnostics(d, paths, texts, "short", false, false)
+                print_parse_diagnostics(
+                    d, path, text, diag_format, ascii, color
+                )
                 return None
             break
         var items = collect(current, module)
@@ -338,7 +470,6 @@ fn match_value_text(line str) str:
             break
         elif ch == 58:
             colon = i
-            break
     if colon < 0:
         return ""
     var value = string.trim(util.str_sub(rest, 0, colon))
@@ -584,12 +715,22 @@ fn dedent_into(
             util.push_text(out, util.str_sub(raw, remove, raw.len as i32))
             util.push_text(out, newline)
 
+fn match_keyword_boundary(text str, start i32) bool:
+    if !util.starts_with(util.str_sub(text, start, text.len as i32), "match"):
+        return false
+    var after = start + 5
+    if after < text.len as i32:
+        var b = text.ptr()[after]
+        if util.is_alnum(b) or b == 95:
+            return false
+    return true
+
 fn unwrap_match_edit(stmt ref ast.Stmt, text str, names ref util.Map(i32)) ref Edit:
     var arms = stmt.arms
     if arms.len != 2:
         return 0 as ref Edit
     var start = stmt.span.start
-    if !util.starts_with(util.str_sub(text, start, text.len as i32), "match"):
+    if !match_keyword_boundary(text, start):
         return 0 as ref Edit
     var lines = build_lines(text)
     var match_line = line_of(lines, start)
@@ -738,7 +879,7 @@ fn match_edit(stmt ref ast.Stmt, text str) ref Edit:
     if arms.len == 0:
         return 0 as ref Edit
     var start = stmt.span.start
-    if !util.starts_with(util.str_sub(text, start, text.len as i32), "match"):
+    if !match_keyword_boundary(text, start):
         return 0 as ref Edit
     var lines = build_lines(text)
     var match_line = line_of(lines, start)

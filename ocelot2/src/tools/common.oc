@@ -1,9 +1,16 @@
 ## Shared helpers for the self-hosted tooling commands.
 
 use ../util
+use ../stdloc
 use std/path
+use std/process
 use std/string
 use std/stdio
+
+extern "C" fn oc_fs_list_dir(path str) ptr(ptr(u8)) :: "oc_fs_list_dir"
+extern "C" fn oc_fs_free_list(list ptr(ptr(u8))) void :: "oc_fs_free_list"
+extern "C" fn oc_fs_is_dir(path str) bool :: "oc_fs_is_dir"
+extern "C" fn oc_fs_is_file(path str) bool :: "oc_fs_is_file"
 
 export fn quote(text str) str:
     var out = vec(u8)(0)
@@ -18,56 +25,170 @@ export fn quote(text str) str:
     return out.to_str()
 
 export fn is_dir(path str) bool:
-    return util.run_command("test -d " + quote(path)) == 0
+    return oc_fs_is_dir(path)
 
 export fn is_file(path str) bool:
-    return util.run_command("test -f " + quote(path)) == 0
+    return oc_fs_is_file(path)
 
-export fn list_oc_files(root str) vec(str):
+fn cstr_len(value ptr(u8)) usize:
+    var n usize = 0
+    for:
+        if value[n] == 0:
+            break
+        n += 1
+    return n
+
+fn cstr_to_str(value ptr(u8)) str:
+    var out = vec(u8)(0)
+    var n = cstr_len(value)
+    for i in range(n):
+        out.push(value[i])
+    return out.to_str()
+
+fn sort_strings(items vec(str)) vec(str):
     var out = vec(str)(0)
-    var text = util.command_output(
-        "find " + quote(root) + " -type f -name '*.oc' 2>/dev/null | sort"
-    )
-    var lines = string.lines(text)
-    for i in range(lines.len):
-        var p = lines[i]
-        if p == "":
-            continue
-        if util.str_index(p, "/.git/") >= 0 or util.str_index(p, "/target/") >= 0
-            or util.str_index(p, "/lib/") >= 0 or util.ends_with(p, "-docs")
-            or util.str_index(p, "/-docs/") >= 0:
-            continue
-        out.push(p)
+    for i in range(items.len):
+        out.push(items[i])
+    for i in range(1, out.len):
+        var value = out[i]
+        var j = i
+        for j > 0 and string.compare(out[j - 1], value) > 0:
+            out[j] = out[j - 1]
+            j -= 1
+        out[j] = value
     return out
 
-export fn list_dir_entries(root str) vec(str):
+export fn list_dir_entries(root str) Result(vec(str), Err):
     var out = vec(str)(0)
-    var text = util.command_output("ls -1A " + quote(root) + " 2>/dev/null")
-    var lines = string.lines(text)
-    for i in range(lines.len):
-        if lines[i] != "":
-            out.push(lines[i])
-    return out
+    var list = oc_fs_list_dir(root)
+    if list == 0 as ptr(ptr(u8)):
+        return Err.Message(
+            "cannot read " + root + error_suffix(dir_error_detail(root))
+        )
+    var i usize = 0
+    for:
+        if list[i] == 0 as ptr(u8):
+            break
+        out.push(cstr_to_str(list[i]))
+        i += 1
+    oc_fs_free_list(list)
+    return Fine(sort_strings(out))
+
+fn skip_oc_dir(name str) bool:
+    return name == "lib" or name == "target" or util.starts_with(name, ".")
+
+fn collect_oc_files(root str, out vec(str)) Result(bool, Err):
+    var names = vec(str)(0)
+    match list_dir_entries(root):
+        Fine(items):
+            names = items
+        Err(e):
+            if e is Message(text):
+                return Err.Message(text)
+            return Err.Message("cannot read " + root)
+    for i in range(names.len):
+        var name = names[i]
+        var path = util.join_path(root, name)
+        if is_dir(path):
+            if skip_oc_dir(name):
+                continue
+            match collect_oc_files(path, out):
+                Fine(_):
+                    pass
+                Err(e):
+                    if e is Message(text):
+                        return Err.Message(text)
+                    return Err.Message("cannot read " + path)
+        elif is_file(path) and util.ends_with(name, ".oc"):
+            out.push(path)
+    return Fine(true)
+
+export fn list_oc_files(root str) Result(vec(str), Err):
+    var out = vec(str)(0)
+    match collect_oc_files(root, out):
+        Fine(_):
+            pass
+        Err(e):
+            if e is Message(text):
+                return Err.Message(text)
+            return Err.Message("cannot read " + root)
+    return Fine(sort_strings(out))
 
 export fn find_ocelib() str:
-    var explicit = util.env_get("OCELIB")
-    if explicit != "" and util.file_exists(util.join_path(explicit, "fs/mod.oc")):
-        return util.normalize_path(explicit)
-    var args = util.cli_args()
-    if args.len > 0:
-        var exe_dir = util.dirname(args[0])
-        for depth in range(5):
-            var candidate = util.join_path(exe_dir, "ocelib")
-            if util.file_exists(util.join_path(candidate, "fs/mod.oc")):
-                return util.normalize_path(candidate)
-            exe_dir = util.join_path(exe_dir, "..")
-    var dir = util.current_dir()
-    for depth in range(5):
-        var candidate = util.join_path(dir, "ocelib")
-        if util.file_exists(util.join_path(candidate, "fs/mod.oc")):
-            return util.normalize_path(candidate)
-        dir = util.join_path(dir, "..")
-    return ""
+    return stdloc.find_std_root()
+
+export fn canonical_path(path str) str:
+    if path == "":
+        return ""
+    if !util.file_exists(path):
+        return util.normalize_path(path)
+    match process.output("realpath " + quote(path) + " 2>/dev/null"):
+        Fine(value):
+            if value.status == 0:
+                var resolved = string.trim(value.text)
+                if resolved != "":
+                    return resolved
+        Err(_):
+            pass
+    var dir = util.dirname(path)
+    var base = util.basename(path)
+    match process.output("cd " + quote(dir) + " 2>/dev/null && pwd -P"):
+        Fine(value):
+            if value.status == 0:
+                var resolved = string.trim(value.text)
+                if resolved != "":
+                    if base == "":
+                        return util.normalize_path(resolved)
+                    return util.normalize_path(util.join_path(resolved, base))
+        Err(_):
+            pass
+    return util.normalize_path(path)
+
+fn error_detail(text str) str:
+    var trimmed = string.trim(text)
+    if trimmed == "":
+        return ""
+    var lines = string.lines(trimmed)
+    if lines.len > 0:
+        trimmed = lines[0]
+    var at = -1
+    var p = trimmed.ptr()
+    for i in range(trimmed.len):
+        if p[i] == 58 and i + 1 < trimmed.len and p[i + 1] == 32:
+            at = i as i32
+    if at >= 0 and at + 2 <= trimmed.len as i32:
+        return string.trim(util.str_sub(trimmed, at + 2, trimmed.len as i32))
+    return trimmed
+
+export fn read_error_detail(path str) str:
+    match process.output("cat " + quote(path) + " 2>&1 1>/dev/null"):
+        Fine(value):
+            return error_detail(value.text)
+        Err(_):
+            return ""
+
+export fn write_error_detail(path str) str:
+    match process.output("sh -c " + quote(": >> " + quote(path)) + " 2>&1"):
+        Fine(value):
+            if value.status == 0:
+                return ""
+            return error_detail(value.text)
+        Err(_):
+            return ""
+
+export fn dir_error_detail(path str) str:
+    match process.output("ls -1A " + quote(path) + " 2>&1"):
+        Fine(value):
+            if value.status == 0:
+                return ""
+            return error_detail(value.text)
+        Err(_):
+            return ""
+
+export fn error_suffix(detail str) str:
+    if detail == "":
+        return ""
+    return ": " + detail
 
 export fn read_or(path str, fallback str) str:
     var text = util.read_text(path) else:
