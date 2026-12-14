@@ -310,17 +310,18 @@ export fn run() i32:
         "end",
         util.int_text(loaded.paths.len as i64) + " file(s), " + elapsed(load_start)
     )
-    if d.items.len > 0:
-        diag.print_diagnostics(
-            d,
-            loaded.paths,
-            loaded.texts,
-            opts.diag_format,
-            opts.ascii,
-            color_enabled(opts)
-        )
-    if diag.has_errors(d) or (opts.werror and diag.has_warnings(d)):
-        return 1
+    if loaded.paths.len == 0:
+        if d.items.len > 0:
+            diag.print_diagnostics(
+                d,
+                loaded.paths,
+                loaded.texts,
+                opts.diag_format,
+                opts.ascii,
+                color_enabled(opts)
+            )
+        if diag.has_errors(d) or (opts.werror and diag.has_warnings(d)):
+            return 1
     var module_name = util.basename(opts.file)
     var dot = util.str_index(module_name, ".")
     if dot >= 0:

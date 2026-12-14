@@ -69,11 +69,18 @@ fn eat(p ref Parser, k lexer.TokenKind) bool:
 fn expect(p ref Parser, k lexer.TokenKind, what str) bool:
     if eat(p, k):
         return true
-    error_here(p, "expected " + what)
+    error_with(
+        p,
+        "E0100",
+        "expected " + what + ", found " + describe_tok(peek_tok(p))
+    )
     return false
 
+fn error_with(p ref Parser, code str, msg str):
+    diag.error(p.d, code, msg, span(p))
+
 fn error_here(p ref Parser, msg str):
-    diag.error(p.d, "E0102", msg, span(p))
+    error_with(p, "E0102", msg)
 
 fn expect_ident(p ref Parser, what str) ref lexer.Token:
     var t = peek_tok(p)
@@ -83,7 +90,11 @@ fn expect_ident(p ref Parser, what str) ref lexer.Token:
     if t.kind == lexer.TokenKind.KwSelf:
         bump(p)
         return t
-    error_here(p, "expected " + what)
+    error_with(
+        p,
+        "E0101",
+        "expected " + what + ", found " + describe_tok(t)
+    )
     return t
 
 fn expect_module_part(p ref Parser) str:
@@ -207,9 +218,37 @@ fn expect_member_name(p ref Parser) ref NameSpan:
     if text != "":
         bump(p)
         return make NameSpan(text, ast.Span(p.file, t.start, t.end))
-    error_here(p, "expected member name")
+    error_with(
+        p,
+        "E0101",
+        "expected member name, found " + describe_tok(t)
+    )
     bump(p)
     return make NameSpan("<error>", ast.Span(p.file, t.start, t.end))
+
+fn describe_tok(t ref lexer.Token) str:
+    var k = t.kind
+    if k == lexer.TokenKind.Ident:
+        return "`" + t.text + "`"
+    if k == lexer.TokenKind.Int:
+        if t.text != "":
+            return "`" + t.text + "`"
+        return "`" + util.int_text(t.ival) + "`"
+    if k == lexer.TokenKind.Float:
+        return "`" + t.text + "`"
+    if k == lexer.TokenKind.Str:
+        return "a string"
+    if k == lexer.TokenKind.Rune:
+        return "rune"
+    if k == lexer.TokenKind.Newline:
+        return "newline"
+    if k == lexer.TokenKind.Indent:
+        return "indent"
+    if k == lexer.TokenKind.Dedent:
+        return "dedent"
+    if k == lexer.TokenKind.Eof:
+        return "end of file"
+    return "`" + member_token_text(t) + "`"
 
 fn skip_newlines(p ref Parser):
     for at(p, lexer.TokenKind.Newline):
@@ -293,7 +332,7 @@ fn parse_item(p ref Parser) ref ast.Item:
             parse_extern_items(p, true, items)
             if items.len > 0:
                 return items[0]
-        error_here(p, "expected an exported declaration")
+        error_here(p, "expected `const`, `fn`, `type`, `enum`, `trait` or `extern` after `export`")
         return 0 as ref ast.Item
     if k == lexer.TokenKind.KwFn:
         return parse_fn(p, false, false, false, start)
@@ -316,7 +355,7 @@ fn parse_item(p ref Parser) ref ast.Item:
         parse_extern_items(p, false, items)
         if items.len > 0:
             return items[0]
-    error_here(p, "expected a declaration")
+    error_here(p, "expected an item declaration")
     skip_statement(p)
     return 0 as ref ast.Item
 
@@ -1379,7 +1418,7 @@ fn parse_type_expr(p ref Parser) ref ast.TypeExpr:
                     break
             expect(p, lexer.TokenKind.RParen, "`)`")
         return ast.type_named(name.name, args, ast.span_merge(start, name.span))
-    error_here(p, "expected a type")
+    error_here(p, "expected a type, found " + describe_tok(peek_tok(p)))
     bump(p)
     return ast.type_named("<error>", ast.type_vec(), start)
 
@@ -1611,7 +1650,7 @@ fn parse_primary(p ref Parser) ref ast.Expr:
                 bump(p)
                 part = "alloc_uninit"
             else:
-                error_here(p, "expected builtin name")
+                error_here(p, "expected builtin name, found " + describe_tok(peek_tok(p)))
                 break
             name = name + part
             if !eat(p, lexer.TokenKind.Dot):
@@ -1677,7 +1716,7 @@ fn parse_primary(p ref Parser) ref ast.Expr:
         bump(p)
         var v = parse_unary(p)
         return ast.expr_wrap(ast.ExprTag.Static, v, ast.span_merge(start, v.span))
-    error_here(p, "expected an expression")
+    error_here(p, "expected an expression, found " + describe_tok(peek_tok(p)))
     bump(p)
     return ast.expr_bool(false, start)
 
@@ -1804,7 +1843,7 @@ fn parse_make_type(p ref Parser) ref ast.TypeExpr:
                     break
             expect(p, lexer.TokenKind.RParen, "`)`")
         return ast.type_named(name, args, start)
-    error_here(p, "expected a type")
+    error_here(p, "expected a type, found " + describe_tok(peek_tok(p)))
     bump(p)
     return ast.type_named("<error>", ast.type_vec(), start)
 

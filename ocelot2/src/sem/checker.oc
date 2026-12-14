@@ -175,7 +175,7 @@ export fn check(
     collect(ck, m)
     check_consts(ck)
     check_static_asserts(ck)
-    check_entry(ck)
+    check_entry(ck, m)
     return ck.p
 
 export fn check_document(
@@ -274,7 +274,7 @@ fn prepare_stmts(ck ref Checker, m ref ast.Module):
             diag.error(
                 ck.d,
                 "E0205",
-                "top-level statements cannot be combined with `main`",
+                "top-level statements cannot be combined with an explicit `main` function",
                 others[0].span
             )
     else:
@@ -471,15 +471,29 @@ fn check_all_fns(ck ref Checker):
         if ck.fn_defs[i].generics.len == 0:
             instantiate_fn(ck, i, vec(i32)(0), vec(str)(0), vec(i32)(0))
 
-fn check_entry(ck ref Checker):
+fn check_entry(ck ref Checker, m ref ast.Module):
+    var main_first = -1
     var main_idx = -1
     for i in range(ck.fn_defs.len):
-        if ck.fn_defs[i].name == "main" and ck.fn_defs[i].params.len == 0
-            and ck.fn_defs[i].generics.len == 0:
-            main_idx = i
-            break
+        if ck.fn_defs[i].name == "main":
+            if main_first < 0:
+                main_first = i
+            if main_idx < 0 and ck.fn_defs[i].params.len == 0
+                and ck.fn_defs[i].generics.len == 0:
+                main_idx = i
+    if main_first < 0:
+        var sp = ast.Span(0, 0, 0)
+        if m.items.len > 0:
+            sp = m.items[0].span
+        diag.error(ck.d, "E0205", "no `main` function found", sp)
+        return
     if main_idx < 0:
-        diag.error(ck.d, "E0205", "no valid `main` function found", span_or_default(ck))
+        diag.error(
+            ck.d,
+            "E0205",
+            "`main` must be a non-generic function with no parameters",
+            ck.fn_defs[main_first].span
+        )
         return
     var id = instantiate_fn(ck, main_idx, vec(i32)(0), vec(str)(0), vec(i32)(0))
     if id >= 0:
@@ -492,11 +506,6 @@ fn check_entry(ck ref Checker):
                 "`main` must return nothing or an integer",
                 ck.fn_defs[main_idx].span
             )
-
-fn span_or_default(ck ref Checker) ast.Span:
-    if ck.static_asserts.len > 0:
-        return ck.static_asserts[0].span
-    return ast.Span(0, 0, 0)
 
 fn new_var(ck ref Checker, name str, ty i32) i32:
     var id = ck.next_var
@@ -1861,7 +1870,8 @@ fn variant_ctor(
         diag.error(
             ck.d,
             "E0321",
-            "`" + name + "` expects one argument",
+            "`" + name + "` expects 1 argument, found "
+            + util.int_text(args.len as i64),
             sp
         )
         return error_expr(ck, "E0321", "invalid enum constructor", sp)
@@ -1942,14 +1952,20 @@ fn check_enum_variant(
             return error_expr(
                 ck,
                 "E0321",
-                "`" + variant_name + "` expects one argument",
+                "`" + def.name + "." + variant_name + "` expects 1 argument, found "
+                + util.int_text(args.len as i64),
                 sp
             )
         var value = check_expr(ctx, args[0])
         unify(ck, payload_ty, value.ty, sp)
         out.a = coerce(ctx, value, payload_ty, sp)
     elif args.len != 0:
-        return error_expr(ck, "E0321", "`" + variant_name + "` takes no arguments", sp)
+        return error_expr(
+            ck,
+            "E0321",
+            "`" + def.name + "." + variant_name + "` takes no arguments",
+            sp
+        )
     return out
 
 fn check_list(ctx ref FnCtx, values vec(ref ast.Expr), sp ast.Span) ref typed.TExpr:
@@ -2284,7 +2300,7 @@ fn check_call(ctx ref FnCtx, call ref ast.Expr, sp ast.Span) ref typed.TExpr:
                         ck,
                         "E0321",
                         "function value expects " + util.int_text(n.list.len as i64)
-                        + " arguments",
+                        + " argument(s), found " + util.int_text(args.len as i64),
                         sp
                     )
                 for i in range(args.len):
@@ -2866,7 +2882,7 @@ fn check_extern_call(
             ck,
             "E0321",
             "`" + info.name + "` expects " + util.int_text(info.params.len as i64)
-            + " argument(s)",
+            + " argument(s), found " + util.int_text(args.len as i64),
             sp
         )
     if info.variadic and args.len < info.params.len:
@@ -2874,7 +2890,8 @@ fn check_extern_call(
             ck,
             "E0321",
             "`" + info.name + "` expects at least "
-            + util.int_text(info.params.len as i64) + " argument(s)",
+            + util.int_text(info.params.len as i64) + " argument(s), found "
+            + util.int_text(args.len as i64),
             sp
         )
     var out = typed.texpr_base(typed.TExprTag.Call, info.ret, sp)
@@ -3443,7 +3460,7 @@ fn check_field_call(
                     ck,
                     "E0321",
                     "function field expects " + util.int_text(fnty.list.len as i64)
-                    + " arguments",
+                    + " argument(s), found " + util.int_text(args.len as i64),
                     sp
                 )
             var callee = typed.texpr_base(typed.TExprTag.Field, fty, sp)
@@ -3633,7 +3650,9 @@ fn instantiate_inst_call(
         return error_expr(
             ck,
             "E0321",
-            "method `" + def.name + "` has the wrong arity",
+            "`" + def.name + "` expects "
+            + util.int_text((def.params.len - 1) as i64)
+            + " argument(s), found " + util.int_text(args.len as i64),
             sp
         )
     var checked = typed.texpr_vec()
@@ -3791,7 +3810,7 @@ fn instantiate_call(
                 ck,
                 "E0321",
                 "`" + def.name + "` expects at least " + util.int_text(fixed as i64)
-                + " argument(s)",
+                + " argument(s), found " + util.int_text(checked.len as i64),
                 sp
             )
     elif def.params.len != checked.len:
@@ -3799,7 +3818,7 @@ fn instantiate_call(
             ck,
             "E0321",
             "`" + def.name + "` expects " + util.int_text(def.params.len as i64)
-            + " argument(s)",
+            + " argument(s), found " + util.int_text(checked.len as i64),
             sp
         )
     var targs = vec(i32)(0)
