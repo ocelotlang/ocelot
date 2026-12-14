@@ -27,6 +27,9 @@
 #include <windows.h>
 #else
 #include <dirent.h>
+#if defined(__APPLE__)
+#include <mach-o/dyld.h>
+#endif
 #include <fcntl.h>
 #include <unistd.h>
 #include <sys/wait.h>
@@ -2529,6 +2532,76 @@ int oc_process_run(const char *command)
 {
     int status = system(command ? command : "");
     return oc_process_status(status);
+}
+
+const char *oc_process_this_process(void)
+{
+#if defined(_WIN32)
+    DWORD cap = 260;
+    char *buf = (char *)malloc(cap);
+    if (!buf)
+        return oc_alloc_str("", 0);
+    for (;;) {
+        DWORD n = GetModuleFileNameA(NULL, buf, cap);
+        if (n == 0) {
+            free(buf);
+            return oc_alloc_str("", 0);
+        }
+        if (n < cap)
+            break;
+        cap *= 2;
+        char *next = (char *)realloc(buf, cap);
+        if (!next) {
+            free(buf);
+            return oc_alloc_str("", 0);
+        }
+        buf = next;
+    }
+    const char *out = oc_alloc_str(buf, strlen(buf));
+    free(buf);
+    return out;
+#elif defined(__APPLE__)
+    uint32_t size = 1024;
+    char *raw = (char *)malloc(size);
+    if (!raw)
+        return oc_alloc_str("", 0);
+    while (_NSGetExecutablePath(raw, &size) != 0) {
+        char *next = (char *)realloc(raw, size);
+        if (!next) {
+            free(raw);
+            return oc_alloc_str("", 0);
+        }
+        raw = next;
+    }
+    char *resolved = realpath(raw, NULL);
+    const char *path = resolved ? resolved : raw;
+    const char *out = oc_alloc_str(path, strlen(path));
+    free(resolved);
+    free(raw);
+    return out;
+#elif defined(__linux__)
+    size_t cap = 256;
+    for (;;) {
+        char *buf = (char *)malloc(cap);
+        if (!buf)
+            return oc_alloc_str("", 0);
+        ssize_t n = readlink("/proc/self/exe", buf, cap - 1);
+        if (n < 0) {
+            free(buf);
+            return oc_alloc_str("", 0);
+        }
+        if ((size_t)n < cap - 1) {
+            buf[n] = '\0';
+            const char *out = oc_alloc_str(buf, (size_t)n);
+            free(buf);
+            return out;
+        }
+        free(buf);
+        cap *= 2;
+    }
+#else
+    return oc_alloc_str("", 0);
+#endif
 }
 
 const char *oc_process_output(const char *command, int *status)

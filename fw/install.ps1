@@ -9,6 +9,8 @@ param(
 
     [string]$Source = $env:OCELOT_SOURCE,
 
+    [string]$Ocelib = $env:OCELOT_OCELIB,
+
     [string]$Repo = $env:OCELOT_REPO
 )
 
@@ -25,6 +27,14 @@ if (-not $Prefix) {
 if (-not $BinDir) { $BinDir = Join-Path $Prefix 'bin' }
 
 $asset = 'ocelot_win.c'
+$archive = 'ocelot-windows-x86_64.zip'
+if ($Version) {
+    if (-not $Version.StartsWith('v')) { $Version = "v$Version" }
+    $baseUrl = "https://github.com/$Repo/releases/download/$Version"
+} else {
+    $baseUrl = "https://github.com/$Repo/releases/latest/download"
+}
+
 $tmp = Join-Path ([System.IO.Path]::GetTempPath()) ('ocelot-install-' + [Guid]::NewGuid().ToString('N'))
 New-Item -ItemType Directory -Path $tmp -Force | Out-Null
 
@@ -36,14 +46,44 @@ try {
         }
         $src = (Resolve-Path -LiteralPath $Source).Path
     } else {
-        if ($Version) {
-            if (-not $Version.StartsWith('v')) { $Version = "v$Version" }
-            $url = "https://github.com/$Repo/releases/download/$Version/$asset"
-        } else {
-            $url = "https://github.com/$Repo/releases/latest/download/$asset"
-        }
+        $url = "$baseUrl/$asset"
         Write-Host "downloading $url"
         Invoke-WebRequest -UseBasicParsing -Uri $url -OutFile $src
+    }
+
+    $ocelibSrc = $null
+    if ($Ocelib) {
+        if (-not (Test-Path -LiteralPath $Ocelib -PathType Container)) {
+            throw "ocelib directory not found: $Ocelib"
+        }
+        $ocelibSrc = (Resolve-Path -LiteralPath $Ocelib).Path
+    } elseif ($Source) {
+        $scriptRoot = $PSScriptRoot
+        if (-not $scriptRoot) {
+            $scriptRoot = Split-Path -Parent $MyInvocation.MyCommand.Path
+        }
+        $candidate = Join-Path (Split-Path -Parent $scriptRoot) 'ocelib'
+        if (Test-Path -LiteralPath $candidate -PathType Container) {
+            $ocelibSrc = (Resolve-Path -LiteralPath $candidate).Path
+        } else {
+            $cwdCandidate = Join-Path (Get-Location).Path 'ocelib'
+            if (Test-Path -LiteralPath $cwdCandidate -PathType Container) {
+                $ocelibSrc = (Resolve-Path -LiteralPath $cwdCandidate).Path
+            } else {
+                throw 'local ocelib not found; pass -Ocelib DIR or set OCELOT_OCELIB'
+            }
+        }
+    } else {
+        $zipPath = Join-Path $tmp $archive
+        $url = "$baseUrl/$archive"
+        Write-Host "downloading $url"
+        Invoke-WebRequest -UseBasicParsing -Uri $url -OutFile $zipPath
+        $unpack = Join-Path $tmp 'unpack'
+        Expand-Archive -LiteralPath $zipPath -DestinationPath $unpack -Force
+        $ocelibSrc = Join-Path $unpack 'ocelib'
+        if (-not (Test-Path -LiteralPath $ocelibSrc -PathType Container)) {
+            throw "$archive does not contain an ocelib directory"
+        }
     }
 
     $candidates = @()
@@ -84,7 +124,13 @@ try {
     New-Item -ItemType Directory -Path $BinDir -Force | Out-Null
     $dest = Join-Path $BinDir 'ocelot.exe'
     Move-Item -LiteralPath $built -Destination $dest -Force
+    $ocelibDest = Join-Path $BinDir 'ocelib'
+    if (Test-Path -LiteralPath $ocelibDest) {
+        Remove-Item -LiteralPath $ocelibDest -Recurse -Force
+    }
+    Copy-Item -LiteralPath $ocelibSrc -Destination $ocelibDest -Recurse -Force
     Write-Host "installed ocelot to $dest"
+    Write-Host "installed ocelib to $ocelibDest"
 
     $pathEntries = @()
     if ($env:Path) { $pathEntries = $env:Path -split ';' }

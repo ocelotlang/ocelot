@@ -248,6 +248,7 @@ bool oc_env_unset(const char *name);
 const char *oc_env_all(void);
 
 int oc_process_run(const char *command);
+const char *oc_process_this_process(void);
 const char *oc_process_output(const char *command, int *status);
 intptr_t oc_process_spawn(const char *command);
 int oc_process_wait(intptr_t pid);

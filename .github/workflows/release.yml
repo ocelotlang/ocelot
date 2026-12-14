@@ -30,7 +30,7 @@ jobs:
           if-no-files-found: error
 
   build:
-    name: build ${{ matrix.binary }}
+    name: build ${{ matrix.archive }}
     needs: source
     strategy:
       fail-fast: false
@@ -38,13 +38,16 @@ jobs:
         include:
           - runner: ubuntu-latest
             source: ocelot_linux.c
-            binary: ocelot-linux-x86_64
+            executable: ocelot
+            archive: ocelot-linux-x86_64.zip
           - runner: macos-14
             source: ocelot_darwin.c
-            binary: ocelot-darwin-arm64
+            executable: ocelot
+            archive: ocelot-darwin-arm64.zip
           - runner: windows-latest
             source: ocelot_win.c
-            binary: ocelot-windows-x86_64.exe
+            executable: ocelot.exe
+            archive: ocelot-windows-x86_64.zip
     runs-on: ${{ matrix.runner }}
     steps:
       - uses: actions/checkout@v4
@@ -59,8 +62,8 @@ jobs:
         run: |
           ./fw/install.sh --source "bootstrap/${{ matrix.source }}" --prefix "${{ runner.temp }}/ocelot"
           mkdir -p dist
-          mv "${{ runner.temp }}/ocelot/bin/ocelot" "dist/${{ matrix.binary }}"
-          "dist/${{ matrix.binary }}" -v
+          mv "${{ runner.temp }}/ocelot/bin/ocelot" "dist/${{ matrix.executable }}"
+          "dist/${{ matrix.executable }}" -v
 
       - uses: msys2/setup-msys2@v2
         if: runner.os == 'Windows'
@@ -76,14 +79,35 @@ jobs:
           pwsh -NoProfile -ExecutionPolicy Bypass -File ./fw/install.ps1 -Source "bootstrap/${{ matrix.source }}" -Prefix "${{ runner.temp }}\ocelot"
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           New-Item -ItemType Directory -Force -Path dist | Out-Null
-          Move-Item -Force "${{ runner.temp }}\ocelot\bin\ocelot.exe" "dist/${{ matrix.binary }}"
-          & "dist/${{ matrix.binary }}" -v
+          Move-Item -Force "${{ runner.temp }}\ocelot\bin\ocelot.exe" "dist/${{ matrix.executable }}"
+          & "dist/${{ matrix.executable }}" -v
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+      - name: Package release zip (Unix)
+        if: runner.os != 'Windows'
+        run: |
+          mkdir -p package
+          mv "dist/${{ matrix.executable }}" "package/${{ matrix.executable }}"
+          cp -R ocelib "package/ocelib"
+          mkdir -p dist
+          (cd package && zip -qr "../dist/${{ matrix.archive }}" .)
+          unzip -l "dist/${{ matrix.archive }}" | head -20
+
+      - name: Package release zip (Windows)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force -Path package | Out-Null
+          Move-Item -Force "dist\${{ matrix.executable }}" "package\${{ matrix.executable }}"
+          New-Item -ItemType Directory -Force -Path "package\ocelib" | Out-Null
+          Copy-Item -Path "ocelib\*" -Destination "package\ocelib" -Recurse -Force
+          Compress-Archive -Path "package\*" -DestinationPath "dist\${{ matrix.archive }}" -Force
+          Get-Item "dist\${{ matrix.archive }}"
 
       - uses: actions/upload-artifact@v4
         with:
-          name: ${{ matrix.binary }}
-          path: dist/${{ matrix.binary }}
+          name: ${{ matrix.archive }}
+          path: dist/${{ matrix.archive }}
           if-no-files-found: error
 
   release:

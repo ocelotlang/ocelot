@@ -5,6 +5,8 @@
 
 ## Binds the external `oc_process_run` function.
 extern "C" fn oc_process_run(command str) i32 :: "oc_process_run"
+## Binds the external `oc_process_this_process` function.
+extern "C" fn oc_process_this_process() str :: "oc_process_this_process"
 ## Binds the external `oc_process_output` function.
 extern "C" fn oc_process_output(command str, status ptr(i32)) str :: "oc_process_output"
 ## Binds the external `oc_process_spawn` function.
@@ -32,6 +34,10 @@ export enum WaitState:
 export fn run(command str) i32:
     ## Runs the operation.
     return oc_process_run(command)
+
+export fn this_process() str:
+    ## Returns the full path of the currently executing executable.
+    return oc_process_this_process()
 
 export fn run_checked(command str) Result(i32, Err):
     ## Runs `run_checked`.
@@ -111,6 +117,10 @@ fn t_process_status(state WaitState) str:
         return "exited"
     elif state is Failed:
         return "failed"
+
+test "this process":
+    var path = this_process()
+    assert path.len > 0
 
 test "process execution":
     assert run("exit 0") == 0
