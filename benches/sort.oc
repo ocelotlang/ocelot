@@ -1,0 +1,14 @@
+fn main():
+    var values = vec(i32)(5000)
+    for i in range(5000):
+        values[i] = ((i * 7919 + 104729) % 100003) as i32
+    for i in range(5000):
+        var j = 0
+        for j < 5000 - i - 1:
+            if values[j] > values[j + 1]:
+                var t = values[j]
+                values[j] = values[j + 1]
+                values[j + 1] = t
+            j += 1
+    print(values[0])
+    print(values[4999])

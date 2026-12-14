@@ -60,6 +60,7 @@ export enum IrTag:
     VectorGet
     VectorSet
     VectorClear
+    VectorData
     Assert
     Safepoint
     Spawn
@@ -86,6 +87,8 @@ export type Inst:
     c            i32
     list         vec(i32)
     with_args    vec(i32)
+    data_v       i32
+    len_v        i32
     target       typed.TargetKind
     target_id    i32
     target_name  str
@@ -159,6 +162,12 @@ type Builder:
     defer_scopes    vec(ref DeferScope)
     next_scope_loop bool
 
+type FoldInfo:
+    count   i32
+    is_const vec(i32)
+    vals    vec(ref consts.CVal)
+    assigns vec(i32)
+
 export fn inst_new(tag IrTag) ref Inst:
     return make Inst(
         tag,
@@ -171,6 +180,8 @@ export fn inst_new(tag IrTag) ref Inst:
         -1,
         vec(i32)(0),
         vec(i32)(0),
+        -1,
+        -1,
         typed.TargetKind.Fn,
         -1,
         "",
@@ -232,8 +243,13 @@ export fn lower_program(p ref program.Program) ref IrModule:
         funcs.push(l.outlined[i])
     for i in range(l.extra_structs.len):
         p.structs.push(l.extra_structs[i])
+    var threaded = program_is_threaded(funcs, p)
     for i in range(funcs.len):
-        optimize_function(funcs[i])
+        if !threaded:
+            strip_safepoints(funcs[i])
+    inline_function_calls(funcs, p.ts)
+    for i in range(funcs.len):
+        optimize_function(funcs[i], p.ts)
     return make IrModule(funcs)
 
 fn resolve_alias(alias vec(i32), value i32) i32:
@@ -264,7 +280,1102 @@ fn remap_inst(
     for i in range(ins.list.len):
         ins.list[i] = remap_value(remap, resolve_alias(alias, ins.list[i]))
 
-fn optimize_function(f ref Function):
+fn cval_slots(n usize) vec(ref consts.CVal):
+    var out = consts.cval_vec()
+    for i in range(n):
+        out.push(0 as ref consts.CVal)
+    return out
+
+fn fold_info_new(count i32, assigns vec(i32)) ref FoldInfo:
+    return make FoldInfo(
+        count,
+        vec(i32)(count as usize),
+        cval_slots(count as usize),
+        assigns
+    )
+
+fn info_const(info ref FoldInfo, v i32) ref consts.CVal:
+    if v < 0 or v >= info.count:
+        return 0 as ref consts.CVal
+    if info.is_const[v as usize] != 1:
+        return 0 as ref consts.CVal
+    return info.vals[v as usize]
+
+fn info_const_int(info ref FoldInfo, v i32, value i64) bool:
+    var c = info_const(info, v)
+    if c == 0 as ref consts.CVal:
+        return false
+    return c.kind == consts.CValKind.Int and c.ival == value
+
+fn value_assign_counts(f ref Function) vec(i32):
+    var count = f.value_tys.len as i32
+    var assigns = vec(i32)(count as usize)
+    for i in range(f.params.len):
+        var v = f.params[i]
+        if v >= 0 and v < count:
+            assigns[v as usize] += 1
+    for bi in range(f.blocks.len):
+        var block = f.blocks[bi]
+        for ii in range(block.insts.len):
+            var ins = block.insts[ii]
+            if ins.dst >= 0 and ins.dst < count:
+                assigns[ins.dst as usize] += 1
+    return assigns
+
+fn build_fold_info(f ref Function, assigns vec(i32)) ref FoldInfo:
+    var count = f.value_tys.len as i32
+    var info = fold_info_new(count, assigns)
+    for bi in range(f.blocks.len):
+        var block = f.blocks[bi]
+        for ii in range(block.insts.len):
+            var ins = block.insts[ii]
+            if ins.tag != IrTag.Const or ins.dst < 0 or ins.dst >= count:
+                continue
+            if assigns[ins.dst as usize] != 1:
+                continue
+            if ins.cval == 0 as ref consts.CVal:
+                continue
+            info.is_const[ins.dst as usize] = 1
+            info.vals[ins.dst as usize] = ins.cval
+    return info
+
+fn apply_fold_const(
+    f    ref Function,
+    ins  ref Inst,
+    info ref FoldInfo,
+    cv   ref consts.CVal
+):
+    ins.tag = IrTag.Const
+    ins.cval = cv
+    ins.ty = f.value_tys[ins.dst as usize]
+    ins.a = -1
+    ins.b = -1
+    ins.c = -1
+    if ins.dst >= 0 and ins.dst < info.count and info.assigns[ins.dst as usize] == 1:
+        info.is_const[ins.dst as usize] = 1
+        info.vals[ins.dst as usize] = cv
+
+fn rewrite_copy(ins ref Inst, src i32):
+    ins.tag = IrTag.Copy
+    ins.a = src
+    ins.b = -1
+    ins.c = -1
+
+fn ir_norm_int(ts ref types.TypeStore, ty i32, value i64) i64:
+    var n = types.node(ts, ty)
+    if n.kind != types.TyKind.Int:
+        return value
+    var k = n.n as types.IntKind
+    var bits = types.int_bits(k)
+    if bits >= 64:
+        return value
+    var mask = (1 as i64 << bits) - 1
+    var v = value & mask
+    if types.int_signed(k) and (v & (1 as i64 << (bits - 1))) != 0:
+        v = v - (1 as i64 << bits)
+    return v
+
+fn float_round(ts ref types.TypeStore, ty i32, v f64) f64:
+    var n = types.node(ts, ty)
+    if n.kind == types.TyKind.Float:
+        var k = n.n as types.FloatKind
+        if k == types.FloatKind.F32:
+            var f = v as f32
+            return f as f64
+    return v
+
+fn float_cval(ts ref types.TypeStore, ty i32, v f64) ref consts.CVal:
+    return consts.cv_float(float_round(ts, ty, v))
+
+fn fold_cmp_values(
+    op ast.Op,
+    a  ref consts.CVal,
+    b  ref consts.CVal,
+    ty i32,
+    ts ref types.TypeStore
+) ref consts.CVal:
+    if a.kind == consts.CValKind.Int and b.kind == consts.CValKind.Int:
+        var x = a.ival
+        var y = b.ival
+        var is_unsigned = false
+        if types.kind(ts, ty) == types.TyKind.Int:
+            is_unsigned = !types.int_signed(types.int_kind(ts, ty))
+        if is_unsigned:
+            var ux = x as u64
+            var uy = y as u64
+            if op == ast.Op.Eq:
+                return consts.cv_bool(ux == uy)
+            if op == ast.Op.Ne:
+                return consts.cv_bool(ux != uy)
+            if op == ast.Op.Lt:
+                return consts.cv_bool(ux < uy)
+            if op == ast.Op.Le:
+                return consts.cv_bool(ux <= uy)
+            if op == ast.Op.Gt:
+                return consts.cv_bool(ux > uy)
+            if op == ast.Op.Ge:
+                return consts.cv_bool(ux >= uy)
+        else:
+            if op == ast.Op.Eq:
+                return consts.cv_bool(x == y)
+            if op == ast.Op.Ne:
+                return consts.cv_bool(x != y)
+            if op == ast.Op.Lt:
+                return consts.cv_bool(x < y)
+            if op == ast.Op.Le:
+                return consts.cv_bool(x <= y)
+            if op == ast.Op.Gt:
+                return consts.cv_bool(x > y)
+            if op == ast.Op.Ge:
+                return consts.cv_bool(x >= y)
+        return 0 as ref consts.CVal
+    if a.kind == consts.CValKind.Rune and b.kind == consts.CValKind.Rune:
+        var x = a.ival
+        var y = b.ival
+        if op == ast.Op.Eq:
+            return consts.cv_bool(x == y)
+        if op == ast.Op.Ne:
+            return consts.cv_bool(x != y)
+        if op == ast.Op.Lt:
+            return consts.cv_bool(x < y)
+        if op == ast.Op.Le:
+            return consts.cv_bool(x <= y)
+        if op == ast.Op.Gt:
+            return consts.cv_bool(x > y)
+        if op == ast.Op.Ge:
+            return consts.cv_bool(x >= y)
+        return 0 as ref consts.CVal
+    if a.kind == consts.CValKind.Bool and b.kind == consts.CValKind.Bool:
+        if op == ast.Op.Eq:
+            return consts.cv_bool(a.bval == b.bval)
+        if op == ast.Op.Ne:
+            return consts.cv_bool(a.bval != b.bval)
+        return 0 as ref consts.CVal
+    if a.kind == consts.CValKind.Float and b.kind == consts.CValKind.Float:
+        var x = float_round(ts, ty, a.fval)
+        var y = float_round(ts, ty, b.fval)
+        if op == ast.Op.Eq:
+            return consts.cv_bool(x == y)
+        if op == ast.Op.Ne:
+            return consts.cv_bool(x != y)
+        if op == ast.Op.Lt:
+            return consts.cv_bool(x < y)
+        if op == ast.Op.Le:
+            return consts.cv_bool(x <= y)
+        if op == ast.Op.Gt:
+            return consts.cv_bool(x > y)
+        if op == ast.Op.Ge:
+            return consts.cv_bool(x >= y)
+        return 0 as ref consts.CVal
+    if a.kind == consts.CValKind.Str and b.kind == consts.CValKind.Str:
+        if op == ast.Op.Eq:
+            return consts.cv_bool(a.sval == b.sval)
+        if op == ast.Op.Ne:
+            return consts.cv_bool(a.sval != b.sval)
+        if op == ast.Op.Lt:
+            return consts.cv_bool(a.sval < b.sval)
+        if op == ast.Op.Le:
+            return consts.cv_bool(a.sval <= b.sval)
+        if op == ast.Op.Gt:
+            return consts.cv_bool(a.sval > b.sval)
+        if op == ast.Op.Ge:
+            return consts.cv_bool(a.sval >= b.sval)
+    return 0 as ref consts.CVal
+
+fn fold_bin_values(
+    op     ast.Op,
+    a      ref consts.CVal,
+    b      ref consts.CVal,
+    ty     i32,
+    res_ty i32,
+    ts     ref types.TypeStore
+) ref consts.CVal:
+    if op == ast.Op.Eq or op == ast.Op.Ne or op == ast.Op.Lt
+        or op == ast.Op.Le or op == ast.Op.Gt or op == ast.Op.Ge:
+        return fold_cmp_values(op, a, b, ty, ts)
+    if a.kind == consts.CValKind.Int and b.kind == consts.CValKind.Int:
+        var x = a.ival
+        var y = b.ival
+        var is_unsigned = false
+        if types.kind(ts, ty) == types.TyKind.Int:
+            is_unsigned = !types.int_signed(types.int_kind(ts, ty))
+        if op == ast.Op.Add:
+            return consts.cv_int(ir_norm_int(ts, res_ty, x + y))
+        if op == ast.Op.Sub:
+            return consts.cv_int(ir_norm_int(ts, res_ty, x - y))
+        if op == ast.Op.Mul:
+            return consts.cv_int(ir_norm_int(ts, res_ty, x * y))
+        if op == ast.Op.Div:
+            if y == 0:
+                return 0 as ref consts.CVal
+            if is_unsigned:
+                return consts.cv_int(
+                    ir_norm_int(ts, res_ty, ((x as u64) / (y as u64)) as i64)
+                )
+            if x == -9223372036854775807 - 1 and y == -1:
+                return 0 as ref consts.CVal
+            return consts.cv_int(ir_norm_int(ts, res_ty, x / y))
+        if op == ast.Op.Rem:
+            if y == 0:
+                return 0 as ref consts.CVal
+            if is_unsigned:
+                return consts.cv_int(
+                    ir_norm_int(ts, res_ty, ((x as u64) % (y as u64)) as i64)
+                )
+            if x == -9223372036854775807 - 1 and y == -1:
+                return 0 as ref consts.CVal
+            return consts.cv_int(ir_norm_int(ts, res_ty, x % y))
+        if op == ast.Op.BitAnd:
+            return consts.cv_int(ir_norm_int(ts, res_ty, x & y))
+        if op == ast.Op.BitOr:
+            return consts.cv_int(ir_norm_int(ts, res_ty, x | y))
+        if op == ast.Op.BitXor:
+            return consts.cv_int(ir_norm_int(ts, res_ty, x ^ y))
+        if op == ast.Op.Shl or op == ast.Op.Shr:
+            var shift = y
+            if shift < 0:
+                shift = 0
+            if shift > 127:
+                shift = 127
+            if op == ast.Op.Shl:
+                if shift >= 64:
+                    return consts.cv_int(0)
+                if is_unsigned:
+                    return consts.cv_int(
+                        ir_norm_int(ts, res_ty, ((x as u64) << (shift as u64)) as i64)
+                    )
+                return consts.cv_int(ir_norm_int(ts, res_ty, x << shift))
+            if is_unsigned:
+                if shift >= 64:
+                    return consts.cv_int(0)
+                return consts.cv_int(
+                    ir_norm_int(ts, res_ty, ((x as u64) >> (shift as u64)) as i64)
+                )
+            if shift >= 64:
+                if x < 0:
+                    return consts.cv_int(ir_norm_int(ts, res_ty, -1))
+                return consts.cv_int(0)
+            return consts.cv_int(ir_norm_int(ts, res_ty, x >> shift))
+        return 0 as ref consts.CVal
+    if a.kind == consts.CValKind.Float and b.kind == consts.CValKind.Float:
+        var x = float_round(ts, ty, a.fval)
+        var y = float_round(ts, ty, b.fval)
+        if op == ast.Op.Add:
+            return float_cval(ts, res_ty, x + y)
+        if op == ast.Op.Sub:
+            return float_cval(ts, res_ty, x - y)
+        if op == ast.Op.Mul:
+            return float_cval(ts, res_ty, x * y)
+        if op == ast.Op.Div:
+            return float_cval(ts, res_ty, x / y)
+        return 0 as ref consts.CVal
+    if a.kind == consts.CValKind.Bool and b.kind == consts.CValKind.Bool:
+        if op == ast.Op.And:
+            return consts.cv_bool(a.bval and b.bval)
+        if op == ast.Op.Or:
+            return consts.cv_bool(a.bval or b.bval)
+        if op == ast.Op.Eq:
+            return consts.cv_bool(a.bval == b.bval)
+        if op == ast.Op.Ne:
+            return consts.cv_bool(a.bval != b.bval)
+        return 0 as ref consts.CVal
+    if a.kind == consts.CValKind.Str and b.kind == consts.CValKind.Str:
+        if op == ast.Op.Add:
+            return consts.cv_str(a.sval + b.sval)
+        if op == ast.Op.Eq:
+            return consts.cv_bool(a.sval == b.sval)
+        if op == ast.Op.Ne:
+            return consts.cv_bool(a.sval != b.sval)
+    return 0 as ref consts.CVal
+
+fn fold_un_values(
+    unop ast.UnOp,
+    a    ref consts.CVal,
+    ts   ref types.TypeStore,
+    ty   i32
+) ref consts.CVal:
+    if unop == ast.UnOp.Not and a.kind == consts.CValKind.Bool:
+        return consts.cv_bool(!a.bval)
+    if a.kind == consts.CValKind.Int:
+        if unop == ast.UnOp.Neg:
+            return consts.cv_int(ir_norm_int(ts, ty, -a.ival))
+        if unop == ast.UnOp.BitNot:
+            return consts.cv_int(ir_norm_int(ts, ty, ~a.ival))
+    if a.kind == consts.CValKind.Float and unop == ast.UnOp.Neg:
+        return float_cval(ts, ty, -a.fval)
+    return 0 as ref consts.CVal
+
+fn fold_cast_values(
+    a     ref consts.CVal,
+    to    i32,
+    ts    ref types.TypeStore
+) ref consts.CVal:
+    var k = types.kind(ts, to)
+    if a.kind == consts.CValKind.Int:
+        if k == types.TyKind.Int or k == types.TyKind.Rune:
+            return consts.cv_int(ir_norm_int(ts, to, a.ival))
+        if k == types.TyKind.Float:
+            return float_cval(ts, to, a.ival as f64)
+    if a.kind == consts.CValKind.Rune:
+        if k == types.TyKind.Int or k == types.TyKind.Rune:
+            return consts.cv_int(ir_norm_int(ts, to, a.ival))
+        if k == types.TyKind.Float:
+            return float_cval(ts, to, a.ival as f64)
+    if a.kind == consts.CValKind.Float and k == types.TyKind.Float:
+        return float_cval(ts, to, a.fval)
+    if a.kind == consts.CValKind.Bool and k == types.TyKind.Int:
+        if a.bval:
+            return consts.cv_int(1)
+        return consts.cv_int(0)
+    return 0 as ref consts.CVal
+
+fn optimize_fold(f ref Function, ts ref types.TypeStore) bool:
+    var assigns = value_assign_counts(f)
+    var info = build_fold_info(f, assigns)
+    var changed = false
+    for pi in range(3):
+        var pchanged = false
+        for bi in range(f.blocks.len):
+            var block = f.blocks[bi]
+            for ii in range(block.insts.len):
+                var ins = block.insts[ii]
+                if ins.dst < 0 or ins.dst >= info.count:
+                    continue
+                if info.assigns[ins.dst as usize] != 1:
+                    continue
+                if ins.tag == IrTag.Const:
+                    continue
+                var folded = 0 as ref consts.CVal
+                if ins.tag == IrTag.Bin:
+                    var va = info_const(info, ins.a)
+                    var vb = info_const(info, ins.b)
+                    if va != 0 as ref consts.CVal and vb != 0 as ref consts.CVal:
+                        folded = fold_bin_values(
+                            ins.op,
+                            va,
+                            vb,
+                            ins.ty,
+                            f.value_tys[ins.dst as usize],
+                            ts
+                        )
+                elif ins.tag == IrTag.Cmp:
+                    var va = info_const(info, ins.a)
+                    var vb = info_const(info, ins.b)
+                    if va != 0 as ref consts.CVal and vb != 0 as ref consts.CVal:
+                        folded = fold_cmp_values(ins.op, va, vb, ins.ty, ts)
+                elif ins.tag == IrTag.Un:
+                    var va = info_const(info, ins.a)
+                    if va != 0 as ref consts.CVal:
+                        folded = fold_un_values(
+                            ins.unop,
+                            va,
+                            ts,
+                            f.value_tys[ins.dst as usize]
+                        )
+                elif ins.tag == IrTag.Cast:
+                    var va = info_const(info, ins.a)
+                    if va != 0 as ref consts.CVal:
+                        folded = fold_cast_values(va, ins.to, ts)
+                elif ins.tag == IrTag.Call and ins.target == typed.TargetKind.Runtime:
+                    if ins.target_name == "oc_str_len" and ins.list.len == 1:
+                        var va = info_const(info, ins.list[0])
+                        if va != 0 as ref consts.CVal
+                            and va.kind == consts.CValKind.Str:
+                            folded = consts.cv_int(va.sval.len as i64)
+                if folded != 0 as ref consts.CVal:
+                    apply_fold_const(f, ins, info, folded)
+                    pchanged = true
+                    changed = true
+        if !pchanged:
+            break
+    return changed
+
+fn optimize_simplify(f ref Function, ts ref types.TypeStore) bool:
+    var assigns = value_assign_counts(f)
+    var info = build_fold_info(f, assigns)
+    var changed = false
+    for bi in range(f.blocks.len):
+        var block = f.blocks[bi]
+        for ii in range(block.insts.len):
+            var ins = block.insts[ii]
+            if ins.dst < 0 or ins.dst >= info.count:
+                continue
+            if info.assigns[ins.dst as usize] != 1:
+                continue
+            if ins.tag == IrTag.Bin:
+                var kind = types.kind(ts, ins.ty)
+                if kind != types.TyKind.Int:
+                    continue
+                if ins.op == ast.Op.Add:
+                    if info_const_int(info, ins.b, 0):
+                        rewrite_copy(ins, ins.a)
+                        changed = true
+                        continue
+                    if info_const_int(info, ins.a, 0):
+                        rewrite_copy(ins, ins.b)
+                        changed = true
+                        continue
+                elif ins.op == ast.Op.Sub:
+                    if info_const_int(info, ins.b, 0):
+                        rewrite_copy(ins, ins.a)
+                        changed = true
+                        continue
+                    if ins.a == ins.b:
+                        apply_fold_const(f, ins, info, consts.cv_int(0))
+                        changed = true
+                        continue
+                elif ins.op == ast.Op.Mul:
+                    if info_const_int(info, ins.b, 1):
+                        rewrite_copy(ins, ins.a)
+                        changed = true
+                        continue
+                    if info_const_int(info, ins.a, 1):
+                        rewrite_copy(ins, ins.b)
+                        changed = true
+                        continue
+                    if info_const_int(info, ins.b, 0) or info_const_int(info, ins.a, 0):
+                        apply_fold_const(f, ins, info, consts.cv_int(0))
+                        changed = true
+                        continue
+                elif ins.op == ast.Op.Div:
+                    if info_const_int(info, ins.b, 1):
+                        rewrite_copy(ins, ins.a)
+                        changed = true
+                        continue
+                elif ins.op == ast.Op.Rem:
+                    if info_const_int(info, ins.b, 1):
+                        apply_fold_const(f, ins, info, consts.cv_int(0))
+                        changed = true
+                        continue
+                elif ins.op == ast.Op.BitAnd:
+                    if info_const_int(info, ins.b, 0) or info_const_int(info, ins.a, 0):
+                        apply_fold_const(f, ins, info, consts.cv_int(0))
+                        changed = true
+                        continue
+                    if ins.a == ins.b:
+                        rewrite_copy(ins, ins.a)
+                        changed = true
+                        continue
+                elif ins.op == ast.Op.BitOr:
+                    if info_const_int(info, ins.b, 0):
+                        rewrite_copy(ins, ins.a)
+                        changed = true
+                        continue
+                    if info_const_int(info, ins.a, 0):
+                        rewrite_copy(ins, ins.b)
+                        changed = true
+                        continue
+                    if ins.a == ins.b:
+                        rewrite_copy(ins, ins.a)
+                        changed = true
+                        continue
+                elif ins.op == ast.Op.BitXor:
+                    if info_const_int(info, ins.b, 0):
+                        rewrite_copy(ins, ins.a)
+                        changed = true
+                        continue
+                    if info_const_int(info, ins.a, 0):
+                        rewrite_copy(ins, ins.b)
+                        changed = true
+                        continue
+                    if ins.a == ins.b:
+                        apply_fold_const(f, ins, info, consts.cv_int(0))
+                        changed = true
+                        continue
+                elif ins.op == ast.Op.Shl or ins.op == ast.Op.Shr:
+                    if info_const_int(info, ins.b, 0):
+                        rewrite_copy(ins, ins.a)
+                        changed = true
+                        continue
+            elif ins.tag == IrTag.Cmp:
+                var kind = types.kind(ts, ins.ty)
+                if kind == types.TyKind.Float or kind == types.TyKind.Str:
+                    continue
+                if ins.a != ins.b:
+                    continue
+                if ins.op == ast.Op.Eq or ins.op == ast.Op.Le or ins.op == ast.Op.Ge:
+                    apply_fold_const(f, ins, info, consts.cv_bool(true))
+                    changed = true
+                elif ins.op == ast.Op.Ne or ins.op == ast.Op.Lt
+                    or ins.op == ast.Op.Gt:
+                    apply_fold_const(f, ins, info, consts.cv_bool(false))
+                    changed = true
+    return changed
+
+fn optimize_branches(f ref Function, ts ref types.TypeStore) bool:
+    var assigns = value_assign_counts(f)
+    var info = build_fold_info(f, assigns)
+    var changed = false
+    for bi in range(f.blocks.len):
+        var block = f.blocks[bi]
+        var term = block.term
+        if term.kind != TermKind.CondBr:
+            continue
+        if term.then_target == term.else_target:
+            term.kind = TermKind.Br
+            term.target = term.then_target
+            term.cond = -1
+            term.then_target = -1
+            term.else_target = -1
+            changed = true
+            continue
+        var c = info_const(info, term.cond)
+        if c == 0 as ref consts.CVal or c.kind != consts.CValKind.Bool:
+            continue
+        var target = term.else_target
+        if c.bval:
+            target = term.then_target
+        term.kind = TermKind.Br
+        term.target = target
+        term.cond = -1
+        term.then_target = -1
+        term.else_target = -1
+        changed = true
+    return changed
+
+fn pure_dead_tag(tag IrTag) bool:
+    return tag == IrTag.Const or tag == IrTag.Bin or tag == IrTag.Cmp
+        or tag == IrTag.Un or tag == IrTag.Cast or tag == IrTag.Copy
+
+fn optimize_dce(f ref Function) bool:
+    var count = f.value_tys.len as i32
+    if count <= 0:
+        return false
+    var assigns = value_assign_counts(f)
+    var used = vec(i32)(count as usize)
+    for bi in range(f.blocks.len):
+        var block = f.blocks[bi]
+        for ii in range(block.insts.len):
+            var ins = block.insts[ii]
+            if ins.a >= 0 and ins.a < count:
+                used[ins.a as usize] += 1
+            if ins.b >= 0 and ins.b < count:
+                used[ins.b as usize] += 1
+            if ins.c >= 0 and ins.c < count:
+                used[ins.c as usize] += 1
+            for k in range(ins.list.len):
+                var v = ins.list[k]
+                if v >= 0 and v < count:
+                    used[v as usize] += 1
+        var term = block.term
+        if term.kind == TermKind.CondBr and term.cond >= 0 and term.cond < count:
+            used[term.cond as usize] += 1
+        elif term.kind == TermKind.Ret and term.value >= 0 and term.value < count:
+            used[term.value as usize] += 1
+    var changed = false
+    for bi in range(f.blocks.len):
+        var block = f.blocks[bi]
+        var kept = vec(ref Inst)(0)
+        for ii in range(block.insts.len):
+            var ins = block.insts[ii]
+            var drop = false
+            if ins.dst >= 0 and ins.dst < count and used[ins.dst as usize] == 0
+                and assigns[ins.dst as usize] == 1 and pure_dead_tag(ins.tag):
+                drop = true
+            if drop:
+                changed = true
+            else:
+                kept.push(ins)
+        if changed:
+            block.insts = kept
+    return changed
+
+fn strip_safepoints(f ref Function):
+    for bi in range(f.blocks.len):
+        var block = f.blocks[bi]
+        var kept = vec(ref Inst)(0)
+        for ii in range(block.insts.len):
+            var ins = block.insts[ii]
+            if ins.tag != IrTag.Safepoint:
+                kept.push(ins)
+        block.insts = kept
+
+fn tag_is_threaded(tag IrTag) bool:
+    return tag == IrTag.Spawn or tag == IrTag.ParReduce or tag == IrTag.ParFor
+        or tag == IrTag.FutureSet or tag == IrTag.FutureJoin
+        or tag == IrTag.FutureReady or tag == IrTag.ChanNew
+        or tag == IrTag.ChanSend or tag == IrTag.ChanRecv or tag == IrTag.ChanClose
+        or tag == IrTag.ChanLen or tag == IrTag.AtomicNew
+        or tag == IrTag.AtomicLoad or tag == IrTag.AtomicStore
+        or tag == IrTag.LockNew or tag == IrTag.LockGet or tag == IrTag.LockSet
+        or tag == IrTag.LockEnter or tag == IrTag.LockRead
+        or tag == IrTag.LockWrite or tag == IrTag.LockLeave
+
+fn program_is_threaded(funcs vec(ref Function), p ref program.Program) bool:
+    for i in range(p.externs.len):
+        var sym = p.externs[i].symbol
+        if util.starts_with(sym, "oc_spawn")
+            or util.starts_with(sym, "oc_parallel")
+            or util.starts_with(sym, "oc_future")
+            or util.starts_with(sym, "oc_chan")
+            or util.starts_with(sym, "oc_atomic")
+            or util.starts_with(sym, "oc_lock")
+            or util.starts_with(sym, "oc_thread")
+            or util.starts_with(sym, "oc_pal_spawn")
+            or util.starts_with(sym, "oc_pal_thread"):
+            return true
+    for i in range(funcs.len):
+        var f = funcs[i]
+        for bi in range(f.blocks.len):
+            var block = f.blocks[bi]
+            for ii in range(block.insts.len):
+                if tag_is_threaded(block.insts[ii].tag):
+                    return true
+    return false
+
+
+fn remap_opt(remap vec(i32), v i32) i32:
+    if v < 0:
+        return -1
+    if v >= remap.len:
+        return v
+    return remap[v]
+
+fn clone_inst_remap(ins ref Inst, remap vec(i32), caller ref Function) ref Inst:
+    var ni = inst_new(ins.tag)
+    ni.ty = ins.ty
+    ni.op = ins.op
+    ni.unop = ins.unop
+    ni.a = remap_opt(remap, ins.a)
+    ni.b = remap_opt(remap, ins.b)
+    ni.c = remap_opt(remap, ins.c)
+    ni.list = vec(i32)(0)
+    for i in range(ins.list.len):
+        ni.list.push(remap_opt(remap, ins.list[i]))
+    ni.with_args = ins.with_args
+    ni.target = ins.target
+    ni.target_id = ins.target_id
+    ni.target_name = ins.target_name
+    ni.builtin = ins.builtin
+    ni.from = ins.from
+    ni.to = ins.to
+    ni.struct_id = ins.struct_id
+    ni.field = ins.field
+    ni.enum_id = ins.enum_id
+    ni.variant = ins.variant
+    ni.elem_ty = ins.elem_ty
+    ni.option_id = ins.option_id
+    ni.some_variant = ins.some_variant
+    ni.none_variant = ins.none_variant
+    ni.zero = ins.zero
+    ni.name = ins.name
+    ni.ret = ins.ret
+    ni.cval = ins.cval
+    ni.span = ins.span
+    ni.data_v = remap_opt(remap, ins.data_v)
+    ni.len_v = remap_opt(remap, ins.len_v)
+    if ins.dst >= 0:
+        ni.dst = remap[ins.dst as usize]
+    else:
+        ni.dst = -1
+    return ni
+
+fn inlinable_callee(f ref Function, target_id i32, caller_id i32) bool:
+    if target_id < 0 or target_id == caller_id:
+        return false
+    if f.blocks.len != 1:
+        return false
+    var block = f.blocks[0]
+    if block.term.kind != TermKind.Ret:
+        return false
+    if block.insts.len > 4:
+        return false
+    for i in range(block.insts.len):
+        var ins = block.insts[i]
+        var tag = ins.tag
+        if tag == IrTag.Alloca or tag == IrTag.Spawn or tag == IrTag.ParFor
+            or tag == IrTag.ParReduce or tag == IrTag.FutureSet
+            or tag == IrTag.FutureJoin or tag == IrTag.FutureReady
+            or tag == IrTag.Assert:
+            return false
+        if tag == IrTag.Call and ins.target == typed.TargetKind.Fn
+            and ins.target_id == target_id:
+            return false
+    return true
+
+fn inline_into(
+    caller ref Function,
+    callee ref Function,
+    call_ins ref Inst,
+    ts ref types.TypeStore,
+    out vec(ref Inst)
+) bool:
+    if call_ins.list.len != callee.params.len:
+        return false
+    var remap = vec(i32)(callee.value_tys.len)
+    for i in range(remap.len):
+        remap[i] = -1
+    for i in range(callee.params.len):
+        var pid = callee.params[i]
+        if pid < 0 or pid >= remap.len:
+            return false
+        remap[pid as usize] = call_ins.list[i]
+    for i in range(callee.value_tys.len):
+        if remap[i] == -1:
+            remap[i] = new_ir_value(caller, callee.value_tys[i])
+    var block = callee.blocks[0]
+    for ii in range(block.insts.len):
+        var ci = clone_inst_remap(block.insts[ii], remap, caller)
+        out.push(ci)
+    var term = block.term
+    if call_ins.dst >= 0:
+        var rv = -1
+        if term.value >= 0:
+            rv = remap_opt(remap, term.value)
+        if rv >= 0:
+            var cp = inst_new(IrTag.Copy)
+            cp.dst = call_ins.dst
+            cp.a = rv
+            cp.ty = caller.value_tys[call_ins.dst as usize]
+            out.push(cp)
+        else:
+            var c = inst_new(IrTag.Const)
+            c.dst = call_ins.dst
+            c.cval = consts.cv_unit()
+            c.ty = caller.value_tys[call_ins.dst as usize]
+            out.push(c)
+    return true
+
+fn inline_function_calls(funcs vec(ref Function), ts ref types.TypeStore):
+    for round in range(4):
+        var changed = false
+        for ci in range(funcs.len):
+            var caller = funcs[ci]
+            for bi in range(caller.blocks.len):
+                var block = caller.blocks[bi]
+                var old = block.insts
+                var out = vec(ref Inst)(0)
+                for ii in range(old.len):
+                    var ins = old[ii]
+                    if ins.tag == IrTag.Call and ins.target == typed.TargetKind.Fn
+                        and ins.target_id >= 0 and ins.target_id < funcs.len:
+                        var callee = funcs[ins.target_id]
+                        if inlinable_callee(callee, ins.target_id, ci as i32):
+                            if inline_into(caller, callee, ins, ts, out):
+                                changed = true
+                                continue
+                    out.push(ins)
+                block.insts = out
+        if !changed:
+            break
+
+fn new_ir_value(f ref Function, ty i32) i32:
+    var id = f.next_value
+    f.next_value += 1
+    f.value_tys.push(ty)
+    return id
+
+fn loop_safe_tag(tag IrTag) bool:
+    return tag == IrTag.Const or tag == IrTag.Copy or tag == IrTag.Bin
+        or tag == IrTag.Cmp or tag == IrTag.Un or tag == IrTag.Cast
+        or tag == IrTag.VectorGet or tag == IrTag.VectorSet
+        or tag == IrTag.VectorLen or tag == IrTag.VectorData
+
+fn loop_collect_blocks(
+    f      ref Function,
+    header i32,
+    seeds  vec(i32),
+    preds  vec(vec(i32)),
+    inloop vec(i32)
+) vec(i32):
+    var result = vec(i32)(0)
+    var n = f.blocks.len as i32
+    for i in range(n):
+        inloop[i as usize] = 0
+    inloop[header as usize] = 1
+    result.push(header)
+    var stack = vec(i32)(0)
+    for i in range(seeds.len):
+        var p = seeds[i]
+        if p >= 0 and p < n and inloop[p as usize] != 1:
+            inloop[p as usize] = 1
+            result.push(p)
+            stack.push(p)
+    for while_stack in range(n + n + 2):
+        if stack.len == 0:
+            break
+        var b = stack[stack.len - 1]
+        stack.pop()
+        var bp = preds[b as usize]
+        for i in range(bp.len):
+            var p = bp[i]
+            if p == header:
+                continue
+            if p < 0 or p >= n:
+                continue
+            if inloop[p as usize] == 0:
+                inloop[p as usize] = 1
+                result.push(p)
+                stack.push(p)
+    return result
+
+
+fn vector_const_len(f ref Function, info ref FoldInfo, vid i32) ref consts.CVal:
+    var count = f.value_tys.len as i32
+    if vid < 0 or vid >= count:
+        return 0 as ref consts.CVal
+    var cap = -1
+    var defs = 0
+    for bi in range(f.blocks.len):
+        var block = f.blocks[bi]
+        for ii in range(block.insts.len):
+            var ins = block.insts[ii]
+            if ins.tag == IrTag.VectorNew and ins.dst == vid:
+                defs += 1
+                cap = ins.a
+            elif ins.dst == vid:
+                return 0 as ref consts.CVal
+            elif ins.tag == IrTag.VectorPush or ins.tag == IrTag.VectorPop
+                or ins.tag == IrTag.VectorClear:
+                if ins.a == vid:
+                    return 0 as ref consts.CVal
+            elif ins.tag == IrTag.Call or ins.tag == IrTag.CallIndirect:
+                for k in range(ins.list.len):
+                    if ins.list[k] == vid:
+                        return 0 as ref consts.CVal
+    if defs != 1 or cap < 0:
+        return 0 as ref consts.CVal
+    var c = info_const(info, cap)
+    if c == 0 as ref consts.CVal or c.kind != consts.CValKind.Int or c.ival < 0:
+        return 0 as ref consts.CVal
+    return consts.cv_int(c.ival)
+
+fn hoist_loop_vectors(
+    f      ref Function,
+    ts     ref types.TypeStore,
+    info   ref FoldInfo,
+    header i32,
+    blocks vec(i32),
+    preheader i32
+):
+    var count = f.value_tys.len as i32
+    if count <= 0:
+        return
+    var need_data = vec(i32)(count as usize)
+    var need_len = vec(i32)(count as usize)
+    var elem_tys = vec(i32)(count as usize)
+    var touched = vec(i32)(0)
+    var safe = true
+    for bi in range(blocks.len):
+        var block = f.blocks[blocks[bi] as usize]
+        for ii in range(block.insts.len):
+            var ins = block.insts[ii]
+            if !loop_safe_tag(ins.tag):
+                safe = false
+                break
+            if ins.tag == IrTag.Copy and ins.dst >= 0 and ins.dst < count:
+                touched.push(ins.dst)
+            if ins.tag == IrTag.VectorGet or ins.tag == IrTag.VectorSet:
+                var vid = ins.a
+                if vid >= 0 and vid < count:
+                    need_data[vid as usize] = 1
+                    need_len[vid as usize] = 1
+                    elem_tys[vid as usize] = ins.elem_ty
+                    touched.push(vid)
+            elif ins.tag == IrTag.VectorLen:
+                var vid = ins.a
+                if vid >= 0 and vid < count:
+                    need_len[vid as usize] = 1
+                    touched.push(vid)
+            elif ins.tag == IrTag.VectorData:
+                var vid = ins.a
+                if vid >= 0 and vid < count:
+                    need_data[vid as usize] = 1
+                    elem_tys[vid as usize] = ins.elem_ty
+                    touched.push(vid)
+        if !safe:
+            break
+    if !safe:
+        return
+    var vecs = vec(i32)(0)
+    for i in range(touched.len):
+        var vid = touched[i]
+        if vid < 0 or vid >= count:
+            continue
+        var seen = false
+        for j in range(vecs.len):
+            if vecs[j] == vid:
+                seen = true
+                break
+        if !seen:
+            vecs.push(vid)
+    var hoisted_data = vec(i32)(count as usize)
+    var hoisted_len = vec(i32)(count as usize)
+    for i in range(count):
+        hoisted_data[i as usize] = -1
+        hoisted_len[i as usize] = -1
+    var pre = f.blocks[preheader as usize]
+    for i in range(vecs.len):
+        var vid = vecs[i]
+        var invariant = true
+        for bi in range(blocks.len):
+            var block = f.blocks[blocks[bi] as usize]
+            for ii in range(block.insts.len):
+                var ins = block.insts[ii]
+                if ins.tag == IrTag.Copy and ins.dst == vid:
+                    invariant = false
+                    break
+            if !invariant:
+                break
+        if !invariant:
+            continue
+        if need_len[vid as usize] == 1:
+            var len_id = new_ir_value(f, types.t_usize(ts))
+            var known_len = vector_const_len(f, info, vid)
+            if known_len != 0 as ref consts.CVal:
+                var ci = inst_new(IrTag.Const)
+                ci.dst = len_id
+                ci.cval = known_len
+                ci.ty = types.t_usize(ts)
+                pre.insts.push(ci)
+            else:
+                var li = inst_new(IrTag.VectorLen)
+                li.dst = len_id
+                li.a = vid
+                li.ty = types.t_usize(ts)
+                pre.insts.push(li)
+            hoisted_len[vid as usize] = len_id
+        if need_data[vid as usize] == 1:
+            var et = elem_tys[vid as usize]
+            var data_id = new_ir_value(f, types.t_ptr(ts, et))
+            var di = inst_new(IrTag.VectorData)
+            di.dst = data_id
+            di.a = vid
+            di.elem_ty = et
+            di.ty = types.t_ptr(ts, et)
+            pre.insts.push(di)
+            hoisted_data[vid as usize] = data_id
+        for bi in range(blocks.len):
+            var block = f.blocks[blocks[bi] as usize]
+            for ii in range(block.insts.len):
+                var ins = block.insts[ii]
+                if ins.tag == IrTag.VectorGet or ins.tag == IrTag.VectorSet:
+                    if ins.a == vid:
+                        if hoisted_data[vid as usize] >= 0:
+                            ins.data_v = hoisted_data[vid as usize]
+                        if hoisted_len[vid as usize] >= 0:
+                            ins.len_v = hoisted_len[vid as usize]
+                elif ins.tag == IrTag.VectorLen and ins.a == vid:
+                    if hoisted_len[vid as usize] >= 0:
+                        ins.tag = IrTag.Copy
+                        ins.a = hoisted_len[vid as usize]
+                        ins.b = -1
+                        ins.c = -1
+                elif ins.tag == IrTag.VectorData and ins.a == vid:
+                    if hoisted_data[vid as usize] >= 0:
+                        ins.tag = IrTag.Copy
+                        ins.a = hoisted_data[vid as usize]
+                        ins.b = -1
+                        ins.c = -1
+
+fn reachable_without(f ref Function, skip i32) vec(i32):
+    var n = f.blocks.len as i32
+    var seen = vec(i32)(n as usize)
+    if skip == 0:
+        return seen
+    var stack = vec(i32)(0)
+    seen[0] = 1
+    stack.push(0)
+    for step in range(n + n + 2):
+        if stack.len == 0:
+            break
+        var b = stack[stack.len - 1]
+        stack.pop()
+        var term = f.blocks[b as usize].term
+        var t1 = -1
+        var t2 = -1
+        if term.kind == TermKind.Br:
+            t1 = term.target
+        elif term.kind == TermKind.CondBr:
+            t1 = term.then_target
+            t2 = term.else_target
+        if t1 >= 0 and t1 < n and t1 != skip and seen[t1 as usize] == 0:
+            seen[t1 as usize] = 1
+            stack.push(t1)
+        if t2 >= 0 and t2 < n and t2 != skip and seen[t2 as usize] == 0:
+            seen[t2 as usize] = 1
+            stack.push(t2)
+    return seen
+
+fn hoist_vector_accesses(f ref Function, ts ref types.TypeStore):
+    var n = f.blocks.len as i32
+    if n <= 1:
+        return
+    var preds = vec(vec(i32))(n as usize)
+    for i in range(n):
+        preds[i as usize] = vec(i32)(0)
+    for bi in range(n):
+        var block = f.blocks[bi as usize]
+        var term = block.term
+        if term.kind == TermKind.Br:
+            var t = term.target
+            if t >= 0 and t < n:
+                preds[t as usize].push(bi)
+        elif term.kind == TermKind.CondBr:
+            var t1 = term.then_target
+            var t2 = term.else_target
+            if t1 >= 0 and t1 < n:
+                preds[t1 as usize].push(bi)
+            if t2 >= 0 and t2 < n:
+                preds[t2 as usize].push(bi)
+    var assigns = value_assign_counts(f)
+    var info = build_fold_info(f, assigns)
+    var inloop = vec(i32)(n as usize)
+    for hi in range(n):
+        var hp = preds[hi as usize]
+        var has_back = false
+        for i in range(hp.len):
+            if hp[i] >= hi:
+                has_back = true
+                break
+        if !has_back:
+            continue
+        var reach = reachable_without(f, hi)
+        var seeds = vec(i32)(0)
+        for i in range(hp.len):
+            var p = hp[i]
+            if p >= 0 and p < n and p != hi and reach[p as usize] == 0:
+                seeds.push(p)
+        if seeds.len == 0:
+            continue
+        var blocks = loop_collect_blocks(f, hi, seeds, preds, inloop)
+        var outside = -1
+        var outside_count = 0
+        for i in range(hp.len):
+            var p = hp[i]
+            if p < 0 or p >= n:
+                continue
+            if inloop[p as usize] == 0:
+                outside = p
+                outside_count += 1
+        if outside_count != 1:
+            continue
+        if outside < 0 or outside == hi:
+            continue
+        hoist_loop_vectors(f, ts, info, hi, blocks, outside)
+
+fn optimize_function(f ref Function, ts ref types.TypeStore):
+    var count = f.value_tys.len as i32
+    if count <= 0 or f.blocks.len == 0:
+        return
+    optimize_alias(f)
+    for ri in range(4):
+        var changed = false
+        if optimize_fold(f, ts):
+            changed = true
+        if optimize_simplify(f, ts):
+            changed = true
+        if optimize_branches(f, ts):
+            changed = true
+        if optimize_dce(f):
+            changed = true
+        optimize_alias(f)
+        optimize_cfg(f)
+        if !changed:
+            break
+    hoist_vector_accesses(f, ts)
+
+fn optimize_alias(f ref Function):
     var count = f.value_tys.len as i32
     if count <= 0 or f.blocks.len == 0:
         return
@@ -332,7 +1443,6 @@ fn optimize_function(f ref Function):
             term.value = remap_value(remap, resolve_alias(alias, term.value))
     f.value_tys = new_tys
     f.next_value = next_id
-    optimize_cfg(f)
 
 fn block_removed(f ref Function, id i32) bool:
     if id < 0 or id >= f.blocks.len:
@@ -2902,6 +4012,9 @@ fn inst_text(ins ref Inst, ts ref types.TypeStore) str:
         return "vec.set<" + types.display(ts, ins.elem_ty) + ">(v"
             + util.int_text(ins.a as i64) + ", v" + util.int_text(ins.b as i64)
             + ", v" + util.int_text(ins.c as i64) + ")"
+    if ins.tag == IrTag.VectorData:
+        return "vec.data<" + types.display(ts, ins.elem_ty) + ">(v"
+            + util.int_text(ins.a as i64) + ")"
     if ins.tag == IrTag.VectorClear:
         return "vec.clear(v" + util.int_text(ins.a as i64) + ")"
     if ins.tag == IrTag.Assert:

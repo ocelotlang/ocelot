@@ -1,0 +1,19 @@
+fn main():
+    var total = 0
+    for y in range(400):
+        for x in range(400):
+            var cr = (x as f64 - 200.0) / 100.0
+            var ci = (y as f64 - 200.0) / 100.0
+            var zr = 0.0
+            var zi = 0.0
+            var iter = 0
+            for iter < 100:
+                var zr2 = zr * zr
+                var zi2 = zi * zi
+                if zr2 + zi2 > 4.0:
+                    break
+                zi = 2.0 * zr * zi + ci
+                zr = zr2 - zi2 + cr
+                iter += 1
+            total += iter
+    print(total)

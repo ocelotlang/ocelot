@@ -16,7 +16,7 @@ cflags = []
 ldflags = []
 
 [profile.dev]
-opt = 0
+opt = 3
 cflags = []
 
 [profile.release]

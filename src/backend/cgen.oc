@@ -544,7 +544,7 @@ fn emit_prototypes(ctx ref Context, m ref ir.IrModule):
                 + util.int_text(f.params[j] as i64)
         if params == "":
             params = "void"
-        line(ctx, c_type(ctx, f.ret) + " " + f.c_name + "(" + params + ");")
+        line(ctx, "static " + c_type(ctx, f.ret) + " " + f.c_name + "(" + params + ");")
     line(ctx, "")
 
 fn emit_function(ctx ref Context, f ref ir.Function, func_id i32, profile bool):
@@ -556,19 +556,15 @@ fn emit_function(ctx ref Context, f ref ir.Function, func_id i32, profile bool):
             + util.int_text(f.params[i] as i64)
     if params == "":
         params = "void"
-    line(ctx, c_type(ctx, f.ret) + " " + f.c_name + "(" + params + ") {")
+    line(ctx, "static " + c_type(ctx, f.ret) + " " + f.c_name + "(" + params + ") {")
     for i in range(f.next_value):
         var ty = f.value_tys[i]
         if ty == types.t_void(ctx.p.ts):
             line(ctx, "  int v" + util.int_text(i as i64) + ";")
         else:
-            var volatile = ""
-            if types.contains_refs(ctx.p.ts, ty, ctx.p.structs, ctx.p.enums)
-                and types.kind(ctx.p.ts, ty) != types.TyKind.Array:
-                volatile = " volatile"
             line(
                 ctx,
-                "  " + declare_type(ctx, ty) + volatile + " v" + util.int_text(i as i64)
+                "  " + declare_type(ctx, ty) + " v" + util.int_text(i as i64)
                 + ";"
             )
     var array_allocas = util.imap_new()
@@ -725,12 +721,32 @@ fn emit_inst(ctx ref Context, f ref ir.Function, ins ref ir.Inst):
             + ";"
         )
     elif ins.tag == ir.IrTag.Bin:
-        line(
-            ctx,
-            "  v" + util.int_text(ins.dst as i64) + " = (" + c_type(ctx, ins.ty) + ")("
-            + "v" + util.int_text(ins.a as i64) + " " + bin_op(ins.op) + " v"
-            + util.int_text(ins.b as i64) + ");"
-        )
+        var fast_wide = false
+        if ins.op == ast.Op.Div or ins.op == ast.Op.Rem:
+            var k = types.kind(ctx.p.ts, ins.ty)
+            if k == types.TyKind.Int:
+                var ik = types.int_kind(ctx.p.ts, ins.ty)
+                if !types.int_signed(ik) and types.int_bits(ik) > 32:
+                    fast_wide = true
+        if fast_wide:
+            line(
+                ctx,
+                "  v" + util.int_text(ins.dst as i64) + " = (v"
+                + util.int_text(ins.a as i64) + " <= 0xffffffffULL && v"
+                + util.int_text(ins.b as i64) + " <= 0xffffffffULL) ? ("
+                + c_type(ctx, ins.ty) + ")((uint32_t)v"
+                + util.int_text(ins.a as i64) + " " + bin_op(ins.op)
+                + " (uint32_t)v" + util.int_text(ins.b as i64) + ") : ("
+                + c_type(ctx, ins.ty) + ")(v" + util.int_text(ins.a as i64) + " "
+                + bin_op(ins.op) + " v" + util.int_text(ins.b as i64) + ");"
+            )
+        else:
+            line(
+                ctx,
+                "  v" + util.int_text(ins.dst as i64) + " = (" + c_type(ctx, ins.ty) + ")("
+                + "v" + util.int_text(ins.a as i64) + " " + bin_op(ins.op) + " v"
+                + util.int_text(ins.b as i64) + ");"
+            )
     elif ins.tag == ir.IrTag.Cmp:
         line(
             ctx,
@@ -883,15 +899,23 @@ fn emit_inst(ctx ref Context, f ref ir.Function, ins ref ir.Inst):
     elif ins.tag == ir.IrTag.SliceLen:
         line(
             ctx,
-            "  v" + util.int_text(ins.dst as i64) + " = oc_slice_len(v"
-            + util.int_text(ins.a as i64) + ");"
+            "  v" + util.int_text(ins.dst as i64) + " = v"
+            + util.int_text(ins.a as i64) + " ? v"
+            + util.int_text(ins.a as i64) + "->len : 0;"
         )
     elif ins.tag == ir.IrTag.SlicePtr:
         line(
             ctx,
-            "  v" + util.int_text(ins.dst as i64) + " = oc_slice_ptr(v"
-            + util.int_text(ins.a as i64) + ", v" + util.int_text(ins.b as i64)
-            + ", sizeof(" + c_type(ctx, ins.elem_ty) + "));"
+            "  if (!v" + util.int_text(ins.a as i64) + " || v"
+            + util.int_text(ins.b as i64) + " >= v" + util.int_text(ins.a as i64)
+            + "->len) oc_bounds_fail();"
+        )
+        line(
+            ctx,
+            "  v" + util.int_text(ins.dst as i64) + " = ("
+            + c_type(ctx, ins.elem_ty) + "*)((char*)v"
+            + util.int_text(ins.a as i64) + "->data + OC_HEADER_SIZE) + v"
+            + util.int_text(ins.b as i64) + ";"
         )
     elif ins.tag == ir.IrTag.AtomicNew:
         line(
@@ -1081,40 +1105,100 @@ fn emit_inst(ctx ref Context, f ref ir.Function, ins ref ir.Inst):
             + util.int_text(ins.a as i64) + ");"
         )
     elif ins.tag == ir.IrTag.VectorPush:
+        var et = c_type(ctx, ins.elem_ty)
         line(
             ctx,
-            "  oc_vec_push(v" + util.int_text(ins.a as i64) + ", (const void *)&v"
-            + util.int_text(ins.b as i64) + ", sizeof(" + c_type(ctx, ins.elem_ty) + "));"
+            "  if (v" + util.int_text(ins.a as i64) + "->len == v"
+            + util.int_text(ins.a as i64) + "->cap) oc_vec_push(v"
+            + util.int_text(ins.a as i64) + ", (const void *)&v"
+            + util.int_text(ins.b as i64) + ", sizeof(" + et + ")); else ((" + et
+            + "*)((char*)v" + util.int_text(ins.a as i64)
+            + "->data + OC_HEADER_SIZE))[v" + util.int_text(ins.a as i64)
+            + "->len++] = v" + util.int_text(ins.b as i64) + ";"
         )
     elif ins.tag == ir.IrTag.VectorPop:
+        var et = c_type(ctx, ins.elem_ty)
         line(
             ctx,
-            "  oc_vec_pop(v" + util.int_text(ins.a as i64) + ", &v"
-            + util.int_text(ins.dst as i64) + ", sizeof(" + c_type(ctx, ins.elem_ty)
-            + "));"
+            "  if (!v" + util.int_text(ins.a as i64) + "->len) oc_bounds_fail();"
+        )
+        line(
+            ctx,
+            "  v" + util.int_text(ins.dst as i64) + " = ((" + et
+            + "*)((char*)v" + util.int_text(ins.a as i64)
+            + "->data + OC_HEADER_SIZE))[--v" + util.int_text(ins.a as i64) + "->len];"
         )
     elif ins.tag == ir.IrTag.VectorLen:
         line(
             ctx,
-            "  v" + util.int_text(ins.dst as i64) + " = oc_vec_len(v"
-            + util.int_text(ins.a as i64) + ");"
+            "  v" + util.int_text(ins.dst as i64) + " = v"
+            + util.int_text(ins.a as i64) + "->len;"
+        )
+    elif ins.tag == ir.IrTag.VectorData:
+        line(
+            ctx,
+            "  v" + util.int_text(ins.dst as i64) + " = ("
+            + c_type(ctx, ins.elem_ty) + "*)((char*)v"
+            + util.int_text(ins.a as i64) + "->data + OC_HEADER_SIZE);"
         )
     elif ins.tag == ir.IrTag.VectorGet:
-        line(
-            ctx,
-            "  v" + util.int_text(ins.dst as i64) + " = *(" + c_type(ctx, ins.elem_ty)
-            + "*)oc_vec_get(v" + util.int_text(ins.a as i64) + ", v"
-            + util.int_text(ins.b as i64) + ");"
-        )
+        var et = c_type(ctx, ins.elem_ty)
+        if ins.len_v >= 0:
+            line(
+                ctx,
+                "  if (v" + util.int_text(ins.b as i64) + " >= v"
+                + util.int_text(ins.len_v as i64) + ") oc_bounds_fail();"
+            )
+        else:
+            line(
+                ctx,
+                "  if (v" + util.int_text(ins.b as i64) + " >= v"
+                + util.int_text(ins.a as i64) + "->len) oc_bounds_fail();"
+            )
+        if ins.data_v >= 0:
+            line(
+                ctx,
+                "  v" + util.int_text(ins.dst as i64) + " = v"
+                + util.int_text(ins.data_v as i64) + "[v"
+                + util.int_text(ins.b as i64) + "];"
+            )
+        else:
+            line(
+                ctx,
+                "  v" + util.int_text(ins.dst as i64) + " = ((" + et
+                + "*)((char*)v" + util.int_text(ins.a as i64)
+                + "->data + OC_HEADER_SIZE))[v" + util.int_text(ins.b as i64) + "];"
+            )
     elif ins.tag == ir.IrTag.VectorSet:
-        line(
-            ctx,
-            "  oc_vec_set(v" + util.int_text(ins.a as i64) + ", v"
-            + util.int_text(ins.b as i64) + ", (const void *)&v"
-            + util.int_text(ins.c as i64) + ", sizeof(" + c_type(ctx, ins.elem_ty) + "));"
-        )
+        var et = c_type(ctx, ins.elem_ty)
+        if ins.len_v >= 0:
+            line(
+                ctx,
+                "  if (v" + util.int_text(ins.b as i64) + " >= v"
+                + util.int_text(ins.len_v as i64) + ") oc_bounds_fail();"
+            )
+        else:
+            line(
+                ctx,
+                "  if (v" + util.int_text(ins.b as i64) + " >= v"
+                + util.int_text(ins.a as i64) + "->len) oc_bounds_fail();"
+            )
+        if ins.data_v >= 0:
+            line(
+                ctx,
+                "  v" + util.int_text(ins.data_v as i64) + "[v"
+                + util.int_text(ins.b as i64) + "] = v"
+                + util.int_text(ins.c as i64) + ";"
+            )
+        else:
+            line(
+                ctx,
+                "  ((" + et + "*)((char*)v" + util.int_text(ins.a as i64)
+                + "->data + OC_HEADER_SIZE))[v" + util.int_text(ins.b as i64) + "] = v"
+                + util.int_text(ins.c as i64) + ";"
+            )
     elif ins.tag == ir.IrTag.VectorClear:
-        line(ctx, "  oc_vec_clear(v" + util.int_text(ins.a as i64) + ");")
+        line(ctx, "  v" + util.int_text(ins.a as i64) + "->len = 0;")
     elif ins.tag == ir.IrTag.Assert:
         var loc = span_path_line_col(ctx, ins.span)
         line(
@@ -1124,7 +1208,7 @@ fn emit_inst(ctx ref Context, f ref ir.Function, ins ref ir.Inst):
             + ");"
         )
     elif ins.tag == ir.IrTag.Safepoint:
-        line(ctx, "  oc_safepoint();")
+        line(ctx, "  if (oc_gc_pending) oc_safepoint();")
     elif ins.tag == ir.IrTag.Spawn:
         var size = "0"
         if ins.ret != types.t_void(p.ts):
@@ -1235,14 +1319,53 @@ fn reduce_type_code(p ref program.Program, ty i32) i32:
         return 11
     return 0
 
+fn tag_needs_runtime(tag ir.IrTag) bool:
+    return tag == ir.IrTag.VectorNew or tag == ir.IrTag.VectorPush
+        or tag == ir.IrTag.VectorPop or tag == ir.IrTag.VectorGet
+        or tag == ir.IrTag.VectorSet or tag == ir.IrTag.VectorClear
+        or tag == ir.IrTag.VectorData or tag == ir.IrTag.VectorLen
+        or tag == ir.IrTag.SliceNew or tag == ir.IrTag.SliceLen
+        or tag == ir.IrTag.SlicePtr or tag == ir.IrTag.AtomicNew
+        or tag == ir.IrTag.AtomicLoad or tag == ir.IrTag.AtomicStore
+        or tag == ir.IrTag.LockNew or tag == ir.IrTag.LockGet
+        or tag == ir.IrTag.LockSet or tag == ir.IrTag.LockEnter
+        or tag == ir.IrTag.LockRead or tag == ir.IrTag.LockWrite
+        or tag == ir.IrTag.LockLeave or tag == ir.IrTag.ChanNew
+        or tag == ir.IrTag.ChanSend or tag == ir.IrTag.ChanRecv
+        or tag == ir.IrTag.ChanClose or tag == ir.IrTag.ChanLen
+        or tag == ir.IrTag.BufAlloc or tag == ir.IrTag.BufPtr
+        or tag == ir.IrTag.BufLen or tag == ir.IrTag.IoArgv
+        or tag == ir.IrTag.IoStdin or tag == ir.IrTag.IoFile
+        or tag == ir.IrTag.NewStruct or tag == ir.IrTag.NewEnum
+        or tag == ir.IrTag.Spawn or tag == ir.IrTag.FutureSet
+        or tag == ir.IrTag.FutureJoin or tag == ir.IrTag.FutureReady
+        or tag == ir.IrTag.ParReduce or tag == ir.IrTag.ParFor
+
+fn module_needs_runtime(ctx ref Context, m ref ir.IrModule) bool:
+    for i in range(m.funcs.len):
+        var f = m.funcs[i]
+        if root_type_id(ctx, f.ret) != "":
+            return true
+        for j in range(f.value_tys.len):
+            if root_type_id(ctx, f.value_tys[j]) != "":
+                return true
+        for bi in range(f.blocks.len):
+            var block = f.blocks[bi]
+            for ii in range(block.insts.len):
+                if tag_needs_runtime(block.insts[ii].tag):
+                    return true
+    return false
+
 fn emit_main(ctx ref Context, m ref ir.IrModule, profile bool):
     var main = -1
     for i in range(m.funcs.len):
         if m.funcs[i].name == "main":
             main = i
+    var needs_rt = module_needs_runtime(ctx, m)
     line(ctx, "int main(int argc, char** argv) {")
     line(ctx, "  oc_set_args(argc, argv);")
-    line(ctx, "  oc_rt_init();")
+    if needs_rt:
+        line(ctx, "  oc_rt_init();")
     if profile:
         line(
             ctx,
@@ -1255,18 +1378,21 @@ fn emit_main(ctx ref Context, m ref ir.IrModule, profile bool):
             line(ctx, "  " + f.c_name + "();")
             if profile:
                 line(ctx, "  oc_prof_report();")
-            line(ctx, "  oc_rt_shutdown();")
+            if needs_rt:
+                line(ctx, "  oc_rt_shutdown();")
             line(ctx, "  return 0;")
         else:
             line(ctx, "  " + c_type(ctx, f.ret) + " __oc_main_ret = " + f.c_name + "();")
             if profile:
                 line(ctx, "  oc_prof_report();")
-            line(ctx, "  oc_rt_shutdown();")
+            if needs_rt:
+                line(ctx, "  oc_rt_shutdown();")
             line(ctx, "  return (int)__oc_main_ret;")
     else:
         if profile:
             line(ctx, "  oc_prof_report();")
-        line(ctx, "  oc_rt_shutdown();")
+        if needs_rt:
+            line(ctx, "  oc_rt_shutdown();")
         line(ctx, "  return 0;")
     line(ctx, "}")
 

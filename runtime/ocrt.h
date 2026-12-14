@@ -102,7 +102,12 @@ void oc_rt_shutdown(void);
 void *oc_alloc(uint32_t type_id);
 void *oc_alloc_array(uint32_t desc_id, size_t count);
 void oc_gc_collect(void);
+extern _Atomic int oc_gc_pending;
 void oc_safepoint(void);
+#if defined(__GNUC__) || defined(__clang__)
+__attribute__((noreturn))
+#endif
+void oc_bounds_fail(void);
 void oc_gc_verify(void);
 void oc_enter_native(void);
 void oc_leave_native(void);
@@ -171,6 +176,7 @@ double oc_max_f64(double a, double b);
 
 oc_vec *oc_vec_new(size_t elem_size, uint32_t data_desc, size_t cap);
 void oc_vec_push(oc_vec *v, const void *elem, size_t elem_size);
+void oc_vec_append_bytes(oc_vec *v, const char *data, size_t n);
 void oc_vec_pop(oc_vec *v, void *out, size_t elem_size);
 void *oc_vec_get(oc_vec *v, size_t index);
 void oc_vec_set(oc_vec *v, size_t index, const void *elem, size_t elem_size);

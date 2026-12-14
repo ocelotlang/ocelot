@@ -1,0 +1,10 @@
+fn main():
+    var a i64 = 0
+    var b i64 = 1
+    var i i64 = 0
+    for i < 10_000_000:
+        var t = a + b
+        a = b
+        b = t
+        i += 1
+    print(a)

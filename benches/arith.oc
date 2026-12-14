@@ -1,0 +1,7 @@
+fn main():
+    var sum i64 = 0
+    var i i64 = 1
+    for i < 10_000_000:
+        sum += (i * 7919) / 17 + (i * 3571) % 997
+        i += 1
+    print(sum)

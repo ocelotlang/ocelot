@@ -219,7 +219,7 @@ static char *evac_cursor;
 static char *evac_limit;
 static uint32_t evac_block = OC_NO_BLOCK;
 
-static _Atomic int gc_pending;
+_Atomic int oc_gc_pending;
 static _Atomic uint32_t gc_word;
 static _Atomic int in_gc;
 
@@ -364,6 +364,7 @@ static void scan_offsets(char *base, const oc_type *d, MarkCtx *ctx);
 static void mark_object(void *obj, int conservative, MarkCtx *ctx);
 
 static OCMutator *current_mutator(void);
+static void oc_heap_init(void);
 
 void oc_root_push(oc_root_frame *frame, oc_root_entry *entries, size_t count)
 {
@@ -392,17 +393,18 @@ void oc_thread_attach(void)
     if (!m)
         abort();
     m->block = OC_NO_BLOCK;
-    oc_pal_stack_bounds((void **)&m->stack_lo, (void **)&m->stack_hi);
+    if (heap_base)
+        oc_pal_stack_bounds((void **)&m->stack_lo, (void **)&m->stack_hi);
     atomic_store(&m->parked, 0);
     oc_flag_lock(&mutator_lock);
     m->next = mutators;
     mutators = m;
     oc_flag_unlock(&mutator_lock);
     tls_mutator = m;
-    if (atomic_load_explicit(&gc_pending, memory_order_acquire)) {
+    if (atomic_load_explicit(&oc_gc_pending, memory_order_acquire)) {
         m->saved_sp = (char *)&m;
         atomic_store(&m->parked, 1);
-        while (atomic_load_explicit(&gc_pending, memory_order_acquire))
+        while (atomic_load_explicit(&oc_gc_pending, memory_order_acquire))
             oc_pal_wait((uint32_t *)&gc_word, 1, UINT64_MAX);
         atomic_store(&m->parked, 0);
     }
@@ -413,7 +415,7 @@ void oc_thread_detach(void)
     OCMutator *m = tls_mutator;
     if (!m)
         return;
-    if (atomic_load_explicit(&gc_pending, memory_order_acquire) && !m->in_native)
+    if (atomic_load_explicit(&oc_gc_pending, memory_order_acquire) && !m->in_native)
         oc_safepoint();
     oc_flag_lock(&mutator_lock);
     OCMutator **link = &mutators;
@@ -433,17 +435,22 @@ static OCMutator *current_mutator(void)
     return tls_mutator;
 }
 
+void oc_bounds_fail(void)
+{
+    abort();
+}
+
 void oc_safepoint(void)
 {
     OCMutator *m = tls_mutator;
     if (!m)
         return;
-    if (!atomic_load_explicit(&gc_pending, memory_order_acquire))
+    if (!atomic_load_explicit(&oc_gc_pending, memory_order_acquire))
         return;
     if (atomic_exchange_explicit(&m->parked, 1, memory_order_acq_rel))
         return;
     m->saved_sp = (char *)&m;
-    while (atomic_load_explicit(&gc_pending, memory_order_acquire))
+    while (atomic_load_explicit(&oc_gc_pending, memory_order_acquire))
         oc_pal_wait((uint32_t *)&gc_word, 1, UINT64_MAX);
     atomic_store_explicit(&m->parked, 0, memory_order_release);
 }
@@ -684,6 +691,7 @@ void *oc_alloc(uint32_t type_id)
 {
     if (!initialized)
         oc_rt_init();
+    oc_heap_init();
     if (type_id >= oc_types_len)
         return NULL;
     size_t total = align16(oc_types[type_id].size);
@@ -709,6 +717,7 @@ void *oc_alloc_array(uint32_t desc_id, size_t count)
 {
     if (!initialized)
         oc_rt_init();
+    oc_heap_init();
     if (desc_id >= oc_types_len)
         return NULL;
     if (count > OC_LEN_MASK)
@@ -1334,6 +1343,8 @@ static void collect_locked(void)
         workers = 1;
     if (workers > OC_MAX_WORKERS)
         workers = OC_MAX_WORKERS;
+    if (fresh_next < 1024u)
+        workers = 1;
     if (workers > fresh_next)
         workers = fresh_next ? fresh_next : 1;
 
@@ -1444,6 +1455,7 @@ void oc_gc_collect(void)
 {
     if (!initialized)
         oc_rt_init();
+    oc_heap_init();
     if (atomic_load_explicit(&in_gc, memory_order_acquire)) {
         oc_safepoint();
         return;
@@ -1456,12 +1468,12 @@ void oc_gc_collect(void)
     OCMutator *self = current_mutator();
     char marker;
     self->saved_sp = &marker;
-    atomic_store_explicit(&gc_pending, 1, memory_order_release);
+    atomic_store_explicit(&oc_gc_pending, 1, memory_order_release);
     atomic_store_explicit(&gc_word, 1, memory_order_release);
     atomic_store_explicit(&self->parked, 1, memory_order_release);
     wait_for_mutators(self);
     collect_locked();
-    atomic_store_explicit(&gc_pending, 0, memory_order_release);
+    atomic_store_explicit(&oc_gc_pending, 0, memory_order_release);
     atomic_store_explicit(&gc_word, 0, memory_order_release);
     oc_pal_wake((uint32_t *)&gc_word, 0x7fffffff);
     atomic_store_explicit(&self->parked, 0, memory_order_release);
@@ -1566,7 +1578,7 @@ static void verify_heap(void)
 
 void oc_gc_verify(void)
 {
-    if (!initialized)
+    if (!initialized || !heap_base)
         return;
     oc_flag_lock(&mutator_lock);
     for (OCMutator *m = mutators; m; m = m->next) {
@@ -1598,11 +1610,10 @@ void oc_gc_verify(void)
     verify_heap();
 }
 
-void oc_rt_init(void)
+static void oc_heap_init(void)
 {
-    if (initialized)
+    if (heap_base)
         return;
-    initialized = 1;
     heap_bytes = (size_t)env_u32("OC_HEAP_MB", 384) << 20;
     if (heap_bytes < (16u << 20))
         heap_bytes = 16u << 20;
@@ -1631,11 +1642,22 @@ void oc_rt_init(void)
     recyclable_head = OC_NO_BLOCK;
     fresh_next = 0;
     committed_blocks = 0;
-    collections = 0;
-    min_gc_threshold = 4ull << 20;
+    min_gc_threshold = 16ull << 20;
     atomic_store(&gc_threshold, min_gc_threshold);
     atomic_store(&bytes_since_gc, 0);
-    atomic_store(&gc_pending, 0);
+    for (OCMutator *m = mutators; m; m = m->next) {
+        if (!m->stack_lo)
+            oc_pal_stack_bounds((void **)&m->stack_lo, (void **)&m->stack_hi);
+    }
+}
+
+void oc_rt_init(void)
+{
+    if (initialized)
+        return;
+    initialized = 1;
+    collections = 0;
+    atomic_store(&oc_gc_pending, 0);
     atomic_store(&gc_word, 0);
     atomic_store(&in_gc, 0);
     stress_n = env_u32("OC_GC_STRESS", 0);
@@ -1662,6 +1684,13 @@ void oc_rt_shutdown(void)
     free(line_marks);
     free(obj_mark);
     free(obj_start);
+    block_meta = NULL;
+    line_marks = NULL;
+    obj_mark = NULL;
+    obj_start = NULL;
+    large_objs = NULL;
+    large_count = 0;
+    large_cap = 0;
     if (heap_base)
         oc_pal_release(heap_base, heap_bytes);
     heap_base = NULL;
@@ -1707,6 +1736,18 @@ oc_vec *oc_vec_new(size_t elem_size, uint32_t data_desc, size_t cap)
     }
     oc_root_pop(&frame);
     return v;
+}
+
+void oc_vec_append_bytes(oc_vec *v, const char *data, size_t n)
+{
+    if (!v || !n)
+        return;
+    if (v->elem_size != 1)
+        abort();
+    if (v->len + n > v->cap)
+        grow_vec(v, v->len + n);
+    memcpy((char *)v->data + OC_HEADER_SIZE + v->len, data, n);
+    v->len += n;
 }
 
 void oc_vec_push(oc_vec *v, const void *elem, size_t elem_size)
