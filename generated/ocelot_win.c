@@ -11079,7 +11079,7 @@ b6:;
     goto b9;
   }
 b7:;
-  v21 = "9e66b98";
+  v21 = "3bc295b";
   v22 = "ocelot ";
   v23 = main__mod_version_fn_version();
   v24 = oc_str_concat(v22, v23);
@@ -107076,7 +107076,7 @@ int32_t main__mod_doctor_fn_run(void) {
   (void)main__mod_doctor_fn_row(v0, v3);
   v4 = 0;
   v5 = "ocelot commit";
-  v6 = "9e66b98";
+  v6 = "3bc295b";
   (void)main__mod_doctor_fn_row(v5, v6);
   v7 = 0;
   v8 = "build";
