@@ -168,10 +168,10 @@ type Builder:
     fsp_tag         i32
 
 type FoldInfo:
-    count   i32
+    count    i32
     is_const vec(i32)
-    vals    vec(ref consts.CVal)
-    assigns vec(i32)
+    vals     vec(ref consts.CVal)
+    assigns  vec(i32)
 
 export fn inst_new(tag IrTag) ref Inst:
     return make Inst(
@@ -619,9 +619,9 @@ fn fold_un_values(
     return 0 as ref consts.CVal
 
 fn fold_cast_values(
-    a     ref consts.CVal,
-    to    i32,
-    ts    ref types.TypeStore
+    a  ref consts.CVal,
+    to i32,
+    ts ref types.TypeStore
 ) ref consts.CVal:
     var k = types.kind(ts, to)
     if a.kind == consts.CValKind.Int:
@@ -936,7 +936,6 @@ fn program_is_threaded(funcs vec(ref Function), p ref program.Program) bool:
                     return true
     return false
 
-
 fn remap_opt(remap vec(i32), v i32) i32:
     if v < 0:
         return -1
@@ -1007,11 +1006,11 @@ fn inlinable_callee(f ref Function, target_id i32, caller_id i32) bool:
     return true
 
 fn inline_into(
-    caller ref Function,
-    callee ref Function,
+    caller   ref Function,
+    callee   ref Function,
     call_ins ref Inst,
-    ts ref types.TypeStore,
-    out vec(ref Inst)
+    ts       ref types.TypeStore,
+    out      vec(ref Inst)
 ) bool:
     if call_ins.list.len != callee.params.len:
         return false
@@ -1122,7 +1121,6 @@ fn loop_collect_blocks(
                 stack.push(p)
     return result
 
-
 fn vector_const_len(f ref Function, info ref FoldInfo, vid i32) ref consts.CVal:
     var count = f.value_tys.len as i32
     if vid < 0 or vid >= count:
@@ -1154,11 +1152,11 @@ fn vector_const_len(f ref Function, info ref FoldInfo, vid i32) ref consts.CVal:
     return consts.cv_int(c.ival)
 
 fn hoist_loop_vectors(
-    f      ref Function,
-    ts     ref types.TypeStore,
-    info   ref FoldInfo,
-    header i32,
-    blocks vec(i32),
+    f         ref Function,
+    ts        ref types.TypeStore,
+    info      ref FoldInfo,
+    header    i32,
+    blocks    vec(i32),
     preheader i32
 ):
     var count = f.value_tys.len as i32
@@ -1570,7 +1568,11 @@ fn optimize_cfg(f ref Function):
                 merged = true
     return
 
-fn lower_fsp_pro(l ref Lowerer, tf ref typed.TFunction, pro ref typed.FspProInfo) ref Function:
+fn lower_fsp_pro(
+    l   ref Lowerer,
+    tf  ref typed.TFunction,
+    pro ref typed.FspProInfo
+) ref Function:
     var f = function_new(tf.name, tf.c_name, tf.ret)
     var b = make Builder(
         l,
@@ -1646,10 +1648,10 @@ fn fsp_param_slot(b ref Builder, var_id i32) i32:
     return env_get(b.env, var_id)
 
 fn lower_fsp_wait(
-    b     ref Builder,
-    st    ref typed.FspStateInfo,
-    wait  ref typed.FspWaitInfo,
-    pro   ref typed.FspProInfo
+    b    ref Builder,
+    st   ref typed.FspStateInfo,
+    wait ref typed.FspWaitInfo,
+    pro  ref typed.FspProInfo
 ):
     var state_env = clone_env(b.env)
     var ts = b.l.ts
@@ -1863,9 +1865,9 @@ fn lower_fsp_wait(
     b.terminated = true
 
 fn lower_fsp_recv_arms(
-    b        ref Builder,
-    rc       ref typed.FspRecvInfo,
-    msg_slot i32,
+    b         ref Builder,
+    rc        ref typed.FspRecvInfo,
+    msg_slot  i32,
     state_env ref util.IntMap
 ):
     var ts = b.l.ts
@@ -1885,7 +1887,11 @@ fn lower_fsp_recv_arms(
         ti.a = msg_slot
         ti.enum_id = en.n
         emit(b, ti)
-        var vc = const_value(b, consts.cv_int(arm_kept[i].variant as i64), types.t_i32(ts))
+        var vc = const_value(
+            b,
+            consts.cv_int(arm_kept[i].variant as i64),
+            types.t_i32(ts)
+        )
         var eq = value(b, types.t_bool(ts))
         var ci = inst_new(IrTag.Cmp)
         ci.dst = eq

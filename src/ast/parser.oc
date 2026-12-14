@@ -6,10 +6,10 @@ use lexer
 use ../util
 
 export type Parser:
-    file   i32
-    tokens vec(ref lexer.Token)
-    pos    i32
-    d      ref diag.Diags
+    file              i32
+    tokens            vec(ref lexer.Token)
+    pos               i32
+    d                 ref diag.Diags
     allow_transitions bool
 
 export type NameSpan:
@@ -355,7 +355,10 @@ fn parse_item(p ref Parser) ref ast.Item:
             parse_extern_items(p, true, items)
             if items.len > 0:
                 return items[0]
-        error_here(p, "expected `const`, `fn`, `type`, `enum`, `trait` or `extern` after `export`")
+        error_here(
+            p,
+            "expected `const`, `fn`, `type`, `enum`, `trait` or `extern` after `export`"
+        )
         return 0 as ref ast.Item
     if k == lexer.TokenKind.KwFn:
         return parse_fn(p, false, false, false, start)

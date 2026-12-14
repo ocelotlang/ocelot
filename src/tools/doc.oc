@@ -452,7 +452,14 @@ fn build_items(
             var doc_item = simple_item(
                 "type", item.name, signature, names, values, !item.is_exported, start, c
             )
-            push_header(headers, doc_item_id(doc_item), start, body_first, text, line_index)
+            push_header(
+                headers,
+                doc_item_id(doc_item),
+                start,
+                body_first,
+                text,
+                line_index
+            )
             out.push(doc_item)
         elif item.tag == ast.ItemTag.Enum:
             var names = vec(str)(0)
@@ -473,13 +480,27 @@ fn build_items(
             var doc_item = simple_item(
                 "enum", item.name, signature, names, values, !item.is_exported, start, c
             )
-            push_header(headers, doc_item_id(doc_item), start, body_first, text, line_index)
+            push_header(
+                headers,
+                doc_item_id(doc_item),
+                start,
+                body_first,
+                text,
+                line_index
+            )
             out.push(doc_item)
         elif item.tag == ast.ItemTag.Trait:
             var children = vec(ref DocItem)(0)
             for m in range(item.methods.len):
                 children.push(
-                    function_item(item.methods[m], !item.is_exported, text, line_index, c, headers)
+                    function_item(
+                        item.methods[m],
+                        !item.is_exported,
+                        text,
+                        line_index,
+                        c,
+                        headers
+                    )
                 )
             var signature = export_prefix(item.is_exported) + "trait " + item.name
                 + generics_text(item.generics)
@@ -507,7 +528,9 @@ fn build_items(
         elif item.tag == ast.ItemTag.Inst:
             var children = vec(ref DocItem)(0)
             for m in range(item.methods.len):
-                children.push(function_item(item.methods[m], false, text, line_index, c, headers))
+                children.push(
+                    function_item(item.methods[m], false, text, line_index, c, headers)
+                )
             var signature = "inst " + item.name2 + " of " + type_text(item.ty)
             var where_part = where_text(item.where_clauses)
             if where_part != "":
@@ -572,11 +595,23 @@ fn build_items(
             out.push(doc_item)
         elif item.tag == ast.ItemTag.TopIf:
             for b in range(item.branches.len):
-                var nested = build_items(item.branches[b].block.items, text, line_index, c, headers)
+                var nested = build_items(
+                    item.branches[b].block.items,
+                    text,
+                    line_index,
+                    c,
+                    headers
+                )
                 for n in range(nested.len):
                     out.push(nested[n])
             if item.else_block != 0 as ref ast.TopBlock:
-                var nested = build_items(item.else_block.items, text, line_index, c, headers)
+                var nested = build_items(
+                    item.else_block.items,
+                    text,
+                    line_index,
+                    c,
+                    headers
+                )
                 for n in range(nested.len):
                     out.push(nested[n])
     assign_anchors(out, util.map_new(i32)())

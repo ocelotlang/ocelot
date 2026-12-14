@@ -331,46 +331,100 @@ export type FspProInfo:
     initial i32
     span    ast.Span
 
-export fn fsp_param_new(name str, var_id i32, ty i32, dir i32, span ast.Span) ref FspParamInfo:
+export fn fsp_param_new(
+    name   str,
+    var_id i32,
+    ty     i32,
+    dir    i32,
+    span   ast.Span
+) ref FspParamInfo:
     return make FspParamInfo(name, var_id, ty, dir, span)
 
 export fn fsp_param_vec() vec(ref FspParamInfo):
     return vec(ref FspParamInfo)(0)
 
-export fn fsp_arm_new(closed bool, variant i32, payload_ty i32, binding i32, body vec(ref TStmt), span ast.Span) ref FspArmInfo:
+export fn fsp_arm_new(
+    closed     bool,
+    variant    i32,
+    payload_ty i32,
+    binding    i32,
+    body       vec(ref TStmt),
+    span       ast.Span
+) ref FspArmInfo:
     return make FspArmInfo(closed, variant, payload_ty, binding, body, span)
 
-export fn fsp_after_new(ms ref TExpr, body vec(ref TStmt), span ast.Span) ref FspAfterInfo:
+export fn fsp_after_new(
+    ms   ref TExpr,
+    body vec(ref TStmt),
+    span ast.Span
+) ref FspAfterInfo:
     return make FspAfterInfo(ms, body, span)
 
-export fn fsp_wait_new(recvs vec(ref FspRecvInfo), sends vec(ref FspSendInfo), ignores vec(i32), after ref FspAfterInfo, span ast.Span) ref FspWaitInfo:
+export fn fsp_wait_new(
+    recvs   vec(ref FspRecvInfo),
+    sends   vec(ref FspSendInfo),
+    ignores vec(i32),
+    after   ref FspAfterInfo,
+    span    ast.Span
+) ref FspWaitInfo:
     return make FspWaitInfo(recvs, sends, ignores, after, span)
 
-export fn fsp_pro_new(id i32, name str, fn_id i32, params vec(ref FspParamInfo), states vec(ref FspStateInfo), initial i32, span ast.Span) ref FspProInfo:
+export fn fsp_pro_new(
+    id      i32,
+    name    str,
+    fn_id   i32,
+    params  vec(ref FspParamInfo),
+    states  vec(ref FspStateInfo),
+    initial i32,
+    span    ast.Span
+) ref FspProInfo:
     return make FspProInfo(id, name, fn_id, params, states, initial, span)
 
 export fn fsp_arm_vec() vec(ref FspArmInfo):
     return vec(ref FspArmInfo)(0)
 
-export fn fsp_recv_new(param_index i32, elem_ty i32, arms vec(ref FspArmInfo), span ast.Span) ref FspRecvInfo:
+export fn fsp_recv_new(
+    param_index i32,
+    elem_ty     i32,
+    arms        vec(ref FspArmInfo),
+    span        ast.Span
+) ref FspRecvInfo:
     return make FspRecvInfo(param_index, elem_ty, arms, span)
 
 export fn fsp_recv_vec() vec(ref FspRecvInfo):
     return vec(ref FspRecvInfo)(0)
 
-export fn fsp_send_new(param_index i32, value ref TExpr, body vec(ref TStmt), span ast.Span) ref FspSendInfo:
+export fn fsp_send_new(
+    param_index i32,
+    value       ref TExpr,
+    body        vec(ref TStmt),
+    span        ast.Span
+) ref FspSendInfo:
     return make FspSendInfo(param_index, value, body, span)
 
 export fn fsp_send_vec() vec(ref FspSendInfo):
     return vec(ref FspSendInfo)(0)
 
-export fn fsp_state_param_new(name str, var_id i32, ty i32, span ast.Span) ref FspStateParam:
+export fn fsp_state_param_new(
+    name   str,
+    var_id i32,
+    ty     i32,
+    span   ast.Span
+) ref FspStateParam:
     return make FspStateParam(name, var_id, ty, span)
 
 export fn fsp_state_param_vec() vec(ref FspStateParam):
     return vec(ref FspStateParam)(0)
 
-export fn fsp_state_new(name str, index i32, is_waiting bool, params vec(ref FspStateParam), wait ref FspWaitInfo, body vec(ref TStmt), span ast.Span) ref FspStateInfo:
+export fn fsp_state_new(
+    name       str,
+    index      i32,
+    is_waiting bool,
+    params     vec(ref FspStateParam),
+    wait       ref FspWaitInfo,
+    body       vec(ref TStmt),
+    span       ast.Span
+) ref FspStateInfo:
     return make FspStateInfo(name, index, is_waiting, params, wait, body, span)
 
 export fn fsp_state_vec() vec(ref FspStateInfo):

@@ -26,23 +26,23 @@ type Scope:
     m ref util.Map(i32)
 
 type FnCtx:
-    ck           ref Checker
-    subst        ref util.Map(i32)
-    scopes       vec(ref Scope)
-    ret          i32
-    loop_depth   i32
-    is_pure      bool
-    joined       ref util.IntMap
-    future_alias ref util.IntMap
-    chan_alias   ref util.IntMap
+    ck            ref Checker
+    subst         ref util.Map(i32)
+    scopes        vec(ref Scope)
+    ret           i32
+    loop_depth    i32
+    is_pure       bool
+    joined        ref util.IntMap
+    future_alias  ref util.IntMap
+    chan_alias    ref util.IntMap
     consumed_send ref util.IntMap
     consumed_recv ref util.IntMap
-    in_fsp_group bool
-    fsp_pro      i32
-    const_vars   vec(i32)
-    const_vals   vec(ref consts.CVal)
-    packs        vec(i32)
-    pack_elems   vec(vec(i32))
+    in_fsp_group  bool
+    fsp_pro       i32
+    const_vars    vec(i32)
+    const_vals    vec(ref consts.CVal)
+    packs         vec(i32)
+    pack_elems    vec(vec(i32))
 
 export type Checker:
     d                   ref diag.Diags
@@ -3417,7 +3417,12 @@ fn check_method(
             return out
         if name == "update":
             if args.len != 1:
-                return error_expr(ck, "E0316", "`update` expects one function argument", sp)
+                return error_expr(
+                    ck,
+                    "E0316",
+                    "`update` expects one function argument",
+                    sp
+                )
             var f = check_expr(ctx, args[0])
             var fty = resolve_ty(ck, f.ty)
             var fnode = types.node(ck.ts, fty)
@@ -5674,10 +5679,10 @@ fn fsp_find_disp(ds vec(ref ast.Disposition), channel str) i32:
     return kind
 
 fn fsp_collect_disps(
-    ck      ref Checker,
-    ds      vec(ref ast.Disposition),
-    params  vec(ref ast.Param),
-    out     ref util.Map(i32),
+    ck             ref Checker,
+    ds             vec(ref ast.Disposition),
+    params         vec(ref ast.Param),
+    out            ref util.Map(i32),
     allow_override bool
 ) bool:
     var ok = true
@@ -5793,10 +5798,10 @@ fn fsp_scan_disallowed_stmts(ck ref Checker, stmts vec(ref ast.Stmt)):
             fsp_scan_disallowed_stmts(ck, s.arms[j].body)
 
 fn fsp_scan_endpoint_expr(
-    ck     ref Checker,
-    e      ref ast.Expr,
-    ep_dir ref util.Map(i32),
-    closed ref util.Map(i32),
+    ck      ref Checker,
+    e       ref ast.Expr,
+    ep_dir  ref util.Map(i32),
+    closed  ref util.Map(i32),
     in_step bool
 ):
     if e == 0 as ref ast.Expr:
@@ -5848,10 +5853,10 @@ fn fsp_scan_endpoint_expr(
         fsp_scan_endpoint_expr(ck, e.list[i], ep_dir, closed, in_step)
 
 fn fsp_scan_endpoint_stmts(
-    ck     ref Checker,
-    stmts  vec(ref ast.Stmt),
-    ep_dir ref util.Map(i32),
-    closed ref util.Map(i32),
+    ck      ref Checker,
+    stmts   vec(ref ast.Stmt),
+    ep_dir  ref util.Map(i32),
+    closed  ref util.Map(i32),
     in_step bool
 ):
     var live_closed = fsp_copy_map(closed)
@@ -6155,7 +6160,8 @@ fn fsp_check_pro(ck ref Checker, pro_idx i32):
                         diag.error(
                             ck.d,
                             "E0507",
-                            "`on " + cl.channel + ".send(...)` requires a `send` endpoint",
+                            "`on " + cl.channel
+                            + ".send(...)` requires a `send` endpoint",
                             cl.span
                         )
                         continue
@@ -6473,7 +6479,12 @@ fn fsp_check_group(ck ref Checker, gi i32):
     for ri in range(g.group_run.len):
         var run = g.group_run[ri]
         if contains_str(inst_names, run.name):
-            diag.error(ck.d, "E0601", "duplicate instance name `" + run.name + "`", run.span)
+            diag.error(
+                ck.d,
+                "E0601",
+                "duplicate instance name `" + run.name + "`",
+                run.span
+            )
         inst_names.push(run.name)
         if !util.map_has(i32)(ck.pro_names, run.callee)
             and !util.map_has(i32)(ck.group_names, run.callee):
@@ -6560,7 +6571,8 @@ fn fsp_check_group(ck ref Checker, gi i32):
                     diag.error(
                         ck.d,
                         "E0603",
-                        "boundary endpoint `" + arg.text + "` element type does not match argument",
+                        "boundary endpoint `" + arg.text
+                        + "` element type does not match argument",
                         arg.span
                     )
                 bound_uses[bi] += 1
@@ -6573,7 +6585,8 @@ fn fsp_check_group(ck ref Checker, gi i32):
             )
     for li in range(link_names.len):
         if link_send[li] != 1 or link_recv[li] != 1:
-            var msg = "link `" + link_names[li] + "` must have one sender and one receiver"
+            var msg = "link `" + link_names[li]
+                + "` must have one sender and one receiver"
             if link_send[li] > 1:
                 msg = "link `" + link_names[li] + "` has two senders"
             elif link_recv[li] > 1:
@@ -6635,7 +6648,11 @@ fn fsp_check_group(ck ref Checker, gi i32):
                             a.span
                         )
                     else:
-                        var pidx = util.map_get_or(i32)(ck.pro_names, g.group_run[inst_i].callee, 0)
+                        var pidx = util.map_get_or(i32)(
+                            ck.pro_names,
+                            g.group_run[inst_i].callee,
+                            0
+                        )
                         var pd = ck.pro_defs[pidx]
                         var found = false
                         for k in range(pd.pro_states.len):
@@ -6667,9 +6684,9 @@ fn fsp_arg_is_endpoint_param(params vec(ref ast.Param), name str) bool:
     return false
 
 type FspFlatPro:
-    name          str
-    pro_id        i32
-    param_link    vec(i32)
+    name           str
+    pro_id         i32
+    param_link     vec(i32)
     param_boundary vec(i32)
 
 type FspFlatLink:
@@ -6682,11 +6699,11 @@ type FspFlatLink:
     recv_param   i32
 
 type FspModelNode:
-    parent   i32
-    step     str
-    tags     vec(i32)
-    buffers  vec(vec(i32))
-    closed   vec(bool)
+    parent  i32
+    step    str
+    tags    vec(i32)
+    buffers vec(vec(i32))
+    closed  vec(bool)
 
 type FspHash:
     keys  vec(str)
@@ -7287,7 +7304,8 @@ fn fsp_check_pro_lifecycle(ck ref Checker, pid i32):
                             diag.error(
                                 ck.d,
                                 "E0507",
-                                "`send` endpoint `" + pname + "` is closed more than once",
+                                "`send` endpoint `" + pname
+                                + "` is closed more than once",
                                 act.span
                             )
                     elif closed_may[p]:
@@ -7296,7 +7314,8 @@ fn fsp_check_pro_lifecycle(ck ref Checker, pid i32):
                             diag.warning(
                                 ck.d,
                                 "E0516",
-                                "`send` endpoint `" + pname + "` may be closed more than once",
+                                "`send` endpoint `" + pname
+                                + "` may be closed more than once",
                                 act.span
                             )
                     closed_def[p] = true
@@ -7317,14 +7336,15 @@ fn fsp_check_pro_lifecycle(ck ref Checker, pid i32):
                             diag.warning(
                                 ck.d,
                                 "E0516",
-                                "`send` endpoint `" + pname + "` may be used after `close()`",
+                                "`send` endpoint `" + pname
+                                + "` may be used after `close()`",
                                 act.span
                             )
 
 fn fsp_value_tags(
-    ck       ref Checker,
-    val      ref typed.TExpr,
-    elem_ty  i32
+    ck      ref Checker,
+    val     ref typed.TExpr,
+    elem_ty i32
 ) vec(i32):
     var tags = vec(i32)(0)
     var en = types.node(ck.ts, resolve_ty(ck, elem_ty))

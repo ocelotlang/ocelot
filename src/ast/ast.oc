@@ -263,38 +263,38 @@ export type CheckDecl:
     span Span
 
 export type Item:
-    tag           ItemTag
-    name          str
-    name2         str
-    name3         str
-    generics      vec(ref GenericParam)
-    params        vec(ref Param)
-    fields        vec(ref Field)
-    variants      vec(ref Variant)
-    methods       vec(ref Item)
-    where_clauses vec(ref WhereClause)
-    ret           ref TypeExpr
-    body          vec(ref Stmt)
-    has_body      bool
-    is_pure       bool
-    is_static     bool
-    is_exported   bool
-    ty            ref TypeExpr
-    value         ref Expr
-    path          vec(str)
-    library       str
-    symbol        str
-    abi           str
-    variadic      bool
-    branches      vec(ref TopBranch)
-    else_block    ref TopBlock
-    else_stmts    vec(ref Stmt)
+    tag              ItemTag
+    name             str
+    name2            str
+    name3            str
+    generics         vec(ref GenericParam)
+    params           vec(ref Param)
+    fields           vec(ref Field)
+    variants         vec(ref Variant)
+    methods          vec(ref Item)
+    where_clauses    vec(ref WhereClause)
+    ret              ref TypeExpr
+    body             vec(ref Stmt)
+    has_body         bool
+    is_pure          bool
+    is_static        bool
+    is_exported      bool
+    ty               ref TypeExpr
+    value            ref Expr
+    path             vec(str)
+    library          str
+    symbol           str
+    abi              str
+    variadic         bool
+    branches         vec(ref TopBranch)
+    else_block       ref TopBlock
+    else_stmts       vec(ref Stmt)
     pro_dispositions vec(ref Disposition)
     pro_states       vec(ref StateDecl)
     group_links      vec(ref LinkDecl)
     group_run        vec(ref RunDecl)
     group_checks     vec(ref CheckDecl)
-    span          Span
+    span             Span
 
 export type Stmt:
     tag           StmtTag
@@ -708,16 +708,42 @@ export fn arm_new(pattern ref Pattern, body vec(ref Stmt), span Span) ref Arm:
 export fn disposition_new(kind DispositionKind, channel str, span Span) ref Disposition:
     return make Disposition(kind, channel, span)
 
-export fn on_arm_new(tag ArmTag, variant str, bind str, body vec(ref Stmt), span Span) ref OnArm:
+export fn on_arm_new(
+    tag     ArmTag,
+    variant str,
+    bind    str,
+    body    vec(ref Stmt),
+    span    Span
+) ref OnArm:
     return make OnArm(tag, variant, bind, body, span)
 
-export fn wait_clause_new(tag WaitTag, channel str, value ref Expr, arms vec(ref OnArm), body vec(ref Stmt), span Span) ref WaitClause:
+export fn wait_clause_new(
+    tag     WaitTag,
+    channel str,
+    value   ref Expr,
+    arms    vec(ref OnArm),
+    body    vec(ref Stmt),
+    span    Span
+) ref WaitClause:
     return make WaitClause(tag, channel, value, arms, body, span)
 
-export fn state_decl_new(name str, params vec(ref Param), dispositions vec(ref Disposition), clauses vec(ref WaitClause), body vec(ref Stmt), is_waiting bool, span Span) ref StateDecl:
+export fn state_decl_new(
+    name         str,
+    params       vec(ref Param),
+    dispositions vec(ref Disposition),
+    clauses      vec(ref WaitClause),
+    body         vec(ref Stmt),
+    is_waiting   bool,
+    span         Span
+) ref StateDecl:
     return make StateDecl(name, params, dispositions, clauses, body, is_waiting, span)
 
-export fn link_decl_new(name str, elem ref TypeExpr, capacity i64, span Span) ref LinkDecl:
+export fn link_decl_new(
+    name     str,
+    elem     ref TypeExpr,
+    capacity i64,
+    span     Span
+) ref LinkDecl:
     return make LinkDecl(name, elem, capacity, span)
 
 export fn run_decl_new(name str, callee str, args vec(ref Expr), span Span) ref RunDecl:

@@ -251,11 +251,11 @@ type Merged:
     set   bool
 
 fn merge_optional(
-    name     str,
-    field    str,
-    current  str,
-    cur_set  bool,
-    other    str,
+    name      str,
+    field     str,
+    current   str,
+    cur_set   bool,
+    other     str,
     other_set bool
 ) Result(ref Merged, Err):
     if !cur_set and other_set:
@@ -423,10 +423,10 @@ fn native_entry(name str, dependency ref manifest.Dependency, base str) ref DepS
     )
 
 fn optional_equal(
-    left       str,
-    left_set   bool,
-    right      str,
-    right_set  bool
+    left      str,
+    left_set  bool,
+    right     str,
+    right_set bool
 ) bool:
     if left_set != right_set:
         return false
@@ -808,13 +808,13 @@ fn install_vcs(
         return install_veins(url, dest, revspec, revspec_set)
 
 fn install_temp(
-    root      str,
-    vcs       Vcs,
-    url       str,
-    rev       str,
-    rev_set   bool,
-    tag       str,
-    tag_set   bool
+    root    str,
+    vcs     Vcs,
+    url     str,
+    rev     str,
+    rev_set bool,
+    tag     str,
+    tag_set bool
 ) Result(ref CloneResult, Err):
     var lib = util.join_path(root, "lib")
     if !fs_is_dir(lib):

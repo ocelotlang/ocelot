@@ -30,21 +30,21 @@ extern "C" fn getrlimit(resource i32, rlim ptr(u64)) i32 :: "getrlimit"
 extern "C" fn setrlimit(resource i32, rlim ptr(u64)) i32 :: "setrlimit"
 
 const:
-    RT_OCRT_H         = :embed("../runtime/ocrt.h")
-    RT_OCRT_C         = :embed("../runtime/ocrt.c")
-    RT_OCPAL_H        = :embed("../runtime/ocpal.h")
-    RT_OC_ATOMIC_H    = :embed("../runtime/oc_atomic.h")
-    RT_OCNET_C        = :embed("../runtime/ocnet.c")
-    RT_OCOS_C         = :embed("../runtime/ocos.c")
-    RT_OCENC_C        = :embed("../runtime/ocenc.c")
-    RT_OCHTTP_C       = :embed("../runtime/ochttp.c")
-    RT_OCTERM_C       = :embed("../runtime/octerm.c")
-    RT_OCTLS_C        = :embed("../runtime/octls.c")
-    RT_OCPAL_LINUX_C  = :embed("../runtime/ocpal_linux.c")
-    RT_OCPAL_DARWIN_C = :embed("../runtime/ocpal_darwin.c")
-    RT_OCPAL_NONE_C   = :embed("../runtime/ocpal_none.c")
+    RT_OCRT_H          = :embed("../runtime/ocrt.h")
+    RT_OCRT_C          = :embed("../runtime/ocrt.c")
+    RT_OCPAL_H         = :embed("../runtime/ocpal.h")
+    RT_OC_ATOMIC_H     = :embed("../runtime/oc_atomic.h")
+    RT_OCNET_C         = :embed("../runtime/ocnet.c")
+    RT_OCOS_C          = :embed("../runtime/ocos.c")
+    RT_OCENC_C         = :embed("../runtime/ocenc.c")
+    RT_OCHTTP_C        = :embed("../runtime/ochttp.c")
+    RT_OCTERM_C        = :embed("../runtime/octerm.c")
+    RT_OCTLS_C         = :embed("../runtime/octls.c")
+    RT_OCPAL_LINUX_C   = :embed("../runtime/ocpal_linux.c")
+    RT_OCPAL_DARWIN_C  = :embed("../runtime/ocpal_darwin.c")
+    RT_OCPAL_NONE_C    = :embed("../runtime/ocpal_none.c")
     RT_TCC_STDATOMIC_H = :embed("../runtime/tcc_stdatomic.h")
-    SOURCE_PRELUDE = :embed("../runtime/oc_sp.c")
+    SOURCE_PRELUDE     = :embed("../runtime/oc_sp.c")
 
 type Options:
     cmd            str
