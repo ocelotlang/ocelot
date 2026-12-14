@@ -10302,464 +10302,464 @@ static int32_t main__mod_driver_fn_run(void) {
   const char* v249;
   int v250;
   int32_t v251;
-  const char* v252;
+  bool v252;
   const char* v253;
   const char** v254;
   const char* v255;
   bool v256;
-  main__mod_package_fn_Lookup* v257;
-  main__mod_package_fn_Lookup* v258;
-  const char* v259;
-  const char** v260;
-  const char* v261;
+  bool v257;
+  const char* v258;
+  const char** v259;
+  const char* v260;
+  bool v261;
   bool v262;
   bool v263;
   const char* v264;
   const char* v265;
   const char** v266;
   const char* v267;
-  int v268;
-  int32_t v269;
-  main__mod_package_fn_Project* v270;
-  main__mod_package_fn_Project** v271;
-  main__mod_package_fn_Project* v272;
-  bool v273;
-  main__mod_package_fn_Project* v274;
-  main__mod_package_fn_Project** v275;
-  main__mod_manifest_fn_Manifest* v276;
-  main__mod_manifest_fn_Manifest** v277;
-  main__fn_Result__bool__main__fn_Err v278;
-  int32_t v279;
-  int32_t v280;
-  bool v281;
-  bool v282;
-  int32_t v283;
-  int32_t v284;
+  bool v268;
+  main__mod_package_fn_Lookup* v269;
+  main__mod_package_fn_Lookup* v270;
+  const char* v271;
+  const char** v272;
+  const char* v273;
+  bool v274;
+  bool v275;
+  const char* v276;
+  const char* v277;
+  const char** v278;
+  const char* v279;
+  int v280;
+  int32_t v281;
+  main__mod_package_fn_Project* v282;
+  main__mod_package_fn_Project** v283;
+  main__mod_package_fn_Project* v284;
   bool v285;
-  main__fn_Err v286;
-  int32_t v287;
-  int32_t v288;
-  bool v289;
-  const char* v290;
-  const char* v291;
-  const char* v292;
-  int v293;
-  int32_t v294;
-  main__fn_Result__bool__main__fn_Err v295;
+  main__mod_package_fn_Project* v286;
+  main__mod_package_fn_Project** v287;
+  main__mod_manifest_fn_Manifest* v288;
+  main__mod_manifest_fn_Manifest** v289;
+  main__fn_Result__bool__main__fn_Err v290;
+  int32_t v291;
+  int32_t v292;
+  bool v293;
+  bool v294;
+  int32_t v295;
   int32_t v296;
-  int32_t v297;
-  bool v298;
-  bool v299;
+  bool v297;
+  main__fn_Err v298;
+  int32_t v299;
   int32_t v300;
-  int32_t v301;
-  bool v302;
-  main__fn_Err v303;
-  int32_t v304;
-  int32_t v305;
-  bool v306;
-  const char* v307;
-  const char* v308;
-  const char* v309;
-  int v310;
-  int32_t v311;
-  main__mod_package_fn_Lookup* v312;
-  const char* v313;
-  const char** v314;
-  const char* v315;
-  bool v316;
-  bool v317;
-  const char* v318;
+  bool v301;
+  const char* v302;
+  const char* v303;
+  const char* v304;
+  int v305;
+  int32_t v306;
+  main__fn_Result__bool__main__fn_Err v307;
+  int32_t v308;
+  int32_t v309;
+  bool v310;
+  bool v311;
+  int32_t v312;
+  int32_t v313;
+  bool v314;
+  main__fn_Err v315;
+  int32_t v316;
+  int32_t v317;
+  bool v318;
   const char* v319;
-  const char** v320;
+  const char* v320;
   const char* v321;
   int v322;
   int32_t v323;
-  main__mod_package_fn_Project** v324;
-  main__mod_package_fn_Project* v325;
-  main__mod_package_fn_Project** v326;
+  main__mod_package_fn_Lookup* v324;
+  const char* v325;
+  const char** v326;
   const char* v327;
-  const char** v328;
-  const char* v329;
-  bool v330;
-  const char** v331;
-  main__mod_package_fn_Project* v332;
-  main__mod_package_fn_Project** v333;
-  const char* v334;
-  const char* v335;
-  const char** v336;
-  const char* v337;
-  bool v338;
+  bool v328;
+  bool v329;
+  const char* v330;
+  const char* v331;
+  const char** v332;
+  const char* v333;
+  int v334;
+  int32_t v335;
+  main__mod_package_fn_Project** v336;
+  main__mod_package_fn_Project* v337;
+  main__mod_package_fn_Project** v338;
   const char* v339;
-  main__mod_package_fn_Project* v340;
-  main__mod_package_fn_Project** v341;
-  const char* v342;
+  const char** v340;
+  const char* v341;
+  bool v342;
   const char** v343;
-  const char* v344;
-  const char* v345;
+  main__mod_package_fn_Project* v344;
+  main__mod_package_fn_Project** v345;
   const char* v346;
-  int v347;
-  int32_t v348;
+  const char* v347;
+  const char** v348;
   const char* v349;
-  const char** v350;
+  bool v350;
   const char* v351;
-  bool v352;
-  int v353;
+  main__mod_package_fn_Project* v352;
+  main__mod_package_fn_Project** v353;
   const char* v354;
-  int v355;
-  int32_t v356;
+  const char** v355;
+  const char* v356;
   const char* v357;
-  const char** v358;
-  const char* v359;
-  bool v360;
+  const char* v358;
+  int v359;
+  int32_t v360;
   const char* v361;
   const char** v362;
   const char* v363;
   bool v364;
-  bool v365;
-  bool v366;
-  main__mod_package_fn_Project* v367;
-  main__mod_package_fn_Project** v368;
-  main__mod_package_fn_Project* v369;
-  bool v370;
-  bool v371;
+  int v365;
+  const char* v366;
+  int v367;
+  int32_t v368;
+  const char* v369;
+  const char** v370;
+  const char* v371;
   bool v372;
-  main__mod_package_fn_Project* v373;
-  main__mod_package_fn_Project** v374;
-  main__mod_manifest_fn_Manifest* v375;
-  main__mod_manifest_fn_Manifest** v376;
-  const char* v377;
-  const char** v378;
-  const char* v379;
-  const char** v380;
+  const char* v373;
+  const char** v374;
+  const char* v375;
+  bool v376;
+  bool v377;
+  bool v378;
+  main__mod_package_fn_Project* v379;
+  main__mod_package_fn_Project** v380;
   main__mod_package_fn_Project* v381;
-  main__mod_package_fn_Project** v382;
-  const char* v383;
-  const char** v384;
-  const char* v385;
-  const char* v386;
-  const char** v387;
-  const char* v388;
-  const char** v389;
-  const char* v390;
-  const char** v391;
-  const char* v392;
-  main__mod_manifest_fn_Manifest* v393;
-  main__mod_manifest_fn_Manifest* v394;
-  main__mod_package_fn_Project* v395;
-  main__mod_package_fn_Project** v396;
-  main__mod_package_fn_Project* v397;
-  bool v398;
-  main__mod_package_fn_Project* v399;
-  main__mod_package_fn_Project** v400;
-  main__mod_manifest_fn_Manifest* v401;
-  main__mod_manifest_fn_Manifest** v402;
-  const char* v403;
-  const char** v404;
-  const char* v405;
-  const char** v406;
-  bool v407;
-  bool* v408;
-  int32_t v409;
-  int32_t* v410;
-  bool v411;
-  bool* v412;
-  bool v413;
-  bool* v414;
-  bool v415;
-  bool* v416;
-  main__fn_Result__ref_main__mod_manifest_fn_BuildSettings__main__fn_Err v417;
-  main__mod_manifest_fn_BuildSettings* v418;
-  main__mod_manifest_fn_BuildSettings* v419;
-  int32_t v420;
+  bool v382;
+  bool v383;
+  bool v384;
+  main__mod_package_fn_Project* v385;
+  main__mod_package_fn_Project** v386;
+  main__mod_manifest_fn_Manifest* v387;
+  main__mod_manifest_fn_Manifest** v388;
+  const char* v389;
+  const char** v390;
+  const char* v391;
+  const char** v392;
+  main__mod_package_fn_Project* v393;
+  main__mod_package_fn_Project** v394;
+  const char* v395;
+  const char** v396;
+  const char* v397;
+  const char* v398;
+  const char** v399;
+  const char* v400;
+  const char** v401;
+  const char* v402;
+  const char** v403;
+  const char* v404;
+  main__mod_manifest_fn_Manifest* v405;
+  main__mod_manifest_fn_Manifest* v406;
+  main__mod_package_fn_Project* v407;
+  main__mod_package_fn_Project** v408;
+  main__mod_package_fn_Project* v409;
+  bool v410;
+  main__mod_package_fn_Project* v411;
+  main__mod_package_fn_Project** v412;
+  main__mod_manifest_fn_Manifest* v413;
+  main__mod_manifest_fn_Manifest** v414;
+  const char* v415;
+  const char** v416;
+  const char* v417;
+  const char** v418;
+  bool v419;
+  bool* v420;
   int32_t v421;
-  bool v422;
-  main__mod_manifest_fn_BuildSettings* v423;
-  int32_t v424;
-  int32_t v425;
-  bool v426;
-  main__fn_Err v427;
-  int32_t v428;
-  int32_t v429;
-  bool v430;
-  const char* v431;
-  const char* v432;
-  const char* v433;
-  int v434;
-  int32_t v435;
+  int32_t* v422;
+  bool v423;
+  bool* v424;
+  bool v425;
+  bool* v426;
+  bool v427;
+  bool* v428;
+  main__fn_Result__ref_main__mod_manifest_fn_BuildSettings__main__fn_Err v429;
+  main__mod_manifest_fn_BuildSettings* v430;
+  main__mod_manifest_fn_BuildSettings* v431;
+  int32_t v432;
+  int32_t v433;
+  bool v434;
+  main__mod_manifest_fn_BuildSettings* v435;
   int32_t v436;
-  int32_t* v437;
-  int32_t v438;
-  bool v439;
-  bool v440;
-  bool* v441;
+  int32_t v437;
+  bool v438;
+  main__fn_Err v439;
+  int32_t v440;
+  int32_t v441;
   bool v442;
-  bool v443;
-  bool v444;
+  const char* v443;
+  const char* v444;
   const char* v445;
-  const char** v446;
-  const char* v447;
-  bool v448;
-  bool v449;
-  bool v450;
-  const char* v451;
-  const char** v452;
-  bool v453;
+  int v446;
+  int32_t v447;
+  int32_t v448;
+  int32_t* v449;
+  int32_t v450;
+  bool v451;
+  bool v452;
+  bool* v453;
   bool v454;
   bool v455;
-  const char* v456;
-  const char** v457;
-  bool v458;
-  bool v459;
+  bool v456;
+  const char* v457;
+  const char** v458;
+  const char* v459;
   bool v460;
-  bool* v461;
+  bool v461;
   bool v462;
-  oc_vec* v463;
-  oc_vec** v464;
-  const char* v465;
-  int v466;
-  oc_vec* v467;
-  main__mod_package_fn_Project* v468;
-  main__mod_package_fn_Project** v469;
-  main__mod_package_fn_Project* v470;
+  const char* v463;
+  const char** v464;
+  bool v465;
+  bool v466;
+  bool v467;
+  const char* v468;
+  const char** v469;
+  bool v470;
   bool v471;
-  main__mod_package_fn_Project* v472;
-  main__mod_package_fn_Project** v473;
-  oc_vec* v474;
-  int64_t v475;
-  const char* v476;
+  bool v472;
+  bool* v473;
+  bool v474;
+  oc_vec* v475;
+  oc_vec** v476;
   const char* v477;
-  const char* v478;
-  const char** v479;
-  int v480;
-  const char* v481;
-  const char** v482;
-  const char* v483;
-  const char** v484;
-  const char* v485;
-  const char** v486;
-  main__mod_loader_fn_Loaded* v487;
+  int v478;
+  oc_vec* v479;
+  main__mod_package_fn_Project* v480;
+  main__mod_package_fn_Project** v481;
+  main__mod_package_fn_Project* v482;
+  bool v483;
+  main__mod_package_fn_Project* v484;
+  main__mod_package_fn_Project** v485;
+  oc_vec* v486;
+  int64_t v487;
   const char* v488;
   const char* v489;
-  oc_vec* v490;
-  oc_vec** v491;
-  uintptr_t v492;
-  int64_t v493;
-  const char* v494;
+  const char* v490;
+  const char** v491;
+  int v492;
+  const char* v493;
+  const char** v494;
   const char* v495;
-  const char* v496;
+  const char** v496;
   const char* v497;
-  int v498;
-  oc_vec* v499;
-  oc_vec** v500;
-  uintptr_t v501;
-  uintptr_t v502;
-  bool v503;
-  oc_vec* v504;
-  oc_vec** v505;
-  uintptr_t v506;
-  uintptr_t v507;
-  bool v508;
-  oc_vec* v509;
-  oc_vec** v510;
+  const char** v498;
+  main__mod_loader_fn_Loaded* v499;
+  const char* v500;
+  const char* v501;
+  oc_vec* v502;
+  oc_vec** v503;
+  uintptr_t v504;
+  int64_t v505;
+  const char* v506;
+  const char* v507;
+  const char* v508;
+  const char* v509;
+  int v510;
   oc_vec* v511;
   oc_vec** v512;
-  const char* v513;
-  const char** v514;
+  uintptr_t v513;
+  uintptr_t v514;
   bool v515;
-  bool* v516;
-  bool v517;
-  int v518;
-  bool v519;
+  oc_vec* v516;
+  oc_vec** v517;
+  uintptr_t v518;
+  uintptr_t v519;
   bool v520;
-  bool* v521;
-  bool v522;
-  bool v523;
-  bool v524;
-  bool v525;
-  bool v526;
-  int32_t v527;
-  const char* v528;
-  const char* v529;
-  const char** v530;
-  const char* v531;
-  int32_t v532;
-  int32_t v533;
+  oc_vec* v521;
+  oc_vec** v522;
+  oc_vec* v523;
+  oc_vec** v524;
+  const char* v525;
+  const char** v526;
+  bool v527;
+  bool* v528;
+  bool v529;
+  int v530;
+  bool v531;
+  bool v532;
+  bool* v533;
   bool v534;
-  int32_t v535;
-  const char* v536;
-  const char* v537;
+  bool v535;
+  bool v536;
+  bool v537;
   bool v538;
-  const char* v539;
-  main__mod_build_fn_BuildEnv* v540;
-  main__mod_build_fn_BuildEnv* v541;
-  main__mod_package_fn_Project* v542;
-  main__mod_package_fn_Project** v543;
-  main__mod_package_fn_Project* v544;
-  bool v545;
-  main__mod_package_fn_Project* v546;
-  main__mod_package_fn_Project** v547;
-  main__mod_manifest_fn_Manifest* v548;
-  main__mod_manifest_fn_Manifest** v549;
-  main__mod_package_fn_Project* v550;
-  main__mod_package_fn_Project** v551;
-  const char* v552;
-  const char** v553;
-  const char* v554;
-  const char** v555;
-  const char* v556;
-  const char** v557;
-  main__mod_build_fn_BuildEnv* v558;
-  int64_t v559;
-  const char* v560;
-  const char* v561;
-  const char* v562;
-  int v563;
-  main__mod_ast_fn_Module* v564;
-  main__mod_ast_fn_Module** v565;
+  int32_t v539;
+  const char* v540;
+  const char* v541;
+  const char** v542;
+  const char* v543;
+  int32_t v544;
+  int32_t v545;
+  bool v546;
+  int32_t v547;
+  const char* v548;
+  const char* v549;
+  bool v550;
+  const char* v551;
+  main__mod_build_fn_BuildEnv* v552;
+  main__mod_build_fn_BuildEnv* v553;
+  main__mod_package_fn_Project* v554;
+  main__mod_package_fn_Project** v555;
+  main__mod_package_fn_Project* v556;
+  bool v557;
+  main__mod_package_fn_Project* v558;
+  main__mod_package_fn_Project** v559;
+  main__mod_manifest_fn_Manifest* v560;
+  main__mod_manifest_fn_Manifest** v561;
+  main__mod_package_fn_Project* v562;
+  main__mod_package_fn_Project** v563;
+  const char* v564;
+  const char** v565;
   const char* v566;
   const char** v567;
   const char* v568;
   const char** v569;
-  oc_vec* v570;
-  oc_vec** v571;
-  bool v572;
-  bool* v573;
-  bool v574;
-  main__mod_program_fn_Program* v575;
-  const char* v576;
-  const char* v577;
-  oc_vec* v578;
-  oc_vec** v579;
-  uintptr_t v580;
-  int64_t v581;
-  const char* v582;
-  const char* v583;
-  const char* v584;
-  const char* v585;
-  int v586;
-  oc_vec* v587;
-  oc_vec** v588;
-  uintptr_t v589;
-  uintptr_t v590;
-  bool v591;
-  oc_vec* v592;
-  oc_vec** v593;
-  oc_vec* v594;
-  oc_vec** v595;
+  main__mod_build_fn_BuildEnv* v570;
+  int64_t v571;
+  const char* v572;
+  const char* v573;
+  const char* v574;
+  int v575;
+  main__mod_ast_fn_Module* v576;
+  main__mod_ast_fn_Module** v577;
+  const char* v578;
+  const char** v579;
+  const char* v580;
+  const char** v581;
+  oc_vec* v582;
+  oc_vec** v583;
+  bool v584;
+  bool* v585;
+  bool v586;
+  main__mod_program_fn_Program* v587;
+  const char* v588;
+  const char* v589;
+  oc_vec* v590;
+  oc_vec** v591;
+  uintptr_t v592;
+  int64_t v593;
+  const char* v594;
+  const char* v595;
   const char* v596;
-  const char** v597;
-  bool v598;
-  bool* v599;
-  bool v600;
-  int v601;
-  bool v602;
+  const char* v597;
+  int v598;
+  oc_vec* v599;
+  oc_vec** v600;
+  uintptr_t v601;
+  uintptr_t v602;
   bool v603;
-  bool* v604;
-  bool v605;
-  bool v606;
-  bool v607;
-  bool v608;
-  bool v609;
-  int32_t v610;
-  main__mod_ast_fn_Module** v611;
-  main__mod_ast_fn_Module* v612;
-  int64_t v613;
-  const char* v614;
-  const char* v615;
-  const char* v616;
-  int v617;
-  main__mod_ir_fn_IrModule* v618;
-  uintptr_t v619;
-  oc_vec* v620;
-  oc_vec** v621;
-  uintptr_t v622;
-  uintptr_t v623;
-  uintptr_t v624;
-  bool v625;
-  oc_vec* v626;
-  oc_vec** v627;
-  main__mod_typed_fn_TFunction* v628;
-  oc_vec** v629;
-  oc_vec* v630;
-  oc_vec** v631;
-  main__mod_typed_fn_TFunction* v632;
+  oc_vec* v604;
+  oc_vec** v605;
+  oc_vec* v606;
+  oc_vec** v607;
+  const char* v608;
+  const char** v609;
+  bool v610;
+  bool* v611;
+  bool v612;
+  int v613;
+  bool v614;
+  bool v615;
+  bool* v616;
+  bool v617;
+  bool v618;
+  bool v619;
+  bool v620;
+  bool v621;
+  int32_t v622;
+  main__mod_ast_fn_Module** v623;
+  main__mod_ast_fn_Module* v624;
+  int64_t v625;
+  const char* v626;
+  const char* v627;
+  const char* v628;
+  int v629;
+  main__mod_ir_fn_IrModule* v630;
+  uintptr_t v631;
+  oc_vec* v632;
   oc_vec** v633;
-  oc_vec* v634;
-  oc_vec** v635;
-  main__mod_typed_fn_TFunction* v636;
-  oc_vec** v637;
-  uintptr_t v638;
-  oc_vec* v639;
-  uintptr_t v640;
-  const char* v641;
-  const char* v642;
-  oc_vec* v643;
-  oc_vec** v644;
-  uintptr_t v645;
-  int64_t v646;
-  const char* v647;
-  const char* v648;
-  const char* v649;
-  const char* v650;
-  int v651;
-  bool v652;
-  bool* v653;
-  main__mod_types_fn_TypeStore* v654;
-  main__mod_types_fn_TypeStore** v655;
-  const char* v656;
-  int v657;
-  int32_t v658;
-  oc_vec* v659;
-  oc_vec** v660;
-  oc_vec* v661;
-  oc_vec** v662;
-  bool v663;
-  bool* v664;
-  const char* v665;
-  bool v666;
-  bool* v667;
+  uintptr_t v634;
+  uintptr_t v635;
+  uintptr_t v636;
+  bool v637;
+  oc_vec* v638;
+  oc_vec** v639;
+  main__mod_typed_fn_TFunction* v640;
+  oc_vec** v641;
+  oc_vec* v642;
+  oc_vec** v643;
+  main__mod_typed_fn_TFunction* v644;
+  oc_vec** v645;
+  oc_vec* v646;
+  oc_vec** v647;
+  main__mod_typed_fn_TFunction* v648;
+  oc_vec** v649;
+  uintptr_t v650;
+  oc_vec* v651;
+  uintptr_t v652;
+  const char* v653;
+  const char* v654;
+  oc_vec* v655;
+  oc_vec** v656;
+  uintptr_t v657;
+  int64_t v658;
+  const char* v659;
+  const char* v660;
+  const char* v661;
+  const char* v662;
+  int v663;
+  bool v664;
+  bool* v665;
+  main__mod_types_fn_TypeStore* v666;
+  main__mod_types_fn_TypeStore** v667;
   const char* v668;
-  bool v669;
-  bool v670;
-  int32_t v671;
-  int32_t v672;
-  bool v673;
-  bool* v674;
+  int v669;
+  int32_t v670;
+  oc_vec* v671;
+  oc_vec** v672;
+  oc_vec* v673;
+  oc_vec** v674;
   bool v675;
-  bool v676;
-  int32_t v677;
-  int32_t v678;
-  int32_t v679;
+  bool* v676;
+  const char* v677;
+  bool v678;
+  bool* v679;
   const char* v680;
-  int v681;
-  int v682;
-  const char* v683;
-  const char* v684;
-  int v685;
-  main__mod_package_fn_InitRequest* v686;
-  int v687;
-  main__mod_package_fn_AddRequest* v688;
-  int v689;
-  int v690;
-  int v691;
+  bool v681;
+  bool v682;
+  int32_t v683;
+  int32_t v684;
+  bool v685;
+  bool* v686;
+  bool v687;
+  bool v688;
+  int32_t v689;
+  int32_t v690;
+  int32_t v691;
   const char* v692;
   int v693;
   int v694;
   const char* v695;
-  int v696;
-  int32_t v697;
-  int v698;
+  const char* v696;
+  int v697;
+  main__mod_package_fn_InitRequest* v698;
   int v699;
-  int v700;
-  const char* v701;
+  main__mod_package_fn_AddRequest* v700;
+  int v701;
   int v702;
   int v703;
   const char* v704;
   int v705;
   int v706;
-  int v707;
+  const char* v707;
   int v708;
-  int v709;
+  int32_t v709;
   int v710;
   int v711;
   int v712;
@@ -10767,59 +10767,71 @@ static int32_t main__mod_driver_fn_run(void) {
   int v714;
   int v715;
   const char* v716;
-  const char* v717;
-  const char* v718;
-  const char* v719;
+  int v717;
+  int v718;
+  int v719;
   int v720;
-  const char* v721;
-  const char* v722;
-  uintptr_t v723;
-  oc_vec* v724;
-  uintptr_t v725;
-  oc_vec* v726;
-  main__mod_diag_fn_Diags* v727;
+  int v721;
+  int v722;
+  int v723;
+  int v724;
+  const char* v725;
+  int v726;
+  int v727;
   const char* v728;
   const char* v729;
   const char* v730;
-  uintptr_t v731;
-  oc_vec* v732;
-  uintptr_t v733;
-  oc_vec* v734;
-  const char* v735;
-  bool v736;
-  oc_vec* v737;
-  int v738;
-  bool v739;
-  bool v740;
-  int v741;
-  bool v742;
-  bool v743;
-  bool v744;
-  bool v745;
-  bool v746;
-  int v747;
+  const char* v731;
+  int v732;
+  const char* v733;
+  const char* v734;
+  uintptr_t v735;
+  oc_vec* v736;
+  uintptr_t v737;
+  oc_vec* v738;
+  main__mod_diag_fn_Diags* v739;
+  const char* v740;
+  const char* v741;
+  const char* v742;
+  uintptr_t v743;
+  oc_vec* v744;
+  uintptr_t v745;
+  oc_vec* v746;
+  const char* v747;
   bool v748;
-  bool v749;
-  bool v750;
+  oc_vec* v749;
+  int v750;
   bool v751;
   bool v752;
   int v753;
   bool v754;
   bool v755;
-  int v756;
+  bool v756;
   bool v757;
   bool v758;
-  bool v759;
-  const char* v760;
+  int v759;
+  bool v760;
   bool v761;
   bool v762;
   bool v763;
   bool v764;
-  bool v765;
-  int v766;
+  int v765;
+  bool v766;
   bool v767;
-  bool v768;
+  int v768;
   bool v769;
+  bool v770;
+  bool v771;
+  const char* v772;
+  bool v773;
+  bool v774;
+  bool v775;
+  bool v776;
+  bool v777;
+  int v778;
+  bool v779;
+  bool v780;
+  bool v781;
   v6 = 0;
   v7 = 0;
   v8 = 0;
@@ -10982,41 +10994,39 @@ static int32_t main__mod_driver_fn_run(void) {
   v247 = 0;
   v248 = 0;
   v249 = 0;
-  v252 = 0;
   v253 = 0;
   v254 = 0;
   v255 = 0;
-  v257 = 0;
   v258 = 0;
   v259 = 0;
   v260 = 0;
-  v261 = 0;
   v264 = 0;
   v265 = 0;
   v266 = 0;
   v267 = 0;
+  v269 = 0;
   v270 = 0;
   v271 = 0;
   v272 = 0;
-  v274 = 0;
-  v275 = 0;
+  v273 = 0;
   v276 = 0;
   v277 = 0;
-  memset((void*)&v278, 0, sizeof(v278));
-  memset((void*)&v286, 0, sizeof(v286));
-  v290 = 0;
-  v291 = 0;
-  v292 = 0;
-  memset((void*)&v295, 0, sizeof(v295));
-  memset((void*)&v303, 0, sizeof(v303));
-  v307 = 0;
-  v308 = 0;
-  v309 = 0;
-  v312 = 0;
-  v313 = 0;
-  v314 = 0;
-  v315 = 0;
-  v318 = 0;
+  v278 = 0;
+  v279 = 0;
+  v282 = 0;
+  v283 = 0;
+  v284 = 0;
+  v286 = 0;
+  v287 = 0;
+  v288 = 0;
+  v289 = 0;
+  memset((void*)&v290, 0, sizeof(v290));
+  memset((void*)&v298, 0, sizeof(v298));
+  v302 = 0;
+  v303 = 0;
+  v304 = 0;
+  memset((void*)&v307, 0, sizeof(v307));
+  memset((void*)&v315, 0, sizeof(v315));
   v319 = 0;
   v320 = 0;
   v321 = 0;
@@ -11024,48 +11034,44 @@ static int32_t main__mod_driver_fn_run(void) {
   v325 = 0;
   v326 = 0;
   v327 = 0;
-  v328 = 0;
-  v329 = 0;
+  v330 = 0;
   v331 = 0;
   v332 = 0;
   v333 = 0;
-  v334 = 0;
-  v335 = 0;
   v336 = 0;
   v337 = 0;
+  v338 = 0;
   v339 = 0;
   v340 = 0;
   v341 = 0;
-  v342 = 0;
   v343 = 0;
   v344 = 0;
   v345 = 0;
   v346 = 0;
+  v347 = 0;
+  v348 = 0;
   v349 = 0;
-  v350 = 0;
   v351 = 0;
+  v352 = 0;
+  v353 = 0;
   v354 = 0;
+  v355 = 0;
+  v356 = 0;
   v357 = 0;
   v358 = 0;
-  v359 = 0;
   v361 = 0;
   v362 = 0;
   v363 = 0;
-  v367 = 0;
-  v368 = 0;
+  v366 = 0;
   v369 = 0;
+  v370 = 0;
+  v371 = 0;
   v373 = 0;
   v374 = 0;
   v375 = 0;
-  v376 = 0;
-  v377 = 0;
-  v378 = 0;
   v379 = 0;
   v380 = 0;
   v381 = 0;
-  v382 = 0;
-  v383 = 0;
-  v384 = 0;
   v385 = 0;
   v386 = 0;
   v387 = 0;
@@ -11079,6 +11085,7 @@ static int32_t main__mod_driver_fn_run(void) {
   v395 = 0;
   v396 = 0;
   v397 = 0;
+  v398 = 0;
   v399 = 0;
   v400 = 0;
   v401 = 0;
@@ -11087,98 +11094,99 @@ static int32_t main__mod_driver_fn_run(void) {
   v404 = 0;
   v405 = 0;
   v406 = 0;
+  v407 = 0;
   v408 = 0;
-  v410 = 0;
+  v409 = 0;
+  v411 = 0;
   v412 = 0;
+  v413 = 0;
   v414 = 0;
+  v415 = 0;
   v416 = 0;
-  memset((void*)&v417, 0, sizeof(v417));
+  v417 = 0;
   v418 = 0;
-  v419 = 0;
-  v423 = 0;
-  memset((void*)&v427, 0, sizeof(v427));
+  v420 = 0;
+  v422 = 0;
+  v424 = 0;
+  v426 = 0;
+  v428 = 0;
+  memset((void*)&v429, 0, sizeof(v429));
+  v430 = 0;
   v431 = 0;
-  v432 = 0;
-  v433 = 0;
-  v437 = 0;
-  v441 = 0;
+  v435 = 0;
+  memset((void*)&v439, 0, sizeof(v439));
+  v443 = 0;
+  v444 = 0;
   v445 = 0;
-  v446 = 0;
-  v447 = 0;
-  v451 = 0;
-  v452 = 0;
-  v456 = 0;
+  v449 = 0;
+  v453 = 0;
   v457 = 0;
-  v461 = 0;
+  v458 = 0;
+  v459 = 0;
   v463 = 0;
   v464 = 0;
-  v465 = 0;
-  v467 = 0;
   v468 = 0;
   v469 = 0;
-  v470 = 0;
-  v472 = 0;
   v473 = 0;
-  v474 = 0;
+  v475 = 0;
   v476 = 0;
   v477 = 0;
-  v478 = 0;
   v479 = 0;
+  v480 = 0;
   v481 = 0;
   v482 = 0;
-  v483 = 0;
   v484 = 0;
   v485 = 0;
   v486 = 0;
-  v487 = 0;
   v488 = 0;
   v489 = 0;
   v490 = 0;
   v491 = 0;
+  v493 = 0;
   v494 = 0;
   v495 = 0;
   v496 = 0;
   v497 = 0;
+  v498 = 0;
   v499 = 0;
   v500 = 0;
-  v504 = 0;
-  v505 = 0;
+  v501 = 0;
+  v502 = 0;
+  v503 = 0;
+  v506 = 0;
+  v507 = 0;
+  v508 = 0;
   v509 = 0;
-  v510 = 0;
   v511 = 0;
   v512 = 0;
-  v513 = 0;
-  v514 = 0;
   v516 = 0;
+  v517 = 0;
   v521 = 0;
+  v522 = 0;
+  v523 = 0;
+  v524 = 0;
+  v525 = 0;
+  v526 = 0;
   v528 = 0;
-  v529 = 0;
-  v530 = 0;
-  v531 = 0;
-  v536 = 0;
-  v537 = 0;
-  v539 = 0;
+  v533 = 0;
   v540 = 0;
   v541 = 0;
   v542 = 0;
   v543 = 0;
-  v544 = 0;
-  v546 = 0;
-  v547 = 0;
   v548 = 0;
   v549 = 0;
-  v550 = 0;
   v551 = 0;
   v552 = 0;
   v553 = 0;
   v554 = 0;
   v555 = 0;
   v556 = 0;
-  v557 = 0;
   v558 = 0;
+  v559 = 0;
   v560 = 0;
   v561 = 0;
   v562 = 0;
+  v563 = 0;
   v564 = 0;
   v565 = 0;
   v566 = 0;
@@ -11186,56 +11194,58 @@ static int32_t main__mod_driver_fn_run(void) {
   v568 = 0;
   v569 = 0;
   v570 = 0;
-  v571 = 0;
+  v572 = 0;
   v573 = 0;
-  v575 = 0;
+  v574 = 0;
   v576 = 0;
   v577 = 0;
   v578 = 0;
   v579 = 0;
+  v580 = 0;
+  v581 = 0;
   v582 = 0;
   v583 = 0;
-  v584 = 0;
   v585 = 0;
   v587 = 0;
   v588 = 0;
-  v592 = 0;
-  v593 = 0;
+  v589 = 0;
+  v590 = 0;
+  v591 = 0;
   v594 = 0;
   v595 = 0;
   v596 = 0;
   v597 = 0;
   v599 = 0;
+  v600 = 0;
   v604 = 0;
+  v605 = 0;
+  v606 = 0;
+  v607 = 0;
+  v608 = 0;
+  v609 = 0;
   v611 = 0;
-  v612 = 0;
-  v614 = 0;
-  v615 = 0;
   v616 = 0;
-  v618 = 0;
-  v620 = 0;
-  v621 = 0;
+  v623 = 0;
+  v624 = 0;
   v626 = 0;
   v627 = 0;
   v628 = 0;
-  v629 = 0;
   v630 = 0;
-  v631 = 0;
   v632 = 0;
   v633 = 0;
-  v634 = 0;
-  v635 = 0;
-  v636 = 0;
-  v637 = 0;
+  v638 = 0;
   v639 = 0;
+  v640 = 0;
   v641 = 0;
   v642 = 0;
   v643 = 0;
   v644 = 0;
+  v645 = 0;
+  v646 = 0;
   v647 = 0;
   v648 = 0;
   v649 = 0;
-  v650 = 0;
+  v651 = 0;
   v653 = 0;
   v654 = 0;
   v655 = 0;
@@ -11244,39 +11254,47 @@ static int32_t main__mod_driver_fn_run(void) {
   v660 = 0;
   v661 = 0;
   v662 = 0;
-  v664 = 0;
   v665 = 0;
+  v666 = 0;
   v667 = 0;
   v668 = 0;
+  v671 = 0;
+  v672 = 0;
+  v673 = 0;
   v674 = 0;
+  v676 = 0;
+  v677 = 0;
+  v679 = 0;
   v680 = 0;
-  v683 = 0;
-  v684 = 0;
   v686 = 0;
-  v688 = 0;
   v692 = 0;
   v695 = 0;
-  v701 = 0;
+  v696 = 0;
+  v698 = 0;
+  v700 = 0;
   v704 = 0;
+  v707 = 0;
   v713 = 0;
   v716 = 0;
-  v717 = 0;
-  v718 = 0;
-  v719 = 0;
-  v721 = 0;
-  v722 = 0;
-  v724 = 0;
-  v726 = 0;
-  v727 = 0;
+  v725 = 0;
   v728 = 0;
   v729 = 0;
   v730 = 0;
-  v732 = 0;
+  v731 = 0;
+  v733 = 0;
   v734 = 0;
-  v735 = 0;
-  v737 = 0;
-  v760 = 0;
-  oc_root_entry __oc_roots[456] = {
+  v736 = 0;
+  v738 = 0;
+  v739 = 0;
+  v740 = 0;
+  v741 = 0;
+  v742 = 0;
+  v744 = 0;
+  v746 = 0;
+  v747 = 0;
+  v749 = 0;
+  v772 = 0;
+  oc_root_entry __oc_roots[462] = {
     { (void*)&v6, OC_ROOT_REF },
     { (void*)&v7, OC_ROOT_REF },
     { (void*)&v8, OC_ROOT_REF },
@@ -11439,41 +11457,39 @@ static int32_t main__mod_driver_fn_run(void) {
     { (void*)&v247, OC_ROOT_REF },
     { (void*)&v248, OC_ROOT_REF },
     { (void*)&v249, OC_ROOT_REF },
-    { (void*)&v252, OC_ROOT_REF },
     { (void*)&v253, OC_ROOT_REF },
     { (void*)&v254, OC_ROOT_REF },
     { (void*)&v255, OC_ROOT_REF },
-    { (void*)&v257, OC_ROOT_REF },
     { (void*)&v258, OC_ROOT_REF },
     { (void*)&v259, OC_ROOT_REF },
     { (void*)&v260, OC_ROOT_REF },
-    { (void*)&v261, OC_ROOT_REF },
     { (void*)&v264, OC_ROOT_REF },
     { (void*)&v265, OC_ROOT_REF },
     { (void*)&v266, OC_ROOT_REF },
     { (void*)&v267, OC_ROOT_REF },
+    { (void*)&v269, OC_ROOT_REF },
     { (void*)&v270, OC_ROOT_REF },
     { (void*)&v271, OC_ROOT_REF },
     { (void*)&v272, OC_ROOT_REF },
-    { (void*)&v274, OC_ROOT_REF },
-    { (void*)&v275, OC_ROOT_REF },
+    { (void*)&v273, OC_ROOT_REF },
     { (void*)&v276, OC_ROOT_REF },
     { (void*)&v277, OC_ROOT_REF },
-    { (void*)&v278, 216 },
-    { (void*)&v286, 212 },
-    { (void*)&v290, OC_ROOT_REF },
-    { (void*)&v291, OC_ROOT_REF },
-    { (void*)&v292, OC_ROOT_REF },
-    { (void*)&v295, 216 },
-    { (void*)&v303, 212 },
-    { (void*)&v307, OC_ROOT_REF },
-    { (void*)&v308, OC_ROOT_REF },
-    { (void*)&v309, OC_ROOT_REF },
-    { (void*)&v312, OC_ROOT_REF },
-    { (void*)&v313, OC_ROOT_REF },
-    { (void*)&v314, OC_ROOT_REF },
-    { (void*)&v315, OC_ROOT_REF },
-    { (void*)&v318, OC_ROOT_REF },
+    { (void*)&v278, OC_ROOT_REF },
+    { (void*)&v279, OC_ROOT_REF },
+    { (void*)&v282, OC_ROOT_REF },
+    { (void*)&v283, OC_ROOT_REF },
+    { (void*)&v284, OC_ROOT_REF },
+    { (void*)&v286, OC_ROOT_REF },
+    { (void*)&v287, OC_ROOT_REF },
+    { (void*)&v288, OC_ROOT_REF },
+    { (void*)&v289, OC_ROOT_REF },
+    { (void*)&v290, 216 },
+    { (void*)&v298, 212 },
+    { (void*)&v302, OC_ROOT_REF },
+    { (void*)&v303, OC_ROOT_REF },
+    { (void*)&v304, OC_ROOT_REF },
+    { (void*)&v307, 216 },
+    { (void*)&v315, 212 },
     { (void*)&v319, OC_ROOT_REF },
     { (void*)&v320, OC_ROOT_REF },
     { (void*)&v321, OC_ROOT_REF },
@@ -11481,48 +11497,44 @@ static int32_t main__mod_driver_fn_run(void) {
     { (void*)&v325, OC_ROOT_REF },
     { (void*)&v326, OC_ROOT_REF },
     { (void*)&v327, OC_ROOT_REF },
-    { (void*)&v328, OC_ROOT_REF },
-    { (void*)&v329, OC_ROOT_REF },
+    { (void*)&v330, OC_ROOT_REF },
     { (void*)&v331, OC_ROOT_REF },
     { (void*)&v332, OC_ROOT_REF },
     { (void*)&v333, OC_ROOT_REF },
-    { (void*)&v334, OC_ROOT_REF },
-    { (void*)&v335, OC_ROOT_REF },
     { (void*)&v336, OC_ROOT_REF },
     { (void*)&v337, OC_ROOT_REF },
+    { (void*)&v338, OC_ROOT_REF },
     { (void*)&v339, OC_ROOT_REF },
     { (void*)&v340, OC_ROOT_REF },
     { (void*)&v341, OC_ROOT_REF },
-    { (void*)&v342, OC_ROOT_REF },
     { (void*)&v343, OC_ROOT_REF },
     { (void*)&v344, OC_ROOT_REF },
     { (void*)&v345, OC_ROOT_REF },
     { (void*)&v346, OC_ROOT_REF },
+    { (void*)&v347, OC_ROOT_REF },
+    { (void*)&v348, OC_ROOT_REF },
     { (void*)&v349, OC_ROOT_REF },
-    { (void*)&v350, OC_ROOT_REF },
     { (void*)&v351, OC_ROOT_REF },
+    { (void*)&v352, OC_ROOT_REF },
+    { (void*)&v353, OC_ROOT_REF },
     { (void*)&v354, OC_ROOT_REF },
+    { (void*)&v355, OC_ROOT_REF },
+    { (void*)&v356, OC_ROOT_REF },
     { (void*)&v357, OC_ROOT_REF },
     { (void*)&v358, OC_ROOT_REF },
-    { (void*)&v359, OC_ROOT_REF },
     { (void*)&v361, OC_ROOT_REF },
     { (void*)&v362, OC_ROOT_REF },
     { (void*)&v363, OC_ROOT_REF },
-    { (void*)&v367, OC_ROOT_REF },
-    { (void*)&v368, OC_ROOT_REF },
+    { (void*)&v366, OC_ROOT_REF },
     { (void*)&v369, OC_ROOT_REF },
+    { (void*)&v370, OC_ROOT_REF },
+    { (void*)&v371, OC_ROOT_REF },
     { (void*)&v373, OC_ROOT_REF },
     { (void*)&v374, OC_ROOT_REF },
     { (void*)&v375, OC_ROOT_REF },
-    { (void*)&v376, OC_ROOT_REF },
-    { (void*)&v377, OC_ROOT_REF },
-    { (void*)&v378, OC_ROOT_REF },
     { (void*)&v379, OC_ROOT_REF },
     { (void*)&v380, OC_ROOT_REF },
     { (void*)&v381, OC_ROOT_REF },
-    { (void*)&v382, OC_ROOT_REF },
-    { (void*)&v383, OC_ROOT_REF },
-    { (void*)&v384, OC_ROOT_REF },
     { (void*)&v385, OC_ROOT_REF },
     { (void*)&v386, OC_ROOT_REF },
     { (void*)&v387, OC_ROOT_REF },
@@ -11536,6 +11548,7 @@ static int32_t main__mod_driver_fn_run(void) {
     { (void*)&v395, OC_ROOT_REF },
     { (void*)&v396, OC_ROOT_REF },
     { (void*)&v397, OC_ROOT_REF },
+    { (void*)&v398, OC_ROOT_REF },
     { (void*)&v399, OC_ROOT_REF },
     { (void*)&v400, OC_ROOT_REF },
     { (void*)&v401, OC_ROOT_REF },
@@ -11544,98 +11557,99 @@ static int32_t main__mod_driver_fn_run(void) {
     { (void*)&v404, OC_ROOT_REF },
     { (void*)&v405, OC_ROOT_REF },
     { (void*)&v406, OC_ROOT_REF },
+    { (void*)&v407, OC_ROOT_REF },
     { (void*)&v408, OC_ROOT_REF },
-    { (void*)&v410, OC_ROOT_REF },
+    { (void*)&v409, OC_ROOT_REF },
+    { (void*)&v411, OC_ROOT_REF },
     { (void*)&v412, OC_ROOT_REF },
+    { (void*)&v413, OC_ROOT_REF },
     { (void*)&v414, OC_ROOT_REF },
+    { (void*)&v415, OC_ROOT_REF },
     { (void*)&v416, OC_ROOT_REF },
-    { (void*)&v417, 736 },
+    { (void*)&v417, OC_ROOT_REF },
     { (void*)&v418, OC_ROOT_REF },
-    { (void*)&v419, OC_ROOT_REF },
-    { (void*)&v423, OC_ROOT_REF },
-    { (void*)&v427, 212 },
+    { (void*)&v420, OC_ROOT_REF },
+    { (void*)&v422, OC_ROOT_REF },
+    { (void*)&v424, OC_ROOT_REF },
+    { (void*)&v426, OC_ROOT_REF },
+    { (void*)&v428, OC_ROOT_REF },
+    { (void*)&v429, 736 },
+    { (void*)&v430, OC_ROOT_REF },
     { (void*)&v431, OC_ROOT_REF },
-    { (void*)&v432, OC_ROOT_REF },
-    { (void*)&v433, OC_ROOT_REF },
-    { (void*)&v437, OC_ROOT_REF },
-    { (void*)&v441, OC_ROOT_REF },
+    { (void*)&v435, OC_ROOT_REF },
+    { (void*)&v439, 212 },
+    { (void*)&v443, OC_ROOT_REF },
+    { (void*)&v444, OC_ROOT_REF },
     { (void*)&v445, OC_ROOT_REF },
-    { (void*)&v446, OC_ROOT_REF },
-    { (void*)&v447, OC_ROOT_REF },
-    { (void*)&v451, OC_ROOT_REF },
-    { (void*)&v452, OC_ROOT_REF },
-    { (void*)&v456, OC_ROOT_REF },
+    { (void*)&v449, OC_ROOT_REF },
+    { (void*)&v453, OC_ROOT_REF },
     { (void*)&v457, OC_ROOT_REF },
-    { (void*)&v461, OC_ROOT_REF },
+    { (void*)&v458, OC_ROOT_REF },
+    { (void*)&v459, OC_ROOT_REF },
     { (void*)&v463, OC_ROOT_REF },
     { (void*)&v464, OC_ROOT_REF },
-    { (void*)&v465, OC_ROOT_REF },
-    { (void*)&v467, OC_ROOT_REF },
     { (void*)&v468, OC_ROOT_REF },
     { (void*)&v469, OC_ROOT_REF },
-    { (void*)&v470, OC_ROOT_REF },
-    { (void*)&v472, OC_ROOT_REF },
     { (void*)&v473, OC_ROOT_REF },
-    { (void*)&v474, OC_ROOT_REF },
+    { (void*)&v475, OC_ROOT_REF },
     { (void*)&v476, OC_ROOT_REF },
     { (void*)&v477, OC_ROOT_REF },
-    { (void*)&v478, OC_ROOT_REF },
     { (void*)&v479, OC_ROOT_REF },
+    { (void*)&v480, OC_ROOT_REF },
     { (void*)&v481, OC_ROOT_REF },
     { (void*)&v482, OC_ROOT_REF },
-    { (void*)&v483, OC_ROOT_REF },
     { (void*)&v484, OC_ROOT_REF },
     { (void*)&v485, OC_ROOT_REF },
     { (void*)&v486, OC_ROOT_REF },
-    { (void*)&v487, OC_ROOT_REF },
     { (void*)&v488, OC_ROOT_REF },
     { (void*)&v489, OC_ROOT_REF },
     { (void*)&v490, OC_ROOT_REF },
     { (void*)&v491, OC_ROOT_REF },
+    { (void*)&v493, OC_ROOT_REF },
     { (void*)&v494, OC_ROOT_REF },
     { (void*)&v495, OC_ROOT_REF },
     { (void*)&v496, OC_ROOT_REF },
     { (void*)&v497, OC_ROOT_REF },
+    { (void*)&v498, OC_ROOT_REF },
     { (void*)&v499, OC_ROOT_REF },
     { (void*)&v500, OC_ROOT_REF },
-    { (void*)&v504, OC_ROOT_REF },
-    { (void*)&v505, OC_ROOT_REF },
+    { (void*)&v501, OC_ROOT_REF },
+    { (void*)&v502, OC_ROOT_REF },
+    { (void*)&v503, OC_ROOT_REF },
+    { (void*)&v506, OC_ROOT_REF },
+    { (void*)&v507, OC_ROOT_REF },
+    { (void*)&v508, OC_ROOT_REF },
     { (void*)&v509, OC_ROOT_REF },
-    { (void*)&v510, OC_ROOT_REF },
     { (void*)&v511, OC_ROOT_REF },
     { (void*)&v512, OC_ROOT_REF },
-    { (void*)&v513, OC_ROOT_REF },
-    { (void*)&v514, OC_ROOT_REF },
     { (void*)&v516, OC_ROOT_REF },
+    { (void*)&v517, OC_ROOT_REF },
     { (void*)&v521, OC_ROOT_REF },
+    { (void*)&v522, OC_ROOT_REF },
+    { (void*)&v523, OC_ROOT_REF },
+    { (void*)&v524, OC_ROOT_REF },
+    { (void*)&v525, OC_ROOT_REF },
+    { (void*)&v526, OC_ROOT_REF },
     { (void*)&v528, OC_ROOT_REF },
-    { (void*)&v529, OC_ROOT_REF },
-    { (void*)&v530, OC_ROOT_REF },
-    { (void*)&v531, OC_ROOT_REF },
-    { (void*)&v536, OC_ROOT_REF },
-    { (void*)&v537, OC_ROOT_REF },
-    { (void*)&v539, OC_ROOT_REF },
+    { (void*)&v533, OC_ROOT_REF },
     { (void*)&v540, OC_ROOT_REF },
     { (void*)&v541, OC_ROOT_REF },
     { (void*)&v542, OC_ROOT_REF },
     { (void*)&v543, OC_ROOT_REF },
-    { (void*)&v544, OC_ROOT_REF },
-    { (void*)&v546, OC_ROOT_REF },
-    { (void*)&v547, OC_ROOT_REF },
     { (void*)&v548, OC_ROOT_REF },
     { (void*)&v549, OC_ROOT_REF },
-    { (void*)&v550, OC_ROOT_REF },
     { (void*)&v551, OC_ROOT_REF },
     { (void*)&v552, OC_ROOT_REF },
     { (void*)&v553, OC_ROOT_REF },
     { (void*)&v554, OC_ROOT_REF },
     { (void*)&v555, OC_ROOT_REF },
     { (void*)&v556, OC_ROOT_REF },
-    { (void*)&v557, OC_ROOT_REF },
     { (void*)&v558, OC_ROOT_REF },
+    { (void*)&v559, OC_ROOT_REF },
     { (void*)&v560, OC_ROOT_REF },
     { (void*)&v561, OC_ROOT_REF },
     { (void*)&v562, OC_ROOT_REF },
+    { (void*)&v563, OC_ROOT_REF },
     { (void*)&v564, OC_ROOT_REF },
     { (void*)&v565, OC_ROOT_REF },
     { (void*)&v566, OC_ROOT_REF },
@@ -11643,56 +11657,58 @@ static int32_t main__mod_driver_fn_run(void) {
     { (void*)&v568, OC_ROOT_REF },
     { (void*)&v569, OC_ROOT_REF },
     { (void*)&v570, OC_ROOT_REF },
-    { (void*)&v571, OC_ROOT_REF },
+    { (void*)&v572, OC_ROOT_REF },
     { (void*)&v573, OC_ROOT_REF },
-    { (void*)&v575, OC_ROOT_REF },
+    { (void*)&v574, OC_ROOT_REF },
     { (void*)&v576, OC_ROOT_REF },
     { (void*)&v577, OC_ROOT_REF },
     { (void*)&v578, OC_ROOT_REF },
     { (void*)&v579, OC_ROOT_REF },
+    { (void*)&v580, OC_ROOT_REF },
+    { (void*)&v581, OC_ROOT_REF },
     { (void*)&v582, OC_ROOT_REF },
     { (void*)&v583, OC_ROOT_REF },
-    { (void*)&v584, OC_ROOT_REF },
     { (void*)&v585, OC_ROOT_REF },
     { (void*)&v587, OC_ROOT_REF },
     { (void*)&v588, OC_ROOT_REF },
-    { (void*)&v592, OC_ROOT_REF },
-    { (void*)&v593, OC_ROOT_REF },
+    { (void*)&v589, OC_ROOT_REF },
+    { (void*)&v590, OC_ROOT_REF },
+    { (void*)&v591, OC_ROOT_REF },
     { (void*)&v594, OC_ROOT_REF },
     { (void*)&v595, OC_ROOT_REF },
     { (void*)&v596, OC_ROOT_REF },
     { (void*)&v597, OC_ROOT_REF },
     { (void*)&v599, OC_ROOT_REF },
+    { (void*)&v600, OC_ROOT_REF },
     { (void*)&v604, OC_ROOT_REF },
+    { (void*)&v605, OC_ROOT_REF },
+    { (void*)&v606, OC_ROOT_REF },
+    { (void*)&v607, OC_ROOT_REF },
+    { (void*)&v608, OC_ROOT_REF },
+    { (void*)&v609, OC_ROOT_REF },
     { (void*)&v611, OC_ROOT_REF },
-    { (void*)&v612, OC_ROOT_REF },
-    { (void*)&v614, OC_ROOT_REF },
-    { (void*)&v615, OC_ROOT_REF },
     { (void*)&v616, OC_ROOT_REF },
-    { (void*)&v618, OC_ROOT_REF },
-    { (void*)&v620, OC_ROOT_REF },
-    { (void*)&v621, OC_ROOT_REF },
+    { (void*)&v623, OC_ROOT_REF },
+    { (void*)&v624, OC_ROOT_REF },
     { (void*)&v626, OC_ROOT_REF },
     { (void*)&v627, OC_ROOT_REF },
     { (void*)&v628, OC_ROOT_REF },
-    { (void*)&v629, OC_ROOT_REF },
     { (void*)&v630, OC_ROOT_REF },
-    { (void*)&v631, OC_ROOT_REF },
     { (void*)&v632, OC_ROOT_REF },
     { (void*)&v633, OC_ROOT_REF },
-    { (void*)&v634, OC_ROOT_REF },
-    { (void*)&v635, OC_ROOT_REF },
-    { (void*)&v636, OC_ROOT_REF },
-    { (void*)&v637, OC_ROOT_REF },
+    { (void*)&v638, OC_ROOT_REF },
     { (void*)&v639, OC_ROOT_REF },
+    { (void*)&v640, OC_ROOT_REF },
     { (void*)&v641, OC_ROOT_REF },
     { (void*)&v642, OC_ROOT_REF },
     { (void*)&v643, OC_ROOT_REF },
     { (void*)&v644, OC_ROOT_REF },
+    { (void*)&v645, OC_ROOT_REF },
+    { (void*)&v646, OC_ROOT_REF },
     { (void*)&v647, OC_ROOT_REF },
     { (void*)&v648, OC_ROOT_REF },
     { (void*)&v649, OC_ROOT_REF },
-    { (void*)&v650, OC_ROOT_REF },
+    { (void*)&v651, OC_ROOT_REF },
     { (void*)&v653, OC_ROOT_REF },
     { (void*)&v654, OC_ROOT_REF },
     { (void*)&v655, OC_ROOT_REF },
@@ -11701,44 +11717,52 @@ static int32_t main__mod_driver_fn_run(void) {
     { (void*)&v660, OC_ROOT_REF },
     { (void*)&v661, OC_ROOT_REF },
     { (void*)&v662, OC_ROOT_REF },
-    { (void*)&v664, OC_ROOT_REF },
     { (void*)&v665, OC_ROOT_REF },
+    { (void*)&v666, OC_ROOT_REF },
     { (void*)&v667, OC_ROOT_REF },
     { (void*)&v668, OC_ROOT_REF },
+    { (void*)&v671, OC_ROOT_REF },
+    { (void*)&v672, OC_ROOT_REF },
+    { (void*)&v673, OC_ROOT_REF },
     { (void*)&v674, OC_ROOT_REF },
+    { (void*)&v676, OC_ROOT_REF },
+    { (void*)&v677, OC_ROOT_REF },
+    { (void*)&v679, OC_ROOT_REF },
     { (void*)&v680, OC_ROOT_REF },
-    { (void*)&v683, OC_ROOT_REF },
-    { (void*)&v684, OC_ROOT_REF },
     { (void*)&v686, OC_ROOT_REF },
-    { (void*)&v688, OC_ROOT_REF },
     { (void*)&v692, OC_ROOT_REF },
     { (void*)&v695, OC_ROOT_REF },
-    { (void*)&v701, OC_ROOT_REF },
+    { (void*)&v696, OC_ROOT_REF },
+    { (void*)&v698, OC_ROOT_REF },
+    { (void*)&v700, OC_ROOT_REF },
     { (void*)&v704, OC_ROOT_REF },
+    { (void*)&v707, OC_ROOT_REF },
     { (void*)&v713, OC_ROOT_REF },
     { (void*)&v716, OC_ROOT_REF },
-    { (void*)&v717, OC_ROOT_REF },
-    { (void*)&v718, OC_ROOT_REF },
-    { (void*)&v719, OC_ROOT_REF },
-    { (void*)&v721, OC_ROOT_REF },
-    { (void*)&v722, OC_ROOT_REF },
-    { (void*)&v724, OC_ROOT_REF },
-    { (void*)&v726, OC_ROOT_REF },
-    { (void*)&v727, OC_ROOT_REF },
+    { (void*)&v725, OC_ROOT_REF },
     { (void*)&v728, OC_ROOT_REF },
     { (void*)&v729, OC_ROOT_REF },
     { (void*)&v730, OC_ROOT_REF },
-    { (void*)&v732, OC_ROOT_REF },
+    { (void*)&v731, OC_ROOT_REF },
+    { (void*)&v733, OC_ROOT_REF },
     { (void*)&v734, OC_ROOT_REF },
-    { (void*)&v735, OC_ROOT_REF },
-    { (void*)&v737, OC_ROOT_REF },
-    { (void*)&v760, OC_ROOT_REF },
+    { (void*)&v736, OC_ROOT_REF },
+    { (void*)&v738, OC_ROOT_REF },
+    { (void*)&v739, OC_ROOT_REF },
+    { (void*)&v740, OC_ROOT_REF },
+    { (void*)&v741, OC_ROOT_REF },
+    { (void*)&v742, OC_ROOT_REF },
+    { (void*)&v744, OC_ROOT_REF },
+    { (void*)&v746, OC_ROOT_REF },
+    { (void*)&v747, OC_ROOT_REF },
+    { (void*)&v749, OC_ROOT_REF },
+    { (void*)&v772, OC_ROOT_REF },
   };
   oc_root_frame __oc_rf;
-  oc_root_push(&__oc_rf, __oc_roots, 456);
+  oc_root_push(&__oc_rf, __oc_roots, 462);
   (void)main__mod_driver_fn_ensure_stack();
-  v737 = oc_io_argv(795);
-  v1 = v737->len;
+  v749 = oc_io_argv(795);
+  v1 = v749->len;
   v2 = (uintptr_t)1;
   v3 = (v1 <= v2);
   if (v3) {
@@ -11747,13 +11771,13 @@ static int32_t main__mod_driver_fn_run(void) {
     goto b3;
   }
 b1:;
-  v680 = "usage: ocelot [command] [flags] [file.oc]\n\n commands:\n     jit             compile quickly and run the ocelot program (default)\n     run             compile and run the ocelot program\n     build           build the program into an executable\n     test            compile and run all `test` blocks\n     prof            compile, run and profile every function\n     emit-c          emit the generated code for the program\n     emit-ir         emit the generated IR code for the program\n     ast             show the parsed syntax tree of the program\n     explain         explain a given error message, or list every error code\n     fmt             format a source file, a directory in place, or stdin with `-`\n     lint            report non-critical lint findings as JSON\n     doc             write HTML documentation for a file or directory\n     ref             write the Ocelot language reference to the current directory\n     lsp             run the language server over stdin/stdout\n     doctor          show detailed environment and toolchain information\n     init [dir]      create ocelot.toml and a starter source file\n     add <url>       add a dependency, or `add ext <url>` for a C/C++/Obj-C package\n     remove <name>   remove a dependency by its base name\n     restore         restore every dependency from its VCS\n     upgrade <name>  re-resolve a dependency and update ocelot.lock\n\n package flags:\n     -rev:<rev>      pin a dependency to a revision, branch, or commit\n     -tag:<tag>      pin a dependency to a tag\n     -vcs:<name>     VCS for an add: git, hg, svn, or veins\n     -profile:name   build profile: dev or release (dev by default)\n     -opt[:0-3]      optimization level; default 0, bare `-opt` means 2\n     -native         add -march=native to the C compiler\n     -name:name      package name for `init`\n     -version:ver    package version for `init`\n     -type:kind      package type for `init`: binary or library\n     -license:spdx   package license for `init`\n     -author:text    package author for `init` (repeatable)\n     -entry:path     entry source file for `init`\n     -ocelot:ver     exact Ocelot version pin for `init`\n     -ocelot-min:ver minimum Ocelot version for `init`\n\n flags:\n     -o:file         the output file; `-o -` also writes to stdout\n     -cc:compiler    the compiler to use for the generated code\n     -l:library      link an extra system library (for example `-l:curl`)\n     -target:os/arch the target os/architecture\n     -src-target:t   cross-compile via C source for target os.arch\n     -threads:b/e    the threading backend\n     -deterministic  static chunking and ordered combination\n     -gc-verify      enable gc verification\n     -prof           instrument functions for profiling\n     -diag:fmt       format of the diagnostics\n     -ascii          force non-unicode, ascii output of diagnostics\n     -color:mode     enable color or not\n     -errtrace       show error traces or not\n     -werror         promote warnings to errors\n     -keep           keep the generated code\n     -w              write fmt output back to the source file\n     -fix            apply lint fixes in place\n     -md             also write Markdown documentation\n     -v              show the Ocelot version and git commit\n     -vv, -vvv       show compiler stage progress\n        ";
-  v739 = oc_stdio_ewriteln(v680);
+  v692 = "usage: ocelot [command] [flags] [file.oc]\n\n commands:\n     jit             compile quickly and run the ocelot program (default)\n     run             compile and run the ocelot program\n     build           build the program into an executable\n     test            compile and run all `test` blocks\n     prof            compile, run and profile every function\n     emit-c          emit the generated code for the program\n     emit-ir         emit the generated IR code for the program\n     ast             show the parsed syntax tree of the program\n     explain         explain a given error message, or list every error code\n     fmt             format a source file, a directory in place, or stdin with `-`\n     lint            report non-critical lint findings as JSON\n     doc             write HTML documentation for a file or directory\n     ref             write the Ocelot language reference to the current directory\n     lsp             run the language server over stdin/stdout\n     doctor          show detailed environment and toolchain information\n     init [dir]      create ocelot.toml and a starter source file\n     add <url>       add a dependency, or `add ext <url>` for a C/C++/Obj-C package\n     remove <name>   remove a dependency by its base name\n     restore         restore every dependency from its VCS\n     upgrade <name>  re-resolve a dependency and update ocelot.lock\n\n package flags:\n     -rev:<rev>      pin a dependency to a revision, branch, or commit\n     -tag:<tag>      pin a dependency to a tag\n     -vcs:<name>     VCS for an add: git, hg, svn, or veins\n     -profile:name   build profile: dev or release (dev by default)\n     -opt[:0-3]      optimization level; default 0, bare `-opt` means 2\n     -native         add -march=native to the C compiler\n     -name:name      package name for `init`\n     -version:ver    package version for `init`\n     -type:kind      package type for `init`: binary or library\n     -license:spdx   package license for `init`\n     -author:text    package author for `init` (repeatable)\n     -entry:path     entry source file for `init`\n     -ocelot:ver     exact Ocelot version pin for `init`\n     -ocelot-min:ver minimum Ocelot version for `init`\n\n flags:\n     -o:file         the output file; `-o -` also writes to stdout\n     -cc:compiler    the compiler to use for the generated code\n     -l:library      link an extra system library (for example `-l:curl`)\n     -target:os/arch the target os/architecture\n     -src-target:t   cross-compile via C source for target os.arch\n     -threads:b/e    the threading backend\n     -deterministic  static chunking and ordered combination\n     -gc-verify      enable gc verification\n     -prof           instrument functions for profiling\n     -diag:fmt       format of the diagnostics\n     -ascii          force non-unicode, ascii output of diagnostics\n     -color:mode     enable color or not\n     -errtrace       show error traces or not\n     -werror         promote warnings to errors\n     -keep           keep the generated code\n     -w              write fmt output back to the source file\n     -fix            apply lint fixes in place\n     -md             also write Markdown documentation\n     -v              show the Ocelot version and git commit\n     -vv, -vvv       show compiler stage progress\n        ";
+  v751 = oc_stdio_ewriteln(v692);
   v5 = (int32_t)0;
   oc_root_pop(&__oc_rf);
   return v5;
 b3:;
-  v6 = main__mod_driver_fn_parse_args(v737);
+  v6 = main__mod_driver_fn_parse_args(v749);
   v8 = &((main__mod_driver_fn_Options*)v6)->err;
   v7 = *(const char**)v8;
   v9 = "";
@@ -11769,7 +11793,7 @@ b4:;
   v14 = &((main__mod_driver_fn_Options*)v6)->err;
   v13 = *(const char**)v14;
   v15 = oc_str_concat(v12, v13);
-  v740 = oc_stdio_ewriteln(v15);
+  v752 = oc_stdio_ewriteln(v15);
   v17 = (int32_t)2;
   oc_root_pop(&__oc_rf);
   return v17;
@@ -11782,10 +11806,10 @@ b6:;
     goto b9;
   }
 b7:;
-  v20 = "a764af9";
+  v20 = "afa696a";
   v21 = "ocelot ";
-  v683 = "0.1.1";
-  v22 = oc_str_concat(v21, v683);
+  v695 = "0.1.1";
+  v22 = oc_str_concat(v21, v695);
   v23 = " (";
   v24 = oc_str_concat(v22, v23);
   v25 = oc_str_concat(v24, v20);
@@ -11806,8 +11830,8 @@ b9:;
     goto b12;
   }
 b10:;
-  v684 = "usage: ocelot [command] [flags] [file.oc]\n\n commands:\n     jit             compile quickly and run the ocelot program (default)\n     run             compile and run the ocelot program\n     build           build the program into an executable\n     test            compile and run all `test` blocks\n     prof            compile, run and profile every function\n     emit-c          emit the generated code for the program\n     emit-ir         emit the generated IR code for the program\n     ast             show the parsed syntax tree of the program\n     explain         explain a given error message, or list every error code\n     fmt             format a source file, a directory in place, or stdin with `-`\n     lint            report non-critical lint findings as JSON\n     doc             write HTML documentation for a file or directory\n     ref             write the Ocelot language reference to the current directory\n     lsp             run the language server over stdin/stdout\n     doctor          show detailed environment and toolchain information\n     init [dir]      create ocelot.toml and a starter source file\n     add <url>       add a dependency, or `add ext <url>` for a C/C++/Obj-C package\n     remove <name>   remove a dependency by its base name\n     restore         restore every dependency from its VCS\n     upgrade <name>  re-resolve a dependency and update ocelot.lock\n\n package flags:\n     -rev:<rev>      pin a dependency to a revision, branch, or commit\n     -tag:<tag>      pin a dependency to a tag\n     -vcs:<name>     VCS for an add: git, hg, svn, or veins\n     -profile:name   build profile: dev or release (dev by default)\n     -opt[:0-3]      optimization level; default 0, bare `-opt` means 2\n     -native         add -march=native to the C compiler\n     -name:name      package name for `init`\n     -version:ver    package version for `init`\n     -type:kind      package type for `init`: binary or library\n     -license:spdx   package license for `init`\n     -author:text    package author for `init` (repeatable)\n     -entry:path     entry source file for `init`\n     -ocelot:ver     exact Ocelot version pin for `init`\n     -ocelot-min:ver minimum Ocelot version for `init`\n\n flags:\n     -o:file         the output file; `-o -` also writes to stdout\n     -cc:compiler    the compiler to use for the generated code\n     -l:library      link an extra system library (for example `-l:curl`)\n     -target:os/arch the target os/architecture\n     -src-target:t   cross-compile via C source for target os.arch\n     -threads:b/e    the threading backend\n     -deterministic  static chunking and ordered combination\n     -gc-verify      enable gc verification\n     -prof           instrument functions for profiling\n     -diag:fmt       format of the diagnostics\n     -ascii          force non-unicode, ascii output of diagnostics\n     -color:mode     enable color or not\n     -errtrace       show error traces or not\n     -werror         promote warnings to errors\n     -keep           keep the generated code\n     -w              write fmt output back to the source file\n     -fix            apply lint fixes in place\n     -md             also write Markdown documentation\n     -v              show the Ocelot version and git commit\n     -vv, -vvv       show compiler stage progress\n        ";
-  v742 = oc_stdio_ewriteln(v684);
+  v696 = "usage: ocelot [command] [flags] [file.oc]\n\n commands:\n     jit             compile quickly and run the ocelot program (default)\n     run             compile and run the ocelot program\n     build           build the program into an executable\n     test            compile and run all `test` blocks\n     prof            compile, run and profile every function\n     emit-c          emit the generated code for the program\n     emit-ir         emit the generated IR code for the program\n     ast             show the parsed syntax tree of the program\n     explain         explain a given error message, or list every error code\n     fmt             format a source file, a directory in place, or stdin with `-`\n     lint            report non-critical lint findings as JSON\n     doc             write HTML documentation for a file or directory\n     ref             write the Ocelot language reference to the current directory\n     lsp             run the language server over stdin/stdout\n     doctor          show detailed environment and toolchain information\n     init [dir]      create ocelot.toml and a starter source file\n     add <url>       add a dependency, or `add ext <url>` for a C/C++/Obj-C package\n     remove <name>   remove a dependency by its base name\n     restore         restore every dependency from its VCS\n     upgrade <name>  re-resolve a dependency and update ocelot.lock\n\n package flags:\n     -rev:<rev>      pin a dependency to a revision, branch, or commit\n     -tag:<tag>      pin a dependency to a tag\n     -vcs:<name>     VCS for an add: git, hg, svn, or veins\n     -profile:name   build profile: dev or release (dev by default)\n     -opt[:0-3]      optimization level; default 0, bare `-opt` means 2\n     -native         add -march=native to the C compiler\n     -name:name      package name for `init`\n     -version:ver    package version for `init`\n     -type:kind      package type for `init`: binary or library\n     -license:spdx   package license for `init`\n     -author:text    package author for `init` (repeatable)\n     -entry:path     entry source file for `init`\n     -ocelot:ver     exact Ocelot version pin for `init`\n     -ocelot-min:ver minimum Ocelot version for `init`\n\n flags:\n     -o:file         the output file; `-o -` also writes to stdout\n     -cc:compiler    the compiler to use for the generated code\n     -l:library      link an extra system library (for example `-l:curl`)\n     -target:os/arch the target os/architecture\n     -src-target:t   cross-compile via C source for target os.arch\n     -threads:b/e    the threading backend\n     -deterministic  static chunking and ordered combination\n     -gc-verify      enable gc verification\n     -prof           instrument functions for profiling\n     -diag:fmt       format of the diagnostics\n     -ascii          force non-unicode, ascii output of diagnostics\n     -color:mode     enable color or not\n     -errtrace       show error traces or not\n     -werror         promote warnings to errors\n     -keep           keep the generated code\n     -w              write fmt output back to the source file\n     -fix            apply lint fixes in place\n     -md             also write Markdown documentation\n     -v              show the Ocelot version and git commit\n     -vv, -vvv       show compiler stage progress\n        ";
+  v754 = oc_stdio_ewriteln(v696);
   v35 = (int32_t)0;
   oc_root_pop(&__oc_rf);
   return v35;
@@ -11840,17 +11864,17 @@ b13:;
   v54 = *(const char**)v55;
   v57 = &((main__mod_driver_fn_Options*)v6)->ocelot_min_pin;
   v56 = *(const char**)v57;
-  v686 = (main__mod_package_fn_InitRequest*)oc_alloc(23);
-  v686->dir = v40;
-  v686->name = v42;
-  v686->version = v44;
-  v686->kind = v46;
-  v686->license = v48;
-  v686->authors = v50;
-  v686->entry = v52;
-  v686->ocelot = v54;
-  v686->ocelot_min = v56;
-  v58 = main__mod_package_fn_init(v686);
+  v698 = (main__mod_package_fn_InitRequest*)oc_alloc(23);
+  v698->dir = v40;
+  v698->name = v42;
+  v698->version = v44;
+  v698->kind = v46;
+  v698->license = v48;
+  v698->authors = v50;
+  v698->entry = v52;
+  v698->ocelot = v54;
+  v698->ocelot_min = v56;
+  v58 = main__mod_package_fn_init(v698);
   v59 = main__mod_driver_fn_package_result(v58);
   oc_root_pop(&__oc_rf);
   return v59;
@@ -11886,7 +11910,7 @@ b18:;
   }
 b19:;
   v68 = "ocelot: `add` needs a URL";
-  v743 = oc_stdio_ewriteln(v68);
+  v755 = oc_stdio_ewriteln(v68);
   v70 = (int32_t)2;
   oc_root_pop(&__oc_rf);
   return v70;
@@ -11901,13 +11925,13 @@ b21:;
   v77 = *(const char**)v78;
   v80 = &((main__mod_driver_fn_Options*)v6)->vcs;
   v79 = *(const char**)v80;
-  v688 = (main__mod_package_fn_AddRequest*)oc_alloc(29);
-  v688->url = v71;
-  v688->external = v73;
-  v688->rev = v75;
-  v688->tag = v77;
-  v688->vcs = v79;
-  v81 = main__mod_package_fn_add(v688);
+  v700 = (main__mod_package_fn_AddRequest*)oc_alloc(29);
+  v700->url = v71;
+  v700->external = v73;
+  v700->rev = v75;
+  v700->tag = v77;
+  v700->vcs = v79;
+  v81 = main__mod_package_fn_add(v700);
   v82 = main__mod_driver_fn_package_result(v81);
   oc_root_pop(&__oc_rf);
   return v82;
@@ -11933,7 +11957,7 @@ b24:;
   }
 b25:;
   v91 = "ocelot: `remove` needs a dependency name";
-  v744 = oc_stdio_ewriteln(v91);
+  v756 = oc_stdio_ewriteln(v91);
   v93 = (int32_t)2;
   oc_root_pop(&__oc_rf);
   return v93;
@@ -11967,7 +11991,7 @@ b30:;
   }
 b31:;
   v107 = "ocelot: `restore` does not take an input file";
-  v745 = oc_stdio_ewriteln(v107);
+  v757 = oc_stdio_ewriteln(v107);
   v109 = (int32_t)2;
   oc_root_pop(&__oc_rf);
   return v109;
@@ -11998,7 +12022,7 @@ b36:;
   }
 b37:;
   v120 = "ocelot: `upgrade` needs a dependency name";
-  v746 = oc_stdio_ewriteln(v120);
+  v758 = oc_stdio_ewriteln(v120);
   v122 = (int32_t)2;
   oc_root_pop(&__oc_rf);
   return v122;
@@ -12030,10 +12054,10 @@ b42:;
     goto b48;
   }
 b43:;
-  v692 = "usage: ocelot [command] [flags] [file.oc]\n\n commands:\n     jit             compile quickly and run the ocelot program (default)\n     run             compile and run the ocelot program\n     build           build the program into an executable\n     test            compile and run all `test` blocks\n     prof            compile, run and profile every function\n     emit-c          emit the generated code for the program\n     emit-ir         emit the generated IR code for the program\n     ast             show the parsed syntax tree of the program\n     explain         explain a given error message, or list every error code\n     fmt             format a source file, a directory in place, or stdin with `-`\n     lint            report non-critical lint findings as JSON\n     doc             write HTML documentation for a file or directory\n     ref             write the Ocelot language reference to the current directory\n     lsp             run the language server over stdin/stdout\n     doctor          show detailed environment and toolchain information\n     init [dir]      create ocelot.toml and a starter source file\n     add <url>       add a dependency, or `add ext <url>` for a C/C++/Obj-C package\n     remove <name>   remove a dependency by its base name\n     restore         restore every dependency from its VCS\n     upgrade <name>  re-resolve a dependency and update ocelot.lock\n\n package flags:\n     -rev:<rev>      pin a dependency to a revision, branch, or commit\n     -tag:<tag>      pin a dependency to a tag\n     -vcs:<name>     VCS for an add: git, hg, svn, or veins\n     -profile:name   build profile: dev or release (dev by default)\n     -opt[:0-3]      optimization level; default 0, bare `-opt` means 2\n     -native         add -march=native to the C compiler\n     -name:name      package name for `init`\n     -version:ver    package version for `init`\n     -type:kind      package type for `init`: binary or library\n     -license:spdx   package license for `init`\n     -author:text    package author for `init` (repeatable)\n     -entry:path     entry source file for `init`\n     -ocelot:ver     exact Ocelot version pin for `init`\n     -ocelot-min:ver minimum Ocelot version for `init`\n\n flags:\n     -o:file         the output file; `-o -` also writes to stdout\n     -cc:compiler    the compiler to use for the generated code\n     -l:library      link an extra system library (for example `-l:curl`)\n     -target:os/arch the target os/architecture\n     -src-target:t   cross-compile via C source for target os.arch\n     -threads:b/e    the threading backend\n     -deterministic  static chunking and ordered combination\n     -gc-verify      enable gc verification\n     -prof           instrument functions for profiling\n     -diag:fmt       format of the diagnostics\n     -ascii          force non-unicode, ascii output of diagnostics\n     -color:mode     enable color or not\n     -errtrace       show error traces or not\n     -werror         promote warnings to errors\n     -keep           keep the generated code\n     -w              write fmt output back to the source file\n     -fix            apply lint fixes in place\n     -md             also write Markdown documentation\n     -v              show the Ocelot version and git commit\n     -vv, -vvv       show compiler stage progress\n        ";
-  v748 = oc_stdio_ewriteln(v692);
+  v704 = "usage: ocelot [command] [flags] [file.oc]\n\n commands:\n     jit             compile quickly and run the ocelot program (default)\n     run             compile and run the ocelot program\n     build           build the program into an executable\n     test            compile and run all `test` blocks\n     prof            compile, run and profile every function\n     emit-c          emit the generated code for the program\n     emit-ir         emit the generated IR code for the program\n     ast             show the parsed syntax tree of the program\n     explain         explain a given error message, or list every error code\n     fmt             format a source file, a directory in place, or stdin with `-`\n     lint            report non-critical lint findings as JSON\n     doc             write HTML documentation for a file or directory\n     ref             write the Ocelot language reference to the current directory\n     lsp             run the language server over stdin/stdout\n     doctor          show detailed environment and toolchain information\n     init [dir]      create ocelot.toml and a starter source file\n     add <url>       add a dependency, or `add ext <url>` for a C/C++/Obj-C package\n     remove <name>   remove a dependency by its base name\n     restore         restore every dependency from its VCS\n     upgrade <name>  re-resolve a dependency and update ocelot.lock\n\n package flags:\n     -rev:<rev>      pin a dependency to a revision, branch, or commit\n     -tag:<tag>      pin a dependency to a tag\n     -vcs:<name>     VCS for an add: git, hg, svn, or veins\n     -profile:name   build profile: dev or release (dev by default)\n     -opt[:0-3]      optimization level; default 0, bare `-opt` means 2\n     -native         add -march=native to the C compiler\n     -name:name      package name for `init`\n     -version:ver    package version for `init`\n     -type:kind      package type for `init`: binary or library\n     -license:spdx   package license for `init`\n     -author:text    package author for `init` (repeatable)\n     -entry:path     entry source file for `init`\n     -ocelot:ver     exact Ocelot version pin for `init`\n     -ocelot-min:ver minimum Ocelot version for `init`\n\n flags:\n     -o:file         the output file; `-o -` also writes to stdout\n     -cc:compiler    the compiler to use for the generated code\n     -l:library      link an extra system library (for example `-l:curl`)\n     -target:os/arch the target os/architecture\n     -src-target:t   cross-compile via C source for target os.arch\n     -threads:b/e    the threading backend\n     -deterministic  static chunking and ordered combination\n     -gc-verify      enable gc verification\n     -prof           instrument functions for profiling\n     -diag:fmt       format of the diagnostics\n     -ascii          force non-unicode, ascii output of diagnostics\n     -color:mode     enable color or not\n     -errtrace       show error traces or not\n     -werror         promote warnings to errors\n     -keep           keep the generated code\n     -w              write fmt output back to the source file\n     -fix            apply lint fixes in place\n     -md             also write Markdown documentation\n     -v              show the Ocelot version and git commit\n     -vv, -vvv       show compiler stage progress\n        ";
+  v760 = oc_stdio_ewriteln(v704);
   v136 = "ocelot: no input file";
-  v749 = oc_stdio_ewriteln(v136);
+  v761 = oc_stdio_ewriteln(v136);
   v138 = (int32_t)2;
   oc_root_pop(&__oc_rf);
   return v138;
@@ -12044,11 +12068,11 @@ b45:;
 b46:;
   v145 = &((main__mod_driver_fn_Options*)v6)->explain;
   v144 = *(const char**)v145;
-  v695 = main__mod_driver_fn_error_report(v144);
-  (void)oc_print_str(v695);
-  v697 = (int32_t)0;
+  v707 = main__mod_driver_fn_error_report(v144);
+  (void)oc_print_str(v707);
+  v709 = (int32_t)0;
   oc_root_pop(&__oc_rf);
-  return v697;
+  return v709;
 b48:;
   v147 = &((main__mod_driver_fn_Options*)v6)->cmd;
   v146 = *(const char**)v147;
@@ -12082,7 +12106,7 @@ b51:;
   }
 b52:;
   v155 = "ocelot: `doctor` does not take an input file";
-  v750 = oc_stdio_ewriteln(v155);
+  v762 = oc_stdio_ewriteln(v155);
   v157 = (int32_t)2;
   oc_root_pop(&__oc_rf);
   return v157;
@@ -12113,7 +12137,7 @@ b57:;
   }
 b58:;
   v168 = "ocelot: `ref` does not take an input file";
-  v751 = oc_stdio_ewriteln(v168);
+  v763 = oc_stdio_ewriteln(v168);
   v170 = (int32_t)2;
   oc_root_pop(&__oc_rf);
   return v170;
@@ -12144,7 +12168,7 @@ b63:;
   }
 b64:;
   v181 = "ocelot: `lsp` does not take an input file";
-  v752 = oc_stdio_ewriteln(v181);
+  v764 = oc_stdio_ewriteln(v181);
   v183 = (int32_t)2;
   oc_root_pop(&__oc_rf);
   return v183;
@@ -12173,10 +12197,10 @@ b69:;
     goto b75;
   }
 b70:;
-  v701 = "usage: ocelot [command] [flags] [file.oc]\n\n commands:\n     jit             compile quickly and run the ocelot program (default)\n     run             compile and run the ocelot program\n     build           build the program into an executable\n     test            compile and run all `test` blocks\n     prof            compile, run and profile every function\n     emit-c          emit the generated code for the program\n     emit-ir         emit the generated IR code for the program\n     ast             show the parsed syntax tree of the program\n     explain         explain a given error message, or list every error code\n     fmt             format a source file, a directory in place, or stdin with `-`\n     lint            report non-critical lint findings as JSON\n     doc             write HTML documentation for a file or directory\n     ref             write the Ocelot language reference to the current directory\n     lsp             run the language server over stdin/stdout\n     doctor          show detailed environment and toolchain information\n     init [dir]      create ocelot.toml and a starter source file\n     add <url>       add a dependency, or `add ext <url>` for a C/C++/Obj-C package\n     remove <name>   remove a dependency by its base name\n     restore         restore every dependency from its VCS\n     upgrade <name>  re-resolve a dependency and update ocelot.lock\n\n package flags:\n     -rev:<rev>      pin a dependency to a revision, branch, or commit\n     -tag:<tag>      pin a dependency to a tag\n     -vcs:<name>     VCS for an add: git, hg, svn, or veins\n     -profile:name   build profile: dev or release (dev by default)\n     -opt[:0-3]      optimization level; default 0, bare `-opt` means 2\n     -native         add -march=native to the C compiler\n     -name:name      package name for `init`\n     -version:ver    package version for `init`\n     -type:kind      package type for `init`: binary or library\n     -license:spdx   package license for `init`\n     -author:text    package author for `init` (repeatable)\n     -entry:path     entry source file for `init`\n     -ocelot:ver     exact Ocelot version pin for `init`\n     -ocelot-min:ver minimum Ocelot version for `init`\n\n flags:\n     -o:file         the output file; `-o -` also writes to stdout\n     -cc:compiler    the compiler to use for the generated code\n     -l:library      link an extra system library (for example `-l:curl`)\n     -target:os/arch the target os/architecture\n     -src-target:t   cross-compile via C source for target os.arch\n     -threads:b/e    the threading backend\n     -deterministic  static chunking and ordered combination\n     -gc-verify      enable gc verification\n     -prof           instrument functions for profiling\n     -diag:fmt       format of the diagnostics\n     -ascii          force non-unicode, ascii output of diagnostics\n     -color:mode     enable color or not\n     -errtrace       show error traces or not\n     -werror         promote warnings to errors\n     -keep           keep the generated code\n     -w              write fmt output back to the source file\n     -fix            apply lint fixes in place\n     -md             also write Markdown documentation\n     -v              show the Ocelot version and git commit\n     -vv, -vvv       show compiler stage progress\n        ";
-  v754 = oc_stdio_ewriteln(v701);
+  v713 = "usage: ocelot [command] [flags] [file.oc]\n\n commands:\n     jit             compile quickly and run the ocelot program (default)\n     run             compile and run the ocelot program\n     build           build the program into an executable\n     test            compile and run all `test` blocks\n     prof            compile, run and profile every function\n     emit-c          emit the generated code for the program\n     emit-ir         emit the generated IR code for the program\n     ast             show the parsed syntax tree of the program\n     explain         explain a given error message, or list every error code\n     fmt             format a source file, a directory in place, or stdin with `-`\n     lint            report non-critical lint findings as JSON\n     doc             write HTML documentation for a file or directory\n     ref             write the Ocelot language reference to the current directory\n     lsp             run the language server over stdin/stdout\n     doctor          show detailed environment and toolchain information\n     init [dir]      create ocelot.toml and a starter source file\n     add <url>       add a dependency, or `add ext <url>` for a C/C++/Obj-C package\n     remove <name>   remove a dependency by its base name\n     restore         restore every dependency from its VCS\n     upgrade <name>  re-resolve a dependency and update ocelot.lock\n\n package flags:\n     -rev:<rev>      pin a dependency to a revision, branch, or commit\n     -tag:<tag>      pin a dependency to a tag\n     -vcs:<name>     VCS for an add: git, hg, svn, or veins\n     -profile:name   build profile: dev or release (dev by default)\n     -opt[:0-3]      optimization level; default 0, bare `-opt` means 2\n     -native         add -march=native to the C compiler\n     -name:name      package name for `init`\n     -version:ver    package version for `init`\n     -type:kind      package type for `init`: binary or library\n     -license:spdx   package license for `init`\n     -author:text    package author for `init` (repeatable)\n     -entry:path     entry source file for `init`\n     -ocelot:ver     exact Ocelot version pin for `init`\n     -ocelot-min:ver minimum Ocelot version for `init`\n\n flags:\n     -o:file         the output file; `-o -` also writes to stdout\n     -cc:compiler    the compiler to use for the generated code\n     -l:library      link an extra system library (for example `-l:curl`)\n     -target:os/arch the target os/architecture\n     -src-target:t   cross-compile via C source for target os.arch\n     -threads:b/e    the threading backend\n     -deterministic  static chunking and ordered combination\n     -gc-verify      enable gc verification\n     -prof           instrument functions for profiling\n     -diag:fmt       format of the diagnostics\n     -ascii          force non-unicode, ascii output of diagnostics\n     -color:mode     enable color or not\n     -errtrace       show error traces or not\n     -werror         promote warnings to errors\n     -keep           keep the generated code\n     -w              write fmt output back to the source file\n     -fix            apply lint fixes in place\n     -md             also write Markdown documentation\n     -v              show the Ocelot version and git commit\n     -vv, -vvv       show compiler stage progress\n        ";
+  v766 = oc_stdio_ewriteln(v713);
   v194 = "ocelot: no input file";
-  v755 = oc_stdio_ewriteln(v194);
+  v767 = oc_stdio_ewriteln(v194);
   v196 = (int32_t)2;
   oc_root_pop(&__oc_rf);
   return v196;
@@ -12233,10 +12257,10 @@ b78:;
     goto b84;
   }
 b79:;
-  v704 = "usage: ocelot [command] [flags] [file.oc]\n\n commands:\n     jit             compile quickly and run the ocelot program (default)\n     run             compile and run the ocelot program\n     build           build the program into an executable\n     test            compile and run all `test` blocks\n     prof            compile, run and profile every function\n     emit-c          emit the generated code for the program\n     emit-ir         emit the generated IR code for the program\n     ast             show the parsed syntax tree of the program\n     explain         explain a given error message, or list every error code\n     fmt             format a source file, a directory in place, or stdin with `-`\n     lint            report non-critical lint findings as JSON\n     doc             write HTML documentation for a file or directory\n     ref             write the Ocelot language reference to the current directory\n     lsp             run the language server over stdin/stdout\n     doctor          show detailed environment and toolchain information\n     init [dir]      create ocelot.toml and a starter source file\n     add <url>       add a dependency, or `add ext <url>` for a C/C++/Obj-C package\n     remove <name>   remove a dependency by its base name\n     restore         restore every dependency from its VCS\n     upgrade <name>  re-resolve a dependency and update ocelot.lock\n\n package flags:\n     -rev:<rev>      pin a dependency to a revision, branch, or commit\n     -tag:<tag>      pin a dependency to a tag\n     -vcs:<name>     VCS for an add: git, hg, svn, or veins\n     -profile:name   build profile: dev or release (dev by default)\n     -opt[:0-3]      optimization level; default 0, bare `-opt` means 2\n     -native         add -march=native to the C compiler\n     -name:name      package name for `init`\n     -version:ver    package version for `init`\n     -type:kind      package type for `init`: binary or library\n     -license:spdx   package license for `init`\n     -author:text    package author for `init` (repeatable)\n     -entry:path     entry source file for `init`\n     -ocelot:ver     exact Ocelot version pin for `init`\n     -ocelot-min:ver minimum Ocelot version for `init`\n\n flags:\n     -o:file         the output file; `-o -` also writes to stdout\n     -cc:compiler    the compiler to use for the generated code\n     -l:library      link an extra system library (for example `-l:curl`)\n     -target:os/arch the target os/architecture\n     -src-target:t   cross-compile via C source for target os.arch\n     -threads:b/e    the threading backend\n     -deterministic  static chunking and ordered combination\n     -gc-verify      enable gc verification\n     -prof           instrument functions for profiling\n     -diag:fmt       format of the diagnostics\n     -ascii          force non-unicode, ascii output of diagnostics\n     -color:mode     enable color or not\n     -errtrace       show error traces or not\n     -werror         promote warnings to errors\n     -keep           keep the generated code\n     -w              write fmt output back to the source file\n     -fix            apply lint fixes in place\n     -md             also write Markdown documentation\n     -v              show the Ocelot version and git commit\n     -vv, -vvv       show compiler stage progress\n        ";
-  v757 = oc_stdio_ewriteln(v704);
+  v716 = "usage: ocelot [command] [flags] [file.oc]\n\n commands:\n     jit             compile quickly and run the ocelot program (default)\n     run             compile and run the ocelot program\n     build           build the program into an executable\n     test            compile and run all `test` blocks\n     prof            compile, run and profile every function\n     emit-c          emit the generated code for the program\n     emit-ir         emit the generated IR code for the program\n     ast             show the parsed syntax tree of the program\n     explain         explain a given error message, or list every error code\n     fmt             format a source file, a directory in place, or stdin with `-`\n     lint            report non-critical lint findings as JSON\n     doc             write HTML documentation for a file or directory\n     ref             write the Ocelot language reference to the current directory\n     lsp             run the language server over stdin/stdout\n     doctor          show detailed environment and toolchain information\n     init [dir]      create ocelot.toml and a starter source file\n     add <url>       add a dependency, or `add ext <url>` for a C/C++/Obj-C package\n     remove <name>   remove a dependency by its base name\n     restore         restore every dependency from its VCS\n     upgrade <name>  re-resolve a dependency and update ocelot.lock\n\n package flags:\n     -rev:<rev>      pin a dependency to a revision, branch, or commit\n     -tag:<tag>      pin a dependency to a tag\n     -vcs:<name>     VCS for an add: git, hg, svn, or veins\n     -profile:name   build profile: dev or release (dev by default)\n     -opt[:0-3]      optimization level; default 0, bare `-opt` means 2\n     -native         add -march=native to the C compiler\n     -name:name      package name for `init`\n     -version:ver    package version for `init`\n     -type:kind      package type for `init`: binary or library\n     -license:spdx   package license for `init`\n     -author:text    package author for `init` (repeatable)\n     -entry:path     entry source file for `init`\n     -ocelot:ver     exact Ocelot version pin for `init`\n     -ocelot-min:ver minimum Ocelot version for `init`\n\n flags:\n     -o:file         the output file; `-o -` also writes to stdout\n     -cc:compiler    the compiler to use for the generated code\n     -l:library      link an extra system library (for example `-l:curl`)\n     -target:os/arch the target os/architecture\n     -src-target:t   cross-compile via C source for target os.arch\n     -threads:b/e    the threading backend\n     -deterministic  static chunking and ordered combination\n     -gc-verify      enable gc verification\n     -prof           instrument functions for profiling\n     -diag:fmt       format of the diagnostics\n     -ascii          force non-unicode, ascii output of diagnostics\n     -color:mode     enable color or not\n     -errtrace       show error traces or not\n     -werror         promote warnings to errors\n     -keep           keep the generated code\n     -w              write fmt output back to the source file\n     -fix            apply lint fixes in place\n     -md             also write Markdown documentation\n     -v              show the Ocelot version and git commit\n     -vv, -vvv       show compiler stage progress\n        ";
+  v769 = oc_stdio_ewriteln(v716);
   v227 = "ocelot: no input file";
-  v758 = oc_stdio_ewriteln(v227);
+  v770 = oc_stdio_ewriteln(v227);
   v229 = (int32_t)2;
   oc_root_pop(&__oc_rf);
   return v229;
@@ -12270,869 +12294,898 @@ b85:;
   v247 = oc_str_concat(v244, v245);
   v248 = "`";
   v249 = oc_str_concat(v247, v248);
-  v759 = oc_stdio_ewriteln(v249);
+  v771 = oc_stdio_ewriteln(v249);
   v251 = (int32_t)2;
   oc_root_pop(&__oc_rf);
   return v251;
 b87:;
-  v254 = &((main__mod_driver_fn_Options*)v6)->file;
+  v254 = &((main__mod_driver_fn_Options*)v6)->cmd;
   v253 = *(const char**)v254;
-  v252 = v253;
-  v255 = "";
-  v256 = oc_str_eq(v252, v255);
-  if (v256) {
-    goto b88;
+  v255 = "build";
+  v256 = oc_str_eq(v253, v255);
+  v257 = (bool)(!v256);
+  if (v257) {
+    goto b89;
   } else {
-    goto b90;
+    goto b88;
   }
 b88:;
-  v760 = oc_fs_cwd();
-  v252 = v760;
+  v259 = &((main__mod_driver_fn_Options*)v6)->file;
+  v258 = *(const char**)v259;
+  v260 = "";
+  v261 = oc_str_eq(v258, v260);
+  v263 = v261;
+  goto b90;
+b89:;
+  v262 = true;
+  v263 = v262;
   goto b90;
 b90:;
-  v258 = main__mod_package_fn_discover(v252);
-  v257 = v258;
-  v260 = &((main__mod_package_fn_Lookup*)v257)->err;
-  v259 = *(const char**)v260;
-  v261 = "";
-  v262 = oc_str_eq(v259, v261);
-  v263 = (bool)(!v262);
-  if (v263) {
+  v252 = v263;
+  if (v252) {
     goto b91;
   } else {
     goto b93;
   }
 b91:;
-  v264 = "ocelot: ";
-  v266 = &((main__mod_package_fn_Lookup*)v257)->err;
+  v266 = &((main__mod_driver_fn_Options*)v6)->file;
   v265 = *(const char**)v266;
-  v267 = oc_str_concat(v264, v265);
-  v761 = oc_stdio_ewriteln(v267);
-  v269 = (int32_t)2;
-  oc_root_pop(&__oc_rf);
-  return v269;
-b93:;
-  v271 = &((main__mod_package_fn_Lookup*)v257)->project;
-  v270 = *(main__mod_package_fn_Project**)v271;
-  v272 = (main__mod_package_fn_Project*)0;
-  v273 = (v270 != v272);
-  if (v273) {
+  v264 = v265;
+  v267 = "";
+  v268 = oc_str_eq(v264, v267);
+  if (v268) {
     goto b94;
   } else {
     goto b96;
   }
-b94:;
-  v275 = &((main__mod_package_fn_Lookup*)v257)->project;
-  v274 = *(main__mod_package_fn_Project**)v275;
-  v277 = &((main__mod_package_fn_Project*)v274)->manifest;
-  v276 = *(main__mod_manifest_fn_Manifest**)v277;
-  v278 = main__mod_manifest_fn_check_version(v276);
-  v279 = v278.tag;
-  v280 = (int32_t)0;
-  v281 = (v279 == v280);
-  if (v281) {
-    goto b98;
-  } else {
-    goto b99;
-  }
-b96:;
-  v350 = &((main__mod_driver_fn_Options*)v6)->file;
-  v349 = *(const char**)v350;
-  v351 = "";
-  v352 = oc_str_eq(v349, v351);
-  if (v352) {
-    goto b122;
-  } else {
-    goto b124;
-  }
-b97:;
-  v295 = main__mod_package_fn_ensure_project_dependencies(v274);
-  v296 = v295.tag;
-  v297 = (int32_t)0;
-  v298 = (v296 == v297);
-  if (v298) {
-    goto b106;
-  } else {
-    goto b107;
-  }
-b98:;
-  v282 = v278.value.v0;
-  goto b97;
-b99:;
-  v283 = v278.tag;
-  v284 = (int32_t)1;
-  v285 = (v283 == v284);
-  if (v285) {
-    goto b100;
-  } else {
-    goto b97;
-  }
-b100:;
-  v286 = v278.value.v1;
-  v287 = v286.tag;
-  v288 = (int32_t)0;
-  v289 = (v287 == v288);
-  if (v289) {
-    goto b103;
-  } else {
-    goto b97;
-  }
-b103:;
-  v290 = v286.value.v0;
-  v291 = "ocelot: ";
-  v292 = oc_str_concat(v291, v290);
-  v762 = oc_stdio_ewriteln(v292);
-  v294 = (int32_t)2;
-  oc_root_pop(&__oc_rf);
-  return v294;
-b105:;
-  v312 = main__mod_package_fn_discover(v252);
-  v257 = v312;
-  v314 = &((main__mod_package_fn_Lookup*)v257)->err;
-  v313 = *(const char**)v314;
-  v315 = "";
-  v316 = oc_str_eq(v313, v315);
-  v317 = (bool)(!v316);
-  if (v317) {
-    goto b113;
-  } else {
-    goto b115;
-  }
-b106:;
-  v299 = v295.value.v0;
-  goto b105;
-b107:;
-  v300 = v295.tag;
-  v301 = (int32_t)1;
-  v302 = (v300 == v301);
-  if (v302) {
-    goto b108;
-  } else {
-    goto b105;
-  }
-b108:;
-  v303 = v295.value.v1;
-  v304 = v303.tag;
-  v305 = (int32_t)0;
-  v306 = (v304 == v305);
-  if (v306) {
-    goto b111;
-  } else {
-    goto b105;
-  }
-b111:;
-  v307 = v303.value.v0;
-  v308 = "ocelot: ";
-  v309 = oc_str_concat(v308, v307);
-  v763 = oc_stdio_ewriteln(v309);
-  v311 = (int32_t)2;
-  oc_root_pop(&__oc_rf);
-  return v311;
-b113:;
-  v318 = "ocelot: ";
-  v320 = &((main__mod_package_fn_Lookup*)v257)->err;
-  v319 = *(const char**)v320;
-  v321 = oc_str_concat(v318, v319);
-  v764 = oc_stdio_ewriteln(v321);
-  v323 = (int32_t)2;
-  oc_root_pop(&__oc_rf);
-  return v323;
-b115:;
-  v324 = &((main__mod_driver_fn_Options*)v6)->project;
-  v326 = &((main__mod_package_fn_Lookup*)v257)->project;
-  v325 = *(main__mod_package_fn_Project**)v326;
-  *(main__mod_package_fn_Project**)v324 = v325;
-  v328 = &((main__mod_driver_fn_Options*)v6)->file;
-  v327 = *(const char**)v328;
-  v329 = "";
-  v330 = oc_str_eq(v327, v329);
-  if (v330) {
-    goto b116;
-  } else {
-    goto b96;
-  }
-b116:;
-  v331 = &((main__mod_driver_fn_Options*)v6)->file;
-  v333 = &((main__mod_driver_fn_Options*)v6)->project;
-  v332 = *(main__mod_package_fn_Project**)v333;
-  v334 = main__mod_package_fn_entry_path(v332);
-  *(const char**)v331 = v334;
-  v336 = &((main__mod_driver_fn_Options*)v6)->file;
-  v335 = *(const char**)v336;
-  v337 = "";
-  v338 = oc_str_eq(v335, v337);
-  if (v338) {
-    goto b119;
-  } else {
-    goto b96;
-  }
-b119:;
-  v339 = "ocelot: no entry file found in ";
-  v341 = &((main__mod_driver_fn_Options*)v6)->project;
-  v340 = *(main__mod_package_fn_Project**)v341;
-  v343 = &((main__mod_package_fn_Project*)v340)->root;
-  v342 = *(const char**)v343;
-  v344 = oc_str_concat(v339, v342);
-  v345 = "; set `[package] entry` or create src/main.oc";
-  v346 = oc_str_concat(v344, v345);
-  v765 = oc_stdio_ewriteln(v346);
-  v348 = (int32_t)2;
-  oc_root_pop(&__oc_rf);
-  return v348;
-b122:;
-  v713 = "usage: ocelot [command] [flags] [file.oc]\n\n commands:\n     jit             compile quickly and run the ocelot program (default)\n     run             compile and run the ocelot program\n     build           build the program into an executable\n     test            compile and run all `test` blocks\n     prof            compile, run and profile every function\n     emit-c          emit the generated code for the program\n     emit-ir         emit the generated IR code for the program\n     ast             show the parsed syntax tree of the program\n     explain         explain a given error message, or list every error code\n     fmt             format a source file, a directory in place, or stdin with `-`\n     lint            report non-critical lint findings as JSON\n     doc             write HTML documentation for a file or directory\n     ref             write the Ocelot language reference to the current directory\n     lsp             run the language server over stdin/stdout\n     doctor          show detailed environment and toolchain information\n     init [dir]      create ocelot.toml and a starter source file\n     add <url>       add a dependency, or `add ext <url>` for a C/C++/Obj-C package\n     remove <name>   remove a dependency by its base name\n     restore         restore every dependency from its VCS\n     upgrade <name>  re-resolve a dependency and update ocelot.lock\n\n package flags:\n     -rev:<rev>      pin a dependency to a revision, branch, or commit\n     -tag:<tag>      pin a dependency to a tag\n     -vcs:<name>     VCS for an add: git, hg, svn, or veins\n     -profile:name   build profile: dev or release (dev by default)\n     -opt[:0-3]      optimization level; default 0, bare `-opt` means 2\n     -native         add -march=native to the C compiler\n     -name:name      package name for `init`\n     -version:ver    package version for `init`\n     -type:kind      package type for `init`: binary or library\n     -license:spdx   package license for `init`\n     -author:text    package author for `init` (repeatable)\n     -entry:path     entry source file for `init`\n     -ocelot:ver     exact Ocelot version pin for `init`\n     -ocelot-min:ver minimum Ocelot version for `init`\n\n flags:\n     -o:file         the output file; `-o -` also writes to stdout\n     -cc:compiler    the compiler to use for the generated code\n     -l:library      link an extra system library (for example `-l:curl`)\n     -target:os/arch the target os/architecture\n     -src-target:t   cross-compile via C source for target os.arch\n     -threads:b/e    the threading backend\n     -deterministic  static chunking and ordered combination\n     -gc-verify      enable gc verification\n     -prof           instrument functions for profiling\n     -diag:fmt       format of the diagnostics\n     -ascii          force non-unicode, ascii output of diagnostics\n     -color:mode     enable color or not\n     -errtrace       show error traces or not\n     -werror         promote warnings to errors\n     -keep           keep the generated code\n     -w              write fmt output back to the source file\n     -fix            apply lint fixes in place\n     -md             also write Markdown documentation\n     -v              show the Ocelot version and git commit\n     -vv, -vvv       show compiler stage progress\n        ";
-  v767 = oc_stdio_ewriteln(v713);
-  v354 = "ocelot: no input file";
-  v768 = oc_stdio_ewriteln(v354);
-  v356 = (int32_t)2;
-  oc_root_pop(&__oc_rf);
-  return v356;
-b124:;
-  v358 = &((main__mod_driver_fn_Options*)v6)->cmd;
-  v357 = *(const char**)v358;
-  v359 = "build";
-  v360 = oc_str_eq(v357, v359);
-  if (v360) {
-    goto b125;
-  } else {
-    goto b126;
-  }
-b125:;
-  v362 = &((main__mod_driver_fn_Options*)v6)->output;
+b93:;
+  v362 = &((main__mod_driver_fn_Options*)v6)->file;
   v361 = *(const char**)v362;
   v363 = "";
   v364 = oc_str_eq(v361, v363);
-  v366 = v364;
-  goto b127;
-b126:;
-  v365 = false;
-  v366 = v365;
-  goto b127;
-b127:;
-  if (v366) {
+  if (v364) {
     goto b128;
   } else {
-    goto b129;
+    goto b130;
   }
+b94:;
+  v772 = oc_fs_cwd();
+  v264 = v772;
+  goto b96;
+b96:;
+  v270 = main__mod_package_fn_discover(v264);
+  v269 = v270;
+  v272 = &((main__mod_package_fn_Lookup*)v269)->err;
+  v271 = *(const char**)v272;
+  v273 = "";
+  v274 = oc_str_eq(v271, v273);
+  v275 = (bool)(!v274);
+  if (v275) {
+    goto b97;
+  } else {
+    goto b99;
+  }
+b97:;
+  v276 = "ocelot: ";
+  v278 = &((main__mod_package_fn_Lookup*)v269)->err;
+  v277 = *(const char**)v278;
+  v279 = oc_str_concat(v276, v277);
+  v773 = oc_stdio_ewriteln(v279);
+  v281 = (int32_t)2;
+  oc_root_pop(&__oc_rf);
+  return v281;
+b99:;
+  v283 = &((main__mod_package_fn_Lookup*)v269)->project;
+  v282 = *(main__mod_package_fn_Project**)v283;
+  v284 = (main__mod_package_fn_Project*)0;
+  v285 = (v282 != v284);
+  if (v285) {
+    goto b100;
+  } else {
+    goto b93;
+  }
+b100:;
+  v287 = &((main__mod_package_fn_Lookup*)v269)->project;
+  v286 = *(main__mod_package_fn_Project**)v287;
+  v289 = &((main__mod_package_fn_Project*)v286)->manifest;
+  v288 = *(main__mod_manifest_fn_Manifest**)v289;
+  v290 = main__mod_manifest_fn_check_version(v288);
+  v291 = v290.tag;
+  v292 = (int32_t)0;
+  v293 = (v291 == v292);
+  if (v293) {
+    goto b104;
+  } else {
+    goto b105;
+  }
+b103:;
+  v307 = main__mod_package_fn_ensure_project_dependencies(v286);
+  v308 = v307.tag;
+  v309 = (int32_t)0;
+  v310 = (v308 == v309);
+  if (v310) {
+    goto b112;
+  } else {
+    goto b113;
+  }
+b104:;
+  v294 = v290.value.v0;
+  goto b103;
+b105:;
+  v295 = v290.tag;
+  v296 = (int32_t)1;
+  v297 = (v295 == v296);
+  if (v297) {
+    goto b106;
+  } else {
+    goto b103;
+  }
+b106:;
+  v298 = v290.value.v1;
+  v299 = v298.tag;
+  v300 = (int32_t)0;
+  v301 = (v299 == v300);
+  if (v301) {
+    goto b109;
+  } else {
+    goto b103;
+  }
+b109:;
+  v302 = v298.value.v0;
+  v303 = "ocelot: ";
+  v304 = oc_str_concat(v303, v302);
+  v774 = oc_stdio_ewriteln(v304);
+  v306 = (int32_t)2;
+  oc_root_pop(&__oc_rf);
+  return v306;
+b111:;
+  v324 = main__mod_package_fn_discover(v264);
+  v269 = v324;
+  v326 = &((main__mod_package_fn_Lookup*)v269)->err;
+  v325 = *(const char**)v326;
+  v327 = "";
+  v328 = oc_str_eq(v325, v327);
+  v329 = (bool)(!v328);
+  if (v329) {
+    goto b119;
+  } else {
+    goto b121;
+  }
+b112:;
+  v311 = v307.value.v0;
+  goto b111;
+b113:;
+  v312 = v307.tag;
+  v313 = (int32_t)1;
+  v314 = (v312 == v313);
+  if (v314) {
+    goto b114;
+  } else {
+    goto b111;
+  }
+b114:;
+  v315 = v307.value.v1;
+  v316 = v315.tag;
+  v317 = (int32_t)0;
+  v318 = (v316 == v317);
+  if (v318) {
+    goto b117;
+  } else {
+    goto b111;
+  }
+b117:;
+  v319 = v315.value.v0;
+  v320 = "ocelot: ";
+  v321 = oc_str_concat(v320, v319);
+  v775 = oc_stdio_ewriteln(v321);
+  v323 = (int32_t)2;
+  oc_root_pop(&__oc_rf);
+  return v323;
+b119:;
+  v330 = "ocelot: ";
+  v332 = &((main__mod_package_fn_Lookup*)v269)->err;
+  v331 = *(const char**)v332;
+  v333 = oc_str_concat(v330, v331);
+  v776 = oc_stdio_ewriteln(v333);
+  v335 = (int32_t)2;
+  oc_root_pop(&__oc_rf);
+  return v335;
+b121:;
+  v336 = &((main__mod_driver_fn_Options*)v6)->project;
+  v338 = &((main__mod_package_fn_Lookup*)v269)->project;
+  v337 = *(main__mod_package_fn_Project**)v338;
+  *(main__mod_package_fn_Project**)v336 = v337;
+  v340 = &((main__mod_driver_fn_Options*)v6)->file;
+  v339 = *(const char**)v340;
+  v341 = "";
+  v342 = oc_str_eq(v339, v341);
+  if (v342) {
+    goto b122;
+  } else {
+    goto b93;
+  }
+b122:;
+  v343 = &((main__mod_driver_fn_Options*)v6)->file;
+  v345 = &((main__mod_driver_fn_Options*)v6)->project;
+  v344 = *(main__mod_package_fn_Project**)v345;
+  v346 = main__mod_package_fn_entry_path(v344);
+  *(const char**)v343 = v346;
+  v348 = &((main__mod_driver_fn_Options*)v6)->file;
+  v347 = *(const char**)v348;
+  v349 = "";
+  v350 = oc_str_eq(v347, v349);
+  if (v350) {
+    goto b125;
+  } else {
+    goto b93;
+  }
+b125:;
+  v351 = "ocelot: no entry file found in ";
+  v353 = &((main__mod_driver_fn_Options*)v6)->project;
+  v352 = *(main__mod_package_fn_Project**)v353;
+  v355 = &((main__mod_package_fn_Project*)v352)->root;
+  v354 = *(const char**)v355;
+  v356 = oc_str_concat(v351, v354);
+  v357 = "; set `[package] entry` or create src/main.oc";
+  v358 = oc_str_concat(v356, v357);
+  v777 = oc_stdio_ewriteln(v358);
+  v360 = (int32_t)2;
+  oc_root_pop(&__oc_rf);
+  return v360;
 b128:;
-  v368 = &((main__mod_driver_fn_Options*)v6)->project;
-  v367 = *(main__mod_package_fn_Project**)v368;
-  v369 = (main__mod_package_fn_Project*)0;
-  v370 = (v367 != v369);
-  v372 = v370;
-  goto b130;
-b129:;
-  v371 = false;
-  v372 = v371;
-  goto b130;
+  v725 = "usage: ocelot [command] [flags] [file.oc]\n\n commands:\n     jit             compile quickly and run the ocelot program (default)\n     run             compile and run the ocelot program\n     build           build the program into an executable\n     test            compile and run all `test` blocks\n     prof            compile, run and profile every function\n     emit-c          emit the generated code for the program\n     emit-ir         emit the generated IR code for the program\n     ast             show the parsed syntax tree of the program\n     explain         explain a given error message, or list every error code\n     fmt             format a source file, a directory in place, or stdin with `-`\n     lint            report non-critical lint findings as JSON\n     doc             write HTML documentation for a file or directory\n     ref             write the Ocelot language reference to the current directory\n     lsp             run the language server over stdin/stdout\n     doctor          show detailed environment and toolchain information\n     init [dir]      create ocelot.toml and a starter source file\n     add <url>       add a dependency, or `add ext <url>` for a C/C++/Obj-C package\n     remove <name>   remove a dependency by its base name\n     restore         restore every dependency from its VCS\n     upgrade <name>  re-resolve a dependency and update ocelot.lock\n\n package flags:\n     -rev:<rev>      pin a dependency to a revision, branch, or commit\n     -tag:<tag>      pin a dependency to a tag\n     -vcs:<name>     VCS for an add: git, hg, svn, or veins\n     -profile:name   build profile: dev or release (dev by default)\n     -opt[:0-3]      optimization level; default 0, bare `-opt` means 2\n     -native         add -march=native to the C compiler\n     -name:name      package name for `init`\n     -version:ver    package version for `init`\n     -type:kind      package type for `init`: binary or library\n     -license:spdx   package license for `init`\n     -author:text    package author for `init` (repeatable)\n     -entry:path     entry source file for `init`\n     -ocelot:ver     exact Ocelot version pin for `init`\n     -ocelot-min:ver minimum Ocelot version for `init`\n\n flags:\n     -o:file         the output file; `-o -` also writes to stdout\n     -cc:compiler    the compiler to use for the generated code\n     -l:library      link an extra system library (for example `-l:curl`)\n     -target:os/arch the target os/architecture\n     -src-target:t   cross-compile via C source for target os.arch\n     -threads:b/e    the threading backend\n     -deterministic  static chunking and ordered combination\n     -gc-verify      enable gc verification\n     -prof           instrument functions for profiling\n     -diag:fmt       format of the diagnostics\n     -ascii          force non-unicode, ascii output of diagnostics\n     -color:mode     enable color or not\n     -errtrace       show error traces or not\n     -werror         promote warnings to errors\n     -keep           keep the generated code\n     -w              write fmt output back to the source file\n     -fix            apply lint fixes in place\n     -md             also write Markdown documentation\n     -v              show the Ocelot version and git commit\n     -vv, -vvv       show compiler stage progress\n        ";
+  v779 = oc_stdio_ewriteln(v725);
+  v366 = "ocelot: no input file";
+  v780 = oc_stdio_ewriteln(v366);
+  v368 = (int32_t)2;
+  oc_root_pop(&__oc_rf);
+  return v368;
 b130:;
+  v370 = &((main__mod_driver_fn_Options*)v6)->cmd;
+  v369 = *(const char**)v370;
+  v371 = "build";
+  v372 = oc_str_eq(v369, v371);
   if (v372) {
     goto b131;
   } else {
-    goto b133;
+    goto b132;
   }
 b131:;
-  v374 = &((main__mod_driver_fn_Options*)v6)->project;
-  v373 = *(main__mod_package_fn_Project**)v374;
-  v376 = &((main__mod_package_fn_Project*)v373)->manifest;
-  v375 = *(main__mod_manifest_fn_Manifest**)v376;
-  v378 = &((main__mod_driver_fn_Options*)v6)->target_os;
-  v377 = *(const char**)v378;
-  v379 = main__mod_manifest_fn_executable_name(v375, v377);
-  v380 = &((main__mod_driver_fn_Options*)v6)->output;
-  v382 = &((main__mod_driver_fn_Options*)v6)->project;
-  v381 = *(main__mod_package_fn_Project**)v382;
-  v384 = &((main__mod_package_fn_Project*)v381)->root;
-  v383 = *(const char**)v384;
-  v385 = "target";
-  v716 = main__mod_path_fn_join(v383, v385);
-  v387 = &((main__mod_driver_fn_Options*)v6)->profile_name;
-  v386 = *(const char**)v387;
-  v717 = main__mod_path_fn_join(v716, v386);
-  v389 = &((main__mod_driver_fn_Options*)v6)->target_os;
-  v388 = *(const char**)v389;
-  v391 = &((main__mod_driver_fn_Options*)v6)->target_arch;
-  v390 = *(const char**)v391;
-  v392 = main__mod_package_fn_target_dir_name(v388, v390);
-  v718 = main__mod_path_fn_join(v392, v379);
-  v719 = main__mod_path_fn_join(v717, v718);
-  *(const char**)v380 = v719;
+  v374 = &((main__mod_driver_fn_Options*)v6)->output;
+  v373 = *(const char**)v374;
+  v375 = "";
+  v376 = oc_str_eq(v373, v375);
+  v378 = v376;
+  goto b133;
+b132:;
+  v377 = false;
+  v378 = v377;
   goto b133;
 b133:;
-  v394 = (main__mod_manifest_fn_Manifest*)0;
-  v393 = v394;
-  v396 = &((main__mod_driver_fn_Options*)v6)->project;
-  v395 = *(main__mod_package_fn_Project**)v396;
-  v397 = (main__mod_package_fn_Project*)0;
-  v398 = (v395 != v397);
-  if (v398) {
+  if (v378) {
     goto b134;
   } else {
-    goto b136;
+    goto b135;
   }
 b134:;
-  v400 = &((main__mod_driver_fn_Options*)v6)->project;
-  v399 = *(main__mod_package_fn_Project**)v400;
-  v402 = &((main__mod_package_fn_Project*)v399)->manifest;
-  v401 = *(main__mod_manifest_fn_Manifest**)v402;
-  v393 = v401;
+  v380 = &((main__mod_driver_fn_Options*)v6)->project;
+  v379 = *(main__mod_package_fn_Project**)v380;
+  v381 = (main__mod_package_fn_Project*)0;
+  v382 = (v379 != v381);
+  v384 = v382;
+  goto b136;
+b135:;
+  v383 = false;
+  v384 = v383;
   goto b136;
 b136:;
-  v404 = &((main__mod_driver_fn_Options*)v6)->profile_name;
-  v403 = *(const char**)v404;
-  v406 = &((main__mod_driver_fn_Options*)v6)->cc;
-  v405 = *(const char**)v406;
-  v408 = &((main__mod_driver_fn_Options*)v6)->cc_set;
-  v407 = *(bool*)v408;
-  v410 = &((main__mod_driver_fn_Options*)v6)->opt;
-  v409 = *(int32_t*)v410;
-  v412 = &((main__mod_driver_fn_Options*)v6)->opt_set;
-  v411 = *(bool*)v412;
-  v414 = &((main__mod_driver_fn_Options*)v6)->native;
-  v413 = *(bool*)v414;
-  v416 = &((main__mod_driver_fn_Options*)v6)->profile_set;
-  v415 = *(bool*)v416;
-  v417 = main__mod_manifest_fn_resolve_build_settings(v393, v403, v405, v407, v409, v411, v413, v415);
-  v419 = (main__mod_manifest_fn_BuildSettings*)0;
-  v418 = v419;
-  v420 = v417.tag;
-  v421 = (int32_t)0;
-  v422 = (v420 == v421);
-  if (v422) {
-    goto b138;
+  if (v384) {
+    goto b137;
   } else {
     goto b139;
   }
 b137:;
-  v437 = &((main__mod_manifest_fn_BuildSettings*)v418)->opt;
-  v436 = *(int32_t*)v437;
-  v438 = (int32_t)3;
-  v439 = (v436 >= v438);
-  if (v439) {
-    goto b146;
-  } else {
-    goto b147;
-  }
-b138:;
-  v423 = v417.value.v0;
-  v418 = v423;
-  goto b137;
+  v386 = &((main__mod_driver_fn_Options*)v6)->project;
+  v385 = *(main__mod_package_fn_Project**)v386;
+  v388 = &((main__mod_package_fn_Project*)v385)->manifest;
+  v387 = *(main__mod_manifest_fn_Manifest**)v388;
+  v390 = &((main__mod_driver_fn_Options*)v6)->target_os;
+  v389 = *(const char**)v390;
+  v391 = main__mod_manifest_fn_executable_name(v387, v389);
+  v392 = &((main__mod_driver_fn_Options*)v6)->output;
+  v394 = &((main__mod_driver_fn_Options*)v6)->project;
+  v393 = *(main__mod_package_fn_Project**)v394;
+  v396 = &((main__mod_package_fn_Project*)v393)->root;
+  v395 = *(const char**)v396;
+  v397 = "target";
+  v728 = main__mod_path_fn_join(v395, v397);
+  v399 = &((main__mod_driver_fn_Options*)v6)->profile_name;
+  v398 = *(const char**)v399;
+  v729 = main__mod_path_fn_join(v728, v398);
+  v401 = &((main__mod_driver_fn_Options*)v6)->target_os;
+  v400 = *(const char**)v401;
+  v403 = &((main__mod_driver_fn_Options*)v6)->target_arch;
+  v402 = *(const char**)v403;
+  v404 = main__mod_package_fn_target_dir_name(v400, v402);
+  v730 = main__mod_path_fn_join(v404, v391);
+  v731 = main__mod_path_fn_join(v729, v730);
+  *(const char**)v392 = v731;
+  goto b139;
 b139:;
-  v424 = v417.tag;
-  v425 = (int32_t)1;
-  v426 = (v424 == v425);
-  if (v426) {
-    goto b141;
+  v406 = (main__mod_manifest_fn_Manifest*)0;
+  v405 = v406;
+  v408 = &((main__mod_driver_fn_Options*)v6)->project;
+  v407 = *(main__mod_package_fn_Project**)v408;
+  v409 = (main__mod_package_fn_Project*)0;
+  v410 = (v407 != v409);
+  if (v410) {
+    goto b140;
   } else {
-    goto b137;
+    goto b142;
   }
-b141:;
-  v427 = v417.value.v1;
-  v428 = v427.tag;
-  v429 = (int32_t)0;
-  v430 = (v428 == v429);
-  if (v430) {
+b140:;
+  v412 = &((main__mod_driver_fn_Options*)v6)->project;
+  v411 = *(main__mod_package_fn_Project**)v412;
+  v414 = &((main__mod_package_fn_Project*)v411)->manifest;
+  v413 = *(main__mod_manifest_fn_Manifest**)v414;
+  v405 = v413;
+  goto b142;
+b142:;
+  v416 = &((main__mod_driver_fn_Options*)v6)->profile_name;
+  v415 = *(const char**)v416;
+  v418 = &((main__mod_driver_fn_Options*)v6)->cc;
+  v417 = *(const char**)v418;
+  v420 = &((main__mod_driver_fn_Options*)v6)->cc_set;
+  v419 = *(bool*)v420;
+  v422 = &((main__mod_driver_fn_Options*)v6)->opt;
+  v421 = *(int32_t*)v422;
+  v424 = &((main__mod_driver_fn_Options*)v6)->opt_set;
+  v423 = *(bool*)v424;
+  v426 = &((main__mod_driver_fn_Options*)v6)->native;
+  v425 = *(bool*)v426;
+  v428 = &((main__mod_driver_fn_Options*)v6)->profile_set;
+  v427 = *(bool*)v428;
+  v429 = main__mod_manifest_fn_resolve_build_settings(v405, v415, v417, v419, v421, v423, v425, v427);
+  v431 = (main__mod_manifest_fn_BuildSettings*)0;
+  v430 = v431;
+  v432 = v429.tag;
+  v433 = (int32_t)0;
+  v434 = (v432 == v433);
+  if (v434) {
     goto b144;
   } else {
-    goto b137;
+    goto b145;
   }
-b144:;
-  v431 = v427.value.v0;
-  v432 = "ocelot: ";
-  v433 = oc_str_concat(v432, v431);
-  v769 = oc_stdio_ewriteln(v433);
-  v435 = (int32_t)2;
-  oc_root_pop(&__oc_rf);
-  return v435;
-b146:;
-  v441 = &((main__mod_manifest_fn_BuildSettings*)v418)->native;
-  v440 = *(bool*)v441;
-  v442 = (bool)(!v440);
-  v444 = v442;
-  goto b148;
-b147:;
-  v443 = false;
-  v444 = v443;
-  goto b148;
-b148:;
-  if (v444) {
-    goto b149;
-  } else {
-    goto b150;
-  }
-b149:;
-  v446 = &((main__mod_manifest_fn_BuildSettings*)v418)->cc;
-  v445 = *(const char**)v446;
-  v447 = "gcc";
-  v448 = oc_str_eq(v445, v447);
-  v450 = v448;
-  goto b151;
-b150:;
-  v449 = false;
-  v450 = v449;
-  goto b151;
-b151:;
-  if (v450) {
+b143:;
+  v449 = &((main__mod_manifest_fn_BuildSettings*)v430)->opt;
+  v448 = *(int32_t*)v449;
+  v450 = (int32_t)3;
+  v451 = (v448 >= v450);
+  if (v451) {
     goto b152;
   } else {
     goto b153;
   }
+b144:;
+  v435 = v429.value.v0;
+  v430 = v435;
+  goto b143;
+b145:;
+  v436 = v429.tag;
+  v437 = (int32_t)1;
+  v438 = (v436 == v437);
+  if (v438) {
+    goto b147;
+  } else {
+    goto b143;
+  }
+b147:;
+  v439 = v429.value.v1;
+  v440 = v439.tag;
+  v441 = (int32_t)0;
+  v442 = (v440 == v441);
+  if (v442) {
+    goto b150;
+  } else {
+    goto b143;
+  }
+b150:;
+  v443 = v439.value.v0;
+  v444 = "ocelot: ";
+  v445 = oc_str_concat(v444, v443);
+  v781 = oc_stdio_ewriteln(v445);
+  v447 = (int32_t)2;
+  oc_root_pop(&__oc_rf);
+  return v447;
 b152:;
-  v452 = &((main__mod_driver_fn_Options*)v6)->target_os;
-  v451 = *(const char**)v452;
-  v721 = "darwin";
-  v453 = oc_str_eq(v451, v721);
-  v455 = v453;
+  v453 = &((main__mod_manifest_fn_BuildSettings*)v430)->native;
+  v452 = *(bool*)v453;
+  v454 = (bool)(!v452);
+  v456 = v454;
   goto b154;
 b153:;
-  v454 = false;
-  v455 = v454;
+  v455 = false;
+  v456 = v455;
   goto b154;
 b154:;
-  if (v455) {
+  if (v456) {
     goto b155;
   } else {
     goto b156;
   }
 b155:;
-  v457 = &((main__mod_driver_fn_Options*)v6)->target_arch;
-  v456 = *(const char**)v457;
-  v722 = "arm64";
-  v458 = oc_str_eq(v456, v722);
-  v460 = v458;
+  v458 = &((main__mod_manifest_fn_BuildSettings*)v430)->cc;
+  v457 = *(const char**)v458;
+  v459 = "gcc";
+  v460 = oc_str_eq(v457, v459);
+  v462 = v460;
   goto b157;
 b156:;
-  v459 = false;
-  v460 = v459;
+  v461 = false;
+  v462 = v461;
   goto b157;
 b157:;
-  if (v460) {
+  if (v462) {
     goto b158;
   } else {
-    goto b160;
+    goto b159;
   }
 b158:;
-  v461 = &((main__mod_manifest_fn_BuildSettings*)v418)->native;
-  v462 = true;
-  *(bool*)v461 = v462;
-  v464 = &((main__mod_manifest_fn_BuildSettings*)v418)->cflags;
-  v463 = *(oc_vec**)v464;
-  v465 = "-march=native";
-  if (v463->len == v463->cap) oc_vec_push(v463, (const void *)&v465, sizeof(const char*)); else ((const char**)((char*)v463->data + OC_HEADER_SIZE))[v463->len++] = v465;
+  v464 = &((main__mod_driver_fn_Options*)v6)->target_os;
+  v463 = *(const char**)v464;
+  v733 = "darwin";
+  v465 = oc_str_eq(v463, v733);
+  v467 = v465;
+  goto b160;
+b159:;
+  v466 = false;
+  v467 = v466;
   goto b160;
 b160:;
-  v723 = (uintptr_t)0;
-  v724 = oc_vec_new(sizeof(main__mod_loader_fn_DepRoot*), 789, v723);
-  v467 = v724;
-  v469 = &((main__mod_driver_fn_Options*)v6)->project;
-  v468 = *(main__mod_package_fn_Project**)v469;
-  v470 = (main__mod_package_fn_Project*)0;
-  v471 = (v468 != v470);
-  if (v471) {
+  if (v467) {
     goto b161;
   } else {
-    goto b163;
+    goto b162;
   }
 b161:;
-  v473 = &((main__mod_driver_fn_Options*)v6)->project;
-  v472 = *(main__mod_package_fn_Project**)v473;
-  v474 = main__mod_package_fn_dep_roots(v472);
-  v467 = v474;
+  v469 = &((main__mod_driver_fn_Options*)v6)->target_arch;
+  v468 = *(const char**)v469;
+  v734 = "arm64";
+  v470 = oc_str_eq(v468, v734);
+  v472 = v470;
+  goto b163;
+b162:;
+  v471 = false;
+  v472 = v471;
   goto b163;
 b163:;
-  v725 = (uintptr_t)0;
-  v726 = oc_vec_new(sizeof(main__mod_diag_fn_Diagnostic*), 790, v725);
-  v727 = (main__mod_diag_fn_Diags*)oc_alloc(41);
-  v727->items = v726;
-  v475 = oc_time_monotonic_ns();
-  v476 = "load";
-  v477 = "begin";
-  v479 = &((main__mod_driver_fn_Options*)v6)->file;
-  v478 = *(const char**)v479;
-  (void)main__mod_driver_fn_vstage(v6, v476, v477, v478);
-  v482 = &((main__mod_driver_fn_Options*)v6)->file;
-  v481 = *(const char**)v482;
-  v484 = &((main__mod_driver_fn_Options*)v6)->target_os;
-  v483 = *(const char**)v484;
-  v486 = &((main__mod_driver_fn_Options*)v6)->target_arch;
-  v485 = *(const char**)v486;
-  v487 = main__mod_loader_fn_load(v481, v727, v483, v485, v467);
-  v488 = "load";
-  v489 = "end";
-  v491 = &((main__mod_loader_fn_Loaded*)v487)->paths;
-  v490 = *(oc_vec**)v491;
-  v492 = v490->len;
-  v493 = (int64_t)v492;
-  v728 = main__mod_util_fn_format_i64(v493);
-  v494 = " file(s), ";
-  v495 = oc_str_concat(v728, v494);
-  v496 = main__mod_driver_fn_elapsed(v475);
-  v497 = oc_str_concat(v495, v496);
-  (void)main__mod_driver_fn_vstage(v6, v488, v489, v497);
-  v500 = &((main__mod_loader_fn_Loaded*)v487)->paths;
-  v499 = *(oc_vec**)v500;
-  v501 = v499->len;
-  v502 = (uintptr_t)0;
-  v503 = (v501 == v502);
-  if (v503) {
+  if (v472) {
     goto b164;
   } else {
     goto b166;
   }
 b164:;
-  v505 = &((main__mod_diag_fn_Diags*)v727)->items;
-  v504 = *(oc_vec**)v505;
-  v506 = v504->len;
-  v507 = (uintptr_t)0;
-  v508 = (v506 > v507);
-  if (v508) {
+  v473 = &((main__mod_manifest_fn_BuildSettings*)v430)->native;
+  v474 = true;
+  *(bool*)v473 = v474;
+  v476 = &((main__mod_manifest_fn_BuildSettings*)v430)->cflags;
+  v475 = *(oc_vec**)v476;
+  v477 = "-march=native";
+  if (v475->len == v475->cap) oc_vec_push(v475, (const void *)&v477, sizeof(const char*)); else ((const char**)((char*)v475->data + OC_HEADER_SIZE))[v475->len++] = v477;
+  goto b166;
+b166:;
+  v735 = (uintptr_t)0;
+  v736 = oc_vec_new(sizeof(main__mod_loader_fn_DepRoot*), 789, v735);
+  v479 = v736;
+  v481 = &((main__mod_driver_fn_Options*)v6)->project;
+  v480 = *(main__mod_package_fn_Project**)v481;
+  v482 = (main__mod_package_fn_Project*)0;
+  v483 = (v480 != v482);
+  if (v483) {
     goto b167;
   } else {
     goto b169;
   }
-b166:;
-  v530 = &((main__mod_driver_fn_Options*)v6)->file;
-  v529 = *(const char**)v530;
-  v729 = main__mod_path_fn_basename(v529);
-  v528 = v729;
-  v531 = ".";
-  v532 = main__mod_util_fn_str_index(v528, v531);
-  v533 = (int32_t)0;
-  v534 = (v532 >= v533);
-  if (v534) {
-    goto b179;
-  } else {
-    goto b181;
-  }
 b167:;
-  v510 = &((main__mod_loader_fn_Loaded*)v487)->paths;
-  v509 = *(oc_vec**)v510;
-  v512 = &((main__mod_loader_fn_Loaded*)v487)->texts;
-  v511 = *(oc_vec**)v512;
-  v514 = &((main__mod_driver_fn_Options*)v6)->diag_format;
-  v513 = *(const char**)v514;
-  v516 = &((main__mod_driver_fn_Options*)v6)->ascii;
-  v515 = *(bool*)v516;
-  v517 = main__mod_driver_fn_color_enabled(v6);
-  (void)main__mod_diag_fn_print_diagnostics(v727, v509, v511, v513, v515, v517);
+  v485 = &((main__mod_driver_fn_Options*)v6)->project;
+  v484 = *(main__mod_package_fn_Project**)v485;
+  v486 = main__mod_package_fn_dep_roots(v484);
+  v479 = v486;
   goto b169;
 b169:;
-  v519 = main__mod_diag_fn_has_errors(v727);
-  if (v519) {
-    goto b171;
-  } else {
+  v737 = (uintptr_t)0;
+  v738 = oc_vec_new(sizeof(main__mod_diag_fn_Diagnostic*), 790, v737);
+  v739 = (main__mod_diag_fn_Diags*)oc_alloc(41);
+  v739->items = v738;
+  v487 = oc_time_monotonic_ns();
+  v488 = "load";
+  v489 = "begin";
+  v491 = &((main__mod_driver_fn_Options*)v6)->file;
+  v490 = *(const char**)v491;
+  (void)main__mod_driver_fn_vstage(v6, v488, v489, v490);
+  v494 = &((main__mod_driver_fn_Options*)v6)->file;
+  v493 = *(const char**)v494;
+  v496 = &((main__mod_driver_fn_Options*)v6)->target_os;
+  v495 = *(const char**)v496;
+  v498 = &((main__mod_driver_fn_Options*)v6)->target_arch;
+  v497 = *(const char**)v498;
+  v499 = main__mod_loader_fn_load(v493, v739, v495, v497, v479);
+  v500 = "load";
+  v501 = "end";
+  v503 = &((main__mod_loader_fn_Loaded*)v499)->paths;
+  v502 = *(oc_vec**)v503;
+  v504 = v502->len;
+  v505 = (int64_t)v504;
+  v740 = main__mod_util_fn_format_i64(v505);
+  v506 = " file(s), ";
+  v507 = oc_str_concat(v740, v506);
+  v508 = main__mod_driver_fn_elapsed(v487);
+  v509 = oc_str_concat(v507, v508);
+  (void)main__mod_driver_fn_vstage(v6, v500, v501, v509);
+  v512 = &((main__mod_loader_fn_Loaded*)v499)->paths;
+  v511 = *(oc_vec**)v512;
+  v513 = v511->len;
+  v514 = (uintptr_t)0;
+  v515 = (v513 == v514);
+  if (v515) {
     goto b170;
+  } else {
+    goto b172;
   }
 b170:;
-  v521 = &((main__mod_driver_fn_Options*)v6)->werror;
-  v520 = *(bool*)v521;
+  v517 = &((main__mod_diag_fn_Diags*)v739)->items;
+  v516 = *(oc_vec**)v517;
+  v518 = v516->len;
+  v519 = (uintptr_t)0;
+  v520 = (v518 > v519);
   if (v520) {
-    goto b172;
-  } else {
     goto b173;
+  } else {
+    goto b175;
   }
-b171:;
-  v525 = true;
-  v526 = v525;
-  goto b175;
 b172:;
-  v522 = main__mod_diag_fn_has_warnings(v727);
-  v524 = v522;
-  goto b174;
-b173:;
-  v523 = false;
-  v524 = v523;
-  goto b174;
-b174:;
-  v526 = v524;
-  goto b175;
-b175:;
-  if (v526) {
-    goto b176;
-  } else {
-    goto b166;
-  }
-b176:;
-  v527 = (int32_t)1;
-  oc_root_pop(&__oc_rf);
-  return v527;
-b179:;
-  v535 = (int32_t)0;
-  v536 = main__mod_util_fn_str_sub(v528, v535, v532);
-  v528 = v536;
-  goto b181;
-b181:;
-  v537 = "";
-  v538 = oc_str_eq(v528, v537);
-  if (v538) {
-    goto b182;
-  } else {
-    goto b184;
-  }
-b182:;
-  v539 = "program";
-  v528 = v539;
-  goto b184;
-b184:;
-  v541 = (main__mod_build_fn_BuildEnv*)0;
-  v540 = v541;
-  v543 = &((main__mod_driver_fn_Options*)v6)->project;
-  v542 = *(main__mod_package_fn_Project**)v543;
-  v544 = (main__mod_package_fn_Project*)0;
-  v545 = (v542 != v544);
-  if (v545) {
+  v542 = &((main__mod_driver_fn_Options*)v6)->file;
+  v541 = *(const char**)v542;
+  v741 = main__mod_path_fn_basename(v541);
+  v540 = v741;
+  v543 = ".";
+  v544 = main__mod_util_fn_str_index(v540, v543);
+  v545 = (int32_t)0;
+  v546 = (v544 >= v545);
+  if (v546) {
     goto b185;
   } else {
     goto b187;
   }
+b173:;
+  v522 = &((main__mod_loader_fn_Loaded*)v499)->paths;
+  v521 = *(oc_vec**)v522;
+  v524 = &((main__mod_loader_fn_Loaded*)v499)->texts;
+  v523 = *(oc_vec**)v524;
+  v526 = &((main__mod_driver_fn_Options*)v6)->diag_format;
+  v525 = *(const char**)v526;
+  v528 = &((main__mod_driver_fn_Options*)v6)->ascii;
+  v527 = *(bool*)v528;
+  v529 = main__mod_driver_fn_color_enabled(v6);
+  (void)main__mod_diag_fn_print_diagnostics(v739, v521, v523, v525, v527, v529);
+  goto b175;
+b175:;
+  v531 = main__mod_diag_fn_has_errors(v739);
+  if (v531) {
+    goto b177;
+  } else {
+    goto b176;
+  }
+b176:;
+  v533 = &((main__mod_driver_fn_Options*)v6)->werror;
+  v532 = *(bool*)v533;
+  if (v532) {
+    goto b178;
+  } else {
+    goto b179;
+  }
+b177:;
+  v537 = true;
+  v538 = v537;
+  goto b181;
+b178:;
+  v534 = main__mod_diag_fn_has_warnings(v739);
+  v536 = v534;
+  goto b180;
+b179:;
+  v535 = false;
+  v536 = v535;
+  goto b180;
+b180:;
+  v538 = v536;
+  goto b181;
+b181:;
+  if (v538) {
+    goto b182;
+  } else {
+    goto b172;
+  }
+b182:;
+  v539 = (int32_t)1;
+  oc_root_pop(&__oc_rf);
+  return v539;
 b185:;
-  v547 = &((main__mod_driver_fn_Options*)v6)->project;
-  v546 = *(main__mod_package_fn_Project**)v547;
-  v549 = &((main__mod_package_fn_Project*)v546)->manifest;
-  v548 = *(main__mod_manifest_fn_Manifest**)v549;
-  v551 = &((main__mod_driver_fn_Options*)v6)->project;
-  v550 = *(main__mod_package_fn_Project**)v551;
-  v553 = &((main__mod_package_fn_Project*)v550)->root;
-  v552 = *(const char**)v553;
-  v555 = &((main__mod_driver_fn_Options*)v6)->target_os;
-  v554 = *(const char**)v555;
-  v557 = &((main__mod_driver_fn_Options*)v6)->target_arch;
-  v556 = *(const char**)v557;
-  v558 = main__mod_build_fn_env_new(v548, v552, v554, v556);
-  v540 = v558;
+  v547 = (int32_t)0;
+  v548 = main__mod_util_fn_str_sub(v540, v547, v544);
+  v540 = v548;
   goto b187;
 b187:;
-  v559 = oc_time_monotonic_ns();
-  v560 = "check";
-  v561 = "begin";
-  v562 = "";
-  (void)main__mod_driver_fn_vstage(v6, v560, v561, v562);
-  v565 = &((main__mod_loader_fn_Loaded*)v487)->module;
-  v564 = *(main__mod_ast_fn_Module**)v565;
-  v567 = &((main__mod_driver_fn_Options*)v6)->target_os;
-  v566 = *(const char**)v567;
-  v569 = &((main__mod_driver_fn_Options*)v6)->target_arch;
-  v568 = *(const char**)v569;
-  v571 = &((main__mod_loader_fn_Loaded*)v487)->paths;
-  v570 = *(oc_vec**)v571;
-  v573 = &((main__mod_driver_fn_Options*)v6)->run_tests;
-  v572 = *(bool*)v573;
-  v574 = main__mod_driver_fn_color_enabled(v6);
-  v575 = main__mod_checker_fn_check(v564, v528, v566, v568, v570, v727, v572, v574, v540);
-  v576 = "check";
-  v577 = "end";
-  v579 = &((main__mod_diag_fn_Diags*)v727)->items;
-  v578 = *(oc_vec**)v579;
-  v580 = v578->len;
-  v581 = (int64_t)v580;
-  v730 = main__mod_util_fn_format_i64(v581);
-  v582 = " diagnostic(s), ";
-  v583 = oc_str_concat(v730, v582);
-  v584 = main__mod_driver_fn_elapsed(v559);
-  v585 = oc_str_concat(v583, v584);
-  (void)main__mod_driver_fn_vstage(v6, v576, v577, v585);
-  v588 = &((main__mod_diag_fn_Diags*)v727)->items;
-  v587 = *(oc_vec**)v588;
-  v589 = v587->len;
-  v590 = (uintptr_t)0;
-  v591 = (v589 > v590);
-  if (v591) {
+  v549 = "";
+  v550 = oc_str_eq(v540, v549);
+  if (v550) {
     goto b188;
   } else {
     goto b190;
   }
 b188:;
-  v593 = &((main__mod_loader_fn_Loaded*)v487)->paths;
-  v592 = *(oc_vec**)v593;
-  v595 = &((main__mod_loader_fn_Loaded*)v487)->texts;
-  v594 = *(oc_vec**)v595;
-  v597 = &((main__mod_driver_fn_Options*)v6)->diag_format;
-  v596 = *(const char**)v597;
-  v599 = &((main__mod_driver_fn_Options*)v6)->ascii;
-  v598 = *(bool*)v599;
-  v600 = main__mod_driver_fn_color_enabled(v6);
-  (void)main__mod_diag_fn_print_diagnostics(v727, v592, v594, v596, v598, v600);
+  v551 = "program";
+  v540 = v551;
   goto b190;
 b190:;
-  v602 = main__mod_diag_fn_has_errors(v727);
-  if (v602) {
-    goto b192;
-  } else {
+  v553 = (main__mod_build_fn_BuildEnv*)0;
+  v552 = v553;
+  v555 = &((main__mod_driver_fn_Options*)v6)->project;
+  v554 = *(main__mod_package_fn_Project**)v555;
+  v556 = (main__mod_package_fn_Project*)0;
+  v557 = (v554 != v556);
+  if (v557) {
     goto b191;
+  } else {
+    goto b193;
   }
 b191:;
-  v604 = &((main__mod_driver_fn_Options*)v6)->werror;
-  v603 = *(bool*)v604;
-  if (v603) {
-    goto b193;
-  } else {
-    goto b194;
-  }
-b192:;
-  v608 = true;
-  v609 = v608;
-  goto b196;
+  v559 = &((main__mod_driver_fn_Options*)v6)->project;
+  v558 = *(main__mod_package_fn_Project**)v559;
+  v561 = &((main__mod_package_fn_Project*)v558)->manifest;
+  v560 = *(main__mod_manifest_fn_Manifest**)v561;
+  v563 = &((main__mod_driver_fn_Options*)v6)->project;
+  v562 = *(main__mod_package_fn_Project**)v563;
+  v565 = &((main__mod_package_fn_Project*)v562)->root;
+  v564 = *(const char**)v565;
+  v567 = &((main__mod_driver_fn_Options*)v6)->target_os;
+  v566 = *(const char**)v567;
+  v569 = &((main__mod_driver_fn_Options*)v6)->target_arch;
+  v568 = *(const char**)v569;
+  v570 = main__mod_build_fn_env_new(v560, v564, v566, v568);
+  v552 = v570;
+  goto b193;
 b193:;
-  v605 = main__mod_diag_fn_has_warnings(v727);
-  v607 = v605;
-  goto b195;
+  v571 = oc_time_monotonic_ns();
+  v572 = "check";
+  v573 = "begin";
+  v574 = "";
+  (void)main__mod_driver_fn_vstage(v6, v572, v573, v574);
+  v577 = &((main__mod_loader_fn_Loaded*)v499)->module;
+  v576 = *(main__mod_ast_fn_Module**)v577;
+  v579 = &((main__mod_driver_fn_Options*)v6)->target_os;
+  v578 = *(const char**)v579;
+  v581 = &((main__mod_driver_fn_Options*)v6)->target_arch;
+  v580 = *(const char**)v581;
+  v583 = &((main__mod_loader_fn_Loaded*)v499)->paths;
+  v582 = *(oc_vec**)v583;
+  v585 = &((main__mod_driver_fn_Options*)v6)->run_tests;
+  v584 = *(bool*)v585;
+  v586 = main__mod_driver_fn_color_enabled(v6);
+  v587 = main__mod_checker_fn_check(v576, v540, v578, v580, v582, v739, v584, v586, v552);
+  v588 = "check";
+  v589 = "end";
+  v591 = &((main__mod_diag_fn_Diags*)v739)->items;
+  v590 = *(oc_vec**)v591;
+  v592 = v590->len;
+  v593 = (int64_t)v592;
+  v742 = main__mod_util_fn_format_i64(v593);
+  v594 = " diagnostic(s), ";
+  v595 = oc_str_concat(v742, v594);
+  v596 = main__mod_driver_fn_elapsed(v571);
+  v597 = oc_str_concat(v595, v596);
+  (void)main__mod_driver_fn_vstage(v6, v588, v589, v597);
+  v600 = &((main__mod_diag_fn_Diags*)v739)->items;
+  v599 = *(oc_vec**)v600;
+  v601 = v599->len;
+  v602 = (uintptr_t)0;
+  v603 = (v601 > v602);
+  if (v603) {
+    goto b194;
+  } else {
+    goto b196;
+  }
 b194:;
-  v606 = false;
-  v607 = v606;
-  goto b195;
-b195:;
-  v609 = v607;
+  v605 = &((main__mod_loader_fn_Loaded*)v499)->paths;
+  v604 = *(oc_vec**)v605;
+  v607 = &((main__mod_loader_fn_Loaded*)v499)->texts;
+  v606 = *(oc_vec**)v607;
+  v609 = &((main__mod_driver_fn_Options*)v6)->diag_format;
+  v608 = *(const char**)v609;
+  v611 = &((main__mod_driver_fn_Options*)v6)->ascii;
+  v610 = *(bool*)v611;
+  v612 = main__mod_driver_fn_color_enabled(v6);
+  (void)main__mod_diag_fn_print_diagnostics(v739, v604, v606, v608, v610, v612);
   goto b196;
 b196:;
-  if (v609) {
-    goto b197;
+  v614 = main__mod_diag_fn_has_errors(v739);
+  if (v614) {
+    goto b198;
   } else {
-    goto b199;
+    goto b197;
   }
 b197:;
-  v610 = (int32_t)1;
-  oc_root_pop(&__oc_rf);
-  return v610;
+  v616 = &((main__mod_driver_fn_Options*)v6)->werror;
+  v615 = *(bool*)v616;
+  if (v615) {
+    goto b199;
+  } else {
+    goto b200;
+  }
+b198:;
+  v620 = true;
+  v621 = v620;
+  goto b202;
 b199:;
-  v611 = &((main__mod_loader_fn_Loaded*)v487)->module;
-  v612 = (main__mod_ast_fn_Module*)0;
-  *(main__mod_ast_fn_Module**)v611 = v612;
-  v613 = oc_time_monotonic_ns();
-  v614 = "lower";
-  v615 = "begin";
-  v616 = "";
-  (void)main__mod_driver_fn_vstage(v6, v614, v615, v616);
-  v618 = main__mod_ir_fn_lower_program(v575);
-  v619 = (uintptr_t)0;
-  v621 = &((main__mod_program_fn_Program*)v575)->funcs;
-  v620 = *(oc_vec**)v621;
-  v622 = v620->len;
-  v623 = v619;
-  goto b200;
+  v617 = main__mod_diag_fn_has_warnings(v739);
+  v619 = v617;
+  goto b201;
 b200:;
-  v624 = (uintptr_t)1;
-  v625 = (v623 < v622);
-  if (v625) {
-    goto b201;
-  } else {
-    goto b203;
-  }
+  v618 = false;
+  v619 = v618;
+  goto b201;
 b201:;
-  v627 = &((main__mod_program_fn_Program*)v575)->funcs;
-  v626 = *(oc_vec**)v627;
-  if (v623 >= v626->len) oc_bounds_fail();
-  v628 = ((main__mod_typed_fn_TFunction**)((char*)v626->data + OC_HEADER_SIZE))[v623];
-  v629 = &((main__mod_typed_fn_TFunction*)v628)->body;
-  v731 = (uintptr_t)0;
-  v732 = oc_vec_new(sizeof(main__mod_typed_fn_TStmt*), 791, v731);
-  *(oc_vec**)v629 = v732;
-  v631 = &((main__mod_program_fn_Program*)v575)->funcs;
-  v630 = *(oc_vec**)v631;
-  if (v623 >= v630->len) oc_bounds_fail();
-  v632 = ((main__mod_typed_fn_TFunction**)((char*)v630->data + OC_HEADER_SIZE))[v623];
-  v633 = &((main__mod_typed_fn_TFunction*)v632)->params;
-  v733 = (uintptr_t)0;
-  v734 = oc_vec_new(sizeof(main__mod_typed_fn_TParam*), 792, v733);
-  *(oc_vec**)v633 = v734;
-  v635 = &((main__mod_program_fn_Program*)v575)->funcs;
-  v634 = *(oc_vec**)v635;
-  if (v623 >= v634->len) oc_bounds_fail();
-  v636 = ((main__mod_typed_fn_TFunction**)((char*)v634->data + OC_HEADER_SIZE))[v623];
-  v637 = &((main__mod_typed_fn_TFunction*)v636)->generic_args;
-  v638 = (uintptr_t)0;
-  v639 = oc_vec_new(sizeof(int32_t), 793, v638);
-  *(oc_vec**)v637 = v639;
-  v640 = (uintptr_t)(v623 + v624);
-  v623 = v640;
-  goto b200;
-b203:;
-  v641 = "lower";
-  v642 = "end";
-  v644 = &((main__mod_ir_fn_IrModule*)v618)->funcs;
-  v643 = *(oc_vec**)v644;
-  v645 = v643->len;
-  v646 = (int64_t)v645;
-  v735 = main__mod_util_fn_format_i64(v646);
-  v647 = " function(s), ";
-  v648 = oc_str_concat(v735, v647);
-  v649 = main__mod_driver_fn_elapsed(v613);
-  v650 = oc_str_concat(v648, v649);
-  (void)main__mod_driver_fn_vstage(v6, v641, v642, v650);
-  v653 = &((main__mod_driver_fn_Options*)v6)->emit_ir;
-  v652 = *(bool*)v653;
-  if (v652) {
-    goto b204;
+  v621 = v619;
+  goto b202;
+b202:;
+  if (v621) {
+    goto b203;
   } else {
-    goto b206;
+    goto b205;
   }
-b204:;
-  v655 = &((main__mod_program_fn_Program*)v575)->ts;
-  v654 = *(main__mod_types_fn_TypeStore**)v655;
-  v656 = main__mod_ir_fn_dump(v618, v654);
-  v736 = oc_stdio_write(v656);
-  v658 = (int32_t)0;
+b203:;
+  v622 = (int32_t)1;
   oc_root_pop(&__oc_rf);
-  return v658;
+  return v622;
+b205:;
+  v623 = &((main__mod_loader_fn_Loaded*)v499)->module;
+  v624 = (main__mod_ast_fn_Module*)0;
+  *(main__mod_ast_fn_Module**)v623 = v624;
+  v625 = oc_time_monotonic_ns();
+  v626 = "lower";
+  v627 = "begin";
+  v628 = "";
+  (void)main__mod_driver_fn_vstage(v6, v626, v627, v628);
+  v630 = main__mod_ir_fn_lower_program(v587);
+  v631 = (uintptr_t)0;
+  v633 = &((main__mod_program_fn_Program*)v587)->funcs;
+  v632 = *(oc_vec**)v633;
+  v634 = v632->len;
+  v635 = v631;
+  goto b206;
 b206:;
-  v660 = &((main__mod_loader_fn_Loaded*)v487)->paths;
-  v659 = *(oc_vec**)v660;
-  v662 = &((main__mod_loader_fn_Loaded*)v487)->texts;
-  v661 = *(oc_vec**)v662;
-  v664 = &((main__mod_driver_fn_Options*)v6)->prof;
-  v663 = *(bool*)v664;
-  v665 = main__mod_cgen_fn_emit_c(v575, v618, v659, v661, v663);
-  v667 = &((main__mod_driver_fn_Options*)v6)->src_target;
-  v666 = *(bool*)v667;
-  if (v666) {
+  v636 = (uintptr_t)1;
+  v637 = (v635 < v634);
+  if (v637) {
     goto b207;
   } else {
     goto b209;
   }
 b207:;
-  v668 = main__mod_driver_fn_emit_source_bundle(v6, v575, v665);
-  v669 = main__mod_driver_fn_write_source(v6, v668);
-  v670 = (bool)(!v669);
-  if (v670) {
+  v639 = &((main__mod_program_fn_Program*)v587)->funcs;
+  v638 = *(oc_vec**)v639;
+  if (v635 >= v638->len) oc_bounds_fail();
+  v640 = ((main__mod_typed_fn_TFunction**)((char*)v638->data + OC_HEADER_SIZE))[v635];
+  v641 = &((main__mod_typed_fn_TFunction*)v640)->body;
+  v743 = (uintptr_t)0;
+  v744 = oc_vec_new(sizeof(main__mod_typed_fn_TStmt*), 791, v743);
+  *(oc_vec**)v641 = v744;
+  v643 = &((main__mod_program_fn_Program*)v587)->funcs;
+  v642 = *(oc_vec**)v643;
+  if (v635 >= v642->len) oc_bounds_fail();
+  v644 = ((main__mod_typed_fn_TFunction**)((char*)v642->data + OC_HEADER_SIZE))[v635];
+  v645 = &((main__mod_typed_fn_TFunction*)v644)->params;
+  v745 = (uintptr_t)0;
+  v746 = oc_vec_new(sizeof(main__mod_typed_fn_TParam*), 792, v745);
+  *(oc_vec**)v645 = v746;
+  v647 = &((main__mod_program_fn_Program*)v587)->funcs;
+  v646 = *(oc_vec**)v647;
+  if (v635 >= v646->len) oc_bounds_fail();
+  v648 = ((main__mod_typed_fn_TFunction**)((char*)v646->data + OC_HEADER_SIZE))[v635];
+  v649 = &((main__mod_typed_fn_TFunction*)v648)->generic_args;
+  v650 = (uintptr_t)0;
+  v651 = oc_vec_new(sizeof(int32_t), 793, v650);
+  *(oc_vec**)v649 = v651;
+  v652 = (uintptr_t)(v635 + v636);
+  v635 = v652;
+  goto b206;
+b209:;
+  v653 = "lower";
+  v654 = "end";
+  v656 = &((main__mod_ir_fn_IrModule*)v630)->funcs;
+  v655 = *(oc_vec**)v656;
+  v657 = v655->len;
+  v658 = (int64_t)v657;
+  v747 = main__mod_util_fn_format_i64(v658);
+  v659 = " function(s), ";
+  v660 = oc_str_concat(v747, v659);
+  v661 = main__mod_driver_fn_elapsed(v625);
+  v662 = oc_str_concat(v660, v661);
+  (void)main__mod_driver_fn_vstage(v6, v653, v654, v662);
+  v665 = &((main__mod_driver_fn_Options*)v6)->emit_ir;
+  v664 = *(bool*)v665;
+  if (v664) {
     goto b210;
   } else {
     goto b212;
   }
-b209:;
-  v674 = &((main__mod_driver_fn_Options*)v6)->emit_c;
-  v673 = *(bool*)v674;
-  if (v673) {
+b210:;
+  v667 = &((main__mod_program_fn_Program*)v587)->ts;
+  v666 = *(main__mod_types_fn_TypeStore**)v667;
+  v668 = main__mod_ir_fn_dump(v630, v666);
+  v748 = oc_stdio_write(v668);
+  v670 = (int32_t)0;
+  oc_root_pop(&__oc_rf);
+  return v670;
+b212:;
+  v672 = &((main__mod_loader_fn_Loaded*)v499)->paths;
+  v671 = *(oc_vec**)v672;
+  v674 = &((main__mod_loader_fn_Loaded*)v499)->texts;
+  v673 = *(oc_vec**)v674;
+  v676 = &((main__mod_driver_fn_Options*)v6)->prof;
+  v675 = *(bool*)v676;
+  v677 = main__mod_cgen_fn_emit_c(v587, v630, v671, v673, v675);
+  v679 = &((main__mod_driver_fn_Options*)v6)->src_target;
+  v678 = *(bool*)v679;
+  if (v678) {
     goto b213;
   } else {
     goto b215;
   }
-b210:;
-  v671 = (int32_t)1;
-  oc_root_pop(&__oc_rf);
-  return v671;
-b212:;
-  v672 = (int32_t)0;
-  oc_root_pop(&__oc_rf);
-  return v672;
 b213:;
-  v675 = main__mod_driver_fn_write_source(v6, v665);
-  v676 = (bool)(!v675);
-  if (v676) {
+  v680 = main__mod_driver_fn_emit_source_bundle(v6, v587, v677);
+  v681 = main__mod_driver_fn_write_source(v6, v680);
+  v682 = (bool)(!v681);
+  if (v682) {
     goto b216;
   } else {
     goto b218;
   }
 b215:;
-  v679 = main__mod_driver_fn_build(v6, v665, v418, v575);
-  oc_root_pop(&__oc_rf);
-  return v679;
+  v686 = &((main__mod_driver_fn_Options*)v6)->emit_c;
+  v685 = *(bool*)v686;
+  if (v685) {
+    goto b219;
+  } else {
+    goto b221;
+  }
 b216:;
-  v677 = (int32_t)1;
+  v683 = (int32_t)1;
   oc_root_pop(&__oc_rf);
-  return v677;
+  return v683;
 b218:;
-  v678 = (int32_t)0;
+  v684 = (int32_t)0;
   oc_root_pop(&__oc_rf);
-  return v678;
+  return v684;
+b219:;
+  v687 = main__mod_driver_fn_write_source(v6, v677);
+  v688 = (bool)(!v687);
+  if (v688) {
+    goto b222;
+  } else {
+    goto b224;
+  }
+b221:;
+  v691 = main__mod_driver_fn_build(v6, v677, v430, v587);
+  oc_root_pop(&__oc_rf);
+  return v691;
+b222:;
+  v689 = (int32_t)1;
+  oc_root_pop(&__oc_rf);
+  return v689;
+b224:;
+  v690 = (int32_t)0;
+  oc_root_pop(&__oc_rf);
+  return v690;
 }
 
 static void main__mod_driver_fn_ensure_stack(void) {
@@ -113392,7 +113445,7 @@ static int32_t main__mod_doctor_fn_run(void) {
   v2 = oc_str_concat(v1, v232);
   (void)main__mod_doctor_fn_row(v0, v2);
   v4 = "ocelot commit";
-  v5 = "a764af9";
+  v5 = "afa696a";
   (void)main__mod_doctor_fn_row(v4, v5);
   v7 = "build";
   v8 = main__mod_doctor_fn_build_profile();
