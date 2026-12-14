@@ -59,15 +59,15 @@ type Pair:
     close i32
 
 type Symbol:
-    name       str
-    kind       i32
-    selection  ast.Span
-    detail     str
-    signature  str
-    doc        str
-    has_doc    bool
-    container  str
-    params     vec(str)
+    name      str
+    kind      i32
+    selection ast.Span
+    detail    str
+    signature str
+    doc       str
+    has_doc   bool
+    container str
+    params    vec(str)
 
 type DiagOut:
     path  str
@@ -92,17 +92,17 @@ type ExtractParam:
     ty   str
 
 type ExtractOutput:
-    name           str
-    ty             str
+    name            str
+    ty              str
     declared_inside bool
 
 type LocalScope:
-    found      bool
-    params     vec(ref NamedSpan)
-    body       vec(ref ast.Stmt)
-    generic    bool
-    is_pure    bool
-    is_static  bool
+    found     bool
+    params    vec(ref NamedSpan)
+    body      vec(ref ast.Stmt)
+    generic   bool
+    is_pure   bool
+    is_static bool
 
 type BlockSearch:
     found bool
@@ -987,10 +987,10 @@ fn symbols_for(analysis ref Analysis) vec(ref Symbol):
     return out
 
 fn collect_method(
-    methods vec(ref ast.Item),
-    analysis ref Analysis,
+    methods   vec(ref ast.Item),
+    analysis  ref Analysis,
     container str,
-    out vec(ref Symbol)
+    out       vec(ref Symbol)
 ):
     for i in range(methods.len):
         var method = methods[i]
@@ -2280,15 +2280,15 @@ fn item_end_line(text str, item ref ast.Item) i32:
     return end
 
 fn outline_symbol(
-    name      str,
-    kind      i32,
-    text      str,
-    range_s   i32,
-    range_e   i32,
-    sel_s     i32,
-    sel_e     i32,
-    detail    str,
-    children  vec(json.Value)
+    name     str,
+    kind     i32,
+    text     str,
+    range_s  i32,
+    range_e  i32,
+    sel_s    i32,
+    sel_e    i32,
+    detail   str,
+    children vec(json.Value)
 ) json.Value:
     var fields = object()
     field(fields, "name", str_value(name))
@@ -2306,10 +2306,10 @@ fn item_name_offsets(text str, item ref ast.Item) ref Pair:
     return make Pair(sp.start, sp.end)
 
 fn outline_function_item(
-    item ref ast.Item,
-    text str,
-    kind i32,
-    name str,
+    item        ref ast.Item,
+    text        str,
+    kind        i32,
+    name        str,
     with_params bool
 ) json.Value:
     var start_line = line_of(text, item.span.start)
@@ -2770,10 +2770,10 @@ fn select_in_block(
     return make BlockSearch(true, selected)
 
 fn find_in_item(
-    item ref ast.Item,
-    text str,
+    item  ref ast.Item,
+    text  str,
     first i32,
-    last i32
+    last  i32
 ) ref SelectedBlock:
     if item.tag == ast.ItemTag.TopIf:
         for i in range(item.branches.len):
@@ -3079,7 +3079,14 @@ fn find_scope_in_methods(
                 method.is_pure,
                 method.is_static
             )
-    return make LocalScope(false, vec(ref NamedSpan)(0), ast.stmt_vec(), false, false, false)
+    return make LocalScope(
+        false,
+        vec(ref NamedSpan)(0),
+        ast.stmt_vec(),
+        false,
+        false,
+        false
+    )
 
 fn find_scope_in_items(
     items vec(ref ast.Item),
@@ -3171,7 +3178,14 @@ fn find_scope_in_items(
                         false,
                         false
                     )
-    return make LocalScope(false, vec(ref NamedSpan)(0), ast.stmt_vec(), false, false, false)
+    return make LocalScope(
+        false,
+        vec(ref NamedSpan)(0),
+        ast.stmt_vec(),
+        false,
+        false,
+        false
+    )
 
 fn find_local_scope(
     module ref ast.Module,
@@ -3210,9 +3224,9 @@ fn declaration_visible(text str, decl_line i32, selection_line i32) bool:
     return true
 
 fn scope_visible(
-    scope ref LocalScope,
-    name  str,
-    text  str,
+    scope          ref LocalScope,
+    name           str,
+    text           str,
     selection_line i32
 ) bool:
     for i in range(scope.params.len):

@@ -27,20 +27,20 @@ extern "C" fn getrlimit(resource i32, rlim ptr(u64)) i32 :: "getrlimit"
 extern "C" fn setrlimit(resource i32, rlim ptr(u64)) i32 :: "setrlimit"
 
 const:
-    RT_OCRT_H        = :embed("../../runtime/ocrt.h")
-    RT_OCRT_C        = :embed("../../runtime/ocrt.c")
-    RT_OCPAL_H       = :embed("../../runtime/ocpal.h")
-    RT_OC_ATOMIC_H   = :embed("../../runtime/oc_atomic.h")
-    RT_OCNET_C       = :embed("../../runtime/ocnet.c")
-    RT_OCOS_C        = :embed("../../runtime/ocos.c")
-    RT_OCENC_C       = :embed("../../runtime/ocenc.c")
-    RT_OCHTTP_C      = :embed("../../runtime/ochttp.c")
-    RT_OCTERM_C      = :embed("../../runtime/octerm.c")
-    RT_OCTLS_C       = :embed("../../runtime/octls.c")
+    RT_OCRT_H         = :embed("../../runtime/ocrt.h")
+    RT_OCRT_C         = :embed("../../runtime/ocrt.c")
+    RT_OCPAL_H        = :embed("../../runtime/ocpal.h")
+    RT_OC_ATOMIC_H    = :embed("../../runtime/oc_atomic.h")
+    RT_OCNET_C        = :embed("../../runtime/ocnet.c")
+    RT_OCOS_C         = :embed("../../runtime/ocos.c")
+    RT_OCENC_C        = :embed("../../runtime/ocenc.c")
+    RT_OCHTTP_C       = :embed("../../runtime/ochttp.c")
+    RT_OCTERM_C       = :embed("../../runtime/octerm.c")
+    RT_OCTLS_C        = :embed("../../runtime/octls.c")
     RT_OCPAL_LINUX_C  = :embed("../../runtime/ocpal_linux.c")
     RT_OCPAL_DARWIN_C = :embed("../../runtime/ocpal_darwin.c")
     RT_OCPAL_NONE_C   = :embed("../../runtime/ocpal_none.c")
-    SOURCE_PRELUDE   = "#if defined(_WIN32)\n#define _CRT_RAND_S\n#endif\n#if !defined(_WIN32)\n#ifndef _POSIX_C_SOURCE\n#define _POSIX_C_SOURCE 200809L\n#endif\n#ifndef _DEFAULT_SOURCE\n#define _DEFAULT_SOURCE 1\n#endif\n#if defined(__linux__)\n#ifndef _GNU_SOURCE\n#define _GNU_SOURCE 1\n#endif\n#endif\n#if defined(__APPLE__)\n#ifndef _DARWIN_C_SOURCE\n#define _DARWIN_C_SOURCE 1\n#endif\n#endif\n#endif\n#include <stdio.h>\n#include <stdlib.h>\n#if defined(_WIN32) && defined(_MSC_VER)\n#include <io.h>\n#define isatty _isatty\n#else\n#include <unistd.h>\n#endif\n"
+    SOURCE_PRELUDE = "#if defined(_WIN32)\n#define _CRT_RAND_S\n#endif\n#if !defined(_WIN32)\n#ifndef _POSIX_C_SOURCE\n#define _POSIX_C_SOURCE 200809L\n#endif\n#ifndef _DEFAULT_SOURCE\n#define _DEFAULT_SOURCE 1\n#endif\n#if defined(__linux__)\n#ifndef _GNU_SOURCE\n#define _GNU_SOURCE 1\n#endif\n#endif\n#if defined(__APPLE__)\n#ifndef _DARWIN_C_SOURCE\n#define _DARWIN_C_SOURCE 1\n#endif\n#endif\n#endif\n#include <stdio.h>\n#include <stdlib.h>\n#if defined(_WIN32) && defined(_MSC_VER)\n#include <io.h>\n#define isatty _isatty\n#else\n#include <unistd.h>\n#endif\n"
 
 type Options:
     cmd            str
@@ -730,10 +730,10 @@ fn lib_has(libs vec(str), flag str) bool:
     return false
 
 fn external_dep_flags(
-    p ref program.Program,
-    target_os str,
+    p          ref program.Program,
+    target_os  str,
     needs_http bool,
-    needs_tls bool
+    needs_tls  bool
 ) vec(str):
     var flags = vec(str)(0)
     for i in range(p.externs.len):
@@ -793,7 +793,12 @@ fn external_dep_flags(
                 flags.push("-lcrypto")
     return flags
 
-fn build(opts ref Options, source str, settings ref manifest.BuildSettings, p ref program.Program) i32:
+fn build(
+    opts     ref Options,
+    source   str,
+    settings ref manifest.BuildSettings,
+    p        ref program.Program
+) i32:
     var dir = make_temp_build_dir()
     if dir == "":
         util.eprint("ocelot2: cannot create temporary build directory")

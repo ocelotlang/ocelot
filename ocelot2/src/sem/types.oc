@@ -113,11 +113,11 @@ fn ty_hash(kind TyKind, a i32, n i32, list vec(i32), value i64) i32:
     return h as i32
 
 fn ty_node_matches(
-    node ref TyNode,
-    kind TyKind,
-    a i32,
-    n i32,
-    list vec(i32),
+    node  ref TyNode,
+    kind  TyKind,
+    a     i32,
+    n     i32,
+    list  vec(i32),
     value i64
 ) bool:
     if node.kind != kind or node.a != a or node.n != n or node.value != value:

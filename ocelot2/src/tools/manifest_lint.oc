@@ -47,13 +47,13 @@ type LintDep:
     vcs_set bool
 
 type LintExt:
-    name         str
-    rev          str
-    rev_set      bool
-    tag          str
-    tag_set      bool
+    name          str
+    rev           str
+    rev_set       bool
+    tag           str
+    tag_set       bool
     sources_empty bool
-    build_set    bool
+    build_set     bool
     ldflags_empty bool
 
 type LintProfile:
@@ -62,11 +62,11 @@ type LintProfile:
     opt_set bool
 
 type LintManifest:
-    package      ref LintPackage
-    dependencies vec(ref LintDep)
-    external     vec(ref LintExt)
-    profiles     vec(ref LintProfile)
-    build_opt    i64
+    package       ref LintPackage
+    dependencies  vec(ref LintDep)
+    external      vec(ref LintExt)
+    profiles      vec(ref LintProfile)
+    build_opt     i64
     build_opt_set bool
 
 type TextPos:
@@ -80,10 +80,10 @@ type SemVer:
     patch u64
 
 type SPDX:
-    tokens       vec(str)
-    cursor       i32
-    unknown      str
-    unknown_set  bool
+    tokens      vec(str)
+    cursor      i32
+    unknown     str
+    unknown_set bool
 
 type SpdxCheck:
     kind i32

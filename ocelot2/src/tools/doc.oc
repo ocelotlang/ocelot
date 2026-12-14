@@ -462,7 +462,8 @@ fn build_items(
             out.push(doc_item)
         elif item.tag == ast.ItemTag.Extern:
             var signature = export_prefix(item.is_exported) + "extern \"" + item.abi
-                + "\" fn " + item.name + "(" + params_text(item.params, item.variadic) + ")"
+                + "\" fn " + item.name + "(" + params_text(item.params, item.variadic)
+                + ")"
             if item.ret.tag != ast.TypeTag.None:
                 signature = signature + " " + type_text(item.ret)
             var start = line_of(text, item.span.start)

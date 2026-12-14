@@ -37,21 +37,21 @@ type Scope:
     m ref util.Map(i32)
 
 type Loader:
-    d            ref diag.Diags
-    os           str
-    arch         str
-    paths        vec(str)
-    texts        vec(str)
-    module_paths vec(str)
-    modules      vec(ref ModuleRec)
-    dep_order    vec(str)
-    loading      vec(str)
-    renames      ref util.Map(str)
-    exported     ref util.Map(str)
-    all          ref util.Map(i32)
-    imports      ref util.Map(i32)
-    scopes       vec(ref Scope)
-    deps         vec(ref DepRoot)
+    d             ref diag.Diags
+    os            str
+    arch          str
+    paths         vec(str)
+    texts         vec(str)
+    module_paths  vec(str)
+    modules       vec(ref ModuleRec)
+    dep_order     vec(str)
+    loading       vec(str)
+    renames       ref util.Map(str)
+    exported      ref util.Map(str)
+    all           ref util.Map(i32)
+    imports       ref util.Map(i32)
+    scopes        vec(ref Scope)
+    deps          vec(ref DepRoot)
     overlay_paths vec(str)
     overlay_texts vec(str)
 
