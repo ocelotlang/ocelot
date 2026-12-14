@@ -29,14 +29,16 @@
     var who = &quot;world&quot;
     print(&quot;hello, &quot; + who)</code></pre>
 <h2 id="building-and-running">Building and running</h2>
-<p>The compiler is a Rust binary:</p>
-<pre><code>cargo build
-target/debug/ocelot run hello.oc
-target/debug/ocelot build hello.oc -o hello</code></pre>
-<p>Commands are <code>run</code>, <code>build</code>, <code>test</code>, <code>jit</code>, <code>prof</code>, <code>emit-c</code>, <code>emit-ir</code>, <code>ast</code>, <code>fmt</code>, <code>lint</code>, <code>doc</code>, <code>ref</code>, <code>doctor</code>, and <code>explain</code>. Flags use a single dash and take their value as the next argument:</p>
-<pre><code>ocelot build hello.oc -target linux/arm64 -o hello
-ocelot test tests.oc -color never
+<p>The self-hosted compiler builds with:</p>
+<pre><code>./build.sh
+./ocelot run hello.oc
+./ocelot build hello.oc -o:hello</code></pre>
+<p>Commands are <code>run</code>, <code>build</code>, <code>test</code>, <code>jit</code>, <code>prof</code>, <code>emit-c</code>, <code>emit-ir</code>, <code>ast</code>, <code>fmt</code>, <code>lint</code>, <code>doc</code>, <code>ref</code>, <code>lsp</code>, <code>doctor</code>, and <code>explain</code>. Flags use a single dash and value-taking flags use a colon (<code>-o</code> also accepts the detached form <code>-o hello</code>):</p>
+<pre><code>ocelot build hello.oc -target:linux/arm64 -o:hello
+ocelot test tests.oc -color:never
 ocelot fmt src/</code></pre>
+<p>Builds use the <code>dev</code> profile (<code>-O0</code>) by default for fast compilation. Enable runtime optimization explicitly with <code>-profile:release</code> or <code>-opt:3</code>. <code>ocelot prof</code> accepts program arguments after <code>--</code>, or after the source file:</p>
+<pre><code>ocelot prof src/main.oc -- build -opt:0 -o:/tmp/ocelot-profiled</code></pre>
 <p>On Linux the default concurrency backend uses native threads. The <code>none</code> backend is single-threaded and is selected automatically for targets without Linux thread support.</p>
 </main>
 </div>

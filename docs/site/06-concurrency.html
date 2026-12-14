@@ -35,7 +35,8 @@ par for i in range(xs.len):
 <li>to a variable named by a <code>reduce</code> clause;</li>
 <li>through an <code>atomic</code> or a <code>lock</code>.</li>
 </ul>
-<p>Writing to any other local is error E0412. Reads of shared values are allowed, but they must not race with writes. There is no implicit locking. <code>par for</code> currently accepts <code>range</code> expressions only. A loop with very few iterations may run serially as an optimization, so never depend on the iteration order or on every iteration using a separate thread.</p>
+<p>Writing to any other local is error E0412. Reads of shared values are allowed, but they must not race with writes. <code>spawn</code> and <code>join</code> are rejected inside <code>par for</code>, and nested parallel loops are not supported. <code>par for</code> currently accepts <code>range</code> expressions only. A loop with very few iterations may run serially as an optimization, so never depend on the iteration order or on every iteration using a separate thread.</p>
+<p>The checker follows access paths, so <code>xs[i] = xs[i] + 1</code> is fine while <code>xs[i] = xs[i - 1]</code> is rejected as a cross-iteration read. Writes through <code>xs[0]</code>, <code>xs.push(...)</code>, struct fields, and <code>match</code> arms are all checked.</p>
 <h3 id="reductions">Reductions</h3>
 <p>A <code>reduce</code> clause names a variable and one of the operators <code>+</code>, <code>-</code>, <code>*</code>, or <code>/</code>. Each worker accumulates a private partial, and the partials are combined when the loop finishes:</p>
 <pre><code>var total = 0
@@ -54,7 +55,7 @@ print(a.join() + b.join())</code></pre>
 <p>Arguments are evaluated before the spawned call starts. <code>join()</code> waits for completion and returns the call's value. A call that returns <code>void</code> produces <code>Future(void)</code>, and <code>join()</code> on it is used as a statement:</p>
 <pre><code>var f = spawn worker(jobs)
 f.join()</code></pre>
-<p>Join each future once; <code>join()</code> consumes the future and releases its result.</p>
+<p>Join each future once; <code>join()</code> consumes the future and releases its result. Joining the same future twice, or using it after <code>join()</code>, is a compile error (<code>E0423</code>). A local future created by <code>var f = spawn ...</code> must also be joined on every path through the function (<code>E0427</code>); returning it or storing it in another value transfers ownership. A bare <code>spawn worker()</code> statement is an explicit detach and does not need to be joined.</p>
 <h2 id="channels">Channels</h2>
 <p><code>chan(T)(capacity)</code> creates a bounded multi-producer, multi-consumer channel. <code>send</code> blocks while the channel is full, and <code>recv</code> blocks while it is empty. <code>recv</code> returns <code>Option(T)</code> and yields <code>None</code> after the channel is closed and drained:</p>
 <pre><code>var jobs = chan(i32)(16)
@@ -83,6 +84,57 @@ fn main():
         total += job
     f.join()
     print(total)</code></pre>
+<h2 id="processes-and-groups-fsp">Processes and groups (FSP)</h2>
+<p>Ocelot includes an opt-in FSP/CSP-style layer for writing explicit state machines and checking compositions for deadlocks, sends to stopped receivers, and expected reachability. The keywords <code>pro</code>, <code>group</code>, <code>state</code>, <code>on</code>, <code>after</code>, <code>closed</code>, <code>hold</code>, <code>ignore</code>, <code>go</code>, <code>stop</code>, <code>link</code>, <code>run</code>, <code>check</code>, <code>recv</code>, and <code>send</code> are contextual: outside these declarations they remain ordinary identifiers.</p>
+<p>A <code>pro</code> is a process with typed channel endpoints and named states. A waiting state blocks on <code>on</code>/<code>after</code> clauses; a step state runs ordinary sequential statements and must end in <code>go</code> or <code>stop</code>. Endpoints are qualified with <code>recv</code> or <code>send</code>:</p>
+<pre><code>enum Line:
+    Text(str)
+
+pro echo(input recv chan(Line), output send chan(Line)):
+    hold input
+
+    state Ready:
+        on input:
+            Text(s):
+                go Sending(s)
+            closed:
+                go Done
+
+    state Sending(s str):
+        on output.send(Line.Text(s)):
+            go Ready
+
+    state Done:
+        stop</code></pre>
+<ul>
+<li>The first state is the initial state and must not take parameters. Values move between states only through state parameters; processes have no mutable process-level variables.</li>
+<li><code>on ch:</code> arms must cover every variant of the enum plus <code>closed:</code>. <code>on ch.send(v):</code> waits until the send can proceed while still reacting to other clauses.</li>
+<li>Every <code>recv</code> endpoint of a state must be accounted for by <code>on</code>, <code>hold</code> (leave queued), or <code>ignore</code> (discard). <code>hold</code> and <code>ignore</code> can be declared at process level as defaults and overridden per state. <code>after ms:</code> adds a timeout clause; the expression is an <code>i64</code> in milliseconds.</li>
+<li>A <code>send</code> endpoint may be explicitly closed with <code>close()</code> at most once, and must not be used after it is definitely closed. <code>stop</code> closes any send endpoints still held automatically.</li>
+<li>Endpoint misuse, escapes, wrong directions, missing dispositions, and invalid state shapes are reported as <code>E0501</code>–<code>E0515</code>. Endpoint use after a definite close is <code>E0507</code>; a send or close that may follow a close on some paths is reported as warning <code>E0516</code>.</li>
+</ul>
+<p>A <code>group</code> wires process instances and private point-to-point links together:</p>
+<pre><code>group stage(inp recv chan(Line), out send chan(Line)):
+    run:
+        e = echo(inp, out)
+    check:
+        :fsp.deadlock_free()
+        :fsp.terminates()</code></pre>
+<p>A <code>link:</code> block declares private channels such as <code>wire = chan(Line)(2)</code> and passes them to instances in <code>run:</code>. Links are hidden by default and must have exactly one sender and one receiver. A <code>group</code> can take boundary endpoints, nest other groups, and optionally declare <code>check:</code> properties: <code>:fsp.deadlock_free()</code>, <code>:fsp.terminates()</code>, <code>:fsp.reachable(instance.State)</code>, and <code>:fsp.never(instance.State)</code>. These are compiler builtins under the <code>:fsp.</code> namespace and are only valid inside a <code>check:</code> block. Start a process or group with <code>spawn</code>, just like a function returning <code>void</code>:</p>
+<pre><code>fn main():
+    var input = chan(Line)(2)
+    var output = chan(Line)(2)
+    var f = spawn echo(input, output)
+    input.send(Line.Text(&quot;hello&quot;))
+    input.close()
+    match output.recv():
+        Some(_):
+            pass
+        None:
+            assert false
+    f.join()</code></pre>
+<p>For every <code>group</code> the compiler explores the product state machine of its instances, tracking the FIFO contents of links and whether send endpoints are closed. It always checks for reachable deadlocks (<code>E0604</code>) and sends to stopped receivers (<code>E0605</code>); <code>check:</code> adds termination (<code>E0606</code>) and reachability (<code>E0607</code>) checks. The exploration abstracts state parameters and payload values, but keeps separate branches of <code>if</code>/<code>match</code> paths and the order of sends and closes within each path, so conditional step-state sends do not leak into each other. Groups with boundary endpoints assume the outside environment may send, close, or stop at any time; closed groups get the strongest guarantees.</p>
+<p>See <code>docs/FSP_MAIN.adoc</code> for the full FSP grammar, semantics, and worked example.</p>
 <h2 id="atomics-and-locks">Atomics and locks</h2>
 <p><code>atomic(T)(value)</code> is a single atomic cell. It supports <code>load()</code>, <code>store(value)</code>, and <code>add(delta)</code> for numeric types. <code>add</code> returns the new value. Use atomics when several workers update the same value:</p>
 <pre><code>var positives = atomic(usize)(0)
@@ -93,7 +145,23 @@ print(positives.load())</code></pre>
 <p><code>lock(T)(value)</code> is a mutex that owns a value. <code>get()</code> and <code>set(value)</code> each take the lock for the duration of that one call:</p>
 <pre><code>var state = lock(i32)(0)
 state.set(state.get() + 1)</code></pre>
-<p>Because <code>get()</code> and <code>set()</code> are separate critical sections, <code>state.set(state.get() + 1)</code> is not itself atomic. Use <code>atomic.add</code> for counters, or the higher-level helpers in <code>std/sync</code> for compound updates.</p>
+<p>Because <code>get()</code> and <code>set()</code> are separate critical sections, <code>state.set(state.get() + 1)</code> is not itself atomic. Use a <code>with</code> block to hold the lock for a compound update, <code>atomic.add</code> for counters, or the higher-level helpers in <code>std/sync</code> for compound updates:</p>
+<pre><code>var state = lock(i32)(0)
+
+with state as value:
+    value = value + 1
+
+state.update(bump)      # fn(T) T, returns the new value</code></pre>
+<p><code>return</code>, <code>break</code>, and <code>continue</code> cannot escape a <code>with</code> block.</p>
+<h3 id="defer">Defer</h3>
+<p><code>defer</code> registers cleanup that runs when the enclosing block exits. Deferred statements run in reverse order, including when the block exits through <code>return</code>, <code>break</code>, or <code>continue</code>:</p>
+<pre><code>fn send(socket net.Socket):
+    defer net.close(socket)
+    defer print(&quot;connection closed&quot;)
+    socket.send(&quot;hello&quot;)</code></pre>
+<p>Use <code>defer:</code> for a block of statements. <code>return</code>, <code>break</code>, and <code>continue</code> cannot escape a deferred body, and <code>defer</code> is not available during compile-time evaluation.</p>
+<h2 id="effects-pure">Effects: <code>pure</code></h2>
+<p><code>pure fn</code> is enforced. A pure function may only call other pure functions, and may not write through references or vectors, use I/O, <code>spawn</code>, <code>join</code>, or touch atomics, locks, and channels. This lets the compiler use pure calls freely inside <code>par for</code> and during compile-time evaluation.</p>
 <h2 id="standard-library-helpers">Standard library helpers</h2>
 <p>The core primitives are enough to build your own patterns, but the standard library provides ready-made ones:</p>
 <ul>

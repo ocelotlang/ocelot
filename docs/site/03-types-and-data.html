@@ -120,6 +120,16 @@ fn main():
 <p>Use <code>make T(...)</code> for a GC-managed reference:</p>
 <pre><code>var p = make Point(1, 2)
 p.x = 3</code></pre>
+<p>Fields may have function types and can be called directly:</p>
+<pre><code>type Handler:
+    run fn(i32) i32
+
+fn double(value i32) i32:
+    return value * 2
+
+fn main():
+    var handler = Handler(double)
+    print(handler.run(4))</code></pre>
 <h2 id="enums-and-result">Enums and Result</h2>
 <p>Enums are tagged unions. Variants may carry one payload:</p>
 <pre><code>enum Option(T):
@@ -152,7 +162,7 @@ match e:
     if n &lt; 0:
         return Err(&quot;negative&quot;)
     return Fine(n / 2)</code></pre>
-<p><code>var x = value else:</code> unwraps an <code>Option</code>, running the <code>else</code> block on <code>None</code>. <code>?</code> propagates an <code>Err</code> from a <code>Result</code>; the current function must return a <code>Result</code> with the same error type.</p>
+<p><code>var x = value else:</code> unwraps an <code>Option</code> or <code>Result</code>. For an <code>Option</code>, <code>Some</code> binds and <code>None</code> runs the <code>else</code> block. For a <code>Result</code>, <code>Fine</code> binds and <code>Err</code> runs the <code>else</code> block. <code>?</code> propagates an <code>Err</code> from a <code>Result</code>; the current function must return a <code>Result</code> with the same error type.</p>
 <h2 id="references-and-pointers">References and pointers</h2>
 <p><code>ref T</code> is a non-null, GC-traced reference. It is created with <code>make</code>. It is auto-dereferenced:</p>
 <pre><code>var point = make Point(3, 4)

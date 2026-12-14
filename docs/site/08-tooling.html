@@ -23,19 +23,25 @@
 </aside>
 <main>
 <h1 id="tooling">Tooling</h1>
-<p><code>fmt</code> formats a file, a directory, or stdout:</p>
+<p><code>fmt</code> formats a file, a directory, stdin, or stdout. Without <code>-w</code>, a single file is printed to stdout. <code>-</code> reads source from stdin, and <code>-o -</code> explicitly writes the result to stdout, so editors can pipe source through the formatter:</p>
 <pre><code>ocelot fmt hello.oc
-ocelot fmt src/ -w</code></pre>
+ocelot fmt src/ -w
+cat hello.oc | ocelot fmt -
+ocelot fmt hello.oc -o -</code></pre>
 <p><code>ast</code> prints the parsed tree. <code>emit-ir</code> prints the lowered IR. <code>emit-c</code> writes the generated C.</p>
 <pre><code>ocelot ast hello.oc
 ocelot emit-ir hello.oc
-ocelot emit-c hello.oc -o hello.c</code></pre>
+ocelot emit-c hello.oc -o:hello.c</code></pre>
+<p><code>-src-target:os.arch</code> selects a target for static evaluation and writes a self-contained C source file with the runtime included, so the output can be compiled on that target with any C11 compiler:</p>
+<pre><code>ocelot hello.oc -src-target:darwin.aarch64 -o:hello.c</code></pre>
 <p><code>doc</code> writes a static HTML documentation site for a file or directory, with a cross-module symbol search. Press <code>Ctrl+K</code> (<code>Cmd+K</code> on macOS) or <code>/</code> to focus the search box, type part of a symbol name or signature, and use the arrow keys to pick a result. <code>-md</code> also writes Markdown pages:</p>
 <pre><code>ocelot doc src/ -md</code></pre>
-<p><code>ref</code> writes <code>OCELOT_LANGUAGE_REFERENCE.md</code> to the current directory and reports the active standard library:</p>
+<p><code>ref</code> writes <code>OCELOT_LANGUAGE_REFERENCE.adoc</code> to the current directory and reports the active standard library. Render it with <code>docs/build-spec.sh</code> (or <code>docs/build-spec.sh ref</code> to generate and render in one step):</p>
 <pre><code>ocelot ref</code></pre>
 <p><code>doctor</code> prints the compiler build, host, memory, standard library, C toolchain, and Git environment:</p>
 <pre><code>ocelot doctor</code></pre>
+<p><code>lsp</code> runs the compiler's language server over stdin/stdout. It provides diagnostics, hover, signature help, go-to-definition (including module files from <code>use</code> directives), document outlines, workspace symbols, and code actions that extract a selection or expression into a new function:</p>
+<pre><code>ocelot lsp</code></pre>
 <p>Tests are declared with <code>test</code>:</p>
 <pre><code>test &quot;addition&quot;:
     assert 1 + 1 == 2</code></pre>

@@ -69,6 +69,7 @@
 <li><a href="#loops">5.4. Loops</a></li>
 <li><a href="#5-5-match">5.5. Match</a></li>
 <li><a href="#5-6-with-blocks">5.6. <code>with</code> blocks</a></li>
+<li><a href="#5-6-1-defer-blocks">5.6.1. <code>defer</code> blocks</a></li>
 <li><a href="#5-7-assertions">5.7. Assertions</a></li>
 <li><a href="#5-8-pass-expression-statements-and-task">5.8. <code>pass</code>, expression statements, and <code>task</code></a></li>
 </ul>
@@ -104,6 +105,9 @@
 <li><a href="#9-6-channels">9.6. Channels</a></li>
 <li><a href="#9-7-atomics-and-locks">9.7. Atomics and locks</a></li>
 <li><a href="#9-8-determinism-and-serial-fallback">9.8. Determinism and serial fallback</a></li>
+<li><a href="#fsp">9.9. Processes (<code>pro</code>)</a></li>
+<li><a href="#9-10-groups-group-and-model-checks">9.10. Groups (<code>group</code>) and model checks</a></li>
+<li><a href="#9-11-concurrency-diagnostics">9.11. Concurrency diagnostics</a></li>
 </ul>
 </li>
 <li><a href="#ctfe">10. Compile-time evaluation</a>
@@ -218,7 +222,7 @@ the platform-abstraction backend and <code>-target</code> supplies target facts 
 </div>
 <div class="paragraph">
 <p>Some facilities described in older sketches are intentionally absent from the implementation and
-from this document. There is no <code>while</code> keyword (use <code>for cond:</code>), no <code>loop</code>, no <code>defer</code>, no
+from this document. There is no <code>while</code> keyword (use <code>for cond:</code>), no <code>loop</code>, no
 <code>dyn Trait</code>, no <code>impl</code>, no <code>unsafe</code> blocks, no <code>par unsafe for</code>, no <code>new</code>, no <code>type</code> aliases,
 no default or named parameters, no tuple type, no string interpolation, no slice expressions
 (<code>a[i:j]</code>), and no user-defined operator overloading. Appendix <a href="#appendix-absent">Appendix A. Deliberate omissions</a> records these
@@ -466,7 +470,9 @@ generic argument lists (<a href="#type-inference">4.5. Generic calls and inferen
 <div class="paragraph">
 <p>The words <code>vec</code>, <code>chan</code>, <code>atomic</code>, <code>lock</code>, <code>range</code>, <code>print</code>, <code>join</code>, and <code>update</code> are <strong>not</strong>
 reserved. They are ordinary identifiers that the parser or checker recognises in specific
-positions. A user declaration may therefore shadow them, although doing so is discouraged.</p>
+positions. A user declaration may therefore shadow them, although doing so is discouraged.
+The FSP words <code>pro</code>, <code>group</code>, <code>state</code>, <code>on</code>, <code>after</code>, <code>closed</code>, <code>hold</code>, <code>ignore</code>, <code>go</code>, <code>stop</code>,
+<code>link</code>, <code>run</code>, <code>check</code>, <code>recv</code>, and <code>send</code> are contextual in the same way; see <a href="#fsp">9.9. Processes (<code>pro</code>)</a>.</p>
 </div>
 </div>
 <div class="sect2">
@@ -505,8 +511,8 @@ var pi   = 3.14159</code></pre>
 <div class="sect2">
 <h3 id="2-5-string-literals"><a class="anchor" href="#2-5-string-literals"></a><a class="link" href="#2-5-string-literals">2.5. String literals</a></h3>
 <div class="paragraph">
-<p>Strings use double quotes and are single-line. They are UTF-8 and immutable at run time. The
-recognised escapes are:</p>
+<p>Strings use double quotes. They are UTF-8 and immutable at run time. The recognised escapes
+are:</p>
 </div>
 <table class="tableblock frame-all grid-all stretch">
 <colgroup>
@@ -556,6 +562,21 @@ literals; write the character directly. Unterminated strings are <code>E0005</co
 <div class="content">
 <pre class="highlight"><code class="language-ocelot" data-lang="ocelot">var greeting = "hello\nworld"
 var answer = "value=\x2a"</code></pre>
+</div>
+</div>
+<div class="paragraph">
+<p>A long string begins with <code>l"</code> and continues on each following line whose first non-whitespace
+character is <code>"</code>. Each quoted segment uses the same escapes as an ordinary string. Leading
+indentation before a continuation quote is ignored, and the decoded segments are joined with
+newline characters; an empty segment <code>""</code> produces an empty line. The long string ends at the
+first line that does not start with a quoted segment, and that line is lexed normally. An
+identifier named <code>l</code> remains ordinary unless it is immediately followed by <code>"</code>.</p>
+</div>
+<div class="listingblock">
+<div class="content">
+<pre class="highlight"><code class="language-ocelot" data-lang="ocelot">var text = l"hello"
+           "world"
+           " the space before this is preserved"</code></pre>
 </div>
 </div>
 </div>
@@ -664,7 +685,7 @@ Type expressions are:</p>
 </tr>
 <tr>
 <td class="tableblock halign-left valign-top"><p class="tableblock"><code>fn(T, &#8230;&#8203;) R</code></p></td>
-<td class="tableblock halign-left valign-top"><p class="tableblock">function type, used in <code>where</code> bounds</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">function type; usable for parameters, fields, and values</p></td>
 </tr>
 <tr>
 <td class="tableblock halign-left valign-top"><p class="tableblock"><code>_</code></p></td>
@@ -1086,18 +1107,25 @@ print('é' as u32)</code></pre>
 <div class="sect2">
 <h3 id="4-4-calls-and-uniform-call-syntax"><a class="anchor" href="#4-4-calls-and-uniform-call-syntax"></a><a class="link" href="#4-4-calls-and-uniform-call-syntax">4.4. Calls and uniform call syntax</a></h3>
 <div class="paragraph">
-<p>A call is <code>f(args)</code> or <code>receiver.name(args)</code>. Method syntax is uniform call syntax. The checker
-first tries the receiver&#8217;s builtin methods, then <code>inst</code> methods, and finally a free function
-whose name (or last dotted segment) matches and whose arity is one greater than the argument
-count, passing the receiver as the first argument. Arguments are positional. A trailing comma is
-allowed. Spread a type pack with <code>args&#8230;&#8203;</code> (<a href="#variadic">4.6. Variadic type packs</a>).</p>
+<p>A call is <code>f(args)</code> or <code>receiver.name(args)</code>. Method syntax is uniform call syntax. When the
+receiver is a struct or a <code>ref</code> to a struct and <code>name</code> is a function-typed field, the call
+invokes that field directly. Otherwise the checker tries the receiver&#8217;s builtin methods, then
+<code>inst</code> methods, and finally a free function whose name (or last dotted segment) matches and whose
+arity is one greater than the argument count, passing the receiver as the first argument.
+Arguments are positional. A trailing comma is allowed. Spread a type pack with <code>args&#8230;&#8203;</code>
+(<a href="#variadic">4.6. Variadic type packs</a>).</p>
 </div>
 <div class="listingblock">
 <div class="content">
 <pre class="highlight"><code class="language-ocelot" data-lang="ocelot">print("hello")
 print "hello"             # print-style statement sugar
 text.len                  # field-style accessor
-vec(i32)(4).len           # builtin method</code></pre>
+vec(i32)(4).len           # builtin method
+
+type Handler:
+    run fn(i32) i32
+
+handler.run(4)            # call a function-typed field</code></pre>
 </div>
 </div>
 <div class="paragraph">
@@ -1192,15 +1220,19 @@ payload when the value is <code>Fine</code>.</p>
 </div>
 </div>
 <div class="paragraph">
-<p><code>var x = value else:</code> unwraps an <code>Option</code>. When the value is <code>None</code>, the indented <code>else</code> block
-runs. The block should diverge, normally by <code>return</code> or <code>break</code>, because otherwise no value is
-bound to <code>x</code>:</p>
+<p><code>var x = value else:</code> unwraps an <code>Option</code> or <code>Result</code>. For an <code>Option</code>, <code>Some</code> binds and <code>None</code>
+runs the indented <code>else</code> block. For a <code>Result</code>, <code>Fine</code> binds and <code>Err</code> runs the <code>else</code> block. The
+block should diverge, normally by <code>return</code> or <code>break</code>, because otherwise no value is bound to
+<code>x</code>:</p>
 </div>
 <div class="listingblock">
 <div class="content">
 <pre class="highlight"><code class="language-ocelot" data-lang="ocelot">var value = maybe() else:
     return Err("missing")
-print(value)</code></pre>
+print(value)
+
+var listener = listen("127.0.0.1", 8080) else:
+    return</code></pre>
 </div>
 </div>
 <div class="paragraph">
@@ -1353,6 +1385,11 @@ float.</p>
 <td class="tableblock halign-left valign-top"><p class="tableblock">read a whole file; aborts on error</p></td>
 </tr>
 <tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>:embed(path)</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>str</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">embed a file at compile time</p></td>
+</tr>
+<tr>
 <td class="tableblock halign-left valign-top"><p class="tableblock"><code>:immix.collect()</code></p></td>
 <td class="tableblock halign-left valign-top"><p class="tableblock"><code>void</code></p></td>
 <td class="tableblock halign-left valign-top"><p class="tableblock">request a collection</p></td>
@@ -1360,11 +1397,26 @@ float.</p>
 </tbody>
 </table>
 <div class="paragraph">
+<p>The <code>:fsp.*</code> check directives (<code>:fsp.deadlock_free()</code>, <code>:fsp.terminates()</code>,
+<code>:fsp.reachable(instance.State)</code>, and <code>:fsp.never(instance.State)</code>) are a separate compiler
+namespace used only inside a <code>group&#8217;s `check:</code> block (<a href="#fsp">9.9. Processes (<code>pro</code>)</a>).</p>
+</div>
+<div class="paragraph">
 <p><code>:mem.alloc</code> and <code>:mem.allocu</code> return a managed buffer with its length in the object header.
 <code>.len</code>, indexing, and assignment work on it; indexing is bounds-checked. <code>:mem.allocu</code> requires
 an element type with no GC references. Both builtins also accept the type and count as two
 arguments, as in <code>:mem.alloc(i32, 8)</code>. <code>:io.file</code> aborts with a diagnostic if the file cannot be
-opened. Every <code>:builtin</code> call is impure and is rejected in a <code>pure fn</code>.</p>
+opened.</p>
+</div>
+<div class="paragraph">
+<p><code>:embed(path)</code> reads a file while the program is being compiled and produces a <code>str</code> constant.
+The path must be a string literal and is resolved relative to the source file that contains the
+call; an absolute path is used as written. The file is read as UTF-8, and a missing or unreadable
+file is <code>E0904</code>. Because the result is a compile-time constant, <code>:embed</code> is pure and can appear
+in <code>const</code> initialisers and <code>pure fn</code> bodies.</p>
+</div>
+<div class="paragraph">
+<p>Runtime builtins are effects and are rejected in a <code>pure fn</code>; <code>:embed</code> is the exception.</p>
 </div>
 </div>
 </div>
@@ -1559,6 +1611,27 @@ protected value into a local, runs the body, writes the local back, and unlocks.
 <div class="paragraph">
 <p><code>state.update(f)</code> is the expression form: it applies <code>fn(T) T</code> while holding the lock and
 returns the new value.</p>
+</div>
+</div>
+<div class="sect2">
+<h3 id="5-6-1-defer-blocks"><a class="anchor" href="#5-6-1-defer-blocks"></a><a class="link" href="#5-6-1-defer-blocks">5.6.1. <code>defer</code> blocks</a></h3>
+<div id="defer" class="paragraph">
+<p><code>defer</code> registers cleanup for the enclosing block. The deferred statement runs when that block
+exits, in reverse order of registration. It runs on normal fallthrough, <code>return</code>, <code>break</code>, and
+<code>continue</code>, so it is suitable for closing files and sockets:</p>
+</div>
+<div class="listingblock">
+<div class="content">
+<pre class="highlight"><code class="language-ocelot" data-lang="ocelot">fn handle(socket Socket):
+    defer socket.close()
+    defer print("finished")
+    socket.send("hello")</code></pre>
+</div>
+</div>
+<div class="paragraph">
+<p>Use <code>defer:</code> with an indented block for several statements, or a single statement after
+<code>defer</code>. <code>return</code>, <code>break</code>, and <code>continue</code> cannot escape a deferred body (<code>E0426</code>). <code>defer</code> is
+not available during compile-time evaluation.</p>
 </div>
 </div>
 <div class="sect2">
@@ -1780,9 +1853,9 @@ const:
 </div>
 </div>
 <div class="paragraph">
-<p>Constants are private to their module, even when the module exports other items. They are
-evaluated at compile time and may not perform I/O. A self-dependent constant is <code>E0207</code>; an
-initialiser that does not fold is <code>E0208</code>.</p>
+<p>Constants are private to their module unless marked <code>export</code>. They are evaluated at compile
+time and may not perform I/O. A self-dependent constant is <code>E0207</code>; an initialiser that does
+not fold is <code>E0208</code>.</p>
 </div>
 </div>
 <div class="sect2">
@@ -1846,9 +1919,9 @@ compile time.</p>
 <div class="sect2">
 <h3 id="6-9-export-and-visibility"><a class="anchor" href="#6-9-export-and-visibility"></a><a class="link" href="#6-9-export-and-visibility">6.9. Export and visibility</a></h3>
 <div class="paragraph">
-<p><code>export</code> may prefix <code>fn</code>, <code>type</code>, <code>enum</code>, <code>trait</code>, and <code>extern fn</code>. Only exported items are
-visible to other modules. Unexported declarations and all constants stay inside their module,
-and two modules may reuse the same private names. There is no <code>export const</code>.</p>
+<p><code>export</code> may prefix <code>const</code>, <code>fn</code>, <code>type</code>, <code>enum</code>, <code>trait</code>, and <code>extern fn</code>. Only exported
+items are visible to other modules. Unexported declarations stay inside their module, and two
+modules may reuse the same private names.</p>
 </div>
 </div>
 </div>
@@ -1880,6 +1953,10 @@ fn main():
 <li>
 <p>Paths are relative to the importing file. <code>use some/module</code> in <code>examples/main.oc</code> loads
 <code>examples/some/module.oc</code>; the <code>.oc</code> extension is added automatically.</p>
+</li>
+<li>
+<p>Relative paths may be written without quotes, using <code>.</code> and <code>..</code> components:
+<code>use ./module</code> and <code>use ../sibling/module</code>.</p>
 </li>
 <li>
 <p>A quoted path, <code>use "some/module"</code>, is also accepted and split on <code>/</code>.</p>
@@ -2009,9 +2086,9 @@ callers. <code>static fn</code> is not implicitly pure, so calling one from a <c
 <h2 id="concurrency"><a class="anchor" href="#concurrency"></a><a class="link" href="#concurrency">9. Concurrency</a></h2>
 <div class="sectionbody">
 <div class="paragraph">
-<p>Concurrency is part of the language. <code>par for</code>, <code>spawn</code>, <code>chan</code>, <code>atomic</code>, <code>lock</code>, and <code>with</code>
-are understood by the checker and lowered by the compiler. The runtime implementation is
-described in <a href="#runtime">12. Runtime and platform layer</a>.</p>
+<p>Concurrency is part of the language. <code>par for</code>, <code>spawn</code>, <code>chan</code>, <code>atomic</code>, <code>lock</code>, <code>with</code>, and
+the opt-in FSP processes/groups (<code>pro</code>, <code>group</code>) are understood by the checker and lowered by
+the compiler. The runtime implementation is described in <a href="#runtime">12. Runtime and platform layer</a>.</p>
 </div>
 <div class="sect2">
 <h3 id="9-1-parallel-loops"><a class="anchor" href="#9-1-parallel-loops"></a><a class="link" href="#9-1-parallel-loops">9.1. Parallel loops</a></h3>
@@ -2130,9 +2207,13 @@ is used as a statement.</p>
 </div>
 <div class="paragraph">
 <p>Futures are linear: <code>join()</code> consumes the future. Joining it twice, or using it after the join, is
-<code>E0423</code>. A future must be joined exactly once; an unjoined future is not diagnosed by the
-checker. Linearity is tracked for plain local variables and simple aliases, not for futures
-stored in fields or containers.</p>
+<code>E0423</code>; branch checking keeps joins in mutually exclusive branches separate, while a join that
+may happen on only some paths is still treated conservatively. A local future created by
+<code>var f = spawn &#8230;&#8203;</code> must be joined on every path through the function, otherwise <code>E0427</code> is
+reported. Returning a future, assigning it into a field or container, or returning it from a
+function transfers ownership and satisfies the check. A bare <code>spawn f(&#8230;&#8203;)</code> expression statement
+is an explicit detach and leaves the future unjoined by design. Linearity is tracked for plain
+local variables and simple aliases, not for futures stored in fields or containers.</p>
 </div>
 <div class="paragraph">
 <p>The runtime starts each spawned call on a fresh OS thread and <code>join</code> blocks the caller until it
@@ -2208,6 +2289,317 @@ floating-point reductions are reproducible. If the target has no thread support,
 <code>-threads none</code> is given, <code>par for</code> lowers to a plain loop and <code>spawn</code> runs inline; results are
 unchanged and parallelism is lost. The collector and scheduler are described in <a href="#runtime">12. Runtime and platform layer</a>.</p>
 </div>
+</div>
+<div class="sect2">
+<h3 id="fsp"><a class="anchor" href="#fsp"></a><a class="link" href="#fsp">9.9. Processes (<code>pro</code>)</a></h3>
+<div class="paragraph">
+<p>A <code>pro</code> declaration defines a finite-state process that owns channel endpoints and communicates
+only through them. The FSP layer is opt-in; the words <code>pro</code>, <code>group</code>, <code>state</code>, <code>on</code>, <code>after</code>,
+<code>closed</code>, <code>hold</code>, <code>ignore</code>, <code>go</code>, <code>stop</code>, <code>link</code>, <code>run</code>, <code>check</code>, <code>recv</code>, and <code>send</code> are
+contextual and remain ordinary identifiers elsewhere. The full grammar and worked example are
+in <code>docs/FSP_MAIN.adoc</code>.</p>
+</div>
+<div class="listingblock">
+<div class="content">
+<pre class="highlight"><code>pro_decl      = "pro" IDENT "(" params ")" ":" NL INDENT
+                  [docstring]
+                  { disposition }
+                  state_decl+
+                DEDENT
+
+disposition   = ("hold" | "ignore") IDENT NL
+state_decl    = "state" IDENT [ "(" params ")" ] ":" NL INDENT state_body DEDENT
+wait_body     = { disposition } { wait_clause }+
+wait_clause   = "on" IDENT ":" NL INDENT arm+ DEDENT
+              | "on" IDENT "." "send" "(" expr ")" ":" block
+              | "after" expr ":" block
+arm           = ( VARIANT [ "(" (IDENT | "_") ")" ] | "closed" ) ":" block
+step_body     = { statement }
+transition    = "go" IDENT [ "(" args ")" ] | "stop"
+endpoint_type = ( "recv" | "send" ) "chan" "(" type ")"</code></pre>
+</div>
+</div>
+<div class="paragraph">
+<p>A process parameter may be an ordinary value or a channel endpoint qualified with <code>recv</code> or
+<code>send</code>. Endpoints cannot escape: they cannot be stored, captured, passed to ordinary functions,
+or returned (<code>E0507</code>). Inside a process, a <code>recv</code> endpoint is used by <code>on ch:</code> and by <code>hold</code> /
+<code>ignore</code>; a <code>send</code> endpoint is used by <code>on ch.send(v):</code>, by <code>ch.send(v)</code> in step states, and by
+<code>ch.close()</code>. Passing a channel from ordinary code hands over the corresponding end; each local
+channel binding can supply at most one <code>recv</code> end and one <code>send</code> end.</p>
+</div>
+<div class="paragraph">
+<p>Processes have no mutable process-level variables. Values travel between states only through
+state parameters, which are read-only bindings. The first declared state is the initial state
+and must be parameterless (<code>E0513</code>); use a parameterless step state to choose initial values.</p>
+</div>
+<div class="paragraph">
+<p>A state is either a <strong>waiting state</strong> or a <strong>step state</strong> (<code>E0504</code>):</p>
+</div>
+<div class="ulist">
+<ul>
+<li>
+<p>A waiting state blocks on a set of <code>on</code> and <code>after</code> clauses. <code>on ch:</code> must be exhaustive over
+the enum element type and include <code>closed:</code> (<code>E0505</code>). The channel element type must be an
+enum (<code>E0510</code>). Each channel may appear at most once in <code>on</code>, and there may be at most one
+<code>after</code> clause (<code>E0509</code>).</p>
+</li>
+<li>
+<p>Every <code>recv</code> endpoint of a process must be accounted for in each waiting state by <code>on</code>,
+<code>hold</code> (leave queued), or <code>ignore</code> (discard messages and close signals) (<code>E0506</code>). Process-level
+<code>hold</code>/<code>ignore</code> declarations provide defaults that states override; conflicting dispositions
+are <code>E0512</code>.</p>
+</li>
+<li>
+<p><code>after expr:</code> is an <code>i64</code> millisecond timeout evaluated on entry to the state. It runs if no
+other clause fires; re-entering the state resets it.</p>
+</li>
+<li>
+<p>A step state runs sequential statements and does not receive messages. Every control-flow path
+in a state must end in <code>go</code> or <code>stop</code> (<code>E0501</code>), and no statement may follow a transition on
+the same path (<code>E0502</code>). Loops, nested concurrency, <code>with</code>/<code>defer</code>, and <code>return</code>/<code>break</code>/
+<code>continue</code> are rejected inside state bodies (<code>E0514</code>).</p>
+</li>
+<li>
+<p><code>go State(args)</code> must name an existing state with matching arguments (<code>E0503</code>). <code>stop</code>
+terminates the process. On <code>stop</code>, every send endpoint still held is closed automatically, and
+every recv endpoint is marked abandoned.</p>
+</li>
+<li>
+<p>A <code>send</code> endpoint may be explicitly closed at most once. The checker propagates definite and
+possible closed states across transitions in the process graph: a send or close after a
+definitely closed endpoint is <code>E0507</code>, and one that may follow a close on some path is warning
+<code>E0516</code>. Unreachable states are warned with <code>E0508</code>, and a bare <code>send</code> in a step state is
+warned with <code>E0511</code>.</p>
+</li>
+</ul>
+</div>
+<div class="paragraph">
+<p>A <code>pro</code> is started with <code>spawn</code> and returns <code>Future(void)</code>; it is not callable as an ordinary
+value or function (<code>E0311</code>). Calling a <code>pro</code> or <code>group</code> without <code>spawn</code> is rejected, and endpoint
+arguments must be local channel bindings.</p>
+</div>
+</div>
+<div class="sect2">
+<h3 id="9-10-groups-group-and-model-checks"><a class="anchor" href="#9-10-groups-group-and-model-checks"></a><a class="link" href="#9-10-groups-group-and-model-checks">9.10. Groups (<code>group</code>) and model checks</a></h3>
+<div class="paragraph">
+<p>A <code>group</code> composes process instances and hidden point-to-point links:</p>
+</div>
+<div class="listingblock">
+<div class="content">
+<pre class="highlight"><code>group_decl   = "group" IDENT "(" params ")" ":" NL INDENT
+                 [docstring]
+                 [ "link" ":" NL INDENT { IDENT "=" "chan" "(" type ")" "(" INT ")" NL } DEDENT ]
+                 "run"  ":" NL INDENT { IDENT "=" IDENT "(" args ")" NL } DEDENT
+                 [ "check" ":" NL INDENT { check NL } DEDENT ]
+               DEDENT
+
+check        = ":fsp.deadlock_free" "(" ")"
+             | ":fsp.terminates" "(" ")"
+             | (":fsp.reachable" | ":fsp.never") "(" IDENT "." IDENT ")"</code></pre>
+</div>
+</div>
+<div class="paragraph">
+<p>The <code>check:</code> entries are compiler builtins in the <code>:fsp.*</code> namespace and are only valid
+inside a <code>group&#8217;s `check:</code> block.</p>
+</div>
+<div class="paragraph">
+<p>Each <code>link:</code> entry names a channel with element type and literal capacity at least 1. After
+flattening nested groups, every link must have exactly one sender and one receiver, matching
+element types, and a unique name (<code>E0602</code>). Each <code>run:</code> entry creates an instance of a <code>pro</code> or
+nested <code>group</code>; unknown or recursive callees, duplicate instance names, wrong arity/types, and
+unbound arguments are <code>E0601</code>. A group boundary endpoint must be forwarded to exactly one
+instance (<code>E0603</code>). <code>check:</code> targets must name an immediate <code>pro</code> instance and one of its states
+(<code>E0609</code>). A group is started with <code>spawn</code> and returns <code>Future(void)</code>; it stops when all
+instances stop.</p>
+</div>
+<div class="paragraph">
+<p>For every <code>group</code>, the compiler checks structural rules and then explores the product state
+machine of the flattened instances up to an implementation-defined bound (<code>E0608</code>). The model
+tracks each instance&#8217;s current state, the FIFO sequence of variant tags in each link, and each
+link&#8217;s closed/abandoned status. State parameters and payloads are abstracted away; data-dependent
+branches (<code>if</code>, <code>match</code>, <code>else:</code> unwraps) are treated as nondeterministic choices. Each branch of
+a step or handler block is explored as a separate path, preserving the order of sends and closes
+on that path, so conditional sends do not occur together in one abstract step. <code>after</code> is
+treated as an always-enabled alternative, and calls to ordinary functions are atomic and
+assumed to terminate. Group boundary parameters are assumed to be driven arbitrarily by the
+environment (it may send, close, or stop at any time).</p>
+</div>
+<div class="paragraph">
+<p>The always-on behavioural checks are:</p>
+</div>
+<table class="tableblock frame-all grid-all stretch">
+<colgroup>
+<col style="width: 20%;">
+<col style="width: 80%;">
+</colgroup>
+<thead>
+<tr>
+<th class="tableblock halign-left valign-top">Code</th>
+<th class="tableblock halign-left valign-top">Rule</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>E0604</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">Reachable deadlock: at least one instance is running, every running instance is blocked, and no <code>after</code> or <code>ignore</code> step can fire.</p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>E0605</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">Reachable send to a link whose receiver has stopped.</p></td>
+</tr>
+</tbody>
+</table>
+<div class="paragraph">
+<p>A step-state send on a full or closed link is blocked for the model. An instance that has
+reached <code>stop</code> is finished rather than blocked, so all instances stopping is normal termination.
+Optional <code>check:</code> entries add <code>:fsp.deadlock_free()</code>, <code>:fsp.terminates()</code> (<code>E0606</code>, every maximal
+run reaches all stopped), <code>:fsp.reachable(i.S)</code> and <code>:fsp.never(i.S)</code> (<code>E0607</code>). Reported model
+errors include a trace of the steps that reach the offending state or transition.</p>
+</div>
+</div>
+<div class="sect2">
+<h3 id="9-11-concurrency-diagnostics"><a class="anchor" href="#9-11-concurrency-diagnostics"></a><a class="link" href="#9-11-concurrency-diagnostics">9.11. Concurrency diagnostics</a></h3>
+<table class="tableblock frame-all grid-all stretch">
+<colgroup>
+<col style="width: 16.6666%;">
+<col style="width: 66.6666%;">
+<col style="width: 16.6668%;">
+</colgroup>
+<thead>
+<tr>
+<th class="tableblock halign-left valign-top">Code</th>
+<th class="tableblock halign-left valign-top">Rule</th>
+<th class="tableblock halign-left valign-top">Severity</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>E0501</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">A path through a state ends without <code>go</code> or <code>stop</code>.</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">error</p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>E0502</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">Statement after <code>go</code> or <code>stop</code> on the same path.</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">error</p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>E0503</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>go</code> target unknown, or argument count or type mismatch.</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">error</p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>E0504</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">State mixes <code>on</code>/<code>after</code> with statements, or is a waiting state with no wait clause.</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">error</p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>E0505</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>on</code> is not exhaustive (missing/duplicate variant, missing <code>closed</code>, or wrong binding).</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">error</p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>E0506</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">Waiting state does not account for a <code>recv</code> endpoint.</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">error</p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>E0507</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">Endpoint misuse: wrong direction, escape, consumed end, non-local argument, or use/close after close.</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">error</p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>E0508</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">State is unreachable from the initial state.</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">warning</p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>E0509</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">More than one <code>after</code>, or a channel appears in two <code>on</code> clauses of a state.</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">error</p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>E0510</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>on</code> on a channel whose element type is not an enum.</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">error</p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>E0511</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">Bare <code>send</code> in a step state.</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">warning</p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>E0512</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">Conflicting dispositions for one channel at one level.</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">error</p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>E0513</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">Initial state has parameters.</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">error</p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>E0514</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">Disallowed construct in a <code>pro</code> state.</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">error</p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>E0515</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">Duplicate state name or duplicate state/pro parameter name.</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">error</p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>E0516</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">Send endpoint may be used or closed after a possible earlier close.</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">warning</p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>E0601</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">Invalid instance: unbound/extra argument, unknown or recursive callee, duplicate name, or type mismatch.</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">error</p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>E0602</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">Invalid link: wrong sender/receiver count, element type mismatch, capacity below 1, or duplicate name.</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">error</p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>E0603</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">Boundary endpoint forwarded zero times or more than once, or wrong direction/type.</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">error</p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>E0604</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">Deadlock reachable (trace attached).</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">error</p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>E0605</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">Send to stopped receiver reachable (trace attached).</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">error</p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>E0606</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>terminates</code> violated (trace attached).</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">error</p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>E0607</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>reachable</code> or <code>never</code> violated (trace attached).</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">error</p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>E0608</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">State-space bound exceeded.</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">error</p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>E0609</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">Unknown or invalid <code>check</code> target.</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">error</p></td>
+</tr>
+</tbody>
+</table>
 </div>
 </div>
 </div>
@@ -2326,11 +2718,11 @@ understands booleans, comparisons over integers and strings, and the names <code
 <div class="sect2">
 <h3 id="10-4-limits"><a class="anchor" href="#10-4-limits"></a><a class="link" href="#10-4-limits">10.4. Limits</a></h3>
 <div class="paragraph">
-<p>Compile-time code cannot perform I/O. Runtime calls, <code>spawn</code>, <code>join</code>, FFI, <code>with</code>, and <code>match</code>
-are rejected in a static context. <code>static</code>-built reference data is emitted as static C data with
-an immortal header, and static evaluation emits the GC type descriptors and pointer bitmaps it
-needs. There is no <code>embed</code> builtin in this implementation; read files with <code>:io.file</code> or
-<code>std/fs</code> at run time. There is no <code>static error(&#8230;&#8203;)</code> statement.</p>
+<p>Compile-time code cannot perform runtime I/O. Runtime calls, <code>spawn</code>, <code>join</code>, FFI, <code>with</code>, and
+<code>match</code> are rejected in a static context. The one compile-time file read is <code>:embed(path)</code>,
+which embeds the file&#8217;s contents as a <code>str</code> constant. <code>static</code>-built reference data is emitted
+as static C data with an immortal header, and static evaluation emits the GC type descriptors
+and pointer bitmaps it needs. There is no <code>static error(&#8230;&#8203;)</code> statement.</p>
 </div>
 </div>
 </div>
@@ -2602,10 +2994,10 @@ into a local, body, write back, and leave.</p>
 <div class="paragraph">
 <p>The compiler writes <code>program.c</code>, <code>ocrt.c</code>, the chosen PAL, and headers into a temporary directory.
 It compiles <code>ocrt.c</code> and the PAL to object files, cached by a hash of the runtime sources and
-build flags, then links them with <code>program.c</code>. The C compiler is invoked with <code>-std=c11 -O2
--fno-strict-aliasing -Wno-builtin-declaration-mismatch</code>, plus <code>-lpthread</code> for a non-<code>none</code>
-backend, <code>-lm</code>, and any libraries named by <code>extern from "lib"</code>. <code>-gc-verify</code> and
-<code>-deterministic</code> add their <code>-D</code> definitions. <code>-keep</code> preserves the build directory.</p>
+build flags, then links them with <code>program.c</code>. The C compiler is invoked with <code>-w -std=c11 -O2
+-fno-strict-aliasing</code>, plus <code>-lpthread</code> for a non-<code>none</code> backend, <code>-lm</code>, and any libraries named
+by <code>extern from "lib"</code>. <code>-gc-verify</code> and <code>-deterministic</code> add their <code>-D</code> definitions. <code>-keep</code>
+preserves the build directory.</p>
 </div>
 <div class="paragraph">
 <p><code>jit</code> prefers <code>tcc</code> when the target uses the <code>none</code> backend and a <code>tcc</code> executable is available,
@@ -2685,7 +3077,8 @@ IR, emits C, invokes the C compiler, and optionally runs the result.</p>
 <pre class="highlight"><code>source → load `use` modules → lex (INDENT/DEDENT) → parse
        → resolve names and `f(A)(B)` → typecheck, effects, and race checks
        → monomorphise and static-evaluate → lower to IR
-       → emit C11 → cc -O2 (with runtime objects)</code></pre>
+       → emit C11 → cc -O0 (with runtime objects; pass `-opt:3` or
+         `-profile:release` for optimized runtime builds)</code></pre>
 </div>
 </div>
 <div class="paragraph">
@@ -2721,7 +3114,7 @@ module into one flat program before checking.</p>
 </tr>
 <tr>
 <td class="tableblock halign-left valign-top"><p class="tableblock"><code>build</code></p></td>
-<td class="tableblock halign-left valign-top"><p class="tableblock">build an executable; use <code>-o</code> to name it</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">build an executable; use <code>-o:file</code> (or <code>-o file</code>) to name it</p></td>
 </tr>
 <tr>
 <td class="tableblock halign-left valign-top"><p class="tableblock"><code>test</code></p></td>
@@ -2729,7 +3122,7 @@ module into one flat program before checking.</p>
 </tr>
 <tr>
 <td class="tableblock halign-left valign-top"><p class="tableblock"><code>prof</code></p></td>
-<td class="tableblock halign-left valign-top"><p class="tableblock">compile, run, and profile every function</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">compile, run, and profile every function; arguments after <code>--</code> (or after the file) are passed to the program</p></td>
 </tr>
 <tr>
 <td class="tableblock halign-left valign-top"><p class="tableblock"><code>emit-c</code></p></td>
@@ -2749,7 +3142,7 @@ module into one flat program before checking.</p>
 </tr>
 <tr>
 <td class="tableblock halign-left valign-top"><p class="tableblock"><code>fmt [file or dir]</code></p></td>
-<td class="tableblock halign-left valign-top"><p class="tableblock">format a source file, or a directory in place</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">format a source file, a directory in place, or stdin with <code>-</code>; <code>-o -</code> writes stdout</p></td>
 </tr>
 <tr>
 <td class="tableblock halign-left valign-top"><p class="tableblock"><code>lint [file or dir]</code></p></td>
@@ -2764,6 +3157,10 @@ module into one flat program before checking.</p>
 <td class="tableblock halign-left valign-top"><p class="tableblock">write <code>OCELOT_LANGUAGE_REFERENCE.adoc</code> to the current directory</p></td>
 </tr>
 <tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>lsp</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">run the language server over stdin/stdout for editor integration</p></td>
+</tr>
+<tr>
 <td class="tableblock halign-left valign-top"><p class="tableblock"><code>doctor</code></p></td>
 <td class="tableblock halign-left valign-top"><p class="tableblock">print compiler, host, memory, standard-library, C-toolchain, and Git information</p></td>
 </tr>
@@ -2775,6 +3172,11 @@ build directory, which is deleted at the end unless <code>-keep</code> is used. 
 print to standard output and ignore <code>-o</code>.</p>
 </div>
 <div class="paragraph">
+<p><code>lint</code> reports L001 for verbose matches, L002 for redundant <code>void</code> return types, and L003 for
+nested <code>Option</code>/<code>Result</code> matches that can use guard-style <code>else</code> unwrapping. <code>-fix</code> applies the
+safe rewrites in place.</p>
+</div>
+<div class="paragraph">
 <p><code>ref</code> reports the active standard library and writes a self-contained AsciiDoc reference. The
 file begins with a document header and copies of this specification&#8217;s chapters, followed by a
 generated chapter for every module under the active <code>ocelib</code>.</p>
@@ -2783,8 +3185,10 @@ generated chapter for every module under the active <code>ocelib</code>.</p>
 <div class="sect2">
 <h3 id="13-3-flags"><a class="anchor" href="#13-3-flags"></a><a class="link" href="#13-3-flags">13.3. Flags</a></h3>
 <div class="paragraph">
-<p>All flags use a single dash, and a flag&#8217;s value is the next argument. Flags go before the file
-name.</p>
+<p>All flags use a single dash. Flags that take a value use a colon, for example <code>-cc:clang</code>.
+<code>-o</code> also accepts the detached form (<code>-o file</code>). Flags go before the file name. Builds use the
+<code>dev</code> profile (<code>-O0</code>) by default; runtime optimization is opt-in with <code>-profile:release</code> or
+<code>-opt:3</code>.</p>
 </div>
 <table class="tableblock frame-all grid-all stretch">
 <colgroup>
@@ -2799,20 +3203,40 @@ name.</p>
 </thead>
 <tbody>
 <tr>
-<td class="tableblock halign-left valign-top"><p class="tableblock"><code>-o file</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>-o:file</code>, <code>-o file</code></p></td>
 <td class="tableblock halign-left valign-top"><p class="tableblock">output path for <code>build</code></p></td>
 </tr>
 <tr>
-<td class="tableblock halign-left valign-top"><p class="tableblock"><code>-cc compiler</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>-cc:compiler</code></p></td>
 <td class="tableblock halign-left valign-top"><p class="tableblock">C compiler to invoke (default <code>$CC</code> or <code>cc</code>)</p></td>
 </tr>
 <tr>
-<td class="tableblock halign-left valign-top"><p class="tableblock"><code>-target os/arch</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>-l:library</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">link an extra system library</p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>-target:os/arch</code></p></td>
 <td class="tableblock halign-left valign-top"><p class="tableblock">set the compile-time target facts and choose a PAL for the OS</p></td>
 </tr>
 <tr>
-<td class="tableblock halign-left valign-top"><p class="tableblock"><code>-threads backend</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>-src-target:os.arch</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">emit a self-contained C source bundle for the target instead of building an executable</p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>-threads:backend</code></p></td>
 <td class="tableblock halign-left valign-top"><p class="tableblock">force a PAL backend (<code>linux</code> or <code>none</code>)</p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>-profile:name</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">build profile: <code>dev</code> (default) or <code>release</code></p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>-opt[:0-3]</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">C optimization level; default <code>0</code>, bare <code>-opt</code> means <code>2</code></p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>-native</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">add <code>-march=native</code> to the C compiler</p></td>
 </tr>
 <tr>
 <td class="tableblock halign-left valign-top"><p class="tableblock"><code>-deterministic</code></p></td>
@@ -2827,7 +3251,7 @@ name.</p>
 <td class="tableblock halign-left valign-top"><p class="tableblock">instrument functions for profiling</p></td>
 </tr>
 <tr>
-<td class="tableblock halign-left valign-top"><p class="tableblock"><code>-diag fmt</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>-diag:fmt</code></p></td>
 <td class="tableblock halign-left valign-top"><p class="tableblock"><code>pretty</code> (default), <code>short</code>, or <code>json</code> diagnostics</p></td>
 </tr>
 <tr>
@@ -2835,7 +3259,7 @@ name.</p>
 <td class="tableblock halign-left valign-top"><p class="tableblock">plain-ASCII diagnostic frames</p></td>
 </tr>
 <tr>
-<td class="tableblock halign-left valign-top"><p class="tableblock"><code>-color mode</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>-color:mode</code></p></td>
 <td class="tableblock halign-left valign-top"><p class="tableblock"><code>auto</code> (default), <code>always</code>, or <code>never</code></p></td>
 </tr>
 <tr>
@@ -3022,8 +3446,9 @@ and an optional <code>help</code> line.</p>
 <div class="paragraph">
 <p><code>ocelot explain CODE</code> prints a long-form explanation for a subset of codes: <code>E0277</code>, <code>E0308</code>,
 <code>E0401</code> through <code>E0405</code>, <code>E0412</code>, <code>E0414</code> through <code>E0417</code>, <code>E0421</code>, <code>E0423</code>, <code>E0424</code>, <code>E0425</code>,
-and <code>E0901</code>. Other codes print a notice that no long-form explanation exists. <code>-errtrace</code> is
-accepted but currently has no effect.</p>
+and <code>E0901</code>. Other codes, including <code>E0427</code> and the FSP diagnostics <code>E05xx</code>/<code>E06xx</code>, print a
+notice that no long-form explanation exists. <code>-errtrace</code> is accepted but currently has no
+effect.</p>
 </div>
 </div>
 <div class="sect2">
@@ -3343,6 +3768,114 @@ explanation.</p>
 <td class="tableblock halign-left valign-top"><p class="tableblock">control flow escapes a <code>with</code> block</p></td>
 </tr>
 <tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>E0426</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">control flow escapes a <code>defer</code> block</p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>E0427</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">spawned local future is not joined on every path</p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>E0501</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>pro</code> state path does not end in <code>go</code> or <code>stop</code></p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>E0502</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">statement after a transition on the same path</p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>E0503</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">unknown <code>go</code> target or argument mismatch</p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>E0504</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">waiting/step state body shape is invalid</p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>E0505</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>on</code> arms are missing, duplicated, or wrongly bound</p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>E0506</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">waiting state does not account for a <code>recv</code> endpoint</p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>E0507</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">endpoint misuse, escape, or use/close after close</p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>E0508</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">unreachable <code>pro</code> state (warning)</p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>E0509</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">duplicate channel <code>on</code> clause or more than one <code>after</code></p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>E0510</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>on</code> channel element type is not an enum</p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>E0511</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">bare <code>send</code> in a step state (warning)</p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>E0512</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">conflicting dispositions for one channel</p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>E0513</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">initial state has parameters</p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>E0514</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">disallowed construct inside a <code>pro</code> state</p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>E0515</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">duplicate state or parameter name</p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>E0516</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">endpoint may be used or closed after a possible close (warning)</p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>E0601</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">invalid group instance or callee</p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>E0602</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">invalid group link</p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>E0603</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">invalid boundary forwarding</p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>E0604</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">reachable deadlock in group model</p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>E0605</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">reachable send to stopped receiver</p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>E0606</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>:fsp.terminates()</code> violated</p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>E0607</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>:fsp.reachable()</code> or <code>:fsp.never()</code> violated</p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>E0608</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">group state-space bound exceeded</p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>E0609</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">unknown or invalid <code>check</code> target</p></td>
+</tr>
+<tr>
 <td class="tableblock halign-left valign-top"><p class="tableblock"><code>E0900</code></p></td>
 <td class="tableblock halign-left valign-top"><p class="tableblock"><code>static if</code> condition is not constant</p></td>
 </tr>
@@ -3357,6 +3890,10 @@ explanation.</p>
 <tr>
 <td class="tableblock halign-left valign-top"><p class="tableblock"><code>E0903</code></p></td>
 <td class="tableblock halign-left valign-top"><p class="tableblock">static assertion failed, non-constant static assert, or non-constant comprehension range</p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>E0904</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>:embed</code> path is not a string literal, or the file cannot be resolved or read</p></td>
 </tr>
 </tbody>
 </table>
@@ -3389,10 +3926,6 @@ part of this implementation. The table gives the supported alternative.</p>
 <tr>
 <td class="tableblock halign-left valign-top"><p class="tableblock"><code>loop</code></p></td>
 <td class="tableblock halign-left valign-top"><p class="tableblock"><code>for:</code></p></td>
-</tr>
-<tr>
-<td class="tableblock halign-left valign-top"><p class="tableblock"><code>defer</code></p></td>
-<td class="tableblock halign-left valign-top"><p class="tableblock">explicit cleanup or a <code>with</code> block</p></td>
 </tr>
 <tr>
 <td class="tableblock halign-left valign-top"><p class="tableblock"><code>unsafe</code></p></td>
@@ -3459,10 +3992,6 @@ part of this implementation. The table gives the supported alternative.</p>
 <td class="tableblock halign-left valign-top"><p class="tableblock">only <code>pure</code> is tracked</p></td>
 </tr>
 <tr>
-<td class="tableblock halign-left valign-top"><p class="tableblock"><code>embed(&#8230;&#8203;)</code></p></td>
-<td class="tableblock halign-left valign-top"><p class="tableblock"><code>:io.file</code> or <code>std/fs</code> at run time</p></td>
-</tr>
-<tr>
 <td class="tableblock halign-left valign-top"><p class="tableblock"><code>static error(&#8230;&#8203;)</code></p></td>
 <td class="tableblock halign-left valign-top"><p class="tableblock"><code>static assert false</code></p></td>
 </tr>
@@ -3490,8 +4019,8 @@ part of this implementation. The table gives the supported alternative.</p>
 item          := use | const | const_block | type_decl | enum_decl | trait_decl
                | inst_decl | extern_decl | fn_decl | test_decl | static_if
 use           := ("use" | "import") (path | string)
-const         := "const" ident [type] "=" expr
-const_block   := "const" ":" INDENT { ident [type] "=" expr } DEDENT
+const         := ["export"] "const" ident [type] "=" expr
+const_block   := ["export"] "const" ":" INDENT { ident [type] "=" expr } DEDENT
 type_decl     := ["export"] "type" ident [generic_params] ":" INDENT { ident type } DEDENT
 enum_decl     := ["export"] "enum" ident [generic_params] ":" INDENT { ident [ "(" type ")" ] } DEDENT
 trait_decl    := ["export"] "trait" ident [generic_params] ":" INDENT { method_decl } DEDENT
@@ -3502,8 +4031,8 @@ fn_decl       := ["export"] ["pure" | "static"] "fn" ident [generic_params]
                  "(" params ")" [type] [where] (":" block | ("=&gt;" | "-&gt;") expr)
 test_decl     := "test" (string | ident) ":" block
 statement     := var_decl | var_block | assignment | return | if_stmt | for_stmt
-               | match_stmt | par_stmt | with_stmt | static_stmt | assert_stmt
-               | "break" | "continue" | "pass" | "task" ":" expr | expr
+               | match_stmt | par_stmt | with_stmt | defer_stmt | static_stmt
+               | assert_stmt | "break" | "continue" | "pass" | "task" ":" expr | expr
 var_decl      := "var" ident [type] ["=" expr] ["else" ":" block]
 var_block     := "var" ":" INDENT { ident [type] ["=" expr] } DEDENT
 if_stmt       := "if" expr ":" block { "elif" expr ":" block } ["else" ":" block]
@@ -3512,6 +4041,7 @@ par_stmt      := "par" "for" ident "in" expr ["reduce" "(" op ":" ident ")"] ":"
                | "par" ":" block
 match_stmt    := "match" expr ":" INDENT { pattern ":" block } DEDENT
 with_stmt     := "with" expr "as" ident ":" block
+defer_stmt    := "defer" (statement | ":" block)
 static_stmt   := ("static" | "comptime") ("if" | "for" | "assert" | expr)
 expr          := precedence climbing over the operators in §4.1</code></pre>
 </div>
