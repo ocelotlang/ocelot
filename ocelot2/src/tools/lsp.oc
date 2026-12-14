@@ -130,18 +130,15 @@ export fn run() i32:
         var body = read_message() else:
             break
         var parsed = json.parse(body)
-        match parsed:
-            Fine(message):
-                var response = handle(server, message)
-                match response:
-                    Some(value):
-                        send(value)
-                    None:
-                        pass
-            Err(e):
-                match e:
-                    Message(text):
-                        util.eprint("ocelot: cannot parse LSP message: " + text)
+        if parsed is Fine(message):
+            var response = handle(server, message)
+            if response is Some(value):
+                send(value)
+            elif response is None:
+                pass
+        elif parsed is Err(e):
+            if e is Message(text):
+                util.eprint("ocelot: cannot parse LSP message: " + text)
         if server.exit:
             break
     if server.shutdown:
@@ -224,18 +221,16 @@ fn int_of(value json.Value, fallback i32) i32:
     return found as i32
 
 fn array_of(value json.Value) vec(json.Value):
-    match value:
-        Array(items):
-            return items
-        _:
-            return vec(json.Value)(0)
+    if value is Array(items):
+        return items
+    else:
+        return vec(json.Value)(0)
 
 fn is_null(value json.Value) bool:
-    match value:
-        Null:
-            return true
-        _:
-            return false
+    if value is Null:
+        return true
+    else:
+        return false
 
 fn response(id json.Value, result json.Value) json.Value:
     var fields = object()

@@ -164,18 +164,16 @@ export fn run_computed(root str, command str) Result(str, Err):
         util.push_text(line, shell_quote(args[i]))
     var full = "cd " + shell_quote(root) + " && " + line.to_str() + " 2>&1"
     var result = process.output(full)
-    match result:
-        Fine(output):
-            if output.status != 0:
-                var detail = string.trim(output.text)
-                if detail == "":
-                    detail = "exit status " + util.int_text(output.status as i64)
-                return Err.Message(
-                    "computed command `" + command + "` failed: " + detail
-                )
-            return Fine(string.trim_end(output.text))
-        Err(_):
-            return Err.Message("cannot run computed command `" + command + "`")
+    var output = result else:
+        return Err.Message("cannot run computed command `" + command + "`")
+    if output.status != 0:
+        var detail = string.trim(output.text)
+        if detail == "":
+            detail = "exit status " + util.int_text(output.status as i64)
+        return Err.Message(
+            "computed command `" + command + "` failed: " + detail
+        )
+    return Fine(string.trim_end(output.text))
 
 test "computed tokenizer":
     var args = tokenize_command("jj log -T 'commit_id ++ \"\\n\"'") else:

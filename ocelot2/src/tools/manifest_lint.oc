@@ -365,11 +365,9 @@ fn parse_integer(p ref TP) Result(ref TVal, Err):
             return Err.Message(err_at(p, "floating-point values are not supported"))
         else:
             break
-    match string.parse_i64(raw.to_str()):
-        Fine(number):
-            return Fine(val_int(number))
-        Err(_):
-            return Err.Message(err_at(p, "invalid integer"))
+    var number = string.parse_i64(raw.to_str()) else:
+        return Err.Message(err_at(p, "invalid integer"))
+    return Fine(val_int(number))
 
 fn parse_value(p ref TP) Result(ref TVal, Err):
     var b = peek(p)
@@ -754,9 +752,8 @@ fn parse_manifest_document(root ref TVal) Result(ref LintManifest, Err):
                 Fine(_):
                     pass
                 Err(e):
-                    match e:
-                        Message(message):
-                            return Err.Message("[package] " + message)
+                    if e is Message(message):
+                        return Err.Message("[package] " + message)
         var ocelot = table_get(package, "ocelot")
         if ocelot != 0 as ref TVal:
             if ocelot.kind == 0:
@@ -930,23 +927,17 @@ fn parse_version(value str) ref SemVer:
     var major = 0 as u64
     var minor = 0 as u64
     var patch = 0 as u64
-    match string.parse_u64(parts[0]):
-        Fine(number):
-            major = number
-        Err(_):
-            return make SemVer(false, 0, 0, 0)
+    var number = string.parse_u64(parts[0]) else:
+        return make SemVer(false, 0, 0, 0)
+    major = number
     if parts.len > 1:
-        match string.parse_u64(parts[1]):
-            Fine(number):
-                minor = number
-            Err(_):
-                return make SemVer(false, 0, 0, 0)
+        var number = string.parse_u64(parts[1]) else:
+            return make SemVer(false, 0, 0, 0)
+        minor = number
     if parts.len > 2:
-        match string.parse_u64(parts[2]):
-            Fine(number):
-                patch = number
-            Err(_):
-                return make SemVer(false, 0, 0, 0)
+        var number = string.parse_u64(parts[2]) else:
+            return make SemVer(false, 0, 0, 0)
+        patch = number
     return make SemVer(true, major, minor, patch)
 
 fn version_is_valid(value str) bool:
@@ -1168,15 +1159,13 @@ fn check_spdx(expression str) ref SpdxCheck:
         Fine(value):
             tokens = value
         Err(e):
-            match e:
-                Message(message):
-                    return make SpdxCheck(2, message)
+            if e is Message(message):
+                return make SpdxCheck(2, message)
     var p = make SPDX(tokens, 0, "", false)
     match spdx_or(p):
         Err(e):
-            match e:
-                Message(message):
-                    return make SpdxCheck(2, message)
+            if e is Message(message):
+                return make SpdxCheck(2, message)
         Fine(_):
             pass
     if p.cursor != p.tokens.len:
@@ -1206,33 +1195,31 @@ export fn lint_text(text str) vec(ref Finding):
         Fine(value):
             root = value
         Err(e):
-            match e:
-                Message(message):
-                    findings.push(
-                        make Finding(
-                            "L010",
-                            message,
-                            parse_line_from_error(message),
-                            1
-                        )
+            if e is Message(message):
+                findings.push(
+                    make Finding(
+                        "L010",
+                        message,
+                        parse_line_from_error(message),
+                        1
                     )
-                    return findings
+                )
+                return findings
     var manifest = 0 as ref LintManifest
     match parse_manifest_document(root):
         Fine(value):
             manifest = value
         Err(e):
-            match e:
-                Message(message):
-                    findings.push(
-                        make Finding(
-                            "L010",
-                            message,
-                            parse_line_from_error(message),
-                            1
-                        )
+            if e is Message(message):
+                findings.push(
+                    make Finding(
+                        "L010",
+                        message,
+                        parse_line_from_error(message),
+                        1
                     )
-                    return findings
+                )
+                return findings
     var m = manifest
     var pkg = m.package
     if pkg.name == "":
@@ -1287,9 +1274,8 @@ export fn lint_text(text str) vec(ref Finding):
         Fine(_):
             pass
         Err(e):
-            match e:
-                Message(message):
-                    add_finding(findings, text, "ocelot", "L030", message)
+            if e is Message(message):
+                add_finding(findings, text, "ocelot", "L030", message)
 
     for i in range(m.dependencies.len):
         var dep = m.dependencies[i]

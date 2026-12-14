@@ -31,17 +31,16 @@ export fn run() i32:
             Fine(section):
                 util.push_text(text, section)
             Err(e):
-                match e:
-                    Message(message):
-                        util.push_text(
-                            text,
-                            "[[standard-library]]\n== Standard Library\n\n"
-                        )
-                        util.push_text(
-                            text,
-                            "_The active standard library could not be documented: "
-                            + message + "_\n"
-                        )
+                if e is Message(message):
+                    util.push_text(
+                        text,
+                        "[[standard-library]]\n== Standard Library\n\n"
+                    )
+                    util.push_text(
+                        text,
+                        "_The active standard library could not be documented: "
+                        + message + "_\n"
+                    )
     else:
         util.push_text(text, "[[standard-library]]\n== Standard Library\n\n")
         util.push_text(

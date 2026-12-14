@@ -215,11 +215,9 @@ export fn external_config_get(
     configs ref util.Map(ref ExternalDependency),
     name    str
 ) ref ExternalDependency:
-    match util.map_get(ref ExternalDependency)(configs, name):
-        Some(value):
-            return value
-        None:
-            return 0 as ref ExternalDependency
+    var value = util.map_get(ref ExternalDependency)(configs, name) else:
+        return 0 as ref ExternalDependency
+    return value
 
 export fn external_config_set(
     configs ref util.Map(ref ExternalDependency),
@@ -229,55 +227,37 @@ export fn external_config_set(
     util.map_set(ref ExternalDependency)(configs, name, dep)
 
 fn entries_string(entries vec(toml.Entry), key str) Result(str, Err):
-    match toml.find_entry(entries, key):
-        Some(value):
-            match toml.as_string(value):
-                Some(text):
-                    return Fine(text)
-                None:
-                    return Err.Message("`" + key + "` must be a string")
-        None:
-            return Fine("")
+    var value = toml.find_entry(entries, key) else:
+        return Fine("")
+    var text = toml.as_string(value) else:
+        return Err.Message("`" + key + "` must be a string")
+    return Fine(text)
 
 fn entries_strings(entries vec(toml.Entry), key str) Result(vec(str), Err):
-    match toml.find_entry(entries, key):
-        Some(value):
-            match toml.as_strings(value):
-                Some(values):
-                    return Fine(values)
-                None:
-                    return Err.Message("`" + key + "` must be an array of strings")
-        None:
-            return Fine(vec(str)(0))
+    var value = toml.find_entry(entries, key) else:
+        return Fine(vec(str)(0))
+    var values = toml.as_strings(value) else:
+        return Err.Message("`" + key + "` must be an array of strings")
+    return Fine(values)
 
 fn entries_bool(entries vec(toml.Entry), key str, fallback bool) Result(bool, Err):
-    match toml.find_entry(entries, key):
-        Some(value):
-            match toml.as_bool(value):
-                Some(flag):
-                    return Fine(flag)
-                None:
-                    return Err.Message("`" + key + "` must be a boolean")
-        None:
-            return Fine(fallback)
+    var value = toml.find_entry(entries, key) else:
+        return Fine(fallback)
+    var flag = toml.as_bool(value) else:
+        return Err.Message("`" + key + "` must be a boolean")
+    return Fine(flag)
 
 fn entries_int(entries vec(toml.Entry), key str, fallback i64) Result(i64, Err):
-    match toml.find_entry(entries, key):
-        Some(value):
-            match toml.as_int(value):
-                Some(number):
-                    return Fine(number)
-                None:
-                    return Err.Message("`" + key + "` must be an integer")
-        None:
-            return Fine(fallback)
+    var value = toml.find_entry(entries, key) else:
+        return Fine(fallback)
+    var number = toml.as_int(value) else:
+        return Err.Message("`" + key + "` must be an integer")
+    return Fine(number)
 
 fn entries_has(entries vec(toml.Entry), key str) bool:
-    match toml.find_entry(entries, key):
-        Some(_):
-            return true
-        None:
-            return false
+    if toml.find_entry(entries, key) is None:
+        return false
+    return true
 
 fn parse_kind(value str) Result(str, Err):
     if value == "" or value == "binary" or value == "bin":
@@ -299,23 +279,17 @@ export fn version_is_valid(value str) bool:
     var parts = string.split(text, ".")
     if parts.len == 0 or parts[0] == "":
         return false
-    match string.parse_i64(parts[0]):
-        Fine(_):
-            pass
-        Err(_):
-            return false
+    if string.parse_i64(parts[0]) is Err(_):
+        return false
+    pass
     if parts.len > 1 and parts[1] != "":
-        match string.parse_i64(parts[1]):
-            Fine(_):
-                pass
-            Err(_):
-                return false
+        if string.parse_i64(parts[1]) is Err(_):
+            return false
+        pass
     if parts.len > 2 and parts[2] != "":
-        match string.parse_i64(parts[2]):
-            Fine(_):
-                pass
-            Err(_):
-                return false
+        if string.parse_i64(parts[2]) is Err(_):
+            return false
+        pass
     return true
 
 fn parse_version(value str) Result(i64, Err):
@@ -334,23 +308,17 @@ fn parse_version(value str) Result(i64, Err):
     var major = 0
     var minor = 0
     var patch = 0
-    match string.parse_i64(parts[0]):
-        Fine(value):
-            major = value as i32
-        Err(_):
-            return Err.Message("invalid version")
+    var value = string.parse_i64(parts[0]) else:
+        return Err.Message("invalid version")
+    major = value as i32
     if parts.len > 1 and parts[1] != "":
-        match string.parse_i64(parts[1]):
-            Fine(value):
-                minor = value as i32
-            Err(_):
-                return Err.Message("invalid version")
+        var value = string.parse_i64(parts[1]) else:
+            return Err.Message("invalid version")
+        minor = value as i32
     if parts.len > 2 and parts[2] != "":
-        match string.parse_i64(parts[2]):
-            Fine(value):
-                patch = value as i32
-            Err(_):
-                return Err.Message("invalid version")
+        var value = string.parse_i64(parts[2]) else:
+            return Err.Message("invalid version")
+        patch = value as i32
     return Fine((major * 1000000 + minor * 1000 + patch) as i64)
 
 export fn check_version(m ref Manifest) Result(bool, Err):
@@ -447,19 +415,15 @@ fn parse_dependency_entries(entries vec(toml.Entry)) Result(ref Dependency, Err)
     return Fine(dep)
 
 fn parse_dependency_value(value toml.Value) Result(ref Dependency, Err):
-    match toml.as_string(value):
-        Some(url):
-            var dep = dependency_new()
-            dep.url = url
-            return Fine(dep)
-        None:
-            match toml.as_entries(value):
-                Some(entries):
-                    return parse_dependency_entries(entries)
-                None:
-                    return Err.Message(
-                        "dependency must be a URL string or an inline table"
-                    )
+    var url = toml.as_string(value) else:
+        var entries = toml.as_entries(value) else:
+            return Err.Message(
+                "dependency must be a URL string or an inline table"
+            )
+        return parse_dependency_entries(entries)
+    var dep = dependency_new()
+    dep.url = url
+    return Fine(dep)
 
 fn parse_external_entries(entries vec(toml.Entry)) Result(ref ExternalDependency, Err):
     var dep = external_new()
@@ -490,11 +454,9 @@ fn parse_external_entries(entries vec(toml.Entry)) Result(ref ExternalDependency
     return Fine(dep)
 
 fn parse_external_value(value toml.Value) Result(ref ExternalDependency, Err):
-    match toml.as_entries(value):
-        Some(entries):
-            return parse_external_entries(entries)
-        None:
-            return Err.Message("external dependency must be a table")
+    var entries = toml.as_entries(value) else:
+        return Err.Message("external dependency must be a table")
+    return parse_external_entries(entries)
 
 fn must_name(name str) Result(bool, Err):
     return validate_package_name(name)
@@ -530,21 +492,19 @@ fn parse_document(doc toml.Document, text str) Result(ref Manifest, Err):
                         Some(pin):
                             m.package.ocelot = pin
                         None:
-                            match toml.as_entries(value):
-                                Some(entries):
-                                    m.package.ocelot = entries_string(
-                                        entries,
-                                        "version"
-                                    )?
-                                    var minimum = entries_string(entries, "min")?
-                                    if minimum == "":
-                                        minimum = entries_string(entries, "minimum")?
-                                    if minimum != "":
-                                        m.package.ocelot_min = minimum
-                                None:
-                                    return Err.Message(
-                                        "[package] `ocelot` must be a string or a table"
-                                    )
+                            var entries = toml.as_entries(value) else:
+                                return Err.Message(
+                                    "[package] `ocelot` must be a string or a table"
+                                )
+                            m.package.ocelot = entries_string(
+                                entries,
+                                "version"
+                            )?
+                            var minimum = entries_string(entries, "min")?
+                            if minimum == "":
+                                minimum = entries_string(entries, "minimum")?
+                            if minimum != "":
+                                m.package.ocelot_min = minimum
                 None:
                     pass
         None:
@@ -955,16 +915,12 @@ export fn lockfile_is_empty(lock ref Lockfile) bool:
 
 export fn lock_entry(lock ref Lockfile, external bool, name str) ref LockDep:
     if external:
-        match util.map_get(ref LockDep)(lock.external, name):
-            Some(value):
-                return value
-            None:
-                return 0 as ref LockDep
-    match util.map_get(ref LockDep)(lock.dependencies, name):
-        Some(value):
-            return value
-        None:
+        var value = util.map_get(ref LockDep)(lock.external, name) else:
             return 0 as ref LockDep
+        return value
+    var value = util.map_get(ref LockDep)(lock.dependencies, name) else:
+        return 0 as ref LockDep
+    return value
 
 type Bounds:
     start i32
@@ -1104,11 +1060,9 @@ export fn insert_dependency(text str, name str, dep ref Dependency) Result(str, 
     return Fine(insert_into_section(text, "dependencies", line))
 
 export fn remove_dependency(text str, name str) Result(str, Err):
-    match remove_key_from_section(text, "dependencies", name):
-        Fine(value):
-            return Fine(value)
-        Err(_):
-            return remove_section(text, "dependencies." + key_text(name))
+    var value = remove_key_from_section(text, "dependencies", name) else:
+        return remove_section(text, "dependencies." + key_text(name))
+    return Fine(value)
 
 export fn insert_external(
     text str,
@@ -1165,11 +1119,9 @@ export fn remove_external(text str, name str) Result(str, Err):
         Fine(value):
             return Fine(value)
         Err(_):
-            match remove_key_from_section(text, "external-dependencies", name):
-                Fine(value):
-                    return Fine(value)
-                Err(_):
-                    return remove_key_from_section(text, "external-deps", name)
+            var value = remove_key_from_section(text, "external-dependencies", name) else:
+                return remove_key_from_section(text, "external-deps", name)
+            return Fine(value)
 
 export fn template(
     name       str,

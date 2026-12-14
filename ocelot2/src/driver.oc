@@ -221,18 +221,16 @@ export fn run() i32:
             Fine(_):
                 pass
             Err(e):
-                match e:
-                    Message(message):
-                        util.eprint("ocelot: " + message)
-                        return 2
+                if e is Message(message):
+                    util.eprint("ocelot: " + message)
+                    return 2
         match package.ensure_project_dependencies(project):
             Fine(_):
                 pass
             Err(e):
-                match e:
-                    Message(message):
-                        util.eprint("ocelot: " + message)
-                        return 2
+                if e is Message(message):
+                    util.eprint("ocelot: " + message)
+                    return 2
         lookup = package.discover(start)
         if lookup.err != "":
             util.eprint("ocelot: " + lookup.err)
@@ -277,14 +275,12 @@ export fn run() i32:
         opts.profile_set
     )
     var settings = 0 as ref manifest.BuildSettings
-    match settings_result:
-        Fine(value):
-            settings = value
-        Err(e):
-            match e:
-                Message(message):
-                    util.eprint("ocelot: " + message)
-                    return 2
+    if settings_result is Fine(value):
+        settings = value
+    elif settings_result is Err(e):
+        if e is Message(message):
+            util.eprint("ocelot: " + message)
+            return 2
     var dep_roots = loader.dep_root_vec()
     if opts.project != 0 as ref package.Project:
         dep_roots = package.dep_roots(opts.project)
@@ -384,14 +380,12 @@ export fn run() i32:
     return build(opts, source, settings, p)
 
 fn package_result(result Result(i32, Err)) i32:
-    match result:
-        Fine(code):
-            return code
-        Err(e):
-            match e:
-                Message(message):
-                    util.eprint("ocelot: " + message)
-                    return 2
+    if result is Fine(code):
+        return code
+    elif result is Err(e):
+        if e is Message(message):
+            util.eprint("ocelot: " + message)
+            return 2
 
 fn is_supported(cmd str) bool:
     return cmd == "run" or cmd == "jit" or cmd == "build" or cmd == "test"
@@ -863,14 +857,12 @@ fn build(
             opts.target_arch,
             settings
         )
-        match links:
-            Fine(values):
-                external_args = values
-            Err(e):
-                match e:
-                    Message(message):
-                        util.eprint("ocelot2: " + message)
-                        return 1
+        if links is Fine(values):
+            external_args = values
+        elif links is Err(e):
+            if e is Message(message):
+                util.eprint("ocelot2: " + message)
+                return 1
     var needs_http = uses_runtime(p, "oc_http_")
     var needs_tls = uses_runtime(p, "oc_tls_")
     var needs_term = uses_runtime(p, "oc_term_")

@@ -378,11 +378,9 @@ fn meminfo_value(key str) i64:
                 var parts = string.split_whitespace(rest)
                 if parts.len == 0:
                     return -1
-                match string.parse_i64(parts[0]):
-                    Fine(value):
-                        return value
-                    Err(_):
-                        return -1
+                var value = string.parse_i64(parts[0]) else:
+                    return -1
+                return value
         None:
             pass
     return -1
@@ -423,14 +421,12 @@ fn swap() str:
     return format_kb(total - free) + " used / " + format_kb(total) + " total"
 
 fn load_average() str:
-    match util.read_text("/proc/loadavg"):
-        Some(text):
-            var parts = string.split_whitespace(text)
-            if parts.len < 3:
-                return "unknown"
-            return parts[0] + " " + parts[1] + " " + parts[2]
-        None:
-            return "unknown"
+    var text = util.read_text("/proc/loadavg") else:
+        return "unknown"
+    var parts = string.split_whitespace(text)
+    if parts.len < 3:
+        return "unknown"
+    return parts[0] + " " + parts[1] + " " + parts[2]
 
 fn modified(p str) str:
     var args = vec(str)(0)
@@ -459,11 +455,9 @@ fn file_size(p str) str:
     if result.status != 0:
         return "unknown"
     var line = string.trim(result.text)
-    match string.parse_i64(line):
-        Fine(value):
-            return human_size(value)
-        Err(_):
-            return "unknown"
+    var value = string.parse_i64(line) else:
+        return "unknown"
+    return human_size(value)
 
 fn human_size(bytes i64) str:
     var value = bytes as f64
@@ -535,11 +529,9 @@ fn count_modules(root str) i32:
         "find " + common.quote(root) + " -type f -name '*.oc' 2>/dev/null | wc -l"
     )
     var line = string.trim(text)
-    match string.parse_i64(line):
-        Fine(value):
-            return value as i32
-        Err(_):
-            return 0
+    var value = string.parse_i64(line) else:
+        return 0
+    return value as i32
 
 fn temp_dir() str:
     static if target.os == "windows":

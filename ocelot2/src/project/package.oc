@@ -130,9 +130,8 @@ export fn discover(start str) ref Lookup:
         Fine(value):
             m = value
         Err(e):
-            match e:
-                Message(message):
-                    return make Lookup(0 as ref Project, path + ": " + message)
+            if e is Message(message):
+                return make Lookup(0 as ref Project, path + ": " + message)
     if m.package.name == "":
         m.package.name = util.basename(root)
     var lock_path = util.join_path(root, "ocelot.lock")
@@ -143,12 +142,11 @@ export fn discover(start str) ref Lookup:
                 Fine(value):
                     lock = value
                 Err(e):
-                    match e:
-                        Message(message):
-                            return make Lookup(
-                                0 as ref Project,
-                                lock_path + ": " + message
-                            )
+                    if e is Message(message):
+                        return make Lookup(
+                            0 as ref Project,
+                            lock_path + ": " + message
+                        )
         None:
             pass
     return make Lookup(make Project(root, m, lock), "")
@@ -175,14 +173,13 @@ fn read_dep_manifest(dir str) Result(ref manifest.Manifest, Err):
 
 fn dep_module_root(dir str) ref ModuleRoot:
     var m = read_dep_manifest(dir)
-    match m:
-        Fine(value):
-            if value != 0 as ref manifest.Manifest and value.package.entry != "":
-                var entry = util.join_path(dir, value.package.entry)
-                if util.file_exists(entry):
-                    return make ModuleRoot(util.dirname(entry), entry)
-        Err(_):
-            pass
+    if m is Fine(value):
+        if value != 0 as ref manifest.Manifest and value.package.entry != "":
+            var entry = util.join_path(dir, value.package.entry)
+            if util.file_exists(entry):
+                return make ModuleRoot(util.dirname(entry), entry)
+    elif m is Err(_):
+        pass
     var mod = util.join_path(dir, "mod.oc")
     if util.file_exists(mod):
         return make ModuleRoot(dir, "")
@@ -404,15 +401,14 @@ fn insert_spec(
     return Fine(true)
 
 fn vcs_name(vcs Vcs) str:
-    match vcs:
-        Git:
-            return "git"
-        Mercurial:
-            return "hg"
-        Subversion:
-            return "svn"
-        Veins:
-            return "veins"
+    if vcs is Git:
+        return "git"
+    elif vcs is Mercurial:
+        return "hg"
+    elif vcs is Subversion:
+        return "svn"
+    elif vcs is Veins:
+        return "veins"
 
 fn vcs_parse(value str) Result(Vcs, Err):
     var text = string.to_lower(string.trim(value))
@@ -456,18 +452,17 @@ fn vcs_detect(url str, hint str) Result(Vcs, Err):
     )
 
 fn vcs_normalize_url(vcs Vcs, url str) str:
-    match vcs:
-        Git:
-            if util.starts_with(url, "git+"):
-                return util.str_sub(url, 4, url.len as i32)
-        Mercurial:
-            if util.starts_with(url, "hg+"):
-                return util.str_sub(url, 3, url.len as i32)
-        Subversion:
-            if util.starts_with(url, "svn+"):
-                return util.str_sub(url, 4, url.len as i32)
-        Veins:
-            pass
+    if vcs is Git:
+        if util.starts_with(url, "git+"):
+            return util.str_sub(url, 4, url.len as i32)
+    elif vcs is Mercurial:
+        if util.starts_with(url, "hg+"):
+            return util.str_sub(url, 3, url.len as i32)
+    elif vcs is Subversion:
+        if util.starts_with(url, "svn+"):
+            return util.str_sub(url, 4, url.len as i32)
+    elif vcs is Veins:
+        pass
     return url
 
 fn local_path(url str) str:
@@ -535,16 +530,14 @@ fn run_status(command str) bool:
 
 fn capture(what str, command str) Result(str, Err):
     var result = process.output(command + " 2>&1")
-    match result:
-        Fine(output):
-            if output.status != 0:
-                var detail = string.trim(output.text)
-                if detail == "":
-                    detail = "exit status " + util.int_text(output.status as i64)
-                return Err.Message(what + " failed: " + detail)
-            return Fine(output.text)
-        Err(_):
-            return Err.Message("failed to run " + what)
+    var output = result else:
+        return Err.Message("failed to run " + what)
+    if output.status != 0:
+        var detail = string.trim(output.text)
+        if detail == "":
+            detail = "exit status " + util.int_text(output.status as i64)
+        return Err.Message(what + " failed: " + detail)
+    return Fine(output.text)
 
 fn run_checked(what str, command str) Result(bool, Err):
     var output = capture(what, command)?
@@ -642,15 +635,14 @@ fn unique_path(parent str, prefix str) str:
     return path
 
 fn install_vcs(vcs Vcs, url str, dest str, revspec str) Result(str, Err):
-    match vcs:
-        Git:
-            return install_git(url, dest, revspec)
-        Mercurial:
-            return install_mercurial(url, dest, revspec)
-        Subversion:
-            return install_subversion(url, dest, revspec)
-        Veins:
-            return install_veins(url, dest, revspec)
+    if vcs is Git:
+        return install_git(url, dest, revspec)
+    elif vcs is Mercurial:
+        return install_mercurial(url, dest, revspec)
+    elif vcs is Subversion:
+        return install_subversion(url, dest, revspec)
+    elif vcs is Veins:
+        return install_veins(url, dest, revspec)
 
 fn install_temp(
     root str,
@@ -675,40 +667,38 @@ fn install_temp(
             return Fine(make CloneResult(temp, commit))
         Err(e):
             util.run_command("rm -rf " + common.quote(temp))
-            match e:
-                Message(message):
-                    return Err.Message(message)
+            if e is Message(message):
+                return Err.Message(message)
 
 fn is_at_commit(vcs Vcs, dest str, commit str) bool:
     if !common.is_dir(dest) or commit == "":
         return false
     var current = ""
-    match vcs:
-        Git:
-            current = string.trim(
-                util.command_output(
-                    "git -C " + common.quote(dest) + " rev-parse HEAD 2>/dev/null"
-                )
+    if vcs is Git:
+        current = string.trim(
+            util.command_output(
+                "git -C " + common.quote(dest) + " rev-parse HEAD 2>/dev/null"
             )
-        Mercurial:
-            current = string.trim(
-                util.command_output(
-                    "hg -R " + common.quote(dest) + " log -r . -T '{node}' 2>/dev/null"
-                )
+        )
+    elif vcs is Mercurial:
+        current = string.trim(
+            util.command_output(
+                "hg -R " + common.quote(dest) + " log -r . -T '{node}' 2>/dev/null"
             )
-        Subversion:
-            current = string.trim(
-                util.command_output(
-                    "svn info --show-item revision " + common.quote(dest)
-                    + " 2>/dev/null"
-                )
+        )
+    elif vcs is Subversion:
+        current = string.trim(
+            util.command_output(
+                "svn info --show-item revision " + common.quote(dest)
+                + " 2>/dev/null"
             )
-        Veins:
-            current = string.trim(
-                util.command_output(
-                    "cd " + common.quote(dest) + " && vn hash @ -long 2>/dev/null"
-                )
+        )
+    elif vcs is Veins:
+        current = string.trim(
+            util.command_output(
+                "cd " + common.quote(dest) + " && vn hash @ -long 2>/dev/null"
             )
+        )
     return current != "" and current == commit
 
 fn replace_dir(temp str, dest str) Result(bool, Err):
@@ -1139,9 +1129,8 @@ export fn add(request ref AddRequest) Result(i32, Err):
         Fine(value):
             updated = value
         Err(e):
-            match e:
-                Message(message):
-                    return Err.Message("updated ocelot.toml is invalid: " + message)
+            if e is Message(message):
+                return Err.Message("updated ocelot.toml is invalid: " + message)
     manifest.check_version(updated)?
     var options = make SyncOptions(util.map_new(i32)(), true)
     var result = sync(project.root, updated, project.lock, options)?
@@ -1224,9 +1213,8 @@ export fn remove(target str) Result(i32, Err):
         Fine(value):
             updated = value
         Err(e):
-            match e:
-                Message(message):
-                    return Err.Message("updated ocelot.toml is invalid: " + message)
+            if e is Message(message):
+                return Err.Message("updated ocelot.toml is invalid: " + message)
     manifest.check_version(updated)?
     var options = make SyncOptions(util.map_new(i32)(), true)
     sync(project.root, updated, project.lock, options)?

@@ -160,12 +160,10 @@ fn parse_file(l ref Loader, path str) ref ast.Module:
         text = l.overlay_texts[oi]
     else:
         var loaded = util.read_text(path)
-        match loaded:
-            Some(value):
-                text = value
-            None:
-                diag.error(l.d, "E0401", "cannot read " + path, ast.Span(-1, 0, 0))
-                return 0 as ref ast.Module
+        var value = loaded else:
+            diag.error(l.d, "E0401", "cannot read " + path, ast.Span(-1, 0, 0))
+            return 0 as ref ast.Module
+        text = value
     var fid = add_source(l, path, text)
     var tokens = lexer.lex(fid, text, l.d)
     return parser.parse(fid, tokens, l.d)

@@ -60,15 +60,13 @@ export fn command(input str, markdown bool) i32:
         util.eprint("ocelot: " + input + " is not an ocelot source file")
         return 2
     var result = generate(input, markdown)
-    match result:
-        Fine(path):
-            print("wrote documentation to " + path)
-            return 0
-        Err(e):
-            match e:
-                Message(text):
-                    util.eprint("ocelot: " + text)
-            return 2
+    if result is Fine(path):
+        print("wrote documentation to " + path)
+        return 0
+    elif result is Err(e):
+        if e is Message(text):
+            util.eprint("ocelot: " + text)
+        return 2
 
 export fn generate(input str, markdown bool) Result(str, Err):
     var modules = vec(ref DocModule)(0)
@@ -76,16 +74,14 @@ export fn generate(input str, markdown bool) Result(str, Err):
         Fine(value):
             modules = value
         Err(e):
-            match e:
-                Message(message):
-                    return Err.Message(message)
+            if e is Message(message):
+                return Err.Message(message)
     var output = output_dir_for(input)
     var problem = prepare_output(output)
-    match problem:
-        Some(message):
-            return Err.Message(message)
-        None:
-            pass
+    if problem is Some(message):
+        return Err.Message(message)
+    elif problem is None:
+        pass
     var site = doc_title(input)
     write_index(output, site, modules)
     for i in range(modules.len):
