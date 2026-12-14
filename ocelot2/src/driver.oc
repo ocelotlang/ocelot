@@ -14,33 +14,33 @@ extern "C" fn oc_stdio_write(text str) bool :: "oc_stdio_write"
 extern "C" fn isatty(fd i32) i32 :: "isatty"
 
 type Options:
-    cmd          str
-    file         str
-    output       str
-    cc           str
-    keep         bool
-    run_tests    bool
-    emit_ir      bool
-    emit_c       bool
-    target_os    str
-    target_arch  str
-    diag_format  str
-    color        str
-    ascii        bool
-    werror       bool
+    cmd           str
+    file          str
+    output        str
+    cc            str
+    keep          bool
+    run_tests     bool
+    emit_ir       bool
+    emit_c        bool
+    target_os     str
+    target_arch   str
+    diag_format   str
+    color         str
+    ascii         bool
+    werror        bool
     deterministic bool
-    gc_verify    bool
-    threads      str
-    native       bool
-    opt          i32
-    profile_name str
-    write        bool
-    fix          bool
-    markdown     bool
-    version      bool
-    verbose      i32
-    explain      str
-    err          str
+    gc_verify     bool
+    threads       str
+    native        bool
+    opt           i32
+    profile_name  str
+    write         bool
+    fix           bool
+    markdown      bool
+    version       bool
+    verbose       i32
+    explain       str
+    err           str
 
 export fn run() i32:
     var args = util.cli_args()

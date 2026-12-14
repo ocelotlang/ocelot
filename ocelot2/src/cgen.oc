@@ -209,7 +209,10 @@ fn emit_types(ctx ref Context):
             line(ctx, "struct " + s.c_name + " {")
             line(ctx, "  uint64_t __oc_header;")
             for j in range(s.fields.len):
-                line(ctx, "  " + c_type(ctx, s.fields[j].ty) + " " + s.fields[j].name + ";")
+                line(
+                    ctx,
+                    "  " + c_type(ctx, s.fields[j].ty) + " " + s.fields[j].name + ";"
+                )
             line(ctx, "};")
     line(ctx, "")
 
@@ -1328,7 +1331,8 @@ fn const_c(ctx ref Context, value ref consts.CVal, ty i32) str:
             elif k == types.IntKind.I64 or k == types.IntKind.Isize:
                 suffix = "ll"
         if unsigned:
-            return "(" + c_type(ctx, ty) + ")" + util.uint_text(value.ival as u64) + suffix
+            return "(" + c_type(ctx, ty) + ")" + util.uint_text(value.ival as u64)
+                + suffix
         if value.ival == -9223372036854775808:
             return "(" + c_type(ctx, ty) + ")(-9223372036854775807ll - 1ll)"
         return "(" + c_type(ctx, ty) + ")" + util.int_text(value.ival) + suffix

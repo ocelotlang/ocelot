@@ -982,7 +982,9 @@ fn parse_if(p ref Parser, is_static bool) ref ast.Stmt:
             var fallback = ast.stmt_vec()
             if tail_present:
                 fallback = tail
-            arms.push(ast.arm_new(ast.pattern_wildcard(branch.span), fallback, branch.span))
+            arms.push(
+                ast.arm_new(ast.pattern_wildcard(branch.span), fallback, branch.span)
+            )
             chained = ast.stmt_base(ast.StmtTag.Match, branch.span)
             chained.value = branch.cond
             chained.arms = arms

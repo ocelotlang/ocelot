@@ -81,7 +81,10 @@ fn render(
         var connector = "├── "
         if last:
             connector = "└── "
-        write_line(out, tree_text(color, prefix) + tree_text(color, connector) + node.text)
+        write_line(
+            out,
+            tree_text(color, prefix) + tree_text(color, connector) + node.text
+        )
     var child_prefix = ""
     if !root:
         if last:
@@ -222,7 +225,8 @@ fn item_node(item ref ast.Item, color bool) ref Node:
         )
         node.children.push(
             leaf(
-                field_text(color, "symbol") + ": " + literal(color, debug_str(item.symbol))
+                field_text(color, "symbol") + ": "
+                + literal(color, debug_str(item.symbol))
             )
         )
         for i in range(item.params.len):
@@ -417,10 +421,10 @@ fn stmt_node(s ref ast.Stmt, color bool) ref Node:
     return leaf("")
 
 fn if_node(
-    label    str,
-    branches vec(ref ast.Branch),
+    label     str,
+    branches  vec(ref ast.Branch),
     else_body vec(ref ast.Stmt),
-    color    bool
+    color     bool
 ) ref Node:
     var node = branch(keyword(color, label), node_vec())
     for i in range(branches.len):
