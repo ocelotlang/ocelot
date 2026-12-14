@@ -4,6 +4,8 @@ Ocelot is a statically typed, compiled and ergonomic programming language that a
 
 Ocelot utilizes a highly optimized Immix collector for memory management, thus manual memory management is not required.
 
+The compiler is written entirely in Ocelot itself, and the C files are all generated from the language's custom IR (OIR).
+
 ## Resources
 
 - [Formal Specification](https://github.com/ocelotlang/ocelot/blob/master/docs/OCELOT_SPECIFICATION.adoc)
