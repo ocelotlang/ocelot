@@ -22,14 +22,15 @@ use util
 extern "C" fn oc_stdio_write(text str) bool :: "oc_stdio_write"
 extern "C" fn isatty(fd i32) i32 :: "isatty"
 
-const RT_OCRT_H = :embed("../../runtime/ocrt.h")
-const RT_OCRT_C = :embed("../../runtime/ocrt.c")
-const RT_OCPAL_H = :embed("../../runtime/ocpal.h")
-const RT_OC_ATOMIC_H = :embed("../../runtime/oc_atomic.h")
-const RT_OCNET_C = :embed("../../runtime/ocnet.c")
-const RT_OCOS_C = :embed("../../runtime/ocos.c")
-const RT_OCENC_C = :embed("../../runtime/ocenc.c")
-const RT_OCPAL_LINUX_C = :embed("../../runtime/ocpal_linux.c")
+const:
+    RT_OCRT_H        = :embed("../../runtime/ocrt.h")
+    RT_OCRT_C        = :embed("../../runtime/ocrt.c")
+    RT_OCPAL_H       = :embed("../../runtime/ocpal.h")
+    RT_OC_ATOMIC_H   = :embed("../../runtime/oc_atomic.h")
+    RT_OCNET_C       = :embed("../../runtime/ocnet.c")
+    RT_OCOS_C        = :embed("../../runtime/ocos.c")
+    RT_OCENC_C       = :embed("../../runtime/ocenc.c")
+    RT_OCPAL_LINUX_C = :embed("../../runtime/ocpal_linux.c")
 
 type Options:
     cmd            str
