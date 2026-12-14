@@ -11080,7 +11080,7 @@ b6:;
     goto b9;
   }
 b7:;
-  v21 = "3bc295b";
+  v21 = "c7c84a0";
   v22 = "ocelot ";
   v23 = main__mod_version_fn_version();
   v24 = oc_str_concat(v22, v23);
@@ -16501,7 +16501,7 @@ const char* main__mod_version_fn_version(void) {
   oc_root_frame __oc_rf;
   oc_root_push(&__oc_rf, __oc_roots, 1);
   oc_safepoint();
-  v0 = "0.1.0";
+  v0 = "0.1.1";
   oc_root_pop(&__oc_rf);
   return v0;
 }
@@ -107224,7 +107224,7 @@ int32_t main__mod_doctor_fn_run(void) {
   (void)main__mod_doctor_fn_row(v0, v3);
   v4 = 0;
   v5 = "ocelot commit";
-  v6 = "3bc295b";
+  v6 = "c7c84a0";
   (void)main__mod_doctor_fn_row(v5, v6);
   v7 = 0;
   v8 = "build";

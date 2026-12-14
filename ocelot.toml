@@ -4,7 +4,7 @@ version = "0.1.1"
 type = "binary"
 authors = ["Navid M <navidmomtahen@gmail.com>"]
 license = "GPL-3.0-only"
-ocelot = "0.1.0"
+ocelot-min = "0.1.0"
 entry = "src/main.oc"
 
 [bin]
