@@ -4,7 +4,7 @@
 ## (C) Navid Momtahen - 2026
 
 ## Binds the external `strtod` function.
-extern "C" fn strtod(s str, end ptr(u8)) f64 :: "strtod"
+extern "C" fn strtod(s str) f64 :: "oc_strtod"
 ## Binds the external `oc_fmt_f64` function.
 extern "C" fn oc_fmt_f64(v f64) str :: "oc_fmt_f64"
 
@@ -553,7 +553,7 @@ export fn parse_f64(text str) Result(f64, Err):
             return Err.Message("invalid float")
     if i != text.len:
         return Err.Message("invalid float")
-    return Fine(strtod(text, 0 as ptr(u8)))
+    return Fine(strtod(text))
 
 export fn builder() ref StringBuilder:
     ## Returns `builder`.

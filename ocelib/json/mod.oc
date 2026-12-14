@@ -4,7 +4,7 @@
 ## (C) Navid Momtahen - 2026
 
 ## Binds the external `strtod` function.
-extern "C" fn strtod(s str, end ptr(u8)) f64 :: "strtod"
+extern "C" fn strtod(s str) f64 :: "oc_strtod"
 ## Binds the external `oc_fmt_i64` function.
 extern "C" fn oc_fmt_i64(v i64) str :: "oc_fmt_i64"
 ## Binds the external `oc_fmt_f64` function.
@@ -212,7 +212,7 @@ fn parse_number(p ref Parser) Result(Value, Err):
             p.pos += 1
     var token = slice_str(p.text, start, p.pos)
     if is_float:
-        var real = strtod(token, 0 as ptr(u8))
+        var real = strtod(token)
         if real - real != 0.0:
             return Err.Message("number is not finite")
         return Fine(Value.Float(real))

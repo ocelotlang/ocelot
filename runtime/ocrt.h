@@ -141,6 +141,7 @@ double oc_abs_f64(double v);
 intptr_t oc_abs_isize(intptr_t v);
 int32_t oc_f64_is_nan(double v);
 int32_t oc_f64_is_inf(double v);
+double oc_strtod(const char *s);
 
 int8_t oc_min_i8(int8_t a, int8_t b);
 int16_t oc_min_i16(int16_t a, int16_t b);

@@ -1326,7 +1326,7 @@ fn cleanup(opts: &Options, dir: &Path) {
     }
 }
 
-const SOURCE_PRELUDE: &str = "#if defined(_WIN32)\n#define _CRT_RAND_S\n#endif\n#if !defined(_WIN32)\n#ifndef _POSIX_C_SOURCE\n#define _POSIX_C_SOURCE 200809L\n#endif\n#ifndef _DEFAULT_SOURCE\n#define _DEFAULT_SOURCE 1\n#endif\n#if defined(__APPLE__)\n#ifndef _DARWIN_C_SOURCE\n#define _DARWIN_C_SOURCE 1\n#endif\n#endif\n#endif\n#include <stdio.h>\n#include <stdlib.h>\n#if defined(_WIN32) && defined(_MSC_VER)\n#include <io.h>\n#define isatty _isatty\n#else\n#include <unistd.h>\n#endif\n";
+const SOURCE_PRELUDE: &str = "#if defined(_WIN32)\n#define _CRT_RAND_S\n#endif\n#if !defined(_WIN32)\n#ifndef _POSIX_C_SOURCE\n#define _POSIX_C_SOURCE 200809L\n#endif\n#ifndef _DEFAULT_SOURCE\n#define _DEFAULT_SOURCE 1\n#endif\n#if defined(__linux__)\n#ifndef _GNU_SOURCE\n#define _GNU_SOURCE 1\n#endif\n#endif\n#if defined(__APPLE__)\n#ifndef _DARWIN_C_SOURCE\n#define _DARWIN_C_SOURCE 1\n#endif\n#endif\n#endif\n#include <stdio.h>\n#include <stdlib.h>\n#if defined(_WIN32) && defined(_MSC_VER)\n#include <io.h>\n#define isatty _isatty\n#else\n#include <unistd.h>\n#endif\n";
 
 const BUNDLE_LIBC_EXTERNS: &[&str] = &[
     "snprintf",

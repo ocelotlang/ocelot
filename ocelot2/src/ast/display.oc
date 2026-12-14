@@ -14,7 +14,7 @@ const:
     OPERATOR = "\x1b[1;37m"
 
 extern "C" fn snprintf(buf ptr(u8), n usize, fmt str, ...) i32 :: "snprintf"
-extern "C" fn strtod(s str, end ptr(u8)) f64 :: "strtod"
+extern "C" fn strtod(s str) f64 :: "oc_strtod"
 
 type Node:
     text     str
@@ -759,7 +759,7 @@ fn debug_float(v f64) str:
         var n = snprintf(buf.ptr(), 63, fmt, v)
         if n > 0:
             var s = util.str_sub(buf.to_str(), 0, n)
-            var back = strtod(s, 0 as ptr(u8))
+            var back = strtod(s)
             if back == v:
                 text = s
                 break

@@ -4,7 +4,7 @@
 ## (C) Navid Momtahen - 2026
 
 ## Binds the external `strtod` function.
-extern "C" fn strtod(s str, end ptr(u8)) f64 :: "strtod"
+extern "C" fn strtod(s str) f64 :: "oc_strtod"
 
 ## Binds the external `oc_fmt_i64` function.
 extern "C" fn oc_fmt_i64(v i64) str :: "oc_fmt_i64"
@@ -230,7 +230,7 @@ fn parse_scalar(text str) Result(Value, Err):
                 if data[i] == 46 or data[i] == 101 or data[i] == 69:
                     has_dot = true
             if has_dot and numeric_start(value):
-                return Fine(Value.Float(strtod(value, 0 as ptr(u8))))
+                return Fine(Value.Float(strtod(value)))
     return Fine(Value.Str(value))
 
 fn parse_block(p ref Parser, indent usize) Result(Value, Err):
