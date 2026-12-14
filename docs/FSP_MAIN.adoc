@@ -1,0 +1,764 @@
+= Ocelot Processes and Systems: Revision 2A — Practical Surface, Explicit States
+:toc: left
+:toclevels: 3
+:sectnums:
+:source-highlighter: rouge
+:icons: font
+
+[abstract]
+Draft proposal for an FSP/CSP-style layer on top of Ocelot's `chan`, `spawn` and `enum`/`match`. Part 1 defines *sequential processes* (`pro`). Part 2 defines *composition* (`group`) and the checks the compiler runs over a composed system. Part 3 is a complete program that must compile (and pass every check) if the implementation is correct.
+
+== Status and conventions
+
+This is a design document, not a description of the current compiler. Anything that goes beyond the published Ocelot docs is new. Items that depend on runtime features are marked *ASSUMPTION*. The layer is opt-in: ordinary Ocelot functions, `chan`, `spawn`, `par for`, `match`, and `defer` cleanup blocks keep their current meaning.
+
+This revision keeps the explicit `state`/`on`/`go`/`stop` machine because it is the verified core, but replaces simulated surface syntax with ordinary Ocelot values. Timeouts are ordinary `i64` millisecond expressions (the same unit as `std/time.sleep_ms`), `check:` entries are call-shaped, and the worked example passes its timeout as a parameter rather than writing a pseudo literal such as `5s`.
+
+=== Spelling of keywords and contextual words
+
+Most words below are *contextual*: they are recognised only in the grammar position shown and remain ordinary identifiers everywhere else. This matters because Ocelot already uses words such as `state`, `on`, `ignore`, `after`, `stop`, and `run` as identifiers and standard-library names (`signal.on`, `signal.ignore`, `process.run`). They must not become global lexer keywords.
+
+[cols="2,1,4",options="header"]
+|===
+| Concept | Spelling | Scope and notes
+| process declaration | `pro` | Contextual top-level item; recognised as `pro IDENT (`.
+| transition | `go` | Contextual inside a `pro` state or handler block. Type `never`.
+| terminal | `stop` | Contextual inside a `pro` state or handler block. Type `never`.
+| state declaration | `state` | Contextual inside a `pro` body.
+| wait for a message | `on` | Contextual inside a waiting state. Outside a `pro`, `on` remains an identifier (`signal.on`).
+| timeout clause | `after` | Contextual inside a waiting state.
+| keep messages queued | `hold` | Replaces the earlier `defer` spelling. `defer` is already an Ocelot keyword for cleanup blocks. Contextual inside a `pro` body or waiting state.
+| drop messages | `ignore` | Contextual inside a waiting state or `pro` body. Outside a `pro`, `ignore` remains an identifier (`signal.ignore`).
+| peer-closed arm | `closed` | Contextual keyword; only valid as an `on` arm.
+| composition declaration | `group` | Contextual top-level item; recognised as `group IDENT (`.
+| channel block | `link` | Contextual; only valid in `group`.
+| instance block | `run` | Contextual; only valid in `group`. Existing functions named `run` are unaffected.
+| property block | `check` | Contextual; only valid in `group`.
+| endpoint qualifiers | `recv`, `send` | Contextual; only valid immediately before `chan(...)` in `pro` or `group` parameter types. Existing `chan` methods `send`, `recv`, `close`, and `len` are unchanged.
+|===
+
+All examples use the revised spelling `hold`; it means what the previous draft called `defer`.
+
+=== Assumptions about existing Ocelot
+
+* `chan(T)(capacity)` is bounded, MPMC, and `recv()` yields `None` once closed and drained (documented). The runtime clamps a capacity of `0` to `1` (`runtime/ocrt.c`), so there is no rendezvous today. All examples use capacity `>= 1`. See <<Open questions>>.
+* A send on a closed channel aborts (documented).
+* `join()` consumes a future for local variables and simple aliases (`E0423` in `src/sem/checker.oc`). An unjoined future is not diagnosed today. The endpoint split rule in <<Endpoints>> uses a similar local-binding check, but is stricter about escape.
+* `match` uses unqualified variant names in patterns (`Circle(r)`, `_`) and qualified constructors in expressions (`Shape.Circle(2.5)`). The `on` arms below deliberately support only top-level variant patterns plus `closed`, not nested patterns or wildcard arms, so the checker can require exact exhaustiveness.
+* An `enum` variant carries one payload type (`Variant(Type)`); multi-field payloads are written as a `type` struct and passed as that single payload.
+* Error codes in the existing compiler use `E00xx`–`E04xx` and `E09xx`. New `pro` diagnostics reserve `E0501`–`E0515`; new `group` diagnostics reserve `E0601`–`E0609`. These do not collide with current codes.
+* *ASSUMPTION*: a waiting state with several `on`/`after` clauses, `on ch.send(v)`, and `ignore` needs a runtime wait across several channels, including timeout and non-blocking send readiness. Today `send` and `recv` block on one channel only. Implementing `pro` therefore needs a small multi-channel select/timed-wait runtime primitive.
+* Timeouts use ordinary Ocelot integer expressions in milliseconds, matching `std/time.sleep_ms(ms i64)` and `std/thread.sleep_ms(ms i64)`. No duration literal or new lexer token is needed. `spawn` of a `pro`/`group` can reuse the existing future/thread machinery initially; a task scheduler is an optimization, not a prerequisite.
+* No new global keywords are needed. The existing `defer` keyword is left untouched; `pro`, `group`, `state`, `on`, `after`, `go`, `stop`, `hold`, `ignore`, `closed`, `link`, `run`, `check`, `recv`, and `send` are parsed contextually.
+
+=== Names and qualification
+
+Every name introduced by the new syntax is declared in a visible place:
+
+* `pro` and `group` parameters introduce names in that declaration's body.
+* A state parameter list (`state Sending(s str)`) introduces names only for that state. `go Sending(v)` supplies their values explicitly; state parameters are read-only bindings, and temporary mutable locals use ordinary `var` declarations inside the state. The initial state must be parameterless (`E0513`), so no state parameter is ever initialised implicitly; initial values are established by a parameterless step state that calls `go`.
+* `on` arm bindings follow `match`: `Page(response)` introduces `response` in that arm block, `Stop` introduces nothing, and `closed` introduces nothing. Pattern arms use unqualified variant names; constructors in expressions and `send` arguments must be qualified with the enum name (`Inbound.Get(req)`, `Reply.NotFound`).
+* `link:` and `run:` entries declare their left-hand names, as entries in a `var:` block do. Link names are visible only in that `group`; instance names are used only by that group's `check:` block.
+* `check:` refers to an instance declared in the same group's `run:` block and to a state declared in that instance's `pro` (`conn.Closing`). There is no cross-group name lookup.
+* There is no implicit enum wrapper for channel element types. A `recv` channel must carry an explicit enum type (`E0510`).
+
+=== Implementation footprint
+
+The proposal is intended to be implementable as a new front-end layer plus a checker pass, not as a rewrite of Ocelot's concurrency primitives:
+
+* Lexer/parser/AST: contextual item/state/wait forms for `pro` and `group`; endpoint direction on parameter types; ordinary `i64` expression for `after`; `never`-typed `go`/`stop`.
+* Semantic analysis: state-graph builder for `pro`; endpoint linearity/split check; `group` flattening and structural checks; product-state exploration for behavioural checks.
+* Lowering/runtime: a `pro` lowers to a state-machine function/loop over its states; a `group` allocates links and starts its `pro` instances; the existing channel, future, and thread runtime is reused, with the select/timed-wait primitive noted above.
+
+== Part 1: Sequential processes (`pro`)
+
+A `pro` is a state machine that owns its channel endpoints and communicates only through them. Data moves between states only through state parameters. There are no process-level mutable variables. This mirrors FSP's parameterised processes and is what makes the machine analysable.
+
+=== A minimal process
+
+[source,ocelot]
+----
+enum Line:
+    Text(str)
+
+pro echo(input recv chan(Line), output send chan(Line)):
+    ## Copies lines from `input` to `output` until `input` closes.
+    hold input                    # default for every waiting state that doesn't `on input`
+
+    state Ready:
+        on input:
+            Text(s):
+                go Sending(s)
+            closed:
+                go Done
+
+    state Sending(s str):
+        on output.send(Line.Text(s)):
+            go Ready
+
+    state Done:
+        stop
+----
+
+Reading it:
+
+* `Ready` is a *waiting state*. It blocks until one of its `on` clauses can fire.
+* `Sending(s str)` is a waiting state with a send alternative. While it waits for `output` to accept the line it does not consume from `input`, so `hold input` applies.
+* `Done` is a *step state*. It runs straight through and ends in `stop`.
+* The first state declared (`Ready`) is the initial state and therefore has no parameters.
+
+=== Grammar
+
+Notation: `{x}` zero or more, `[x]` optional, `x+` one or more. Indentation is handled as in the rest of Ocelot. Words listed as contextual in the table above are matched as identifiers in these grammar positions, not reserved tokens.
+
+[source]
+----
+pro_decl      = "pro" IDENT "(" params ")" ":" NL INDENT
+                  [docstring]
+                  { disposition }            # pro-level defaults
+                  state_decl+
+                DEDENT
+
+disposition   = ("hold" | "ignore") IDENT NL
+
+state_decl    = "state" IDENT [ "(" params ")" ] ":" NL INDENT state_body DEDENT
+
+state_body    = wait_body | step_body
+
+wait_body     = { disposition }
+                { wait_clause }+
+wait_clause   = on_recv | on_send | after_clause
+
+on_recv       = "on" IDENT ":" NL INDENT arm+ DEDENT
+arm           = ( VARIANT [ "(" (IDENT | "_") ")" ] | "closed" ) ":" block
+on_send       = "on" IDENT "." "send" "(" expr ")" ":" block
+after_clause  = "after" expr ":" block       # i64 milliseconds
+
+step_body     = { statement }                # restricted statements; every path ends in a transition
+
+block         = NL INDENT { statement } DEDENT   # every path ends in a transition
+transition    = "go" IDENT [ "(" args ")" ] | "stop"
+
+endpoint_type = ( "recv" | "send" ) "chan" "(" type ")"
+----
+
+`params` and `args` use Ocelot's name-then-type parameter syntax (`value i32`). `step_body` and `block` accept the sequential statement subset described under <<States>>; declarations and control flow that stay within the state are allowed, while new concurrency constructs and unbounded loops are not.
+
+=== Endpoints
+
+A `pro` parameter may have type `recv chan(T)` or `send chan(T)`. These are the two ends of a `chan(T)`.
+
+Inside a `pro`:
+
+* A `recv` endpoint is used only in `on ch:` clauses and in `hold ch`/`ignore ch` dispositions.
+* A `send` endpoint is used in `on ch.send(v):` clauses, in `ch.send(v)` statements in step states, and in `ch.close()`.
+* An endpoint cannot be stored in a variable, field, vector, or state parameter, returned, passed to an ordinary function, or otherwise captured. This is what lets the compiler say "this process is the only holder of this end". Violations are `E0507`.
+* A `send` endpoint may be closed explicitly at most once (`ch.close()`). After `close()` it cannot be used again (`E0507`).
+
+*Split rule for ordinary code.* In ordinary Ocelot code a plain `chan(T)` value keeps its current MPMC behaviour: repeated `.send()`/`.recv()` calls are allowed. The split rule applies when a plain `chan(T)` value is handed to a `recv` or `send` parameter of a `pro` or `group` (for example in `spawn`):
+
+* Handing the value to a `send` parameter consumes the send end; after that the plain binding cannot be used for `.send()`, `.close()`, or as another `send` argument.
+* Handing the value to a `recv` parameter consumes the receive end; after that the plain binding cannot be used for `.recv()` or as another `recv` argument.
+* One plain binding can supply at most one `recv` end and at most one `send` end, so `spawn echo(c, c)` can split both ends of `c` when the directions match.
+* The same binding may be used for ordinary `.send()`/`.recv()` before a handoff; the handoff moves that end out.
+
+This is checked like double-`join()` tracking, restricted to local bindings and direct arguments. A channel reached through a field, vector, or return value is not an eligible endpoint source in this version (`E0507`); pass a local channel instead. Outside a `group` this split rule is the only protection against a third holder, so it is deliberately strict.
+
+=== States: waiting and step
+
+[cols="1,3,3",options="header"]
+|===
+| | Waiting state | Step state
+| Body | `on`/`after` clauses, preceded by optional dispositions | Ordinary statements
+| Behaviour | Blocks until a clause can fire, then runs that clause's block | Runs to completion, then transitions
+| Receives messages? | Only through its own `on` clauses | No. Incoming messages stay queued.
+|===
+
+A state body is one or the other. Mixing is `E0504`; a waiting state with only dispositions and no `on`/`after` clause is also `E0504`. The reason for the split is semantic: a waiting state is where the process is *observable* to its peers, and a step state is not. The checker in Part 2 depends on that distinction.
+
+Handler blocks (the code under an `on` arm or `after`) are ordinary statements that end in `go` or `stop` on every path.
+
+*ASSUMPTION / restriction.* A state body is the sequential, finite-control part of Ocelot: `var`, assignment, expression statements, `if`/`elif`/`else`, `match` on local data, and calls are allowed. `for`, `par`, `spawn`, `join`, `with`, `defer`, `return`, `break`, `continue`, and nested declarations are rejected inside a `pro` state (`E0514`). Iteration and concurrency are expressed with `go` and `group` instead. This keeps the extracted transition system finite and makes the product exploration in Part 2 tractable. Ordinary functions called from a state may contain loops and other sequential code.
+
+[WARNING]
+====
+Step states may call ordinary functions, and those functions may block (file I/O, for example). While a process is in a step state it cannot react to anything. If prompt reaction matters, hand the work to another `pro` and wait for the result in a waiting state. Calls are treated as atomic and terminating by the verifier; blocking or non-terminating leaf calls are a known limitation, listed in <<Open questions>>.
+====
+
+=== Transitions
+
+`go State(args)` transfers control to `State` and must be in tail position. `stop` ends the process. Both have type `never` (already present in Ocelot's type store), which makes the existing `var x = opt else:` idiom work:
+
+[source,ocelot]
+----
+state Serving(req Request):
+    var page = serve_file(root, req) else:
+        go Replying(Reply.NotFound)       # `else:` block must diverge: `go` does
+    go Replying(Reply.Page(page))
+----
+
+Rules:
+
+* Every control-flow path in a state ends in `go` or `stop` (`E0501`).
+* Nothing follows a transition on the same path (`E0502`).
+* The target must exist and the arguments must match its parameters (`E0503`).
+* State names and state parameters are unique within their `pro` (`E0515`).
+* The first state declared is the initial state and must have no parameters (`E0513`). Use a parameterless step state to choose initial arguments:
+
+[source,ocelot]
+----
+state Start:
+    go Ask(0)
+----
+
+* `go` to the current state is allowed and re-enters it, which resets any `after` timer.
+
+=== `on`: receiving
+
+`on ch:` followed by arms. The element type of `ch` must be an enum (`E0510`); there is no automatic wrapping of non-enum payloads. A payload type that needs to be named should be an explicit `enum` declaration, for example `enum Line: Text(str)`.
+
+Each arm is either an unqualified variant name or `closed`:
+
+* A variant with a payload requires a binding (`Text(s)` or `Text(_)`); a variant without payload is written bare (`Stop`). Wrong binding shape is part of `E0505`.
+* `closed:` has no binding and runs when the channel is closed and drained, matching `recv()` yielding `None`.
+
+An `on ch:` is *exhaustive* only if it has one arm per variant of the enum *and* a `closed:` arm. Requiring it means every state that listens to a peer must decide what happens when the peer disappears. Missing or duplicate arms are `E0505`.
+
+Rules:
+
+* A channel may appear in at most one `on` per state (`E0509`).
+* When several clauses are ready the choice is nondeterministic in the model. In implementation, `-deterministic` picks the first ready clause in declaration order.
+* Messages on one channel are consumed strictly in FIFO order. There is no selective receive within a channel.
+
+=== `on ch.send(v)`: sending
+
+`v` is evaluated once, on entry to the state. The clause fires when the channel accepts the value, then its block runs. This lets a process keep reacting to other events (such as a drain request) while a peer is slow to accept.
+
+Prefer `on ch.send(v)` in waiting states. A bare `ch.send(v)` in a step state blocks while the channel is full, and the compiler warns (`E0511`).
+
+=== `hold` and `ignore`: what a waiting state does with other channels
+
+Every waiting state must account for every `recv` endpoint of its `pro`, in exactly one way:
+
+[cols="1,3",options="header"]
+|===
+| Disposition | Meaning in that state
+| `on ch:` | Handle it (exhaustively, see above).
+| `hold ch` | Leave messages queued for a later state.
+| `ignore ch` | Consume and discard messages (including `closed`) while in this state.
+|===
+
+A `hold`/`ignore` at the top of the `pro` is the default for every waiting state. A state-level disposition overrides it, and an `on` overrides both. Dispositions apply only to `recv` endpoints; naming a `send` endpoint is `E0507`. Two dispositions for the same channel at the same level are `E0512`. A waiting state that leaves a `recv` endpoint unaccounted for is `E0506`.
+
+Dispositions apply per channel, not per variant. Per-variant `hold` would mean selective receive inside a FIFO channel, which breaks the ordering the checker relies on.
+
+For the model, `ignore ch` adds silent internal transitions while the process remains in that state: if a message is queued on `ch`, or `ch` is closed, the message/close signal may be discarded without leaving the state. Ignored messages do not reset an `after` timer. `hold ch` simply does not consume and may apply backpressure when the bounded channel fills.
+
+=== `after`: timeouts
+
+`after expr:` runs its block if no other clause fires within the duration measured from entry to the state. `expr` is an ordinary Ocelot expression of type `i64`, evaluated once on entry to the state, giving milliseconds in the same convention as `std/time.sleep_ms`. At most one `after` per state (`E0509`). Entering the state again via `go` resets the timer. Ignored messages do not reset it.
+
+[source,ocelot]
+----
+after timeout_ms:
+    go Finish
+----
+
+=== Closing and stopping
+
+* `ch.close()` on a `send` endpoint closes the channel. Further sends abort, as today. A send endpoint may be closed explicitly at most once (`E0507`).
+* On `stop`, every `send` endpoint the process still holds is closed automatically, and every `recv` endpoint is marked abandoned. Explicitly closed endpoints are not closed twice.
+* A send to a closed channel aborts, as today. A send to a channel whose receiver has stopped is statically rejected inside a `group` (`E0605`). Outside a `group`, current Ocelot channels have no separate "receiver abandoned" state: a late send may be buffered and a later send may block once the channel is full. Use `group` checking or explicit close discipline where this distinction matters. See <<Open questions>>.
+
+=== Starting a process
+
+A `pro` is started with `spawn`, like a function returning `void`; a `pro` is not callable as an ordinary expression:
+
+[source,ocelot]
+----
+var f = spawn echo(input, output)     # Future(void)
+f.join()                              # completes when the process reaches `stop`
+----
+
+=== Static checks for a single `pro`
+
+[cols="1,4,1",options="header"]
+|===
+| Code | Rule | Severity
+| `E0501` | A path through a state ends without `go` or `stop`. | error
+| `E0502` | Statement after `go` or `stop` on the same path. | error
+| `E0503` | `go` target unknown, or argument count or type mismatch. | error
+| `E0504` | State mixes `on`/`after` with other statements, or is a waiting state with no wait clause. | error
+| `E0505` | `on` is not exhaustive (missing/duplicate variant arm, missing `closed`, or wrong payload binding). | error
+| `E0506` | Waiting state does not account for a `recv` endpoint. | error
+| `E0507` | Endpoint misuse: wrong direction, escape, consumed end, disposition on a send endpoint, or use after close. | error
+| `E0508` | State is unreachable from the initial state. | warning
+| `E0509` | More than one `after`, or a channel appears in two `on` clauses of a state. | error
+| `E0510` | `on` on a channel whose element type is not an enum. | error
+| `E0511` | Bare `send` in a step state. | warning
+| `E0512` | Conflicting dispositions for one channel at one level. | error
+| `E0513` | Initial state has parameters. | error
+| `E0514` | Disallowed construct in a `pro` state (loop, nested concurrency, `with`/`defer`, `return`/`break`/`continue`, nested declaration). | error
+| `E0515` | Duplicate state name or duplicate state/pro parameter name. | error
+|===
+
+(Codes are placeholders in the reserved `E05xx` range. They are chosen only so that examples in Part 3 can name an expected diagnostic.)
+
+== Part 2: Composition (`group`)
+
+A `group` wires `pro` instances together with channels. It plays the role of FSP's parallel composition, but the wiring is explicit, so the compiler can check it structurally and then explore the combined behaviour.
+
+=== A first look
+
+[source,ocelot]
+----
+group pair(drain recv chan(Drain)):
+    ## One connection and its driver. `drain` is the system boundary.
+
+    link:
+        wire    = chan(Inbound)(1)
+        replies = chan(Reply)(1)
+
+    run:
+        conn = connection(wire, replies, drain, "./public")
+        cli  = driver(wire, replies)
+----
+
+As in a `var:` block, each line in `link:` and `run:` declares the name on its left. `wire` and `replies` exist only for this group; `conn` and `cli` are instance names used by this group's `check:` block.
+
+=== Grammar
+
+[source]
+----
+sys_decl    = "group" IDENT "(" params ")" ":" NL INDENT
+                [docstring]
+                [ link_block ]
+                run_block
+                [ check_block ]
+              DEDENT
+
+link_block  = "link" ":" NL INDENT { IDENT "=" "chan" "(" type ")" "(" INT ")" NL } DEDENT
+run_block   = "run"  ":" NL INDENT { IDENT "=" callee "(" args ")" NL } DEDENT
+check_block = "check" ":" NL INDENT { check NL } DEDENT
+
+callee      = IDENT                         # a pro or another group
+check       = IDENT "(" [ args ] ")"       # deadlock_free(), terminates(), reachable(i.S), never(i.S)
+----
+
+=== Links
+
+A `link` entry has the same shape as an entry in a `var:` block, and is a point-to-point channel:
+
+* Exactly one `send` use and exactly one `recv` use across all instances in the `group` (after flattening nested groups). The compiler assigns ends from the parameter directions of the instances that receive the link. It is not necessary to write which end is which.
+* The element types must be identical.
+* The capacity must be a literal of at least 1 (`E0602`). Capacity 0 does not provide rendezvous in the current runtime.
+* Duplicate link names are `E0602`.
+
+This is deliberately narrower than Ocelot's MPMC `chan`. Point-to-point is what makes "this process owns its inbox" true, and it is what the product-state exploration assumes. Worker pools and other fan-in/fan-out designs stay in ordinary Ocelot code. See <<Open questions>> for a possible `fan` construct.
+
+Links are *hidden* by default. Code outside the `group` cannot name them. This is FSP's hiding operator, applied automatically.
+
+=== Instances
+
+`name = callee(args)` creates one instance. Arguments are link names, boundary endpoints, or ordinary values (parameters or literals). `callee` may be a `pro` or another `group`, so systems nest; recursive group instantiation is rejected (`E0601`) to keep expansion finite. Instance names are local to the group and are referenced by `check:`.
+
+A `group` is itself started with `spawn`; it is not callable as an ordinary expression:
+
+[source,ocelot]
+----
+var f = spawn pair(drain)      # Future(void)
+f.join()                       # completes when every instance has stopped
+----
+
+=== Boundary
+
+The parameters of a `group` are its boundary. They follow the same rules as `pro` parameters:
+
+* A boundary endpoint must be passed to exactly one instance (or exactly one nested `group`).
+* A boundary endpoint cannot be used by the `group` itself, only forwarded.
+* Passing a boundary name under a different parameter name in an instance corresponds to FSP's relabeling.
+* Ordinary value parameters are copied to instances; there are no closures, so an instance argument cannot refer to an outer local.
+
+For the purpose of checking, the environment at the boundary is assumed to behave arbitrarily. It may send any message at any time, or never, and may close at any time. A `group` with no boundary (as in Part 3) is a *closed system* and gets the strongest checks.
+
+=== Structural checks
+
+These are cheap and always run:
+
+* Every instance parameter is bound, no extra arguments are supplied, callee names resolve, argument types match, and instance names are unique (`E0601`).
+* Every link has exactly one sender and one receiver, element types agree, capacity is at least 1, and link names are unique (`E0602`).
+* Every boundary endpoint is forwarded exactly once (`E0603`).
+* Every `check:` target names an immediate instance in this group that is a `pro`, and a state declared in that `pro` (`E0609`).
+* Nested groups are flattened to a flat set of `pro` instances and links before behavioural checks.
+
+=== Behavioural checks
+
+The compiler builds the product of the instances' state machines and explores it, up to an implementation-defined bound (`E0608` if the bound is exceeded).
+
+*Abstraction.* To keep this finite:
+
+* A global state is the tuple of each instance's current state, the contents of each link as a sequence of variant tags, and each endpoint's closed or abandoned flag.
+* State parameters and message payloads are *abstracted away*. They are not tracked.
+* Data-dependent branches (`if`, `match` on non-channel data, `else:` unwraps) are treated as nondeterministic choices among the transitions they lead to.
+* `after` is treated as an alternative that is always enabled, without time being modelled.
+* `ignore ch` is modelled by silent internal transitions that discard a queued message or closed signal while staying in the same state.
+* Calls to ordinary functions inside a step/handler block are treated as one atomic internal step that always terminates and does not itself communicate on the group's links.
+
+The abstraction over-approximates behaviour. A reported problem can be spurious (for example when a branch depends on an `i32` counter), but a problem that is *not* reported is real for the accepted subset. A report always carries a trace of the steps that reach it.
+
+*Fairness.* For `terminates`, nondeterministic branches and `after` alternatives are weakly fair: an alternative that stays enabled is eventually taken.
+
+*Always-on checks.*
+
+[cols="1,4,1",options="header"]
+|===
+| Code | Rule | Severity
+| `E0604` | A reachable state in which at least one instance is still running, every running instance is blocked, and no `after` or `ignore` transition can fire. | error
+| `E0605` | A reachable state in which an instance can send to a link whose receiver has stopped. | error
+|===
+
+A step-state `send` on a full link counts as blocked. An instance that has reached `stop` is finished, not blocked, so a state with every instance stopped is normal termination. A running instance in a step state is not blocked because step blocks are assumed to terminate (see the warning in Part 1). A waiting state is blocked when none of its `on` clauses is enabled, it has no `after`, and no `ignore` transition is enabled.
+
+*Optional checks (`check:` block).*
+
+[cols="2,4,1",options="header"]
+|===
+| Check | Meaning | Code
+| `deadlock_free()` | Documents the always-on `E0604` check. Allowed for readability. | `E0604`
+| `terminates()` | Under weak fairness, every maximal run ends with all instances stopped. | `E0606`
+| `reachable(i.S)` | State `S` of instance `i` is reachable. | `E0607`
+| `never(i.S)` | State `S` of instance `i` is not reachable. | `E0607`
+|===
+
+=== Diagnostics for composition
+
+[cols="1,4,1",options="header"]
+|===
+| Code | Rule | Severity
+| `E0601` | Unbound/extra instance argument, unknown or recursive callee, duplicate instance name, or argument type mismatch. | error
+| `E0602` | Link has two senders or two receivers, element types differ, capacity below 1, or duplicate link name. | error
+| `E0603` | Boundary endpoint forwarded zero times, or more than once. | error
+| `E0604` | Deadlock reachable (trace attached). | error
+| `E0605` | Send to a stopped receiver reachable (trace attached). | error
+| `E0606` | `terminates` violated (trace attached). | error
+| `E0607` | `reachable` or `never` violated (trace attached). | error
+| `E0608` | State-space bound exceeded. Suggests smaller capacities. | error
+| `E0609` | Unknown or invalid `check` target (unknown instance/state, or target instance is not a `pro`). | error
+|===
+
+=== Mapping to FSP and CSP
+
+[cols="2,3",options="header"]
+|===
+| FSP / CSP | This proposal
+| action prefix (`a -> P`) | `on` clause or step, then `go`
+| choice | several `on` / `after` clauses in a waiting state
+| parameterised process (`P[i]`) | `state S(n i32)`
+| `STOP` | `stop`
+| parallel composition | `run:` block in a `group`
+| hiding | `link:` entries, hidden by default
+| relabeling | passing a boundary or link under another parameter name
+| `ERROR` state / safety property | `E0605`, `never(...)`
+| progress property | `terminates`, `reachable(...)`
+| synchronous rendezvous | capacity-0 links (see <<Open questions>>)
+|===
+
+== Part 3: Worked example
+
+The program below is a closed system with three processes:
+
+* `client` asks for two files, waits for each reply, then reports that it is finished and lingers until the server closes the reply channel.
+* `connection` serves requests and reacts to a drain message even while a reply is waiting to be accepted.
+* `controller` tells the connection to drain once the client reports it is finished.
+
+It is small enough to hold in your head, and it exercises: waiting and step states (including a parameterless initial `Start` state), `on` with `closed:`, `on ch.send(...)`, pro-level and state-level `hold`, `ignore`, `after`, links, instances, `check`, and `spawn` of a `group`.
+
+=== Source (`session.oc`)
+
+[source,ocelot]
+----
+type Request:
+    path str
+
+type Response:
+    body str
+
+# Messages. Each is an enum so that `on` can be checked for exhaustiveness.
+enum Inbound:
+    Get(Request)
+
+enum Reply:
+    Page(Response)
+    NotFound
+
+enum Drain:
+    Stop
+
+enum Report:
+    Finished
+
+# Ordinary code: processes call plain functions from step states.
+fn serve_file(root str, req Request) Option(Response):
+    if req.path == "/index.html":
+        return Some(Response(root + req.path))
+    return None
+
+pure fn path_of(n i32) str:
+    if n == 0:
+        return "/index.html"
+    return "/missing.txt"
+
+pro connection(wire recv chan(Inbound), out send chan(Reply), drain recv chan(Drain), root str):
+    ## Serves requests until the peer closes, or a drain arrives.
+
+    state Idle:
+        on wire:
+            Get(req):
+                go Serving(req)
+            closed:
+                go Closing
+        on drain:
+            Stop:
+                go Closing
+            closed:
+                go Closing
+
+    state Serving(req Request):
+        var page = serve_file(root, req) else:
+            go Replying(Reply.NotFound)
+        go Replying(Reply.Page(page))
+
+    state Replying(reply Reply):
+        ## A drain arrives even if the client is slow to take the reply.
+        hold wire
+        on out.send(reply):
+            go Idle
+        on drain:
+            Stop:
+                go Closing
+            closed:
+                go Closing
+
+    state Closing:
+        out.close()
+        stop
+
+pro client(wire send chan(Inbound), replies recv chan(Reply), report send chan(Report), timeout_ms i64):
+    ## Asks for two paths, then reports it is finished and waits for the server to hang up.
+    hold replies
+
+    state Start:
+        go Ask(0)
+
+    state Ask(n i32):
+        if n == 2:
+            go Finish
+        go Sending(Request(path_of(n)), n)
+
+    state Sending(req Request, n i32):
+        on wire.send(Inbound.Get(req)):
+            go Waiting(n)
+
+    state Waiting(n i32):
+        on replies:
+            Page(response):
+                print(response.body)
+                go Ask(n + 1)
+            NotFound:
+                print("not found")
+                go Ask(n + 1)
+            closed:
+                stop
+        after timeout_ms:
+            go Finish
+
+    state Finish:
+        on report.send(Report.Finished):
+            go Lingering
+
+    state Lingering:
+        on replies:
+            Page(response):
+                print("late: " + response.body)
+                go Lingering
+            NotFound:
+                go Lingering
+            closed:
+                stop
+
+pro controller(report recv chan(Report), drain send chan(Drain)):
+    ## Drains the connection once the client says it is finished.
+
+    state Watching:
+        on report:
+            Finished:
+                go Draining
+            closed:
+                stop
+
+    state Draining:
+        ignore report
+        on drain.send(Drain.Stop):
+            stop
+
+group session():
+    ## A closed system: one client, one connection, one controller.
+
+    link:
+        wire    = chan(Inbound)(1)
+        replies = chan(Reply)(1)
+        report  = chan(Report)(1)
+        drain   = chan(Drain)(1)
+
+    run:
+        cli  = client(wire, replies, report, 5000)
+        conn = connection(wire, replies, drain, "./public")
+        ctl  = controller(report, drain)
+
+    check:
+        deadlock_free()
+        terminates()
+        reachable(conn.Closing)
+
+fn main():
+    var s = spawn session()
+    s.join()
+----
+
+=== Expected result
+
+* The program compiles with no diagnostics. All structural checks and all always-on and optional behavioural checks pass.
+* Running it prints:
+
+----
+./public/index.html
+not found
+----
+
+The process then exits normally because every instance reached `stop`. The `late:` line is printed only if the client times out waiting for a reply and the reply arrives afterwards.
+
+=== Why the checks pass
+
+These are the reasoning steps the checker has to reproduce. They are also a useful hand-check when debugging the implementation.
+
+* *Exhaustiveness.* Every `on` covers all variants of its enum plus `closed:` (`E0505`), and every payload variant binds its single payload or `_`.
+* *Dispositions.* `connection.Idle` handles both inputs. `connection.Replying` handles `drain` with `on` and holds `wire` explicitly. `client` holds `replies` by default in `Sending` and `Finish`; it handles `replies` with `on` in `Waiting` and `Lingering`. `controller.Draining` accounts for `report` with `ignore report` and so satisfies `E0506`.
+* *No send to a stopped receiver (`E0605`).*
+** `client` sends on `wire` only in `Sending`. By then it has not sent `Finished`, so the controller has not asked the connection to drain, and the connection can only stop after a drain or after `wire` closes. `wire` closes only when `client` stops. `client` stops only after the connection has closed `replies`, and the connection closes `replies` only in `Closing`. The loop has to be entered through a drain, so the connection is still running.
+** `connection` sends on `replies` only in `Replying`, and `client` stops only after `replies` is closed.
+** `controller` sends `Stop` on `drain` only after `Finished`, and the connection cannot have stopped before the first `Stop` for the same reason as above. If `client` stops without sending `Finished` (the `closed:` arm in `Watching`), the controller stops instead of sending, which is why that arm is `stop` and not `go Draining`.
+* *No deadlock (`E0604`).* Every waiting state has at least one clause that some peer can eventually enable. In particular `Lingering` is released by `connection.Closing`, which is released by `controller.Draining`, which is released by `client.Finish`.
+* *`terminates`.* Under weak fairness the `n == 2` branch (reached after two requests via `go`) and the `after timeout_ms` alternative are eventually taken, so `client` reaches `Finish`. The rest follows from the chain above.
+
+=== Negative tests (must fail)
+
+Each of these starts from the program above and must be rejected with the stated diagnostic.
+
+==== Missing `closed:` arm: `E0505`
+
+Delete the last two lines of `controller.Watching`:
+
+[source,diff]
+----
+ state Watching:
+     on report:
+         Finished:
+             go Draining
+-        closed:
+-            stop
+----
+
+Expected: `E0505`, "`on report` in `controller.Watching` is missing arm `closed`".
+
+==== An initial state with parameters: `E0513`
+
+Starting the client from a parameterised state with no initial `go` is rejected:
+
+[source,diff]
+----
+ pro client(wire send chan(Inbound), replies recv chan(Reply), report send chan(Report), timeout_ms i64):
+     ## Asks for two paths, then reports it is finished and waits for the server to hang up.
+     hold replies
+ 
+-    state Start:
+-        go Ask(0)
+-
+     state Ask(n i32):
+----
+
+Expected: `E0513`, "initial state `Ask` must not take parameters; start from a parameterless state and `go` to it".
+
+==== A link used twice: `E0602`
+
+[source,diff]
+----
+ run:
+     cli  = client(wire, replies, report, 5000)
++    cli2 = client(wire, replies, report, 5000)
+     conn = connection(wire, replies, drain, "./public")
+----
+
+Expected: `E0602`, "link `wire` has two senders" (and likewise `replies` has two receivers and `report` has two senders).
+
+==== A timer-driven drain races the connection: `E0605`
+
+The next `group` replaces `controller` by a `reaper` that fires on a timer, and replaces `client` by a one-shot client that stops as soon as it has its reply:
+
+[source,ocelot]
+----
+pro reaper(drain send chan(Drain), timeout_ms i64):
+    state Wait:
+        after timeout_ms:
+            go Kill
+
+    state Kill:
+        on drain.send(Drain.Stop):
+            stop
+
+pro oneshot(wire send chan(Inbound), replies recv chan(Reply)):
+    state Ask:
+        on wire.send(Inbound.Get(Request("/index.html"))):
+            go Waiting
+
+    state Waiting:
+        on replies:
+            Page(response):
+                print(response.body)
+                stop
+            NotFound:
+                stop
+            closed:
+                stop
+
+group bad():
+    link:
+        wire    = chan(Inbound)(1)
+        replies = chan(Reply)(1)
+        drain   = chan(Drain)(1)
+
+    run:
+        cli  = oneshot(wire, replies)
+        conn = connection(wire, replies, drain, "./public")
+        rp   = reaper(drain, 5000)
+----
+
+Expected: `E0605`, with a trace shaped like this:
+
+----
+cli   : Ask -> Waiting -> stop            (closes `wire`)
+conn  : Idle -> Closing -> stop           (on wire: closed)
+rp    : Wait -> Kill -> send on `drain`   (receiver `conn` has stopped)
+----
+
+The model is deliberately blunt here. `after` is "may fire at any time", so the reaper can fire after the connection stopped. The fix in the design is to give the reaper a reason to know the connection is still there (as `controller` does), not to silence the check.
+
+== Open questions
+
+* *Rendezvous.* FSP is synchronous. Capacity 0 links would make `on ch.send(v)` fire only when the receiver is ready, and would shrink the state space the checker has to explore considerably. The current runtime clamps capacity 0 to 1, so this needs runtime support (`oc_chan_new` and the send/receive paths).
+* *Runtime wait primitive.* Multiple `on` clauses, `on ch.send(v)`, `after`, and `ignore` need a select-like wait over channels plus timer wakeups. Until that exists, a compiler could implement waiting states with polling, but that would be slower and less precise.
+* *Abandoned receivers outside groups.* Inside a `group` the checker rejects sends to stopped receivers. Ordinary Ocelot code has no per-endpoint abandoned flag, so a late send outside a `group` can buffer or block. A runtime handshake or close-on-receiver-stop would make E0605 enforceable dynamically too.
+* *Fan-in and fan-out.* `link` is point-to-point. A `merge` or `broadcast` standard process, or a `fan` construct that expands to one, would cover common server shapes without giving up the ownership guarantee.
+* *Late signals.* E0605 forbids a send to a stopped receiver. Real systems have harmless late signals (a drain sent after shutdown). A `lossy` link attribute that drops such sends is the likely escape hatch, but silently dropping messages is exactly what this layer is trying to avoid, so it should be opt-in and visible in the `group`.
+* *Blocking in step states.* Calls such as `serve_file` block the process, and the model treats them as atomic and terminating. Options: an `effect` marker on functions that may block, so the compiler can warn in step states; or a small standard "worker" process for offloading.
+* *Data in the model.* Abstracting state parameters can create spurious reports for counter-driven protocols. Candidates: bounded integer parameters in the model, or an `assume` annotation on `go`.
+* *Safety monitors.* In FSP, properties are small processes. A `mon` declaration written in the same state syntax, attached to links in a `check` block, would let users state protocol properties ("every `Get` is followed by a reply before the next `Get`") using the language they already know.

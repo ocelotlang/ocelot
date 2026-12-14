@@ -1,0 +1,1932 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta http-equiv="X-UA-Compatible" content="IE=edge">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="generator" content="Asciidoctor 2.0.20">
+<title>Ocelot Processes and Systems: Revision 2A — Practical Surface, Explicit States</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css?family=Open+Sans:300,300italic,400,400italic,600,600italic%7CNoto+Serif:400,400italic,700,700italic%7CDroid+Sans+Mono:400,700">
+<style>
+/*! Asciidoctor default stylesheet | MIT License | https://asciidoctor.org */
+/* Uncomment the following line when using as a custom stylesheet */
+/* @import "https://fonts.googleapis.com/css?family=Open+Sans:300,300italic,400,400italic,600,600italic%7CNoto+Serif:400,400italic,700,700italic%7CDroid+Sans+Mono:400,700"; */
+html{font-family:sans-serif;-webkit-text-size-adjust:100%}
+a{background:none}
+a:focus{outline:thin dotted}
+a:active,a:hover{outline:0}
+h1{font-size:2em;margin:.67em 0}
+b,strong{font-weight:bold}
+abbr{font-size:.9em}
+abbr[title]{cursor:help;border-bottom:1px dotted #dddddf;text-decoration:none}
+dfn{font-style:italic}
+hr{height:0}
+mark{background:#ff0;color:#000}
+code,kbd,pre,samp{font-family:monospace;font-size:1em}
+pre{white-space:pre-wrap}
+q{quotes:"\201C" "\201D" "\2018" "\2019"}
+small{font-size:80%}
+sub,sup{font-size:75%;line-height:0;position:relative;vertical-align:baseline}
+sup{top:-.5em}
+sub{bottom:-.25em}
+img{border:0}
+svg:not(:root){overflow:hidden}
+figure{margin:0}
+audio,video{display:inline-block}
+audio:not([controls]){display:none;height:0}
+fieldset{border:1px solid silver;margin:0 2px;padding:.35em .625em .75em}
+legend{border:0;padding:0}
+button,input,select,textarea{font-family:inherit;font-size:100%;margin:0}
+button,input{line-height:normal}
+button,select{text-transform:none}
+button,html input[type=button],input[type=reset],input[type=submit]{-webkit-appearance:button;cursor:pointer}
+button[disabled],html input[disabled]{cursor:default}
+input[type=checkbox],input[type=radio]{padding:0}
+button::-moz-focus-inner,input::-moz-focus-inner{border:0;padding:0}
+textarea{overflow:auto;vertical-align:top}
+table{border-collapse:collapse;border-spacing:0}
+*,::before,::after{box-sizing:border-box}
+html,body{font-size:100%}
+body{background:#fff;color:rgba(0,0,0,.8);padding:0;margin:0;font-family:"Noto Serif","DejaVu Serif",serif;line-height:1;position:relative;cursor:auto;-moz-tab-size:4;-o-tab-size:4;tab-size:4;word-wrap:anywhere;-moz-osx-font-smoothing:grayscale;-webkit-font-smoothing:antialiased}
+a:hover{cursor:pointer}
+img,object,embed{max-width:100%;height:auto}
+object,embed{height:100%}
+img{-ms-interpolation-mode:bicubic}
+.left{float:left!important}
+.right{float:right!important}
+.text-left{text-align:left!important}
+.text-right{text-align:right!important}
+.text-center{text-align:center!important}
+.text-justify{text-align:justify!important}
+.hide{display:none}
+img,object,svg{display:inline-block;vertical-align:middle}
+textarea{height:auto;min-height:50px}
+select{width:100%}
+.subheader,.admonitionblock td.content>.title,.audioblock>.title,.exampleblock>.title,.imageblock>.title,.listingblock>.title,.literalblock>.title,.stemblock>.title,.openblock>.title,.paragraph>.title,.quoteblock>.title,table.tableblock>.title,.verseblock>.title,.videoblock>.title,.dlist>.title,.olist>.title,.ulist>.title,.qlist>.title,.hdlist>.title{line-height:1.45;color:#7a2518;font-weight:400;margin-top:0;margin-bottom:.25em}
+div,dl,dt,dd,ul,ol,li,h1,h2,h3,#toctitle,.sidebarblock>.content>.title,h4,h5,h6,pre,form,p,blockquote,th,td{margin:0;padding:0}
+a{color:#2156a5;text-decoration:underline;line-height:inherit}
+a:hover,a:focus{color:#1d4b8f}
+a img{border:0}
+p{line-height:1.6;margin-bottom:1.25em;text-rendering:optimizeLegibility}
+p aside{font-size:.875em;line-height:1.35;font-style:italic}
+h1,h2,h3,#toctitle,.sidebarblock>.content>.title,h4,h5,h6{font-family:"Open Sans","DejaVu Sans",sans-serif;font-weight:300;font-style:normal;color:#ba3925;text-rendering:optimizeLegibility;margin-top:1em;margin-bottom:.5em;line-height:1.0125em}
+h1 small,h2 small,h3 small,#toctitle small,.sidebarblock>.content>.title small,h4 small,h5 small,h6 small{font-size:60%;color:#e99b8f;line-height:0}
+h1{font-size:2.125em}
+h2{font-size:1.6875em}
+h3,#toctitle,.sidebarblock>.content>.title{font-size:1.375em}
+h4,h5{font-size:1.125em}
+h6{font-size:1em}
+hr{border:solid #dddddf;border-width:1px 0 0;clear:both;margin:1.25em 0 1.1875em}
+em,i{font-style:italic;line-height:inherit}
+strong,b{font-weight:bold;line-height:inherit}
+small{font-size:60%;line-height:inherit}
+code{font-family:"Droid Sans Mono","DejaVu Sans Mono",monospace;font-weight:400;color:rgba(0,0,0,.9)}
+ul,ol,dl{line-height:1.6;margin-bottom:1.25em;list-style-position:outside;font-family:inherit}
+ul,ol{margin-left:1.5em}
+ul li ul,ul li ol{margin-left:1.25em;margin-bottom:0}
+ul.circle{list-style-type:circle}
+ul.disc{list-style-type:disc}
+ul.square{list-style-type:square}
+ul.circle ul:not([class]),ul.disc ul:not([class]),ul.square ul:not([class]){list-style:inherit}
+ol li ul,ol li ol{margin-left:1.25em;margin-bottom:0}
+dl dt{margin-bottom:.3125em;font-weight:bold}
+dl dd{margin-bottom:1.25em}
+blockquote{margin:0 0 1.25em;padding:.5625em 1.25em 0 1.1875em;border-left:1px solid #ddd}
+blockquote,blockquote p{line-height:1.6;color:rgba(0,0,0,.85)}
+@media screen and (min-width:768px){h1,h2,h3,#toctitle,.sidebarblock>.content>.title,h4,h5,h6{line-height:1.2}
+h1{font-size:2.75em}
+h2{font-size:2.3125em}
+h3,#toctitle,.sidebarblock>.content>.title{font-size:1.6875em}
+h4{font-size:1.4375em}}
+table{background:#fff;margin-bottom:1.25em;border:1px solid #dedede;word-wrap:normal}
+table thead,table tfoot{background:#f7f8f7}
+table thead tr th,table thead tr td,table tfoot tr th,table tfoot tr td{padding:.5em .625em .625em;font-size:inherit;color:rgba(0,0,0,.8);text-align:left}
+table tr th,table tr td{padding:.5625em .625em;font-size:inherit;color:rgba(0,0,0,.8)}
+table tr.even,table tr.alt{background:#f8f8f7}
+table thead tr th,table tfoot tr th,table tbody tr td,table tr td,table tfoot tr td{line-height:1.6}
+h1,h2,h3,#toctitle,.sidebarblock>.content>.title,h4,h5,h6{line-height:1.2;word-spacing:-.05em}
+h1 strong,h2 strong,h3 strong,#toctitle strong,.sidebarblock>.content>.title strong,h4 strong,h5 strong,h6 strong{font-weight:400}
+.center{margin-left:auto;margin-right:auto}
+.stretch{width:100%}
+.clearfix::before,.clearfix::after,.float-group::before,.float-group::after{content:" ";display:table}
+.clearfix::after,.float-group::after{clear:both}
+:not(pre).nobreak{word-wrap:normal}
+:not(pre).nowrap{white-space:nowrap}
+:not(pre).pre-wrap{white-space:pre-wrap}
+:not(pre):not([class^=L])>code{font-size:.9375em;font-style:normal!important;letter-spacing:0;padding:.1em .5ex;word-spacing:-.15em;background:#f7f7f8;border-radius:4px;line-height:1.45;text-rendering:optimizeSpeed}
+pre{color:rgba(0,0,0,.9);font-family:"Droid Sans Mono","DejaVu Sans Mono",monospace;line-height:1.45;text-rendering:optimizeSpeed}
+pre code,pre pre{color:inherit;font-size:inherit;line-height:inherit}
+pre>code{display:block}
+pre.nowrap,pre.nowrap pre{white-space:pre;word-wrap:normal}
+em em{font-style:normal}
+strong strong{font-weight:400}
+.keyseq{color:rgba(51,51,51,.8)}
+kbd{font-family:"Droid Sans Mono","DejaVu Sans Mono",monospace;display:inline-block;color:rgba(0,0,0,.8);font-size:.65em;line-height:1.45;background:#f7f7f7;border:1px solid #ccc;border-radius:3px;box-shadow:0 1px 0 rgba(0,0,0,.2),inset 0 0 0 .1em #fff;margin:0 .15em;padding:.2em .5em;vertical-align:middle;position:relative;top:-.1em;white-space:nowrap}
+.keyseq kbd:first-child{margin-left:0}
+.keyseq kbd:last-child{margin-right:0}
+.menuseq,.menuref{color:#000}
+.menuseq b:not(.caret),.menuref{font-weight:inherit}
+.menuseq{word-spacing:-.02em}
+.menuseq b.caret{font-size:1.25em;line-height:.8}
+.menuseq i.caret{font-weight:bold;text-align:center;width:.45em}
+b.button::before,b.button::after{position:relative;top:-1px;font-weight:400}
+b.button::before{content:"[";padding:0 3px 0 2px}
+b.button::after{content:"]";padding:0 2px 0 3px}
+p a>code:hover{color:rgba(0,0,0,.9)}
+#header,#content,#footnotes,#footer{width:100%;margin:0 auto;max-width:62.5em;*zoom:1;position:relative;padding-left:.9375em;padding-right:.9375em}
+#header::before,#header::after,#content::before,#content::after,#footnotes::before,#footnotes::after,#footer::before,#footer::after{content:" ";display:table}
+#header::after,#content::after,#footnotes::after,#footer::after{clear:both}
+#content{margin-top:1.25em}
+#content::before{content:none}
+#header>h1:first-child{color:rgba(0,0,0,.85);margin-top:2.25rem;margin-bottom:0}
+#header>h1:first-child+#toc{margin-top:8px;border-top:1px solid #dddddf}
+#header>h1:only-child,body.toc2 #header>h1:nth-last-child(2){border-bottom:1px solid #dddddf;padding-bottom:8px}
+#header .details{border-bottom:1px solid #dddddf;line-height:1.45;padding-top:.25em;padding-bottom:.25em;padding-left:.25em;color:rgba(0,0,0,.6);display:flex;flex-flow:row wrap}
+#header .details span:first-child{margin-left:-.125em}
+#header .details span.email a{color:rgba(0,0,0,.85)}
+#header .details br{display:none}
+#header .details br+span::before{content:"\00a0\2013\00a0"}
+#header .details br+span.author::before{content:"\00a0\22c5\00a0";color:rgba(0,0,0,.85)}
+#header .details br+span#revremark::before{content:"\00a0|\00a0"}
+#header #revnumber{text-transform:capitalize}
+#header #revnumber::after{content:"\00a0"}
+#content>h1:first-child:not([class]){color:rgba(0,0,0,.85);border-bottom:1px solid #dddddf;padding-bottom:8px;margin-top:0;padding-top:1rem;margin-bottom:1.25rem}
+#toc{border-bottom:1px solid #e7e7e9;padding-bottom:.5em}
+#toc>ul{margin-left:.125em}
+#toc ul.sectlevel0>li>a{font-style:italic}
+#toc ul.sectlevel0 ul.sectlevel1{margin:.5em 0}
+#toc ul{font-family:"Open Sans","DejaVu Sans",sans-serif;list-style-type:none}
+#toc li{line-height:1.3334;margin-top:.3334em}
+#toc a{text-decoration:none}
+#toc a:active{text-decoration:underline}
+#toctitle{color:#7a2518;font-size:1.2em}
+@media screen and (min-width:768px){#toctitle{font-size:1.375em}
+body.toc2{padding-left:15em;padding-right:0}
+#toc.toc2{margin-top:0!important;background:#f8f8f7;position:fixed;width:15em;left:0;top:0;border-right:1px solid #e7e7e9;border-top-width:0!important;border-bottom-width:0!important;z-index:1000;padding:1.25em 1em;height:100%;overflow:auto}
+#toc.toc2 #toctitle{margin-top:0;margin-bottom:.8rem;font-size:1.2em}
+#toc.toc2>ul{font-size:.9em;margin-bottom:0}
+#toc.toc2 ul ul{margin-left:0;padding-left:1em}
+#toc.toc2 ul.sectlevel0 ul.sectlevel1{padding-left:0;margin-top:.5em;margin-bottom:.5em}
+body.toc2.toc-right{padding-left:0;padding-right:15em}
+body.toc2.toc-right #toc.toc2{border-right-width:0;border-left:1px solid #e7e7e9;left:auto;right:0}}
+@media screen and (min-width:1280px){body.toc2{padding-left:20em;padding-right:0}
+#toc.toc2{width:20em}
+#toc.toc2 #toctitle{font-size:1.375em}
+#toc.toc2>ul{font-size:.95em}
+#toc.toc2 ul ul{padding-left:1.25em}
+body.toc2.toc-right{padding-left:0;padding-right:20em}}
+#content #toc{border:1px solid #e0e0dc;margin-bottom:1.25em;padding:1.25em;background:#f8f8f7;border-radius:4px}
+#content #toc>:first-child{margin-top:0}
+#content #toc>:last-child{margin-bottom:0}
+#footer{max-width:none;background:rgba(0,0,0,.8);padding:1.25em}
+#footer-text{color:hsla(0,0%,100%,.8);line-height:1.44}
+#content{margin-bottom:.625em}
+.sect1{padding-bottom:.625em}
+@media screen and (min-width:768px){#content{margin-bottom:1.25em}
+.sect1{padding-bottom:1.25em}}
+.sect1:last-child{padding-bottom:0}
+.sect1+.sect1{border-top:1px solid #e7e7e9}
+#content h1>a.anchor,h2>a.anchor,h3>a.anchor,#toctitle>a.anchor,.sidebarblock>.content>.title>a.anchor,h4>a.anchor,h5>a.anchor,h6>a.anchor{position:absolute;z-index:1001;width:1.5ex;margin-left:-1.5ex;display:block;text-decoration:none!important;visibility:hidden;text-align:center;font-weight:400}
+#content h1>a.anchor::before,h2>a.anchor::before,h3>a.anchor::before,#toctitle>a.anchor::before,.sidebarblock>.content>.title>a.anchor::before,h4>a.anchor::before,h5>a.anchor::before,h6>a.anchor::before{content:"\00A7";font-size:.85em;display:block;padding-top:.1em}
+#content h1:hover>a.anchor,#content h1>a.anchor:hover,h2:hover>a.anchor,h2>a.anchor:hover,h3:hover>a.anchor,#toctitle:hover>a.anchor,.sidebarblock>.content>.title:hover>a.anchor,h3>a.anchor:hover,#toctitle>a.anchor:hover,.sidebarblock>.content>.title>a.anchor:hover,h4:hover>a.anchor,h4>a.anchor:hover,h5:hover>a.anchor,h5>a.anchor:hover,h6:hover>a.anchor,h6>a.anchor:hover{visibility:visible}
+#content h1>a.link,h2>a.link,h3>a.link,#toctitle>a.link,.sidebarblock>.content>.title>a.link,h4>a.link,h5>a.link,h6>a.link{color:#ba3925;text-decoration:none}
+#content h1>a.link:hover,h2>a.link:hover,h3>a.link:hover,#toctitle>a.link:hover,.sidebarblock>.content>.title>a.link:hover,h4>a.link:hover,h5>a.link:hover,h6>a.link:hover{color:#a53221}
+details,.audioblock,.imageblock,.literalblock,.listingblock,.stemblock,.videoblock{margin-bottom:1.25em}
+details{margin-left:1.25rem}
+details>summary{cursor:pointer;display:block;position:relative;line-height:1.6;margin-bottom:.625rem;outline:none;-webkit-tap-highlight-color:transparent}
+details>summary::-webkit-details-marker{display:none}
+details>summary::before{content:"";border:solid transparent;border-left:solid;border-width:.3em 0 .3em .5em;position:absolute;top:.5em;left:-1.25rem;transform:translateX(15%)}
+details[open]>summary::before{border:solid transparent;border-top:solid;border-width:.5em .3em 0;transform:translateY(15%)}
+details>summary::after{content:"";width:1.25rem;height:1em;position:absolute;top:.3em;left:-1.25rem}
+.admonitionblock td.content>.title,.audioblock>.title,.exampleblock>.title,.imageblock>.title,.listingblock>.title,.literalblock>.title,.stemblock>.title,.openblock>.title,.paragraph>.title,.quoteblock>.title,table.tableblock>.title,.verseblock>.title,.videoblock>.title,.dlist>.title,.olist>.title,.ulist>.title,.qlist>.title,.hdlist>.title{text-rendering:optimizeLegibility;text-align:left;font-family:"Noto Serif","DejaVu Serif",serif;font-size:1rem;font-style:italic}
+table.tableblock.fit-content>caption.title{white-space:nowrap;width:0}
+.paragraph.lead>p,#preamble>.sectionbody>[class=paragraph]:first-of-type p{font-size:1.21875em;line-height:1.6;color:rgba(0,0,0,.85)}
+.admonitionblock>table{border-collapse:separate;border:0;background:none;width:100%}
+.admonitionblock>table td.icon{text-align:center;width:80px}
+.admonitionblock>table td.icon img{max-width:none}
+.admonitionblock>table td.icon .title{font-weight:bold;font-family:"Open Sans","DejaVu Sans",sans-serif;text-transform:uppercase}
+.admonitionblock>table td.content{padding-left:1.125em;padding-right:1.25em;border-left:1px solid #dddddf;color:rgba(0,0,0,.6);word-wrap:anywhere}
+.admonitionblock>table td.content>:last-child>:last-child{margin-bottom:0}
+.exampleblock>.content{border:1px solid #e6e6e6;margin-bottom:1.25em;padding:1.25em;background:#fff;border-radius:4px}
+.sidebarblock{border:1px solid #dbdbd6;margin-bottom:1.25em;padding:1.25em;background:#f3f3f2;border-radius:4px}
+.sidebarblock>.content>.title{color:#7a2518;margin-top:0;text-align:center}
+.exampleblock>.content>:first-child,.sidebarblock>.content>:first-child{margin-top:0}
+.exampleblock>.content>:last-child,.exampleblock>.content>:last-child>:last-child,.exampleblock>.content .olist>ol>li:last-child>:last-child,.exampleblock>.content .ulist>ul>li:last-child>:last-child,.exampleblock>.content .qlist>ol>li:last-child>:last-child,.sidebarblock>.content>:last-child,.sidebarblock>.content>:last-child>:last-child,.sidebarblock>.content .olist>ol>li:last-child>:last-child,.sidebarblock>.content .ulist>ul>li:last-child>:last-child,.sidebarblock>.content .qlist>ol>li:last-child>:last-child{margin-bottom:0}
+.literalblock pre,.listingblock>.content>pre{border-radius:4px;overflow-x:auto;padding:1em;font-size:.8125em}
+@media screen and (min-width:768px){.literalblock pre,.listingblock>.content>pre{font-size:.90625em}}
+@media screen and (min-width:1280px){.literalblock pre,.listingblock>.content>pre{font-size:1em}}
+.literalblock pre,.listingblock>.content>pre:not(.highlight),.listingblock>.content>pre[class=highlight],.listingblock>.content>pre[class^="highlight "]{background:#f7f7f8}
+.literalblock.output pre{color:#f7f7f8;background:rgba(0,0,0,.9)}
+.listingblock>.content{position:relative}
+.listingblock code[data-lang]::before{display:none;content:attr(data-lang);position:absolute;font-size:.75em;top:.425rem;right:.5rem;line-height:1;text-transform:uppercase;color:inherit;opacity:.5}
+.listingblock:hover code[data-lang]::before{display:block}
+.listingblock.terminal pre .command::before{content:attr(data-prompt);padding-right:.5em;color:inherit;opacity:.5}
+.listingblock.terminal pre .command:not([data-prompt])::before{content:"$"}
+.listingblock pre.highlightjs{padding:0}
+.listingblock pre.highlightjs>code{padding:1em;border-radius:4px}
+.listingblock pre.prettyprint{border-width:0}
+.prettyprint{background:#f7f7f8}
+pre.prettyprint .linenums{line-height:1.45;margin-left:2em}
+pre.prettyprint li{background:none;list-style-type:inherit;padding-left:0}
+pre.prettyprint li code[data-lang]::before{opacity:1}
+pre.prettyprint li:not(:first-child) code[data-lang]::before{display:none}
+table.linenotable{border-collapse:separate;border:0;margin-bottom:0;background:none}
+table.linenotable td[class]{color:inherit;vertical-align:top;padding:0;line-height:inherit;white-space:normal}
+table.linenotable td.code{padding-left:.75em}
+table.linenotable td.linenos,pre.pygments .linenos{border-right:1px solid;opacity:.35;padding-right:.5em;-webkit-user-select:none;-moz-user-select:none;-ms-user-select:none;user-select:none}
+pre.pygments span.linenos{display:inline-block;margin-right:.75em}
+.quoteblock{margin:0 1em 1.25em 1.5em;display:table}
+.quoteblock:not(.excerpt)>.title{margin-left:-1.5em;margin-bottom:.75em}
+.quoteblock blockquote,.quoteblock p{color:rgba(0,0,0,.85);font-size:1.15rem;line-height:1.75;word-spacing:.1em;letter-spacing:0;font-style:italic;text-align:justify}
+.quoteblock blockquote{margin:0;padding:0;border:0}
+.quoteblock blockquote::before{content:"\201c";float:left;font-size:2.75em;font-weight:bold;line-height:.6em;margin-left:-.6em;color:#7a2518;text-shadow:0 1px 2px rgba(0,0,0,.1)}
+.quoteblock blockquote>.paragraph:last-child p{margin-bottom:0}
+.quoteblock .attribution{margin-top:.75em;margin-right:.5ex;text-align:right}
+.verseblock{margin:0 1em 1.25em}
+.verseblock pre{font-family:"Open Sans","DejaVu Sans",sans-serif;font-size:1.15rem;color:rgba(0,0,0,.85);font-weight:300;text-rendering:optimizeLegibility}
+.verseblock pre strong{font-weight:400}
+.verseblock .attribution{margin-top:1.25rem;margin-left:.5ex}
+.quoteblock .attribution,.verseblock .attribution{font-size:.9375em;line-height:1.45;font-style:italic}
+.quoteblock .attribution br,.verseblock .attribution br{display:none}
+.quoteblock .attribution cite,.verseblock .attribution cite{display:block;letter-spacing:-.025em;color:rgba(0,0,0,.6)}
+.quoteblock.abstract blockquote::before,.quoteblock.excerpt blockquote::before,.quoteblock .quoteblock blockquote::before{display:none}
+.quoteblock.abstract blockquote,.quoteblock.abstract p,.quoteblock.excerpt blockquote,.quoteblock.excerpt p,.quoteblock .quoteblock blockquote,.quoteblock .quoteblock p{line-height:1.6;word-spacing:0}
+.quoteblock.abstract{margin:0 1em 1.25em;display:block}
+.quoteblock.abstract>.title{margin:0 0 .375em;font-size:1.15em;text-align:center}
+.quoteblock.excerpt>blockquote,.quoteblock .quoteblock{padding:0 0 .25em 1em;border-left:.25em solid #dddddf}
+.quoteblock.excerpt,.quoteblock .quoteblock{margin-left:0}
+.quoteblock.excerpt blockquote,.quoteblock.excerpt p,.quoteblock .quoteblock blockquote,.quoteblock .quoteblock p{color:inherit;font-size:1.0625rem}
+.quoteblock.excerpt .attribution,.quoteblock .quoteblock .attribution{color:inherit;font-size:.85rem;text-align:left;margin-right:0}
+p.tableblock:last-child{margin-bottom:0}
+td.tableblock>.content{margin-bottom:1.25em;word-wrap:anywhere}
+td.tableblock>.content>:last-child{margin-bottom:-1.25em}
+table.tableblock,th.tableblock,td.tableblock{border:0 solid #dedede}
+table.grid-all>*>tr>*{border-width:1px}
+table.grid-cols>*>tr>*{border-width:0 1px}
+table.grid-rows>*>tr>*{border-width:1px 0}
+table.frame-all{border-width:1px}
+table.frame-ends{border-width:1px 0}
+table.frame-sides{border-width:0 1px}
+table.frame-none>colgroup+*>:first-child>*,table.frame-sides>colgroup+*>:first-child>*{border-top-width:0}
+table.frame-none>:last-child>:last-child>*,table.frame-sides>:last-child>:last-child>*{border-bottom-width:0}
+table.frame-none>*>tr>:first-child,table.frame-ends>*>tr>:first-child{border-left-width:0}
+table.frame-none>*>tr>:last-child,table.frame-ends>*>tr>:last-child{border-right-width:0}
+table.stripes-all>*>tr,table.stripes-odd>*>tr:nth-of-type(odd),table.stripes-even>*>tr:nth-of-type(even),table.stripes-hover>*>tr:hover{background:#f8f8f7}
+th.halign-left,td.halign-left{text-align:left}
+th.halign-right,td.halign-right{text-align:right}
+th.halign-center,td.halign-center{text-align:center}
+th.valign-top,td.valign-top{vertical-align:top}
+th.valign-bottom,td.valign-bottom{vertical-align:bottom}
+th.valign-middle,td.valign-middle{vertical-align:middle}
+table thead th,table tfoot th{font-weight:bold}
+tbody tr th{background:#f7f8f7}
+tbody tr th,tbody tr th p,tfoot tr th,tfoot tr th p{color:rgba(0,0,0,.8);font-weight:bold}
+p.tableblock>code:only-child{background:none;padding:0}
+p.tableblock{font-size:1em}
+ol{margin-left:1.75em}
+ul li ol{margin-left:1.5em}
+dl dd{margin-left:1.125em}
+dl dd:last-child,dl dd:last-child>:last-child{margin-bottom:0}
+li p,ul dd,ol dd,.olist .olist,.ulist .ulist,.ulist .olist,.olist .ulist{margin-bottom:.625em}
+ul.checklist,ul.none,ol.none,ul.no-bullet,ol.no-bullet,ol.unnumbered,ul.unstyled,ol.unstyled{list-style-type:none}
+ul.no-bullet,ol.no-bullet,ol.unnumbered{margin-left:.625em}
+ul.unstyled,ol.unstyled{margin-left:0}
+li>p:empty:only-child::before{content:"";display:inline-block}
+ul.checklist>li>p:first-child{margin-left:-1em}
+ul.checklist>li>p:first-child>.fa-square-o:first-child,ul.checklist>li>p:first-child>.fa-check-square-o:first-child{width:1.25em;font-size:.8em;position:relative;bottom:.125em}
+ul.checklist>li>p:first-child>input[type=checkbox]:first-child{margin-right:.25em}
+ul.inline{display:flex;flex-flow:row wrap;list-style:none;margin:0 0 .625em -1.25em}
+ul.inline>li{margin-left:1.25em}
+.unstyled dl dt{font-weight:400;font-style:normal}
+ol.arabic{list-style-type:decimal}
+ol.decimal{list-style-type:decimal-leading-zero}
+ol.loweralpha{list-style-type:lower-alpha}
+ol.upperalpha{list-style-type:upper-alpha}
+ol.lowerroman{list-style-type:lower-roman}
+ol.upperroman{list-style-type:upper-roman}
+ol.lowergreek{list-style-type:lower-greek}
+.hdlist>table,.colist>table{border:0;background:none}
+.hdlist>table>tbody>tr,.colist>table>tbody>tr{background:none}
+td.hdlist1,td.hdlist2{vertical-align:top;padding:0 .625em}
+td.hdlist1{font-weight:bold;padding-bottom:1.25em}
+td.hdlist2{word-wrap:anywhere}
+.literalblock+.colist,.listingblock+.colist{margin-top:-.5em}
+.colist td:not([class]):first-child{padding:.4em .75em 0;line-height:1;vertical-align:top}
+.colist td:not([class]):first-child img{max-width:none}
+.colist td:not([class]):last-child{padding:.25em 0}
+.thumb,.th{line-height:0;display:inline-block;border:4px solid #fff;box-shadow:0 0 0 1px #ddd}
+.imageblock.left{margin:.25em .625em 1.25em 0}
+.imageblock.right{margin:.25em 0 1.25em .625em}
+.imageblock>.title{margin-bottom:0}
+.imageblock.thumb,.imageblock.th{border-width:6px}
+.imageblock.thumb>.title,.imageblock.th>.title{padding:0 .125em}
+.image.left,.image.right{margin-top:.25em;margin-bottom:.25em;display:inline-block;line-height:0}
+.image.left{margin-right:.625em}
+.image.right{margin-left:.625em}
+a.image{text-decoration:none;display:inline-block}
+a.image object{pointer-events:none}
+sup.footnote,sup.footnoteref{font-size:.875em;position:static;vertical-align:super}
+sup.footnote a,sup.footnoteref a{text-decoration:none}
+sup.footnote a:active,sup.footnoteref a:active{text-decoration:underline}
+#footnotes{padding-top:.75em;padding-bottom:.75em;margin-bottom:.625em}
+#footnotes hr{width:20%;min-width:6.25em;margin:-.25em 0 .75em;border-width:1px 0 0}
+#footnotes .footnote{padding:0 .375em 0 .225em;line-height:1.3334;font-size:.875em;margin-left:1.2em;margin-bottom:.2em}
+#footnotes .footnote a:first-of-type{font-weight:bold;text-decoration:none;margin-left:-1.05em}
+#footnotes .footnote:last-of-type{margin-bottom:0}
+#content #footnotes{margin-top:-.625em;margin-bottom:0;padding:.75em 0}
+div.unbreakable{page-break-inside:avoid}
+.big{font-size:larger}
+.small{font-size:smaller}
+.underline{text-decoration:underline}
+.overline{text-decoration:overline}
+.line-through{text-decoration:line-through}
+.aqua{color:#00bfbf}
+.aqua-background{background:#00fafa}
+.black{color:#000}
+.black-background{background:#000}
+.blue{color:#0000bf}
+.blue-background{background:#0000fa}
+.fuchsia{color:#bf00bf}
+.fuchsia-background{background:#fa00fa}
+.gray{color:#606060}
+.gray-background{background:#7d7d7d}
+.green{color:#006000}
+.green-background{background:#007d00}
+.lime{color:#00bf00}
+.lime-background{background:#00fa00}
+.maroon{color:#600000}
+.maroon-background{background:#7d0000}
+.navy{color:#000060}
+.navy-background{background:#00007d}
+.olive{color:#606000}
+.olive-background{background:#7d7d00}
+.purple{color:#600060}
+.purple-background{background:#7d007d}
+.red{color:#bf0000}
+.red-background{background:#fa0000}
+.silver{color:#909090}
+.silver-background{background:#bcbcbc}
+.teal{color:#006060}
+.teal-background{background:#007d7d}
+.white{color:#bfbfbf}
+.white-background{background:#fafafa}
+.yellow{color:#bfbf00}
+.yellow-background{background:#fafa00}
+span.icon>.fa{cursor:default}
+a span.icon>.fa{cursor:inherit}
+.admonitionblock td.icon [class^="fa icon-"]{font-size:2.5em;text-shadow:1px 1px 2px rgba(0,0,0,.5);cursor:default}
+.admonitionblock td.icon .icon-note::before{content:"\f05a";color:#19407c}
+.admonitionblock td.icon .icon-tip::before{content:"\f0eb";text-shadow:1px 1px 2px rgba(155,155,0,.8);color:#111}
+.admonitionblock td.icon .icon-warning::before{content:"\f071";color:#bf6900}
+.admonitionblock td.icon .icon-caution::before{content:"\f06d";color:#bf3400}
+.admonitionblock td.icon .icon-important::before{content:"\f06a";color:#bf0000}
+.conum[data-value]{display:inline-block;color:#fff!important;background:rgba(0,0,0,.8);border-radius:50%;text-align:center;font-size:.75em;width:1.67em;height:1.67em;line-height:1.67em;font-family:"Open Sans","DejaVu Sans",sans-serif;font-style:normal;font-weight:bold}
+.conum[data-value] *{color:#fff!important}
+.conum[data-value]+b{display:none}
+.conum[data-value]::after{content:attr(data-value)}
+pre .conum[data-value]{position:relative;top:-.125em}
+b.conum *{color:inherit!important}
+.conum:not([data-value]):empty{display:none}
+dt,th.tableblock,td.content,div.footnote{text-rendering:optimizeLegibility}
+h1,h2,p,td.content,span.alt,summary{letter-spacing:-.01em}
+p strong,td.content strong,div.footnote strong{letter-spacing:-.005em}
+p,blockquote,dt,td.content,td.hdlist1,span.alt,summary{font-size:1.0625rem}
+p{margin-bottom:1.25rem}
+.sidebarblock p,.sidebarblock dt,.sidebarblock td.content,p.tableblock{font-size:1em}
+.exampleblock>.content{background:#fffef7;border-color:#e0e0dc;box-shadow:0 1px 4px #e0e0dc}
+.print-only{display:none!important}
+@page{margin:1.25cm .75cm}
+@media print{*{box-shadow:none!important;text-shadow:none!important}
+html{font-size:80%}
+a{color:inherit!important;text-decoration:underline!important}
+a.bare,a[href^="#"],a[href^="mailto:"]{text-decoration:none!important}
+a[href^="http:"]:not(.bare)::after,a[href^="https:"]:not(.bare)::after{content:"(" attr(href) ")";display:inline-block;font-size:.875em;padding-left:.25em}
+abbr[title]{border-bottom:1px dotted}
+abbr[title]::after{content:" (" attr(title) ")"}
+pre,blockquote,tr,img,object,svg{page-break-inside:avoid}
+thead{display:table-header-group}
+svg{max-width:100%}
+p,blockquote,dt,td.content{font-size:1em;orphans:3;widows:3}
+h2,h3,#toctitle,.sidebarblock>.content>.title{page-break-after:avoid}
+#header,#content,#footnotes,#footer{max-width:none}
+#toc,.sidebarblock,.exampleblock>.content{background:none!important}
+#toc{border-bottom:1px solid #dddddf!important;padding-bottom:0!important}
+body.book #header{text-align:center}
+body.book #header>h1:first-child{border:0!important;margin:2.5em 0 1em}
+body.book #header .details{border:0!important;display:block;padding:0!important}
+body.book #header .details span:first-child{margin-left:0!important}
+body.book #header .details br{display:block}
+body.book #header .details br+span::before{content:none!important}
+body.book #toc{border:0!important;text-align:left!important;padding:0!important;margin:0!important}
+body.book #toc,body.book #preamble,body.book h1.sect0,body.book .sect1>h2{page-break-before:always}
+.listingblock code[data-lang]::before{display:block}
+#footer{padding:0 .9375em}
+.hide-on-print{display:none!important}
+.print-only{display:block!important}
+.hide-for-print{display:none!important}
+.show-for-print{display:inherit!important}}
+@media amzn-kf8,print{#header>h1:first-child{margin-top:1.25rem}
+.sect1{padding:0!important}
+.sect1+.sect1{border:0}
+#footer{background:none}
+#footer-text{color:rgba(0,0,0,.6);font-size:.9em}}
+@media amzn-kf8{#header,#content,#footnotes,#footer{padding:0}}
+</style>
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/4.7.0/css/font-awesome.min.css">
+</head>
+<body class="article toc2 toc-left">
+<div id="header">
+<h1>Ocelot Processes and Systems: Revision 2A — Practical Surface, Explicit States</h1>
+<div id="toc" class="toc2">
+<div id="toctitle">Table of Contents</div>
+<ul class="sectlevel1">
+<li><a href="#_status_and_conventions">1. Status and conventions</a>
+<ul class="sectlevel2">
+<li><a href="#_spelling_of_keywords_and_contextual_words">1.1. Spelling of keywords and contextual words</a></li>
+<li><a href="#_assumptions_about_existing_ocelot">1.2. Assumptions about existing Ocelot</a></li>
+<li><a href="#_names_and_qualification">1.3. Names and qualification</a></li>
+<li><a href="#_implementation_footprint">1.4. Implementation footprint</a></li>
+</ul>
+</li>
+<li><a href="#_part_1_sequential_processes_pro">2. Part 1: Sequential processes (<code>pro</code>)</a>
+<ul class="sectlevel2">
+<li><a href="#_a_minimal_process">2.1. A minimal process</a></li>
+<li><a href="#_grammar">2.2. Grammar</a></li>
+<li><a href="#_endpoints">2.3. Endpoints</a></li>
+<li><a href="#_states_waiting_and_step">2.4. States: waiting and step</a></li>
+<li><a href="#_transitions">2.5. Transitions</a></li>
+<li><a href="#_on_receiving">2.6. <code>on</code>: receiving</a></li>
+<li><a href="#_on_ch_sendv_sending">2.7. <code>on ch.send(v)</code>: sending</a></li>
+<li><a href="#_hold_and_ignore_what_a_waiting_state_does_with_other_channels">2.8. <code>hold</code> and <code>ignore</code>: what a waiting state does with other channels</a></li>
+<li><a href="#_after_timeouts">2.9. <code>after</code>: timeouts</a></li>
+<li><a href="#_closing_and_stopping">2.10. Closing and stopping</a></li>
+<li><a href="#_starting_a_process">2.11. Starting a process</a></li>
+<li><a href="#_static_checks_for_a_single_pro">2.12. Static checks for a single <code>pro</code></a></li>
+</ul>
+</li>
+<li><a href="#_part_2_composition_group">3. Part 2: Composition (<code>group</code>)</a>
+<ul class="sectlevel2">
+<li><a href="#_a_first_look">3.1. A first look</a></li>
+<li><a href="#_grammar_2">3.2. Grammar</a></li>
+<li><a href="#_links">3.3. Links</a></li>
+<li><a href="#_instances">3.4. Instances</a></li>
+<li><a href="#_boundary">3.5. Boundary</a></li>
+<li><a href="#_structural_checks">3.6. Structural checks</a></li>
+<li><a href="#_behavioural_checks">3.7. Behavioural checks</a></li>
+<li><a href="#_diagnostics_for_composition">3.8. Diagnostics for composition</a></li>
+<li><a href="#_mapping_to_fsp_and_csp">3.9. Mapping to FSP and CSP</a></li>
+</ul>
+</li>
+<li><a href="#_part_3_worked_example">4. Part 3: Worked example</a>
+<ul class="sectlevel2">
+<li><a href="#_source_session_oc">4.1. Source (<code>session.oc</code>)</a></li>
+<li><a href="#_expected_result">4.2. Expected result</a></li>
+<li><a href="#_why_the_checks_pass">4.3. Why the checks pass</a></li>
+<li><a href="#_negative_tests_must_fail">4.4. Negative tests (must fail)</a>
+<ul class="sectlevel3">
+<li><a href="#_missing_closed_arm_e0505">4.4.1. Missing <code>closed:</code> arm: <code>E0505</code></a></li>
+<li><a href="#_an_initial_state_with_parameters_e0513">4.4.2. An initial state with parameters: <code>E0513</code></a></li>
+<li><a href="#_a_link_used_twice_e0602">4.4.3. A link used twice: <code>E0602</code></a></li>
+<li><a href="#_a_timer_driven_drain_races_the_connection_e0605">4.4.4. A timer-driven drain races the connection: <code>E0605</code></a></li>
+</ul>
+</li>
+</ul>
+</li>
+<li><a href="#_open_questions">5. Open questions</a></li>
+</ul>
+</div>
+</div>
+<div id="content">
+<div id="preamble">
+<div class="sectionbody">
+<div class="quoteblock abstract">
+<blockquote>
+Draft proposal for an FSP/CSP-style layer on top of Ocelot&#8217;s <code>chan</code>, <code>spawn</code> and <code>enum</code>/<code>match</code>. Part 1 defines <strong>sequential processes</strong> (<code>pro</code>). Part 2 defines <strong>composition</strong> (<code>group</code>) and the checks the compiler runs over a composed system. Part 3 is a complete program that must compile (and pass every check) if the implementation is correct.
+</blockquote>
+</div>
+</div>
+</div>
+<div class="sect1">
+<h2 id="_status_and_conventions">1. Status and conventions</h2>
+<div class="sectionbody">
+<div class="paragraph">
+<p>This is a design document, not a description of the current compiler. Anything that goes beyond the published Ocelot docs is new. Items that depend on runtime features are marked <strong>ASSUMPTION</strong>. The layer is opt-in: ordinary Ocelot functions, <code>chan</code>, <code>spawn</code>, <code>par for</code>, <code>match</code>, and <code>defer</code> cleanup blocks keep their current meaning.</p>
+</div>
+<div class="paragraph">
+<p>This revision keeps the explicit <code>state</code>/<code>on</code>/<code>go</code>/<code>stop</code> machine because it is the verified core, but replaces simulated surface syntax with ordinary Ocelot values. Timeouts are ordinary <code>i64</code> millisecond expressions (the same unit as <code>std/time.sleep_ms</code>), <code>check:</code> entries are call-shaped, and the worked example passes its timeout as a parameter rather than writing a pseudo literal such as <code>5s</code>.</p>
+</div>
+<div class="sect2">
+<h3 id="_spelling_of_keywords_and_contextual_words">1.1. Spelling of keywords and contextual words</h3>
+<div class="paragraph">
+<p>Most words below are <strong>contextual</strong>: they are recognised only in the grammar position shown and remain ordinary identifiers everywhere else. This matters because Ocelot already uses words such as <code>state</code>, <code>on</code>, <code>ignore</code>, <code>after</code>, <code>stop</code>, and <code>run</code> as identifiers and standard-library names (<code>signal.on</code>, <code>signal.ignore</code>, <code>process.run</code>). They must not become global lexer keywords.</p>
+</div>
+<table class="tableblock frame-all grid-all stretch">
+<colgroup>
+<col style="width: 28.5714%;">
+<col style="width: 14.2857%;">
+<col style="width: 57.1429%;">
+</colgroup>
+<thead>
+<tr>
+<th class="tableblock halign-left valign-top">Concept</th>
+<th class="tableblock halign-left valign-top">Spelling</th>
+<th class="tableblock halign-left valign-top">Scope and notes</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock">process declaration</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>pro</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">Contextual top-level item; recognised as <code>pro IDENT (</code>.</p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock">transition</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>go</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">Contextual inside a <code>pro</code> state or handler block. Type <code>never</code>.</p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock">terminal</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>stop</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">Contextual inside a <code>pro</code> state or handler block. Type <code>never</code>.</p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock">state declaration</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>state</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">Contextual inside a <code>pro</code> body.</p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock">wait for a message</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>on</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">Contextual inside a waiting state. Outside a <code>pro</code>, <code>on</code> remains an identifier (<code>signal.on</code>).</p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock">timeout clause</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>after</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">Contextual inside a waiting state.</p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock">keep messages queued</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>hold</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">Replaces the earlier <code>defer</code> spelling. <code>defer</code> is already an Ocelot keyword for cleanup blocks. Contextual inside a <code>pro</code> body or waiting state.</p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock">drop messages</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>ignore</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">Contextual inside a waiting state or <code>pro</code> body. Outside a <code>pro</code>, <code>ignore</code> remains an identifier (<code>signal.ignore</code>).</p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock">peer-closed arm</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>closed</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">Contextual keyword; only valid as an <code>on</code> arm.</p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock">composition declaration</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>group</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">Contextual top-level item; recognised as <code>group IDENT (</code>.</p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock">channel block</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>link</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">Contextual; only valid in <code>group</code>.</p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock">instance block</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>run</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">Contextual; only valid in <code>group</code>. Existing functions named <code>run</code> are unaffected.</p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock">property block</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>check</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">Contextual; only valid in <code>group</code>.</p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock">endpoint qualifiers</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>recv</code>, <code>send</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">Contextual; only valid immediately before <code>chan(&#8230;&#8203;)</code> in <code>pro</code> or <code>group</code> parameter types. Existing <code>chan</code> methods <code>send</code>, <code>recv</code>, <code>close</code>, and <code>len</code> are unchanged.</p></td>
+</tr>
+</tbody>
+</table>
+<div class="paragraph">
+<p>All examples use the revised spelling <code>hold</code>; it means what the previous draft called <code>defer</code>.</p>
+</div>
+</div>
+<div class="sect2">
+<h3 id="_assumptions_about_existing_ocelot">1.2. Assumptions about existing Ocelot</h3>
+<div class="ulist">
+<ul>
+<li>
+<p><code>chan(T)(capacity)</code> is bounded, MPMC, and <code>recv()</code> yields <code>None</code> once closed and drained (documented). The runtime clamps a capacity of <code>0</code> to <code>1</code> (<code>runtime/ocrt.c</code>), so there is no rendezvous today. All examples use capacity <code>&gt;= 1</code>. See <a href="#_open_questions">Open questions</a>.</p>
+</li>
+<li>
+<p>A send on a closed channel aborts (documented).</p>
+</li>
+<li>
+<p><code>join()</code> consumes a future for local variables and simple aliases (<code>E0423</code> in <code>src/sem/checker.oc</code>). An unjoined future is not diagnosed today. The endpoint split rule in <a href="#_endpoints">Endpoints</a> uses a similar local-binding check, but is stricter about escape.</p>
+</li>
+<li>
+<p><code>match</code> uses unqualified variant names in patterns (<code>Circle(r)</code>, <code>_</code>) and qualified constructors in expressions (<code>Shape.Circle(2.5)</code>). The <code>on</code> arms below deliberately support only top-level variant patterns plus <code>closed</code>, not nested patterns or wildcard arms, so the checker can require exact exhaustiveness.</p>
+</li>
+<li>
+<p>An <code>enum</code> variant carries one payload type (<code>Variant(Type)</code>); multi-field payloads are written as a <code>type</code> struct and passed as that single payload.</p>
+</li>
+<li>
+<p>Error codes in the existing compiler use <code>E00xx</code>–<code>E04xx</code> and <code>E09xx</code>. New <code>pro</code> diagnostics reserve <code>E0501</code>–<code>E0515</code>; new <code>group</code> diagnostics reserve <code>E0601</code>–<code>E0609</code>. These do not collide with current codes.</p>
+</li>
+<li>
+<p><strong>ASSUMPTION</strong>: a waiting state with several <code>on</code>/<code>after</code> clauses, <code>on ch.send(v)</code>, and <code>ignore</code> needs a runtime wait across several channels, including timeout and non-blocking send readiness. Today <code>send</code> and <code>recv</code> block on one channel only. Implementing <code>pro</code> therefore needs a small multi-channel select/timed-wait runtime primitive.</p>
+</li>
+<li>
+<p>Timeouts use ordinary Ocelot integer expressions in milliseconds, matching <code>std/time.sleep_ms(ms i64)</code> and <code>std/thread.sleep_ms(ms i64)</code>. No duration literal or new lexer token is needed. <code>spawn</code> of a <code>pro</code>/<code>group</code> can reuse the existing future/thread machinery initially; a task scheduler is an optimization, not a prerequisite.</p>
+</li>
+<li>
+<p>No new global keywords are needed. The existing <code>defer</code> keyword is left untouched; <code>pro</code>, <code>group</code>, <code>state</code>, <code>on</code>, <code>after</code>, <code>go</code>, <code>stop</code>, <code>hold</code>, <code>ignore</code>, <code>closed</code>, <code>link</code>, <code>run</code>, <code>check</code>, <code>recv</code>, and <code>send</code> are parsed contextually.</p>
+</li>
+</ul>
+</div>
+</div>
+<div class="sect2">
+<h3 id="_names_and_qualification">1.3. Names and qualification</h3>
+<div class="paragraph">
+<p>Every name introduced by the new syntax is declared in a visible place:</p>
+</div>
+<div class="ulist">
+<ul>
+<li>
+<p><code>pro</code> and <code>group</code> parameters introduce names in that declaration&#8217;s body.</p>
+</li>
+<li>
+<p>A state parameter list (<code>state Sending(s str)</code>) introduces names only for that state. <code>go Sending(v)</code> supplies their values explicitly; state parameters are read-only bindings, and temporary mutable locals use ordinary <code>var</code> declarations inside the state. The initial state must be parameterless (<code>E0513</code>), so no state parameter is ever initialised implicitly; initial values are established by a parameterless step state that calls <code>go</code>.</p>
+</li>
+<li>
+<p><code>on</code> arm bindings follow <code>match</code>: <code>Page(response)</code> introduces <code>response</code> in that arm block, <code>Stop</code> introduces nothing, and <code>closed</code> introduces nothing. Pattern arms use unqualified variant names; constructors in expressions and <code>send</code> arguments must be qualified with the enum name (<code>Inbound.Get(req)</code>, <code>Reply.NotFound</code>).</p>
+</li>
+<li>
+<p><code>link:</code> and <code>run:</code> entries declare their left-hand names, as entries in a <code>var:</code> block do. Link names are visible only in that <code>group</code>; instance names are used only by that group&#8217;s <code>check:</code> block.</p>
+</li>
+<li>
+<p><code>check:</code> refers to an instance declared in the same group&#8217;s <code>run:</code> block and to a state declared in that instance&#8217;s <code>pro</code> (<code>conn.Closing</code>). There is no cross-group name lookup.</p>
+</li>
+<li>
+<p>There is no implicit enum wrapper for channel element types. A <code>recv</code> channel must carry an explicit enum type (<code>E0510</code>).</p>
+</li>
+</ul>
+</div>
+</div>
+<div class="sect2">
+<h3 id="_implementation_footprint">1.4. Implementation footprint</h3>
+<div class="paragraph">
+<p>The proposal is intended to be implementable as a new front-end layer plus a checker pass, not as a rewrite of Ocelot&#8217;s concurrency primitives:</p>
+</div>
+<div class="ulist">
+<ul>
+<li>
+<p>Lexer/parser/AST: contextual item/state/wait forms for <code>pro</code> and <code>group</code>; endpoint direction on parameter types; ordinary <code>i64</code> expression for <code>after</code>; <code>never</code>-typed <code>go</code>/<code>stop</code>.</p>
+</li>
+<li>
+<p>Semantic analysis: state-graph builder for <code>pro</code>; endpoint linearity/split check; <code>group</code> flattening and structural checks; product-state exploration for behavioural checks.</p>
+</li>
+<li>
+<p>Lowering/runtime: a <code>pro</code> lowers to a state-machine function/loop over its states; a <code>group</code> allocates links and starts its <code>pro</code> instances; the existing channel, future, and thread runtime is reused, with the select/timed-wait primitive noted above.</p>
+</li>
+</ul>
+</div>
+</div>
+</div>
+</div>
+<div class="sect1">
+<h2 id="_part_1_sequential_processes_pro">2. Part 1: Sequential processes (<code>pro</code>)</h2>
+<div class="sectionbody">
+<div class="paragraph">
+<p>A <code>pro</code> is a state machine that owns its channel endpoints and communicates only through them. Data moves between states only through state parameters. There are no process-level mutable variables. This mirrors FSP&#8217;s parameterised processes and is what makes the machine analysable.</p>
+</div>
+<div class="sect2">
+<h3 id="_a_minimal_process">2.1. A minimal process</h3>
+<div class="listingblock">
+<div class="content">
+<pre class="rouge highlight"><code data-lang="ocelot">enum Line:
+    Text(str)
+
+pro echo(input recv chan(Line), output send chan(Line)):
+    ## Copies lines from `input` to `output` until `input` closes.
+    hold input                    # default for every waiting state that doesn't `on input`
+
+    state Ready:
+        on input:
+            Text(s):
+                go Sending(s)
+            closed:
+                go Done
+
+    state Sending(s str):
+        on output.send(Line.Text(s)):
+            go Ready
+
+    state Done:
+        stop</code></pre>
+</div>
+</div>
+<div class="paragraph">
+<p>Reading it:</p>
+</div>
+<div class="ulist">
+<ul>
+<li>
+<p><code>Ready</code> is a <strong>waiting state</strong>. It blocks until one of its <code>on</code> clauses can fire.</p>
+</li>
+<li>
+<p><code>Sending(s str)</code> is a waiting state with a send alternative. While it waits for <code>output</code> to accept the line it does not consume from <code>input</code>, so <code>hold input</code> applies.</p>
+</li>
+<li>
+<p><code>Done</code> is a <strong>step state</strong>. It runs straight through and ends in <code>stop</code>.</p>
+</li>
+<li>
+<p>The first state declared (<code>Ready</code>) is the initial state and therefore has no parameters.</p>
+</li>
+</ul>
+</div>
+</div>
+<div class="sect2">
+<h3 id="_grammar">2.2. Grammar</h3>
+<div class="paragraph">
+<p>Notation: <code>{x}</code> zero or more, <code>[x]</code> optional, <code>x+</code> one or more. Indentation is handled as in the rest of Ocelot. Words listed as contextual in the table above are matched as identifiers in these grammar positions, not reserved tokens.</p>
+</div>
+<div class="listingblock">
+<div class="content">
+<pre class="rouge highlight"><code>pro_decl      = "pro" IDENT "(" params ")" ":" NL INDENT
+                  [docstring]
+                  { disposition }            # pro-level defaults
+                  state_decl+
+                DEDENT
+
+disposition   = ("hold" | "ignore") IDENT NL
+
+state_decl    = "state" IDENT [ "(" params ")" ] ":" NL INDENT state_body DEDENT
+
+state_body    = wait_body | step_body
+
+wait_body     = { disposition }
+                { wait_clause }+
+wait_clause   = on_recv | on_send | after_clause
+
+on_recv       = "on" IDENT ":" NL INDENT arm+ DEDENT
+arm           = ( VARIANT [ "(" (IDENT | "_") ")" ] | "closed" ) ":" block
+on_send       = "on" IDENT "." "send" "(" expr ")" ":" block
+after_clause  = "after" expr ":" block       # i64 milliseconds
+
+step_body     = { statement }                # restricted statements; every path ends in a transition
+
+block         = NL INDENT { statement } DEDENT   # every path ends in a transition
+transition    = "go" IDENT [ "(" args ")" ] | "stop"
+
+endpoint_type = ( "recv" | "send" ) "chan" "(" type ")"</code></pre>
+</div>
+</div>
+<div class="paragraph">
+<p><code>params</code> and <code>args</code> use Ocelot&#8217;s name-then-type parameter syntax (<code>value i32</code>). <code>step_body</code> and <code>block</code> accept the sequential statement subset described under <a href="#States">[States]</a>; declarations and control flow that stay within the state are allowed, while new concurrency constructs and unbounded loops are not.</p>
+</div>
+</div>
+<div class="sect2">
+<h3 id="_endpoints">2.3. Endpoints</h3>
+<div class="paragraph">
+<p>A <code>pro</code> parameter may have type <code>recv chan(T)</code> or <code>send chan(T)</code>. These are the two ends of a <code>chan(T)</code>.</p>
+</div>
+<div class="paragraph">
+<p>Inside a <code>pro</code>:</p>
+</div>
+<div class="ulist">
+<ul>
+<li>
+<p>A <code>recv</code> endpoint is used only in <code>on ch:</code> clauses and in <code>hold ch</code>/<code>ignore ch</code> dispositions.</p>
+</li>
+<li>
+<p>A <code>send</code> endpoint is used in <code>on ch.send(v):</code> clauses, in <code>ch.send(v)</code> statements in step states, and in <code>ch.close()</code>.</p>
+</li>
+<li>
+<p>An endpoint cannot be stored in a variable, field, vector, or state parameter, returned, passed to an ordinary function, or otherwise captured. This is what lets the compiler say "this process is the only holder of this end". Violations are <code>E0507</code>.</p>
+</li>
+<li>
+<p>A <code>send</code> endpoint may be closed explicitly at most once (<code>ch.close()</code>). After <code>close()</code> it cannot be used again (<code>E0507</code>).</p>
+</li>
+</ul>
+</div>
+<div class="paragraph">
+<p><strong>Split rule for ordinary code.</strong> In ordinary Ocelot code a plain <code>chan(T)</code> value keeps its current MPMC behaviour: repeated <code>.send()</code>/<code>.recv()</code> calls are allowed. The split rule applies when a plain <code>chan(T)</code> value is handed to a <code>recv</code> or <code>send</code> parameter of a <code>pro</code> or <code>group</code> (for example in <code>spawn</code>):</p>
+</div>
+<div class="ulist">
+<ul>
+<li>
+<p>Handing the value to a <code>send</code> parameter consumes the send end; after that the plain binding cannot be used for <code>.send()</code>, <code>.close()</code>, or as another <code>send</code> argument.</p>
+</li>
+<li>
+<p>Handing the value to a <code>recv</code> parameter consumes the receive end; after that the plain binding cannot be used for <code>.recv()</code> or as another <code>recv</code> argument.</p>
+</li>
+<li>
+<p>One plain binding can supply at most one <code>recv</code> end and at most one <code>send</code> end, so <code>spawn echo(c, c)</code> can split both ends of <code>c</code> when the directions match.</p>
+</li>
+<li>
+<p>The same binding may be used for ordinary <code>.send()</code>/<code>.recv()</code> before a handoff; the handoff moves that end out.</p>
+</li>
+</ul>
+</div>
+<div class="paragraph">
+<p>This is checked like double-<code>join()</code> tracking, restricted to local bindings and direct arguments. A channel reached through a field, vector, or return value is not an eligible endpoint source in this version (<code>E0507</code>); pass a local channel instead. Outside a <code>group</code> this split rule is the only protection against a third holder, so it is deliberately strict.</p>
+</div>
+</div>
+<div class="sect2">
+<h3 id="_states_waiting_and_step">2.4. States: waiting and step</h3>
+<table class="tableblock frame-all grid-all stretch">
+<colgroup>
+<col style="width: 14.2857%;">
+<col style="width: 42.8571%;">
+<col style="width: 42.8572%;">
+</colgroup>
+<thead>
+<tr>
+<th class="tableblock halign-left valign-top"></th>
+<th class="tableblock halign-left valign-top">Waiting state</th>
+<th class="tableblock halign-left valign-top">Step state</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock">Body</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>on</code>/<code>after</code> clauses, preceded by optional dispositions</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">Ordinary statements</p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock">Behaviour</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">Blocks until a clause can fire, then runs that clause&#8217;s block</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">Runs to completion, then transitions</p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock">Receives messages?</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">Only through its own <code>on</code> clauses</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">No. Incoming messages stay queued.</p></td>
+</tr>
+</tbody>
+</table>
+<div class="paragraph">
+<p>A state body is one or the other. Mixing is <code>E0504</code>; a waiting state with only dispositions and no <code>on</code>/<code>after</code> clause is also <code>E0504</code>. The reason for the split is semantic: a waiting state is where the process is <strong>observable</strong> to its peers, and a step state is not. The checker in Part 2 depends on that distinction.</p>
+</div>
+<div class="paragraph">
+<p>Handler blocks (the code under an <code>on</code> arm or <code>after</code>) are ordinary statements that end in <code>go</code> or <code>stop</code> on every path.</p>
+</div>
+<div class="paragraph">
+<p><strong>ASSUMPTION / restriction.</strong> A state body is the sequential, finite-control part of Ocelot: <code>var</code>, assignment, expression statements, <code>if</code>/<code>elif</code>/<code>else</code>, <code>match</code> on local data, and calls are allowed. <code>for</code>, <code>par</code>, <code>spawn</code>, <code>join</code>, <code>with</code>, <code>defer</code>, <code>return</code>, <code>break</code>, <code>continue</code>, and nested declarations are rejected inside a <code>pro</code> state (<code>E0514</code>). Iteration and concurrency are expressed with <code>go</code> and <code>group</code> instead. This keeps the extracted transition system finite and makes the product exploration in Part 2 tractable. Ordinary functions called from a state may contain loops and other sequential code.</p>
+</div>
+<div class="admonitionblock warning">
+<table>
+<tr>
+<td class="icon">
+<i class="fa icon-warning" title="Warning"></i>
+</td>
+<td class="content">
+<div class="paragraph">
+<p>Step states may call ordinary functions, and those functions may block (file I/O, for example). While a process is in a step state it cannot react to anything. If prompt reaction matters, hand the work to another <code>pro</code> and wait for the result in a waiting state. Calls are treated as atomic and terminating by the verifier; blocking or non-terminating leaf calls are a known limitation, listed in <a href="#_open_questions">Open questions</a>.</p>
+</div>
+</td>
+</tr>
+</table>
+</div>
+</div>
+<div class="sect2">
+<h3 id="_transitions">2.5. Transitions</h3>
+<div class="paragraph">
+<p><code>go State(args)</code> transfers control to <code>State</code> and must be in tail position. <code>stop</code> ends the process. Both have type <code>never</code> (already present in Ocelot&#8217;s type store), which makes the existing <code>var x = opt else:</code> idiom work:</p>
+</div>
+<div class="listingblock">
+<div class="content">
+<pre class="rouge highlight"><code data-lang="ocelot">state Serving(req Request):
+    var page = serve_file(root, req) else:
+        go Replying(Reply.NotFound)       # `else:` block must diverge: `go` does
+    go Replying(Reply.Page(page))</code></pre>
+</div>
+</div>
+<div class="paragraph">
+<p>Rules:</p>
+</div>
+<div class="ulist">
+<ul>
+<li>
+<p>Every control-flow path in a state ends in <code>go</code> or <code>stop</code> (<code>E0501</code>).</p>
+</li>
+<li>
+<p>Nothing follows a transition on the same path (<code>E0502</code>).</p>
+</li>
+<li>
+<p>The target must exist and the arguments must match its parameters (<code>E0503</code>).</p>
+</li>
+<li>
+<p>State names and state parameters are unique within their <code>pro</code> (<code>E0515</code>).</p>
+</li>
+<li>
+<p>The first state declared is the initial state and must have no parameters (<code>E0513</code>). Use a parameterless step state to choose initial arguments:</p>
+</li>
+</ul>
+</div>
+<div class="listingblock">
+<div class="content">
+<pre class="rouge highlight"><code data-lang="ocelot">state Start:
+    go Ask(0)</code></pre>
+</div>
+</div>
+<div class="ulist">
+<ul>
+<li>
+<p><code>go</code> to the current state is allowed and re-enters it, which resets any <code>after</code> timer.</p>
+</li>
+</ul>
+</div>
+</div>
+<div class="sect2">
+<h3 id="_on_receiving">2.6. <code>on</code>: receiving</h3>
+<div class="paragraph">
+<p><code>on ch:</code> followed by arms. The element type of <code>ch</code> must be an enum (<code>E0510</code>); there is no automatic wrapping of non-enum payloads. A payload type that needs to be named should be an explicit <code>enum</code> declaration, for example <code>enum Line: Text(str)</code>.</p>
+</div>
+<div class="paragraph">
+<p>Each arm is either an unqualified variant name or <code>closed</code>:</p>
+</div>
+<div class="ulist">
+<ul>
+<li>
+<p>A variant with a payload requires a binding (<code>Text(s)</code> or <code>Text(_)</code>); a variant without payload is written bare (<code>Stop</code>). Wrong binding shape is part of <code>E0505</code>.</p>
+</li>
+<li>
+<p><code>closed:</code> has no binding and runs when the channel is closed and drained, matching <code>recv()</code> yielding <code>None</code>.</p>
+</li>
+</ul>
+</div>
+<div class="paragraph">
+<p>An <code>on ch:</code> is <strong>exhaustive</strong> only if it has one arm per variant of the enum <strong>and</strong> a <code>closed:</code> arm. Requiring it means every state that listens to a peer must decide what happens when the peer disappears. Missing or duplicate arms are <code>E0505</code>.</p>
+</div>
+<div class="paragraph">
+<p>Rules:</p>
+</div>
+<div class="ulist">
+<ul>
+<li>
+<p>A channel may appear in at most one <code>on</code> per state (<code>E0509</code>).</p>
+</li>
+<li>
+<p>When several clauses are ready the choice is nondeterministic in the model. In implementation, <code>-deterministic</code> picks the first ready clause in declaration order.</p>
+</li>
+<li>
+<p>Messages on one channel are consumed strictly in FIFO order. There is no selective receive within a channel.</p>
+</li>
+</ul>
+</div>
+</div>
+<div class="sect2">
+<h3 id="_on_ch_sendv_sending">2.7. <code>on ch.send(v)</code>: sending</h3>
+<div class="paragraph">
+<p><code>v</code> is evaluated once, on entry to the state. The clause fires when the channel accepts the value, then its block runs. This lets a process keep reacting to other events (such as a drain request) while a peer is slow to accept.</p>
+</div>
+<div class="paragraph">
+<p>Prefer <code>on ch.send(v)</code> in waiting states. A bare <code>ch.send(v)</code> in a step state blocks while the channel is full, and the compiler warns (<code>E0511</code>).</p>
+</div>
+</div>
+<div class="sect2">
+<h3 id="_hold_and_ignore_what_a_waiting_state_does_with_other_channels">2.8. <code>hold</code> and <code>ignore</code>: what a waiting state does with other channels</h3>
+<div class="paragraph">
+<p>Every waiting state must account for every <code>recv</code> endpoint of its <code>pro</code>, in exactly one way:</p>
+</div>
+<table class="tableblock frame-all grid-all stretch">
+<colgroup>
+<col style="width: 25%;">
+<col style="width: 75%;">
+</colgroup>
+<thead>
+<tr>
+<th class="tableblock halign-left valign-top">Disposition</th>
+<th class="tableblock halign-left valign-top">Meaning in that state</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>on ch:</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">Handle it (exhaustively, see above).</p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>hold ch</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">Leave messages queued for a later state.</p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>ignore ch</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">Consume and discard messages (including <code>closed</code>) while in this state.</p></td>
+</tr>
+</tbody>
+</table>
+<div class="paragraph">
+<p>A <code>hold</code>/<code>ignore</code> at the top of the <code>pro</code> is the default for every waiting state. A state-level disposition overrides it, and an <code>on</code> overrides both. Dispositions apply only to <code>recv</code> endpoints; naming a <code>send</code> endpoint is <code>E0507</code>. Two dispositions for the same channel at the same level are <code>E0512</code>. A waiting state that leaves a <code>recv</code> endpoint unaccounted for is <code>E0506</code>.</p>
+</div>
+<div class="paragraph">
+<p>Dispositions apply per channel, not per variant. Per-variant <code>hold</code> would mean selective receive inside a FIFO channel, which breaks the ordering the checker relies on.</p>
+</div>
+<div class="paragraph">
+<p>For the model, <code>ignore ch</code> adds silent internal transitions while the process remains in that state: if a message is queued on <code>ch</code>, or <code>ch</code> is closed, the message/close signal may be discarded without leaving the state. Ignored messages do not reset an <code>after</code> timer. <code>hold ch</code> simply does not consume and may apply backpressure when the bounded channel fills.</p>
+</div>
+</div>
+<div class="sect2">
+<h3 id="_after_timeouts">2.9. <code>after</code>: timeouts</h3>
+<div class="paragraph">
+<p><code>after expr:</code> runs its block if no other clause fires within the duration measured from entry to the state. <code>expr</code> is an ordinary Ocelot expression of type <code>i64</code>, evaluated once on entry to the state, giving milliseconds in the same convention as <code>std/time.sleep_ms</code>. At most one <code>after</code> per state (<code>E0509</code>). Entering the state again via <code>go</code> resets the timer. Ignored messages do not reset it.</p>
+</div>
+<div class="listingblock">
+<div class="content">
+<pre class="rouge highlight"><code data-lang="ocelot">after timeout_ms:
+    go Finish</code></pre>
+</div>
+</div>
+</div>
+<div class="sect2">
+<h3 id="_closing_and_stopping">2.10. Closing and stopping</h3>
+<div class="ulist">
+<ul>
+<li>
+<p><code>ch.close()</code> on a <code>send</code> endpoint closes the channel. Further sends abort, as today. A send endpoint may be closed explicitly at most once (<code>E0507</code>).</p>
+</li>
+<li>
+<p>On <code>stop</code>, every <code>send</code> endpoint the process still holds is closed automatically, and every <code>recv</code> endpoint is marked abandoned. Explicitly closed endpoints are not closed twice.</p>
+</li>
+<li>
+<p>A send to a closed channel aborts, as today. A send to a channel whose receiver has stopped is statically rejected inside a <code>group</code> (<code>E0605</code>). Outside a <code>group</code>, current Ocelot channels have no separate "receiver abandoned" state: a late send may be buffered and a later send may block once the channel is full. Use <code>group</code> checking or explicit close discipline where this distinction matters. See <a href="#_open_questions">Open questions</a>.</p>
+</li>
+</ul>
+</div>
+</div>
+<div class="sect2">
+<h3 id="_starting_a_process">2.11. Starting a process</h3>
+<div class="paragraph">
+<p>A <code>pro</code> is started with <code>spawn</code>, like a function returning <code>void</code>; a <code>pro</code> is not callable as an ordinary expression:</p>
+</div>
+<div class="listingblock">
+<div class="content">
+<pre class="rouge highlight"><code data-lang="ocelot">var f = spawn echo(input, output)     # Future(void)
+f.join()                              # completes when the process reaches `stop`</code></pre>
+</div>
+</div>
+</div>
+<div class="sect2">
+<h3 id="_static_checks_for_a_single_pro">2.12. Static checks for a single <code>pro</code></h3>
+<table class="tableblock frame-all grid-all stretch">
+<colgroup>
+<col style="width: 16.6666%;">
+<col style="width: 66.6666%;">
+<col style="width: 16.6668%;">
+</colgroup>
+<thead>
+<tr>
+<th class="tableblock halign-left valign-top">Code</th>
+<th class="tableblock halign-left valign-top">Rule</th>
+<th class="tableblock halign-left valign-top">Severity</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>E0501</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">A path through a state ends without <code>go</code> or <code>stop</code>.</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">error</p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>E0502</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">Statement after <code>go</code> or <code>stop</code> on the same path.</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">error</p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>E0503</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>go</code> target unknown, or argument count or type mismatch.</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">error</p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>E0504</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">State mixes <code>on</code>/<code>after</code> with other statements, or is a waiting state with no wait clause.</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">error</p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>E0505</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>on</code> is not exhaustive (missing/duplicate variant arm, missing <code>closed</code>, or wrong payload binding).</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">error</p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>E0506</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">Waiting state does not account for a <code>recv</code> endpoint.</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">error</p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>E0507</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">Endpoint misuse: wrong direction, escape, consumed end, disposition on a send endpoint, or use after close.</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">error</p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>E0508</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">State is unreachable from the initial state.</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">warning</p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>E0509</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">More than one <code>after</code>, or a channel appears in two <code>on</code> clauses of a state.</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">error</p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>E0510</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>on</code> on a channel whose element type is not an enum.</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">error</p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>E0511</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">Bare <code>send</code> in a step state.</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">warning</p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>E0512</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">Conflicting dispositions for one channel at one level.</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">error</p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>E0513</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">Initial state has parameters.</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">error</p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>E0514</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">Disallowed construct in a <code>pro</code> state (loop, nested concurrency, <code>with</code>/<code>defer</code>, <code>return</code>/<code>break</code>/<code>continue</code>, nested declaration).</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">error</p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>E0515</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">Duplicate state name or duplicate state/pro parameter name.</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">error</p></td>
+</tr>
+</tbody>
+</table>
+<div class="paragraph">
+<p>(Codes are placeholders in the reserved <code>E05xx</code> range. They are chosen only so that examples in Part 3 can name an expected diagnostic.)</p>
+</div>
+</div>
+</div>
+</div>
+<div class="sect1">
+<h2 id="_part_2_composition_group">3. Part 2: Composition (<code>group</code>)</h2>
+<div class="sectionbody">
+<div class="paragraph">
+<p>A <code>group</code> wires <code>pro</code> instances together with channels. It plays the role of FSP&#8217;s parallel composition, but the wiring is explicit, so the compiler can check it structurally and then explore the combined behaviour.</p>
+</div>
+<div class="sect2">
+<h3 id="_a_first_look">3.1. A first look</h3>
+<div class="listingblock">
+<div class="content">
+<pre class="rouge highlight"><code data-lang="ocelot">group pair(drain recv chan(Drain)):
+    ## One connection and its driver. `drain` is the system boundary.
+
+    link:
+        wire    = chan(Inbound)(1)
+        replies = chan(Reply)(1)
+
+    run:
+        conn = connection(wire, replies, drain, "./public")
+        cli  = driver(wire, replies)</code></pre>
+</div>
+</div>
+<div class="paragraph">
+<p>As in a <code>var:</code> block, each line in <code>link:</code> and <code>run:</code> declares the name on its left. <code>wire</code> and <code>replies</code> exist only for this group; <code>conn</code> and <code>cli</code> are instance names used by this group&#8217;s <code>check:</code> block.</p>
+</div>
+</div>
+<div class="sect2">
+<h3 id="_grammar_2">3.2. Grammar</h3>
+<div class="listingblock">
+<div class="content">
+<pre class="rouge highlight"><code>sys_decl    = "group" IDENT "(" params ")" ":" NL INDENT
+                [docstring]
+                [ link_block ]
+                run_block
+                [ check_block ]
+              DEDENT
+
+link_block  = "link" ":" NL INDENT { IDENT "=" "chan" "(" type ")" "(" INT ")" NL } DEDENT
+run_block   = "run"  ":" NL INDENT { IDENT "=" callee "(" args ")" NL } DEDENT
+check_block = "check" ":" NL INDENT { check NL } DEDENT
+
+callee      = IDENT                         # a pro or another group
+check       = IDENT "(" [ args ] ")"       # deadlock_free(), terminates(), reachable(i.S), never(i.S)</code></pre>
+</div>
+</div>
+</div>
+<div class="sect2">
+<h3 id="_links">3.3. Links</h3>
+<div class="paragraph">
+<p>A <code>link</code> entry has the same shape as an entry in a <code>var:</code> block, and is a point-to-point channel:</p>
+</div>
+<div class="ulist">
+<ul>
+<li>
+<p>Exactly one <code>send</code> use and exactly one <code>recv</code> use across all instances in the <code>group</code> (after flattening nested groups). The compiler assigns ends from the parameter directions of the instances that receive the link. It is not necessary to write which end is which.</p>
+</li>
+<li>
+<p>The element types must be identical.</p>
+</li>
+<li>
+<p>The capacity must be a literal of at least 1 (<code>E0602</code>). Capacity 0 does not provide rendezvous in the current runtime.</p>
+</li>
+<li>
+<p>Duplicate link names are <code>E0602</code>.</p>
+</li>
+</ul>
+</div>
+<div class="paragraph">
+<p>This is deliberately narrower than Ocelot&#8217;s MPMC <code>chan</code>. Point-to-point is what makes "this process owns its inbox" true, and it is what the product-state exploration assumes. Worker pools and other fan-in/fan-out designs stay in ordinary Ocelot code. See <a href="#_open_questions">Open questions</a> for a possible <code>fan</code> construct.</p>
+</div>
+<div class="paragraph">
+<p>Links are <strong>hidden</strong> by default. Code outside the <code>group</code> cannot name them. This is FSP&#8217;s hiding operator, applied automatically.</p>
+</div>
+</div>
+<div class="sect2">
+<h3 id="_instances">3.4. Instances</h3>
+<div class="paragraph">
+<p><code>name = callee(args)</code> creates one instance. Arguments are link names, boundary endpoints, or ordinary values (parameters or literals). <code>callee</code> may be a <code>pro</code> or another <code>group</code>, so systems nest; recursive group instantiation is rejected (<code>E0601</code>) to keep expansion finite. Instance names are local to the group and are referenced by <code>check:</code>.</p>
+</div>
+<div class="paragraph">
+<p>A <code>group</code> is itself started with <code>spawn</code>; it is not callable as an ordinary expression:</p>
+</div>
+<div class="listingblock">
+<div class="content">
+<pre class="rouge highlight"><code data-lang="ocelot">var f = spawn pair(drain)      # Future(void)
+f.join()                       # completes when every instance has stopped</code></pre>
+</div>
+</div>
+</div>
+<div class="sect2">
+<h3 id="_boundary">3.5. Boundary</h3>
+<div class="paragraph">
+<p>The parameters of a <code>group</code> are its boundary. They follow the same rules as <code>pro</code> parameters:</p>
+</div>
+<div class="ulist">
+<ul>
+<li>
+<p>A boundary endpoint must be passed to exactly one instance (or exactly one nested <code>group</code>).</p>
+</li>
+<li>
+<p>A boundary endpoint cannot be used by the <code>group</code> itself, only forwarded.</p>
+</li>
+<li>
+<p>Passing a boundary name under a different parameter name in an instance corresponds to FSP&#8217;s relabeling.</p>
+</li>
+<li>
+<p>Ordinary value parameters are copied to instances; there are no closures, so an instance argument cannot refer to an outer local.</p>
+</li>
+</ul>
+</div>
+<div class="paragraph">
+<p>For the purpose of checking, the environment at the boundary is assumed to behave arbitrarily. It may send any message at any time, or never, and may close at any time. A <code>group</code> with no boundary (as in Part 3) is a <strong>closed system</strong> and gets the strongest checks.</p>
+</div>
+</div>
+<div class="sect2">
+<h3 id="_structural_checks">3.6. Structural checks</h3>
+<div class="paragraph">
+<p>These are cheap and always run:</p>
+</div>
+<div class="ulist">
+<ul>
+<li>
+<p>Every instance parameter is bound, no extra arguments are supplied, callee names resolve, argument types match, and instance names are unique (<code>E0601</code>).</p>
+</li>
+<li>
+<p>Every link has exactly one sender and one receiver, element types agree, capacity is at least 1, and link names are unique (<code>E0602</code>).</p>
+</li>
+<li>
+<p>Every boundary endpoint is forwarded exactly once (<code>E0603</code>).</p>
+</li>
+<li>
+<p>Every <code>check:</code> target names an immediate instance in this group that is a <code>pro</code>, and a state declared in that <code>pro</code> (<code>E0609</code>).</p>
+</li>
+<li>
+<p>Nested groups are flattened to a flat set of <code>pro</code> instances and links before behavioural checks.</p>
+</li>
+</ul>
+</div>
+</div>
+<div class="sect2">
+<h3 id="_behavioural_checks">3.7. Behavioural checks</h3>
+<div class="paragraph">
+<p>The compiler builds the product of the instances' state machines and explores it, up to an implementation-defined bound (<code>E0608</code> if the bound is exceeded).</p>
+</div>
+<div class="paragraph">
+<p><strong>Abstraction.</strong> To keep this finite:</p>
+</div>
+<div class="ulist">
+<ul>
+<li>
+<p>A global state is the tuple of each instance&#8217;s current state, the contents of each link as a sequence of variant tags, and each endpoint&#8217;s closed or abandoned flag.</p>
+</li>
+<li>
+<p>State parameters and message payloads are <strong>abstracted away</strong>. They are not tracked.</p>
+</li>
+<li>
+<p>Data-dependent branches (<code>if</code>, <code>match</code> on non-channel data, <code>else:</code> unwraps) are treated as nondeterministic choices among the transitions they lead to.</p>
+</li>
+<li>
+<p><code>after</code> is treated as an alternative that is always enabled, without time being modelled.</p>
+</li>
+<li>
+<p><code>ignore ch</code> is modelled by silent internal transitions that discard a queued message or closed signal while staying in the same state.</p>
+</li>
+<li>
+<p>Calls to ordinary functions inside a step/handler block are treated as one atomic internal step that always terminates and does not itself communicate on the group&#8217;s links.</p>
+</li>
+</ul>
+</div>
+<div class="paragraph">
+<p>The abstraction over-approximates behaviour. A reported problem can be spurious (for example when a branch depends on an <code>i32</code> counter), but a problem that is <strong>not</strong> reported is real for the accepted subset. A report always carries a trace of the steps that reach it.</p>
+</div>
+<div class="paragraph">
+<p><strong>Fairness.</strong> For <code>terminates</code>, nondeterministic branches and <code>after</code> alternatives are weakly fair: an alternative that stays enabled is eventually taken.</p>
+</div>
+<div class="paragraph">
+<p><strong>Always-on checks.</strong></p>
+</div>
+<table class="tableblock frame-all grid-all stretch">
+<colgroup>
+<col style="width: 16.6666%;">
+<col style="width: 66.6666%;">
+<col style="width: 16.6668%;">
+</colgroup>
+<thead>
+<tr>
+<th class="tableblock halign-left valign-top">Code</th>
+<th class="tableblock halign-left valign-top">Rule</th>
+<th class="tableblock halign-left valign-top">Severity</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>E0604</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">A reachable state in which at least one instance is still running, every running instance is blocked, and no <code>after</code> or <code>ignore</code> transition can fire.</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">error</p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>E0605</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">A reachable state in which an instance can send to a link whose receiver has stopped.</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">error</p></td>
+</tr>
+</tbody>
+</table>
+<div class="paragraph">
+<p>A step-state <code>send</code> on a full link counts as blocked. An instance that has reached <code>stop</code> is finished, not blocked, so a state with every instance stopped is normal termination. A running instance in a step state is not blocked because step blocks are assumed to terminate (see the warning in Part 1). A waiting state is blocked when none of its <code>on</code> clauses is enabled, it has no <code>after</code>, and no <code>ignore</code> transition is enabled.</p>
+</div>
+<div class="paragraph">
+<p><strong>Optional checks (<code>check:</code> block).</strong></p>
+</div>
+<table class="tableblock frame-all grid-all stretch">
+<colgroup>
+<col style="width: 28.5714%;">
+<col style="width: 57.1428%;">
+<col style="width: 14.2858%;">
+</colgroup>
+<thead>
+<tr>
+<th class="tableblock halign-left valign-top">Check</th>
+<th class="tableblock halign-left valign-top">Meaning</th>
+<th class="tableblock halign-left valign-top">Code</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>deadlock_free()</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">Documents the always-on <code>E0604</code> check. Allowed for readability.</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>E0604</code></p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>terminates()</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">Under weak fairness, every maximal run ends with all instances stopped.</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>E0606</code></p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>reachable(i.S)</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">State <code>S</code> of instance <code>i</code> is reachable.</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>E0607</code></p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>never(i.S)</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">State <code>S</code> of instance <code>i</code> is not reachable.</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>E0607</code></p></td>
+</tr>
+</tbody>
+</table>
+</div>
+<div class="sect2">
+<h3 id="_diagnostics_for_composition">3.8. Diagnostics for composition</h3>
+<table class="tableblock frame-all grid-all stretch">
+<colgroup>
+<col style="width: 16.6666%;">
+<col style="width: 66.6666%;">
+<col style="width: 16.6668%;">
+</colgroup>
+<thead>
+<tr>
+<th class="tableblock halign-left valign-top">Code</th>
+<th class="tableblock halign-left valign-top">Rule</th>
+<th class="tableblock halign-left valign-top">Severity</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>E0601</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">Unbound/extra instance argument, unknown or recursive callee, duplicate instance name, or argument type mismatch.</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">error</p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>E0602</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">Link has two senders or two receivers, element types differ, capacity below 1, or duplicate link name.</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">error</p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>E0603</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">Boundary endpoint forwarded zero times, or more than once.</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">error</p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>E0604</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">Deadlock reachable (trace attached).</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">error</p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>E0605</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">Send to a stopped receiver reachable (trace attached).</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">error</p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>E0606</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>terminates</code> violated (trace attached).</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">error</p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>E0607</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>reachable</code> or <code>never</code> violated (trace attached).</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">error</p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>E0608</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">State-space bound exceeded. Suggests smaller capacities.</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">error</p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>E0609</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">Unknown or invalid <code>check</code> target (unknown instance/state, or target instance is not a <code>pro</code>).</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">error</p></td>
+</tr>
+</tbody>
+</table>
+</div>
+<div class="sect2">
+<h3 id="_mapping_to_fsp_and_csp">3.9. Mapping to FSP and CSP</h3>
+<table class="tableblock frame-all grid-all stretch">
+<colgroup>
+<col style="width: 40%;">
+<col style="width: 60%;">
+</colgroup>
+<thead>
+<tr>
+<th class="tableblock halign-left valign-top">FSP / CSP</th>
+<th class="tableblock halign-left valign-top">This proposal</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock">action prefix (<code>a &#8594; P</code>)</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>on</code> clause or step, then <code>go</code></p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock">choice</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">several <code>on</code> / <code>after</code> clauses in a waiting state</p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock">parameterised process (<code>P[i]</code>)</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>state S(n i32)</code></p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>STOP</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>stop</code></p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock">parallel composition</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>run:</code> block in a <code>group</code></p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock">hiding</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>link:</code> entries, hidden by default</p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock">relabeling</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">passing a boundary or link under another parameter name</p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>ERROR</code> state / safety property</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>E0605</code>, <code>never(&#8230;&#8203;)</code></p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock">progress property</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>terminates</code>, <code>reachable(&#8230;&#8203;)</code></p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock">synchronous rendezvous</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">capacity-0 links (see <a href="#_open_questions">Open questions</a>)</p></td>
+</tr>
+</tbody>
+</table>
+</div>
+</div>
+</div>
+<div class="sect1">
+<h2 id="_part_3_worked_example">4. Part 3: Worked example</h2>
+<div class="sectionbody">
+<div class="paragraph">
+<p>The program below is a closed system with three processes:</p>
+</div>
+<div class="ulist">
+<ul>
+<li>
+<p><code>client</code> asks for two files, waits for each reply, then reports that it is finished and lingers until the server closes the reply channel.</p>
+</li>
+<li>
+<p><code>connection</code> serves requests and reacts to a drain message even while a reply is waiting to be accepted.</p>
+</li>
+<li>
+<p><code>controller</code> tells the connection to drain once the client reports it is finished.</p>
+</li>
+</ul>
+</div>
+<div class="paragraph">
+<p>It is small enough to hold in your head, and it exercises: waiting and step states (including a parameterless initial <code>Start</code> state), <code>on</code> with <code>closed:</code>, <code>on ch.send(&#8230;&#8203;)</code>, pro-level and state-level <code>hold</code>, <code>ignore</code>, <code>after</code>, links, instances, <code>check</code>, and <code>spawn</code> of a <code>group</code>.</p>
+</div>
+<div class="sect2">
+<h3 id="_source_session_oc">4.1. Source (<code>session.oc</code>)</h3>
+<div class="listingblock">
+<div class="content">
+<pre class="rouge highlight"><code data-lang="ocelot">type Request:
+    path str
+
+type Response:
+    body str
+
+# Messages. Each is an enum so that `on` can be checked for exhaustiveness.
+enum Inbound:
+    Get(Request)
+
+enum Reply:
+    Page(Response)
+    NotFound
+
+enum Drain:
+    Stop
+
+enum Report:
+    Finished
+
+# Ordinary code: processes call plain functions from step states.
+fn serve_file(root str, req Request) Option(Response):
+    if req.path == "/index.html":
+        return Some(Response(root + req.path))
+    return None
+
+pure fn path_of(n i32) str:
+    if n == 0:
+        return "/index.html"
+    return "/missing.txt"
+
+pro connection(wire recv chan(Inbound), out send chan(Reply), drain recv chan(Drain), root str):
+    ## Serves requests until the peer closes, or a drain arrives.
+
+    state Idle:
+        on wire:
+            Get(req):
+                go Serving(req)
+            closed:
+                go Closing
+        on drain:
+            Stop:
+                go Closing
+            closed:
+                go Closing
+
+    state Serving(req Request):
+        var page = serve_file(root, req) else:
+            go Replying(Reply.NotFound)
+        go Replying(Reply.Page(page))
+
+    state Replying(reply Reply):
+        ## A drain arrives even if the client is slow to take the reply.
+        hold wire
+        on out.send(reply):
+            go Idle
+        on drain:
+            Stop:
+                go Closing
+            closed:
+                go Closing
+
+    state Closing:
+        out.close()
+        stop
+
+pro client(wire send chan(Inbound), replies recv chan(Reply), report send chan(Report), timeout_ms i64):
+    ## Asks for two paths, then reports it is finished and waits for the server to hang up.
+    hold replies
+
+    state Start:
+        go Ask(0)
+
+    state Ask(n i32):
+        if n == 2:
+            go Finish
+        go Sending(Request(path_of(n)), n)
+
+    state Sending(req Request, n i32):
+        on wire.send(Inbound.Get(req)):
+            go Waiting(n)
+
+    state Waiting(n i32):
+        on replies:
+            Page(response):
+                print(response.body)
+                go Ask(n + 1)
+            NotFound:
+                print("not found")
+                go Ask(n + 1)
+            closed:
+                stop
+        after timeout_ms:
+            go Finish
+
+    state Finish:
+        on report.send(Report.Finished):
+            go Lingering
+
+    state Lingering:
+        on replies:
+            Page(response):
+                print("late: " + response.body)
+                go Lingering
+            NotFound:
+                go Lingering
+            closed:
+                stop
+
+pro controller(report recv chan(Report), drain send chan(Drain)):
+    ## Drains the connection once the client says it is finished.
+
+    state Watching:
+        on report:
+            Finished:
+                go Draining
+            closed:
+                stop
+
+    state Draining:
+        ignore report
+        on drain.send(Drain.Stop):
+            stop
+
+group session():
+    ## A closed system: one client, one connection, one controller.
+
+    link:
+        wire    = chan(Inbound)(1)
+        replies = chan(Reply)(1)
+        report  = chan(Report)(1)
+        drain   = chan(Drain)(1)
+
+    run:
+        cli  = client(wire, replies, report, 5000)
+        conn = connection(wire, replies, drain, "./public")
+        ctl  = controller(report, drain)
+
+    check:
+        deadlock_free()
+        terminates()
+        reachable(conn.Closing)
+
+fn main():
+    var s = spawn session()
+    s.join()</code></pre>
+</div>
+</div>
+</div>
+<div class="sect2">
+<h3 id="_expected_result">4.2. Expected result</h3>
+<div class="ulist">
+<ul>
+<li>
+<p>The program compiles with no diagnostics. All structural checks and all always-on and optional behavioural checks pass.</p>
+</li>
+<li>
+<p>Running it prints:</p>
+</li>
+</ul>
+</div>
+<div class="listingblock">
+<div class="content">
+<pre>./public/index.html
+not found</pre>
+</div>
+</div>
+<div class="paragraph">
+<p>The process then exits normally because every instance reached <code>stop</code>. The <code>late:</code> line is printed only if the client times out waiting for a reply and the reply arrives afterwards.</p>
+</div>
+</div>
+<div class="sect2">
+<h3 id="_why_the_checks_pass">4.3. Why the checks pass</h3>
+<div class="paragraph">
+<p>These are the reasoning steps the checker has to reproduce. They are also a useful hand-check when debugging the implementation.</p>
+</div>
+<div class="ulist">
+<ul>
+<li>
+<p><strong>Exhaustiveness.</strong> Every <code>on</code> covers all variants of its enum plus <code>closed:</code> (<code>E0505</code>), and every payload variant binds its single payload or <code>_</code>.</p>
+</li>
+<li>
+<p><strong>Dispositions.</strong> <code>connection.Idle</code> handles both inputs. <code>connection.Replying</code> handles <code>drain</code> with <code>on</code> and holds <code>wire</code> explicitly. <code>client</code> holds <code>replies</code> by default in <code>Sending</code> and <code>Finish</code>; it handles <code>replies</code> with <code>on</code> in <code>Waiting</code> and <code>Lingering</code>. <code>controller.Draining</code> accounts for <code>report</code> with <code>ignore report</code> and so satisfies <code>E0506</code>.</p>
+</li>
+<li>
+<p><strong>No send to a stopped receiver (<code>E0605</code>).</strong></p>
+<div class="ulist">
+<ul>
+<li>
+<p><code>client</code> sends on <code>wire</code> only in <code>Sending</code>. By then it has not sent <code>Finished</code>, so the controller has not asked the connection to drain, and the connection can only stop after a drain or after <code>wire</code> closes. <code>wire</code> closes only when <code>client</code> stops. <code>client</code> stops only after the connection has closed <code>replies</code>, and the connection closes <code>replies</code> only in <code>Closing</code>. The loop has to be entered through a drain, so the connection is still running.</p>
+</li>
+<li>
+<p><code>connection</code> sends on <code>replies</code> only in <code>Replying</code>, and <code>client</code> stops only after <code>replies</code> is closed.</p>
+</li>
+<li>
+<p><code>controller</code> sends <code>Stop</code> on <code>drain</code> only after <code>Finished</code>, and the connection cannot have stopped before the first <code>Stop</code> for the same reason as above. If <code>client</code> stops without sending <code>Finished</code> (the <code>closed:</code> arm in <code>Watching</code>), the controller stops instead of sending, which is why that arm is <code>stop</code> and not <code>go Draining</code>.</p>
+</li>
+</ul>
+</div>
+</li>
+<li>
+<p><strong>No deadlock (<code>E0604</code>).</strong> Every waiting state has at least one clause that some peer can eventually enable. In particular <code>Lingering</code> is released by <code>connection.Closing</code>, which is released by <code>controller.Draining</code>, which is released by <code>client.Finish</code>.</p>
+</li>
+<li>
+<p><strong><code>terminates</code>.</strong> Under weak fairness the <code>n == 2</code> branch (reached after two requests via <code>go</code>) and the <code>after timeout_ms</code> alternative are eventually taken, so <code>client</code> reaches <code>Finish</code>. The rest follows from the chain above.</p>
+</li>
+</ul>
+</div>
+</div>
+<div class="sect2">
+<h3 id="_negative_tests_must_fail">4.4. Negative tests (must fail)</h3>
+<div class="paragraph">
+<p>Each of these starts from the program above and must be rejected with the stated diagnostic.</p>
+</div>
+<div class="sect3">
+<h4 id="_missing_closed_arm_e0505">4.4.1. Missing <code>closed:</code> arm: <code>E0505</code></h4>
+<div class="paragraph">
+<p>Delete the last two lines of <code>controller.Watching</code>:</p>
+</div>
+<div class="listingblock">
+<div class="content">
+<pre class="rouge highlight"><code data-lang="diff"> state Watching:
+     on report:
+         Finished:
+             go Draining
+-        closed:
+-            stop</code></pre>
+</div>
+</div>
+<div class="paragraph">
+<p>Expected: <code>E0505</code>, &#8220;on report` in <code>controller.Watching</code> is missing arm `closed&#8221;.</p>
+</div>
+</div>
+<div class="sect3">
+<h4 id="_an_initial_state_with_parameters_e0513">4.4.2. An initial state with parameters: <code>E0513</code></h4>
+<div class="paragraph">
+<p>Starting the client from a parameterised state with no initial <code>go</code> is rejected:</p>
+</div>
+<div class="listingblock">
+<div class="content">
+<pre class="rouge highlight"><code data-lang="diff"> pro client(wire send chan(Inbound), replies recv chan(Reply), report send chan(Report), timeout_ms i64):
+     ## Asks for two paths, then reports it is finished and waits for the server to hang up.
+     hold replies
+
+-    state Start:
+-        go Ask(0)
+-
+     state Ask(n i32):</code></pre>
+</div>
+</div>
+<div class="paragraph">
+<p>Expected: <code>E0513</code>, "initial state <code>Ask</code> must not take parameters; start from a parameterless state and <code>go</code> to it".</p>
+</div>
+</div>
+<div class="sect3">
+<h4 id="_a_link_used_twice_e0602">4.4.3. A link used twice: <code>E0602</code></h4>
+<div class="listingblock">
+<div class="content">
+<pre class="rouge highlight"><code data-lang="diff"> run:
+     cli  = client(wire, replies, report, 5000)
++    cli2 = client(wire, replies, report, 5000)
+     conn = connection(wire, replies, drain, "./public")</code></pre>
+</div>
+</div>
+<div class="paragraph">
+<p>Expected: <code>E0602</code>, "link <code>wire</code> has two senders" (and likewise <code>replies</code> has two receivers and <code>report</code> has two senders).</p>
+</div>
+</div>
+<div class="sect3">
+<h4 id="_a_timer_driven_drain_races_the_connection_e0605">4.4.4. A timer-driven drain races the connection: <code>E0605</code></h4>
+<div class="paragraph">
+<p>The next <code>group</code> replaces <code>controller</code> by a <code>reaper</code> that fires on a timer, and replaces <code>client</code> by a one-shot client that stops as soon as it has its reply:</p>
+</div>
+<div class="listingblock">
+<div class="content">
+<pre class="rouge highlight"><code data-lang="ocelot">pro reaper(drain send chan(Drain), timeout_ms i64):
+    state Wait:
+        after timeout_ms:
+            go Kill
+
+    state Kill:
+        on drain.send(Drain.Stop):
+            stop
+
+pro oneshot(wire send chan(Inbound), replies recv chan(Reply)):
+    state Ask:
+        on wire.send(Inbound.Get(Request("/index.html"))):
+            go Waiting
+
+    state Waiting:
+        on replies:
+            Page(response):
+                print(response.body)
+                stop
+            NotFound:
+                stop
+            closed:
+                stop
+
+group bad():
+    link:
+        wire    = chan(Inbound)(1)
+        replies = chan(Reply)(1)
+        drain   = chan(Drain)(1)
+
+    run:
+        cli  = oneshot(wire, replies)
+        conn = connection(wire, replies, drain, "./public")
+        rp   = reaper(drain, 5000)</code></pre>
+</div>
+</div>
+<div class="paragraph">
+<p>Expected: <code>E0605</code>, with a trace shaped like this:</p>
+</div>
+<div class="listingblock">
+<div class="content">
+<pre>cli   : Ask -&gt; Waiting -&gt; stop            (closes `wire`)
+conn  : Idle -&gt; Closing -&gt; stop           (on wire: closed)
+rp    : Wait -&gt; Kill -&gt; send on `drain`   (receiver `conn` has stopped)</pre>
+</div>
+</div>
+<div class="paragraph">
+<p>The model is deliberately blunt here. <code>after</code> is "may fire at any time", so the reaper can fire after the connection stopped. The fix in the design is to give the reaper a reason to know the connection is still there (as <code>controller</code> does), not to silence the check.</p>
+</div>
+</div>
+</div>
+</div>
+</div>
+<div class="sect1">
+<h2 id="_open_questions">5. Open questions</h2>
+<div class="sectionbody">
+<div class="ulist">
+<ul>
+<li>
+<p><strong>Rendezvous.</strong> FSP is synchronous. Capacity 0 links would make <code>on ch.send(v)</code> fire only when the receiver is ready, and would shrink the state space the checker has to explore considerably. The current runtime clamps capacity 0 to 1, so this needs runtime support (<code>oc_chan_new</code> and the send/receive paths).</p>
+</li>
+<li>
+<p><strong>Runtime wait primitive.</strong> Multiple <code>on</code> clauses, <code>on ch.send(v)</code>, <code>after</code>, and <code>ignore</code> need a select-like wait over channels plus timer wakeups. Until that exists, a compiler could implement waiting states with polling, but that would be slower and less precise.</p>
+</li>
+<li>
+<p><strong>Abandoned receivers outside groups.</strong> Inside a <code>group</code> the checker rejects sends to stopped receivers. Ordinary Ocelot code has no per-endpoint abandoned flag, so a late send outside a <code>group</code> can buffer or block. A runtime handshake or close-on-receiver-stop would make E0605 enforceable dynamically too.</p>
+</li>
+<li>
+<p><strong>Fan-in and fan-out.</strong> <code>link</code> is point-to-point. A <code>merge</code> or <code>broadcast</code> standard process, or a <code>fan</code> construct that expands to one, would cover common server shapes without giving up the ownership guarantee.</p>
+</li>
+<li>
+<p><strong>Late signals.</strong> E0605 forbids a send to a stopped receiver. Real systems have harmless late signals (a drain sent after shutdown). A <code>lossy</code> link attribute that drops such sends is the likely escape hatch, but silently dropping messages is exactly what this layer is trying to avoid, so it should be opt-in and visible in the <code>group</code>.</p>
+</li>
+<li>
+<p><strong>Blocking in step states.</strong> Calls such as <code>serve_file</code> block the process, and the model treats them as atomic and terminating. Options: an <code>effect</code> marker on functions that may block, so the compiler can warn in step states; or a small standard "worker" process for offloading.</p>
+</li>
+<li>
+<p><strong>Data in the model.</strong> Abstracting state parameters can create spurious reports for counter-driven protocols. Candidates: bounded integer parameters in the model, or an <code>assume</code> annotation on <code>go</code>.</p>
+</li>
+<li>
+<p><strong>Safety monitors.</strong> In FSP, properties are small processes. A <code>mon</code> declaration written in the same state syntax, attached to links in a <code>check</code> block, would let users state protocol properties ("every <code>Get</code> is followed by a reply before the next `Get`") using the language they already know.</p>
+</li>
+</ul>
+</div>
+</div>
+</div>
+</div>
+<div id="footer">
+<div id="footer-text">
+Last updated 2026-12-14 21:51:45 UTC
+</div>
+</div>
+</body>
+</html>
