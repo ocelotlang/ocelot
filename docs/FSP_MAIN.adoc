@@ -13,7 +13,7 @@ Draft proposal for an FSP/CSP-style layer on top of Ocelot's `chan`, `spawn` and
 This document defines the FSP layer on top of Ocelot's existing primitives and records its
 intended semantics. The compiler implements this syntax together with the per-process static
 checks and group model checks described here; the language specification summarizes the surface.
-Items that depend on runtime features are marked *ASSUMPTION*. The layer is opt-in: ordinary
+Items that depend on runtime features are marked *RUNTIME*. The layer is opt-in: ordinary
 Ocelot functions, `chan`, `spawn`, `par for`, `match`, and `defer` cleanup blocks keep their
 current meaning.
 
@@ -52,7 +52,7 @@ All examples use the revised spelling `hold`; it means what the previous draft c
 * `match` uses unqualified variant names in patterns (`Circle(r)`, `_`) and qualified constructors in expressions (`Shape.Circle(2.5)`). The `on` arms below deliberately support only top-level variant patterns plus `closed`, not nested patterns or wildcard arms, so the checker can require exact exhaustiveness.
 * An `enum` variant carries one payload type (`Variant(Type)`); multi-field payloads are written as a `type` struct and passed as that single payload.
 * Error codes in the existing compiler use `E00xx`–`E04xx` and `E09xx`. New `pro` diagnostics reserve `E0501`–`E0515`; new `group` diagnostics reserve `E0601`–`E0609`. These do not collide with current codes.
-* *ASSUMPTION*: a waiting state with several `on`/`after` clauses, `on ch.send(v)`, and `ignore` needs a runtime wait across several channels, including timeout and non-blocking send readiness. Today `send` and `recv` block on one channel only. Implementing `pro` therefore needs a small multi-channel select/timed-wait runtime primitive.
+* *RUNTIME*: a waiting state with several `on`/`after` clauses, `on ch.send(v)`, and `ignore` needs a runtime wait across several channels, including timeout and non-blocking send readiness. Today `send` and `recv` block on one channel only. Implementing `pro` therefore needs a small multi-channel select/timed-wait runtime primitive.
 * Timeouts use ordinary Ocelot integer expressions in milliseconds, matching `std/time.sleep_ms(ms i64)` and `std/thread.sleep_ms(ms i64)`. No duration literal or new lexer token is needed. `spawn` of a `pro`/`group` can reuse the existing future/thread machinery initially; a task scheduler is an optimization, not a prerequisite.
 * No new global keywords are needed. The existing `defer` keyword is left untouched; `pro`, `group`, `state`, `on`, `after`, `go`, `stop`, `hold`, `ignore`, `closed`, `link`, `run`, `check`, `recv`, and `send` are parsed contextually.
 
@@ -183,7 +183,7 @@ A state body is one or the other. Mixing is `E0504`; a waiting state with only d
 
 Handler blocks (the code under an `on` arm or `after`) are ordinary statements that end in `go` or `stop` on every path.
 
-*ASSUMPTION / restriction.* A state body is the sequential, finite-control part of Ocelot: `var`, assignment, expression statements, `if`/`elif`/`else`, `match` on local data, and calls are allowed. `for`, `par`, `spawn`, `join`, `with`, `defer`, `return`, `break`, `continue`, and nested declarations are rejected inside a `pro` state (`E0514`). Iteration and concurrency are expressed with `go` and `group` instead. This keeps the extracted transition system finite and makes the product exploration in Part 2 tractable. Ordinary functions called from a state may contain loops and other sequential code.
+*Restriction.* A state body is the sequential, finite-control part of Ocelot: `var`, assignment, expression statements, `if`/`elif`/`else`, `match` on local data, and calls are allowed. `for`, `par`, `spawn`, `join`, `with`, `defer`, `return`, `break`, `continue`, and nested declarations are rejected inside a `pro` state (`E0514`). Iteration and concurrency are expressed with `go` and `group` instead. This keeps the extracted transition system finite and makes the product exploration in Part 2 tractable. Ordinary functions called from a state may contain loops and other sequential code.
 
 [WARNING]
 ====
