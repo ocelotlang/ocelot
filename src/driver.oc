@@ -216,42 +216,44 @@ export fn run() i32:
     if !is_supported(opts.cmd):
         util.eprint("ocelot: unsupported command `" + opts.cmd + "`")
         return 2
-    var start = opts.file
-    if start == "":
-        start = util.current_dir()
-    var lookup = package.discover(start)
-    if lookup.err != "":
-        util.eprint("ocelot: " + lookup.err)
-        return 2
-    if lookup.project != 0 as ref package.Project:
-        var project = lookup.project
-        match manifest.check_version(project.manifest):
-            Fine(_):
-                pass
-            Err(e):
-                if e is Message(message):
-                    util.eprint("ocelot: " + message)
-                    return 2
-        match package.ensure_project_dependencies(project):
-            Fine(_):
-                pass
-            Err(e):
-                if e is Message(message):
-                    util.eprint("ocelot: " + message)
-                    return 2
-        lookup = package.discover(start)
+    var use_project = opts.cmd != "build" or opts.file == ""
+    if use_project:
+        var start = opts.file
+        if start == "":
+            start = util.current_dir()
+        var lookup = package.discover(start)
         if lookup.err != "":
             util.eprint("ocelot: " + lookup.err)
             return 2
-        opts.project = lookup.project
-        if opts.file == "":
-            opts.file = package.entry_path(opts.project)
-            if opts.file == "":
-                util.eprint(
-                    "ocelot: no entry file found in " + opts.project.root
-                    + "; set `[package] entry` or create src/main.oc"
-                )
+        if lookup.project != 0 as ref package.Project:
+            var project = lookup.project
+            match manifest.check_version(project.manifest):
+                Fine(_):
+                    pass
+                Err(e):
+                    if e is Message(message):
+                        util.eprint("ocelot: " + message)
+                        return 2
+            match package.ensure_project_dependencies(project):
+                Fine(_):
+                    pass
+                Err(e):
+                    if e is Message(message):
+                        util.eprint("ocelot: " + message)
+                        return 2
+            lookup = package.discover(start)
+            if lookup.err != "":
+                util.eprint("ocelot: " + lookup.err)
                 return 2
+            opts.project = lookup.project
+            if opts.file == "":
+                opts.file = package.entry_path(opts.project)
+                if opts.file == "":
+                    util.eprint(
+                        "ocelot: no entry file found in " + opts.project.root
+                        + "; set `[package] entry` or create src/main.oc"
+                    )
+                    return 2
     if opts.file == "":
         usage()
         util.eprint("ocelot: no input file")
