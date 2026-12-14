@@ -314,7 +314,7 @@ fn build(opts ref Options, source str) i32:
         else:
             output = util.join_path(dir, "ocelot2-out")
     var cmd = quote(opts.cc)
-        + " -std=c11 -fno-strict-aliasing -Wno-builtin-declaration-mismatch -I "
+        + " -std=c11 -w -fno-strict-aliasing -Wno-builtin-declaration-mismatch -I "
         + quote(dir) + " -o " + quote(output) + " "
         + quote(util.join_path(dir, "program.c")) + " "
         + quote(util.join_path(dir, "ocrt.c")) + " "
