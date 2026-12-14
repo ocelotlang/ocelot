@@ -798,10 +798,10 @@ fn valid_profile_name(profile str) bool:
     return true
 
 fn probe_default_cc() str:
-    if util.run_command("command -v gcc >/dev/null 2>&1") == 0:
-        return "gcc"
     if util.run_command("command -v clang >/dev/null 2>&1") == 0:
         return "clang"
+    if util.run_command("command -v gcc >/dev/null 2>&1") == 0:
+        return "gcc"
     return "cc"
 
 export fn default_cc() str:
@@ -852,15 +852,13 @@ export fn resolve_build_settings(
             settings.cc = env_cc
         settings.objc = settings.cc
         settings.objcxx = settings.cxx
-        var level = 2
-        if profile == "release":
-            level = 3
+        var level = 0
         if opt_set:
             level = opt_override
         settings.opt = level
         settings.opt_set = true
         settings.cflags.push("-O" + util.int_text(level as i64))
-        if level >= 2:
+        if level >= 3 and settings.cc == "gcc":
             settings.cflags.push("-funroll-loops")
         if profile == "dev":
             settings.cflags.push("-g")
@@ -924,14 +922,11 @@ export fn resolve_build_settings(
         settings.opt = explicit_value
         settings.opt_set = true
     elif !has_optimization_flag(settings.cflags):
-        var level = 2
-        if profile == "release":
-            level = 3
-        settings.cflags.push("-O" + util.int_text(level as i64))
-        settings.opt = level
+        settings.cflags.push("-O0")
+        settings.opt = 0
         settings.opt_set = true
 
-    if settings.opt >= 2:
+    if settings.opt >= 3 and settings.cc == "gcc":
         settings.cflags.push("-funroll-loops")
 
     if profile == "dev" and !has_debug_flag(settings.cflags):

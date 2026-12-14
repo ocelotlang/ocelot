@@ -32,7 +32,7 @@ for src in "$BENCH_DIR"/*.oc; do
 	names+=("$name")
 
 	printf 'building %s...\n' "$name"
-	"$OCE" build "$src" -o:"$TMP/$name-ocelot" -opt:3 -native -diag:short -color:never >/dev/null
+	"$OCE" build "$src" -o:"$TMP/$name-ocelot" -opt:3 -cc:gcc -diag:short -color:never >/dev/null
 	goose build "$gsrc" -o "$TMP/$name-goose" >/dev/null 2>&1
 
 	oc_out="$("$TMP/$name-ocelot")"

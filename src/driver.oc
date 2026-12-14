@@ -289,9 +289,8 @@ export fn run() i32:
         if e is Message(message):
             util.eprint("ocelot: " + message)
             return 2
-    if settings.opt >= 2 and !settings.native
-        and opts.target_os == host_os() and opts.target_arch == host_arch()
-        and opts.cc != "tcc":
+    if settings.opt >= 3 and !settings.native and settings.cc == "gcc"
+        and opts.target_os == host_os() and opts.target_arch == host_arch():
         settings.native = true
         settings.cflags.push("-march=native")
     var dep_roots = loader.dep_root_vec()
