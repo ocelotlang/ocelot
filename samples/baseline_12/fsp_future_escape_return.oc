@@ -1,0 +1,10 @@
+fn work() i32:
+    return 7
+
+fn start() Future(i32):
+    var f = spawn work()
+    return f
+
+test "returning a future transfers ownership":
+    var f = start()
+    assert f.join() == 7

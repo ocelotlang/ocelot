@@ -1,0 +1,14 @@
+enum M:
+    Hi
+
+pro sender(out send chan(M)):
+    state S:
+        on out.send(M.Hi):
+            stop
+
+fn make_chan() chan(M):
+    return chan(M)(1)
+
+fn main():
+    var f = spawn sender(make_chan())
+    f.join()

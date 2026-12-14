@@ -1,0 +1,32 @@
+enum M:
+    Ping
+    Pong
+
+pro sender(out send chan(M), choose i32):
+    state Start:
+        if choose == 0:
+            out.send(M.Ping)
+        else:
+            out.send(M.Pong)
+        stop
+
+pro receiver(inp recv chan(M)):
+    state Wait:
+        on inp:
+            Ping:
+                stop
+            Pong:
+                stop
+            closed:
+                stop
+
+group pair():
+    link:
+        c = chan(M)(1)
+    run:
+        s = sender(c, 0)
+        r = receiver(c)
+
+test "conditional step send is path-specific":
+    var f = spawn pair()
+    f.join()

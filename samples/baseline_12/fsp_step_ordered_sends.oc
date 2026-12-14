@@ -1,0 +1,39 @@
+enum M:
+    A
+    B
+
+pro sender(out send chan(M)):
+    state Start:
+        out.send(M.A)
+        out.send(M.B)
+        stop
+
+pro receiver(inp recv chan(M)):
+    state WaitA:
+        on inp:
+            A:
+                go WaitB
+            B:
+                stop
+            closed:
+                stop
+
+    state WaitB:
+        on inp:
+            A:
+                stop
+            B:
+                stop
+            closed:
+                stop
+
+group pair():
+    link:
+        c = chan(M)(2)
+    run:
+        s = sender(c)
+        r = receiver(c)
+
+test "sequential step sends preserve order":
+    var f = spawn pair()
+    f.join()

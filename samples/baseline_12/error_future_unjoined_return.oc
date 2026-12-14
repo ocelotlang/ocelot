@@ -1,0 +1,11 @@
+fn work() i32:
+    return 1
+
+fn early(flag bool) i32:
+    var f = spawn work()
+    if flag:
+        return 0
+    return f.join()
+
+fn main():
+    print(early(true))

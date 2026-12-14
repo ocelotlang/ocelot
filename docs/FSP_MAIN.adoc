@@ -10,7 +10,12 @@ Draft proposal for an FSP/CSP-style layer on top of Ocelot's `chan`, `spawn` and
 
 == Status and conventions
 
-This is a design document, not a description of the current compiler. Anything that goes beyond the published Ocelot docs is new. Items that depend on runtime features are marked *ASSUMPTION*. The layer is opt-in: ordinary Ocelot functions, `chan`, `spawn`, `par for`, `match`, and `defer` cleanup blocks keep their current meaning.
+This document defines the FSP layer on top of Ocelot's existing primitives and records its
+intended semantics. The compiler implements this syntax together with the per-process static
+checks and group model checks described here; the language specification summarizes the surface.
+Items that depend on runtime features are marked *ASSUMPTION*. The layer is opt-in: ordinary
+Ocelot functions, `chan`, `spawn`, `par for`, `match`, and `defer` cleanup blocks keep their
+current meaning.
 
 This revision keeps the explicit `state`/`on`/`go`/`stop` machine because it is the verified core, but replaces simulated surface syntax with ordinary Ocelot values. Timeouts are ordinary `i64` millisecond expressions (the same unit as `std/time.sleep_ms`), `check:` entries are call-shaped, and the worked example passes its timeout as a parameter rather than writing a pseudo literal such as `5s`.
 
@@ -267,6 +272,7 @@ after timeout_ms:
 === Closing and stopping
 
 * `ch.close()` on a `send` endpoint closes the channel. Further sends abort, as today. A send endpoint may be closed explicitly at most once (`E0507`).
+* The checker tracks possible and definite endpoint closure across state transitions. A send or close after a definitely closed endpoint is `E0507`; one that may follow a close on some path is warning `E0516`. Branch-local closes only affect the paths that take that branch.
 * On `stop`, every `send` endpoint the process still holds is closed automatically, and every `recv` endpoint is marked abandoned. Explicitly closed endpoints are not closed twice.
 * A send to a closed channel aborts, as today. A send to a channel whose receiver has stopped is statically rejected inside a `group` (`E0605`). Outside a `group`, current Ocelot channels have no separate "receiver abandoned" state: a late send may be buffered and a later send may block once the channel is full. Use `group` checking or explicit close discipline where this distinction matters. See <<Open questions>>.
 
@@ -280,6 +286,10 @@ var f = spawn echo(input, output)     # Future(void)
 f.join()                              # completes when the process reaches `stop`
 ----
 
+Every local future created by `var f = spawn ...` must be joined on every path through the
+function (`E0427`). Returning or storing the future transfers ownership, and a bare
+`spawn echo(input, output)` expression statement explicitly detaches the process.
+
 === Static checks for a single `pro`
 
 [cols="1,4,1",options="header"]
@@ -291,7 +301,7 @@ f.join()                              # completes when the process reaches `stop
 | `E0504` | State mixes `on`/`after` with other statements, or is a waiting state with no wait clause. | error
 | `E0505` | `on` is not exhaustive (missing/duplicate variant arm, missing `closed`, or wrong payload binding). | error
 | `E0506` | Waiting state does not account for a `recv` endpoint. | error
-| `E0507` | Endpoint misuse: wrong direction, escape, consumed end, disposition on a send endpoint, or use after close. | error
+| `E0507` | Endpoint misuse: wrong direction, escape, consumed end, disposition on a send endpoint, non-local argument, or use/close after close. | error
 | `E0508` | State is unreachable from the initial state. | warning
 | `E0509` | More than one `after`, or a channel appears in two `on` clauses of a state. | error
 | `E0510` | `on` on a channel whose element type is not an enum. | error
@@ -300,9 +310,11 @@ f.join()                              # completes when the process reaches `stop
 | `E0513` | Initial state has parameters. | error
 | `E0514` | Disallowed construct in a `pro` state (loop, nested concurrency, `with`/`defer`, `return`/`break`/`continue`, nested declaration). | error
 | `E0515` | Duplicate state name or duplicate state/pro parameter name. | error
+| `E0516` | Send endpoint may be used or closed after a possible earlier close. | warning
 |===
 
-(Codes are placeholders in the reserved `E05xx` range. They are chosen only so that examples in Part 3 can name an expected diagnostic.)
+Process diagnostics use the `E05xx` range; composition diagnostics use `E06xx`. Examples in Part
+3 name the expected diagnostic codes.
 
 == Part 2: Composition (`group`)
 
@@ -399,7 +411,7 @@ The compiler builds the product of the instances' state machines and explores it
 
 * A global state is the tuple of each instance's current state, the contents of each link as a sequence of variant tags, and each endpoint's closed or abandoned flag.
 * State parameters and message payloads are *abstracted away*. They are not tracked.
-* Data-dependent branches (`if`, `match` on non-channel data, `else:` unwraps) are treated as nondeterministic choices among the transitions they lead to.
+* Data-dependent branches (`if`, `match` on non-channel data, `else:` unwraps) are treated as nondeterministic choices among the transitions they lead to. Each branch path is explored separately, preserving the order of sends and closes on that path, so sends from mutually exclusive branches do not combine into one abstract step.
 * `after` is treated as an alternative that is always enabled, without time being modelled.
 * `ignore ch` is modelled by silent internal transitions that discard a queued message or closed signal while staying in the same state.
 * Calls to ordinary functions inside a step/handler block are treated as one atomic internal step that always terminates and does not itself communicate on the group's links.

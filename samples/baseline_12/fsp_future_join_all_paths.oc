@@ -1,0 +1,12 @@
+pro quick():
+    state S:
+        stop
+
+test "join a future on every branch":
+    var f = spawn quick()
+    var ok = true
+    if ok:
+        f.join()
+    else:
+        f.join()
+    assert ok

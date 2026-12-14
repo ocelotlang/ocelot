@@ -202,6 +202,7 @@ export fn check(
     fsp_check_all(ck)
     check_static_asserts(ck)
     check_entry(ck, m)
+    future_check_all(ck)
     return ck.p
 
 export fn check_document(
@@ -226,6 +227,7 @@ export fn check_document(
     fsp_check_all(ck)
     check_static_asserts(ck)
     check_all_fns(ck)
+    future_check_all(ck)
     return ck.p
 
 fn item_fn(name str, span ast.Span) ref ast.Item:
@@ -1131,6 +1133,16 @@ fn future_root(ctx ref FnCtx, var_id i32) i32:
 
 fn joined_remove(ctx ref FnCtx, var_id i32):
     intmap_remove(ctx.joined, var_id)
+
+fn intmap_clone(m ref util.IntMap) ref util.IntMap:
+    var out = util.imap_new()
+    for i in range(m.keys.len):
+        util.imap_set(out, m.keys[i], m.vals[i])
+    return out
+
+fn intmap_union(dst ref util.IntMap, src ref util.IntMap):
+    for i in range(src.keys.len):
+        util.imap_set(dst, src.keys[i], src.vals[i])
 
 fn pure_error(ck ref Checker, message str, sp ast.Span):
     diag.error(ck.d, "E0421", message, sp)
@@ -4068,12 +4080,22 @@ fn check_stmt(ctx ref FnCtx, s ref ast.Stmt, out vec(ref typed.TStmt)):
         ts.value = value
         out.push(ts)
     elif s.tag == ast.StmtTag.If:
+        var start_joined = intmap_clone(ctx.joined)
+        var start_alias = intmap_clone(ctx.future_alias)
+        var merged_joined = intmap_clone(start_joined)
+        var merged_alias = intmap_clone(start_alias)
         var else_body = typed.tstmt_vec()
         if s.else_body.len > 0:
+            ctx.joined = intmap_clone(start_joined)
+            ctx.future_alias = intmap_clone(start_alias)
             else_body = check_block(ctx, s.else_body)
+            intmap_union(merged_joined, ctx.joined)
+            intmap_union(merged_alias, ctx.future_alias)
         var i = s.branches.len as i32 - 1
         for i >= 0:
             var br = s.branches[i]
+            ctx.joined = intmap_clone(start_joined)
+            ctx.future_alias = intmap_clone(start_alias)
             var cond = coerce(
                 ctx,
                 check_expr(ctx, br.cond),
@@ -4081,6 +4103,8 @@ fn check_stmt(ctx ref FnCtx, s ref ast.Stmt, out vec(ref typed.TStmt)):
                 br.cond.span
             )
             var then_body = check_block(ctx, br.body)
+            intmap_union(merged_joined, ctx.joined)
+            intmap_union(merged_alias, ctx.future_alias)
             var ts = typed.tstmt_base(typed.TStmtTag.If, s.span)
             ts.cond = cond
             ts.then_body = then_body
@@ -4089,6 +4113,8 @@ fn check_stmt(ctx ref FnCtx, s ref ast.Stmt, out vec(ref typed.TStmt)):
             wrapped.push(ts)
             else_body = wrapped
             i -= 1
+        ctx.joined = merged_joined
+        ctx.future_alias = merged_alias
         for i in range(else_body.len):
             out.push(else_body[i])
     elif s.tag == ast.StmtTag.While:
@@ -4585,6 +4611,21 @@ fn check_range(ctx ref FnCtx, iter ref ast.Expr) ref RangeOut:
     diag.error(ck.d, "E0306", "loops require `range(...)`", iter.span)
     return make RangeOut(void_expr(ck, iter.span), void_expr(ck, iter.span), false)
 
+fn check_match_arm(
+    ctx           ref FnCtx,
+    stmts         vec(ref ast.Stmt),
+    start_joined  ref util.IntMap,
+    start_alias   ref util.IntMap,
+    merged_joined ref util.IntMap,
+    merged_alias  ref util.IntMap
+) vec(ref typed.TStmt):
+    ctx.joined = intmap_clone(start_joined)
+    ctx.future_alias = intmap_clone(start_alias)
+    var body = check_stmts(ctx, stmts)
+    intmap_union(merged_joined, ctx.joined)
+    intmap_union(merged_alias, ctx.future_alias)
+    return body
+
 fn check_match(ctx ref FnCtx, s ref ast.Stmt, out vec(ref typed.TStmt)):
     var ck = ctx.ck
     var value = check_expr(ctx, s.value)
@@ -4599,6 +4640,10 @@ fn check_match(ctx ref FnCtx, s ref ast.Stmt, out vec(ref typed.TStmt)):
     if n.kind != types.TyKind.Enum:
         diag.error(ck.d, "E0325", "`match` expects an enum value", s.span)
         return
+    var start_joined = intmap_clone(ctx.joined)
+    var start_alias = intmap_clone(ctx.future_alias)
+    var merged_joined = intmap_clone(start_joined)
+    var merged_alias = intmap_clone(start_alias)
     var info = ck.p.enums[n.n]
     var group_names = vec(str)(0)
     var group_arms = vec(ref AstArmVec)(0)
@@ -4677,7 +4722,14 @@ fn check_match(ctx ref FnCtx, s ref ast.Stmt, out vec(ref typed.TStmt)):
                         "variant does not bind a value",
                         arm.pattern.span
                     )
-                var body = check_stmts(ctx, arm.body)
+                var body = check_match_arm(
+                    ctx,
+                    arm.body,
+                    start_joined,
+                    start_alias,
+                    merged_joined,
+                    merged_alias
+                )
                 pop_scope(ctx)
                 arms.push(typed.tarm_new(variant, bindings, body, arm.span))
             continue
@@ -4692,7 +4744,14 @@ fn check_match(ctx ref FnCtx, s ref ast.Stmt, out vec(ref typed.TStmt)):
                         arm.pattern.span
                     )
                     continue
-                var body = check_stmts(ctx, arm.body)
+                var body = check_match_arm(
+                    ctx,
+                    arm.body,
+                    start_joined,
+                    start_alias,
+                    merged_joined,
+                    merged_alias
+                )
                 arms.push(typed.tarm_new(variant, typed.tbinding_vec(), body, arm.span))
             continue
         push_scope(ctx)
@@ -4746,14 +4805,30 @@ fn check_match(ctx ref FnCtx, s ref ast.Stmt, out vec(ref typed.TStmt)):
         inner.arms = inner_arms
         var wrap = ast.stmt_vec()
         wrap.push(inner)
-        var body = check_stmts(ctx, wrap)
+        var body = check_match_arm(
+            ctx,
+            wrap,
+            start_joined,
+            start_alias,
+            merged_joined,
+            merged_alias
+        )
         pop_scope(ctx)
         var bindings = typed.tbinding_vec()
         bindings.push(typed.tbinding_new(temp_var, payload))
         arms.push(typed.tarm_new(variant, bindings, body, first.span))
     if wildcard != 0 as ref ast.Arm:
-        var body = check_stmts(ctx, wildcard.body)
+        var body = check_match_arm(
+            ctx,
+            wildcard.body,
+            start_joined,
+            start_alias,
+            merged_joined,
+            merged_alias
+        )
         arms.push(typed.tarm_new(-1, typed.tbinding_vec(), body, wildcard.span))
+    ctx.joined = merged_joined
+    ctx.future_alias = merged_alias
     var ts = typed.tstmt_base(typed.TStmtTag.Match, s.span)
     ts.value = value
     ts.ty = n.n
@@ -5731,13 +5806,6 @@ fn fsp_scan_endpoint_expr(
         var ename = e.a.a.text
         var dir = util.map_get_or(i32)(ep_dir, ename, 0)
         var method = e.a.text
-        if util.map_has(i32)(closed, ename):
-            diag.error(
-                ck.d,
-                "E0507",
-                "endpoint `" + ename + "` is used after `close()`",
-                e.span
-            )
         if dir == 1:
             diag.error(
                 ck.d,
@@ -6166,6 +6234,7 @@ fn fsp_check_pro(ck ref Checker, pro_idx i32):
                         sd.span
                     )
         pop_scope(ctx)
+    fsp_check_pro_lifecycle(ck, pid)
     var reachable = vec(bool)(ck.p.fsp_pros[pid].states.len)
     if ck.p.fsp_pros[pid].states.len > 0:
         reachable[0] = true
@@ -6698,21 +6767,66 @@ fn fsp_hash_put(m ref FspHash, key str, value i32):
             return
         idx = (idx + 1) % size
 
-type FspOutcomes:
-    targets     vec(i32)
-    has_stop    bool
-    closes      vec(i32)
-    send_params vec(i32)
-    send_values vec(ref typed.TExpr)
+type FspAction:
+    kind  i32
+    param i32
+    value ref typed.TExpr
+    span  ast.Span
 
-fn fsp_outcomes_new() ref FspOutcomes:
-    return make FspOutcomes(
-        vec(i32)(0),
-        false,
-        vec(i32)(0),
-        vec(i32)(0),
-        typed.texpr_vec()
-    )
+type FspPath:
+    actions vec(ref FspAction)
+    target  i32
+    is_stop bool
+    ended   bool
+
+fn fsp_action_new(
+    kind  i32,
+    param i32,
+    value ref typed.TExpr,
+    span  ast.Span
+) ref FspAction:
+    return make FspAction(kind, param, value, span)
+
+fn fsp_path_new() ref FspPath:
+    return make FspPath(vec(ref FspAction)(0), -1, false, false)
+
+fn fsp_clone_path(p ref FspPath) ref FspPath:
+    var actions = vec(ref FspAction)(0)
+    for i in range(p.actions.len):
+        actions.push(p.actions[i])
+    return make FspPath(actions, p.target, p.is_stop, p.ended)
+
+fn fsp_path_with_action(base ref FspPath, act ref FspAction) ref FspPath:
+    var actions = vec(ref FspAction)(0)
+    actions.push(act)
+    for i in range(base.actions.len):
+        actions.push(base.actions[i])
+    return make FspPath(actions, base.target, base.is_stop, base.ended)
+
+fn fsp_clone_paths(paths vec(ref FspPath)) vec(ref FspPath):
+    var out = vec(ref FspPath)(0)
+    for i in range(paths.len):
+        out.push(fsp_clone_path(paths[i]))
+    return out
+
+fn fsp_start_paths() vec(ref FspPath):
+    var out = vec(ref FspPath)(0)
+    out.push(fsp_path_new())
+    return out
+
+type FspModelRun:
+    buffers vec(vec(i32))
+    closed  vec(bool)
+
+type FspApplyResult:
+    runs      vec(ref FspModelRun)
+    stopped   bool
+    stop_link i32
+
+type FspModelStatus:
+    stopped_reported  bool
+    deadlock_reported bool
+    bound_hit         bool
 
 fn fsp_find_pro_info(ck ref Checker, name str) i32:
     for i in range(ck.p.fsp_pros.len):
@@ -6906,84 +7020,306 @@ fn fsp_pro_param_by_var(pro ref typed.FspProInfo, var_id i32) i32:
             return i
     return -1
 
-fn fsp_scan_closes_expr(
-    e      ref typed.TExpr,
-    pro    ref typed.FspProInfo,
-    closes vec(i32)
+fn fsp_action_add_expr(
+    e    ref typed.TExpr,
+    pro  ref typed.FspProInfo,
+    acts vec(ref FspAction)
 ):
     if e == 0 as ref typed.TExpr:
         return
-    if e.tag == typed.TExprTag.ChanClose:
-        if e.a.tag == typed.TExprTag.Local:
-            var pi = fsp_pro_param_by_var(pro, e.a.var_id)
-            if pi >= 0 and pro.params[pi].dir == 2 and !contains_i32(closes, pi):
-                closes.push(pi)
-    fsp_scan_closes_expr(e.a, pro, closes)
-    fsp_scan_closes_expr(e.b, pro, closes)
-    for i in range(e.list.len):
-        fsp_scan_closes_expr(e.list[i], pro, closes)
-
-fn fsp_scan_step_send_expr(
-    e     ref typed.TExpr,
-    pro   ref typed.FspProInfo,
-    out   ref FspOutcomes
-):
-    if e == 0 as ref typed.TExpr:
-        return
+    if e.tag == typed.TExprTag.ChanClose and e.a.tag == typed.TExprTag.Local:
+        var cpi = fsp_pro_param_by_var(pro, e.a.var_id)
+        if cpi >= 0 and pro.params[cpi].dir == 2:
+            fsp_action_add_expr(e.a, pro, acts)
+            fsp_action_add_expr(e.b, pro, acts)
+            acts.push(fsp_action_new(0, cpi, 0 as ref typed.TExpr, e.span))
+            for i in range(e.list.len):
+                fsp_action_add_expr(e.list[i], pro, acts)
+            return
     if e.tag == typed.TExprTag.ChanSend and e.a.tag == typed.TExprTag.Local:
-        var pi = fsp_pro_param_by_var(pro, e.a.var_id)
-        if pi >= 0 and pro.params[pi].dir == 2:
-            out.send_params.push(pi)
-            out.send_values.push(e.b)
-    fsp_scan_step_send_expr(e.a, pro, out)
-    fsp_scan_step_send_expr(e.b, pro, out)
+        var spi = fsp_pro_param_by_var(pro, e.a.var_id)
+        if spi >= 0 and pro.params[spi].dir == 2:
+            fsp_action_add_expr(e.a, pro, acts)
+            fsp_action_add_expr(e.b, pro, acts)
+            acts.push(fsp_action_new(1, spi, e.b, e.span))
+            for i in range(e.list.len):
+                fsp_action_add_expr(e.list[i], pro, acts)
+            return
+    fsp_action_add_expr(e.a, pro, acts)
+    fsp_action_add_expr(e.b, pro, acts)
     for i in range(e.list.len):
-        fsp_scan_step_send_expr(e.list[i], pro, out)
+        fsp_action_add_expr(e.list[i], pro, acts)
 
-fn contains_i32(items vec(i32), value i32) bool:
-    for i in range(items.len):
-        if items[i] == value:
+fn fsp_enum_paths(
+    stmts vec(ref typed.TStmt),
+    pro   ref typed.FspProInfo,
+    start vec(ref FspPath)
+) vec(ref FspPath):
+    var current = fsp_clone_paths(start)
+    for i in range(stmts.len):
+        var s = stmts[i]
+        var next = vec(ref FspPath)(0)
+        if s.tag == typed.TStmtTag.Go:
+            for pi in range(current.len):
+                var path = current[pi]
+                if path.ended:
+                    next.push(path)
+                    continue
+                for ai in range(s.fsp_args.len):
+                    fsp_action_add_expr(s.fsp_args[ai], pro, path.actions)
+                path.target = s.fsp_target
+                path.is_stop = false
+                path.ended = true
+                next.push(path)
+        elif s.tag == typed.TStmtTag.Stop:
+            for pi in range(current.len):
+                var path = current[pi]
+                if !path.ended:
+                    path.target = -1
+                    path.is_stop = true
+                    path.ended = true
+                next.push(path)
+        elif s.tag == typed.TStmtTag.Var:
+            for pi in range(current.len):
+                var path = current[pi]
+                if path.ended:
+                    next.push(path)
+                    continue
+                fsp_action_add_expr(s.value, pro, path.actions)
+                next.push(path)
+                if s.unwrap != 0 as ref typed.TUnwrap:
+                    var init = vec(ref FspPath)(0)
+                    init.push(fsp_clone_path(path))
+                    var epaths = fsp_enum_paths(s.unwrap.else_body, pro, init)
+                    for k in range(epaths.len):
+                        next.push(epaths[k])
+        elif s.tag == typed.TStmtTag.Assign:
+            for pi in range(current.len):
+                var path = current[pi]
+                if !path.ended:
+                    fsp_action_add_expr(s.value, pro, path.actions)
+                    fsp_action_add_expr(s.target, pro, path.actions)
+                next.push(path)
+        elif s.tag == typed.TStmtTag.Expr:
+            for pi in range(current.len):
+                var path = current[pi]
+                if !path.ended:
+                    fsp_action_add_expr(s.value, pro, path.actions)
+                next.push(path)
+        elif s.tag == typed.TStmtTag.Assert:
+            for pi in range(current.len):
+                var path = current[pi]
+                if !path.ended:
+                    fsp_action_add_expr(s.cond, pro, path.actions)
+                next.push(path)
+        elif s.tag == typed.TStmtTag.If:
+            for pi in range(current.len):
+                var path = current[pi]
+                if path.ended:
+                    next.push(path)
+                    continue
+                fsp_action_add_expr(s.cond, pro, path.actions)
+                var tinit = vec(ref FspPath)(0)
+                tinit.push(fsp_clone_path(path))
+                var tpaths = fsp_enum_paths(s.then_body, pro, tinit)
+                for k in range(tpaths.len):
+                    next.push(tpaths[k])
+                var einit = vec(ref FspPath)(0)
+                einit.push(fsp_clone_path(path))
+                var epaths = fsp_enum_paths(s.else_body, pro, einit)
+                for k in range(epaths.len):
+                    next.push(epaths[k])
+        elif s.tag == typed.TStmtTag.Match:
+            for pi in range(current.len):
+                var path = current[pi]
+                if path.ended:
+                    next.push(path)
+                    continue
+                fsp_action_add_expr(s.value, pro, path.actions)
+                if s.arms.len == 0:
+                    next.push(path)
+                    continue
+                for j in range(s.arms.len):
+                    var ainit = vec(ref FspPath)(0)
+                    ainit.push(fsp_clone_path(path))
+                    var apaths = fsp_enum_paths(s.arms[j].body, pro, ainit)
+                    for k in range(apaths.len):
+                        next.push(apaths[k])
+        else:
+            for pi in range(current.len):
+                next.push(current[pi])
+        current = next
+    return current
+
+fn fsp_state_paths(
+    pro ref typed.FspProInfo,
+    st  ref typed.FspStateInfo
+) vec(ref FspPath):
+    var out = vec(ref FspPath)(0)
+    if st.is_waiting and st.wait != 0 as ref typed.FspWaitInfo:
+        var wait = st.wait
+        if wait.after != 0 as ref typed.FspAfterInfo:
+            var apaths = fsp_enum_paths(wait.after.body, pro, fsp_start_paths())
+            for i in range(apaths.len):
+                out.push(apaths[i])
+        for ri in range(wait.recvs.len):
+            var rc = wait.recvs[ri]
+            for ai in range(rc.arms.len):
+                var rpaths = fsp_enum_paths(rc.arms[ai].body, pro, fsp_start_paths())
+                for k in range(rpaths.len):
+                    out.push(rpaths[k])
+        for ssi in range(wait.sends.len):
+            var sc = wait.sends[ssi]
+            var act = fsp_action_new(1, sc.param_index, sc.value, sc.span)
+            var spaths = fsp_enum_paths(sc.body, pro, fsp_start_paths())
+            for k in range(spaths.len):
+                out.push(fsp_path_with_action(spaths[k], act))
+    else:
+        var paths = fsp_enum_paths(st.body, pro, fsp_start_paths())
+        for i in range(paths.len):
+            out.push(paths[i])
+    return out
+
+type FspCloseFlow:
+    must vec(bool)
+    may  vec(bool)
+
+fn fsp_bool_clone(v vec(bool)) vec(bool):
+    var out = vec(bool)(0)
+    for i in range(v.len):
+        out.push(v[i])
+    return out
+
+fn fsp_close_flow_apply(
+    pro  ref typed.FspProInfo,
+    path ref FspPath,
+    must vec(bool),
+    may  vec(bool)
+) ref FspCloseFlow:
+    var nm = fsp_bool_clone(must)
+    var ny = fsp_bool_clone(may)
+    for i in range(path.actions.len):
+        var act = path.actions[i]
+        if act.param >= 0 and act.param < pro.params.len
+            and pro.params[act.param].dir == 2 and act.kind == 0:
+            nm[act.param] = true
+            ny[act.param] = true
+    return make FspCloseFlow(nm, ny)
+
+fn fsp_span_seen(reported vec(ast.Span), sp ast.Span) bool:
+    for i in range(reported.len):
+        if reported[i].file == sp.file and reported[i].start == sp.start
+            and reported[i].end == sp.end:
             return true
     return false
 
-fn fsp_collect_outcomes(
-    stmts  vec(ref typed.TStmt),
-    pro    ref typed.FspProInfo,
-    out    ref FspOutcomes
-):
-    for i in range(stmts.len):
-        var s = stmts[i]
-        if s.tag == typed.TStmtTag.Go:
-            if s.fsp_target >= 0 and !contains_i32(out.targets, s.fsp_target):
-                out.targets.push(s.fsp_target)
-        elif s.tag == typed.TStmtTag.Stop:
-            out.has_stop = true
-        elif s.tag == typed.TStmtTag.If:
-            fsp_scan_closes_expr(s.cond, pro, out.closes)
-            fsp_scan_step_send_expr(s.cond, pro, out)
-            fsp_collect_outcomes(s.then_body, pro, out)
-            fsp_collect_outcomes(s.else_body, pro, out)
-        elif s.tag == typed.TStmtTag.Match:
-            fsp_scan_closes_expr(s.value, pro, out.closes)
-            fsp_scan_step_send_expr(s.value, pro, out)
-            for j in range(s.arms.len):
-                fsp_collect_outcomes(s.arms[j].body, pro, out)
-        elif s.tag == typed.TStmtTag.Var:
-            fsp_scan_closes_expr(s.value, pro, out.closes)
-            fsp_scan_step_send_expr(s.value, pro, out)
-            if s.unwrap != 0 as ref typed.TUnwrap:
-                fsp_collect_outcomes(s.unwrap.else_body, pro, out)
-        elif s.tag == typed.TStmtTag.Assign:
-            fsp_scan_closes_expr(s.target, pro, out.closes)
-            fsp_scan_closes_expr(s.value, pro, out.closes)
-            fsp_scan_step_send_expr(s.target, pro, out)
-            fsp_scan_step_send_expr(s.value, pro, out)
-        elif s.tag == typed.TStmtTag.Expr:
-            fsp_scan_closes_expr(s.value, pro, out.closes)
-            fsp_scan_step_send_expr(s.value, pro, out)
-        elif s.tag == typed.TStmtTag.Assert:
-            fsp_scan_closes_expr(s.cond, pro, out.closes)
-            fsp_scan_step_send_expr(s.cond, pro, out)
+fn fsp_check_pro_lifecycle(ck ref Checker, pid i32):
+    var pro = ck.p.fsp_pros[pid]
+    var nstates = pro.states.len
+    var nparams = pro.params.len
+    if nstates == 0 or nparams == 0:
+        return
+    var has_send = false
+    for i in range(nparams):
+        if pro.params[i].dir == 2:
+            has_send = true
+    if !has_send:
+        return
+    var paths_by_state = vec(vec(ref FspPath))(0)
+    for si in range(nstates):
+        paths_by_state.push(fsp_state_paths(pro, pro.states[si]))
+    var reach = fsp_bool_vec_fill(nstates, false)
+    var musts = vec(vec(bool))(0)
+    var mays = vec(vec(bool))(0)
+    for si in range(nstates):
+        musts.push(fsp_bool_vec_fill(nparams, false))
+        mays.push(fsp_bool_vec_fill(nparams, false))
+    reach[0] = true
+    var changed = true
+    var guard = 0
+    for guard < 128 and changed:
+        changed = false
+        for si in range(nstates):
+            if !reach[si]:
+                continue
+            var paths = paths_by_state[si]
+            for pi in range(paths.len):
+                var path = paths[pi]
+                if !path.ended or path.is_stop or path.target < 0:
+                    continue
+                if path.target >= nstates:
+                    continue
+                var flow = fsp_close_flow_apply(pro, path, musts[si], mays[si])
+                var ti = path.target
+                if !reach[ti]:
+                    reach[ti] = true
+                    musts[ti] = fsp_bool_clone(flow.must)
+                    mays[ti] = fsp_bool_clone(flow.may)
+                    changed = true
+                else:
+                    for k in range(nparams):
+                        if musts[ti][k] and !flow.must[k]:
+                            musts[ti][k] = false
+                            changed = true
+                        if !mays[ti][k] and flow.may[k]:
+                            mays[ti][k] = true
+                            changed = true
+        guard += 1
+    var reported = vec(ast.Span)(0)
+    for si in range(nstates):
+        if !reach[si]:
+            continue
+        var paths = paths_by_state[si]
+        for pi in range(paths.len):
+            var path = paths[pi]
+            var closed_def = fsp_bool_clone(musts[si])
+            var closed_may = fsp_bool_clone(mays[si])
+            for ai in range(path.actions.len):
+                var act = path.actions[ai]
+                var p = act.param
+                if p < 0 or p >= nparams or pro.params[p].dir != 2:
+                    continue
+                var pname = pro.params[p].name
+                if act.kind == 0:
+                    if closed_def[p]:
+                        if !fsp_span_seen(reported, act.span):
+                            reported.push(act.span)
+                            diag.error(
+                                ck.d,
+                                "E0507",
+                                "`send` endpoint `" + pname + "` is closed more than once",
+                                act.span
+                            )
+                    elif closed_may[p]:
+                        if !fsp_span_seen(reported, act.span):
+                            reported.push(act.span)
+                            diag.warning(
+                                ck.d,
+                                "E0516",
+                                "`send` endpoint `" + pname + "` may be closed more than once",
+                                act.span
+                            )
+                    closed_def[p] = true
+                    closed_may[p] = true
+                else:
+                    if closed_def[p]:
+                        if !fsp_span_seen(reported, act.span):
+                            reported.push(act.span)
+                            diag.error(
+                                ck.d,
+                                "E0507",
+                                "`send` endpoint `" + pname + "` is used after `close()`",
+                                act.span
+                            )
+                    elif closed_may[p]:
+                        if !fsp_span_seen(reported, act.span):
+                            reported.push(act.span)
+                            diag.warning(
+                                ck.d,
+                                "E0516",
+                                "`send` endpoint `" + pname + "` may be used after `close()`",
+                                act.span
+                            )
 
 fn fsp_value_tags(
     ck       ref Checker,
@@ -7003,101 +7339,148 @@ fn fsp_value_tags(
         tags.push(0)
     return tags
 
-fn fsp_send_tags(ck ref Checker, sc ref typed.FspSendInfo, pro ref typed.FspProInfo) vec(i32):
-    var elem = types.node(ck.ts, pro.params[sc.param_index].ty).a
-    return fsp_value_tags(ck, sc.value, elem)
+fn fsp_apply_actions(
+    ck      ref Checker,
+    pro     ref typed.FspProInfo,
+    flatpro ref FspFlatPro,
+    links   vec(ref FspFlatLink),
+    tags    vec(i32),
+    buffers vec(vec(i32)),
+    closed  vec(bool),
+    actions vec(ref FspAction)
+) ref FspApplyResult:
+    var runs = vec(ref FspModelRun)(0)
+    runs.push(make FspModelRun(clone_buffers_vec(buffers), clone_bool_vec(closed)))
+    var stopped = false
+    var stop_link = -1
+    for ai in range(actions.len):
+        if runs.len == 0:
+            break
+        var act = actions[ai]
+        var pi = act.param
+        if pi < 0 or pi >= flatpro.param_link.len:
+            continue
+        if flatpro.param_boundary[pi] != 0:
+            continue
+        var li = flatpro.param_link[pi]
+        if li < 0 or li >= links.len:
+            continue
+        if act.kind == 0:
+            for ri in range(runs.len):
+                var rr = runs[ri]
+                rr.closed[li] = true
+        else:
+            var elem = types.node(ck.ts, pro.params[pi].ty).a
+            var stags = fsp_value_tags(ck, act.value, elem)
+            var next = vec(ref FspModelRun)(0)
+            var rp = links[li].recv_pro
+            for ri in range(runs.len):
+                var r = runs[ri]
+                if rp >= 0 and rp < tags.len and tags[rp] < 0:
+                    if !stopped:
+                        stopped = true
+                        stop_link = li
+                    continue
+                if r.closed[li] or r.buffers[li].len >= links[li].capacity:
+                    continue
+                for ti in range(stags.len):
+                    var nr = make FspModelRun(
+                        clone_buffers_vec(r.buffers),
+                        clone_bool_vec(r.closed)
+                    )
+                    nr.buffers[li].push(stags[ti])
+                    next.push(nr)
+            runs = next
+            if stopped and runs.len == 0:
+                break
+    return make FspApplyResult(runs, stopped, stop_link)
 
-fn fsp_model_emit(
-    ck       ref Checker,
-    nodes    vec(ref FspModelNode),
-    edges    vec(vec(i32)),
-    visited  ref FspHash,
-    parent   i32,
-    action   str,
-    tags     vec(i32),
-    buffers  vec(vec(i32)),
-    closed   vec(bool),
-    pro_i    i32,
-    flatpro  ref FspFlatPro,
-    pro      ref typed.FspProInfo,
-    target   i32,
-    do_stop  bool,
-    closes   vec(i32)
-) i32:
-    var nt = clone_i32_vec(tags)
-    var nb = clone_buffers_vec(buffers)
-    var nc = clone_bool_vec(closed)
-    for i in range(closes.len):
-        var li = -1
-        if closes[i] >= 0 and closes[i] < flatpro.param_link.len:
-            li = flatpro.param_link[closes[i]]
-        if li >= 0:
-            nc[li] = true
-    if do_stop:
-        nt[pro_i] = -1
-        for i in range(pro.params.len):
-            if pro.params[i].dir == 2 and i < flatpro.param_link.len:
-                var li2 = flatpro.param_link[i]
-                if li2 >= 0:
-                    nc[li2] = true
-    else:
-        nt[pro_i] = target
-    var child = fsp_model_add_node(nodes, edges, visited, parent, action, nt, nb, nc)
-    if child >= 0 and parent >= 0 and parent < edges.len:
-        edges[parent].push(child)
-    return child
-
-fn fsp_emit_outcomes(
-    ck       ref Checker,
-    nodes    vec(ref FspModelNode),
-    edges    vec(vec(i32)),
-    visited  ref FspHash,
-    parent   i32,
-    action   str,
-    tags     vec(i32),
-    buffers  vec(vec(i32)),
-    closed   vec(bool),
-    pro_i    i32,
-    flatpro  ref FspFlatPro,
-    pro      ref typed.FspProInfo,
-    outs     ref FspOutcomes
-):
-    for i in range(outs.targets.len):
-        fsp_model_emit(
+fn fsp_emit_paths(
+    ck      ref Checker,
+    nodes   vec(ref FspModelNode),
+    edges   vec(vec(i32)),
+    visited ref FspHash,
+    parent  i32,
+    action  str,
+    tags    vec(i32),
+    buffers vec(vec(i32)),
+    closed  vec(bool),
+    pro_i   i32,
+    flatpro ref FspFlatPro,
+    pro     ref typed.FspProInfo,
+    links   vec(ref FspFlatLink),
+    g       ref ast.Item,
+    paths   vec(ref FspPath),
+    status  ref FspModelStatus
+) bool:
+    var moved = false
+    for pi in range(paths.len):
+        if status.stopped_reported or status.bound_hit:
+            break
+        var path = paths[pi]
+        if !path.ended:
+            continue
+        var res = fsp_apply_actions(
             ck,
-            nodes,
-            edges,
-            visited,
-            parent,
-            action,
+            pro,
+            flatpro,
+            links,
             tags,
             buffers,
             closed,
-            pro_i,
-            flatpro,
-            pro,
-            outs.targets[i],
-            false,
-            outs.closes
+            path.actions
         )
-    if outs.has_stop:
-        fsp_model_emit(
-            ck,
-            nodes,
-            edges,
-            visited,
-            parent,
-            action,
-            tags,
-            buffers,
-            closed,
-            pro_i,
-            flatpro,
-            pro,
-            -1,
-            true,
-            outs.closes
-        )
+        if res.stopped and res.stop_link >= 0:
+            if !status.stopped_reported:
+                fsp_model_error(
+                    ck,
+                    "E0605",
+                    "send to stopped receiver on link `"
+                    + links[res.stop_link].name + "`",
+                    g.span,
+                    nodes,
+                    parent
+                )
+                status.stopped_reported = true
+            continue
+        for ri in range(res.runs.len):
+            var run = res.runs[ri]
+            var nt = clone_i32_vec(tags)
+            var nb = clone_buffers_vec(run.buffers)
+            var nc = clone_bool_vec(run.closed)
+            if path.is_stop:
+                nt[pro_i] = -1
+                for k in range(pro.params.len):
+                    if pro.params[k].dir == 2 and k < flatpro.param_link.len:
+                        var li2 = flatpro.param_link[k]
+                        if li2 >= 0:
+                            nc[li2] = true
+            else:
+                if path.target < 0 or path.target >= pro.states.len:
+                    continue
+                nt[pro_i] = path.target
+            var child = fsp_model_add_node(
+                nodes,
+                edges,
+                visited,
+                parent,
+                action,
+                nt,
+                nb,
+                nc
+            )
+            if child >= 0 and parent >= 0 and parent < edges.len:
+                edges[parent].push(child)
+            moved = true
+    return moved
+
+fn fsp_simple_path(target i32) vec(ref FspPath):
+    var paths = vec(ref FspPath)(0)
+    var path = fsp_path_new()
+    path.target = target
+    path.ended = true
+    paths.push(path)
+    return paths
 
 fn fsp_find_closed_arm(rc ref typed.FspRecvInfo) i32:
     for i in range(rc.arms.len):
@@ -7177,9 +7560,7 @@ fn fsp_check_group_model(ck ref Checker, gi i32):
         buffers,
         closed
     )
-    var deadlock_reported = false
-    var stopped_reported = false
-    var bound_hit = false
+    var status = make FspModelStatus(false, false, false)
     var qi = 0
     for qi < nodes.len:
         if nodes.len > 20000:
@@ -7189,12 +7570,12 @@ fn fsp_check_group_model(ck ref Checker, gi i32):
                 "group state-space bound exceeded; try smaller link capacities",
                 g.span
             )
-            bound_hit = true
+            status.bound_hit = true
             break
         var node = nodes[qi]
         var moved = false
         for pi in range(pros.len):
-            if stopped_reported or bound_hit:
+            if status.stopped_reported or status.bound_hit:
                 break
             if node.tags[pi] < 0:
                 continue
@@ -7204,9 +7585,12 @@ fn fsp_check_group_model(ck ref Checker, gi i32):
             if st.is_waiting and st.wait != 0 as ref typed.FspWaitInfo:
                 var wait = st.wait
                 if wait.after != 0 as ref typed.FspAfterInfo:
-                    var outs = fsp_outcomes_new()
-                    fsp_collect_outcomes(wait.after.body, pro, outs)
-                    fsp_emit_outcomes(
+                    var paths = fsp_enum_paths(
+                        wait.after.body,
+                        pro,
+                        fsp_start_paths()
+                    )
+                    if fsp_emit_paths(
                         ck,
                         nodes,
                         edges,
@@ -7219,9 +7603,12 @@ fn fsp_check_group_model(ck ref Checker, gi i32):
                         pi,
                         flatpro,
                         pro,
-                        outs
-                    )
-                    moved = true
+                        links,
+                        g,
+                        paths,
+                        status
+                    ):
+                        moved = true
                 for rci in range(wait.recvs.len):
                     var rc = wait.recvs[rci]
                     var pidx = rc.param_index
@@ -7233,11 +7620,17 @@ fn fsp_check_group_model(ck ref Checker, gi i32):
                         if en.kind == types.TyKind.Enum:
                             var info = ck.p.enums[en.n]
                             for vi in range(info.variants.len):
-                                var ai = fsp_find_variant_arm(rc, info.variants[vi].tag)
+                                var ai = fsp_find_variant_arm(
+                                    rc,
+                                    info.variants[vi].tag
+                                )
                                 if ai >= 0:
-                                    var outs = fsp_outcomes_new()
-                                    fsp_collect_outcomes(rc.arms[ai].body, pro, outs)
-                                    fsp_emit_outcomes(
+                                    var vpaths = fsp_enum_paths(
+                                        rc.arms[ai].body,
+                                        pro,
+                                        fsp_start_paths()
+                                    )
+                                    if fsp_emit_paths(
                                         ck,
                                         nodes,
                                         edges,
@@ -7250,14 +7643,20 @@ fn fsp_check_group_model(ck ref Checker, gi i32):
                                         pi,
                                         flatpro,
                                         pro,
-                                        outs
-                                    )
-                                    moved = true
+                                        links,
+                                        g,
+                                        vpaths,
+                                        status
+                                    ):
+                                        moved = true
                         var cai = fsp_find_closed_arm(rc)
                         if cai >= 0:
-                            var couts = fsp_outcomes_new()
-                            fsp_collect_outcomes(rc.arms[cai].body, pro, couts)
-                            fsp_emit_outcomes(
+                            var cpaths = fsp_enum_paths(
+                                rc.arms[cai].body,
+                                pro,
+                                fsp_start_paths()
+                            )
+                            if fsp_emit_paths(
                                 ck,
                                 nodes,
                                 edges,
@@ -7270,9 +7669,12 @@ fn fsp_check_group_model(ck ref Checker, gi i32):
                                 pi,
                                 flatpro,
                                 pro,
-                                couts
-                            )
-                            moved = true
+                                links,
+                                g,
+                                cpaths,
+                                status
+                            ):
+                                moved = true
                         continue
                     var li = flatpro.param_link[pidx]
                     if li < 0:
@@ -7286,9 +7688,12 @@ fn fsp_check_group_model(ck ref Checker, gi i32):
                             for k in range(1, nb[li].len):
                                 nv.push(nb[li][k])
                             nb[li] = nv
-                            var outs = fsp_outcomes_new()
-                            fsp_collect_outcomes(rc.arms[ai].body, pro, outs)
-                            fsp_emit_outcomes(
+                            var rpaths = fsp_enum_paths(
+                                rc.arms[ai].body,
+                                pro,
+                                fsp_start_paths()
+                            )
+                            if fsp_emit_paths(
                                 ck,
                                 nodes,
                                 edges,
@@ -7301,15 +7706,21 @@ fn fsp_check_group_model(ck ref Checker, gi i32):
                                 pi,
                                 flatpro,
                                 pro,
-                                outs
-                            )
-                            moved = true
+                                links,
+                                g,
+                                rpaths,
+                                status
+                            ):
+                                moved = true
                     elif node.closed[li]:
                         var cai = fsp_find_closed_arm(rc)
                         if cai >= 0:
-                            var outs = fsp_outcomes_new()
-                            fsp_collect_outcomes(rc.arms[cai].body, pro, outs)
-                            fsp_emit_outcomes(
+                            var cpaths = fsp_enum_paths(
+                                rc.arms[cai].body,
+                                pro,
+                                fsp_start_paths()
+                            )
+                            if fsp_emit_paths(
                                 ck,
                                 nodes,
                                 edges,
@@ -7322,17 +7733,19 @@ fn fsp_check_group_model(ck ref Checker, gi i32):
                                 pi,
                                 flatpro,
                                 pro,
-                                outs
-                            )
-                            moved = true
+                                links,
+                                g,
+                                cpaths,
+                                status
+                            ):
+                                moved = true
                 for ig in range(wait.ignores.len):
                     var pidx = wait.ignores[ig]
                     if pidx >= flatpro.param_link.len:
                         continue
                     if flatpro.param_boundary[pidx] != 0:
-                        var outs = fsp_outcomes_new()
-                        outs.targets.push(node.tags[pi])
-                        fsp_emit_outcomes(
+                        var ipaths = fsp_simple_path(node.tags[pi])
+                        if fsp_emit_paths(
                             ck,
                             nodes,
                             edges,
@@ -7345,9 +7758,12 @@ fn fsp_check_group_model(ck ref Checker, gi i32):
                             pi,
                             flatpro,
                             pro,
-                            outs
-                        )
-                        moved = true
+                            links,
+                            g,
+                            ipaths,
+                            status
+                        ):
+                            moved = true
                         continue
                     var li = flatpro.param_link[pidx]
                     if li < 0:
@@ -7358,9 +7774,8 @@ fn fsp_check_group_model(ck ref Checker, gi i32):
                         for k in range(1, nb[li].len):
                             nv.push(nb[li][k])
                         nb[li] = nv
-                        var outs = fsp_outcomes_new()
-                        outs.targets.push(node.tags[pi])
-                        fsp_emit_outcomes(
+                        var ipaths = fsp_simple_path(node.tags[pi])
+                        if fsp_emit_paths(
                             ck,
                             nodes,
                             edges,
@@ -7373,13 +7788,15 @@ fn fsp_check_group_model(ck ref Checker, gi i32):
                             pi,
                             flatpro,
                             pro,
-                            outs
-                        )
-                        moved = true
+                            links,
+                            g,
+                            ipaths,
+                            status
+                        ):
+                            moved = true
                     elif node.closed[li]:
-                        var outs = fsp_outcomes_new()
-                        outs.targets.push(node.tags[pi])
-                        fsp_emit_outcomes(
+                        var ipaths = fsp_simple_path(node.tags[pi])
+                        if fsp_emit_paths(
                             ck,
                             nodes,
                             edges,
@@ -7392,132 +7809,70 @@ fn fsp_check_group_model(ck ref Checker, gi i32):
                             pi,
                             flatpro,
                             pro,
-                            outs
-                        )
-                        moved = true
+                            links,
+                            g,
+                            ipaths,
+                            status
+                        ):
+                            moved = true
                 for sci in range(wait.sends.len):
                     var sc = wait.sends[sci]
                     var pidx = sc.param_index
                     if pidx >= flatpro.param_link.len:
                         continue
-                    var stags = fsp_send_tags(ck, sc, pro)
+                    var act = fsp_action_new(1, sc.param_index, sc.value, sc.span)
+                    var body_paths = fsp_enum_paths(
+                        sc.body,
+                        pro,
+                        fsp_start_paths()
+                    )
+                    var spaths = vec(ref FspPath)(0)
+                    for k in range(body_paths.len):
+                        spaths.push(fsp_path_with_action(body_paths[k], act))
+                    var slabel = flatpro.name + ":" + st.name + " send"
                     if flatpro.param_boundary[pidx] != 0:
-                        var outs = fsp_outcomes_new()
-                        fsp_collect_outcomes(sc.body, pro, outs)
-                        for ti in range(stags.len):
-                            fsp_emit_outcomes(
-                                ck,
-                                nodes,
-                                edges,
-                                visited,
-                                qi,
-                                flatpro.name + ":" + st.name + " env send",
-                                node.tags,
-                                node.buffers,
-                                node.closed,
-                                pi,
-                                flatpro,
-                                pro,
-                                outs
-                            )
-                        moved = true
-                        continue
-                    var li = flatpro.param_link[pidx]
-                    if li < 0:
-                        continue
-                    if !node.closed[li] and node.buffers[li].len < links[li].capacity:
-                        var rp = links[li].recv_pro
-                        if rp >= 0 and node.tags[rp] < 0:
-                            if !stopped_reported:
-                                fsp_model_error(
-                                    ck,
-                                    "E0605",
-                                    "send to stopped receiver on link `" + links[li].name + "`",
-                                    g.span,
-                                    nodes,
-                                    qi
-                                )
-                                stopped_reported = true
-                            break
-                        var outs = fsp_outcomes_new()
-                        fsp_collect_outcomes(sc.body, pro, outs)
-                        for ti in range(stags.len):
-                            var nb = clone_buffers_vec(node.buffers)
-                            nb[li].push(stags[ti])
-                            fsp_emit_outcomes(
-                                ck,
-                                nodes,
-                                edges,
-                                visited,
-                                qi,
-                                flatpro.name + ":" + st.name + " send",
-                                node.tags,
-                                nb,
-                                node.closed,
-                                pi,
-                                flatpro,
-                                pro,
-                                outs
-                            )
-                            moved = true
-            else:
-                var outs = fsp_outcomes_new()
-                fsp_collect_outcomes(st.body, pro, outs)
-                var step_buffers = clone_buffers_vec(node.buffers)
-                var step_closed = clone_bool_vec(node.closed)
-                var step_blocked = false
-                var step_stopped = false
-                for sj in range(outs.send_params.len):
-                    var spidx = outs.send_params[sj]
-                    if spidx >= flatpro.param_link.len:
-                        continue
-                    if flatpro.param_boundary[spidx] != 0:
-                        continue
-                    var sli = flatpro.param_link[spidx]
-                    if sli < 0:
-                        continue
-                    if flatpro.param_link[spidx] >= 0 and links[sli].recv_pro >= 0
-                        and node.tags[links[sli].recv_pro] < 0:
-                        if !stopped_reported:
-                            fsp_model_error(
-                                ck,
-                                "E0605",
-                                "send to stopped receiver on link `"
-                                + links[sli].name + "`",
-                                g.span,
-                                nodes,
-                                qi
-                            )
-                            stopped_reported = true
-                        step_stopped = true
-                        break
-                    if step_closed[sli] or step_buffers[sli].len >= links[sli].capacity:
-                        step_blocked = true
-                        break
-                    var selem = types.node(ck.ts, pro.params[spidx].ty).a
-                    var svtags = fsp_value_tags(ck, outs.send_values[sj], selem)
-                    step_buffers[sli].push(svtags[0])
-                if step_stopped:
-                    break
-                if !step_blocked:
-                    fsp_emit_outcomes(
+                        slabel = flatpro.name + ":" + st.name + " env send"
+                    if fsp_emit_paths(
                         ck,
                         nodes,
                         edges,
                         visited,
                         qi,
-                        flatpro.name + ":" + st.name + " step",
+                        slabel,
                         node.tags,
-                        step_buffers,
-                        step_closed,
+                        node.buffers,
+                        node.closed,
                         pi,
                         flatpro,
                         pro,
-                        outs
-                    )
-                    if outs.targets.len > 0 or outs.has_stop:
+                        links,
+                        g,
+                        spaths,
+                        status
+                    ):
                         moved = true
-        if !moved and !stopped_reported and !deadlock_reported:
+            else:
+                var paths = fsp_enum_paths(st.body, pro, fsp_start_paths())
+                if fsp_emit_paths(
+                    ck,
+                    nodes,
+                    edges,
+                    visited,
+                    qi,
+                    flatpro.name + ":" + st.name + " step",
+                    node.tags,
+                    node.buffers,
+                    node.closed,
+                    pi,
+                    flatpro,
+                    pro,
+                    links,
+                    g,
+                    paths,
+                    status
+                ):
+                    moved = true
+        if !moved and !status.stopped_reported and !status.deadlock_reported:
             var running = false
             for k in range(node.tags.len):
                 if node.tags[k] >= 0:
@@ -7531,9 +7886,9 @@ fn fsp_check_group_model(ck ref Checker, gi i32):
                     nodes,
                     qi
                 )
-                deadlock_reported = true
+                status.deadlock_reported = true
         qi += 1
-    if bound_hit or stopped_reported or deadlock_reported:
+    if status.bound_hit or status.stopped_reported or status.deadlock_reported:
         return
     var want_terminates = false
     for ci in range(g.group_checks.len):
@@ -7623,3 +7978,271 @@ fn fsp_check_group_model(ck ref Checker, gi i32):
 fn fsp_check_group_models(ck ref Checker):
     for gi in range(ck.group_defs.len):
         fsp_check_group_model(ck, gi)
+
+type FutureFlow:
+    unjoined vec(i32)
+    aliases  ref util.IntMap
+
+type FutureCheck:
+    next_root i32
+    spans     vec(ast.Span)
+    reported  vec(i32)
+
+type FutureResult:
+    flow ref FutureFlow
+    live bool
+
+fn future_flow_new() ref FutureFlow:
+    return make FutureFlow(vec(i32)(0), util.imap_new())
+
+fn future_flow_clone(flow ref FutureFlow) ref FutureFlow:
+    var u = vec(i32)(0)
+    for i in range(flow.unjoined.len):
+        u.push(flow.unjoined[i])
+    return make FutureFlow(u, intmap_clone(flow.aliases))
+
+fn future_list_has(items vec(i32), value i32) bool:
+    for i in range(items.len):
+        if items[i] == value:
+            return true
+    return false
+
+fn future_list_remove(items vec(i32), value i32):
+    for i in range(items.len):
+        if items[i] == value:
+            var j = i
+            for j + 1 < items.len:
+                items[j] = items[j + 1]
+                j += 1
+            items.pop()
+            return
+
+fn future_flow_merge(a ref FutureFlow, b ref FutureFlow) ref FutureFlow:
+    var out = future_flow_clone(a)
+    for i in range(b.unjoined.len):
+        if !future_list_has(out.unjoined, b.unjoined[i]):
+            out.unjoined.push(b.unjoined[i])
+    for i in range(b.aliases.keys.len):
+        if !util.imap_has(out.aliases, b.aliases.keys[i]):
+            util.imap_set(
+                out.aliases,
+                b.aliases.keys[i],
+                b.aliases.vals[i]
+            )
+    return out
+
+fn future_is_type(ck ref Checker, ty i32) bool:
+    return types.kind(ck.ts, resolve_ty(ck, ty)) == types.TyKind.Future
+
+fn future_new_root(fc ref FutureCheck, sp ast.Span) i32:
+    var root = fc.next_root
+    fc.next_root += 1
+    fc.spans.push(sp)
+    return root
+
+fn future_mark_joined(flow ref FutureFlow, root i32):
+    future_list_remove(flow.unjoined, root)
+
+fn future_mark_escaped(flow ref FutureFlow, root i32):
+    future_list_remove(flow.unjoined, root)
+
+fn future_report_unjoined(ck ref Checker, fc ref FutureCheck, root i32):
+    if future_list_has(fc.reported, root):
+        return
+    fc.reported.push(root)
+    var sp = fc.spans[root]
+    diag.error(
+        ck.d,
+        "E0427",
+        "spawned future is not joined on every path",
+        sp
+    )
+    diag.add_note(ck.d, "each local future must be consumed by `join()` on every path")
+    diag.add_help(
+        ck.d,
+        "call `join()` on the future, or use a bare `spawn` statement to detach it"
+    )
+
+fn future_scan_expr(ck ref Checker, e ref typed.TExpr, flow ref FutureFlow):
+    if e == 0 as ref typed.TExpr:
+        return
+    if e.tag == typed.TExprTag.Join:
+        if e.a.tag == typed.TExprTag.Local:
+            var root = util.imap_get(flow.aliases, e.a.var_id)
+            if root >= 0:
+                future_mark_joined(flow, root)
+            return
+        future_scan_expr(ck, e.a, flow)
+        return
+    if e.tag == typed.TExprTag.Local:
+        var root = util.imap_get(flow.aliases, e.var_id)
+        if root >= 0:
+            future_mark_escaped(flow, root)
+        return
+    if e.tag == typed.TExprTag.Spawn:
+        future_scan_expr(ck, e.a, flow)
+        return
+    future_scan_expr(ck, e.a, flow)
+    future_scan_expr(ck, e.b, flow)
+    for i in range(e.list.len):
+        future_scan_expr(ck, e.list[i], flow)
+
+fn future_step_var(
+    ck   ref Checker,
+    fc   ref FutureCheck,
+    s    ref typed.TStmt,
+    flow ref FutureFlow
+):
+    var is_future = future_is_type(ck, s.ty)
+    if s.value != 0 as ref typed.TExpr:
+        if s.value.tag == typed.TExprTag.Spawn:
+            future_scan_expr(ck, s.value.a, flow)
+            if is_future and s.name != "_":
+                var root = future_new_root(fc, s.value.span)
+                util.imap_set(flow.aliases, s.var_id, root)
+                flow.unjoined.push(root)
+        elif is_future and s.value.tag == typed.TExprTag.Local:
+            var src = util.imap_get(flow.aliases, s.value.var_id)
+            if src >= 0:
+                util.imap_set(flow.aliases, s.var_id, src)
+        else:
+            future_scan_expr(ck, s.value, flow)
+
+fn future_step_assign(
+    ck   ref Checker,
+    fc   ref FutureCheck,
+    s    ref typed.TStmt,
+    flow ref FutureFlow
+):
+    var target_future = false
+    var target_local = false
+    if s.target != 0 as ref typed.TExpr:
+        if s.target.tag == typed.TExprTag.Local:
+            target_local = true
+            target_future = future_is_type(ck, s.target.ty)
+    if s.value != 0 as ref typed.TExpr:
+        if s.value.tag == typed.TExprTag.Spawn:
+            future_scan_expr(ck, s.value.a, flow)
+            if target_future:
+                var root = future_new_root(fc, s.value.span)
+                util.imap_set(flow.aliases, s.target.var_id, root)
+                flow.unjoined.push(root)
+        elif target_future and target_local
+            and s.value.tag == typed.TExprTag.Local:
+            var src = util.imap_get(flow.aliases, s.value.var_id)
+            if src >= 0:
+                util.imap_set(flow.aliases, s.target.var_id, src)
+        else:
+            future_scan_expr(ck, s.value, flow)
+            if s.target != 0 as ref typed.TExpr:
+                future_scan_expr(ck, s.target, flow)
+
+fn future_flow_block(
+    ck    ref Checker,
+    fc    ref FutureCheck,
+    stmts vec(ref typed.TStmt),
+    start ref FutureFlow
+) ref FutureResult:
+    var flow = start
+    var live = true
+    for i in range(stmts.len):
+        if !live:
+            break
+        var s = stmts[i]
+        if s.tag == typed.TStmtTag.Var:
+            future_step_var(ck, fc, s, flow)
+            if s.unwrap != 0 as ref typed.TUnwrap:
+                var eflow = future_flow_clone(flow)
+                var er = future_flow_block(ck, fc, s.unwrap.else_body, eflow)
+                if er.live:
+                    flow = future_flow_merge(flow, er.flow)
+        elif s.tag == typed.TStmtTag.Assign:
+            future_step_assign(ck, fc, s, flow)
+        elif s.tag == typed.TStmtTag.Expr:
+            if s.value != 0 as ref typed.TExpr:
+                if s.value.tag == typed.TExprTag.Spawn:
+                    future_scan_expr(ck, s.value.a, flow)
+                else:
+                    future_scan_expr(ck, s.value, flow)
+        elif s.tag == typed.TStmtTag.Return:
+            if s.value != 0 as ref typed.TExpr:
+                if s.value.tag == typed.TExprTag.Spawn:
+                    future_scan_expr(ck, s.value.a, flow)
+                elif s.value.tag == typed.TExprTag.Local
+                    and future_is_type(ck, s.value.ty):
+                    var root = util.imap_get(flow.aliases, s.value.var_id)
+                    if root >= 0:
+                        future_mark_escaped(flow, root)
+                else:
+                    future_scan_expr(ck, s.value, flow)
+            for ui in range(flow.unjoined.len):
+                future_report_unjoined(ck, fc, flow.unjoined[ui])
+            live = false
+        elif s.tag == typed.TStmtTag.Assert:
+            future_scan_expr(ck, s.cond, flow)
+        elif s.tag == typed.TStmtTag.If:
+            future_scan_expr(ck, s.cond, flow)
+            var tflow = future_flow_clone(flow)
+            var tr = future_flow_block(ck, fc, s.then_body, tflow)
+            var eflow = future_flow_clone(flow)
+            var er = future_flow_block(ck, fc, s.else_body, eflow)
+            if tr.live and er.live:
+                flow = future_flow_merge(tr.flow, er.flow)
+            elif tr.live:
+                flow = tr.flow
+            elif er.live:
+                flow = er.flow
+            else:
+                live = false
+        elif s.tag == typed.TStmtTag.Match:
+            future_scan_expr(ck, s.value, flow)
+            if s.arms.len > 0:
+                var any_live = false
+                var merged = future_flow_clone(flow)
+                for j in range(s.arms.len):
+                    var aflow = future_flow_clone(flow)
+                    var ar = future_flow_block(
+                        ck,
+                        fc,
+                        s.arms[j].body,
+                        aflow
+                    )
+                    if ar.live:
+                        if any_live:
+                            merged = future_flow_merge(merged, ar.flow)
+                        else:
+                            merged = ar.flow
+                            any_live = true
+                if any_live:
+                    flow = merged
+                else:
+                    live = false
+        elif s.tag == typed.TStmtTag.While
+            or s.tag == typed.TStmtTag.ForRange
+            or s.tag == typed.TStmtTag.ParFor:
+            var bflow = future_flow_clone(flow)
+            var br = future_flow_block(ck, fc, s.then_body, bflow)
+            if br.live:
+                flow = future_flow_merge(flow, br.flow)
+        elif s.tag == typed.TStmtTag.With
+            or s.tag == typed.TStmtTag.Defer
+            or s.tag == typed.TStmtTag.ParBlock:
+            var wr = future_flow_block(ck, fc, s.then_body, flow)
+            flow = wr.flow
+            live = wr.live
+    return make FutureResult(flow, live)
+
+fn future_check_function(ck ref Checker, tf ref typed.TFunction):
+    var fc = make FutureCheck(0, vec(ast.Span)(0), vec(i32)(0))
+    var flow = future_flow_new()
+    var res = future_flow_block(ck, fc, tf.body, flow)
+    if res.live:
+        for ui in range(res.flow.unjoined.len):
+            future_report_unjoined(ck, fc, res.flow.unjoined[ui])
+
+fn future_check_all(ck ref Checker):
+    for i in range(ck.p.funcs.len):
+        var tf = ck.p.funcs[i]
+        if tf.body.len == 0:
+            continue
+        future_check_function(ck, tf)

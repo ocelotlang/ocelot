@@ -1,0 +1,14 @@
+enum M:
+    Hi
+
+pro sender(out send chan(M)):
+    state Closing:
+        out.close()
+        go Again
+
+    state Again:
+        out.close()
+        stop
+
+fn main():
+    pass

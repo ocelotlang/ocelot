@@ -168,6 +168,8 @@ The following words are reserved:
 The words `vec`, `chan`, `atomic`, `lock`, `range`, `print`, `join`, and `update` are *not*
 reserved. They are ordinary identifiers that the parser or checker recognises in specific
 positions. A user declaration may therefore shadow them, although doing so is discouraged.
+The FSP words `pro`, `group`, `state`, `on`, `after`, `closed`, `hold`, `ignore`, `go`, `stop`,
+`link`, `run`, `check`, `recv`, and `send` are contextual in the same way; see <<fsp>>.
 
 === 2.4. Numeric literals
 
@@ -1284,9 +1286,9 @@ callers. `static fn` is not implicitly pure, so calling one from a `pure fn` is 
 [[concurrency]]
 == 9. Concurrency
 
-Concurrency is part of the language. `par for`, `spawn`, `chan`, `atomic`, `lock`, and `with`
-are understood by the checker and lowered by the compiler. The runtime implementation is
-described in <<runtime>>.
+Concurrency is part of the language. `par for`, `spawn`, `chan`, `atomic`, `lock`, `with`, and
+the opt-in FSP processes/groups (`pro`, `group`) are understood by the checker and lowered by
+the compiler. The runtime implementation is described in <<runtime>>.
 
 === 9.1. Parallel loops
 
@@ -1382,9 +1384,13 @@ returns the call's value. A call that returns `void` produces `Future(void)`, an
 is used as a statement.
 
 Futures are linear: `join()` consumes the future. Joining it twice, or using it after the join, is
-`E0423`. A future must be joined exactly once; an unjoined future is not diagnosed by the
-checker. Linearity is tracked for plain local variables and simple aliases, not for futures
-stored in fields or containers.
+`E0423`; branch checking keeps joins in mutually exclusive branches separate, while a join that
+may happen on only some paths is still treated conservatively. A local future created by
+`var f = spawn ...` must be joined on every path through the function, otherwise `E0427` is
+reported. Returning a future, assigning it into a field or container, or returning it from a
+function transfers ownership and satisfies the check. A bare `spawn f(...)` expression statement
+is an explicit detach and leaves the future unjoined by design. Linearity is tracked for plain
+local variables and simple aliases, not for futures stored in fields or containers.
 
 The runtime starts each spawned call on a fresh OS thread and `join` blocks the caller until it
 finishes. It does not steal or run other tasks while waiting.
@@ -1450,6 +1456,160 @@ atomic. `return`, `break`, and `continue` cannot escape a `with` block.
 floating-point reductions are reproducible. If the target has no thread support, or
 `-threads none` is given, `par for` lowers to a plain loop and `spawn` runs inline; results are
 unchanged and parallelism is lost. The collector and scheduler are described in <<runtime>>.
+
+[[fsp]]
+=== 9.9. Processes (`pro`)
+
+A `pro` declaration defines a finite-state process that owns channel endpoints and communicates
+only through them. The FSP layer is opt-in; the words `pro`, `group`, `state`, `on`, `after`,
+`closed`, `hold`, `ignore`, `go`, `stop`, `link`, `run`, `check`, `recv`, and `send` are
+contextual and remain ordinary identifiers elsewhere. The full grammar and worked example are
+in `docs/FSP_MAIN.adoc`.
+
+[source]
+----
+pro_decl      = "pro" IDENT "(" params ")" ":" NL INDENT
+                  [docstring]
+                  { disposition }
+                  state_decl+
+                DEDENT
+
+disposition   = ("hold" | "ignore") IDENT NL
+state_decl    = "state" IDENT [ "(" params ")" ] ":" NL INDENT state_body DEDENT
+wait_body     = { disposition } { wait_clause }+
+wait_clause   = "on" IDENT ":" NL INDENT arm+ DEDENT
+              | "on" IDENT "." "send" "(" expr ")" ":" block
+              | "after" expr ":" block
+arm           = ( VARIANT [ "(" (IDENT | "_") ")" ] | "closed" ) ":" block
+step_body     = { statement }
+transition    = "go" IDENT [ "(" args ")" ] | "stop"
+endpoint_type = ( "recv" | "send" ) "chan" "(" type ")"
+----
+
+A process parameter may be an ordinary value or a channel endpoint qualified with `recv` or
+`send`. Endpoints cannot escape: they cannot be stored, captured, passed to ordinary functions,
+or returned (`E0507`). Inside a process, a `recv` endpoint is used by `on ch:` and by `hold` /
+`ignore`; a `send` endpoint is used by `on ch.send(v):`, by `ch.send(v)` in step states, and by
+`ch.close()`. Passing a channel from ordinary code hands over the corresponding end; each local
+channel binding can supply at most one `recv` end and one `send` end.
+
+Processes have no mutable process-level variables. Values travel between states only through
+state parameters, which are read-only bindings. The first declared state is the initial state
+and must be parameterless (`E0513`); use a parameterless step state to choose initial values.
+
+A state is either a *waiting state* or a *step state* (`E0504`):
+
+* A waiting state blocks on a set of `on` and `after` clauses. `on ch:` must be exhaustive over
+  the enum element type and include `closed:` (`E0505`). The channel element type must be an
+  enum (`E0510`). Each channel may appear at most once in `on`, and there may be at most one
+  `after` clause (`E0509`).
+* Every `recv` endpoint of a process must be accounted for in each waiting state by `on`,
+  `hold` (leave queued), or `ignore` (discard messages and close signals) (`E0506`). Process-level
+  `hold`/`ignore` declarations provide defaults that states override; conflicting dispositions
+  are `E0512`.
+* `after expr:` is an `i64` millisecond timeout evaluated on entry to the state. It runs if no
+  other clause fires; re-entering the state resets it.
+* A step state runs sequential statements and does not receive messages. Every control-flow path
+  in a state must end in `go` or `stop` (`E0501`), and no statement may follow a transition on
+  the same path (`E0502`). Loops, nested concurrency, `with`/`defer`, and `return`/`break`/
+  `continue` are rejected inside state bodies (`E0514`).
+* `go State(args)` must name an existing state with matching arguments (`E0503`). `stop`
+  terminates the process. On `stop`, every send endpoint still held is closed automatically, and
+  every recv endpoint is marked abandoned.
+* A `send` endpoint may be explicitly closed at most once. The checker propagates definite and
+  possible closed states across transitions in the process graph: a send or close after a
+  definitely closed endpoint is `E0507`, and one that may follow a close on some path is warning
+  `E0516`. Unreachable states are warned with `E0508`, and a bare `send` in a step state is
+  warned with `E0511`.
+
+A `pro` is started with `spawn` and returns `Future(void)`; it is not callable as an ordinary
+value or function (`E0311`). Calling a `pro` or `group` without `spawn` is rejected, and endpoint
+arguments must be local channel bindings.
+
+=== 9.10. Groups (`group`) and model checks
+
+A `group` composes process instances and hidden point-to-point links:
+
+[source]
+----
+group_decl   = "group" IDENT "(" params ")" ":" NL INDENT
+                 [docstring]
+                 [ "link" ":" NL INDENT { IDENT "=" "chan" "(" type ")" "(" INT ")" NL } DEDENT ]
+                 "run"  ":" NL INDENT { IDENT "=" IDENT "(" args ")" NL } DEDENT
+                 [ "check" ":" NL INDENT { check NL } DEDENT ]
+               DEDENT
+
+check        = "deadlock_free" "(" ")"
+             | "terminates" "(" ")"
+             | ("reachable" | "never") "(" IDENT "." IDENT ")"
+----
+
+Each `link:` entry names a channel with element type and literal capacity at least 1. After
+flattening nested groups, every link must have exactly one sender and one receiver, matching
+element types, and a unique name (`E0602`). Each `run:` entry creates an instance of a `pro` or
+nested `group`; unknown or recursive callees, duplicate instance names, wrong arity/types, and
+unbound arguments are `E0601`. A group boundary endpoint must be forwarded to exactly one
+instance (`E0603`). `check:` targets must name an immediate `pro` instance and one of its states
+(`E0609`). A group is started with `spawn` and returns `Future(void)`; it stops when all
+instances stop.
+
+For every `group`, the compiler checks structural rules and then explores the product state
+machine of the flattened instances up to an implementation-defined bound (`E0608`). The model
+tracks each instance's current state, the FIFO sequence of variant tags in each link, and each
+link's closed/abandoned status. State parameters and payloads are abstracted away; data-dependent
+branches (`if`, `match`, `else:` unwraps) are treated as nondeterministic choices. Each branch of
+a step or handler block is explored as a separate path, preserving the order of sends and closes
+on that path, so conditional sends do not occur together in one abstract step. `after` is
+treated as an always-enabled alternative, and calls to ordinary functions are atomic and
+assumed to terminate. Group boundary parameters are assumed to be driven arbitrarily by the
+environment (it may send, close, or stop at any time).
+
+The always-on behavioural checks are:
+
+[cols="1,4",options="header"]
+|===
+| Code | Rule
+| `E0604` | Reachable deadlock: at least one instance is running, every running instance is blocked, and no `after` or `ignore` step can fire.
+| `E0605` | Reachable send to a link whose receiver has stopped.
+|===
+
+A step-state send on a full or closed link is blocked for the model. An instance that has
+reached `stop` is finished rather than blocked, so all instances stopping is normal termination.
+Optional `check:` entries add `terminates()` (`E0606`, every maximal run reaches all stopped),
+`reachable(i.S)` and `never(i.S)` (`E0607`). Reported model errors include a trace of the steps
+that reach the offending state or transition.
+
+=== 9.11. Concurrency diagnostics
+
+[cols="1,4,1",options="header"]
+|===
+| Code | Rule | Severity
+| `E0501` | A path through a state ends without `go` or `stop`. | error
+| `E0502` | Statement after `go` or `stop` on the same path. | error
+| `E0503` | `go` target unknown, or argument count or type mismatch. | error
+| `E0504` | State mixes `on`/`after` with statements, or is a waiting state with no wait clause. | error
+| `E0505` | `on` is not exhaustive (missing/duplicate variant, missing `closed`, or wrong binding). | error
+| `E0506` | Waiting state does not account for a `recv` endpoint. | error
+| `E0507` | Endpoint misuse: wrong direction, escape, consumed end, non-local argument, or use/close after close. | error
+| `E0508` | State is unreachable from the initial state. | warning
+| `E0509` | More than one `after`, or a channel appears in two `on` clauses of a state. | error
+| `E0510` | `on` on a channel whose element type is not an enum. | error
+| `E0511` | Bare `send` in a step state. | warning
+| `E0512` | Conflicting dispositions for one channel at one level. | error
+| `E0513` | Initial state has parameters. | error
+| `E0514` | Disallowed construct in a `pro` state. | error
+| `E0515` | Duplicate state name or duplicate state/pro parameter name. | error
+| `E0516` | Send endpoint may be used or closed after a possible earlier close. | warning
+| `E0601` | Invalid instance: unbound/extra argument, unknown or recursive callee, duplicate name, or type mismatch. | error
+| `E0602` | Invalid link: wrong sender/receiver count, element type mismatch, capacity below 1, or duplicate name. | error
+| `E0603` | Boundary endpoint forwarded zero times or more than once, or wrong direction/type. | error
+| `E0604` | Deadlock reachable (trace attached). | error
+| `E0605` | Send to stopped receiver reachable (trace attached). | error
+| `E0606` | `terminates` violated (trace attached). | error
+| `E0607` | `reachable` or `never` violated (trace attached). | error
+| `E0608` | State-space bound exceeded. | error
+| `E0609` | Unknown or invalid `check` target. | error
+|===
 
 [[ctfe]]
 == 10. Compile-time evaluation
@@ -1925,8 +2085,9 @@ pretty multi-line frames, one-line compiler output, or JSON for editors.
 
 `ocelot explain CODE` prints a long-form explanation for a subset of codes: `E0277`, `E0308`,
 `E0401` through `E0405`, `E0412`, `E0414` through `E0417`, `E0421`, `E0423`, `E0424`, `E0425`,
-and `E0901`. Other codes print a notice that no long-form explanation exists. `-errtrace` is
-accepted but currently has no effect.
+and `E0901`. Other codes, including `E0427` and the FSP diagnostics `E05xx`/`E06xx`, print a
+notice that no long-form explanation exists. `-errtrace` is accepted but currently has no
+effect.
 
 === 14.2. Design rules
 
@@ -2013,6 +2174,32 @@ accepted but currently has no effect.
 | `E0424` | `with` expects a `lock`
 | `E0425` | control flow escapes a `with` block
 | `E0426` | control flow escapes a `defer` block
+| `E0427` | spawned local future is not joined on every path
+| `E0501` | `pro` state path does not end in `go` or `stop`
+| `E0502` | statement after a transition on the same path
+| `E0503` | unknown `go` target or argument mismatch
+| `E0504` | waiting/step state body shape is invalid
+| `E0505` | `on` arms are missing, duplicated, or wrongly bound
+| `E0506` | waiting state does not account for a `recv` endpoint
+| `E0507` | endpoint misuse, escape, or use/close after close
+| `E0508` | unreachable `pro` state (warning)
+| `E0509` | duplicate channel `on` clause or more than one `after`
+| `E0510` | `on` channel element type is not an enum
+| `E0511` | bare `send` in a step state (warning)
+| `E0512` | conflicting dispositions for one channel
+| `E0513` | initial state has parameters
+| `E0514` | disallowed construct inside a `pro` state
+| `E0515` | duplicate state or parameter name
+| `E0516` | endpoint may be used or closed after a possible close (warning)
+| `E0601` | invalid group instance or callee
+| `E0602` | invalid group link
+| `E0603` | invalid boundary forwarding
+| `E0604` | reachable deadlock in group model
+| `E0605` | reachable send to stopped receiver
+| `E0606` | `terminates()` violated
+| `E0607` | `reachable()` or `never()` violated
+| `E0608` | group state-space bound exceeded
+| `E0609` | unknown or invalid `check` target
 | `E0900` | `static if` condition is not constant
 | `E0901` | compile-time evaluation failed
 | `E0902` | `static for` requires a constant range

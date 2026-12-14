@@ -1,0 +1,9 @@
+fn work() i32:
+    return 1
+
+fn main():
+    var f = spawn work()
+    var ok = false
+    if ok:
+        f.join()
+    print(0)

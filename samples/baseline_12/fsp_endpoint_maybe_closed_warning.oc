@@ -1,0 +1,15 @@
+enum M:
+    Hi
+
+pro sender(out send chan(M), choose i32):
+    state Start:
+        if choose == 0:
+            out.close()
+        go Send
+
+    state Send:
+        on out.send(M.Hi):
+            stop
+
+fn main():
+    pass

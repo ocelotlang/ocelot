@@ -484,7 +484,7 @@ var f = spawn worker(jobs)
 f.join()
 ```
 
-Join each future once; `join()` consumes the future and releases its result. Joining the same future twice, or using it after `join()`, is a compile error.
+Join each future once; `join()` consumes the future and releases its result. Joining the same future twice, or using it after `join()`, is a compile error (`E0423`). A local future created by `var f = spawn ...` must also be joined on every path through the function (`E0427`); returning it or storing it in another value transfers ownership. A bare `spawn worker()` statement is an explicit detach and does not need to be joined.
 
 ## Channels
 
@@ -523,6 +523,98 @@ fn main():
     f.join()
     print(total)
 ```
+
+## Processes and groups (FSP)
+
+Ocelot includes an opt-in FSP/CSP-style layer for writing explicit state machines and checking
+compositions for deadlocks, sends to stopped receivers, and expected reachability. The keywords
+`pro`, `group`, `state`, `on`, `after`, `closed`, `hold`, `ignore`, `go`, `stop`, `link`, `run`,
+`check`, `recv`, and `send` are contextual: outside these declarations they remain ordinary
+identifiers.
+
+A `pro` is a process with typed channel endpoints and named states. A waiting state blocks on
+`on`/`after` clauses; a step state runs ordinary sequential statements and must end in `go` or
+`stop`. Endpoints are qualified with `recv` or `send`:
+
+```
+enum Line:
+    Text(str)
+
+pro echo(input recv chan(Line), output send chan(Line)):
+    hold input
+
+    state Ready:
+        on input:
+            Text(s):
+                go Sending(s)
+            closed:
+                go Done
+
+    state Sending(s str):
+        on output.send(Line.Text(s)):
+            go Ready
+
+    state Done:
+        stop
+```
+
+- The first state is the initial state and must not take parameters. Values move between
+  states only through state parameters; processes have no mutable process-level variables.
+- `on ch:` arms must cover every variant of the enum plus `closed:`. `on ch.send(v):` waits until
+  the send can proceed while still reacting to other clauses.
+- Every `recv` endpoint of a state must be accounted for by `on`, `hold` (leave queued), or
+  `ignore` (discard). `hold` and `ignore` can be declared at process level as defaults and
+  overridden per state. `after ms:` adds a timeout clause; the expression is an `i64` in
+  milliseconds.
+- A `send` endpoint may be explicitly closed with `close()` at most once, and must not be used
+  after it is definitely closed. `stop` closes any send endpoints still held automatically.
+- Endpoint misuse, escapes, wrong directions, missing dispositions, and invalid state shapes are
+  reported as `E0501`–`E0515`. Endpoint use after a definite close is `E0507`; a send or close
+  that may follow a close on some paths is reported as warning `E0516`.
+
+A `group` wires process instances and private point-to-point links together:
+
+```
+group stage(inp recv chan(Line), out send chan(Line)):
+    run:
+        e = echo(inp, out)
+    check:
+        deadlock_free()
+        terminates()
+```
+
+A `link:` block declares private channels such as `wire = chan(Line)(2)` and passes them to
+instances in `run:`. Links are hidden by default and must have exactly one sender and one
+receiver. A `group` can take boundary endpoints, nest other groups, and optionally declare
+`check:` properties: `deadlock_free()`, `terminates()`, `reachable(instance.State)`, and
+`never(instance.State)`. Start a process or group with `spawn`, just like a function returning
+`void`:
+
+```
+fn main():
+    var input = chan(Line)(2)
+    var output = chan(Line)(2)
+    var f = spawn echo(input, output)
+    input.send(Line.Text("hello"))
+    input.close()
+    match output.recv():
+        Some(_):
+            pass
+        None:
+            assert false
+    f.join()
+```
+
+For every `group` the compiler explores the product state machine of its instances, tracking
+the FIFO contents of links and whether send endpoints are closed. It always checks for reachable
+deadlocks (`E0604`) and sends to stopped receivers (`E0605`); `check:` adds termination (`E0606`)
+and reachability (`E0607`) checks. The exploration abstracts state parameters and payload values,
+but keeps separate branches of `if`/`match` paths and the order of sends and closes within each
+path, so conditional step-state sends do not leak into each other. Groups with boundary endpoints
+assume the outside environment may send, close, or stop at any time; closed groups get the
+strongest guarantees.
+
+See `docs/FSP_MAIN.adoc` for the full FSP grammar, semantics, and worked example.
 
 ## Atomics and locks
 
