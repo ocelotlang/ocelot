@@ -1,9 +1,15 @@
+#if !defined(_WIN32)
 #define _POSIX_C_SOURCE 200809L
+#endif
 #include "ocpal.h"
 
 #include <stdlib.h>
 #include <string.h>
+#if defined(_WIN32)
+#include <windows.h>
+#else
 #include <time.h>
+#endif
 
 struct oc_thread {
     int unused;
@@ -75,7 +81,16 @@ void oc_pal_yield(void)
 
 uint64_t oc_pal_now_ns(void)
 {
+#if defined(_WIN32)
+    LARGE_INTEGER freq;
+    LARGE_INTEGER now;
+    if (!QueryPerformanceFrequency(&freq) || freq.QuadPart <= 0)
+        return 0;
+    QueryPerformanceCounter(&now);
+    return (uint64_t)((now.QuadPart * 1000000000ull) / (uint64_t)freq.QuadPart);
+#else
     struct timespec ts;
     clock_gettime(CLOCK_MONOTONIC, &ts);
     return (uint64_t)ts.tv_sec * 1000000000ull + (uint64_t)ts.tv_nsec;
+#endif
 }

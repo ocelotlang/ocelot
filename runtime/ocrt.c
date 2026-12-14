@@ -1,9 +1,12 @@
-#if defined(_WIN32) && defined(_MSC_VER)
+#if defined(_WIN32)
 #define _CRT_RAND_S
 #endif
 #if !defined(_WIN32)
 #define _POSIX_C_SOURCE 200809L
 #define _DEFAULT_SOURCE 1
+#if defined(__APPLE__)
+#define _DARWIN_C_SOURCE 1
+#endif
 #endif
 #include "ocrt.h"
 #include "ocpal.h"
@@ -1394,12 +1397,12 @@ void oc_gc_collect(void)
     char marker;
     self->saved_sp = &marker;
     atomic_store_explicit(&gc_pending, 1, memory_order_release);
-    atomic_store_explicit((uint32_t *)&gc_word, 1, memory_order_release);
+    atomic_store_explicit(&gc_word, 1, memory_order_release);
     atomic_store_explicit(&self->parked, 1, memory_order_release);
     wait_for_mutators(self);
     collect_locked();
     atomic_store_explicit(&gc_pending, 0, memory_order_release);
-    atomic_store_explicit((uint32_t *)&gc_word, 0, memory_order_release);
+    atomic_store_explicit(&gc_word, 0, memory_order_release);
     oc_pal_wake((uint32_t *)&gc_word, 0x7fffffff);
     atomic_store_explicit(&self->parked, 0, memory_order_release);
     atomic_store_explicit(&in_gc, 0, memory_order_release);
@@ -1573,7 +1576,7 @@ void oc_rt_init(void)
     atomic_store(&gc_threshold, min_gc_threshold);
     atomic_store(&bytes_since_gc, 0);
     atomic_store(&gc_pending, 0);
-    atomic_store((uint32_t *)&gc_word, 0);
+    atomic_store(&gc_word, 0);
     atomic_store(&in_gc, 0);
     stress_n = env_u32("OC_GC_STRESS", 0);
 #ifdef OC_GC_VERIFY
@@ -2466,7 +2469,7 @@ static bool oc_random_fill(uint8_t *buf, size_t len)
 {
     if (!len)
         return true;
-#if defined(_WIN32) && defined(_MSC_VER)
+#if defined(_WIN32)
     size_t off = 0;
     while (off < len) {
         unsigned int value = 0;
