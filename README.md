@@ -1,6 +1,6 @@
 # Ocelot
 
-Ocelot is an elegant and ergonomic programming language that aims to solve multiple problems. These include: lack of compile-time data race and concurrency safety issue detection in programming languages in general. Lack of ergonomic thread-handling and concurrent APIs built-in to a programming language. Rigidity in existing programming languages with regards to memory safety, a programming language should be able to be both safe and ergonomic. And lastly, lack of functional ergonomics in Pythonic/No-Brace system programming languages (think Nelua, Nim, etc...)
+Ocelot is an elegant and ergonomic programming language that aims to solve multiple problems. These include: lack of compile-time data race and concurrency safety issue detection in programming languages, lack of ergonomic thread-handling and concurrent APIs built-in to a programming language's core primitives. And lastly, lack of functional ergonomics in Pythonic/No-Brace system programming languages (think Nelua, Nim, etc...)
 
 ## Resources
 
