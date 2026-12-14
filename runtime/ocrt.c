@@ -2034,6 +2034,54 @@ int oc_chan_recv(oc_chan *c, void *out, size_t elem_size)
     return 1;
 }
 
+int oc_chan_try_send(oc_chan *c, const void *v, size_t elem_size)
+{
+    if (!c || elem_size != c->elem_size)
+        abort();
+    oc_flag_lock(&c->lock);
+    if (c->closed) {
+        oc_flag_unlock(&c->lock);
+        fprintf(stderr, "send on closed channel\n");
+        abort();
+    }
+    if (c->len >= c->cap) {
+        oc_flag_unlock(&c->lock);
+        return 0;
+    }
+    size_t idx = (c->head + c->len) % c->cap;
+    memcpy((char *)c->data + OC_HEADER_SIZE + idx * c->elem_size, v, elem_size);
+    c->len++;
+    oc_flag_unlock(&c->lock);
+    uint32_t seq = oc_atomic_load(&c->data_seq);
+    oc_atomic_store(&c->data_seq, seq + 1);
+    oc_pal_wake((uint32_t *)&c->data_seq, 0x7fffffff);
+    return 1;
+}
+
+int oc_chan_try_recv(oc_chan *c, void *out, size_t elem_size)
+{
+    if (!c || elem_size != c->elem_size)
+        abort();
+    oc_flag_lock(&c->lock);
+    if (c->len > 0) {
+        size_t idx = c->head;
+        memcpy(out, (char *)c->data + OC_HEADER_SIZE + idx * c->elem_size, elem_size);
+        c->head = (c->head + 1) % c->cap;
+        c->len--;
+        oc_flag_unlock(&c->lock);
+        uint32_t seq = oc_atomic_load(&c->space_seq);
+        oc_atomic_store(&c->space_seq, seq + 1);
+        oc_pal_wake((uint32_t *)&c->space_seq, 0x7fffffff);
+        return 1;
+    }
+    if (c->closed) {
+        oc_flag_unlock(&c->lock);
+        return 0;
+    }
+    oc_flag_unlock(&c->lock);
+    return -1;
+}
+
 void oc_chan_close(oc_chan *c)
 {
     if (!c)
@@ -2053,6 +2101,33 @@ size_t oc_chan_len(oc_chan *c)
     size_t n = c->len;
     oc_flag_unlock(&c->lock);
     return n;
+}
+
+uint64_t oc_rt_now_ns(void)
+{
+    return oc_pal_now_ns();
+}
+
+void oc_wait_ns(uint64_t ns)
+{
+    if (ns == 0)
+        return;
+    uint64_t start = oc_pal_now_ns();
+    uint64_t deadline = start + ns;
+    if (deadline < start)
+        deadline = UINT64_MAX;
+    for (;;) {
+        uint64_t now = oc_pal_now_ns();
+        if (now >= deadline)
+            break;
+        uint64_t left = deadline - now;
+        uint32_t word = 0;
+        oc_enter_native();
+        oc_pal_wait(&word, 0, left);
+        oc_leave_native();
+        if (oc_pal_now_ns() == now)
+            oc_pal_yield();
+    }
 }
 
 void *oc_mem_alloc(uint32_t desc, size_t count, size_t stride, int zero)

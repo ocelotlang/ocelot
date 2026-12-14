@@ -42,6 +42,8 @@ export enum IrTag:
     ChanNew
     ChanSend
     ChanRecv
+    ChanTrySend
+    ChanTryRecv
     BufAlloc
     BufPtr
     BufLen
@@ -161,6 +163,9 @@ type Builder:
     defers          vec(ref DeferEntry)
     defer_scopes    vec(ref DeferScope)
     next_scope_loop bool
+    fsp_pro         i32
+    fsp_loop        i32
+    fsp_tag         i32
 
 type FoldInfo:
     count   i32
@@ -238,7 +243,15 @@ export fn lower_program(p ref program.Program) ref IrModule:
     )
     var funcs = vec(ref Function)(0)
     for i in range(inputs.len):
-        funcs.push(lower_function(l, inputs[i]))
+        var pro_idx = -1
+        for j in range(p.fsp_pros.len):
+            if p.fsp_pros[j].fn_id == inputs[i].id:
+                pro_idx = j
+                break
+        if pro_idx >= 0:
+            funcs.push(lower_fsp_pro(l, inputs[i], p.fsp_pros[pro_idx]))
+        else:
+            funcs.push(lower_function(l, inputs[i]))
     for i in range(l.outlined.len):
         funcs.push(l.outlined[i])
     for i in range(l.extra_structs.len):
@@ -1557,6 +1570,353 @@ fn optimize_cfg(f ref Function):
                 merged = true
     return
 
+fn lower_fsp_pro(l ref Lowerer, tf ref typed.TFunction, pro ref typed.FspProInfo) ref Function:
+    var f = function_new(tf.name, tf.c_name, tf.ret)
+    var b = make Builder(
+        l,
+        f,
+        0,
+        util.imap_new(),
+        false,
+        vec(ref LoopCtx)(0),
+        vec(ref DeferEntry)(0),
+        vec(ref DeferScope)(0),
+        false,
+        pro.id,
+        -1,
+        -1
+    )
+    for i in range(tf.params.len):
+        var p = tf.params[i]
+        var v = value(b, p.ty)
+        f.params.push(v)
+        env_set(b.env, p.var_id, v)
+    for si in range(pro.states.len):
+        var st = pro.states[si]
+        for j in range(st.params.len):
+            var sp = st.params[j]
+            var slot = value(b, sp.ty)
+            var z = zero(b, sp.ty)
+            copy_to(b, slot, z)
+            env_set(b.env, sp.var_id, slot)
+    var tag_slot = value(b, types.t_i32(l.ts))
+    var ztag = const_value(b, consts.cv_int(pro.initial as i64), types.t_i32(l.ts))
+    copy_to(b, tag_slot, ztag)
+    b.fsp_tag = tag_slot
+    var base_env = clone_env(b.env)
+    var body_blocks = vec(i32)(0)
+    for si in range(pro.states.len):
+        body_blocks.push(new_block(b))
+    var head = new_block(b)
+    br(b, head)
+    b.fsp_loop = head
+    var cur = head
+    for si in range(pro.states.len):
+        switch(b, cur)
+        var tagv = tag_slot
+        var cval = const_value(b, consts.cv_int(si as i64), types.t_i32(l.ts))
+        var eq = value(b, types.t_bool(l.ts))
+        var ci = inst_new(IrTag.Cmp)
+        ci.dst = eq
+        ci.op = ast.Op.Eq
+        ci.ty = types.t_i32(l.ts)
+        ci.a = tagv
+        ci.b = cval
+        emit(b, ci)
+        var nextb = new_block(b)
+        cond_br(b, eq, body_blocks[si], nextb)
+        cur = nextb
+    switch(b, cur)
+    br(b, head)
+    for si in range(pro.states.len):
+        switch(b, body_blocks[si])
+        b.env = clone_env(base_env)
+        var st = pro.states[si]
+        if st.is_waiting and st.wait != 0 as ref typed.FspWaitInfo:
+            lower_fsp_wait(b, st, st.wait, pro)
+        else:
+            lower_stmts(b, st.body)
+            if !b.terminated:
+                br(b, head)
+    if !b.terminated:
+        ret_none(b)
+    return f
+
+fn fsp_param_slot(b ref Builder, var_id i32) i32:
+    return env_get(b.env, var_id)
+
+fn lower_fsp_wait(
+    b     ref Builder,
+    st    ref typed.FspStateInfo,
+    wait  ref typed.FspWaitInfo,
+    pro   ref typed.FspProInfo
+):
+    var state_env = clone_env(b.env)
+    var ts = b.l.ts
+    var msg_slots = vec(i32)(0)
+    for i in range(wait.recvs.len):
+        var rc = wait.recvs[i]
+        var slot = value(b, rc.elem_ty)
+        var z = zero(b, rc.elem_ty)
+        copy_to(b, slot, z)
+        msg_slots.push(slot)
+    var send_vals = vec(i32)(0)
+    for i in range(wait.sends.len):
+        send_vals.push(lower_expr(b, wait.sends[i].value))
+    var ignore_slots = vec(i32)(0)
+    var ignore_closed = vec(i32)(0)
+    for i in range(wait.ignores.len):
+        var pidx = wait.ignores[i]
+        var elem = types.node(ts, pro.params[pidx].ty).a
+        var slot = value(b, elem)
+        var z = zero(b, elem)
+        copy_to(b, slot, z)
+        ignore_slots.push(slot)
+        var flag = value(b, types.t_i32(ts))
+        var fz = const_value(b, consts.cv_int(0), types.t_i32(ts))
+        copy_to(b, flag, fz)
+        ignore_closed.push(flag)
+    var deadline = -1
+    if wait.after != 0 as ref typed.FspAfterInfo:
+        var ms = lower_expr(b, wait.after.ms)
+        var million = const_value(b, consts.cv_int(1000000), types.t_i64(ts))
+        var ns = value(b, types.t_i64(ts))
+        var mul = inst_new(IrTag.Bin)
+        mul.dst = ns
+        mul.op = ast.Op.Mul
+        mul.ty = types.t_i64(ts)
+        mul.a = ms
+        mul.b = million
+        emit(b, mul)
+        var now = value(b, types.t_i64(ts))
+        call_runtime(b, now, "oc_rt_now_ns", vec(i32)(0), types.t_i64(ts))
+        deadline = value(b, types.t_i64(ts))
+        var add = inst_new(IrTag.Bin)
+        add.dst = deadline
+        add.op = ast.Op.Add
+        add.ty = types.t_i64(ts)
+        add.a = now
+        add.b = ns
+        emit(b, add)
+    var head = new_block(b)
+    br(b, head)
+    switch(b, head)
+    b.env = clone_env(state_env)
+    for ci in range(wait.recvs.len):
+        var rc = wait.recvs[ci]
+        var chan_v = env_get(state_env, pro.params[rc.param_index].var_id)
+        var status = value(b, types.t_i32(ts))
+        var tr = inst_new(IrTag.ChanTryRecv)
+        tr.dst = status
+        tr.a = chan_v
+        tr.b = msg_slots[ci]
+        tr.elem_ty = rc.elem_ty
+        emit(b, tr)
+        var nextb = new_block(b)
+        var gotb = new_block(b)
+        var closedb = new_block(b)
+        var after1 = new_block(b)
+        var one = const_value(b, consts.cv_int(1), types.t_i32(ts))
+        var isgot = value(b, types.t_bool(ts))
+        var c1 = inst_new(IrTag.Cmp)
+        c1.dst = isgot
+        c1.op = ast.Op.Eq
+        c1.ty = types.t_i32(ts)
+        c1.a = status
+        c1.b = one
+        emit(b, c1)
+        cond_br(b, isgot, gotb, after1)
+        switch(b, after1)
+        var zero_i = const_value(b, consts.cv_int(0), types.t_i32(ts))
+        var isclosed = value(b, types.t_bool(ts))
+        var c0 = inst_new(IrTag.Cmp)
+        c0.dst = isclosed
+        c0.op = ast.Op.Eq
+        c0.ty = types.t_i32(ts)
+        c0.a = status
+        c0.b = zero_i
+        emit(b, c0)
+        cond_br(b, isclosed, closedb, nextb)
+        switch(b, gotb)
+        lower_fsp_recv_arms(b, rc, msg_slots[ci], state_env)
+        switch(b, closedb)
+        b.env = clone_env(state_env)
+        var found_closed = false
+        for ai in range(rc.arms.len):
+            if rc.arms[ai].closed:
+                found_closed = true
+                lower_stmts(b, rc.arms[ai].body)
+                if !b.terminated:
+                    br(b, b.fsp_loop)
+        if !found_closed:
+            br(b, b.fsp_loop)
+        switch(b, nextb)
+        b.env = clone_env(state_env)
+    for si in range(wait.sends.len):
+        var sc = wait.sends[si]
+        var chan_v = env_get(state_env, pro.params[sc.param_index].var_id)
+        var status = value(b, types.t_i32(ts))
+        var elem = types.node(ts, pro.params[sc.param_index].ty).a
+        var tsx = inst_new(IrTag.ChanTrySend)
+        tsx.dst = status
+        tsx.a = chan_v
+        tsx.b = send_vals[si]
+        tsx.elem_ty = elem
+        emit(b, tsx)
+        var nextb = new_block(b)
+        var handb = new_block(b)
+        var one = const_value(b, consts.cv_int(1), types.t_i32(ts))
+        var sent = value(b, types.t_bool(ts))
+        var cmp = inst_new(IrTag.Cmp)
+        cmp.dst = sent
+        cmp.op = ast.Op.Eq
+        cmp.ty = types.t_i32(ts)
+        cmp.a = status
+        cmp.b = one
+        emit(b, cmp)
+        cond_br(b, sent, handb, nextb)
+        switch(b, handb)
+        b.env = clone_env(state_env)
+        lower_stmts(b, sc.body)
+        if !b.terminated:
+            br(b, b.fsp_loop)
+        switch(b, nextb)
+        b.env = clone_env(state_env)
+    for ii in range(wait.ignores.len):
+        var pidx = wait.ignores[ii]
+        var elem = types.node(ts, pro.params[pidx].ty).a
+        var chan_v = env_get(state_env, pro.params[pidx].var_id)
+        var flag = ignore_closed[ii]
+        var nextb = new_block(b)
+        var checkb = new_block(b)
+        var zflag = const_value(b, consts.cv_int(0), types.t_i32(ts))
+        var notign = value(b, types.t_bool(ts))
+        var cf = inst_new(IrTag.Cmp)
+        cf.dst = notign
+        cf.op = ast.Op.Eq
+        cf.ty = types.t_i32(ts)
+        cf.a = flag
+        cf.b = zflag
+        emit(b, cf)
+        cond_br(b, notign, checkb, nextb)
+        switch(b, checkb)
+        var status = value(b, types.t_i32(ts))
+        var tr = inst_new(IrTag.ChanTryRecv)
+        tr.dst = status
+        tr.a = chan_v
+        tr.b = ignore_slots[ii]
+        tr.elem_ty = elem
+        emit(b, tr)
+        var after1 = new_block(b)
+        var isclosedb = new_block(b)
+        var one = const_value(b, consts.cv_int(1), types.t_i32(ts))
+        var ismsg = value(b, types.t_bool(ts))
+        var c1 = inst_new(IrTag.Cmp)
+        c1.dst = ismsg
+        c1.op = ast.Op.Eq
+        c1.ty = types.t_i32(ts)
+        c1.a = status
+        c1.b = one
+        emit(b, c1)
+        cond_br(b, ismsg, head, after1)
+        switch(b, after1)
+        var zi = const_value(b, consts.cv_int(0), types.t_i32(ts))
+        var isclosed = value(b, types.t_bool(ts))
+        var c0 = inst_new(IrTag.Cmp)
+        c0.dst = isclosed
+        c0.op = ast.Op.Eq
+        c0.ty = types.t_i32(ts)
+        c0.a = status
+        c0.b = zi
+        emit(b, c0)
+        cond_br(b, isclosed, isclosedb, nextb)
+        switch(b, isclosedb)
+        var onef = const_value(b, consts.cv_int(1), types.t_i32(ts))
+        copy_to(b, flag, onef)
+        br(b, head)
+        switch(b, nextb)
+        b.env = clone_env(state_env)
+    if wait.after != 0 as ref typed.FspAfterInfo:
+        var now = value(b, types.t_i64(ts))
+        call_runtime(b, now, "oc_rt_now_ns", vec(i32)(0), types.t_i64(ts))
+        var due = value(b, types.t_bool(ts))
+        var cmp = inst_new(IrTag.Cmp)
+        cmp.dst = due
+        cmp.op = ast.Op.Ge
+        cmp.ty = types.t_i64(ts)
+        cmp.a = now
+        cmp.b = deadline
+        emit(b, cmp)
+        var afterb = new_block(b)
+        var sleepb = new_block(b)
+        cond_br(b, due, afterb, sleepb)
+        switch(b, afterb)
+        b.env = clone_env(state_env)
+        lower_stmts(b, wait.after.body)
+        if !b.terminated:
+            br(b, b.fsp_loop)
+        switch(b, sleepb)
+        b.env = clone_env(state_env)
+    var delay = const_value(b, consts.cv_int(1000000), types.t_i64(ts))
+    call_runtime(b, -1, "oc_wait_ns", vec1i(delay), types.t_void(ts))
+    br(b, head)
+    b.terminated = true
+
+fn lower_fsp_recv_arms(
+    b        ref Builder,
+    rc       ref typed.FspRecvInfo,
+    msg_slot i32,
+    state_env ref util.IntMap
+):
+    var ts = b.l.ts
+    var en = types.node(ts, rc.elem_ty)
+    var cur = b.current
+    var arm_blocks = vec(i32)(0)
+    var arm_kept = typed.fsp_arm_vec()
+    for i in range(rc.arms.len):
+        if !rc.arms[i].closed:
+            arm_kept.push(rc.arms[i])
+            arm_blocks.push(new_block(b))
+    for i in range(arm_kept.len):
+        switch(b, cur)
+        var tag = value(b, types.t_i32(ts))
+        var ti = inst_new(IrTag.EnumTag)
+        ti.dst = tag
+        ti.a = msg_slot
+        ti.enum_id = en.n
+        emit(b, ti)
+        var vc = const_value(b, consts.cv_int(arm_kept[i].variant as i64), types.t_i32(ts))
+        var eq = value(b, types.t_bool(ts))
+        var ci = inst_new(IrTag.Cmp)
+        ci.dst = eq
+        ci.op = ast.Op.Eq
+        ci.ty = types.t_i32(ts)
+        ci.a = tag
+        ci.b = vc
+        emit(b, ci)
+        var nextb = new_block(b)
+        cond_br(b, eq, arm_blocks[i], nextb)
+        cur = nextb
+    switch(b, cur)
+    br(b, b.fsp_loop)
+    for i in range(arm_kept.len):
+        var arm = arm_kept[i]
+        switch(b, arm_blocks[i])
+        b.env = clone_env(state_env)
+        if arm.binding >= 0 and arm.payload_ty >= 0:
+            var pv = value(b, arm.payload_ty)
+            var pi = inst_new(IrTag.EnumPayload)
+            pi.dst = pv
+            pi.a = msg_slot
+            pi.enum_id = en.n
+            pi.variant = arm.variant
+            pi.ty = arm.payload_ty
+            emit(b, pi)
+            env_set(b.env, arm.binding, pv)
+        lower_stmts(b, arm.body)
+        if !b.terminated:
+            br(b, b.fsp_loop)
+
 fn lower_function(l ref Lowerer, tf ref typed.TFunction) ref Function:
     var f = function_new(tf.name, tf.c_name, tf.ret)
     var b = make Builder(
@@ -1568,7 +1928,10 @@ fn lower_function(l ref Lowerer, tf ref typed.TFunction) ref Function:
         vec(ref LoopCtx)(0),
         vec(ref DeferEntry)(0),
         vec(ref DeferScope)(0),
-        false
+        false,
+        -1,
+        -1,
+        -1
     )
     for i in range(tf.params.len):
         var p = tf.params[i]
@@ -1849,6 +2212,36 @@ fn lower_stmt(b ref Builder, s ref typed.TStmt):
             var cont = b.loops[b.loops.len - 1].continue_block
             run_escaping_defers(b, true)
             br(b, cont)
+    elif s.tag == typed.TStmtTag.Go:
+        if b.fsp_pro >= 0:
+            var vals = vec(i32)(0)
+            for i in range(s.fsp_args.len):
+                vals.push(lower_expr(b, s.fsp_args[i]))
+            var pro = b.l.p.fsp_pros[b.fsp_pro]
+            var tstate = pro.states[s.fsp_target]
+            for i in range(vals.len):
+                if i < tstate.params.len:
+                    var slot = fsp_param_slot(b, tstate.params[i].var_id)
+                    if slot >= 0:
+                        copy_to(b, slot, vals[i])
+            var idx_v = const_value(
+                b,
+                consts.cv_int(s.fsp_target as i64),
+                types.t_i32(b.l.ts)
+            )
+            copy_to(b, b.fsp_tag, idx_v)
+            br(b, b.fsp_loop)
+    elif s.tag == typed.TStmtTag.Stop:
+        if b.fsp_pro >= 0:
+            var pro = b.l.p.fsp_pros[b.fsp_pro]
+            for i in range(pro.params.len):
+                if pro.params[i].dir == 2:
+                    var ch = env_get(b.env, pro.params[i].var_id)
+                    if ch >= 0:
+                        var cl = inst_new(IrTag.ChanClose)
+                        cl.a = ch
+                        emit(b, cl)
+        ret_none(b)
 
 fn lower_var(b ref Builder, s ref typed.TStmt):
     var slot = value(b, s.ty)
@@ -3390,7 +3783,10 @@ fn lower_outlined_par_body(
         vec(ref LoopCtx)(0),
         vec(ref DeferEntry)(0),
         vec(ref DeferScope)(0),
-        false
+        false,
+        -1,
+        -1,
+        -1
     )
     var ctx_v = value(b2, types.t_ref(b.l.ts, types.t_void(b.l.ts)))
     var lo_v = value(b2, types.t_usize(b.l.ts))
@@ -3453,7 +3849,10 @@ fn lower_outlined_reduce_body(
         vec(ref LoopCtx)(0),
         vec(ref DeferEntry)(0),
         vec(ref DeferScope)(0),
-        false
+        false,
+        -1,
+        -1,
+        -1
     )
     var ctx_v = value(b2, types.t_ref(b.l.ts, types.t_void(b.l.ts)))
     var lo_v = value(b2, types.t_usize(b.l.ts))
@@ -3639,7 +4038,10 @@ fn lower_spawn(b ref Builder, inner ref typed.TExpr, future_ty i32) i32:
             vec(ref LoopCtx)(0),
             vec(ref DeferEntry)(0),
             vec(ref DeferScope)(0),
-            false
+            false,
+            -1,
+            -1,
+            -1
         )
         var ctx_v = value(b2, types.t_ref(b.l.ts, types.t_void(b.l.ts)))
         var fut_v = value(b2, types.t_ref(b.l.ts, types.t_void(b.l.ts)))
@@ -3974,6 +4376,12 @@ fn inst_text(ins ref Inst, ts ref types.TypeStore) str:
     if ins.tag == IrTag.IoFile:
         return "v" + util.int_text(ins.dst as i64) + " = io.file(v"
             + util.int_text(ins.a as i64) + ")"
+    if ins.tag == IrTag.ChanTrySend:
+        return "v" + util.int_text(ins.dst as i64) + " = chantrysend v"
+            + util.int_text(ins.a as i64) + ", v" + util.int_text(ins.b as i64)
+    if ins.tag == IrTag.ChanTryRecv:
+        return "v" + util.int_text(ins.dst as i64) + " = chantryrecv v"
+            + util.int_text(ins.a as i64) + ", v" + util.int_text(ins.b as i64)
     if ins.tag == IrTag.ChanClose:
         return "chan.close(v" + util.int_text(ins.a as i64) + ")"
     if ins.tag == IrTag.ChanLen:

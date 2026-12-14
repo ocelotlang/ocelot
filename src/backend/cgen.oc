@@ -1006,6 +1006,25 @@ fn emit_inst(ctx ref Context, f ref ir.Function, ins ref ir.Inst):
             + util.int_text(ins.dst as i64) + ".tag = "
             + util.int_text(ins.none_variant as i64) + ";"
         )
+    elif ins.tag == ir.IrTag.ChanTrySend:
+        line(
+            ctx,
+            "  v" + util.int_text(ins.dst as i64) + " = oc_chan_try_send(v"
+            + util.int_text(ins.a as i64) + ", (const void *)&v"
+            + util.int_text(ins.b as i64) + ", sizeof(" + c_type(ctx, ins.elem_ty) + "));"
+        )
+    elif ins.tag == ir.IrTag.ChanTryRecv:
+        line(
+            ctx,
+            "  memset((void *)&v" + util.int_text(ins.b as i64) + ", 0, sizeof(v"
+            + util.int_text(ins.b as i64) + "));"
+        )
+        line(
+            ctx,
+            "  v" + util.int_text(ins.dst as i64) + " = oc_chan_try_recv(v"
+            + util.int_text(ins.a as i64) + ", (void *)&v"
+            + util.int_text(ins.b as i64) + ", sizeof(" + c_type(ctx, ins.elem_ty) + "));"
+        )
     elif ins.tag == ir.IrTag.BufAlloc:
         line(
             ctx,
@@ -1332,6 +1351,7 @@ fn tag_needs_runtime(tag ir.IrTag) bool:
         or tag == ir.IrTag.LockRead or tag == ir.IrTag.LockWrite
         or tag == ir.IrTag.LockLeave or tag == ir.IrTag.ChanNew
         or tag == ir.IrTag.ChanSend or tag == ir.IrTag.ChanRecv
+        or tag == ir.IrTag.ChanTrySend or tag == ir.IrTag.ChanTryRecv
         or tag == ir.IrTag.ChanClose or tag == ir.IrTag.ChanLen
         or tag == ir.IrTag.BufAlloc or tag == ir.IrTag.BufPtr
         or tag == ir.IrTag.BufLen or tag == ir.IrTag.IoArgv

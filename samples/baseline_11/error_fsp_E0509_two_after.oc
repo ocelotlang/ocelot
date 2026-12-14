@@ -1,0 +1,9 @@
+pro p():
+    state S:
+        after 10:
+            stop
+        after 20:
+            stop
+
+fn main():
+    pass

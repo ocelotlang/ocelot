@@ -1,0 +1,21 @@
+enum M:
+    Hi
+
+pro waiter(inp recv chan(M), out send chan(M)):
+    state S:
+        on inp:
+            Hi:
+                stop
+            closed:
+                stop
+
+group g():
+    link:
+        ab = chan(M)(1)
+        ba = chan(M)(1)
+    run:
+        a = waiter(ba, ab)
+        b = waiter(ab, ba)
+
+fn main():
+    pass

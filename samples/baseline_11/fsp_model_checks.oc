@@ -1,0 +1,42 @@
+enum M:
+    Ping
+
+pro worker(inp recv chan(M), out send chan(M)):
+    state Start:
+        go Ready
+
+    state Ready:
+        on inp:
+            Ping:
+                go Forward
+            closed:
+                stop
+
+    state Forward:
+        hold inp
+        on out.send(M.Ping):
+            go Ready
+
+    state Unused:
+        stop
+
+group g(inp recv chan(M), out send chan(M)):
+    run:
+        w = worker(inp, out)
+    check:
+        deadlock_free()
+        terminates()
+        reachable(w.Ready)
+        never(w.Unused)
+
+test "model checks accept reachable and never":
+    var inp = chan(M)(1)
+    var out = chan(M)(1)
+    var f = spawn g(inp, out)
+    inp.close()
+    match out.recv():
+        Some(_):
+            assert false
+        None:
+            pass
+    f.join()

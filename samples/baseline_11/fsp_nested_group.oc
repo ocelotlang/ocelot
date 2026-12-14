@@ -1,0 +1,65 @@
+enum Num:
+    Value(i32)
+
+pro source(out send chan(Num)):
+    state Start:
+        go Emit(1)
+
+    state Emit(n i32):
+        if n == 4:
+            go Closing
+        go Sending(n)
+
+    state Sending(n i32):
+        on out.send(Num.Value(n)):
+            go Emit(n + 1)
+
+    state Closing:
+        out.close()
+        stop
+
+pro doubler(inp recv chan(Num), out send chan(Num)):
+    hold inp
+
+    state Wait:
+        on inp:
+            Value(v):
+                go Send(v * 2)
+            closed:
+                go Closing
+
+    state Send(v i32):
+        on out.send(Num.Value(v)):
+            go Wait
+
+    state Closing:
+        out.close()
+        stop
+
+group double_stage(inp recv chan(Num), out send chan(Num)):
+    run:
+        d = doubler(inp, out)
+
+group pipeline(out send chan(Num)):
+    link:
+        raw = chan(Num)(2)
+    run:
+        s = source(raw)
+        stage = double_stage(raw, out)
+
+test "nested group pipeline":
+    var out = chan(Num)(4)
+    var f = spawn pipeline(out)
+
+    for i in range(3):
+        match out.recv():
+            Some(Value(v)):
+                assert v == 2 + i * 2
+            None:
+                assert false
+    match out.recv():
+        Some(_):
+            assert false
+        None:
+            pass
+    f.join()

@@ -1,0 +1,45 @@
+enum Line:
+    Text(str)
+
+pro echo(input recv chan(Line), output send chan(Line)):
+    hold input
+
+    state Ready:
+        on input:
+            Text(s):
+                go Sending(s)
+            closed:
+                go Done
+
+    state Sending(s str):
+        on output.send(Line.Text(s)):
+            go Ready
+
+    state Done:
+        stop
+
+test "fsp echo copies lines":
+    var input = chan(Line)(2)
+    var output = chan(Line)(2)
+    var f = spawn echo(input, output)
+
+    input.send(Line.Text("one"))
+    input.send(Line.Text("two"))
+    input.close()
+
+    var first = output.recv() else:
+        assert false
+    var second = output.recv() else:
+        assert false
+    match first:
+        Text(a):
+            assert a == "one"
+    match second:
+        Text(b):
+            assert b == "two"
+    match output.recv():
+        Some(_):
+            assert false
+        None:
+            pass
+    f.join()

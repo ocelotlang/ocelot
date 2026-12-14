@@ -1,0 +1,10 @@
+enum M:
+    Hi
+
+pro p(inp recv chan(M)):
+    state S:
+        inp.recv()
+        stop
+
+fn main():
+    pass

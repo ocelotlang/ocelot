@@ -14,6 +14,7 @@ export type Program:
     const_vals  vec(ref consts.CVal)
     externs     vec(ref types.ExternInfo)
     module      str
+    fsp_pros    vec(ref typed.FspProInfo)
 
 export fn program_new(module str) ref Program:
     return make Program(
@@ -24,7 +25,8 @@ export fn program_new(module str) ref Program:
         vec(str)(0),
         consts.cval_vec(),
         types.extern_vec(),
-        module
+        module,
+        typed.fsp_pro_vec()
     )
 
 export fn struct_vec() vec(ref types.StructInfo):

@@ -1,0 +1,51 @@
+enum Msg:
+    Ping(i32)
+    Stop
+
+enum Out:
+    Pong(i32)
+
+pro worker(inp recv chan(Msg), out send chan(Out)):
+    hold inp
+
+    state Wait:
+        on inp:
+            Ping(v):
+                go Send(v)
+            Stop:
+                go Closing
+            closed:
+                go Closing
+
+    state Send(v i32):
+        on out.send(Out.Pong(v)):
+            go Wait
+
+    state Closing:
+        out.close()
+        stop
+
+group pipeline(inp recv chan(Msg), out send chan(Out)):
+    run:
+        w = worker(inp, out)
+
+test "group forwards boundary endpoints":
+    var inp = chan(Msg)(2)
+    var out = chan(Out)(2)
+    var f = spawn pipeline(inp, out)
+
+    inp.send(Msg.Ping(7))
+    match out.recv():
+        Some(Pong(v)):
+            assert v == 7
+        None:
+            assert false
+
+    inp.send(Msg.Stop)
+    match out.recv():
+        Some(_):
+            assert false
+        None:
+            pass
+    inp.close()
+    f.join()

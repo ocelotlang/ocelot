@@ -1,0 +1,12 @@
+pro spin():
+    state S:
+        go S
+
+group g():
+    run:
+        p = spin()
+    check:
+        terminates()
+
+fn main():
+    pass

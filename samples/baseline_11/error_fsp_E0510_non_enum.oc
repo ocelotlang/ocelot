@@ -1,0 +1,10 @@
+pro p(inp recv chan(i32)):
+    state S:
+        on inp:
+            Value:
+                stop
+            closed:
+                stop
+
+fn main():
+    pass

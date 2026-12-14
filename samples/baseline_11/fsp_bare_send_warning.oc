@@ -1,0 +1,17 @@
+enum M:
+    Hi
+
+pro p(out send chan(M)):
+    state S:
+        out.send(M.Hi)
+        stop
+
+test "bare send in a step state is allowed with a warning":
+    var c = chan(M)(1)
+    var f = spawn p(c)
+    match c.recv():
+        Some(Hi):
+            assert true
+        None:
+            assert false
+    f.join()

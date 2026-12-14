@@ -1,0 +1,23 @@
+use std/thread
+
+enum M:
+    Done
+
+pro delayed(out send chan(M)):
+    state Wait:
+        thread.sleep_ms(1)
+        go Send
+
+    state Send:
+        on out.send(M.Done):
+            stop
+
+test "imported functions work inside pro state bodies":
+    var c = chan(M)(1)
+    var f = spawn delayed(c)
+    match c.recv():
+        Some(Done):
+            assert true
+        None:
+            assert false
+    f.join()

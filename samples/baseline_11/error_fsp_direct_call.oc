@@ -1,0 +1,6 @@
+pro p():
+    state S:
+        stop
+
+fn main():
+    p()

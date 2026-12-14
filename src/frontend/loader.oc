@@ -384,7 +384,8 @@ fn copy_str_vec(items vec(str)) vec(str):
 fn top_name(item ref ast.Item) str:
     if item.tag == ast.ItemTag.Fn or item.tag == ast.ItemTag.Const
         or item.tag == ast.ItemTag.Struct or item.tag == ast.ItemTag.Enum
-        or item.tag == ast.ItemTag.Trait or item.tag == ast.ItemTag.Extern:
+        or item.tag == ast.ItemTag.Trait or item.tag == ast.ItemTag.Extern
+        or item.tag == ast.ItemTag.Pro or item.tag == ast.ItemTag.Group:
         return item.name
     return ""
 
@@ -401,6 +402,10 @@ fn item_kind(item ref ast.Item) i32:
         return 5
     if item.tag == ast.ItemTag.Extern:
         return 6
+    if item.tag == ast.ItemTag.Pro:
+        return 7
+    if item.tag == ast.ItemTag.Group:
+        return 8
     return 0
 
 fn expand_items(
@@ -646,6 +651,52 @@ fn renamer_item(l ref Loader, item ref ast.Item):
             type_expr(l, item.params[i].ty)
         if item.ret.tag != ast.TypeTag.None:
             type_expr(l, item.ret)
+    elif item.tag == ast.ItemTag.Pro:
+        item.name = var_name(l, item.name)
+        push_scope(l)
+        for i in range(item.params.len):
+            type_expr(l, item.params[i].ty)
+            define(l, item.params[i].name)
+        for i in range(item.pro_states.len):
+            var sd = item.pro_states[i]
+            push_scope(l)
+            for j in range(sd.params.len):
+                type_expr(l, sd.params[j].ty)
+                define(l, sd.params[j].name)
+            for j in range(sd.clauses.len):
+                var cl = sd.clauses[j]
+                if cl.tag == ast.WaitTag.Recv:
+                    for k in range(cl.arms.len):
+                        push_scope(l)
+                        if cl.arms[k].bind != "" and cl.arms[k].bind != "_":
+                            define(l, cl.arms[k].bind)
+                        stmts(l, cl.arms[k].body)
+                        pop_scope(l)
+                elif cl.tag == ast.WaitTag.Send:
+                    expr(l, cl.value)
+                    stmts(l, cl.body)
+                elif cl.tag == ast.WaitTag.After:
+                    expr(l, cl.value)
+                    stmts(l, cl.body)
+            stmts(l, sd.body)
+            pop_scope(l)
+        pop_scope(l)
+    elif item.tag == ast.ItemTag.Group:
+        item.name = var_name(l, item.name)
+        push_scope(l)
+        for i in range(item.params.len):
+            type_expr(l, item.params[i].ty)
+            define(l, item.params[i].name)
+        for i in range(item.group_links.len):
+            type_expr(l, item.group_links[i].elem)
+            define(l, item.group_links[i].name)
+        for i in range(item.group_run.len):
+            for j in range(item.group_run[i].args.len):
+                expr(l, item.group_run[i].args[j])
+        for i in range(item.group_checks.len):
+            for j in range(item.group_checks[i].args.len):
+                expr(l, item.group_checks[i].args[j])
+        pop_scope(l)
     elif item.tag == ast.ItemTag.TopIf:
         for i in range(item.branches.len):
             var br = item.branches[i]
@@ -691,7 +742,8 @@ fn type_expr(l ref Loader, t ref ast.TypeExpr):
             t.name = "i32"
         for i in range(t.args.len):
             type_expr(l, t.args[i])
-    elif t.tag == ast.TypeTag.Ref or t.tag == ast.TypeTag.Slice:
+    elif t.tag == ast.TypeTag.Ref or t.tag == ast.TypeTag.Slice
+        or t.tag == ast.TypeTag.Endpoint:
         type_expr(l, t.inner)
     elif t.tag == ast.TypeTag.Fn:
         for i in range(t.params.len):
@@ -779,6 +831,9 @@ fn stmt(l ref Loader, s ref ast.Stmt):
         pop_scope(l)
     elif s.tag == ast.StmtTag.Assert or s.tag == ast.StmtTag.StaticAssert:
         expr(l, s.cond)
+    elif s.tag == ast.StmtTag.Go:
+        for i in range(s.list.len):
+            expr(l, s.list[i])
 
 fn expr(l ref Loader, e ref ast.Expr):
     if e.tag == ast.ExprTag.Call and e.a.tag == ast.ExprTag.Member

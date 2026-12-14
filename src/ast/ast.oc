@@ -72,6 +72,7 @@ export enum TypeTag:
     Fn
     Infer
     Value
+    Endpoint
     None
 
 export enum StmtTag:
@@ -94,6 +95,8 @@ export enum StmtTag:
     Pass
     Assert
     StaticAssert
+    Go
+    Stop
 
 export enum ItemTag:
     Fn
@@ -106,6 +109,8 @@ export enum ItemTag:
     Use
     Extern
     TopIf
+    Pro
+    Group
 
 export enum PatternTag:
     Variant
@@ -198,6 +203,65 @@ export type Variant:
     payload ref TypeExpr
     span    Span
 
+export enum DispositionKind:
+    Hold
+    Ignore
+
+export type Disposition:
+    kind    DispositionKind
+    channel str
+    span    Span
+
+export enum ArmTag:
+    Variant
+    Closed
+
+export type OnArm:
+    tag     ArmTag
+    variant str
+    bind    str
+    body    vec(ref Stmt)
+    span    Span
+
+export enum WaitTag:
+    Recv
+    Send
+    After
+
+export type WaitClause:
+    tag     WaitTag
+    channel str
+    value   ref Expr
+    arms    vec(ref OnArm)
+    body    vec(ref Stmt)
+    span    Span
+
+export type StateDecl:
+    name         str
+    params       vec(ref Param)
+    dispositions vec(ref Disposition)
+    clauses      vec(ref WaitClause)
+    body         vec(ref Stmt)
+    is_waiting   bool
+    span         Span
+
+export type LinkDecl:
+    name     str
+    elem     ref TypeExpr
+    capacity i64
+    span     Span
+
+export type RunDecl:
+    name   str
+    callee str
+    args   vec(ref Expr)
+    span   Span
+
+export type CheckDecl:
+    name str
+    args vec(ref Expr)
+    span Span
+
 export type Item:
     tag           ItemTag
     name          str
@@ -225,6 +289,11 @@ export type Item:
     branches      vec(ref TopBranch)
     else_block    ref TopBlock
     else_stmts    vec(ref Stmt)
+    pro_dispositions vec(ref Disposition)
+    pro_states       vec(ref StateDecl)
+    group_links      vec(ref LinkDecl)
+    group_run        vec(ref RunDecl)
+    group_checks     vec(ref CheckDecl)
     span          Span
 
 export type Stmt:
@@ -241,6 +310,7 @@ export type Stmt:
     else_body     vec(ref Stmt)
     reduce_clause ref ReduceClause
     arms          vec(ref Arm)
+    list          vec(ref Expr)
     name_span     Span
     span          Span
 
@@ -528,6 +598,12 @@ export fn type_fn(params vec(ref TypeExpr), ret ref TypeExpr, span Span) ref Typ
 export fn type_infer_type(span Span) ref TypeExpr:
     return type_base(TypeTag.Infer, span)
 
+export fn type_endpoint(dir str, inner ref TypeExpr, span Span) ref TypeExpr:
+    var t = type_base(TypeTag.Endpoint, span)
+    t.name = dir
+    t.inner = inner
+    return t
+
 export fn type_value(v i64, span Span) ref TypeExpr:
     var t = type_base(TypeTag.Value, span)
     t.value = v
@@ -554,6 +630,7 @@ export fn stmt_base(tag StmtTag, span Span) ref Stmt:
         vec(ref Stmt)(0),
         0 as ref ReduceClause,
         vec(ref Arm)(0),
+        vec(ref Expr)(0),
         span,
         span
     )
@@ -586,6 +663,11 @@ export fn item_base(tag ItemTag, span Span) ref Item:
         vec(ref TopBranch)(0),
         top_block_empty(),
         vec(ref Stmt)(0),
+        vec(ref Disposition)(0),
+        vec(ref StateDecl)(0),
+        vec(ref LinkDecl)(0),
+        vec(ref RunDecl)(0),
+        vec(ref CheckDecl)(0),
         span
     )
 
@@ -622,6 +704,27 @@ export fn branch_new(cond ref Expr, body vec(ref Stmt), span Span) ref Branch:
 
 export fn arm_new(pattern ref Pattern, body vec(ref Stmt), span Span) ref Arm:
     return make Arm(pattern, body, span)
+
+export fn disposition_new(kind DispositionKind, channel str, span Span) ref Disposition:
+    return make Disposition(kind, channel, span)
+
+export fn on_arm_new(tag ArmTag, variant str, bind str, body vec(ref Stmt), span Span) ref OnArm:
+    return make OnArm(tag, variant, bind, body, span)
+
+export fn wait_clause_new(tag WaitTag, channel str, value ref Expr, arms vec(ref OnArm), body vec(ref Stmt), span Span) ref WaitClause:
+    return make WaitClause(tag, channel, value, arms, body, span)
+
+export fn state_decl_new(name str, params vec(ref Param), dispositions vec(ref Disposition), clauses vec(ref WaitClause), body vec(ref Stmt), is_waiting bool, span Span) ref StateDecl:
+    return make StateDecl(name, params, dispositions, clauses, body, is_waiting, span)
+
+export fn link_decl_new(name str, elem ref TypeExpr, capacity i64, span Span) ref LinkDecl:
+    return make LinkDecl(name, elem, capacity, span)
+
+export fn run_decl_new(name str, callee str, args vec(ref Expr), span Span) ref RunDecl:
+    return make RunDecl(name, callee, args, span)
+
+export fn check_decl_new(name str, args vec(ref Expr), span Span) ref CheckDecl:
+    return make CheckDecl(name, args, span)
 
 export fn reduce_new(op Op, var_name str, span Span) ref ReduceClause:
     return make ReduceClause(op, var_name, span)
@@ -676,3 +779,24 @@ export fn pattern_vec() vec(ref Pattern):
 
 export fn top_branch_vec() vec(ref TopBranch):
     return vec(ref TopBranch)(0)
+
+export fn disposition_vec() vec(ref Disposition):
+    return vec(ref Disposition)(0)
+
+export fn on_arm_vec() vec(ref OnArm):
+    return vec(ref OnArm)(0)
+
+export fn wait_clause_vec() vec(ref WaitClause):
+    return vec(ref WaitClause)(0)
+
+export fn state_decl_vec() vec(ref StateDecl):
+    return vec(ref StateDecl)(0)
+
+export fn link_decl_vec() vec(ref LinkDecl):
+    return vec(ref LinkDecl)(0)
+
+export fn run_decl_vec() vec(ref RunDecl):
+    return vec(ref RunDecl)(0)
+
+export fn check_decl_vec() vec(ref CheckDecl):
+    return vec(ref CheckDecl)(0)

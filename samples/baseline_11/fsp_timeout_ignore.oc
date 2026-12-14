@@ -1,0 +1,53 @@
+enum Unit:
+    Tick
+
+enum Report:
+    Finished
+
+enum Drain:
+    Stop
+
+pro reaper(tick send chan(Unit), timeout_ms i64):
+    state Wait:
+        after timeout_ms:
+            go Fire
+
+    state Fire:
+        on tick.send(Unit.Tick):
+            stop
+
+pro controller(report recv chan(Report), drain send chan(Drain)):
+    state Watching:
+        on report:
+            Finished:
+                go Draining
+            closed:
+                stop
+
+    state Draining:
+        ignore report
+        on drain.send(Drain.Stop):
+            stop
+
+test "after timeout fires":
+    var tick = chan(Unit)(1)
+    var f = spawn reaper(tick, 5)
+    var got = tick.recv() else:
+        assert false
+    match got:
+        Tick:
+            assert true
+    f.join()
+
+test "ignore drops queued report while waiting to send":
+    var report = chan(Report)(2)
+    var drain = chan(Drain)(1)
+    var f = spawn controller(report, drain)
+    report.send(Report.Finished)
+    report.send(Report.Finished)
+    var d = drain.recv() else:
+        assert false
+    match d:
+        Stop:
+            assert true
+    f.join()

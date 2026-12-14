@@ -1,0 +1,10 @@
+group a():
+    run:
+        x = b()
+
+group b():
+    run:
+        y = a()
+
+fn main():
+    pass

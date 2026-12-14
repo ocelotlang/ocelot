@@ -1,0 +1,11 @@
+enum M:
+    Hi
+
+pro p(inp recv chan(M)):
+    state S:
+        on inp:
+            Hi:
+                stop
+
+fn main():
+    pass

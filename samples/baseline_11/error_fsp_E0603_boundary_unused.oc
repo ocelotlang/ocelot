@@ -1,0 +1,13 @@
+enum M:
+    Hi
+
+pro p():
+    state S:
+        stop
+
+group g(bound recv chan(M)):
+    run:
+        x = p()
+
+fn main():
+    pass

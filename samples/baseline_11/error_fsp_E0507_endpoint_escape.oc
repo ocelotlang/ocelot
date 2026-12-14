@@ -1,0 +1,10 @@
+enum M:
+    Hi
+
+pro p(out send chan(M)):
+    state S:
+        var x = out
+        go S
+
+fn main():
+    pass

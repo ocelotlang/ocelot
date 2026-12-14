@@ -1,0 +1,62 @@
+use std/thread
+
+enum Request:
+    Ask(i32)
+
+enum Reply:
+    Answer(i32)
+
+enum Control:
+    Stop
+
+pro server(req recv chan(Request), ctl recv chan(Control), out send chan(Reply)):
+    state Wait:
+        on req:
+            Ask(v):
+                go Reply(v)
+            closed:
+                go Closing
+        on ctl:
+            Stop:
+                go Closing
+            closed:
+                go Closing
+
+    state Reply(v i32):
+        hold req
+        on out.send(Reply.Answer(v)):
+            go Wait
+        on ctl:
+            Stop:
+                go Closing
+            closed:
+                go Closing
+
+    state Closing:
+        out.close()
+        stop
+
+test "pending send yields to control channel":
+    var req = chan(Request)(2)
+    var ctl = chan(Control)(1)
+    var out = chan(Reply)(1)
+    var f = spawn server(req, ctl, out)
+
+    req.send(Request.Ask(10))
+    req.send(Request.Ask(20))
+    # Give the server time to queue the first reply and block on the second.
+    thread.sleep_ms(10)
+    assert out.len == 1
+    ctl.send(Control.Stop)
+
+    match out.recv():
+        Some(Answer(v)):
+            assert v == 10
+        None:
+            assert false
+    match out.recv():
+        Some(_):
+            assert false
+        None:
+            pass
+    f.join()

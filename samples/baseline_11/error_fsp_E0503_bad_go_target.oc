@@ -1,0 +1,9 @@
+enum M:
+    Hi
+
+pro p(out send chan(M)):
+    state S:
+        go Missing
+
+fn main():
+    pass

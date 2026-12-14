@@ -1,0 +1,146 @@
+type Request:
+    path str
+
+type Response:
+    body str
+
+# Messages. Each is an enum so that `on` can be checked for exhaustiveness.
+enum Inbound:
+    Get(Request)
+
+enum Reply:
+    Page(Response)
+    NotFound
+
+enum Drain:
+    Stop
+
+enum Report:
+    Finished
+
+# Ordinary code: processes call plain functions from step states.
+fn serve_file(root str, req Request) Option(Response):
+    if req.path == "/index.html":
+        return Some(Response(root + req.path))
+    return None
+
+pure fn path_of(n i32) str:
+    if n == 0:
+        return "/index.html"
+    return "/missing.txt"
+
+pro connection(wire recv chan(Inbound), out send chan(Reply), drain recv chan(Drain), root str):
+    ## Serves requests until the peer closes, or a drain arrives.
+
+    state Idle:
+        on wire:
+            Get(req):
+                go Serving(req)
+            closed:
+                go Closing
+        on drain:
+            Stop:
+                go Closing
+            closed:
+                go Closing
+
+    state Serving(req Request):
+        var page = serve_file(root, req) else:
+            go Replying(Reply.NotFound)
+        go Replying(Reply.Page(page))
+
+    state Replying(reply Reply):
+        ## A drain arrives even if the client is slow to take the reply.
+        hold wire
+        on out.send(reply):
+            go Idle
+        on drain:
+            Stop:
+                go Closing
+            closed:
+                go Closing
+
+    state Closing:
+        out.close()
+        stop
+
+pro client(wire send chan(Inbound), replies recv chan(Reply), report send chan(Report), timeout_ms i64):
+    ## Asks for two paths, then reports it is finished and waits for the server to hang up.
+    hold replies
+
+    state Start:
+        go Ask(0)
+
+    state Ask(n i32):
+        if n == 2:
+            go Finish
+        go Sending(Request(path_of(n)), n)
+
+    state Sending(req Request, n i32):
+        on wire.send(Inbound.Get(req)):
+            go Waiting(n)
+
+    state Waiting(n i32):
+        on replies:
+            Page(response):
+                print(response.body)
+                go Ask(n + 1)
+            NotFound:
+                print("not found")
+                go Ask(n + 1)
+            closed:
+                stop
+        after timeout_ms:
+            go Finish
+
+    state Finish:
+        on report.send(Report.Finished):
+            go Lingering
+
+    state Lingering:
+        on replies:
+            Page(response):
+                print("late: " + response.body)
+                go Lingering
+            NotFound:
+                go Lingering
+            closed:
+                stop
+
+pro controller(report recv chan(Report), drain send chan(Drain)):
+    ## Drains the connection once the client says it is finished.
+
+    state Watching:
+        on report:
+            Finished:
+                go Draining
+            closed:
+                stop
+
+    state Draining:
+        ignore report
+        on drain.send(Drain.Stop):
+            stop
+
+group session():
+    ## A closed system: one client, one connection, one controller.
+
+    link:
+        wire    = chan(Inbound)(1)
+        replies = chan(Reply)(1)
+        report  = chan(Report)(1)
+        drain   = chan(Drain)(1)
+
+    run:
+        cli  = client(wire, replies, report, 5000)
+        conn = connection(wire, replies, drain, "./public")
+        ctl  = controller(report, drain)
+
+    check:
+        deadlock_free()
+        terminates()
+        reachable(conn.Closing)
+
+fn main():
+    var s = spawn session()
+    s.join()

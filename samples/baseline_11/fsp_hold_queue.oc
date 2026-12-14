@@ -1,0 +1,54 @@
+enum Value:
+    Item(i32)
+
+enum Gate:
+    Open
+
+pro batcher(input recv chan(Value), gate recv chan(Gate), output send chan(Value)):
+    hold input
+    hold gate
+
+    state WaitGate:
+        on gate:
+            Open:
+                go Drain
+            closed:
+                go Done
+
+    state Drain:
+        on input:
+            Item(v):
+                go Emit(v)
+            closed:
+                go Done
+
+    state Emit(v i32):
+        on output.send(Value.Item(v)):
+            go Drain
+
+    state Done:
+        output.close()
+        stop
+
+test "hold leaves messages queued until a later state":
+    var input = chan(Value)(3)
+    var gate = chan(Gate)(1)
+    var output = chan(Value)(3)
+    var f = spawn batcher(input, gate, output)
+
+    input.send(Value.Item(1))
+    input.send(Value.Item(2))
+    assert output.len == 0
+    gate.send(Gate.Open)
+    match output.recv():
+        Some(Item(a)):
+            assert a == 1
+        None:
+            assert false
+    match output.recv():
+        Some(Item(b)):
+            assert b == 2
+        None:
+            assert false
+    input.close()
+    f.join()

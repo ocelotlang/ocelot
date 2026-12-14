@@ -1,0 +1,21 @@
+enum M:
+    Hi
+
+pro source(out send chan(M)):
+    state S:
+        on out.send(M.Hi):
+            stop
+
+pro sink(inp recv chan(M)):
+    state S:
+        stop
+
+group g():
+    link:
+        c = chan(M)(1)
+    run:
+        a = source(c)
+        b = sink(c)
+
+fn main():
+    pass

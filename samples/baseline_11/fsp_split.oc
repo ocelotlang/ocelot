@@ -1,0 +1,66 @@
+enum Msg:
+    Number(i32)
+    End
+
+pro sender(out send chan(Msg)):
+    state Start:
+        go Send(0)
+
+    state Send(n i32):
+        if n == 3:
+            go Closing
+        go Sending(n)
+
+    state Sending(n i32):
+        on out.send(Msg.Number(n)):
+            go Send(n + 1)
+
+    state Closing:
+        out.close()
+        stop
+
+pro receiver(inp recv chan(Msg), done send chan(i32)):
+    hold inp
+
+    state Start:
+        go Wait(0)
+
+    state Wait(sum i32):
+        on inp:
+            Number(v):
+                go Wait(sum + v)
+            End:
+                go Done(sum)
+            closed:
+                go Done(sum)
+
+    state Done(total i32):
+        on done.send(total):
+            stop
+
+test "split rule lets one channel supply one send and one receive end":
+    var shared = chan(Msg)(2)
+    var done = chan(i32)(1)
+    var s = spawn sender(shared)
+    var r = spawn receiver(shared, done)
+    match done.recv():
+        Some(total):
+            assert total == 3
+        None:
+            assert false
+    s.join()
+    r.join()
+
+test "same channel can be split into both ends in one spawn":
+    var gate = chan(Msg)(1)
+    var pair_done = chan(i32)(1)
+    var f = spawn receiver(gate, pair_done)
+    gate.send(Msg.Number(4))
+    gate.send(Msg.Number(5))
+    gate.close()
+    match pair_done.recv():
+        Some(total):
+            assert total == 9
+        None:
+            assert false
+    f.join()

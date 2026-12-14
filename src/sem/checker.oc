@@ -34,6 +34,11 @@ type FnCtx:
     is_pure      bool
     joined       ref util.IntMap
     future_alias ref util.IntMap
+    chan_alias   ref util.IntMap
+    consumed_send ref util.IntMap
+    consumed_recv ref util.IntMap
+    in_fsp_group bool
+    fsp_pro      i32
     const_vars   vec(i32)
     const_vals   vec(ref consts.CVal)
     packs        vec(i32)
@@ -86,6 +91,14 @@ export type Checker:
     vcs_done            bool
     computed_cache      ref util.Map(str)
     eval_error          str
+    pro_defs            vec(ref ast.Item)
+    pro_names           ref util.Map(i32)
+    group_defs          vec(ref ast.Item)
+    group_names         ref util.Map(i32)
+    pro_fn_ids          vec(i32)
+    fsp_pro_checked     vec(bool)
+    group_fn_ids        vec(i32)
+    fsp_group_checked   vec(bool)
 
 fn checker_new(
     d         ref diag.Diags,
@@ -144,7 +157,15 @@ fn checker_new(
         "",
         false,
         util.map_new(str)(),
-        ""
+        "",
+        ast.item_vec(),
+        util.map_new(i32)(),
+        ast.item_vec(),
+        util.map_new(i32)(),
+        vec(i32)(0),
+        vec(bool)(0),
+        vec(i32)(0),
+        vec(bool)(0)
     )
 
 fn scope_new() ref Scope:
@@ -170,12 +191,15 @@ export fn check(
     var ts = types.ts_new()
     var ck = checker_new(d, ts, module, os, arch, paths, run_tests, color, env)
     ck.p.ts = ts
+    fsp_prepare(ck, m)
     add_builtin_enums(ck, m)
     prepare_stmts(ck, m)
     if run_tests:
         add_test_runner(ck, m)
     collect(ck, m)
+    fsp_check_direct_calls(ck, m)
     check_consts(ck)
+    fsp_check_all(ck)
     check_static_asserts(ck)
     check_entry(ck, m)
     return ck.p
@@ -192,11 +216,14 @@ export fn check_document(
     var ts = types.ts_new()
     var ck = checker_new(d, ts, module, os, arch, paths, true, false, env)
     ck.p.ts = ts
+    fsp_prepare(ck, m)
     add_builtin_enums(ck, m)
     prepare_stmts(ck, m)
     add_test_runner(ck, m)
     collect(ck, m)
+    fsp_check_direct_calls(ck, m)
     check_consts(ck)
+    fsp_check_all(ck)
     check_static_asserts(ck)
     check_all_fns(ck)
     return ck.p
@@ -664,6 +691,14 @@ fn resolve_type_expr(ck ref Checker, te ref ast.TypeExpr, subst ref util.Map(i32
         return types.t_void(ck.ts)
     if te.tag == ast.TypeTag.Infer:
         return fresh_infer(ck)
+    if te.tag == ast.TypeTag.Endpoint:
+        diag.error(
+            ck.d,
+            "E0507",
+            "endpoint types are only valid on `pro` or `group` parameters",
+            te.span
+        )
+        return resolve_type_expr(ck, te.inner, subst)
     if te.tag == ast.TypeTag.Value:
         return types.t_value(ck.ts, te.value)
     if te.tag == ast.TypeTag.Ref:
@@ -992,6 +1027,8 @@ fn instantiate_fn(
     ck.fn_inst_ids.push(id)
     ck.fn_inst_buckets[def_idx].push(inst_index)
     var ctx = fn_ctx_new(ck, subst, ret, def.is_pure)
+    if util.map_has(i32)(ck.group_names, def.name):
+        ctx.in_fsp_group = true
     for i in range(params.len):
         define(ctx, params[i].name, params[i].var_id)
     for i in range(pack_names.len):
@@ -1012,6 +1049,11 @@ fn fn_ctx_new(ck ref Checker, subst ref util.Map(i32), ret i32, is_pure bool) re
         is_pure,
         util.imap_new(),
         util.imap_new(),
+        util.imap_new(),
+        util.imap_new(),
+        util.imap_new(),
+        false,
+        -1,
         vec(i32)(0),
         consts.cval_vec(),
         vec(i32)(0),
@@ -1818,6 +1860,13 @@ fn first_fn_def(ck ref Checker, name str, argc i32) i32:
 
 fn check_fn_value(ctx ref FnCtx, name str, sp ast.Span) ref typed.TExpr:
     var ck = ctx.ck
+    if is_fsp_callee(ck, name):
+        return error_expr(
+            ck,
+            "E0311",
+            "`" + name + "` is a `pro`/`group` and cannot be used as a value",
+            sp
+        )
     var def_idx = -1
     for i in range(ck.fn_name_keys.len):
         if ck.fn_name_keys[i] == name:
@@ -2329,7 +2378,7 @@ fn check_call(ctx ref FnCtx, call ref ast.Expr, sp ast.Span) ref typed.TExpr:
             return ctor
         if fn_name_exists(ck, name):
             var def_idx = pick_fn(ck, name, args.len)
-            return instantiate_call(
+            var call_result = instantiate_call(
                 ctx,
                 def_idx,
                 vec(i32)(0),
@@ -2338,6 +2387,9 @@ fn check_call(ctx ref FnCtx, call ref ast.Expr, sp ast.Span) ref typed.TExpr:
                 args,
                 sp
             )
+            if is_fsp_callee(ck, name) and !ctx.in_fsp_group:
+                fsp_handle_call_args(ctx, name, args, sp)
+            return call_result
         if util.map_has(i32)(ck.struct_names, name):
             var sidx = util.map_get_or(i32)(ck.struct_names, name, 0)
             return construct_struct(ctx, sidx, vec(i32)(0), args, sp, false)
@@ -3375,9 +3427,34 @@ fn check_method(
             out.elem_ty = n.a
             return out
     if n.kind == types.TyKind.Chan:
+        if name == "send" or name == "close" or name == "recv":
+            if ctx.fsp_pro < 0 and base.tag == typed.TExprTag.Local:
+                var croot = chan_root(ctx, base.var_id)
+                if name == "recv" and util.imap_has(ctx.consumed_recv, croot):
+                    diag.error(
+                        ck.d,
+                        "E0507",
+                        "receive end of channel was already consumed",
+                        sp
+                    )
+                if (name == "send" or name == "close")
+                    and util.imap_has(ctx.consumed_send, croot):
+                    diag.error(
+                        ck.d,
+                        "E0507",
+                        "send end of channel was already consumed",
+                        sp
+                    )
         if name == "send":
             if args.len != 1:
                 return error_expr(ck, "E0316", "`send` expects one argument", sp)
+            if ctx.fsp_pro >= 0 and is_fsp_send_param(ctx, base):
+                diag.warning(
+                    ck.d,
+                    "E0511",
+                    "bare `send` in a step state blocks while the channel is full; prefer `on ch.send(...)`",
+                    sp
+                )
             var v = coerce(ctx, check_expr(ctx, args[0]), n.a, sp)
             var out = typed.texpr_base(typed.TExprTag.ChanSend, types.t_void(ck.ts), sp)
             out.a = base
@@ -3387,6 +3464,13 @@ fn check_method(
         if name == "recv":
             if args.len != 0:
                 return error_expr(ck, "E0316", "`recv` takes no arguments", sp)
+            if ctx.fsp_pro >= 0:
+                diag.error(
+                    ck.d,
+                    "E0513",
+                    "direct `recv` in a step state is not allowed; use `on ch:` in a waiting state",
+                    sp
+                )
             var def_idx = util.map_get_or(i32)(ck.enum_names, "Option", -1)
             if def_idx < 0:
                 return error_expr(ck, "E0316", "`Option` is not in scope", sp)
@@ -4246,6 +4330,50 @@ fn check_stmt(ctx ref FnCtx, s ref ast.Stmt, out vec(ref typed.TStmt)):
         if ctx.loop_depth == 0:
             diag.error(ck.d, "E0303", "`continue` outside of a loop", s.span)
         out.push(typed.tstmt_base(typed.TStmtTag.Continue, s.span))
+    elif s.tag == ast.StmtTag.Go:
+        var target = -1
+        if ctx.fsp_pro >= 0 and ctx.fsp_pro < ck.p.fsp_pros.len:
+            var pro = ck.p.fsp_pros[ctx.fsp_pro]
+            for i in range(pro.states.len):
+                if pro.states[i].name == s.name:
+                    target = i
+        if target < 0:
+            diag.error(
+                ck.d,
+                "E0503",
+                "unknown state `" + s.name + "`",
+                s.span
+            )
+        var typed_args = typed.texpr_vec()
+        if target >= 0:
+            var tstate = ck.p.fsp_pros[ctx.fsp_pro].states[target]
+            if tstate.params.len != s.list.len:
+                diag.error(
+                    ck.d,
+                    "E0503",
+                    "state `" + s.name + "` expects "
+                    + util.int_text(tstate.params.len as i64) + " argument(s), found "
+                    + util.int_text(s.list.len as i64),
+                    s.span
+                )
+            var lim = s.list.len
+            if tstate.params.len < lim:
+                lim = tstate.params.len
+            for i in range(lim):
+                typed_args.push(
+                    coerce(
+                        ctx,
+                        check_expr(ctx, s.list[i]),
+                        tstate.params[i].ty,
+                        s.list[i].span
+                    )
+                )
+        var go = typed.tstmt_base(typed.TStmtTag.Go, s.span)
+        go.fsp_target = target
+        go.fsp_args = typed_args
+        out.push(go)
+    elif s.tag == ast.StmtTag.Stop:
+        out.push(typed.tstmt_base(typed.TStmtTag.Stop, s.span))
 
 fn check_var_stmt(ctx ref FnCtx, s ref ast.Stmt, out vec(ref typed.TStmt)):
     var ck = ctx.ck
@@ -4332,6 +4460,11 @@ fn check_var_stmt(ctx ref FnCtx, s ref ast.Stmt, out vec(ref typed.TStmt)):
         and value.tag == typed.TExprTag.Local:
         var root = future_root(ctx, value.var_id)
         util.imap_set(ctx.future_alias, vid, root)
+    if types.kind(ck.ts, resolve_ty(ck, final_ty)) == types.TyKind.Chan
+        and value != 0 as ref typed.TExpr
+        and value.tag == typed.TExprTag.Local:
+        var croot = chan_root(ctx, value.var_id)
+        util.imap_set(ctx.chan_alias, vid, croot)
     var ts = typed.tstmt_base(typed.TStmtTag.Var, s.span)
     ts.var_id = vid
     ts.name = s.name
@@ -4354,6 +4487,11 @@ fn check_assign(ctx ref FnCtx, s ref ast.Stmt, out vec(ref typed.TStmt)):
                 if rhs.tag == typed.TExprTag.Local:
                     var source = future_root(ctx, rhs.var_id)
                     util.imap_set(ctx.future_alias, vid, source)
+            if types.kind(ck.ts, resolve_ty(ck, ty)) == types.TyKind.Chan:
+                intmap_remove(ctx.chan_alias, vid)
+                if rhs.tag == typed.TExprTag.Local:
+                    var csource = chan_root(ctx, rhs.var_id)
+                    util.imap_set(ctx.chan_alias, vid, csource)
             var target = local_expr(ck, vid, ty, s.target.span, 0 as ref consts.CVal)
             var ts = typed.tstmt_base(typed.TStmtTag.Assign, s.span)
             ts.target = target
@@ -5174,3 +5312,2314 @@ fn interp_body(ck ref Checker, body vec(ref typed.TStmt), env ref CEnv) ref Eval
         elif s.tag == typed.TStmtTag.Break or s.tag == typed.TStmtTag.Continue:
             return make EvalOut(false, true, 0 as ref consts.CVal)
     return make EvalOut(false, false, 0 as ref consts.CVal)
+
+fn fsp_strip_params(params vec(ref ast.Param)) vec(ref ast.Param):
+    var out = ast.param_vec()
+    for i in range(params.len):
+        var p = params[i]
+        if p.ty.tag == ast.TypeTag.Endpoint:
+            out.push(ast.param_new(p.name, p.ty.inner, p.variadic, p.span))
+        else:
+            out.push(p)
+    return out
+
+fn fsp_type_expr_to_expr(te ref ast.TypeExpr) ref ast.Expr:
+    if te.tag == ast.TypeTag.Name and te.args.len == 0:
+        return ast.expr_var(te.name, te.span)
+    if te.tag == ast.TypeTag.Name:
+        var args = ast.expr_vec()
+        for i in range(te.args.len):
+            args.push(fsp_type_expr_to_expr(te.args[i]))
+        return ast.expr_call(ast.expr_var(te.name, te.span), args, te.span)
+    if te.tag == ast.TypeTag.Ref:
+        var args = ast.expr_vec()
+        args.push(fsp_type_expr_to_expr(te.inner))
+        return ast.expr_call(ast.expr_var("ref", te.span), args, te.span)
+    return ast.expr_var("i32", te.span)
+
+fn fsp_make_group_body(g ref ast.Item) vec(ref ast.Stmt):
+    var body = ast.stmt_vec()
+    for i in range(g.group_links.len):
+        var link = g.group_links[i]
+        var ch_args = ast.expr_vec()
+        ch_args.push(fsp_type_expr_to_expr(link.elem))
+        var ch_ctor = ast.expr_call(
+            ast.expr_var("chan", link.span),
+            ch_args,
+            link.span
+        )
+        var cap_args = ast.expr_vec()
+        cap_args.push(ast.expr_int(link.capacity, link.span))
+        var new_expr = ast.expr_call(ch_ctor, cap_args, link.span)
+        var stmt = ast.stmt_base(ast.StmtTag.Var, link.span)
+        stmt.name = link.name
+        stmt.ty = ast.type_named("chan", vec1_type(link.elem), link.span)
+        stmt.value = new_expr
+        body.push(stmt)
+    var future_names = vec(str)(0)
+    for i in range(g.group_run.len):
+        var run = g.group_run[i]
+        var call = ast.expr_call(
+            ast.expr_var(run.callee, run.span),
+            run.args,
+            run.span
+        )
+        var spawn_expr = ast.expr_wrap(ast.ExprTag.Spawn, call, run.span)
+        var fname = "__oc_fsp_inst_" + util.int_text(i as i64)
+        future_names.push(fname)
+        var stmt = ast.stmt_base(ast.StmtTag.Var, run.span)
+        stmt.name = fname
+        stmt.value = spawn_expr
+        body.push(stmt)
+    for i in range(future_names.len):
+        var sp = g.span
+        if i < g.group_run.len:
+            sp = g.group_run[i].span
+        var mem = ast.expr_member(ast.expr_var(future_names[i], sp), "join", sp)
+        var join_call = ast.expr_call(mem, ast.expr_vec(), sp)
+        var stmt = ast.stmt_base(ast.StmtTag.Expr, sp)
+        stmt.value = join_call
+        body.push(stmt)
+    return body
+
+fn vec1_type(te ref ast.TypeExpr) vec(ref ast.TypeExpr):
+    var out = ast.type_vec()
+    out.push(te)
+    return out
+
+fn fsp_prepare(ck ref Checker, m ref ast.Module):
+    var items = ast.item_vec()
+    for i in range(m.items.len):
+        var item = m.items[i]
+        if item.tag == ast.ItemTag.Pro:
+            var idx = ck.pro_defs.len as i32
+            ck.pro_defs.push(item)
+            util.map_set(i32)(ck.pro_names, item.name, idx)
+            var fn_item = ast.item_base(ast.ItemTag.Fn, item.span)
+            fn_item.name = item.name
+            fn_item.params = fsp_strip_params(item.params)
+            fn_item.ret = ast.type_none()
+            fn_item.has_body = true
+            items.push(fn_item)
+        elif item.tag == ast.ItemTag.Group:
+            var idx = ck.group_defs.len as i32
+            ck.group_defs.push(item)
+            util.map_set(i32)(ck.group_names, item.name, idx)
+            var fn_item = ast.item_base(ast.ItemTag.Fn, item.span)
+            fn_item.name = item.name
+            fn_item.params = fsp_strip_params(item.params)
+            fn_item.ret = ast.type_none()
+            fn_item.body = fsp_make_group_body(item)
+            fn_item.has_body = true
+            items.push(fn_item)
+        else:
+            items.push(item)
+    m.items = items
+
+fn is_fsp_callee(ck ref Checker, name str) bool:
+    return util.map_has(i32)(ck.pro_names, name)
+        or util.map_has(i32)(ck.group_names, name)
+
+fn fsp_find_fn_def(ck ref Checker, name str) i32:
+    for i in range(ck.fn_defs.len):
+        if ck.fn_defs[i].name == name:
+            return i
+    return -1
+
+fn fsp_endpoint_dir(p ref ast.Param) i32:
+    if p.ty.tag != ast.TypeTag.Endpoint:
+        return 0
+    if p.ty.name == "recv":
+        return 1
+    return 2
+
+fn fsp_param_dirs(ck ref Checker, name str) vec(i32):
+    var out = vec(i32)(0)
+    if util.map_has(i32)(ck.pro_names, name):
+        var idx = util.map_get_or(i32)(ck.pro_names, name, 0)
+        var def = ck.pro_defs[idx]
+        for i in range(def.params.len):
+            out.push(fsp_endpoint_dir(def.params[i]))
+        return out
+    if util.map_has(i32)(ck.group_names, name):
+        var idx = util.map_get_or(i32)(ck.group_names, name, 0)
+        var def = ck.group_defs[idx]
+        for i in range(def.params.len):
+            out.push(fsp_endpoint_dir(def.params[i]))
+        return out
+    return out
+
+fn chan_root(ctx ref FnCtx, var_id i32) i32:
+    var current = var_id
+    var guard = 0
+    for guard < 64:
+        var next = util.imap_get(ctx.chan_alias, current)
+        if next < 0 or next == current:
+            break
+        current = next
+        guard += 1
+    return current
+
+fn fsp_handle_call_args(
+    ctx  ref FnCtx,
+    name str,
+    args vec(ref ast.Expr),
+    sp   ast.Span
+):
+    var dirs = fsp_param_dirs(ctx.ck, name)
+    for i in range(args.len):
+        if i >= dirs.len or dirs[i] == 0:
+            continue
+        if args[i].tag != ast.ExprTag.Var:
+            diag.error(
+                ctx.ck.d,
+                "E0507",
+                "endpoint argument must be a local channel binding",
+                args[i].span
+            )
+            continue
+        var vid = lookup(ctx, args[i].text)
+        if vid < 0:
+            diag.error(
+                ctx.ck.d,
+                "E0507",
+                "endpoint argument must be a local channel binding",
+                args[i].span
+            )
+            continue
+        var root = chan_root(ctx, vid)
+        if dirs[i] == 1:
+            if util.imap_has(ctx.consumed_recv, root):
+                diag.error(
+                    ctx.ck.d,
+                    "E0507",
+                    "receive end of channel `" + args[i].text
+                    + "` is consumed more than once",
+                    args[i].span
+                )
+            else:
+                util.imap_set(ctx.consumed_recv, root, 1)
+        else:
+            if util.imap_has(ctx.consumed_send, root):
+                diag.error(
+                    ctx.ck.d,
+                    "E0507",
+                    "send end of channel `" + args[i].text
+                    + "` is consumed more than once",
+                    args[i].span
+                )
+            else:
+                util.imap_set(ctx.consumed_send, root, 1)
+
+fn is_fsp_send_param(ctx ref FnCtx, base ref typed.TExpr) bool:
+    return false
+
+fn fsp_check_direct_calls(ck ref Checker, m ref ast.Module):
+    for i in range(m.items.len):
+        var item = m.items[i]
+        if item.tag == ast.ItemTag.Fn or item.tag == ast.ItemTag.Test:
+            fsp_scan_direct_stmts(ck, item.body)
+        elif item.tag == ast.ItemTag.Pro or item.tag == ast.ItemTag.Group:
+            pass
+
+fn fsp_scan_direct_stmts(ck ref Checker, stmts vec(ref ast.Stmt)):
+    for i in range(stmts.len):
+        fsp_scan_direct_stmt(ck, stmts[i])
+
+fn fsp_scan_direct_stmt(ck ref Checker, s ref ast.Stmt):
+    if s.value != 0 as ref ast.Expr:
+        fsp_scan_direct_expr(ck, s.value, false)
+    if s.target != 0 as ref ast.Expr:
+        fsp_scan_direct_expr(ck, s.target, false)
+    if s.cond != 0 as ref ast.Expr:
+        fsp_scan_direct_expr(ck, s.cond, false)
+    if s.iter != 0 as ref ast.Expr:
+        fsp_scan_direct_expr(ck, s.iter, false)
+    for i in range(s.body.len):
+        fsp_scan_direct_stmt(ck, s.body[i])
+    for i in range(s.branches.len):
+        fsp_scan_direct_expr(ck, s.branches[i].cond, false)
+        fsp_scan_direct_stmts(ck, s.branches[i].body)
+    fsp_scan_direct_stmts(ck, s.else_body)
+    for i in range(s.arms.len):
+        fsp_scan_direct_stmts(ck, s.arms[i].body)
+
+fn fsp_scan_direct_expr(ck ref Checker, e ref ast.Expr, allowed_fsp_call bool):
+    if e == 0 as ref ast.Expr:
+        return
+    if e.tag == ast.ExprTag.Spawn:
+        fsp_scan_direct_expr(ck, e.a, true)
+        return
+    if e.tag == ast.ExprTag.Call:
+        var is_fsp = e.a.tag == ast.ExprTag.Var and is_fsp_callee(ck, e.a.text)
+        if is_fsp and !allowed_fsp_call:
+            diag.error(
+                ck.d,
+                "E0311",
+                "`" + e.a.text + "` is a `pro`/`group` and must be started with `spawn`",
+                e.span
+            )
+        fsp_scan_direct_expr(ck, e.a, false)
+        for i in range(e.list.len):
+            fsp_scan_direct_expr(ck, e.list[i], false)
+        return
+    fsp_scan_direct_expr(ck, e.a, false)
+    fsp_scan_direct_expr(ck, e.b, false)
+    fsp_scan_direct_expr(ck, e.c, false)
+    for i in range(e.list.len):
+        fsp_scan_direct_expr(ck, e.list[i], false)
+
+fn fsp_empty_subst() ref util.Map(i32):
+    return util.map_new(i32)()
+
+fn fsp_state_index(pro ref typed.FspProInfo, name str) i32:
+    for i in range(pro.states.len):
+        if pro.states[i].name == name:
+            return i
+    return -1
+
+fn fsp_param_index_by_name(params vec(ref ast.Param), name str) i32:
+    for i in range(params.len):
+        if params[i].name == name:
+            return i
+    return -1
+
+fn fsp_find_disp(ds vec(ref ast.Disposition), channel str) i32:
+    var count = 0
+    var kind = 0
+    for i in range(ds.len):
+        if ds[i].channel == channel:
+            count += 1
+            if ds[i].kind == ast.DispositionKind.Ignore:
+                kind = 1
+    if count == 0:
+        return -1
+    if count > 1:
+        return -2
+    return kind
+
+fn fsp_collect_disps(
+    ck      ref Checker,
+    ds      vec(ref ast.Disposition),
+    params  vec(ref ast.Param),
+    out     ref util.Map(i32),
+    allow_override bool
+) bool:
+    var ok = true
+    var seen = util.map_new(i32)()
+    for i in range(ds.len):
+        var d = ds[i]
+        if util.map_has(i32)(seen, d.channel):
+            diag.error(
+                ck.d,
+                "E0512",
+                "conflicting dispositions for channel `" + d.channel + "`",
+                d.span
+            )
+            ok = false
+            continue
+        util.map_set(i32)(seen, d.channel, 1)
+        var pidx = fsp_param_index_by_name(params, d.channel)
+        if pidx < 0 or fsp_endpoint_dir(params[pidx]) != 1:
+            diag.error(
+                ck.d,
+                "E0507",
+                "`" + d.channel + "` is not a `recv` endpoint",
+                d.span
+            )
+            ok = false
+            continue
+        var kind = 0
+        if d.kind == ast.DispositionKind.Ignore:
+            kind = 1
+        if util.map_has(i32)(out, d.channel) and !allow_override:
+            diag.error(
+                ck.d,
+                "E0512",
+                "conflicting dispositions for channel `" + d.channel + "`",
+                d.span
+            )
+            ok = false
+        else:
+            util.map_set(i32)(out, d.channel, kind)
+    return ok
+
+fn fsp_copy_map(m ref util.Map(i32)) ref util.Map(i32):
+    var out = util.map_new(i32)()
+    for i in range(m.keys.len):
+        util.map_set(i32)(out, m.keys[i], m.vals[i])
+    return out
+
+fn fsp_scan_disallowed_expr(ck ref Checker, e ref ast.Expr):
+    if e == 0 as ref ast.Expr:
+        return
+    if e.tag == ast.ExprTag.Spawn:
+        diag.error(
+            ck.d,
+            "E0514",
+            "`spawn` is not allowed inside a `pro` state",
+            e.span
+        )
+    if e.tag == ast.ExprTag.Call and e.a.tag == ast.ExprTag.Var
+        and is_fsp_callee(ck, e.a.text):
+        diag.error(
+            ck.d,
+            "E0514",
+            "`pro`/`group` declarations cannot be started inside a `pro` state",
+            e.span
+        )
+    if e.tag == ast.ExprTag.Call and e.a.tag == ast.ExprTag.Member
+        and e.a.text == "join":
+        diag.error(
+            ck.d,
+            "E0514",
+            "`join` is not allowed inside a `pro` state",
+            e.span
+        )
+    fsp_scan_disallowed_expr(ck, e.a)
+    fsp_scan_disallowed_expr(ck, e.b)
+    fsp_scan_disallowed_expr(ck, e.c)
+    for i in range(e.list.len):
+        fsp_scan_disallowed_expr(ck, e.list[i])
+
+fn fsp_scan_disallowed_stmts(ck ref Checker, stmts vec(ref ast.Stmt)):
+    for i in range(stmts.len):
+        var s = stmts[i]
+        if s.tag == ast.StmtTag.For or s.tag == ast.StmtTag.ParFor
+            or s.tag == ast.StmtTag.ParBlock or s.tag == ast.StmtTag.With
+            or s.tag == ast.StmtTag.Defer or s.tag == ast.StmtTag.Return
+            or s.tag == ast.StmtTag.Break or s.tag == ast.StmtTag.Continue
+            or s.tag == ast.StmtTag.While or s.tag == ast.StmtTag.StaticFor:
+            diag.error(
+                ck.d,
+                "E0514",
+                "construct is not allowed inside a `pro` state",
+                s.span
+            )
+            continue
+        if s.tag == ast.StmtTag.Go:
+            for j in range(s.list.len):
+                fsp_scan_disallowed_expr(ck, s.list[j])
+            continue
+        if s.value != 0 as ref ast.Expr:
+            fsp_scan_disallowed_expr(ck, s.value)
+        if s.target != 0 as ref ast.Expr:
+            fsp_scan_disallowed_expr(ck, s.target)
+        if s.cond != 0 as ref ast.Expr:
+            fsp_scan_disallowed_expr(ck, s.cond)
+        if s.iter != 0 as ref ast.Expr:
+            fsp_scan_disallowed_expr(ck, s.iter)
+        fsp_scan_disallowed_stmts(ck, s.body)
+        for j in range(s.branches.len):
+            fsp_scan_disallowed_expr(ck, s.branches[j].cond)
+            fsp_scan_disallowed_stmts(ck, s.branches[j].body)
+        fsp_scan_disallowed_stmts(ck, s.else_body)
+        for j in range(s.arms.len):
+            fsp_scan_disallowed_stmts(ck, s.arms[j].body)
+
+fn fsp_scan_endpoint_expr(
+    ck     ref Checker,
+    e      ref ast.Expr,
+    ep_dir ref util.Map(i32),
+    closed ref util.Map(i32),
+    in_step bool
+):
+    if e == 0 as ref ast.Expr:
+        return
+    if e.tag == ast.ExprTag.Call and e.a.tag == ast.ExprTag.Member
+        and e.a.a.tag == ast.ExprTag.Var and util.map_has(i32)(ep_dir, e.a.a.text):
+        var ename = e.a.a.text
+        var dir = util.map_get_or(i32)(ep_dir, ename, 0)
+        var method = e.a.text
+        if util.map_has(i32)(closed, ename):
+            diag.error(
+                ck.d,
+                "E0507",
+                "endpoint `" + ename + "` is used after `close()`",
+                e.span
+            )
+        if dir == 1:
+            diag.error(
+                ck.d,
+                "E0507",
+                "`recv` endpoint `" + ename + "` may only appear in an `on` clause",
+                e.span
+            )
+        elif method == "close":
+            util.map_set(i32)(closed, ename, 1)
+        elif method == "send":
+            if in_step:
+                diag.warning(
+                    ck.d,
+                    "E0511",
+                    "bare `send` in a step state blocks while the channel is full; prefer `on ch.send(...)`",
+                    e.span
+                )
+        else:
+            diag.error(
+                ck.d,
+                "E0507",
+                "`send` endpoint `" + ename + "` cannot use `" + method + "`",
+                e.span
+            )
+        for i in range(e.list.len):
+            fsp_scan_endpoint_expr(ck, e.list[i], ep_dir, closed, in_step)
+        return
+    if e.tag == ast.ExprTag.Var and util.map_has(i32)(ep_dir, e.text):
+        diag.error(
+            ck.d,
+            "E0507",
+            "endpoint `" + e.text + "` cannot be used as a value",
+            e.span
+        )
+        return
+    fsp_scan_endpoint_expr(ck, e.a, ep_dir, closed, in_step)
+    fsp_scan_endpoint_expr(ck, e.b, ep_dir, closed, in_step)
+    fsp_scan_endpoint_expr(ck, e.c, ep_dir, closed, in_step)
+    for i in range(e.list.len):
+        fsp_scan_endpoint_expr(ck, e.list[i], ep_dir, closed, in_step)
+
+fn fsp_scan_endpoint_stmts(
+    ck     ref Checker,
+    stmts  vec(ref ast.Stmt),
+    ep_dir ref util.Map(i32),
+    closed ref util.Map(i32),
+    in_step bool
+):
+    var live_closed = fsp_copy_map(closed)
+    for i in range(stmts.len):
+        var s = stmts[i]
+        if s.tag == ast.StmtTag.Go or s.tag == ast.StmtTag.Stop:
+            for j in range(s.list.len):
+                fsp_scan_endpoint_expr(ck, s.list[j], ep_dir, live_closed, in_step)
+            break
+        if s.value != 0 as ref ast.Expr:
+            fsp_scan_endpoint_expr(ck, s.value, ep_dir, live_closed, in_step)
+        if s.target != 0 as ref ast.Expr:
+            fsp_scan_endpoint_expr(ck, s.target, ep_dir, live_closed, in_step)
+        if s.cond != 0 as ref ast.Expr:
+            fsp_scan_endpoint_expr(ck, s.cond, ep_dir, live_closed, in_step)
+        if s.iter != 0 as ref ast.Expr:
+            fsp_scan_endpoint_expr(ck, s.iter, ep_dir, live_closed, in_step)
+        fsp_scan_endpoint_stmts(ck, s.body, ep_dir, fsp_copy_map(live_closed), in_step)
+        for j in range(s.branches.len):
+            fsp_scan_endpoint_expr(ck, s.branches[j].cond, ep_dir, live_closed, in_step)
+            fsp_scan_endpoint_stmts(
+                ck,
+                s.branches[j].body,
+                ep_dir,
+                fsp_copy_map(live_closed),
+                in_step
+            )
+        fsp_scan_endpoint_stmts(
+            ck,
+            s.else_body,
+            ep_dir,
+            fsp_copy_map(live_closed),
+            in_step
+        )
+        for j in range(s.arms.len):
+            fsp_scan_endpoint_stmts(
+                ck,
+                s.arms[j].body,
+                ep_dir,
+                fsp_copy_map(live_closed),
+                in_step
+            )
+
+fn fsp_block_terminates(ck ref Checker, stmts vec(ref ast.Stmt)) bool:
+    var terminated = false
+    for i in range(stmts.len):
+        if terminated:
+            diag.error(
+                ck.d,
+                "E0502",
+                "statement after a transition on the same path",
+                stmts[i].span
+            )
+            continue
+        var s = stmts[i]
+        if s.tag == ast.StmtTag.Go or s.tag == ast.StmtTag.Stop:
+            terminated = true
+        elif s.tag == ast.StmtTag.If:
+            var all_terms = s.branches.len > 0 and s.else_body.len > 0
+            for j in range(s.branches.len):
+                if !fsp_block_terminates(ck, s.branches[j].body):
+                    all_terms = false
+            if s.else_body.len > 0:
+                if !fsp_block_terminates(ck, s.else_body):
+                    all_terms = false
+            if all_terms:
+                terminated = true
+        elif s.tag == ast.StmtTag.Match:
+            var all_terms = s.arms.len > 0
+            for j in range(s.arms.len):
+                if !fsp_block_terminates(ck, s.arms[j].body):
+                    all_terms = false
+            if all_terms:
+                terminated = true
+        elif s.tag == ast.StmtTag.Var and s.else_body.len > 0:
+            fsp_block_terminates(ck, s.else_body)
+    return terminated
+
+fn fsp_check_block_path(ck ref Checker, stmts vec(ref ast.Stmt), sp ast.Span):
+    if !fsp_block_terminates(ck, stmts):
+        diag.error(
+            ck.d,
+            "E0501",
+            "path does not end in `go` or `stop`",
+            sp
+        )
+
+fn fsp_collect_typed_gos(stmts vec(ref typed.TStmt), seen vec(bool)):
+    for i in range(stmts.len):
+        var s = stmts[i]
+        if s.tag == typed.TStmtTag.Go:
+            if s.fsp_target >= 0 and s.fsp_target < seen.len:
+                seen[s.fsp_target as usize] = true
+        elif s.tag == typed.TStmtTag.If:
+            fsp_collect_typed_gos(s.then_body, seen)
+            fsp_collect_typed_gos(s.else_body, seen)
+        elif s.tag == typed.TStmtTag.Match:
+            for j in range(s.arms.len):
+                fsp_collect_typed_gos(s.arms[j].body, seen)
+        elif s.tag == typed.TStmtTag.Var:
+            if s.unwrap != 0 as ref typed.TUnwrap:
+                fsp_collect_typed_gos(s.unwrap.else_body, seen)
+
+fn fsp_check_pro(ck ref Checker, pro_idx i32):
+    var pro_ast = ck.pro_defs[pro_idx]
+    var def_idx = fsp_find_fn_def(ck, pro_ast.name)
+    if def_idx < 0:
+        return
+    var fn_id = instantiate_fn(
+        ck,
+        def_idx,
+        vec(i32)(0),
+        vec(str)(0),
+        vec(i32)(0)
+    )
+    if fn_id < 0:
+        return
+    var tf = ck.p.funcs[fn_id]
+    var params = typed.fsp_param_vec()
+    var ep_dir = util.map_new(i32)()
+    var ep_names = util.map_new(i32)()
+    var all_pnames = vec(str)(0)
+    for i in range(pro_ast.params.len):
+        if i >= tf.params.len:
+            break
+        var p = pro_ast.params[i]
+        if contains_str(all_pnames, p.name):
+            diag.error(ck.d, "E0515", "duplicate parameter `" + p.name + "`", p.span)
+        all_pnames.push(p.name)
+        var dir = fsp_endpoint_dir(p)
+        if dir != 0:
+            util.map_set(i32)(ep_dir, p.name, dir)
+            util.map_set(i32)(ep_names, p.name, 1)
+        params.push(
+            typed.fsp_param_new(p.name, tf.params[i].var_id, tf.params[i].ty, dir, p.span)
+        )
+    var states = typed.fsp_state_vec()
+    var state_names = vec(str)(0)
+    for i in range(pro_ast.pro_states.len):
+        var sd = pro_ast.pro_states[i]
+        if contains_str(state_names, sd.name):
+            diag.error(
+                ck.d,
+                "E0515",
+                "duplicate state `" + sd.name + "`",
+                sd.span
+            )
+        state_names.push(sd.name)
+        var sparams = typed.fsp_state_param_vec()
+        var pnames = vec(str)(0)
+        for j in range(sd.params.len):
+            var sp = sd.params[j]
+            if contains_str(pnames, sp.name):
+                diag.error(
+                    ck.d,
+                    "E0515",
+                    "duplicate state parameter `" + sp.name + "`",
+                    sp.span
+                )
+            pnames.push(sp.name)
+            var ty = resolve_type_expr(ck, sp.ty, fsp_empty_subst())
+            var vid = new_var(ck, sp.name, ty)
+            sparams.push(typed.fsp_state_param_new(sp.name, vid, ty, sp.span))
+        states.push(
+            typed.fsp_state_new(
+                sd.name,
+                i as i32,
+                sd.is_waiting,
+                sparams,
+                0 as ref typed.FspWaitInfo,
+                typed.tstmt_vec(),
+                sd.span
+            )
+        )
+    var pid = ck.p.fsp_pros.len as i32
+    ck.p.fsp_pros.push(
+        typed.fsp_pro_new(
+            pid,
+            pro_ast.name,
+            fn_id,
+            params,
+            states,
+            0,
+            pro_ast.span
+        )
+    )
+    ck.pro_fn_ids.push(fn_id)
+    if pro_ast.pro_states.len == 0:
+        diag.error(ck.d, "E0501", "a `pro` needs at least one state", pro_ast.span)
+        return
+    if pro_ast.pro_states[0].params.len > 0:
+        diag.error(
+            ck.d,
+            "E0513",
+            "initial state `" + pro_ast.pro_states[0].name + "` must not take parameters",
+            pro_ast.pro_states[0].span
+        )
+    var defaults = util.map_new(i32)()
+    fsp_collect_disps(ck, pro_ast.pro_dispositions, pro_ast.params, defaults, true)
+    var ctx = fn_ctx_new(ck, fsp_empty_subst(), types.t_void(ck.ts), false)
+    ctx.fsp_pro = pid
+    for i in range(params.len):
+        define(ctx, params[i].name, params[i].var_id)
+    for si in range(pro_ast.pro_states.len):
+        var sd = pro_ast.pro_states[si]
+        push_scope(ctx)
+        for j in range(ck.p.fsp_pros[pid].states[si].params.len):
+            var sp = ck.p.fsp_pros[pid].states[si].params[j]
+            define(ctx, sp.name, sp.var_id)
+        if !sd.is_waiting:
+            fsp_scan_disallowed_stmts(ck, sd.body)
+            fsp_scan_endpoint_stmts(ck, sd.body, ep_dir, util.map_new(i32)(), true)
+            fsp_check_block_path(ck, sd.body, sd.span)
+            var body = check_stmts(ctx, sd.body)
+            ck.p.fsp_pros[pid].states[si].body = body
+        else:
+            var state_disp = fsp_copy_map(defaults)
+            fsp_collect_disps(ck, sd.dispositions, pro_ast.params, state_disp, true)
+            var wait = typed.fsp_wait_new(
+                typed.fsp_recv_vec(),
+                typed.fsp_send_vec(),
+                vec(i32)(0),
+                0 as ref typed.FspAfterInfo,
+                sd.span
+            )
+            ck.p.fsp_pros[pid].states[si].wait = wait
+            var clause_count = 0
+            var used_clauses = util.map_new(i32)()
+            for ci in range(sd.clauses.len):
+                var cl = sd.clauses[ci]
+                clause_count += 1
+                if cl.tag == ast.WaitTag.After:
+                    if wait.after != 0 as ref typed.FspAfterInfo:
+                        diag.error(
+                            ck.d,
+                            "E0509",
+                            "more than one `after` clause in a state",
+                            cl.span
+                        )
+                    else:
+                        fsp_scan_disallowed_stmts(ck, cl.body)
+                        fsp_scan_endpoint_stmts(
+                            ck,
+                            cl.body,
+                            ep_dir,
+                            util.map_new(i32)(),
+                            false
+                        )
+                        fsp_check_block_path(ck, cl.body, cl.span)
+                        var ms = coerce(
+                            ctx,
+                            check_expr(ctx, cl.value),
+                            types.t_i64(ck.ts),
+                            cl.value.span
+                        )
+                        var abody = check_stmts(ctx, cl.body)
+                        wait.after = typed.fsp_after_new(ms, abody, cl.span)
+                    continue
+                if util.map_has(i32)(ep_names, cl.channel) == false:
+                    diag.error(
+                        ck.d,
+                        "E0507",
+                        "unknown endpoint `" + cl.channel + "`",
+                        cl.span
+                    )
+                    continue
+                var pidx = fsp_param_index_by_name(pro_ast.params, cl.channel)
+                if pidx < 0:
+                    continue
+                var dir = fsp_endpoint_dir(pro_ast.params[pidx])
+                if cl.tag == ast.WaitTag.Recv:
+                    if dir != 1:
+                        diag.error(
+                            ck.d,
+                            "E0507",
+                            "`on " + cl.channel + "` requires a `recv` endpoint",
+                            cl.span
+                        )
+                        continue
+                    if util.map_has(i32)(used_clauses, cl.channel):
+                        diag.error(
+                            ck.d,
+                            "E0509",
+                            "endpoint `" + cl.channel
+                            + "` appears in two `on` clauses of a state",
+                            cl.span
+                        )
+                    util.map_set(i32)(used_clauses, cl.channel, 1)
+                    wait.recvs.push(
+                        fsp_check_recv_clause(
+                            ck,
+                            ctx,
+                            cl,
+                            pidx,
+                            ck.p.fsp_pros[pid].params[pidx].ty,
+                            ep_dir
+                        )
+                    )
+                elif cl.tag == ast.WaitTag.Send:
+                    if dir != 2:
+                        diag.error(
+                            ck.d,
+                            "E0507",
+                            "`on " + cl.channel + ".send(...)` requires a `send` endpoint",
+                            cl.span
+                        )
+                        continue
+                    if util.map_has(i32)(used_clauses, cl.channel):
+                        diag.error(
+                            ck.d,
+                            "E0509",
+                            "endpoint `" + cl.channel
+                            + "` appears in two `on` clauses of a state",
+                            cl.span
+                        )
+                    util.map_set(i32)(used_clauses, cl.channel, 1)
+                    fsp_scan_endpoint_expr(
+                        ck,
+                        cl.value,
+                        ep_dir,
+                        util.map_new(i32)(),
+                        false
+                    )
+                    fsp_scan_endpoint_stmts(
+                        ck,
+                        cl.body,
+                        ep_dir,
+                        util.map_new(i32)(),
+                        false
+                    )
+                    fsp_check_block_path(ck, cl.body, cl.span)
+                    var chan_ty = ck.p.fsp_pros[pid].params[pidx].ty
+                    var elem = types.node(ck.ts, chan_ty).a
+                    var val = coerce(
+                        ctx,
+                        check_expr(ctx, cl.value),
+                        elem,
+                        cl.value.span
+                    )
+                    var sbody = check_stmts(ctx, cl.body)
+                    wait.sends.push(
+                        typed.fsp_send_new(pidx, val, sbody, cl.span)
+                    )
+                else:
+                    diag.error(
+                        ck.d,
+                        "E0507",
+                        "unsupported wait clause",
+                        cl.span
+                    )
+            if clause_count == 0 or (wait.recvs.len == 0 and wait.sends.len == 0
+                and wait.after == 0 as ref typed.FspAfterInfo):
+                diag.error(
+                    ck.d,
+                    "E0504",
+                    "waiting state `" + sd.name + "` has no `on` or `after` clause",
+                    sd.span
+                )
+            var clauses_by_channel = util.map_new(i32)()
+            for ri in range(wait.recvs.len):
+                var rc = wait.recvs[ri]
+                var pname = params[rc.param_index].name
+                util.map_set(i32)(clauses_by_channel, pname, 1)
+            for pi in range(params.len):
+                if params[pi].dir != 1:
+                    continue
+                var pname = params[pi].name
+                if util.map_has(i32)(clauses_by_channel, pname):
+                    continue
+                if util.map_has(i32)(state_disp, pname):
+                    var kind = util.map_get_or(i32)(state_disp, pname, 0)
+                    if kind == 1:
+                        wait.ignores.push(pi)
+                else:
+                    diag.error(
+                        ck.d,
+                        "E0506",
+                        "waiting state does not account for `recv` endpoint `"
+                        + pname + "`",
+                        sd.span
+                    )
+        pop_scope(ctx)
+    var reachable = vec(bool)(ck.p.fsp_pros[pid].states.len)
+    if ck.p.fsp_pros[pid].states.len > 0:
+        reachable[0] = true
+    var changed = true
+    var guard = 0
+    for guard < 64 and changed:
+        changed = false
+        var seen = vec(bool)(ck.p.fsp_pros[pid].states.len)
+        for si in range(ck.p.fsp_pros[pid].states.len):
+            if !reachable[si]:
+                continue
+            var st = ck.p.fsp_pros[pid].states[si]
+            if st.is_waiting and st.wait != 0 as ref typed.FspWaitInfo:
+                for j in range(st.wait.recvs.len):
+                    for k in range(st.wait.recvs[j].arms.len):
+                        fsp_collect_typed_gos(st.wait.recvs[j].arms[k].body, seen)
+                for j in range(st.wait.sends.len):
+                    fsp_collect_typed_gos(st.wait.sends[j].body, seen)
+                if st.wait.after != 0 as ref typed.FspAfterInfo:
+                    fsp_collect_typed_gos(st.wait.after.body, seen)
+            else:
+                fsp_collect_typed_gos(st.body, seen)
+        for si in range(reachable.len):
+            if seen[si] and !reachable[si]:
+                reachable[si] = true
+                changed = true
+    for si in range(reachable.len):
+        if !reachable[si]:
+            diag.warning(
+                ck.d,
+                "E0508",
+                "state `" + ck.p.fsp_pros[pid].states[si].name
+                + "` is unreachable from the initial state",
+                ck.p.fsp_pros[pid].states[si].span
+            )
+
+fn fsp_check_recv_clause(
+    ck      ref Checker,
+    ctx     ref FnCtx,
+    cl      ref ast.WaitClause,
+    pidx    i32,
+    chan_ty i32,
+    ep_dir  ref util.Map(i32)
+) ref typed.FspRecvInfo:
+    var elem = types.node(ck.ts, chan_ty).a
+    var elem_n = types.node(ck.ts, elem)
+    if elem_n.kind != types.TyKind.Enum:
+        diag.error(
+            ck.d,
+            "E0510",
+            "`on " + cl.channel + "` requires an enum element type",
+            cl.span
+        )
+        return typed.fsp_recv_new(pidx, elem, typed.fsp_arm_vec(), cl.span)
+    var info = ck.p.enums[elem_n.n]
+    var arms = typed.fsp_arm_vec()
+    var used = vec(bool)(info.variants.len)
+    var has_closed = false
+    var duplicate_channel = false
+    for ai in range(cl.arms.len):
+        var ar = cl.arms[ai]
+        fsp_scan_disallowed_stmts(ck, ar.body)
+        fsp_scan_endpoint_stmts(ck, ar.body, ep_dir, util.map_new(i32)(), false)
+        fsp_check_block_path(ck, ar.body, ar.span)
+        push_scope(ctx)
+        var binding = -1
+        var payload_ty = -1
+        var variant_tag = -1
+        var closed = false
+        if ar.tag == ast.ArmTag.Closed:
+            if has_closed:
+                diag.error(
+                    ck.d,
+                    "E0505",
+                    "duplicate `closed` arm in `on " + cl.channel + "`",
+                    ar.span
+                )
+            has_closed = true
+            closed = true
+        else:
+            for vi in range(info.variants.len):
+                if info.variants[vi].name == ar.variant:
+                    variant_tag = info.variants[vi].tag
+                    payload_ty = info.variants[vi].payload
+            if variant_tag < 0:
+                diag.error(
+                    ck.d,
+                    "E0505",
+                    "`" + cl.channel + "` has no variant `" + ar.variant + "`",
+                    ar.span
+                )
+            elif used[variant_tag as usize]:
+                diag.error(
+                    ck.d,
+                    "E0505",
+                    "duplicate arm for variant `" + ar.variant + "`",
+                    ar.span
+                )
+            else:
+                used[variant_tag as usize] = true
+            if payload_ty >= 0:
+                if ar.bind == "":
+                    diag.error(
+                        ck.d,
+                        "E0505",
+                        "variant `" + ar.variant + "` requires a binding",
+                        ar.span
+                    )
+                elif ar.bind != "_":
+                    binding = new_var(ck, ar.bind, payload_ty)
+                    define(ctx, ar.bind, binding)
+            elif ar.bind != "":
+                diag.error(
+                    ck.d,
+                    "E0505",
+                    "variant `" + ar.variant + "` has no payload to bind",
+                    ar.span
+                )
+        var body = check_stmts(ctx, ar.body)
+        pop_scope(ctx)
+        arms.push(
+            typed.fsp_arm_new(
+                closed,
+                variant_tag,
+                payload_ty,
+                binding,
+                body,
+                ar.span
+            )
+        )
+    if !has_closed:
+        diag.error(
+            ck.d,
+            "E0505",
+            "`on " + cl.channel + "` is missing arm `closed`",
+            cl.span
+        )
+    for vi in range(info.variants.len):
+        if !used[vi]:
+            diag.error(
+                ck.d,
+                "E0505",
+                "`on " + cl.channel + "` is missing arm `" + info.variants[vi].name + "`",
+                cl.span
+            )
+    return typed.fsp_recv_new(pidx, elem, arms, cl.span)
+
+fn fsp_check_all(ck ref Checker):
+    for i in range(ck.pro_defs.len):
+        fsp_check_pro(ck, i)
+    var group_ok = vec(bool)(0)
+    for i in range(ck.group_defs.len):
+        var before = ck.d.items.len
+        fsp_check_group(ck, i)
+        var clean = ck.d.items.len == before
+        group_ok.push(clean)
+    for i in range(ck.group_defs.len):
+        if i < group_ok.len and group_ok[i]:
+            fsp_check_group_model(ck, i)
+
+fn fsp_callee_params(ck ref Checker, name str) vec(ref ast.Param):
+    if util.map_has(i32)(ck.pro_names, name):
+        var idx = util.map_get_or(i32)(ck.pro_names, name, 0)
+        return ck.pro_defs[idx].params
+    if util.map_has(i32)(ck.group_names, name):
+        var idx = util.map_get_or(i32)(ck.group_names, name, 0)
+        return ck.group_defs[idx].params
+    return ast.param_vec()
+
+fn fsp_callee_is_group(ck ref Checker, name str) bool:
+    return util.map_has(i32)(ck.group_names, name)
+
+fn fsp_endpoint_elem_ty(ck ref Checker, p ref ast.Param) i32:
+    if p.ty.tag != ast.TypeTag.Endpoint:
+        return -1
+    var ch = resolve_type_expr(ck, p.ty.inner, fsp_empty_subst())
+    var r = resolve_ty(ck, ch)
+    if types.kind(ck.ts, r) != types.TyKind.Chan:
+        return -1
+    return types.node(ck.ts, r).a
+
+fn fsp_group_reaches(ck ref Checker, start str, target str, seen vec(str)) bool:
+    if start == target:
+        return true
+    if contains_str(seen, start):
+        return false
+    seen.push(start)
+    if !util.map_has(i32)(ck.group_names, start):
+        return false
+    var idx = util.map_get_or(i32)(ck.group_names, start, 0)
+    var g = ck.group_defs[idx]
+    for i in range(g.group_run.len):
+        var callee = g.group_run[i].callee
+        if fsp_callee_is_group(ck, callee):
+            if fsp_group_reaches(ck, callee, target, seen):
+                return true
+    return false
+
+fn fsp_param_index_name(params vec(ref ast.Param), name str) i32:
+    for i in range(params.len):
+        if params[i].name == name:
+            return i
+    return -1
+
+fn fsp_check_group(ck ref Checker, gi i32):
+    var g = ck.group_defs[gi]
+    var sub = fsp_empty_subst()
+    var pnames = vec(str)(0)
+    var pdirs = vec(i32)(0)
+    for i in range(g.params.len):
+        var p = g.params[i]
+        if contains_str(pnames, p.name):
+            diag.error(ck.d, "E0601", "duplicate parameter `" + p.name + "`", p.span)
+        pnames.push(p.name)
+        pdirs.push(fsp_endpoint_dir(p))
+    var link_names = vec(str)(0)
+    var link_elems = vec(i32)(0)
+    var link_caps = vec(i32)(0)
+    var link_send = vec(i32)(0)
+    var link_recv = vec(i32)(0)
+    for i in range(g.group_links.len):
+        var l = g.group_links[i]
+        if contains_str(link_names, l.name) or contains_str(pnames, l.name):
+            diag.error(ck.d, "E0602", "duplicate link name `" + l.name + "`", l.span)
+        link_names.push(l.name)
+        link_elems.push(resolve_type_expr(ck, l.elem, sub))
+        link_caps.push(l.capacity as i32)
+        link_send.push(0)
+        link_recv.push(0)
+        if l.capacity < 1:
+            diag.error(ck.d, "E0602", "link capacity must be at least 1", l.span)
+    if g.group_run.len == 0:
+        diag.error(ck.d, "E0601", "a `group` needs a `run` block", g.span)
+    var inst_names = vec(str)(0)
+    var bound_uses = vec(i32)(g.params.len)
+    for ri in range(g.group_run.len):
+        var run = g.group_run[ri]
+        if contains_str(inst_names, run.name):
+            diag.error(ck.d, "E0601", "duplicate instance name `" + run.name + "`", run.span)
+        inst_names.push(run.name)
+        if !util.map_has(i32)(ck.pro_names, run.callee)
+            and !util.map_has(i32)(ck.group_names, run.callee):
+            diag.error(
+                ck.d,
+                "E0601",
+                "unknown `pro` or `group` `" + run.callee + "`",
+                run.span
+            )
+            continue
+        if fsp_callee_is_group(ck, run.callee):
+            if fsp_group_reaches(ck, run.callee, g.name, vec(str)(0)):
+                diag.error(
+                    ck.d,
+                    "E0601",
+                    "recursive `group` instantiation involving `" + g.name + "`",
+                    run.span
+                )
+        var cparams = fsp_callee_params(ck, run.callee)
+        if run.args.len != cparams.len:
+            diag.error(
+                ck.d,
+                "E0601",
+                "`" + run.callee + "` expects " + util.int_text(cparams.len as i64)
+                + " argument(s), found " + util.int_text(run.args.len as i64),
+                run.span
+            )
+        var lim = run.args.len
+        if cparams.len < lim:
+            lim = cparams.len
+        for ai in range(lim):
+            var cparam = cparams[ai]
+            var dir = fsp_endpoint_dir(cparam)
+            var arg = run.args[ai]
+            if dir == 0:
+                if arg.tag == ast.ExprTag.Var
+                    and (contains_str(link_names, arg.text)
+                        or fsp_arg_is_endpoint_param(g.params, arg.text)):
+                    diag.error(
+                        ck.d,
+                        "E0601",
+                        "endpoint `" + arg.text + "` passed to a value parameter",
+                        arg.span
+                    )
+                continue
+            if arg.tag != ast.ExprTag.Var:
+                diag.error(
+                    ck.d,
+                    "E0601",
+                    "endpoint parameter requires a link or boundary endpoint name",
+                    arg.span
+                )
+                continue
+            var li = -1
+            for k in range(link_names.len):
+                if link_names[k] == arg.text:
+                    li = k
+            if li >= 0:
+                var ce = fsp_endpoint_elem_ty(ck, cparam)
+                if ce >= 0 and resolve_ty(ck, ce) != resolve_ty(ck, link_elems[li]):
+                    diag.error(
+                        ck.d,
+                        "E0602",
+                        "link `" + arg.text + "` element type does not match argument",
+                        arg.span
+                    )
+                if dir == 1:
+                    link_recv[li] += 1
+                else:
+                    link_send[li] += 1
+                continue
+            var bi = fsp_param_index_name(g.params, arg.text)
+            if bi >= 0 and pdirs[bi] != 0:
+                if pdirs[bi] != dir:
+                    diag.error(
+                        ck.d,
+                        "E0603",
+                        "boundary endpoint `" + arg.text + "` has the wrong direction",
+                        arg.span
+                    )
+                var be = fsp_endpoint_elem_ty(ck, g.params[bi])
+                var ce2 = fsp_endpoint_elem_ty(ck, cparam)
+                if be >= 0 and ce2 >= 0 and resolve_ty(ck, be) != resolve_ty(ck, ce2):
+                    diag.error(
+                        ck.d,
+                        "E0603",
+                        "boundary endpoint `" + arg.text + "` element type does not match argument",
+                        arg.span
+                    )
+                bound_uses[bi] += 1
+                continue
+            diag.error(
+                ck.d,
+                "E0601",
+                "unknown endpoint binding `" + arg.text + "`",
+                arg.span
+            )
+    for li in range(link_names.len):
+        if link_send[li] != 1 or link_recv[li] != 1:
+            var msg = "link `" + link_names[li] + "` must have one sender and one receiver"
+            if link_send[li] > 1:
+                msg = "link `" + link_names[li] + "` has two senders"
+            elif link_recv[li] > 1:
+                msg = "link `" + link_names[li] + "` has two receivers"
+            diag.error(ck.d, "E0602", msg, g.span)
+    for bi in range(g.params.len):
+        if pdirs[bi] != 0 and bound_uses[bi] != 1:
+            diag.error(
+                ck.d,
+                "E0603",
+                "boundary endpoint `" + g.params[bi].name
+                + "` must be forwarded exactly once",
+                g.params[bi].span
+            )
+    for ci in range(g.group_checks.len):
+        var chk = g.group_checks[ci]
+        if chk.name == "deadlock_free" or chk.name == "terminates":
+            if chk.args.len != 0:
+                diag.error(
+                    ck.d,
+                    "E0609",
+                    "`" + chk.name + "()` takes no arguments",
+                    chk.span
+                )
+        elif chk.name == "reachable" or chk.name == "never":
+            if chk.args.len != 1:
+                diag.error(
+                    ck.d,
+                    "E0609",
+                    "`" + chk.name + "` expects one `instance.State` argument",
+                    chk.span
+                )
+            else:
+                var a = chk.args[0]
+                if a.tag != ast.ExprTag.Member or a.a.tag != ast.ExprTag.Var:
+                    diag.error(
+                        ck.d,
+                        "E0609",
+                        "check target must be written `instance.State`",
+                        a.span
+                    )
+                else:
+                    var inst_i = -1
+                    for k in range(g.group_run.len):
+                        if g.group_run[k].name == a.a.text:
+                            inst_i = k
+                    if inst_i < 0:
+                        diag.error(
+                            ck.d,
+                            "E0609",
+                            "unknown instance `" + a.a.text + "`",
+                            a.span
+                        )
+                    elif !util.map_has(i32)(ck.pro_names, g.group_run[inst_i].callee):
+                        diag.error(
+                            ck.d,
+                            "E0609",
+                            "check target `" + a.a.text + "` is not a `pro` instance",
+                            a.span
+                        )
+                    else:
+                        var pidx = util.map_get_or(i32)(ck.pro_names, g.group_run[inst_i].callee, 0)
+                        var pd = ck.pro_defs[pidx]
+                        var found = false
+                        for k in range(pd.pro_states.len):
+                            if pd.pro_states[k].name == a.text:
+                                found = true
+                        if !found:
+                            diag.error(
+                                ck.d,
+                                "E0609",
+                                "`" + g.group_run[inst_i].callee + "` has no state `"
+                                + a.text + "`",
+                                a.span
+                            )
+        else:
+            diag.error(
+                ck.d,
+                "E0609",
+                "unknown check `" + chk.name + "`",
+                chk.span
+            )
+    var def_idx = fsp_find_fn_def(ck, g.name)
+    if def_idx >= 0:
+        instantiate_fn(ck, def_idx, vec(i32)(0), vec(str)(0), vec(i32)(0))
+
+fn fsp_arg_is_endpoint_param(params vec(ref ast.Param), name str) bool:
+    for i in range(params.len):
+        if params[i].name == name and fsp_endpoint_dir(params[i]) != 0:
+            return true
+    return false
+
+type FspFlatPro:
+    name          str
+    pro_id        i32
+    param_link    vec(i32)
+    param_boundary vec(i32)
+
+type FspFlatLink:
+    name         str
+    capacity     i32
+    elem_ty      i32
+    sender_pro   i32
+    sender_param i32
+    recv_pro     i32
+    recv_param   i32
+
+type FspModelNode:
+    parent   i32
+    step     str
+    tags     vec(i32)
+    buffers  vec(vec(i32))
+    closed   vec(bool)
+
+type FspHash:
+    keys  vec(str)
+    vals  vec(i32)
+    used  vec(bool)
+    count i32
+
+fn fsp_hash_new() ref FspHash:
+    var keys = vec(str)(1024)
+    var vals = vec(i32)(1024)
+    var used = vec(bool)(1024)
+    return make FspHash(keys, vals, used, 0)
+
+fn fsp_hash_code(key str) i32:
+    var h u64 = 1469598103934665603 as u64
+    var p = key.ptr()
+    for i in range(key.len):
+        h = h ^ (p[i] as u64)
+        h = h * 1099511628211 as u64
+    return (h & 1023 as u64) as i32
+
+fn fsp_hash_code_sz(key str, size i32) i32:
+    var h u64 = 1469598103934665603 as u64
+    var p = key.ptr()
+    for i in range(key.len):
+        h = h ^ (p[i] as u64)
+        h = h * 1099511628211 as u64
+    return (h & (size - 1) as u64) as i32
+
+fn fsp_hash_get(m ref FspHash, key str) i32:
+    var size = m.keys.len as i32
+    if size == 0:
+        return -1
+    var idx = fsp_hash_code_sz(key, size)
+    for probe in range(size):
+        if !m.used[idx as usize]:
+            return -1
+        if m.keys[idx as usize] == key:
+            return m.vals[idx as usize]
+        idx = (idx + 1) % size
+    return -1
+
+fn fsp_hash_grow(m ref FspHash):
+    var old_keys = m.keys
+    var old_vals = m.vals
+    var old_used = m.used
+    var new_size = old_keys.len as i32 * 2
+    m.keys = vec(str)(new_size as usize)
+    m.vals = vec(i32)(new_size as usize)
+    m.used = vec(bool)(new_size as usize)
+    m.count = 0
+    for i in range(old_keys.len):
+        if old_used[i]:
+            var idx = fsp_hash_code_sz(old_keys[i], new_size)
+            for probe in range(new_size):
+                if !m.used[idx as usize]:
+                    m.used[idx as usize] = true
+                    m.keys[idx as usize] = old_keys[i]
+                    m.vals[idx as usize] = old_vals[i]
+                    m.count += 1
+                    break
+                idx = (idx + 1) % new_size
+
+fn fsp_hash_put(m ref FspHash, key str, value i32):
+    if (m.count + 1) * 2 >= m.keys.len as i32:
+        fsp_hash_grow(m)
+    var size = m.keys.len as i32
+    var idx = fsp_hash_code_sz(key, size)
+    for probe in range(size):
+        if !m.used[idx as usize]:
+            m.used[idx as usize] = true
+            m.keys[idx as usize] = key
+            m.vals[idx as usize] = value
+            m.count += 1
+            return
+        if m.keys[idx as usize] == key:
+            m.vals[idx as usize] = value
+            return
+        idx = (idx + 1) % size
+
+type FspOutcomes:
+    targets     vec(i32)
+    has_stop    bool
+    closes      vec(i32)
+    send_params vec(i32)
+    send_values vec(ref typed.TExpr)
+
+fn fsp_outcomes_new() ref FspOutcomes:
+    return make FspOutcomes(
+        vec(i32)(0),
+        false,
+        vec(i32)(0),
+        vec(i32)(0),
+        typed.texpr_vec()
+    )
+
+fn fsp_find_pro_info(ck ref Checker, name str) i32:
+    for i in range(ck.p.fsp_pros.len):
+        if ck.p.fsp_pros[i].name == name:
+            return i
+    return -1
+
+fn fsp_group_param_idx(g ref ast.Item, name str) i32:
+    for i in range(g.params.len):
+        if g.params[i].name == name:
+            return i
+    return -1
+
+fn fsp_int_vec_fill(n i32, value i32) vec(i32):
+    var out = vec(i32)(n as usize)
+    for i in range(out.len):
+        out[i] = value
+    return out
+
+fn fsp_bool_vec_fill(n i32, value bool) vec(bool):
+    var out = vec(bool)(n as usize)
+    for i in range(out.len):
+        out[i] = value
+    return out
+
+fn fsp_flatten_expand(
+    ck      ref Checker,
+    g       ref ast.Item,
+    prefix  str,
+    b_links vec(i32),
+    b_dirs  vec(i32),
+    pros    vec(ref FspFlatPro),
+    links   vec(ref FspFlatLink)
+):
+    var link_map = util.map_new(i32)()
+    for i in range(g.group_links.len):
+        var l = g.group_links[i]
+        var li = links.len as i32
+        var elem = resolve_type_expr(ck, l.elem, fsp_empty_subst())
+        links.push(
+            make FspFlatLink(
+                prefix + l.name,
+                l.capacity as i32,
+                elem,
+                -1,
+                -1,
+                -1,
+                -1
+            )
+        )
+        util.map_set(i32)(link_map, l.name, li)
+    for ri in range(g.group_run.len):
+        var run = g.group_run[ri]
+        var cparams = fsp_callee_params(ck, run.callee)
+        if fsp_callee_is_group(ck, run.callee):
+            var child_b_links = fsp_int_vec_fill(cparams.len, -1)
+            var child_b_dirs = fsp_int_vec_fill(cparams.len, 0)
+            for pi in range(cparams.len):
+                var dir = fsp_endpoint_dir(cparams[pi])
+                if dir == 0 or pi >= run.args.len:
+                    continue
+                var arg = run.args[pi]
+                if arg.tag != ast.ExprTag.Var:
+                    continue
+                if util.map_has(i32)(link_map, arg.text):
+                    child_b_links[pi] = util.map_get_or(i32)(link_map, arg.text, -1)
+                else:
+                    var gi2 = fsp_group_param_idx(g, arg.text)
+                    if gi2 >= 0 and gi2 < b_links.len:
+                        if b_links[gi2] >= 0:
+                            child_b_links[pi] = b_links[gi2]
+                        else:
+                            child_b_dirs[pi] = b_dirs[gi2]
+            var gidx = util.map_get_or(i32)(ck.group_names, run.callee, -1)
+            if gidx >= 0:
+                fsp_flatten_expand(
+                    ck,
+                    ck.group_defs[gidx],
+                    prefix + run.name + ".",
+                    child_b_links,
+                    child_b_dirs,
+                    pros,
+                    links
+                )
+        elif util.map_has(i32)(ck.pro_names, run.callee):
+            var pidx = fsp_find_pro_info(ck, run.callee)
+            if pidx < 0:
+                continue
+            var pro = ck.p.fsp_pros[pidx]
+            var pi = pros.len as i32
+            var p_links = fsp_int_vec_fill(cparams.len, -1)
+            var p_bounds = fsp_int_vec_fill(cparams.len, 0)
+            for ci in range(cparams.len):
+                var dir = fsp_endpoint_dir(cparams[ci])
+                if dir == 0 or ci >= run.args.len:
+                    continue
+                var arg = run.args[ci]
+                if arg.tag != ast.ExprTag.Var:
+                    continue
+                if util.map_has(i32)(link_map, arg.text):
+                    var li = util.map_get_or(i32)(link_map, arg.text, -1)
+                    p_links[ci] = li
+                    if dir == 2:
+                        links[li].sender_pro = pi
+                        links[li].sender_param = ci
+                    else:
+                        links[li].recv_pro = pi
+                        links[li].recv_param = ci
+                else:
+                    var gi2 = fsp_group_param_idx(g, arg.text)
+                    if gi2 >= 0 and gi2 < b_links.len:
+                        if b_links[gi2] >= 0:
+                            var li2 = b_links[gi2]
+                            p_links[ci] = li2
+                            if dir == 2:
+                                links[li2].sender_pro = pi
+                                links[li2].sender_param = ci
+                            else:
+                                links[li2].recv_pro = pi
+                                links[li2].recv_param = ci
+                        else:
+                            p_bounds[ci] = b_dirs[gi2]
+            pros.push(make FspFlatPro(prefix + run.name, pidx, p_links, p_bounds))
+
+fn clone_i32_vec(v vec(i32)) vec(i32):
+    var out = vec(i32)(0)
+    for i in range(v.len):
+        out.push(v[i])
+    return out
+
+fn clone_bool_vec(v vec(bool)) vec(bool):
+    var out = vec(bool)(0)
+    for i in range(v.len):
+        out.push(v[i])
+    return out
+
+fn clone_buffers_vec(v vec(vec(i32))) vec(vec(i32)):
+    var out = vec(vec(i32))(0)
+    for i in range(v.len):
+        out.push(clone_i32_vec(v[i]))
+    return out
+
+fn fsp_model_key(tags vec(i32), buffers vec(vec(i32)), closed vec(bool)) str:
+    var out = ""
+    for i in range(tags.len):
+        out = out + util.int_text(tags[i] as i64) + ","
+    out = out + "|"
+    for i in range(buffers.len):
+        for j in range(buffers[i].len):
+            out = out + util.int_text(buffers[i][j] as i64) + "."
+        out = out + ";"
+    out = out + "|"
+    for i in range(closed.len):
+        if closed[i]:
+            out = out + "1"
+        else:
+            out = out + "0"
+    return out
+
+fn fsp_model_add_node(
+    nodes   vec(ref FspModelNode),
+    edges   vec(vec(i32)),
+    visited ref FspHash,
+    parent  i32,
+    step    str,
+    tags    vec(i32),
+    buffers vec(vec(i32)),
+    closed  vec(bool)
+) i32:
+    var key = fsp_model_key(tags, buffers, closed)
+    var old = fsp_hash_get(visited, key)
+    if old >= 0:
+        return old
+    var idx = nodes.len as i32
+    fsp_hash_put(visited, key, idx)
+    nodes.push(
+        make FspModelNode(
+            parent,
+            step,
+            clone_i32_vec(tags),
+            clone_buffers_vec(buffers),
+            clone_bool_vec(closed)
+        )
+    )
+    edges.push(vec(i32)(0))
+    return idx
+
+fn fsp_pro_param_by_var(pro ref typed.FspProInfo, var_id i32) i32:
+    for i in range(pro.params.len):
+        if pro.params[i].var_id == var_id:
+            return i
+    return -1
+
+fn fsp_scan_closes_expr(
+    e      ref typed.TExpr,
+    pro    ref typed.FspProInfo,
+    closes vec(i32)
+):
+    if e == 0 as ref typed.TExpr:
+        return
+    if e.tag == typed.TExprTag.ChanClose:
+        if e.a.tag == typed.TExprTag.Local:
+            var pi = fsp_pro_param_by_var(pro, e.a.var_id)
+            if pi >= 0 and pro.params[pi].dir == 2 and !contains_i32(closes, pi):
+                closes.push(pi)
+    fsp_scan_closes_expr(e.a, pro, closes)
+    fsp_scan_closes_expr(e.b, pro, closes)
+    for i in range(e.list.len):
+        fsp_scan_closes_expr(e.list[i], pro, closes)
+
+fn fsp_scan_step_send_expr(
+    e     ref typed.TExpr,
+    pro   ref typed.FspProInfo,
+    out   ref FspOutcomes
+):
+    if e == 0 as ref typed.TExpr:
+        return
+    if e.tag == typed.TExprTag.ChanSend and e.a.tag == typed.TExprTag.Local:
+        var pi = fsp_pro_param_by_var(pro, e.a.var_id)
+        if pi >= 0 and pro.params[pi].dir == 2:
+            out.send_params.push(pi)
+            out.send_values.push(e.b)
+    fsp_scan_step_send_expr(e.a, pro, out)
+    fsp_scan_step_send_expr(e.b, pro, out)
+    for i in range(e.list.len):
+        fsp_scan_step_send_expr(e.list[i], pro, out)
+
+fn contains_i32(items vec(i32), value i32) bool:
+    for i in range(items.len):
+        if items[i] == value:
+            return true
+    return false
+
+fn fsp_collect_outcomes(
+    stmts  vec(ref typed.TStmt),
+    pro    ref typed.FspProInfo,
+    out    ref FspOutcomes
+):
+    for i in range(stmts.len):
+        var s = stmts[i]
+        if s.tag == typed.TStmtTag.Go:
+            if s.fsp_target >= 0 and !contains_i32(out.targets, s.fsp_target):
+                out.targets.push(s.fsp_target)
+        elif s.tag == typed.TStmtTag.Stop:
+            out.has_stop = true
+        elif s.tag == typed.TStmtTag.If:
+            fsp_scan_closes_expr(s.cond, pro, out.closes)
+            fsp_scan_step_send_expr(s.cond, pro, out)
+            fsp_collect_outcomes(s.then_body, pro, out)
+            fsp_collect_outcomes(s.else_body, pro, out)
+        elif s.tag == typed.TStmtTag.Match:
+            fsp_scan_closes_expr(s.value, pro, out.closes)
+            fsp_scan_step_send_expr(s.value, pro, out)
+            for j in range(s.arms.len):
+                fsp_collect_outcomes(s.arms[j].body, pro, out)
+        elif s.tag == typed.TStmtTag.Var:
+            fsp_scan_closes_expr(s.value, pro, out.closes)
+            fsp_scan_step_send_expr(s.value, pro, out)
+            if s.unwrap != 0 as ref typed.TUnwrap:
+                fsp_collect_outcomes(s.unwrap.else_body, pro, out)
+        elif s.tag == typed.TStmtTag.Assign:
+            fsp_scan_closes_expr(s.target, pro, out.closes)
+            fsp_scan_closes_expr(s.value, pro, out.closes)
+            fsp_scan_step_send_expr(s.target, pro, out)
+            fsp_scan_step_send_expr(s.value, pro, out)
+        elif s.tag == typed.TStmtTag.Expr:
+            fsp_scan_closes_expr(s.value, pro, out.closes)
+            fsp_scan_step_send_expr(s.value, pro, out)
+        elif s.tag == typed.TStmtTag.Assert:
+            fsp_scan_closes_expr(s.cond, pro, out.closes)
+            fsp_scan_step_send_expr(s.cond, pro, out)
+
+fn fsp_value_tags(
+    ck       ref Checker,
+    val      ref typed.TExpr,
+    elem_ty  i32
+) vec(i32):
+    var tags = vec(i32)(0)
+    var en = types.node(ck.ts, resolve_ty(ck, elem_ty))
+    if val != 0 as ref typed.TExpr and val.tag == typed.TExprTag.EnumNew:
+        tags.push(val.variant)
+        return tags
+    if en.kind == types.TyKind.Enum:
+        var info = ck.p.enums[en.n]
+        for i in range(info.variants.len):
+            tags.push(info.variants[i].tag)
+    else:
+        tags.push(0)
+    return tags
+
+fn fsp_send_tags(ck ref Checker, sc ref typed.FspSendInfo, pro ref typed.FspProInfo) vec(i32):
+    var elem = types.node(ck.ts, pro.params[sc.param_index].ty).a
+    return fsp_value_tags(ck, sc.value, elem)
+
+fn fsp_model_emit(
+    ck       ref Checker,
+    nodes    vec(ref FspModelNode),
+    edges    vec(vec(i32)),
+    visited  ref FspHash,
+    parent   i32,
+    action   str,
+    tags     vec(i32),
+    buffers  vec(vec(i32)),
+    closed   vec(bool),
+    pro_i    i32,
+    flatpro  ref FspFlatPro,
+    pro      ref typed.FspProInfo,
+    target   i32,
+    do_stop  bool,
+    closes   vec(i32)
+) i32:
+    var nt = clone_i32_vec(tags)
+    var nb = clone_buffers_vec(buffers)
+    var nc = clone_bool_vec(closed)
+    for i in range(closes.len):
+        var li = -1
+        if closes[i] >= 0 and closes[i] < flatpro.param_link.len:
+            li = flatpro.param_link[closes[i]]
+        if li >= 0:
+            nc[li] = true
+    if do_stop:
+        nt[pro_i] = -1
+        for i in range(pro.params.len):
+            if pro.params[i].dir == 2 and i < flatpro.param_link.len:
+                var li2 = flatpro.param_link[i]
+                if li2 >= 0:
+                    nc[li2] = true
+    else:
+        nt[pro_i] = target
+    var child = fsp_model_add_node(nodes, edges, visited, parent, action, nt, nb, nc)
+    if child >= 0 and parent >= 0 and parent < edges.len:
+        edges[parent].push(child)
+    return child
+
+fn fsp_emit_outcomes(
+    ck       ref Checker,
+    nodes    vec(ref FspModelNode),
+    edges    vec(vec(i32)),
+    visited  ref FspHash,
+    parent   i32,
+    action   str,
+    tags     vec(i32),
+    buffers  vec(vec(i32)),
+    closed   vec(bool),
+    pro_i    i32,
+    flatpro  ref FspFlatPro,
+    pro      ref typed.FspProInfo,
+    outs     ref FspOutcomes
+):
+    for i in range(outs.targets.len):
+        fsp_model_emit(
+            ck,
+            nodes,
+            edges,
+            visited,
+            parent,
+            action,
+            tags,
+            buffers,
+            closed,
+            pro_i,
+            flatpro,
+            pro,
+            outs.targets[i],
+            false,
+            outs.closes
+        )
+    if outs.has_stop:
+        fsp_model_emit(
+            ck,
+            nodes,
+            edges,
+            visited,
+            parent,
+            action,
+            tags,
+            buffers,
+            closed,
+            pro_i,
+            flatpro,
+            pro,
+            -1,
+            true,
+            outs.closes
+        )
+
+fn fsp_find_closed_arm(rc ref typed.FspRecvInfo) i32:
+    for i in range(rc.arms.len):
+        if rc.arms[i].closed:
+            return i
+    return -1
+
+fn fsp_find_variant_arm(rc ref typed.FspRecvInfo, tag i32) i32:
+    for i in range(rc.arms.len):
+        if !rc.arms[i].closed and rc.arms[i].variant == tag:
+            return i
+    return -1
+
+fn fsp_model_trace(nodes vec(ref FspModelNode), idx i32) str:
+    var steps = vec(str)(0)
+    var cur = idx
+    var guard = 0
+    for guard < 128 and cur >= 0 and cur < nodes.len:
+        steps.push(nodes[cur].step)
+        cur = nodes[cur].parent
+        guard += 1
+    var out = ""
+    var i = steps.len as i32 - 1
+    for i >= 0:
+        if out != "":
+            out = out + " -> "
+        out = out + steps[i]
+        i -= 1
+    return out
+
+fn fsp_model_error(
+    ck    ref Checker,
+    code  str,
+    msg   str,
+    sp    ast.Span,
+    nodes vec(ref FspModelNode),
+    idx   i32
+):
+    diag.error(ck.d, code, msg, sp)
+    diag.add_note(ck.d, "trace: " + fsp_model_trace(nodes, idx))
+
+fn fsp_all_finished(node ref FspModelNode) bool:
+    for i in range(node.tags.len):
+        if node.tags[i] >= 0:
+            return false
+    return true
+
+fn fsp_check_group_model(ck ref Checker, gi i32):
+    var g = ck.group_defs[gi]
+    var pros = vec(ref FspFlatPro)(0)
+    var links = vec(ref FspFlatLink)(0)
+    var top_links = fsp_int_vec_fill(g.params.len, -1)
+    var top_dirs = fsp_int_vec_fill(g.params.len, 0)
+    for i in range(g.params.len):
+        top_dirs[i] = fsp_endpoint_dir(g.params[i])
+    fsp_flatten_expand(ck, g, "", top_links, top_dirs, pros, links)
+    if pros.len == 0:
+        return
+    var tags = vec(i32)(0)
+    for i in range(pros.len):
+        var pro = ck.p.fsp_pros[pros[i].pro_id]
+        tags.push(pro.initial)
+    var buffers = vec(vec(i32))(0)
+    for i in range(links.len):
+        buffers.push(vec(i32)(0))
+    var closed = fsp_bool_vec_fill(links.len, false)
+    var nodes = vec(ref FspModelNode)(0)
+    var edges = vec(vec(i32))(0)
+    var visited = fsp_hash_new()
+    var root = fsp_model_add_node(
+        nodes,
+        edges,
+        visited,
+        -1,
+        "init",
+        tags,
+        buffers,
+        closed
+    )
+    var deadlock_reported = false
+    var stopped_reported = false
+    var bound_hit = false
+    var qi = 0
+    for qi < nodes.len:
+        if nodes.len > 20000:
+            diag.error(
+                ck.d,
+                "E0608",
+                "group state-space bound exceeded; try smaller link capacities",
+                g.span
+            )
+            bound_hit = true
+            break
+        var node = nodes[qi]
+        var moved = false
+        for pi in range(pros.len):
+            if stopped_reported or bound_hit:
+                break
+            if node.tags[pi] < 0:
+                continue
+            var flatpro = pros[pi]
+            var pro = ck.p.fsp_pros[flatpro.pro_id]
+            var st = pro.states[node.tags[pi]]
+            if st.is_waiting and st.wait != 0 as ref typed.FspWaitInfo:
+                var wait = st.wait
+                if wait.after != 0 as ref typed.FspAfterInfo:
+                    var outs = fsp_outcomes_new()
+                    fsp_collect_outcomes(wait.after.body, pro, outs)
+                    fsp_emit_outcomes(
+                        ck,
+                        nodes,
+                        edges,
+                        visited,
+                        qi,
+                        flatpro.name + ":" + st.name + " after",
+                        node.tags,
+                        node.buffers,
+                        node.closed,
+                        pi,
+                        flatpro,
+                        pro,
+                        outs
+                    )
+                    moved = true
+                for rci in range(wait.recvs.len):
+                    var rc = wait.recvs[rci]
+                    var pidx = rc.param_index
+                    if pidx >= flatpro.param_link.len:
+                        continue
+                    var bdir = flatpro.param_boundary[pidx]
+                    if bdir != 0:
+                        var en = types.node(ck.ts, resolve_ty(ck, rc.elem_ty))
+                        if en.kind == types.TyKind.Enum:
+                            var info = ck.p.enums[en.n]
+                            for vi in range(info.variants.len):
+                                var ai = fsp_find_variant_arm(rc, info.variants[vi].tag)
+                                if ai >= 0:
+                                    var outs = fsp_outcomes_new()
+                                    fsp_collect_outcomes(rc.arms[ai].body, pro, outs)
+                                    fsp_emit_outcomes(
+                                        ck,
+                                        nodes,
+                                        edges,
+                                        visited,
+                                        qi,
+                                        flatpro.name + ":" + st.name + " env recv",
+                                        node.tags,
+                                        node.buffers,
+                                        node.closed,
+                                        pi,
+                                        flatpro,
+                                        pro,
+                                        outs
+                                    )
+                                    moved = true
+                        var cai = fsp_find_closed_arm(rc)
+                        if cai >= 0:
+                            var couts = fsp_outcomes_new()
+                            fsp_collect_outcomes(rc.arms[cai].body, pro, couts)
+                            fsp_emit_outcomes(
+                                ck,
+                                nodes,
+                                edges,
+                                visited,
+                                qi,
+                                flatpro.name + ":" + st.name + " env closed",
+                                node.tags,
+                                node.buffers,
+                                node.closed,
+                                pi,
+                                flatpro,
+                                pro,
+                                couts
+                            )
+                            moved = true
+                        continue
+                    var li = flatpro.param_link[pidx]
+                    if li < 0:
+                        continue
+                    if node.buffers[li].len > 0:
+                        var tag = node.buffers[li][0]
+                        var ai = fsp_find_variant_arm(rc, tag)
+                        if ai >= 0:
+                            var nb = clone_buffers_vec(node.buffers)
+                            var nv = vec(i32)(0)
+                            for k in range(1, nb[li].len):
+                                nv.push(nb[li][k])
+                            nb[li] = nv
+                            var outs = fsp_outcomes_new()
+                            fsp_collect_outcomes(rc.arms[ai].body, pro, outs)
+                            fsp_emit_outcomes(
+                                ck,
+                                nodes,
+                                edges,
+                                visited,
+                                qi,
+                                flatpro.name + ":" + st.name + " recv",
+                                node.tags,
+                                nb,
+                                node.closed,
+                                pi,
+                                flatpro,
+                                pro,
+                                outs
+                            )
+                            moved = true
+                    elif node.closed[li]:
+                        var cai = fsp_find_closed_arm(rc)
+                        if cai >= 0:
+                            var outs = fsp_outcomes_new()
+                            fsp_collect_outcomes(rc.arms[cai].body, pro, outs)
+                            fsp_emit_outcomes(
+                                ck,
+                                nodes,
+                                edges,
+                                visited,
+                                qi,
+                                flatpro.name + ":" + st.name + " closed",
+                                node.tags,
+                                node.buffers,
+                                node.closed,
+                                pi,
+                                flatpro,
+                                pro,
+                                outs
+                            )
+                            moved = true
+                for ig in range(wait.ignores.len):
+                    var pidx = wait.ignores[ig]
+                    if pidx >= flatpro.param_link.len:
+                        continue
+                    if flatpro.param_boundary[pidx] != 0:
+                        var outs = fsp_outcomes_new()
+                        outs.targets.push(node.tags[pi])
+                        fsp_emit_outcomes(
+                            ck,
+                            nodes,
+                            edges,
+                            visited,
+                            qi,
+                            flatpro.name + ":" + st.name + " ignore",
+                            node.tags,
+                            node.buffers,
+                            node.closed,
+                            pi,
+                            flatpro,
+                            pro,
+                            outs
+                        )
+                        moved = true
+                        continue
+                    var li = flatpro.param_link[pidx]
+                    if li < 0:
+                        continue
+                    if node.buffers[li].len > 0:
+                        var nb = clone_buffers_vec(node.buffers)
+                        var nv = vec(i32)(0)
+                        for k in range(1, nb[li].len):
+                            nv.push(nb[li][k])
+                        nb[li] = nv
+                        var outs = fsp_outcomes_new()
+                        outs.targets.push(node.tags[pi])
+                        fsp_emit_outcomes(
+                            ck,
+                            nodes,
+                            edges,
+                            visited,
+                            qi,
+                            flatpro.name + ":" + st.name + " ignore",
+                            node.tags,
+                            nb,
+                            node.closed,
+                            pi,
+                            flatpro,
+                            pro,
+                            outs
+                        )
+                        moved = true
+                    elif node.closed[li]:
+                        var outs = fsp_outcomes_new()
+                        outs.targets.push(node.tags[pi])
+                        fsp_emit_outcomes(
+                            ck,
+                            nodes,
+                            edges,
+                            visited,
+                            qi,
+                            flatpro.name + ":" + st.name + " ignore closed",
+                            node.tags,
+                            node.buffers,
+                            node.closed,
+                            pi,
+                            flatpro,
+                            pro,
+                            outs
+                        )
+                        moved = true
+                for sci in range(wait.sends.len):
+                    var sc = wait.sends[sci]
+                    var pidx = sc.param_index
+                    if pidx >= flatpro.param_link.len:
+                        continue
+                    var stags = fsp_send_tags(ck, sc, pro)
+                    if flatpro.param_boundary[pidx] != 0:
+                        var outs = fsp_outcomes_new()
+                        fsp_collect_outcomes(sc.body, pro, outs)
+                        for ti in range(stags.len):
+                            fsp_emit_outcomes(
+                                ck,
+                                nodes,
+                                edges,
+                                visited,
+                                qi,
+                                flatpro.name + ":" + st.name + " env send",
+                                node.tags,
+                                node.buffers,
+                                node.closed,
+                                pi,
+                                flatpro,
+                                pro,
+                                outs
+                            )
+                        moved = true
+                        continue
+                    var li = flatpro.param_link[pidx]
+                    if li < 0:
+                        continue
+                    if !node.closed[li] and node.buffers[li].len < links[li].capacity:
+                        var rp = links[li].recv_pro
+                        if rp >= 0 and node.tags[rp] < 0:
+                            if !stopped_reported:
+                                fsp_model_error(
+                                    ck,
+                                    "E0605",
+                                    "send to stopped receiver on link `" + links[li].name + "`",
+                                    g.span,
+                                    nodes,
+                                    qi
+                                )
+                                stopped_reported = true
+                            break
+                        var outs = fsp_outcomes_new()
+                        fsp_collect_outcomes(sc.body, pro, outs)
+                        for ti in range(stags.len):
+                            var nb = clone_buffers_vec(node.buffers)
+                            nb[li].push(stags[ti])
+                            fsp_emit_outcomes(
+                                ck,
+                                nodes,
+                                edges,
+                                visited,
+                                qi,
+                                flatpro.name + ":" + st.name + " send",
+                                node.tags,
+                                nb,
+                                node.closed,
+                                pi,
+                                flatpro,
+                                pro,
+                                outs
+                            )
+                            moved = true
+            else:
+                var outs = fsp_outcomes_new()
+                fsp_collect_outcomes(st.body, pro, outs)
+                var step_buffers = clone_buffers_vec(node.buffers)
+                var step_closed = clone_bool_vec(node.closed)
+                var step_blocked = false
+                var step_stopped = false
+                for sj in range(outs.send_params.len):
+                    var spidx = outs.send_params[sj]
+                    if spidx >= flatpro.param_link.len:
+                        continue
+                    if flatpro.param_boundary[spidx] != 0:
+                        continue
+                    var sli = flatpro.param_link[spidx]
+                    if sli < 0:
+                        continue
+                    if flatpro.param_link[spidx] >= 0 and links[sli].recv_pro >= 0
+                        and node.tags[links[sli].recv_pro] < 0:
+                        if !stopped_reported:
+                            fsp_model_error(
+                                ck,
+                                "E0605",
+                                "send to stopped receiver on link `"
+                                + links[sli].name + "`",
+                                g.span,
+                                nodes,
+                                qi
+                            )
+                            stopped_reported = true
+                        step_stopped = true
+                        break
+                    if step_closed[sli] or step_buffers[sli].len >= links[sli].capacity:
+                        step_blocked = true
+                        break
+                    var selem = types.node(ck.ts, pro.params[spidx].ty).a
+                    var svtags = fsp_value_tags(ck, outs.send_values[sj], selem)
+                    step_buffers[sli].push(svtags[0])
+                if step_stopped:
+                    break
+                if !step_blocked:
+                    fsp_emit_outcomes(
+                        ck,
+                        nodes,
+                        edges,
+                        visited,
+                        qi,
+                        flatpro.name + ":" + st.name + " step",
+                        node.tags,
+                        step_buffers,
+                        step_closed,
+                        pi,
+                        flatpro,
+                        pro,
+                        outs
+                    )
+                    if outs.targets.len > 0 or outs.has_stop:
+                        moved = true
+        if !moved and !stopped_reported and !deadlock_reported:
+            var running = false
+            for k in range(node.tags.len):
+                if node.tags[k] >= 0:
+                    running = true
+            if running:
+                fsp_model_error(
+                    ck,
+                    "E0604",
+                    "deadlock reachable in group `" + g.name + "`",
+                    g.span,
+                    nodes,
+                    qi
+                )
+                deadlock_reported = true
+        qi += 1
+    if bound_hit or stopped_reported or deadlock_reported:
+        return
+    var want_terminates = false
+    for ci in range(g.group_checks.len):
+        if g.group_checks[ci].name == "terminates":
+            want_terminates = true
+    if want_terminates:
+        var n = nodes.len
+        var rev = vec(vec(i32))(0)
+        for i in range(n):
+            rev.push(vec(i32)(0))
+        var can = fsp_bool_vec_fill(n, false)
+        var queue = vec(i32)(0)
+        for i in range(n):
+            for j in range(edges[i].len):
+                var c = edges[i][j]
+                if c >= 0 and c < n:
+                    rev[c].push(i)
+            if fsp_all_finished(nodes[i]):
+                can[i] = true
+                queue.push(i)
+        var qh = 0
+        for qh < queue.len:
+            var cur = queue[qh]
+            qh += 1
+            for j in range(rev[cur].len):
+                var pnode = rev[cur][j]
+                if !can[pnode]:
+                    can[pnode] = true
+                    queue.push(pnode)
+        for i in range(n):
+            if !can[i]:
+                fsp_model_error(
+                    ck,
+                    "E0606",
+                    "`terminates()` violated in group `" + g.name + "`",
+                    g.span,
+                    nodes,
+                    i
+                )
+                break
+    for ci in range(g.group_checks.len):
+        var chk = g.group_checks[ci]
+        if chk.name != "reachable" and chk.name != "never":
+            continue
+        if chk.args.len != 1:
+            continue
+        var a = chk.args[0]
+        if a.tag != ast.ExprTag.Member or a.a.tag != ast.ExprTag.Var:
+            continue
+        var fp = -1
+        for i in range(pros.len):
+            if pros[i].name == a.a.text:
+                fp = i
+        if fp < 0:
+            continue
+        var pro = ck.p.fsp_pros[pros[fp].pro_id]
+        var sidx = -1
+        for i in range(pro.states.len):
+            if pro.states[i].name == a.text:
+                sidx = i
+        if sidx < 0:
+            continue
+        var reached_idx = -1
+        for i in range(nodes.len):
+            if nodes[i].tags[fp] == sidx:
+                reached_idx = i
+                break
+        if chk.name == "reachable" and reached_idx < 0:
+            diag.error(
+                ck.d,
+                "E0607",
+                "state `" + a.text + "` of instance `" + a.a.text
+                + "` is not reachable",
+                chk.span
+            )
+        if chk.name == "never" and reached_idx >= 0:
+            fsp_model_error(
+                ck,
+                "E0607",
+                "state `" + a.text + "` of instance `" + a.a.text
+                + "` is reachable but declared `never`",
+                chk.span,
+                nodes,
+                reached_idx
+            )
+
+fn fsp_check_group_models(ck ref Checker):
+    for gi in range(ck.group_defs.len):
+        fsp_check_group_model(ck, gi)

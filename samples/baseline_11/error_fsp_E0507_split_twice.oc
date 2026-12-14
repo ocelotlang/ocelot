@@ -1,0 +1,17 @@
+enum M:
+    Hi
+
+pro p(inp recv chan(M)):
+    state S:
+        on inp:
+            Hi:
+                stop
+            closed:
+                stop
+
+fn main():
+    var c = chan(M)(1)
+    var a = spawn p(c)
+    var b = spawn p(c)
+    a.join()
+    b.join()

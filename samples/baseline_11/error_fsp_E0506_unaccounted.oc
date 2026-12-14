@@ -1,0 +1,16 @@
+enum M:
+    Hi
+
+enum G:
+    Go
+
+pro p(inp recv chan(M), gate recv chan(G)):
+    state S:
+        on inp:
+            Hi:
+                stop
+            closed:
+                stop
+
+fn main():
+    pass

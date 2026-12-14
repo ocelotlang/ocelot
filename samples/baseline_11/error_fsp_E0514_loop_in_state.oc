@@ -1,0 +1,11 @@
+enum M:
+    Hi
+
+pro p(out send chan(M)):
+    state S:
+        for i in range(2):
+            pass
+        go S
+
+fn main():
+    pass

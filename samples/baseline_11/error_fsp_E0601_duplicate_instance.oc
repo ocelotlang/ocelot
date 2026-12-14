@@ -1,0 +1,11 @@
+pro p():
+    state S:
+        stop
+
+group g():
+    run:
+        x = p()
+        x = p()
+
+fn main():
+    pass
