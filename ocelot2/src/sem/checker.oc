@@ -1346,7 +1346,10 @@ fn check_expr(ctx ref FnCtx, e ref ast.Expr) ref typed.TExpr:
                 ck.d,
                 "`pure fn` may only call other `pure` functions and may not mutate shared state"
             )
-            diag.add_help(ck.d, "remove the operation, or drop `pure` from the declaration")
+            diag.add_help(
+                ck.d,
+                "remove the operation, or drop `pure` from the declaration"
+            )
         var inner = check_expr(ctx, e.a)
         var out = typed.texpr_base(
             typed.TExprTag.Spawn,
