@@ -1,0 +1,827 @@
+## Renders the parsed syntax tree in the same shape as the Rust driver's `ast` output.
+
+use ast
+use util
+
+const RESET = "\x1b[0m"
+const TREE = "\x1b[90m"
+const KEYWORD = "\x1b[1;34m"
+const NAME = "\x1b[1;36m"
+const TYPE = "\x1b[36m"
+const LITERAL = "\x1b[32m"
+const FIELD = "\x1b[94m"
+const OPERATOR = "\x1b[1;37m"
+
+extern "C" fn snprintf(buf ptr(u8), n usize, fmt str, ...) i32 :: "snprintf"
+extern "C" fn strtod(s str, end ptr(u8)) f64 :: "strtod"
+
+type Node:
+    text     str
+    children vec(ref Node)
+
+fn node_vec() vec(ref Node):
+    return vec(ref Node)(0)
+
+fn leaf(text str) ref Node:
+    return make Node(text, node_vec())
+
+fn branch(text str, children vec(ref Node)) ref Node:
+    return make Node(text, children)
+
+fn paint(color bool, style str, text str) str:
+    if color and text.len > 0:
+        return style + text + RESET
+    return text
+
+fn keyword(color bool, text str) str:
+    return paint(color, KEYWORD, text)
+
+fn name_text(color bool, text str) str:
+    return paint(color, NAME, text)
+
+fn ty_text(color bool, text str) str:
+    return paint(color, TYPE, text)
+
+fn literal(color bool, text str) str:
+    return paint(color, LITERAL, text)
+
+fn field_text(color bool, text str) str:
+    return paint(color, FIELD, text)
+
+fn operator_text(color bool, text str) str:
+    return paint(color, OPERATOR, text)
+
+fn tree_text(color bool, text str) str:
+    return paint(color, TREE, text)
+
+export fn dump(m ref ast.Module, path str, color bool) str:
+    var root = branch(
+        keyword(color, "module") + " " + name_text(color, path),
+        node_vec()
+    )
+    for i in range(m.items.len):
+        root.children.push(item_node(m.items[i], color))
+    for i in range(m.stmts.len):
+        root.children.push(stmt_node(m.stmts[i], color))
+    var out = vec(u8)(0)
+    render(root, "", true, true, color, out)
+    return out.to_str()
+
+fn render(
+    node   ref Node,
+    prefix str,
+    last   bool,
+    root   bool,
+    color  bool,
+    out    vec(u8)
+):
+    if root:
+        write_line(out, node.text)
+    else:
+        var connector = "├── "
+        if last:
+            connector = "└── "
+        write_line(out, tree_text(color, prefix) + tree_text(color, connector) + node.text)
+    var child_prefix = ""
+    if !root:
+        if last:
+            child_prefix = prefix + "    "
+        else:
+            child_prefix = prefix + "│   "
+    var count = node.children.len
+    for i in range(count):
+        render(node.children[i], child_prefix, i + 1 == count, false, color, out)
+
+fn write_line(out vec(u8), text str):
+    util.push_text(out, text)
+    out.push(10)
+
+fn labelled(color bool, label str, node ref Node) ref Node:
+    return make Node(field_text(color, label) + ": " + node.text, node.children)
+
+fn body_node(color bool, label str, stmts vec(ref ast.Stmt)) ref Node:
+    var children = node_vec()
+    for i in range(stmts.len):
+        children.push(stmt_node(stmts[i], color))
+    return branch(field_text(color, label), children)
+
+fn generic_node(g ref ast.GenericParam, color bool) ref Node:
+    var text = field_text(color, "generic") + " " + name_text(color, g.name)
+    if g.value_ty.tag != ast.TypeTag.None:
+        text = text + tree_text(color, ":") + " " + type_text(g.value_ty, color)
+    return leaf(text)
+
+fn param_node(p ref ast.Param, color bool) ref Node:
+    return leaf(
+        field_text(color, "param") + " " + name_text(color, p.name) + ": "
+        + type_text(p.ty, color)
+    )
+
+fn where_node(w ref ast.WhereClause, color bool) ref Node:
+    var constraint = ty_text(color, w.trait_name)
+    if w.fn_sig.tag != ast.TypeTag.None:
+        constraint = type_text(w.fn_sig, color)
+    return leaf(
+        field_text(color, "where") + " " + name_text(color, w.param) + ": " + constraint
+    )
+
+fn flag(color bool, exported bool) str:
+    if exported:
+        return keyword(color, "export") + " "
+    return ""
+
+fn item_node(item ref ast.Item, color bool) ref Node:
+    if item.tag == ast.ItemTag.Const:
+        var node = branch(
+            flag(color, item.is_exported) + keyword(color, "const") + " "
+            + name_text(color, item.name),
+            node_vec()
+        )
+        if item.ty.tag != ast.TypeTag.None:
+            node.children.push(
+                leaf(field_text(color, "type") + ": " + type_text(item.ty, color))
+            )
+        node.children.push(labelled(color, "value", expr_node(item.value, color)))
+        return node
+    if item.tag == ast.ItemTag.Fn:
+        return fn_node(item, color)
+    if item.tag == ast.ItemTag.Struct:
+        var node = branch(
+            flag(color, item.is_exported) + keyword(color, "type") + " "
+            + name_text(color, item.name),
+            node_vec()
+        )
+        for i in range(item.generics.len):
+            node.children.push(generic_node(item.generics[i], color))
+        for i in range(item.fields.len):
+            var f = item.fields[i]
+            node.children.push(
+                leaf(
+                    field_text(color, "field") + " " + name_text(color, f.name) + ": "
+                    + type_text(f.ty, color)
+                )
+            )
+        return node
+    if item.tag == ast.ItemTag.Enum:
+        var node = branch(
+            flag(color, item.is_exported) + keyword(color, "enum") + " "
+            + name_text(color, item.name),
+            node_vec()
+        )
+        for i in range(item.generics.len):
+            node.children.push(generic_node(item.generics[i], color))
+        for i in range(item.variants.len):
+            var v = item.variants[i]
+            var text = field_text(color, "variant") + " " + name_text(color, v.name)
+            if v.payload.tag != ast.TypeTag.None:
+                text = text + tree_text(color, "(") + type_text(v.payload, color)
+                    + tree_text(color, ")")
+            node.children.push(leaf(text))
+        return node
+    if item.tag == ast.ItemTag.Trait:
+        var node = branch(
+            flag(color, item.is_exported) + keyword(color, "trait") + " "
+            + name_text(color, item.name),
+            node_vec()
+        )
+        for i in range(item.generics.len):
+            node.children.push(generic_node(item.generics[i], color))
+        for i in range(item.methods.len):
+            node.children.push(fn_node(item.methods[i], color))
+        return node
+    if item.tag == ast.ItemTag.Inst:
+        var node = branch(
+            keyword(color, "inst") + " " + ty_text(color, item.name) + " "
+            + keyword(color, "of") + " " + type_text(item.ty, color),
+            node_vec()
+        )
+        for i in range(item.generics.len):
+            node.children.push(generic_node(item.generics[i], color))
+        for i in range(item.where_clauses.len):
+            node.children.push(where_node(item.where_clauses[i], color))
+        for i in range(item.methods.len):
+            node.children.push(fn_node(item.methods[i], color))
+        return node
+    if item.tag == ast.ItemTag.Test:
+        var children = node_vec()
+        children.push(body_node(color, "body", item.body))
+        return branch(
+            keyword(color, "test") + " " + literal(color, debug_str(item.name)),
+            children
+        )
+    if item.tag == ast.ItemTag.Use:
+        return leaf(
+            keyword(color, "use") + " " + name_text(color, use_path(item))
+        )
+    if item.tag == ast.ItemTag.Extern:
+        var node = branch(
+            flag(color, item.is_exported) + keyword(color, "extern") + " "
+            + literal(color, debug_str(item.abi)) + " " + keyword(color, "fn") + " "
+            + name_text(color, item.name),
+            node_vec()
+        )
+        node.children.push(
+            leaf(
+                field_text(color, "symbol") + ": " + literal(color, debug_str(item.symbol))
+            )
+        )
+        for i in range(item.params.len):
+            node.children.push(param_node(item.params[i], color))
+        if item.variadic:
+            node.children.push(leaf(keyword(color, "variadic")))
+        if item.ret.tag != ast.TypeTag.None:
+            node.children.push(
+                leaf(field_text(color, "ret") + ": " + type_text(item.ret, color))
+            )
+        return node
+    if item.tag == ast.ItemTag.TopIf:
+        return top_if_node(item, color)
+    return leaf("")
+
+fn use_path(item ref ast.Item) str:
+    var out = ""
+    for i in range(item.path.len):
+        if i > 0:
+            out = out + "/"
+        out = out + item.path[i]
+    return out
+
+fn fn_node(function ref ast.Item, color bool) ref Node:
+    var prefix = ""
+    if function.is_exported:
+        prefix = prefix + keyword(color, "export") + " "
+    if function.is_pure:
+        prefix = prefix + keyword(color, "pure") + " "
+    if function.is_static:
+        prefix = prefix + keyword(color, "static") + " "
+    var node = branch(
+        prefix + keyword(color, "fn") + " " + name_text(color, function.name),
+        node_vec()
+    )
+    for i in range(function.generics.len):
+        node.children.push(generic_node(function.generics[i], color))
+    for i in range(function.params.len):
+        node.children.push(param_node(function.params[i], color))
+    if function.ret.tag != ast.TypeTag.None:
+        node.children.push(
+            leaf(field_text(color, "ret") + ": " + type_text(function.ret, color))
+        )
+    for i in range(function.where_clauses.len):
+        node.children.push(where_node(function.where_clauses[i], color))
+    if function.has_body:
+        node.children.push(body_node(color, "body", function.body))
+    return node
+
+fn top_if_node(item ref ast.Item, color bool) ref Node:
+    var node = branch(keyword(color, "static if"), node_vec())
+    for i in range(item.branches.len):
+        var b = item.branches[i]
+        if i == 0:
+            node.children.push(labelled(color, "cond", expr_node(b.cond, color)))
+            push_top_block(node, b.block, color)
+        else:
+            var part = branch(keyword(color, "elif"), node_vec())
+            part.children.push(labelled(color, "cond", expr_node(b.cond, color)))
+            push_top_block(part, b.block, color)
+            node.children.push(part)
+    var block = item.else_block
+    if block.items.len > 0 or block.stmts.len > 0:
+        var part = branch(keyword(color, "else"), node_vec())
+        push_top_block(part, block, color)
+        node.children.push(part)
+    return node
+
+fn push_top_block(parent ref Node, block ref ast.TopBlock, color bool):
+    for i in range(block.items.len):
+        parent.children.push(item_node(block.items[i], color))
+    for i in range(block.stmts.len):
+        parent.children.push(stmt_node(block.stmts[i], color))
+
+fn stmt_node(s ref ast.Stmt, color bool) ref Node:
+    if s.tag == ast.StmtTag.Var:
+        var node = branch(
+            keyword(color, "var") + " " + name_text(color, s.name),
+            node_vec()
+        )
+        if s.ty.tag != ast.TypeTag.None:
+            node.children.push(
+                leaf(field_text(color, "type") + ": " + type_text(s.ty, color))
+            )
+        if s.value != 0 as ref ast.Expr:
+            node.children.push(labelled(color, "value", expr_node(s.value, color)))
+        if s.else_body.len > 0:
+            node.children.push(body_node(color, "else", s.else_body))
+        return node
+    if s.tag == ast.StmtTag.Assign:
+        var children = node_vec()
+        children.push(labelled(color, "target", expr_node(s.target, color)))
+        children.push(labelled(color, "value", expr_node(s.value, color)))
+        return branch(
+            keyword(color, "assign") + " " + operator_text(color, assign_op_text(s.op)),
+            children
+        )
+    if s.tag == ast.StmtTag.Expr:
+        return expr_node(s.value, color)
+    if s.tag == ast.StmtTag.Return:
+        if s.value == 0 as ref ast.Expr:
+            return leaf(keyword(color, "return"))
+        var children = node_vec()
+        children.push(labelled(color, "value", expr_node(s.value, color)))
+        return branch(keyword(color, "return"), children)
+    if s.tag == ast.StmtTag.If:
+        return if_node("if", s.branches, s.else_body, color)
+    if s.tag == ast.StmtTag.While:
+        var children = node_vec()
+        children.push(labelled(color, "cond", expr_node(s.cond, color)))
+        children.push(body_node(color, "body", s.body))
+        return branch(keyword(color, "while"), children)
+    if s.tag == ast.StmtTag.For:
+        var children = node_vec()
+        children.push(labelled(color, "iter", expr_node(s.iter, color)))
+        children.push(body_node(color, "body", s.body))
+        return branch(keyword(color, "for") + " " + name_text(color, s.name), children)
+    if s.tag == ast.StmtTag.ParFor:
+        var children = node_vec()
+        children.push(labelled(color, "iter", expr_node(s.iter, color)))
+        if s.reduce_clause != 0 as ref ast.ReduceClause:
+            var rc = s.reduce_clause
+            children.push(
+                leaf(
+                    field_text(color, "reduce") + " "
+                    + operator_text(color, bin_op_text(rc.op)) + "=" + " "
+                    + name_text(color, rc.var_name)
+                )
+            )
+        children.push(body_node(color, "body", s.body))
+        return branch(
+            keyword(color, "par") + " " + keyword(color, "for") + " "
+            + name_text(color, s.name),
+            children
+        )
+    if s.tag == ast.StmtTag.With:
+        var children = node_vec()
+        children.push(labelled(color, "lock", expr_node(s.target, color)))
+        children.push(body_node(color, "body", s.body))
+        return branch(keyword(color, "with") + " " + name_text(color, s.name), children)
+    if s.tag == ast.StmtTag.Defer:
+        var children = node_vec()
+        children.push(body_node(color, "body", s.body))
+        return branch(keyword(color, "defer"), children)
+    if s.tag == ast.StmtTag.ParBlock:
+        var children = node_vec()
+        for i in range(s.body.len):
+            var e = s.body[i]
+            children.push(
+                labelled(
+                    color,
+                    "task " + util.int_text((i + 1) as i64),
+                    expr_node(e.value, color)
+                )
+            )
+        return branch(keyword(color, "par"), children)
+    if s.tag == ast.StmtTag.StaticIf:
+        return if_node("static if", s.branches, s.else_body, color)
+    if s.tag == ast.StmtTag.StaticFor:
+        var children = node_vec()
+        children.push(labelled(color, "iter", expr_node(s.iter, color)))
+        children.push(body_node(color, "body", s.body))
+        return branch(
+            keyword(color, "static") + " " + keyword(color, "for") + " "
+            + name_text(color, s.name),
+            children
+        )
+    if s.tag == ast.StmtTag.Match:
+        var node = branch(keyword(color, "match"), node_vec())
+        node.children.push(labelled(color, "value", expr_node(s.value, color)))
+        for i in range(s.arms.len):
+            var arm = s.arms[i]
+            var children = node_vec()
+            children.push(labelled(color, "pattern", pattern_node(arm.pattern, color)))
+            children.push(body_node(color, "body", arm.body))
+            node.children.push(branch(field_text(color, "arm"), children))
+        return node
+    if s.tag == ast.StmtTag.Break:
+        return leaf(keyword(color, "break"))
+    if s.tag == ast.StmtTag.Continue:
+        return leaf(keyword(color, "continue"))
+    if s.tag == ast.StmtTag.Pass:
+        return leaf(keyword(color, "pass"))
+    if s.tag == ast.StmtTag.Assert:
+        var children = node_vec()
+        children.push(labelled(color, "cond", expr_node(s.cond, color)))
+        return branch(keyword(color, "assert"), children)
+    if s.tag == ast.StmtTag.StaticAssert:
+        var children = node_vec()
+        children.push(labelled(color, "cond", expr_node(s.cond, color)))
+        return branch(keyword(color, "static") + " " + keyword(color, "assert"), children)
+    return leaf("")
+
+fn if_node(
+    label    str,
+    branches vec(ref ast.Branch),
+    else_body vec(ref ast.Stmt),
+    color    bool
+) ref Node:
+    var node = branch(keyword(color, label), node_vec())
+    for i in range(branches.len):
+        var b = branches[i]
+        if i == 0:
+            node.children.push(labelled(color, "cond", expr_node(b.cond, color)))
+            node.children.push(body_node(color, "then", b.body))
+        else:
+            var part = branch(keyword(color, "elif"), node_vec())
+            part.children.push(labelled(color, "cond", expr_node(b.cond, color)))
+            part.children.push(body_node(color, "then", b.body))
+            node.children.push(part)
+    if else_body.len > 0:
+        node.children.push(body_node(color, "else", else_body))
+    return node
+
+fn pattern_node(p ref ast.Pattern, color bool) ref Node:
+    if p.tag == ast.PatternTag.Variant:
+        var text = field_text(color, "variant") + " " + name_text(color, p.name)
+        if p.names.len > 0:
+            var names = ""
+            for i in range(p.names.len):
+                if i > 0:
+                    names = names + tree_text(color, ",") + " "
+                names = names + name_text(color, p.names[i])
+            text = text + tree_text(color, "(") + names + tree_text(color, ")")
+        return leaf(text)
+    return leaf(tree_text(color, "_"))
+
+fn expr_node(e ref ast.Expr, color bool) ref Node:
+    if e.tag == ast.ExprTag.Int:
+        var text = util.int_text(e.ival)
+        if e.text2 != "":
+            text = e.text2
+        elif e.ival < 0:
+            text = util.uint_text(e.ival as u64)
+        return leaf(field_text(color, "int") + " " + literal(color, text))
+    if e.tag == ast.ExprTag.Float:
+        return leaf(
+            field_text(color, "float") + " " + literal(color, debug_float(e.fval))
+        )
+    if e.tag == ast.ExprTag.Str:
+        return leaf(
+            field_text(color, "str") + " " + literal(color, debug_str(e.text))
+        )
+    if e.tag == ast.ExprTag.Rune:
+        return leaf(
+            field_text(color, "rune") + " " + literal(color, "U+" + hex4(e.rval))
+        )
+    if e.tag == ast.ExprTag.Bool:
+        var text = "false"
+        if e.rval != 0:
+            text = "true"
+        return leaf(field_text(color, "bool") + " " + literal(color, text))
+    if e.tag == ast.ExprTag.Var:
+        return leaf(field_text(color, "var") + " " + name_text(color, e.text))
+    if e.tag == ast.ExprTag.Unary:
+        var children = node_vec()
+        children.push(labelled(color, "operand", expr_node(e.a, color)))
+        return branch(
+            field_text(color, "unary") + " " + operator_text(color, un_op_text(e.unop)),
+            children
+        )
+    if e.tag == ast.ExprTag.Binary:
+        var children = node_vec()
+        children.push(labelled(color, "lhs", expr_node(e.a, color)))
+        children.push(labelled(color, "rhs", expr_node(e.b, color)))
+        return branch(
+            field_text(color, "binary") + " " + operator_text(color, bin_op_text(e.op)),
+            children
+        )
+    if e.tag == ast.ExprTag.Call:
+        var node = branch(field_text(color, "call"), node_vec())
+        node.children.push(labelled(color, "callee", expr_node(e.a, color)))
+        for i in range(e.list.len):
+            node.children.push(
+                labelled(
+                    color,
+                    "arg " + util.int_text((i + 1) as i64),
+                    expr_node(e.list[i], color)
+                )
+            )
+        return node
+    if e.tag == ast.ExprTag.Index:
+        var children = node_vec()
+        children.push(labelled(color, "base", expr_node(e.a, color)))
+        children.push(labelled(color, "index", expr_node(e.b, color)))
+        return branch(field_text(color, "index"), children)
+    if e.tag == ast.ExprTag.Member:
+        var children = node_vec()
+        children.push(labelled(color, "base", expr_node(e.a, color)))
+        return branch(
+            field_text(color, "member") + " " + name_text(color, e.text),
+            children
+        )
+    if e.tag == ast.ExprTag.Cast:
+        var children = node_vec()
+        children.push(labelled(color, "value", expr_node(e.a, color)))
+        children.push(
+            leaf(field_text(color, "type") + ": " + type_text(e.ty, color))
+        )
+        return branch(field_text(color, "cast"), children)
+    if e.tag == ast.ExprTag.Make:
+        var node = branch(
+            field_text(color, "make") + " " + type_text(e.ty, color),
+            node_vec()
+        )
+        for i in range(e.list.len):
+            node.children.push(
+                labelled(
+                    color,
+                    "arg " + util.int_text((i + 1) as i64),
+                    expr_node(e.list[i], color)
+                )
+            )
+        return node
+    if e.tag == ast.ExprTag.List:
+        var children = node_vec()
+        for i in range(e.list.len):
+            children.push(
+                labelled(
+                    color,
+                    "item " + util.int_text((i + 1) as i64),
+                    expr_node(e.list[i], color)
+                )
+            )
+        return branch(field_text(color, "list"), children)
+    if e.tag == ast.ExprTag.VecLiteral:
+        var node = branch(
+            field_text(color, "vec literal") + " " + type_text(e.ty, color),
+            node_vec()
+        )
+        for i in range(e.list.len):
+            node.children.push(
+                labelled(
+                    color,
+                    "item " + util.int_text((i + 1) as i64),
+                    expr_node(e.list[i], color)
+                )
+            )
+        return node
+    if e.tag == ast.ExprTag.ListComp:
+        var children = node_vec()
+        children.push(labelled(color, "value", expr_node(e.a, color)))
+        children.push(
+            leaf(field_text(color, "binding") + ": " + name_text(color, e.text))
+        )
+        children.push(labelled(color, "iter", expr_node(e.b, color)))
+        return branch(field_text(color, "list comp"), children)
+    if e.tag == ast.ExprTag.Spawn:
+        var children = node_vec()
+        children.push(labelled(color, "body", expr_node(e.a, color)))
+        return branch(field_text(color, "spawn"), children)
+    if e.tag == ast.ExprTag.Static:
+        var children = node_vec()
+        children.push(labelled(color, "body", expr_node(e.a, color)))
+        return branch(field_text(color, "static"), children)
+    if e.tag == ast.ExprTag.Try:
+        var children = node_vec()
+        children.push(labelled(color, "body", expr_node(e.a, color)))
+        return branch(field_text(color, "try"), children)
+    if e.tag == ast.ExprTag.Spread:
+        var children = node_vec()
+        children.push(labelled(color, "body", expr_node(e.a, color)))
+        return branch(field_text(color, "spread"), children)
+    return leaf("")
+
+fn type_text(t ref ast.TypeExpr, color bool) str:
+    if t.tag == ast.TypeTag.Name:
+        var text = ty_text(color, t.name)
+        if t.args.len > 0:
+            var args = ""
+            for i in range(t.args.len):
+                if i > 0:
+                    args = args + tree_text(color, ",") + " "
+                args = args + type_text(t.args[i], color)
+            text = text + tree_text(color, "(") + args + tree_text(color, ")")
+        return text
+    if t.tag == ast.TypeTag.Ref:
+        return keyword(color, "ref") + " " + type_text(t.inner, color)
+    if t.tag == ast.TypeTag.Slice:
+        return tree_text(color, "[") + type_text(t.inner, color) + tree_text(color, "]")
+    if t.tag == ast.TypeTag.Fn:
+        var params = ""
+        for i in range(t.params.len):
+            if i > 0:
+                params = params + tree_text(color, ",") + " "
+            params = params + type_text(t.params[i], color)
+        var text = keyword(color, "fn") + tree_text(color, "(") + params
+            + tree_text(color, ")")
+        if t.ret.tag != ast.TypeTag.None:
+            text = text + " " + keyword(color, "->") + " " + type_text(t.ret, color)
+        return text
+    if t.tag == ast.TypeTag.Infer:
+        return tree_text(color, "_")
+    if t.tag == ast.TypeTag.Value:
+        return literal(color, util.int_text(t.value))
+    return ""
+
+fn assign_op_text(op ast.AssignOp) str:
+    if op == ast.AssignOp.Add:
+        return "+="
+    if op == ast.AssignOp.Sub:
+        return "-="
+    if op == ast.AssignOp.Mul:
+        return "*="
+    if op == ast.AssignOp.Div:
+        return "/="
+    if op == ast.AssignOp.Rem:
+        return "%="
+    return "="
+
+fn un_op_text(op ast.UnOp) str:
+    if op == ast.UnOp.Neg:
+        return "-"
+    if op == ast.UnOp.Not:
+        return "!"
+    return "~"
+
+fn bin_op_text(op ast.Op) str:
+    if op == ast.Op.Add:
+        return "+"
+    if op == ast.Op.Sub:
+        return "-"
+    if op == ast.Op.Mul:
+        return "*"
+    if op == ast.Op.Div:
+        return "/"
+    if op == ast.Op.Rem:
+        return "%"
+    if op == ast.Op.Eq:
+        return "=="
+    if op == ast.Op.Ne:
+        return "!="
+    if op == ast.Op.Lt:
+        return "<"
+    if op == ast.Op.Le:
+        return "<="
+    if op == ast.Op.Gt:
+        return ">"
+    if op == ast.Op.Ge:
+        return ">="
+    if op == ast.Op.And:
+        return "&&"
+    if op == ast.Op.Or:
+        return "||"
+    if op == ast.Op.BitAnd:
+        return "&"
+    if op == ast.Op.BitOr:
+        return "|"
+    if op == ast.Op.BitXor:
+        return "^"
+    if op == ast.Op.Shl:
+        return "<<"
+    if op == ast.Op.Shr:
+        return ">>"
+    return "is"
+
+fn hex4(value i32) str:
+    var digits = "0123456789ABCDEF"
+    var out = vec(u8)(0)
+    var started = false
+    var shift = 20
+    for shift >= 0:
+        var nib = (value >> shift) & 15
+        if nib != 0 or started or shift == 12:
+            out.push(digits.ptr()[nib])
+            started = true
+        shift -= 4
+    return out.to_str()
+
+fn debug_str(s str) str:
+    var out = vec(u8)(0)
+    out.push(34)
+    var p = s.ptr()
+    for i in range(s.len):
+        var b = p[i]
+        if b == 34:
+            out.push(92)
+            out.push(34)
+        elif b == 92:
+            out.push(92)
+            out.push(92)
+        elif b == 10:
+            out.push(92)
+            out.push(110)
+        elif b == 13:
+            out.push(92)
+            out.push(114)
+        elif b == 9:
+            out.push(92)
+            out.push(116)
+        elif b == 0:
+            out.push(92)
+            out.push(48)
+        elif b < 32 or b == 127:
+            out.push(92)
+            out.push(117)
+            out.push(123)
+            util.push_text(out, hex_lower(b as i32))
+            out.push(125)
+        else:
+            out.push(b)
+    out.push(34)
+    return out.to_str()
+
+fn hex_lower(value i32) str:
+    var digits = "0123456789abcdef"
+    if value == 0:
+        return "0"
+    var out = vec(u8)(0)
+    var v = value
+    var started = false
+    var shift = 20
+    for shift >= 0:
+        var nib = (v >> shift) & 15
+        if nib != 0 or started:
+            out.push(digits.ptr()[nib])
+            started = true
+        shift -= 4
+    return out.to_str()
+
+fn debug_float(v f64) str:
+    if v != v:
+        return "NaN"
+    var text = ""
+    var precision = 0
+    for precision <= 16:
+        var buf = vec(u8)(64)
+        var fmt = "%." + util.int_text(precision as i64) + "e"
+        var n = snprintf(buf.ptr(), 63, fmt, v)
+        if n > 0:
+            var s = util.str_sub(buf.to_str(), 0, n)
+            var back = strtod(s, 0 as ptr(u8))
+            if back == v:
+                text = s
+                break
+        precision += 1
+    if text == "":
+        return util.int_text(v as i64) + ".0"
+    return rust_float(text)
+
+fn rust_float(s str) str:
+    var sign = ""
+    var at = 0
+    if s.len > 0 and s.ptr()[0] == 45:
+        sign = "-"
+        at = 1
+    var epos = util.str_index(s, "e")
+    var mantissa = util.str_sub(s, at, epos)
+    var exp = parse_exp(s, epos + 1)
+    var digits = ""
+    for i in range(mantissa.len):
+        var b = mantissa.ptr()[i]
+        if b != 46:
+            digits = digits + util.str_sub(mantissa, i as i32, i as i32 + 1)
+    var out = sign
+    if exp >= 16 or exp <= -5:
+        out = out + util.str_sub(digits, 0, 1)
+        if digits.len > 1:
+            out = out + "." + util.str_sub(digits, 1, digits.len as i32)
+        out = out + "e" + util.int_text(exp)
+        return out
+    if exp >= 0:
+        var int_len = exp + 1
+        var int_part = ""
+        for i in range(int_len):
+            if i < digits.len as i32:
+                int_part = int_part + util.str_sub(digits, i, i + 1)
+            else:
+                int_part = int_part + "0"
+        out = out + int_part
+    else:
+        out = out + "0."
+        for i in range(-exp - 1):
+            out = out + "0"
+        out = out + digits
+        return out
+    if digits.len as i32 > exp + 1:
+        out = out + "." + util.str_sub(digits, exp + 1, digits.len as i32)
+    else:
+        out = out + ".0"
+    return out
+
+fn parse_exp(s str, start i32) i32:
+    var at = start
+    var negative = false
+    if at < s.len as i32:
+        var b = s.ptr()[at]
+        if b == 43:
+            at += 1
+        elif b == 45:
+            negative = true
+            at += 1
+    var value = 0
+    for at < s.len as i32:
+        var b = s.ptr()[at]
+        if b < 48 or b > 57:
+            break
+        value = value * 10 + (b - 48) as i32
+        at += 1
+    if negative:
+        return -value
+    return value

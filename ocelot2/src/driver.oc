@@ -3,31 +3,80 @@
 use checker
 use cgen
 use diag
+use display
 use ir
+use lexer
 use loader
+use parser
 use util
 
+extern "C" fn oc_stdio_write(text str) bool :: "oc_stdio_write"
+extern "C" fn isatty(fd i32) i32 :: "isatty"
+
 type Options:
-    cmd         str
-    file        str
-    output      str
-    cc          str
-    keep        bool
-    run_tests   bool
-    emit_ir     bool
-    emit_c      bool
-    target_os   str
-    target_arch str
+    cmd          str
+    file         str
+    output       str
+    cc           str
+    keep         bool
+    run_tests    bool
+    emit_ir      bool
+    emit_c       bool
+    target_os    str
+    target_arch  str
+    diag_format  str
+    color        str
+    ascii        bool
+    werror       bool
+    deterministic bool
+    gc_verify    bool
+    threads      str
+    native       bool
+    opt          i32
+    profile_name str
+    write        bool
+    fix          bool
+    markdown     bool
+    version      bool
+    verbose      i32
+    explain      str
+    err          str
 
 export fn run() i32:
-    var opts = parse_args()
+    var args = util.cli_args()
+    if args.len <= 1:
+        usage()
+        return 0
+    var opts = parse_args(args)
+    if opts.err != "":
+        util.eprint("ocelot: " + opts.err)
+        return 2
+    if opts.version:
+        print("ocelot 0.1.0 (unknown)")
+        return 0
+    if opts.cmd == "help":
+        usage()
+        return 0
+    if opts.cmd == "ast":
+        if opts.file == "":
+            usage()
+            util.eprint("ocelot: no input file")
+            return 2
+        return run_ast(opts)
+    if opts.cmd == "explain":
+        print(explain(opts.explain))
+        return 0
     if opts.file == "":
         usage()
+        util.eprint("ocelot: no input file")
+        return 2
+    if !is_supported(opts.cmd):
+        util.eprint("ocelot: unsupported command `" + opts.cmd + "`")
         return 2
     var d = diag.diags_new()
     var loaded = loader.load(opts.file, d, opts.target_os, opts.target_arch)
     if diag.has_errors(d):
-        diag.print_diagnostics(d, loaded.paths, loaded.texts)
+        diag.print_diagnostics(d, loaded.paths, loaded.texts, opts.diag_format == "short")
         return 1
     var module_name = util.basename(opts.file)
     var dot = util.str_index(module_name, ".")
@@ -45,20 +94,52 @@ export fn run() i32:
         false
     )
     if diag.has_errors(d):
-        diag.print_diagnostics(d, loaded.paths, loaded.texts)
+        diag.print_diagnostics(d, loaded.paths, loaded.texts, opts.diag_format == "short")
         return 1
     var m = ir.lower_program(p)
     if opts.emit_ir:
-        print(ir.dump(m, p.ts))
+        write_out(ir.dump(m, p.ts))
         return 0
     var source = cgen.emit_c(p, m, loaded.paths, loaded.texts)
     if opts.emit_c:
-        print(source)
+        write_out(source)
         return 0
     return build(opts, source)
 
-fn parse_args() ref Options:
-    var args = util.cli_args()
+fn is_supported(cmd str) bool:
+    return cmd == "run" or cmd == "jit" or cmd == "build" or cmd == "test"
+        or cmd == "prof" or cmd == "emit-c" or cmd == "emit-ir"
+
+fn run_ast(opts ref Options) i32:
+    var file = opts.file
+    var text = util.read_text(file) else:
+        util.eprint("ocelot: cannot read " + file)
+        return 2
+    var d = diag.diags_new()
+    var tokens = lexer.lex(0, text, d)
+    var module = parser.parse(0, tokens, d)
+    var failed = diag.has_errors(d)
+    var paths = vec(str)(0)
+    paths.push(file)
+    var texts = vec(str)(0)
+    texts.push(text)
+    diag.print_diagnostics(d, paths, texts, opts.diag_format == "short")
+    write_out(display.dump(module, file, color_enabled(opts)))
+    if failed:
+        return 1
+    return 0
+
+fn color_enabled(opts ref Options) bool:
+    if opts.color == "always":
+        return true
+    if opts.color == "never":
+        return false
+    return isatty(1) != 0
+
+fn write_out(text str):
+    oc_stdio_write(text)
+
+fn parse_args(args vec(str)) ref Options:
     var o = make Options(
         "run",
         "",
@@ -69,21 +150,42 @@ fn parse_args() ref Options:
         false,
         false,
         "linux",
-        "x86_64"
+        "x86_64",
+        "pretty",
+        "auto",
+        false,
+        false,
+        false,
+        false,
+        "",
+        false,
+        0,
+        "dev",
+        false,
+        false,
+        false,
+        false,
+        0,
+        "",
+        ""
     )
     var i = 1
     if i < args.len:
         var first = args[i]
-        if first == "run" or first == "jit" or first == "build" or first == "test"
-            or first == "emit-c" or first == "emit-ir":
+        if first == "help" or first == "-h" or first == "-help":
+            o.cmd = "help"
+            return o
+        if is_command(first):
             o.cmd = first
-            if first == "test":
-                o.run_tests = true
-            if first == "emit-c":
-                o.emit_c = true
-            if first == "emit-ir":
-                o.emit_ir = true
             i += 1
+    if o.cmd == "test":
+        o.run_tests = true
+    if o.cmd == "emit-c":
+        o.emit_c = true
+    if o.cmd == "emit-ir":
+        o.emit_ir = true
+    if o.cmd == "build" or o.cmd == "prof":
+        o.profile_name = "release"
     for i < args.len:
         var a = args[i]
         if a == "-o":
@@ -106,17 +208,84 @@ fn parse_args() ref Options:
                     o.target_arch = util.str_sub(spec, slash + 1, spec.len as i32)
                 else:
                     o.target_os = spec
-        elif util.starts_with(a, "-"):
+        elif a == "-diag":
+            i += 1
+            if i < args.len:
+                o.diag_format = args[i]
+        elif a == "-color":
+            i += 1
+            if i < args.len:
+                o.color = args[i]
+        elif a == "-ascii":
+            o.ascii = true
+        elif a == "-werror":
+            o.werror = true
+        elif a == "-deterministic":
+            o.deterministic = true
+        elif a == "-gc-verify":
+            o.gc_verify = true
+        elif a == "-prof":
             pass
+        elif a == "-threads":
+            i += 1
+            if i < args.len:
+                o.threads = args[i]
+        elif a == "-native":
+            o.native = true
+        elif a == "-opt":
+            o.opt = 2
+            if i + 1 < args.len:
+                var next = args[i + 1]
+                if next.len == 1:
+                    var b = next.ptr()[0]
+                    if b >= 48 and b <= 51:
+                        i += 1
+                        o.opt = (b - 48) as i32
+        elif a == "-l":
+            i += 1
+        elif a == "-profile":
+            i += 1
+            if i < args.len:
+                o.profile_name = args[i]
+        elif a == "-w":
+            o.write = true
+        elif a == "-fix":
+            o.fix = true
+        elif a == "-md":
+            o.markdown = true
+        elif a == "-v":
+            o.version = true
+        elif a == "-version":
+            if o.cmd == "init":
+                i += 1
+            else:
+                o.version = true
+        elif a == "-vv":
+            o.verbose = 1
+        elif a == "-vvv":
+            o.verbose = 2
+        elif util.starts_with(a, "-"):
+            if takes_value(a):
+                i += 1
         else:
-            o.file = a
+            if o.cmd == "explain" and o.explain == "":
+                o.explain = a
+            elif o.file == "":
+                o.file = a
         i += 1
-    if o.output == "":
-        if o.cmd == "build":
-            o.output = "ocelot2-out"
-        else:
-            o.output = ""
     return o
+
+fn takes_value(flag str) bool:
+    return flag == "-rev" or flag == "-tag" or flag == "-vcs" or flag == "-name"
+        or flag == "-type" or flag == "-license" or flag == "-author"
+        or flag == "-entry" or flag == "-ocelot" or flag == "-ocelot-min"
+
+fn is_command(name str) bool:
+    return name == "jit" or name == "run" or name == "build" or name == "test"
+        or name == "prof" or name == "emit-c" or name == "emit-ir" or name == "ast"
+        or name == "explain" or name == "fmt" or name == "lint" or name == "doc"
+        or name == "ref" or name == "lsp" or name == "doctor" or name == "init"
+        or name == "add" or name == "remove" or name == "restore" or name == "upgrade"
 
 fn build(opts ref Options, source str) i32:
     var dir = util.trim_text(util.command_output("mktemp -d /tmp/ocelot2-XXXXXX"))
@@ -125,22 +294,25 @@ fn build(opts ref Options, source str) i32:
         util.make_dir(dir)
     var rt = find_runtime()
     if rt == "":
-        print("ocelot2: cannot find the C runtime directory (set OCELOT_RUNTIME)")
+        util.eprint("ocelot2: cannot find the C runtime directory (set OCELOT_RUNTIME)")
         return 1
     if !util.write_text(util.join_path(dir, "program.c"), source):
-        print("ocelot2: cannot write generated C")
+        util.eprint("ocelot2: cannot write generated C")
         return 1
     var files = runtime_files()
     for i in range(files.len):
         var text = util.read_text(util.join_path(rt, files[i])) else:
-            print("ocelot2: cannot read runtime file " + files[i])
+            util.eprint("ocelot2: cannot read runtime file " + files[i])
             return 1
         if !util.write_text(util.join_path(dir, files[i]), text):
-            print("ocelot2: cannot write runtime file " + files[i])
+            util.eprint("ocelot2: cannot write runtime file " + files[i])
             return 1
     var output = opts.output
     if output == "":
-        output = util.join_path(dir, "ocelot2-out")
+        if opts.cmd == "build":
+            output = "ocelot2-out"
+        else:
+            output = util.join_path(dir, "ocelot2-out")
     var cmd = quote(opts.cc)
         + " -std=c11 -fno-strict-aliasing -Wno-builtin-declaration-mismatch -I "
         + quote(dir) + " -o " + quote(output) + " "
@@ -152,10 +324,11 @@ fn build(opts ref Options, source str) i32:
         + quote(util.join_path(dir, "ocenc.c")) + " -lm -lpthread"
     var code = util.run_command(cmd)
     if code != 0:
-        print("ocelot2: C compilation failed")
+        util.eprint("ocelot2: C compilation failed")
         return 1
     var run_code = 0
-    if opts.cmd == "run" or opts.cmd == "jit" or opts.cmd == "test":
+    if opts.cmd == "run" or opts.cmd == "jit" or opts.cmd == "test"
+        or opts.cmd == "prof":
         run_code = util.run_command(quote(output))
         if opts.cmd == "test":
             if run_code == 0:
@@ -199,7 +372,71 @@ fn find_runtime() str:
 fn quote(text str) str:
     return "'" + text + "'"
 
+fn explain(code str) str:
+    if code == "E0205":
+        return "E0205: no `main` function found."
+    return "No long-form explanation is available for " + code + "."
+
 fn usage():
-    print(
-        "usage: ocelot2 [run|build|test|emit-c|emit-ir] [file.oc] [-o output] [-cc compiler] [-keep]"
+    util.eprint(
+        "usage: ocelot [command] [flags] [file.oc]\n\n"
+        + " commands:\n"
+        + "     jit             compile quickly and run the ocelot program (default)\n"
+        + "     run             compile and run the ocelot program\n"
+        + "     build           build the program into an executable\n"
+        + "     test            compile and run all `test` blocks\n"
+        + "     prof            compile, run and profile every function\n"
+        + "     emit-c          emit the generated code for the program\n"
+        + "     emit-ir         emit the generated IR code for the program\n"
+        + "     ast             show the parsed syntax tree of the program\n"
+        + "     explain         explain a given error message\n"
+        + "     fmt             format a source file, a directory in place, or stdin with `-`\n"
+        + "     lint            report non-critical lint findings as JSON\n"
+        + "     doc             write HTML documentation for a file or directory\n"
+        + "     ref             write the Ocelot language reference to the current directory\n"
+        + "     lsp             run the language server over stdin/stdout\n"
+        + "     doctor          show detailed environment and toolchain information\n"
+        + "     init [dir]      create ocelot.toml and a starter source file\n"
+        + "     add <url>       add a dependency, or `add ext <url>` for a C/C++/Obj-C package\n"
+        + "     remove <name>   remove a dependency by its base name\n"
+        + "     restore         restore every dependency from its VCS\n"
+        + "     upgrade <name>  re-resolve a dependency and update ocelot.lock\n"
+        + "\n"
+        + " package flags:\n"
+        + "     -rev <rev>      pin a dependency to a revision, branch, or commit\n"
+        + "     -tag <tag>      pin a dependency to a tag\n"
+        + "     -vcs <name>     VCS for an add: git, hg, svn, or veins\n"
+        + "     -profile name   build profile: dev or release (release for build, dev for run/jit/test)\n"
+        + "     -opt [0-3]      optimization level; default 0, bare `-opt` means 2\n"
+        + "     -native         add -march=native to the C compiler\n"
+        + "     -name name      package name for `init`\n"
+        + "     -version ver    package version for `init`\n"
+        + "     -type kind      package type for `init`: binary or library\n"
+        + "     -license spdx   package license for `init`\n"
+        + "     -author text    package author for `init` (repeatable)\n"
+        + "     -entry path     entry source file for `init`\n"
+        + "     -ocelot ver     exact Ocelot version pin for `init`\n"
+        + "     -ocelot-min ver minimum Ocelot version for `init`\n"
+        + "\n"
+        + " flags:\n"
+        + "     -o  file        the output file; `-o -` writes to stdout\n"
+        + "     -cc compiler    the compiler to use for the generated code\n"
+        + "     -l  library     link an extra system library (for example `-l curl`)\n"
+        + "     -target os/arch the target os/architecture\n"
+        + "     -threads b/e    the threading backend\n"
+        + "     -deterministic  static chunking and ordered combination\n"
+        + "     -gc-verify      enable gc verification\n"
+        + "     -prof           instrument functions for profiling\n"
+        + "     -diag fmt       format of the diagnostics\n"
+        + "     -ascii          force non-unicode, ascii output of diagnostics\n"
+        + "     -color          enable color or not\n"
+        + "     -errtrace       show error traces or not\n"
+        + "     -werror         promote warnings to errors\n"
+        + "     -keep           keep the generated code\n"
+        + "     -w              write fmt output back to the source file\n"
+        + "     -fix            apply lint fixes in place\n"
+        + "     -md             also write Markdown documentation\n"
+        + "     -v              show the Ocelot version and git commit\n"
+        + "     -vv, -vvv       show compiler stage progress\n"
+        + "        "
     )

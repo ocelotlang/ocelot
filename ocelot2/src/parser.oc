@@ -922,31 +922,123 @@ fn parse_static_assert(p ref Parser, start ast.Span) ref ast.Stmt:
     stmt.span = ast.span_merge(start, cond.span)
     return stmt
 
+type IsSplit:
+    value   ref ast.Expr
+    pattern ref ast.Pattern
+    ok      bool
+
 fn parse_if(p ref Parser, is_static bool) ref ast.Stmt:
     var start = span(p)
     expect(p, lexer.TokenKind.KwIf, "`if`")
     var branches = ast.branch_vec()
+    var patterns = ast.pattern_vec()
     var cond = parse_expr(p)
     for true:
+        var value = cond
+        var pat = 0 as ref ast.Pattern
+        if !is_static:
+            var split = split_is_pattern(cond)
+            if split.ok:
+                value = split.value
+                pat = split.pattern
         expect(p, lexer.TokenKind.Colon, "`:`")
         var body = parse_indented_block(p)
-        branches.push(ast.branch_new(cond, body, start))
+        branches.push(ast.branch_new(value, body, start))
+        patterns.push(pat)
         if !at(p, lexer.TokenKind.KwElif):
             break
         bump(p)
         cond = parse_expr(p)
     var else_body = ast.stmt_vec()
+    var has_else = false
     if at(p, lexer.TokenKind.KwElse):
         bump(p)
         expect(p, lexer.TokenKind.Colon, "`:`")
         else_body = parse_indented_block(p)
-    var tag = ast.StmtTag.If
+        has_else = true
     if is_static:
-        tag = ast.StmtTag.StaticIf
-    var stmt = ast.stmt_base(tag, start)
-    stmt.branches = branches
-    stmt.else_body = else_body
-    return stmt
+        var stmt = ast.stmt_base(ast.StmtTag.StaticIf, start)
+        stmt.branches = branches
+        stmt.else_body = else_body
+        return stmt
+    var any_pattern = false
+    for i in range(patterns.len):
+        if patterns[i] != 0 as ref ast.Pattern:
+            any_pattern = true
+    if !any_pattern:
+        var stmt = ast.stmt_base(ast.StmtTag.If, start)
+        stmt.branches = branches
+        stmt.else_body = else_body
+        return stmt
+    var tail = else_body
+    var tail_present = has_else
+    var i = branches.len as i32 - 1
+    for i >= 0:
+        var branch = branches[i]
+        var chained = 0 as ref ast.Stmt
+        if patterns[i] != 0 as ref ast.Pattern:
+            var arms = ast.arm_vec()
+            arms.push(ast.arm_new(patterns[i], branch.body, branch.span))
+            var fallback = ast.stmt_vec()
+            if tail_present:
+                fallback = tail
+            arms.push(ast.arm_new(ast.pattern_wildcard(branch.span), fallback, branch.span))
+            chained = ast.stmt_base(ast.StmtTag.Match, branch.span)
+            chained.value = branch.cond
+            chained.arms = arms
+        else:
+            var single = ast.branch_vec()
+            single.push(branch)
+            chained = ast.stmt_base(ast.StmtTag.If, branch.span)
+            chained.branches = single
+            if tail_present:
+                chained.else_body = tail
+        tail = ast.stmt_vec()
+        tail.push(chained)
+        tail_present = true
+        i -= 1
+    if !tail_present or tail.len == 0:
+        return ast.stmt_base(ast.StmtTag.Pass, start)
+    return tail[0]
+
+fn split_is_pattern(cond ref ast.Expr) ref IsSplit:
+    if cond.tag == ast.ExprTag.Binary and cond.op == ast.Op.Is:
+        var pat = expr_to_pattern(cond.b)
+        if pat != 0 as ref ast.Pattern:
+            return make IsSplit(cond.a, pat, true)
+    return make IsSplit(cond, 0 as ref ast.Pattern, false)
+
+fn expr_to_pattern(e ref ast.Expr) ref ast.Pattern:
+    if e.tag == ast.ExprTag.Var and e.text == "_":
+        return ast.pattern_wildcard(e.span)
+    if e.tag == ast.ExprTag.Var:
+        return ast.pattern_new(
+            ast.PatternTag.Variant,
+            e.text,
+            vec(str)(0),
+            0 as ref ast.Pattern,
+            e.span
+        )
+    if e.tag == ast.ExprTag.Call and e.a.tag == ast.ExprTag.Var:
+        var bindings = vec(str)(0)
+        var nested = 0 as ref ast.Pattern
+        if e.list.len == 1 and e.list[0].tag == ast.ExprTag.Call:
+            nested = expr_to_pattern(e.list[0])
+            if nested == 0 as ref ast.Pattern:
+                return nested
+        else:
+            for i in range(e.list.len):
+                if e.list[i].tag != ast.ExprTag.Var:
+                    return 0 as ref ast.Pattern
+                bindings.push(e.list[i].text)
+        return ast.pattern_new(
+            ast.PatternTag.Variant,
+            e.a.text,
+            bindings,
+            nested,
+            e.span
+        )
+    return 0 as ref ast.Pattern
 
 fn parse_for(p ref Parser, is_static bool) ref ast.Stmt:
     var start = span(p)
@@ -1402,8 +1494,10 @@ fn parse_primary(p ref Parser) ref ast.Expr:
             name = name + "."
         return ast.expr_var(name, ast.span_merge(start, span(p)))
     if k == lexer.TokenKind.Int:
-        var v = bump(p).ival
-        return ast.expr_int(v, start)
+        var tok = bump(p)
+        var e = ast.expr_int(tok.ival, start)
+        e.text2 = tok.text
+        return e
     if k == lexer.TokenKind.Float:
         var v = bump(p).fval
         return ast.expr_float(v, start)

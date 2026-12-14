@@ -20,7 +20,7 @@ export fn error(d ref Diags, code str, message str, span ast.Span):
 export fn has_errors(d ref Diags) bool:
     return d.items.len > 0
 
-export fn print_diagnostics(d ref Diags, paths vec(str), texts vec(str)):
+export fn print_diagnostics(d ref Diags, paths vec(str), texts vec(str), short bool):
     for i in range(d.items.len):
         var item = d.items[i]
         var file = item.span.file
@@ -33,7 +33,9 @@ export fn print_diagnostics(d ref Diags, paths vec(str), texts vec(str)):
             var lc = util.line_col(texts[file], item.span.start)
             line = util.line_of(lc)
             col = util.col_of(lc)
-        print(
-            path + ":" + util.int_text(line as i64) + ":" + util.int_text(col as i64)
-            + ": error[" + item.code + "]: " + item.message
-        )
+        var text = path + ":" + util.int_text(line as i64) + ":"
+            + util.int_text(col as i64) + ": error[" + item.code + "]: " + item.message
+        if short:
+            util.eprint(text)
+        else:
+            print(text)

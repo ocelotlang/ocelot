@@ -181,30 +181,71 @@ fn emit_types(ctx ref Context):
         else:
             line(ctx, "typedef int32_t " + e.c_name + ";")
     line(ctx, "")
+    var state = util.imap_new()
+    var order = vec(i32)(0)
     for i in range(p.structs.len):
-        var s = p.structs[i]
-        line(ctx, "struct " + s.c_name + " {")
-        line(ctx, "  uint64_t __oc_header;")
-        for j in range(s.fields.len):
-            line(ctx, "  " + c_type(ctx, s.fields[j].ty) + " " + s.fields[j].name + ";")
-        line(ctx, "};")
+        visit_type_rec(ctx, i, state, order)
     for i in range(p.enums.len):
-        var e = p.enums[i]
-        if !enum_has_payload(e):
-            continue
-        line(ctx, "struct " + e.c_name + " {")
-        line(ctx, "  int32_t tag;")
-        line(ctx, "  union {")
-        for j in range(e.variants.len):
-            if e.variants[j].payload >= 0:
-                line(
-                    ctx,
-                    "    " + c_type(ctx, e.variants[j].payload) + " v"
-                    + util.int_text(j as i64) + ";"
-                )
-        line(ctx, "  } value;")
-        line(ctx, "};")
+        if enum_has_payload(p.enums[i]):
+            visit_type_rec(ctx, 1000000 + i, state, order)
+    for k in range(order.len):
+        var rec = order[k]
+        if rec >= 1000000:
+            var e = p.enums[rec - 1000000]
+            line(ctx, "struct " + e.c_name + " {")
+            line(ctx, "  int32_t tag;")
+            line(ctx, "  union {")
+            for j in range(e.variants.len):
+                if e.variants[j].payload >= 0:
+                    line(
+                        ctx,
+                        "    " + c_type(ctx, e.variants[j].payload) + " v"
+                        + util.int_text(j as i64) + ";"
+                    )
+            line(ctx, "  } value;")
+            line(ctx, "};")
+        else:
+            var s = p.structs[rec]
+            line(ctx, "struct " + s.c_name + " {")
+            line(ctx, "  uint64_t __oc_header;")
+            for j in range(s.fields.len):
+                line(ctx, "  " + c_type(ctx, s.fields[j].ty) + " " + s.fields[j].name + ";")
+            line(ctx, "};")
     line(ctx, "")
+
+fn visit_type_rec(ctx ref Context, rec i32, state ref util.IntMap, order vec(i32)):
+    var seen = util.imap_get(state, rec)
+    if seen == 1 or seen == 2:
+        return
+    util.imap_set(state, rec, 1)
+    var deps = vec(i32)(0)
+    direct_type_deps(ctx, rec, deps)
+    for i in range(deps.len):
+        visit_type_rec(ctx, deps[i], state, order)
+    util.imap_set(state, rec, 2)
+    order.push(rec)
+
+fn direct_type_deps(ctx ref Context, rec i32, out vec(i32)):
+    var p = ctx.p
+    if rec >= 1000000:
+        var e = p.enums[rec - 1000000]
+        for i in range(e.variants.len):
+            if e.variants[i].payload >= 0:
+                direct_ty_deps(ctx, e.variants[i].payload, out)
+        return
+    var s = p.structs[rec]
+    for i in range(s.fields.len):
+        direct_ty_deps(ctx, s.fields[i].ty, out)
+
+fn direct_ty_deps(ctx ref Context, ty i32, out vec(i32)):
+    var n = types.node(ctx.p.ts, ty)
+    if n.kind == types.TyKind.Struct:
+        add_unique(out, n.n)
+    elif n.kind == types.TyKind.Enum:
+        if enum_has_payload(ctx.p.enums[n.n]):
+            add_unique(out, 1000000 + n.n)
+    elif n.kind == types.TyKind.Array:
+        direct_ty_deps(ctx, n.a, out)
 
 fn emit_descriptors(ctx ref Context):
     var p = ctx.p
@@ -1275,14 +1316,21 @@ fn const_c(ctx ref Context, value ref consts.CVal, ty i32) str:
                 return "(" + c_type(ctx, ty) + "){ .tag = " + util.int_text(value.ival)
                     + " }"
         var suffix = ""
+        var unsigned = false
         if n.kind == types.TyKind.Int:
             var k = n.n as types.IntKind
             if k == types.IntKind.U32 or k == types.IntKind.U16 or k == types.IntKind.U8:
                 suffix = "u"
-            elif k == types.IntKind.U64:
+                unsigned = true
+            elif k == types.IntKind.U64 or k == types.IntKind.Usize:
                 suffix = "ull"
-            elif k == types.IntKind.I64:
+                unsigned = true
+            elif k == types.IntKind.I64 or k == types.IntKind.Isize:
                 suffix = "ll"
+        if unsigned:
+            return "(" + c_type(ctx, ty) + ")" + util.uint_text(value.ival as u64) + suffix
+        if value.ival == -9223372036854775808:
+            return "(" + c_type(ctx, ty) + ")(-9223372036854775807ll - 1ll)"
         return "(" + c_type(ctx, ty) + ")" + util.int_text(value.ival) + suffix
     if value.kind == consts.CValKind.Float:
         var s = fmt_float(value.fval)

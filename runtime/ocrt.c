@@ -508,7 +508,22 @@ static int acquire_block(OCMutator *m, size_t total)
         }
         return 1;
     }
-    return 0;
+    uint32_t b = OC_NO_BLOCK;
+    oc_flag_lock(&block_lock);
+    if (fresh_next < heap_blocks) {
+        b = fresh_next++;
+    }
+    oc_flag_unlock(&block_lock);
+    if (b == OC_NO_BLOCK)
+        return 0;
+    if (!commit_block(b))
+        abort();
+    reset_block(b);
+    block_meta[b].state = BLK_ALLOC;
+    m->block = b;
+    m->cursor = block_base(b);
+    m->limit = block_base(b) + OC_BLOCK_SIZE;
+    return 1;
 }
 
 static void *alloc_small(size_t total, uint32_t type_id, uint32_t aux)

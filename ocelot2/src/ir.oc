@@ -851,6 +851,46 @@ fn store_place(b ref Builder, t ref typed.TExpr, value_v i32):
             ld.ty = base_ty
             emit(b, ld)
             store_place(b, t.a, loaded)
+    elif t.tag == typed.TExprTag.VectorGet:
+        var vec_v = lower_expr(b, t.a)
+        var idx = lower_expr(b, t.b)
+        var si = inst_new(IrTag.VectorSet)
+        si.a = vec_v
+        si.b = idx
+        si.c = value_v
+        si.ty = t.ty
+        si.elem_ty = t.ty
+        emit(b, si)
+    elif t.tag == typed.TExprTag.SliceGet:
+        var slice = lower_expr(b, t.a)
+        var idx = lower_expr(b, t.b)
+        var ptr = value(b, types.t_ptr(b.l.ts, t.elem_ty))
+        var sp = inst_new(IrTag.SlicePtr)
+        sp.dst = ptr
+        sp.a = slice
+        sp.b = idx
+        sp.elem_ty = t.elem_ty
+        emit(b, sp)
+        var st = inst_new(IrTag.Store)
+        st.a = ptr
+        st.b = value_v
+        st.ty = t.elem_ty
+        emit(b, st)
+    elif t.tag == typed.TExprTag.BufIndex:
+        var buf = lower_expr(b, t.a)
+        var idx = lower_expr(b, t.b)
+        var ptr = value(b, types.t_ptr(b.l.ts, t.elem_ty))
+        var bp = inst_new(IrTag.BufPtr)
+        bp.dst = ptr
+        bp.a = buf
+        bp.b = idx
+        bp.elem_ty = t.elem_ty
+        emit(b, bp)
+        var st = inst_new(IrTag.Store)
+        st.a = ptr
+        st.b = value_v
+        st.ty = t.elem_ty
+        emit(b, st)
     elif t.tag == typed.TExprTag.Index:
         var base_v = lower_expr(b, t.a)
         var idx = lower_expr(b, t.b)

@@ -4,6 +4,8 @@ use ast
 use diag
 use util
 
+extern "C" fn strtod(s str, end ptr(u8)) f64 :: "strtod"
+
 export enum TokenKind:
     Newline
     Indent
@@ -355,44 +357,7 @@ fn parse_int(text str) i64:
     return value
 
 fn parse_float(text str) f64:
-    var value = 0.0
-    var p = text.ptr()
-    var i = 0
-    var frac = false
-    var scale = 1.0
-    var exp = 0
-    var exp_neg = false
-    for i < text.len as i32:
-        var b = p[i]
-        if b == 46:
-            frac = true
-            i += 1
-            continue
-        if b == 101 or b == 69:
-            i += 1
-            if i < text.len as i32 and p[i] == 45:
-                exp_neg = true
-                i += 1
-            elif i < text.len as i32 and p[i] == 43:
-                i += 1
-            for i < text.len as i32 and util.is_digit(p[i]):
-                exp = exp * 10 + (p[i] - 48) as i32
-                i += 1
-            break
-        if util.is_digit(b):
-            if frac:
-                scale = scale * 10.0
-                value = value + (b - 48) as f64 / scale
-            else:
-                value = value * 10.0 + (b - 48) as f64
-        i += 1
-    for exp > 0:
-        if exp_neg:
-            value = value / 10.0
-        else:
-            value = value * 10.0
-        exp -= 1
-    return value
+    return strtod(text, 0 as ptr(u8))
 
 fn ident(l ref Lexer):
     var start = l.pos

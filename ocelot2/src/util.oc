@@ -238,18 +238,35 @@ export fn repeat(text str, count i32) str:
 export fn int_text(value i64) str:
     return format_i64(value)
 
-fn format_i64(value i64) str:
+export fn uint_text(value u64) str:
     if value == 0:
         return "0"
-    var neg = false
-    var v = value
-    if v < 0:
-        neg = true
-        v = -v
     var digits = vec(u8)(0)
+    var v = value
     for v > 0:
-        digits.push((48 + (v % 10)) as u8)
+        var d = (v % 10) as u8
+        digits.push(48 + d)
         v = v / 10
+    var out = vec(u8)(0)
+    var i = digits.len as i32 - 1
+    for i >= 0:
+        out.push(digits[i as usize])
+        i -= 1
+    return out.to_str()
+
+fn format_i64(value i64) str:
+    var neg = false
+    var mag = value as u64
+    if value < 0:
+        neg = true
+        mag = (0 as u64) - mag
+    if mag == 0:
+        return "0"
+    var digits = vec(u8)(0)
+    for mag > 0:
+        var d = (mag % 10) as u8
+        digits.push(48 + d)
+        mag = mag / 10
     var out = vec(u8)(0)
     if neg:
         out.push(45)
