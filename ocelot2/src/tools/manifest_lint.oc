@@ -1,0 +1,1406 @@
+## Manifest lint rules and TOML parsing, following the Rust manifest module.
+
+use ../util
+use std/string
+
+export type Finding:
+    code    str
+    message str
+    line    i32
+    column  i32
+
+type TEntry:
+    key   str
+    value ref TVal
+
+type TVal:
+    kind    i32
+    text    str
+    number  i64
+    flag    bool
+    items   vec(ref TVal)
+    entries vec(ref TEntry)
+
+type TP:
+    text   str
+    pos    i32
+    line   i32
+    column i32
+
+type LintPackage:
+    name           str
+    version        str
+    license        str
+    ocelot         str
+    ocelot_set     bool
+    ocelot_min     str
+    ocelot_min_set bool
+
+type LintDep:
+    name    str
+    url     str
+    rev     str
+    rev_set bool
+    tag     str
+    tag_set bool
+    vcs     str
+    vcs_set bool
+
+type LintExt:
+    name         str
+    rev          str
+    rev_set      bool
+    tag          str
+    tag_set      bool
+    sources_empty bool
+    build_set    bool
+    ldflags_empty bool
+
+type LintProfile:
+    name    str
+    opt     i64
+    opt_set bool
+
+type LintManifest:
+    package      ref LintPackage
+    dependencies vec(ref LintDep)
+    external     vec(ref LintExt)
+    profiles     vec(ref LintProfile)
+    build_opt    i64
+    build_opt_set bool
+
+type TextPos:
+    line   i32
+    column i32
+
+type SemVer:
+    valid bool
+    major u64
+    minor u64
+    patch u64
+
+type SPDX:
+    tokens       vec(str)
+    cursor       i32
+    unknown      str
+    unknown_set  bool
+
+type SpdxCheck:
+    kind i32
+    text str
+
+fn val_str(text str) ref TVal:
+    return make TVal(
+        0, text, 0, false, vec(ref TVal)(0), vec(ref TEntry)(0)
+    )
+
+fn val_int(number i64) ref TVal:
+    return make TVal(
+        1, "", number, false, vec(ref TVal)(0), vec(ref TEntry)(0)
+    )
+
+fn val_bool(flag bool) ref TVal:
+    return make TVal(
+        2, "", 0, flag, vec(ref TVal)(0), vec(ref TEntry)(0)
+    )
+
+fn val_array(items vec(ref TVal)) ref TVal:
+    return make TVal(
+        3, "", 0, false, items, vec(ref TEntry)(0)
+    )
+
+fn val_table() ref TVal:
+    return make TVal(
+        4, "", 0, false, vec(ref TVal)(0), vec(ref TEntry)(0)
+    )
+
+fn table_index(table ref TVal, key str) i32:
+    if table == 0 as ref TVal:
+        return -1
+    for i in range(table.entries.len):
+        if table.entries[i].key == key:
+            return i as i32
+    return -1
+
+fn table_get(table ref TVal, key str) ref TVal:
+    var index = table_index(table, key)
+    if index < 0:
+        return 0 as ref TVal
+    return table.entries[index as usize].value
+
+fn table_put(table ref TVal, key str, value ref TVal):
+    var index = table_index(table, key)
+    if index >= 0:
+        table.entries[index as usize].value = value
+        return
+    table.entries.push(make TEntry(key, value))
+    var j = table.entries.len as i32 - 1
+    for j > 0 and string.compare(table.entries[(j - 1) as usize].key, key) > 0:
+        table.entries[j as usize] = table.entries[(j - 1) as usize]
+        j -= 1
+    table.entries[j as usize] = make TEntry(key, value)
+
+fn table_field(value ref TVal, key str) ref TVal:
+    if value == 0 as ref TVal or value.kind != 4:
+        return 0 as ref TVal
+    return table_get(value, key)
+
+fn new_parser(text str) ref TP:
+    return make TP(text, 0, 1, 1)
+
+fn eof(p ref TP) bool:
+    return p.pos >= p.text.len as i32
+
+fn peek(p ref TP) i32:
+    if eof(p):
+        return -1
+    return p.text.ptr()[p.pos as usize] as i32
+
+fn bump(p ref TP) i32:
+    if eof(p):
+        return -1
+    var b = p.text.ptr()[p.pos as usize]
+    p.pos += 1
+    if b == 10:
+        p.line += 1
+        p.column = 1
+    else:
+        p.column += 1
+    return b as i32
+
+fn err_at(p ref TP, message str) str:
+    return util.int_text(p.line as i64) + ":"
+        + util.int_text(p.column as i64) + ": " + message
+
+fn consume_literal(p ref TP, text str) bool:
+    if p.pos + text.len as i32 > p.text.len as i32:
+        return false
+    var data = p.text.ptr()
+    var wanted = text.ptr()
+    for i in range(text.len):
+        if data[(p.pos as usize) + i] != wanted[i]:
+            return false
+    for i in range(text.len):
+        bump(p)
+    return true
+
+fn skip_inline_whitespace(p ref TP):
+    for peek(p) == 32 or peek(p) == 9:
+        bump(p)
+
+fn skip_comment(p ref TP):
+    if peek(p) == 35:
+        for peek(p) != -1 and peek(p) != 10:
+            bump(p)
+
+fn skip_whitespace(p ref TP):
+    for:
+        skip_inline_whitespace(p)
+        var b = peek(p)
+        if b == 10:
+            bump(p)
+        elif b == 35:
+            skip_comment(p)
+        else:
+            break
+
+fn expect_line_end(p ref TP) Result(bool, Err):
+    skip_inline_whitespace(p)
+    var b = peek(p)
+    if b == -1:
+        return Fine(true)
+    if b == 10:
+        bump(p)
+        return Fine(true)
+    return Err.Message(err_at(p, "expected the end of the line"))
+
+fn expect_char(p ref TP, ch i32, what str) Result(bool, Err):
+    if peek(p) == ch:
+        bump(p)
+        return Fine(true)
+    return Err.Message(err_at(p, "expected `" + what + "`"))
+
+fn ascii_alnum(b i32) bool:
+    return (b >= 48 and b <= 57) or (b >= 65 and b <= 90) or (b >= 97 and b <= 122)
+
+fn ascii_hex(b i32) bool:
+    return (b >= 48 and b <= 57) or (b >= 65 and b <= 70) or (b >= 97 and b <= 102)
+
+fn hex_digit(b i32) i32:
+    if b >= 48 and b <= 57:
+        return b - 48
+    if b >= 65 and b <= 70:
+        return b - 55
+    return b - 87
+
+fn push_codepoint(out vec(u8), cp i64):
+    if cp < 128:
+        out.push(cp as u8)
+    elif cp < 2048:
+        out.push((192 | (cp >> 6)) as u8)
+        out.push((128 | (cp & 63)) as u8)
+    elif cp < 65536:
+        out.push((224 | (cp >> 12)) as u8)
+        out.push((128 | ((cp >> 6) & 63)) as u8)
+        out.push((128 | (cp & 63)) as u8)
+    else:
+        out.push((240 | (cp >> 18)) as u8)
+        out.push((128 | ((cp >> 12) & 63)) as u8)
+        out.push((128 | ((cp >> 6) & 63)) as u8)
+        out.push((128 | (cp & 63)) as u8)
+
+fn parse_unicode_escape(p ref TP, digits i32) Result(str, Err):
+    var raw = 0 as i64
+    for i in range(digits):
+        var b = bump(p)
+        if b == -1:
+            return Err.Message(err_at(p, "incomplete unicode escape"))
+        if !ascii_hex(b):
+            return Err.Message(err_at(p, "invalid unicode escape"))
+        raw = raw * 16 + hex_digit(b) as i64
+    if raw > 0x10FFFF or (raw >= 0xD800 and raw <= 0xDFFF):
+        return Err.Message(err_at(p, "invalid unicode scalar value"))
+    var out = vec(u8)(0)
+    push_codepoint(out, raw)
+    return Fine(out.to_str())
+
+fn parse_basic_string(p ref TP) Result(str, Err):
+    expect_char(p, 34, "\"")?
+    var out = vec(u8)(0)
+    for:
+        var b = bump(p)
+        if b == -1:
+            return Err.Message(err_at(p, "unterminated string"))
+        if b == 34:
+            break
+        if b == 92:
+            var esc = bump(p)
+            if esc == -1:
+                return Err.Message(err_at(p, "unterminated escape sequence"))
+            if esc == 34:
+                out.push(34)
+            elif esc == 92:
+                out.push(92)
+            elif esc == 98:
+                out.push(8)
+            elif esc == 116:
+                out.push(9)
+            elif esc == 110:
+                out.push(10)
+            elif esc == 102:
+                out.push(12)
+            elif esc == 114:
+                out.push(13)
+            elif esc == 117:
+                util.push_text(out, parse_unicode_escape(p, 4)?)
+            elif esc == 85:
+                util.push_text(out, parse_unicode_escape(p, 8)?)
+            else:
+                return Err.Message(err_at(p, "invalid escape sequence"))
+        else:
+            out.push(b as u8)
+    return Fine(out.to_str())
+
+fn parse_literal_string(p ref TP) Result(str, Err):
+    expect_char(p, 39, "'")?
+    var out = vec(u8)(0)
+    for:
+        var b = bump(p)
+        if b == -1:
+            return Err.Message(err_at(p, "unterminated string"))
+        if b == 39:
+            break
+        out.push(b as u8)
+    return Fine(out.to_str())
+
+fn parse_key(p ref TP) Result(str, Err):
+    var b = peek(p)
+    if b == 34:
+        return Fine(parse_basic_string(p)?)
+    if b == 39:
+        return Fine(parse_literal_string(p)?)
+    var out = vec(u8)(0)
+    for:
+        var c = peek(p)
+        if ascii_alnum(c) or c == 95 or c == 45:
+            out.push(c as u8)
+            bump(p)
+        else:
+            break
+    if out.len == 0:
+        return Err.Message(err_at(p, "expected a key"))
+    return Fine(out.to_str())
+
+fn parse_key_path(p ref TP) Result(vec(str), Err):
+    var path = vec(str)(0)
+    for:
+        path.push(parse_key(p)?)
+        skip_inline_whitespace(p)
+        if peek(p) == 46:
+            bump(p)
+            skip_inline_whitespace(p)
+        else:
+            break
+    return Fine(path)
+
+fn parse_bool(p ref TP) Result(ref TVal, Err):
+    if consume_literal(p, "true"):
+        return Fine(val_bool(true))
+    if consume_literal(p, "false"):
+        return Fine(val_bool(false))
+    return Err.Message(err_at(p, "expected `true` or `false`"))
+
+fn parse_integer(p ref TP) Result(ref TVal, Err):
+    var raw = vec(u8)(0)
+    var sign = peek(p)
+    if sign == 43 or sign == 45:
+        raw.push(bump(p) as u8)
+    for:
+        var b = peek(p)
+        if (b >= 48 and b <= 57) or b == 95:
+            if b != 95:
+                raw.push(b as u8)
+            bump(p)
+        elif b == 46 or b == 101 or b == 69:
+            return Err.Message(err_at(p, "floating-point values are not supported"))
+        else:
+            break
+    match string.parse_i64(raw.to_str()):
+        Fine(number):
+            return Fine(val_int(number))
+        Err(_):
+            return Err.Message(err_at(p, "invalid integer"))
+
+fn parse_value(p ref TP) Result(ref TVal, Err):
+    var b = peek(p)
+    if b == 34:
+        return Fine(val_str(parse_basic_string(p)?))
+    if b == 39:
+        return Fine(val_str(parse_literal_string(p)?))
+    if b == 91:
+        return parse_array(p)
+    if b == 123:
+        return parse_inline_table(p)
+    if b == 116 or b == 102:
+        return parse_bool(p)
+    if b == 43 or b == 45 or (b >= 48 and b <= 57):
+        return parse_integer(p)
+    if b == -1:
+        return Err.Message(err_at(p, "expected a value"))
+    return Err.Message(err_at(p, "unsupported value"))
+
+fn parse_array(p ref TP) Result(ref TVal, Err):
+    expect_char(p, 91, "[")?
+    var items = vec(ref TVal)(0)
+    for:
+        skip_whitespace(p)
+        if peek(p) == 93:
+            bump(p)
+            break
+        items.push(parse_value(p)?)
+        skip_whitespace(p)
+        var b = peek(p)
+        if b == 44:
+            bump(p)
+        elif b == 93:
+            bump(p)
+            break
+        else:
+            return Err.Message(err_at(p, "expected `,` or `]` in array"))
+    return Fine(val_array(items))
+
+fn insert_value(
+    root    ref TVal,
+    current vec(str),
+    key     vec(str),
+    value   ref TVal,
+    p       ref TP
+) Result(bool, Err):
+    var table = root
+    for i in range(current.len):
+        var part = current[i]
+        var index = table_index(table, part)
+        if index < 0:
+            var child = val_table()
+            table_put(table, part, child)
+            table = child
+        else:
+            var existing = table.entries[index as usize].value
+            if existing.kind != 4:
+                return Err.Message(
+                    err_at(
+                        p,
+                        "`" + string.join(current, ".")
+                        + "` is already defined as a value"
+                    )
+                )
+            table = existing
+    var last = key[key.len - 1]
+    for i in range(key.len - 1):
+        var part = key[i]
+        var index = table_index(table, part)
+        if index < 0:
+            var child = val_table()
+            table_put(table, part, child)
+            table = child
+        else:
+            var existing = table.entries[index as usize].value
+            if existing.kind != 4:
+                return Err.Message(err_at(p, "cannot nest a value inside a value"))
+            table = existing
+    if table_index(table, last) >= 0:
+        return Err.Message(err_at(p, "duplicate key `" + last + "`"))
+    table_put(table, last, value)
+    return Fine(true)
+
+fn parse_inline_table(p ref TP) Result(ref TVal, Err):
+    expect_char(p, 123, "{")?
+    var table = val_table()
+    for:
+        skip_whitespace(p)
+        if peek(p) == 125:
+            bump(p)
+            break
+        var key = parse_key_path(p)?
+        skip_inline_whitespace(p)
+        expect_char(p, 61, "=")?
+        skip_inline_whitespace(p)
+        var value = parse_value(p)?
+        insert_value(table, vec(str)(0), key, value, p)?
+        skip_whitespace(p)
+        var b = peek(p)
+        if b == 44:
+            bump(p)
+        elif b == 125:
+            bump(p)
+            break
+        else:
+            return Err.Message(err_at(p, "expected `,` or `}` in inline table"))
+    return Fine(table)
+
+fn ensure_table(
+    root ref TVal,
+    path vec(str),
+    p    ref TP
+) Result(bool, Err):
+    var table = root
+    for i in range(path.len):
+        var part = path[i]
+        var index = table_index(table, part)
+        if index < 0:
+            var child = val_table()
+            table_put(table, part, child)
+            table = child
+        else:
+            var existing = table.entries[index as usize].value
+            if existing.kind != 4:
+                return Err.Message(
+                    err_at(
+                        p,
+                        "`" + string.join(path, ".")
+                        + "` is already defined as a value"
+                    )
+                )
+            table = existing
+    return Fine(true)
+
+fn parse_document(p ref TP) Result(ref TVal, Err):
+    var root = val_table()
+    var current = vec(str)(0)
+    for:
+        skip_whitespace(p)
+        if eof(p):
+            break
+        if peek(p) == 91:
+            bump(p)
+            if peek(p) == 91:
+                return Err.Message(err_at(p, "arrays of tables are not supported"))
+            var path = parse_key_path(p)?
+            skip_inline_whitespace(p)
+            expect_char(p, 93, "]")?
+            skip_inline_whitespace(p)
+            skip_comment(p)
+            expect_line_end(p)?
+            ensure_table(root, path, p)?
+            current = path
+        else:
+            var key = parse_key_path(p)?
+            skip_inline_whitespace(p)
+            expect_char(p, 61, "=")?
+            skip_inline_whitespace(p)
+            var value = parse_value(p)?
+            skip_inline_whitespace(p)
+            skip_comment(p)
+            expect_line_end(p)?
+            insert_value(root, current, key, value, p)?
+    return Fine(root)
+
+fn get_string_val(table ref TVal, key str) Result(ref TVal, Err):
+    var value = table_get(table, key)
+    if value == 0 as ref TVal:
+        return Fine(0 as ref TVal)
+    if value.kind != 0:
+        return Err.Message("`" + key + "` must be a string")
+    return Fine(value)
+
+fn get_strings_val(table ref TVal, key str) Result(vec(str), Err):
+    var value = table_get(table, key)
+    var out = vec(str)(0)
+    if value == 0 as ref TVal:
+        return Fine(out)
+    if value.kind == 0:
+        out.push(value.text)
+        return Fine(out)
+    if value.kind == 3:
+        for i in range(value.items.len):
+            var item = value.items[i]
+            if item.kind != 0:
+                return Err.Message("`" + key + "` must be an array of strings")
+            out.push(item.text)
+        return Fine(out)
+    return Err.Message("`" + key + "` must be an array of strings")
+
+fn get_bool_val(table ref TVal, key str) Result(ref TVal, Err):
+    var value = table_get(table, key)
+    if value == 0 as ref TVal:
+        return Fine(0 as ref TVal)
+    if value.kind != 2:
+        return Err.Message("`" + key + "` must be a boolean")
+    return Fine(value)
+
+fn get_int_val(table ref TVal, key str) Result(ref TVal, Err):
+    var value = table_get(table, key)
+    if value == 0 as ref TVal:
+        return Fine(0 as ref TVal)
+    if value.kind != 1:
+        return Err.Message("`" + key + "` must be an integer")
+    return Fine(value)
+
+fn get_opt_val(table ref TVal) Result(ref TVal, Err):
+    var value = get_int_val(table, "opt")?
+    if value == 0 as ref TVal:
+        return Fine(0 as ref TVal)
+    if value.number < 0 or value.number > 255:
+        return Err.Message("`opt` is out of range: " + util.int_text(value.number))
+    return Fine(value)
+
+fn validate_package_name(name str) Result(bool, Err):
+    if name == "":
+        return Err.Message("package name cannot be empty")
+    if name == "." or name == "..":
+        return Err.Message("package name cannot be `.` or `..`")
+    var p = name.ptr()
+    for i in range(name.len):
+        var c = p[i]
+        var ok = (c >= 65 and c <= 90) or (c >= 97 and c <= 122)
+            or (c >= 48 and c <= 57) or c == 45 or c == 95
+        if !ok:
+            return Err.Message(
+                "invalid package name `" + name
+                + "`; use letters, digits, `-`, or `_`"
+            )
+    return Fine(true)
+
+fn validate_entry_path(entry str) Result(bool, Err):
+    if string.trim(entry) == "":
+        return Err.Message("`entry` cannot be empty")
+    var absolute = util.starts_with(entry, "/")
+    static if target.os == "windows":
+        if (entry.len >= 2 and entry.ptr()[1] == 58)
+            or util.starts_with(entry, "\\"):
+            absolute = true
+    if absolute:
+        return Err.Message("`entry` must be a relative path inside the project")
+    var parts = string.split(entry, "/")
+    for i in range(parts.len):
+        if parts[i] == "..":
+            return Err.Message("`entry` must be a relative path inside the project")
+    return Fine(true)
+
+fn validate_output_name(name str) Result(bool, Err):
+    if name == "":
+        return Err.Message("[bin] output names cannot be empty")
+    if name == "." or name == ".." or util.str_index(name, "/") >= 0
+        or util.str_index(name, "\\") >= 0 or util.str_index(name, ":") >= 0:
+        return Err.Message("invalid output name `" + name + "`")
+    return Fine(true)
+
+fn contains_any(value str, chars str) bool:
+    for i in range(chars.len):
+        var c = chars.ptr()[i]
+        var needle = util.str_sub(chars, i as i32, i as i32 + 1)
+        if util.str_index(value, needle) >= 0:
+            return true
+    return false
+
+fn parse_dependency(value ref TVal) Result(ref LintDep, Err):
+    var dep = make LintDep("", "", "", false, "", false, "", false)
+    if value.kind == 0:
+        dep.url = value.text
+        return Fine(dep)
+    if value.kind != 4:
+        return Err.Message("dependency must be a URL string or an inline table")
+    var url = get_string_val(value, "url")?
+    var git = get_string_val(value, "git")?
+    if url != 0 as ref TVal:
+        dep.url = url.text
+    elif git != 0 as ref TVal:
+        dep.url = git.text
+    else:
+        return Err.Message("dependency is missing `url`")
+    var rev = get_string_val(value, "rev")?
+    var branch = get_string_val(value, "branch")?
+    if rev != 0 as ref TVal:
+        dep.rev = rev.text
+        dep.rev_set = true
+    elif branch != 0 as ref TVal:
+        dep.rev = branch.text
+        dep.rev_set = true
+    var tag = get_string_val(value, "tag")?
+    if tag != 0 as ref TVal:
+        dep.tag = tag.text
+        dep.tag_set = true
+    var vcs = get_string_val(value, "vcs")?
+    if vcs != 0 as ref TVal:
+        dep.vcs = vcs.text
+        dep.vcs_set = true
+    return Fine(dep)
+
+fn parse_external(value ref TVal) Result(ref LintExt, Err):
+    var ext = make LintExt("", "", false, "", false, true, false, true)
+    if value.kind != 4:
+        return Err.Message("external dependency must be a table")
+    var url = get_string_val(value, "url")?
+    var git = get_string_val(value, "git")?
+    if url == 0 as ref TVal and git == 0 as ref TVal:
+        return Err.Message("external dependency is missing `url`")
+    var rev = get_string_val(value, "rev")?
+    var branch = get_string_val(value, "branch")?
+    if rev != 0 as ref TVal:
+        ext.rev = rev.text
+        ext.rev_set = true
+    elif branch != 0 as ref TVal:
+        ext.rev = branch.text
+        ext.rev_set = true
+    var tag = get_string_val(value, "tag")?
+    if tag != 0 as ref TVal:
+        ext.tag = tag.text
+        ext.tag_set = true
+    get_string_val(value, "vcs")?
+    get_string_val(value, "cc")?
+    get_string_val(value, "cxx")?
+    get_string_val(value, "objc")?
+    get_string_val(value, "objcxx")?
+    get_strings_val(value, "cflags")?
+    var sources = get_strings_val(value, "sources")?
+    ext.sources_empty = sources.len == 0
+    get_strings_val(value, "include")?
+    var build = get_string_val(value, "build")?
+    ext.build_set = build != 0 as ref TVal
+    var ldflags = get_strings_val(value, "ldflags")?
+    ext.ldflags_empty = ldflags.len == 0
+    var lib = get_string_val(value, "lib")?
+    if lib != 0 as ref TVal:
+        if lib.text == "" or lib.text == "." or lib.text == ".."
+            or util.str_index(lib.text, "/") >= 0
+            or util.str_index(lib.text, "\\") >= 0
+            or util.str_index(lib.text, ":") >= 0:
+            return Err.Message(
+                "external dependency `lib` must be a simple library name"
+            )
+    return Fine(ext)
+
+fn new_profile(name str, opt ref TVal) ref LintProfile:
+    if opt == 0 as ref TVal:
+        return make LintProfile(name, 0, false)
+    return make LintProfile(name, opt.number, true)
+
+fn parse_manifest_document(root ref TVal) Result(ref LintManifest, Err):
+    var m = make LintManifest(
+        make LintPackage("", "", "", "", false, "", false),
+        vec(ref LintDep)(0),
+        vec(ref LintExt)(0),
+        vec(ref LintProfile)(0),
+        0,
+        false
+    )
+    var package = table_field(root, "package")
+    if package != 0 as ref TVal:
+        var value = get_string_val(package, "name")?
+        if value != 0 as ref TVal:
+            m.package.name = value.text
+        value = get_string_val(package, "version")?
+        if value != 0 as ref TVal:
+            m.package.version = value.text
+        value = get_string_val(package, "type")?
+        if value != 0 as ref TVal:
+            var kind = value.text
+            if kind != "binary" and kind != "bin" and kind != "library"
+                and kind != "lib":
+                return Err.Message("[package] `type` must be `binary` or `library`")
+        get_strings_val(package, "authors")?
+        value = get_string_val(package, "license")?
+        if value != 0 as ref TVal:
+            m.package.license = value.text
+        var entry = get_string_val(package, "entry")?
+        var minimum = get_string_val(package, "ocelot-min")?
+        if minimum != 0 as ref TVal:
+            m.package.ocelot_min = minimum.text
+            m.package.ocelot_min_set = true
+        if m.package.name != "":
+            validate_package_name(m.package.name)?
+        if entry != 0 as ref TVal:
+            match validate_entry_path(entry.text):
+                Fine(_):
+                    pass
+                Err(e):
+                    match e:
+                        Message(message):
+                            return Err.Message("[package] " + message)
+        var ocelot = table_get(package, "ocelot")
+        if ocelot != 0 as ref TVal:
+            if ocelot.kind == 0:
+                m.package.ocelot = ocelot.text
+                m.package.ocelot_set = true
+            elif ocelot.kind == 4:
+                var version = get_string_val(ocelot, "version")?
+                if version != 0 as ref TVal:
+                    m.package.ocelot = version.text
+                    m.package.ocelot_set = true
+                var min = get_string_val(ocelot, "min")?
+                if min != 0 as ref TVal:
+                    m.package.ocelot_min = min.text
+                    m.package.ocelot_min_set = true
+                else:
+                    var minimum_value = get_string_val(ocelot, "minimum")?
+                    if minimum_value != 0 as ref TVal:
+                        m.package.ocelot_min = minimum_value.text
+                        m.package.ocelot_min_set = true
+            else:
+                return Err.Message(
+                    "[package] `ocelot` must be a string or a table"
+                )
+
+    var bin = table_field(root, "bin")
+    if bin != 0 as ref TVal:
+        for i in range(bin.entries.len):
+            var entry = bin.entries[i]
+            if entry.value.kind != 0:
+                return Err.Message("[bin] `" + entry.key + "` must be a string")
+            validate_output_name(entry.value.text)?
+
+    var build = table_field(root, "build")
+    if build != 0 as ref TVal:
+        get_string_val(build, "cc")?
+        get_string_val(build, "cxx")?
+        get_string_val(build, "objc")?
+        get_string_val(build, "objcxx")?
+        get_strings_val(build, "cflags")?
+        get_strings_val(build, "ldflags")?
+        get_bool_val(build, "native")?
+        var opt = get_opt_val(build)?
+        if opt != 0 as ref TVal:
+            m.build_opt = opt.number
+            m.build_opt_set = true
+
+    var profiles = table_field(root, "profile")
+    if profiles != 0 as ref TVal:
+        for i in range(profiles.entries.len):
+            var entry = profiles.entries[i]
+            if entry.value.kind != 4:
+                return Err.Message(
+                    "[profile] `" + entry.key + "` must be a table"
+                )
+            var opt = get_opt_val(entry.value)?
+            get_strings_val(entry.value, "cflags")?
+            get_strings_val(entry.value, "ldflags")?
+            get_bool_val(entry.value, "native")?
+            m.profiles.push(new_profile(entry.key, opt))
+
+    var dependencies = table_field(root, "dependencies")
+    if dependencies != 0 as ref TVal:
+        for i in range(dependencies.entries.len):
+            var entry = dependencies.entries[i]
+            validate_package_name(entry.key)?
+            var dep = parse_dependency(entry.value)?
+            dep.name = entry.key
+            m.dependencies.push(dep)
+
+    var sections = vec(str)(0)
+    sections.push("external")
+    sections.push("external-dependencies")
+    for s in range(sections.len):
+        var section = table_field(root, sections[s])
+        if section != 0 as ref TVal:
+            for i in range(section.entries.len):
+                var entry = section.entries[i]
+                validate_package_name(entry.key)?
+                if external_index(m.external, entry.key) >= 0:
+                    return Err.Message(
+                        "external dependency `" + entry.key + "` is defined twice"
+                    )
+                var ext = parse_external(entry.value)?
+                ext.name = entry.key
+                external_insert(m.external, ext)
+    var external_deps = table_field(root, "external-deps")
+    if external_deps != 0 as ref TVal:
+        for i in range(external_deps.entries.len):
+            var entry = external_deps.entries[i]
+            validate_package_name(entry.key)?
+            var ext = parse_external(entry.value)?
+            ext.name = entry.key
+            external_insert(m.external, ext)
+
+    var computed = table_field(root, "computed")
+    if computed != 0 as ref TVal:
+        var attribs = table_field(computed, "attribs")
+        if attribs != 0 as ref TVal:
+            for i in range(attribs.entries.len):
+                var entry = attribs.entries[i]
+                if entry.value.kind != 0:
+                    return Err.Message(
+                        "[computed.attribs] `" + entry.key
+                        + "` must be a command string"
+                    )
+    return Fine(m)
+
+fn external_index(list vec(ref LintExt), name str) i32:
+    for i in range(list.len):
+        if list[i].name == name:
+            return i as i32
+    return -1
+
+fn external_insert(list vec(ref LintExt), ext ref LintExt):
+    var index = external_index(list, ext.name)
+    if index >= 0:
+        list[index as usize] = ext
+        return
+    list.push(ext)
+    var j = list.len as i32 - 1
+    for j > 0 and string.compare(list[(j - 1) as usize].name, ext.name) > 0:
+        list[j as usize] = list[(j - 1) as usize]
+        j -= 1
+    list[j as usize] = ext
+
+fn find_line_col(text str, needle str) ref TextPos:
+    var lines = string.lines(text)
+    for i in range(lines.len):
+        var at = util.str_index(lines[i], needle)
+        if at >= 0:
+            return make TextPos(i + 1, at + 1)
+    return make TextPos(1, 1)
+
+fn add_finding(
+    findings vec(ref Finding),
+    text     str,
+    needle   str,
+    code     str,
+    message  str
+):
+    var pos = find_line_col(text, needle)
+    findings.push(make Finding(code, message, pos.line, pos.column))
+
+fn parse_line_from_error(message str) i32:
+    var at = util.str_index(message, ":")
+    if at < 0:
+        return 1
+    var prefix = util.str_sub(message, 0, at)
+    match string.parse_i64(prefix):
+        Fine(value):
+            if value >= 1 and value <= 4294967295:
+                return value as i32
+        Err(_):
+            pass
+    return 1
+
+fn parse_version(value str) ref SemVer:
+    var text = string.trim(value)
+    for text.len > 0 and text.ptr()[0] == 118:
+        text = util.str_sub(text, 1, text.len as i32)
+    var cut = -1
+    var dash = util.str_index(text, "-")
+    if dash >= 0:
+        cut = dash
+    var plus = util.str_index(text, "+")
+    if plus >= 0 and (cut < 0 or plus < cut):
+        cut = plus
+    if cut >= 0:
+        text = util.str_sub(text, 0, cut)
+    var parts = string.split(text, ".")
+    var major = 0 as u64
+    var minor = 0 as u64
+    var patch = 0 as u64
+    match string.parse_u64(parts[0]):
+        Fine(number):
+            major = number
+        Err(_):
+            return make SemVer(false, 0, 0, 0)
+    if parts.len > 1:
+        match string.parse_u64(parts[1]):
+            Fine(number):
+                minor = number
+            Err(_):
+                return make SemVer(false, 0, 0, 0)
+    if parts.len > 2:
+        match string.parse_u64(parts[2]):
+            Fine(number):
+                patch = number
+            Err(_):
+                return make SemVer(false, 0, 0, 0)
+    return make SemVer(true, major, minor, patch)
+
+fn version_is_valid(value str) bool:
+    return parse_version(value).valid
+
+fn semver_less(left ref SemVer, right ref SemVer) bool:
+    if left.major != right.major:
+        return left.major < right.major
+    if left.minor != right.minor:
+        return left.minor < right.minor
+    return left.patch < right.patch
+
+fn semver_equal(left ref SemVer, right ref SemVer) bool:
+    return left.major == right.major and left.minor == right.minor
+        and left.patch == right.patch
+
+fn check_ocelot_version(m ref LintManifest) Result(bool, Err):
+    var current = parse_version("0.1.0")
+    if m.package.ocelot_set:
+        var required = parse_version(m.package.ocelot)
+        if !required.valid:
+            return Err.Message(
+                "invalid ocelot version `" + m.package.ocelot + "`"
+            )
+        if !semver_equal(current, required):
+            return Err.Message(
+                "this project pins ocelot " + m.package.ocelot
+                + ", but this is ocelot 0.1.0"
+            )
+    elif m.package.ocelot_min_set:
+        var required = parse_version(m.package.ocelot_min)
+        if !required.valid:
+            return Err.Message(
+                "invalid minimum ocelot version `" + m.package.ocelot_min + "`"
+            )
+        if semver_less(current, required):
+            return Err.Message(
+                "this project requires ocelot " + m.package.ocelot_min
+                + " or newer, but this is ocelot 0.1.0"
+            )
+    return Fine(true)
+
+fn sanitize_name(name str) str:
+    var out = vec(u8)(0)
+    var data = name.ptr()
+    for i in range(name.len):
+        var c = data[i]
+        var ok = (c >= 65 and c <= 90) or (c >= 97 and c <= 122)
+            or (c >= 48 and c <= 57) or c == 95
+        if ok:
+            out.push(c)
+        else:
+            out.push(95)
+    if out.len == 0:
+        util.push_text(out, "dep")
+    var first = out.ptr()[0]
+    var valid = (first >= 65 and first <= 90) or (first >= 97 and first <= 122)
+        or first == 95
+    if !valid:
+        var prefix = vec(u8)(0)
+        prefix.push(95)
+        for i in range(out.len):
+            prefix.push(out[i])
+        return prefix.to_str()
+    return out.to_str()
+
+fn spdx_known_license(token str) bool:
+    if token == "0BSD" or token == "AFL-3.0" or token == "AGPL-1.0-only"
+        or token == "AGPL-1.0-or-later" or token == "AGPL-3.0-only"
+        or token == "AGPL-3.0-or-later":
+        return true
+    if token == "Apache-1.1" or token == "Apache-2.0" or token == "Artistic-2.0"
+        or token == "BSD-2-Clause" or token == "BSD-3-Clause"
+        or token == "BSD-4-Clause" or token == "BSL-1.0":
+        return true
+    if token == "CC-BY-3.0" or token == "CC-BY-4.0" or token == "CC-BY-SA-3.0"
+        or token == "CC-BY-SA-4.0" or token == "CC0-1.0"
+        or token == "CDDL-1.0" or token == "CDDL-1.1":
+        return true
+    if token == "EPL-1.0" or token == "EPL-2.0" or token == "EUPL-1.1"
+        or token == "EUPL-1.2" or token == "GPL-1.0-only"
+        or token == "GPL-1.0-or-later" or token == "GPL-2.0-only"
+        or token == "GPL-2.0-or-later":
+        return true
+    if token == "GPL-3.0-only" or token == "GPL-3.0-or-later" or token == "ISC"
+        or token == "LGPL-2.0-only" or token == "LGPL-2.0-or-later"
+        or token == "LGPL-2.1-only" or token == "LGPL-2.1-or-later":
+        return true
+    if token == "LGPL-3.0-only" or token == "LGPL-3.0-or-later" or token == "MIT"
+        or token == "MPL-1.1" or token == "MPL-2.0" or token == "MS-PL"
+        or token == "MS-RL" or token == "NCSA" or token == "NOASSERTION":
+        return true
+    if token == "OFL-1.1" or token == "PostgreSQL" or token == "Python-2.0"
+        or token == "Ruby" or token == "Unlicense" or token == "WTFPL"
+        or token == "X11" or token == "Zlib":
+        return true
+    return false
+
+fn spdx_known_exception(token str) bool:
+    if token == "Autoconf-exception-3.0" or token == "Bison-exception-2.2"
+        or token == "Classpath-exception-2.0" or token == "GCC-exception-3.1"
+        or token == "LLVM-exception" or token == "OpenJDK-assembly-exception-1.0"
+        or token == "Universal-FOSS-exception-1.0":
+        return true
+    return false
+
+fn tokenize_spdx(expression str) Result(vec(str), Err):
+    var tokens = vec(str)(0)
+    var current = vec(u8)(0)
+    var data = expression.ptr()
+    for i in range(expression.len):
+        var c = data[i]
+        if c == 32 or c == 9 or c == 10 or c == 13 or c == 11 or c == 12:
+            if current.len > 0:
+                tokens.push(current.to_str())
+                current.clear()
+        elif c == 40 or c == 41:
+            if current.len > 0:
+                tokens.push(current.to_str())
+                current.clear()
+            var one = vec(u8)(0)
+            one.push(c)
+            tokens.push(one.to_str())
+        elif (c >= 48 and c <= 57) or (c >= 65 and c <= 90)
+            or (c >= 97 and c <= 122) or c == 46 or c == 43 or c == 45:
+            current.push(c)
+        else:
+            var width = 1
+            if c >= 192 and c <= 223:
+                width = 2
+            elif c >= 224 and c <= 239:
+                width = 3
+            elif c >= 240 and c <= 247:
+                width = 4
+            var end = i + width
+            if end > expression.len:
+                end = expression.len
+            return Err.Message(
+                "unexpected character `"
+                + util.str_sub(expression, i as i32, end as i32) + "`"
+            )
+    if current.len > 0:
+        tokens.push(current.to_str())
+    if tokens.len == 0:
+        return Err.Message("expression is empty")
+    return Fine(tokens)
+
+fn spdx_license_token(token str) bool:
+    if token == "":
+        return false
+    var data = token.ptr()
+    for i in range(token.len):
+        var c = data[i]
+        var ok = (c >= 48 and c <= 57) or (c >= 65 and c <= 90)
+            or (c >= 97 and c <= 122) or c == 46 or c == 43 or c == 45
+        if !ok:
+            return false
+    return true
+
+fn spdx_or(p ref SPDX) Result(bool, Err):
+    spdx_and(p)?
+    for:
+        if p.cursor < p.tokens.len and p.tokens[p.cursor as usize] == "OR":
+            p.cursor += 1
+            spdx_and(p)?
+        else:
+            break
+    return Fine(true)
+
+fn spdx_and(p ref SPDX) Result(bool, Err):
+    spdx_factor(p)?
+    for:
+        if p.cursor < p.tokens.len and p.tokens[p.cursor as usize] == "AND":
+            p.cursor += 1
+            spdx_factor(p)?
+        else:
+            break
+    return Fine(true)
+
+fn spdx_factor(p ref SPDX) Result(bool, Err):
+    if p.cursor >= p.tokens.len:
+        return Err.Message("unexpected end of expression")
+    var token = p.tokens[p.cursor as usize]
+    if token == "(":
+        p.cursor += 1
+        spdx_or(p)?
+        if p.cursor >= p.tokens.len or p.tokens[p.cursor as usize] != ")":
+            return Err.Message("missing `)`")
+        p.cursor += 1
+        return Fine(true)
+    if token == ")":
+        return Err.Message("unexpected `)`")
+    if !spdx_license_token(token):
+        return Err.Message("invalid license identifier `" + token + "`")
+    if !spdx_known_license(token)
+        and !util.starts_with(token, "LicenseRef-"):
+        p.unknown = token
+        p.unknown_set = true
+    p.cursor += 1
+    if p.cursor < p.tokens.len and p.tokens[p.cursor as usize] == "WITH":
+        p.cursor += 1
+        if p.cursor >= p.tokens.len:
+            return Err.Message("expected a license exception after `WITH`")
+        var exception = p.tokens[p.cursor as usize]
+        if !spdx_license_token(exception):
+            return Err.Message(
+                "invalid license exception `" + exception + "`"
+            )
+        if !spdx_known_exception(exception)
+            and !util.starts_with(exception, "LicenseRef-"):
+            p.unknown = exception
+            p.unknown_set = true
+        p.cursor += 1
+    return Fine(true)
+
+fn check_spdx(expression str) ref SpdxCheck:
+    var tokens = vec(str)(0)
+    match tokenize_spdx(expression):
+        Fine(value):
+            tokens = value
+        Err(e):
+            match e:
+                Message(message):
+                    return make SpdxCheck(2, message)
+    var p = make SPDX(tokens, 0, "", false)
+    match spdx_or(p):
+        Err(e):
+            match e:
+                Message(message):
+                    return make SpdxCheck(2, message)
+        Fine(_):
+            pass
+    if p.cursor != p.tokens.len:
+        return make SpdxCheck(
+            2, "unexpected token `" + p.tokens[p.cursor as usize] + "`"
+        )
+    if p.unknown_set:
+        return make SpdxCheck(1, p.unknown)
+    return make SpdxCheck(0, "")
+
+fn sort_findings(findings vec(ref Finding)):
+    for i in range(1, findings.len):
+        var value = findings[i]
+        var j = i
+        for j > 0 and (findings[(j - 1) as usize].line > value.line
+            or (findings[(j - 1) as usize].line == value.line
+                and findings[(j - 1) as usize].column > value.column)):
+            findings[j as usize] = findings[(j - 1) as usize]
+            j -= 1
+        findings[j as usize] = value
+
+export fn lint_text(text str) vec(ref Finding):
+    var findings = vec(ref Finding)(0)
+    var root = val_table()
+    var parser = new_parser(string.replace_all(text, "\r\n", "\n"))
+    match parse_document(parser):
+        Fine(value):
+            root = value
+        Err(e):
+            match e:
+                Message(message):
+                    findings.push(
+                        make Finding(
+                            "L010",
+                            message,
+                            parse_line_from_error(message),
+                            1
+                        )
+                    )
+                    return findings
+    var manifest = 0 as ref LintManifest
+    match parse_manifest_document(root):
+        Fine(value):
+            manifest = value
+        Err(e):
+            match e:
+                Message(message):
+                    findings.push(
+                        make Finding(
+                            "L010",
+                            message,
+                            parse_line_from_error(message),
+                            1
+                        )
+                    )
+                    return findings
+    var m = manifest
+    var pkg = m.package
+    if pkg.name == "":
+        add_finding(
+            findings, text, "[package]", "L011",
+            "[package] `name` is required"
+        )
+    if pkg.version == "":
+        add_finding(
+            findings, text, "[package]", "L012",
+            "[package] `version` is required"
+        )
+    elif !version_is_valid(pkg.version):
+        add_finding(
+            findings, text, "version", "L013",
+            "[package] `version` must look like `major.minor.patch`, found `"
+            + pkg.version + "`"
+        )
+    if pkg.license == "":
+        add_finding(
+            findings, text, "[package]", "L014",
+            "[package] `license` is required and must be a valid SPDX identifier"
+        )
+    else:
+        var spdx = check_spdx(pkg.license)
+        if spdx.kind == 1:
+            add_finding(
+                findings, text, "license", "L015",
+                "`" + spdx.text + "` is not a known SPDX license identifier"
+            )
+        elif spdx.kind == 2:
+            add_finding(
+                findings, text, "license", "L016",
+                "invalid SPDX license expression: " + spdx.text
+            )
+    if !pkg.ocelot_set and !pkg.ocelot_min_set:
+        add_finding(
+            findings, text, "[package]", "L017",
+            "[package] must pin an exact ocelot version with `ocelot = \"x.y.z\"`"
+        )
+    if pkg.ocelot_set and pkg.ocelot_min_set:
+        add_finding(
+            findings, text, "ocelot-min", "L018",
+            "`ocelot` and `ocelot-min` cannot both be set"
+        )
+    if pkg.ocelot_min_set:
+        add_finding(
+            findings, text, "ocelot-min", "L019",
+            "a minimum ocelot version is discouraged; pin an exact version instead"
+        )
+    match check_ocelot_version(m):
+        Fine(_):
+            pass
+        Err(e):
+            match e:
+                Message(message):
+                    add_finding(findings, text, "ocelot", "L030", message)
+
+    for i in range(m.dependencies.len):
+        var dep = m.dependencies[i]
+        if dep.rev_set and dep.tag_set:
+            add_finding(
+                findings, text, dep.name, "L020",
+                "dependency `" + dep.name + "` cannot set both `rev` and `tag`"
+            )
+        if dep.url == "":
+            add_finding(
+                findings, text, dep.name, "L021",
+                "dependency `" + dep.name + "` is missing a URL"
+            )
+        if dep.vcs_set:
+            var vcs = dep.vcs
+            if vcs != "git" and vcs != "hg" and vcs != "mercurial"
+                and vcs != "svn" and vcs != "subversion"
+                and vcs != "veins" and vcs != "vn":
+                add_finding(
+                    findings, text, dep.name, "L022",
+                    "dependency `" + dep.name + "` has unknown VCS `"
+                    + vcs + "`"
+                )
+
+    for i in range(m.external.len):
+        var ext = m.external[i]
+        if ext.rev_set and ext.tag_set:
+            add_finding(
+                findings, text, ext.name, "L023",
+                "external dependency `" + ext.name
+                + "` cannot set both `rev` and `tag`"
+            )
+        if ext.sources_empty and !ext.build_set:
+            add_finding(
+                findings, text, ext.name, "L024",
+                "external dependency `" + ext.name
+                + "` needs `sources` or a `build` command"
+            )
+        if ext.build_set and !ext.sources_empty:
+            add_finding(
+                findings, text, ext.name, "L025",
+                "external dependency `" + ext.name
+                + "` sets both `build` and `sources`; `build` takes precedence"
+            )
+        if ext.build_set and ext.ldflags_empty:
+            add_finding(
+                findings, text, ext.name, "L029",
+                "external dependency `" + ext.name
+                + "` has a `build` command but no `ldflags`; add `-L` and `-l` flags to link its output"
+            )
+
+    if m.build_opt_set and m.build_opt > 3:
+        add_finding(
+            findings, text, "[build]", "L026",
+            "[build] has invalid `opt` level "
+            + util.int_text(m.build_opt)
+        )
+    for i in range(m.profiles.len):
+        var profile = m.profiles[i]
+        if profile.opt_set and profile.opt > 3:
+            add_finding(
+                findings, text, profile.name, "L026",
+                "profile `" + profile.name + "` has invalid `opt` level "
+                + util.int_text(profile.opt)
+            )
+
+    var has_ext = false
+    for i in range(m.dependencies.len):
+        if m.dependencies[i].name == "ext":
+            has_ext = true
+    if has_ext:
+        add_finding(
+            findings, text, "ext", "L031",
+            "the native dependency name `ext` is reserved for `lib/ext`"
+        )
+    for i in range(m.dependencies.len):
+        var name = m.dependencies[i].name
+        var found = false
+        for j in range(m.external.len):
+            if m.external[j].name == name:
+                found = true
+        if found:
+            add_finding(
+                findings, text, name, "L027",
+                "`" + name + "` is listed as both a native and an external dependency"
+            )
+    var module_names = util.map_new(str)()
+    for i in range(m.dependencies.len):
+        var name = m.dependencies[i].name
+        var module = sanitize_name(name)
+        if util.map_has(str)(module_names, module):
+            var previous = util.map_get_or(str)(module_names, module, "")
+            if previous != name:
+                add_finding(
+                    findings, text, name, "L028",
+                    "dependency names `" + previous + "` and `" + name
+                    + "` both map to the module name `" + module + "`"
+                )
+        util.map_set(str)(module_names, module, name)
+    for i in range(m.external.len):
+        var name = m.external[i].name
+        var module = sanitize_name(name)
+        if util.map_has(str)(module_names, module):
+            var previous = util.map_get_or(str)(module_names, module, "")
+            if previous != name:
+                add_finding(
+                    findings, text, name, "L028",
+                    "dependency names `" + previous + "` and `" + name
+                    + "` both map to the module name `" + module + "`"
+                )
+        util.map_set(str)(module_names, module, name)
+
+    sort_findings(findings)
+    return findings

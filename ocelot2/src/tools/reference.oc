@@ -27,8 +27,21 @@ export fn run() i32:
     util.push_text(text, specification_body())
     text.push(10)
     if std_root != "":
-        var section = doc.library_reference_adoc(std_root)
-        util.push_text(text, section)
+        match doc.library_reference_adoc(std_root):
+            Fine(section):
+                util.push_text(text, section)
+            Err(e):
+                match e:
+                    Message(message):
+                        util.push_text(
+                            text,
+                            "[[standard-library]]\n== Standard Library\n\n"
+                        )
+                        util.push_text(
+                            text,
+                            "_The active standard library could not be documented: "
+                            + message + "_\n"
+                        )
     else:
         util.push_text(text, "[[standard-library]]\n== Standard Library\n\n")
         util.push_text(

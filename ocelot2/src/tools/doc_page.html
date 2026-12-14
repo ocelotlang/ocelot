@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="en" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>@@TITLE@@</title>
+<link rel="stylesheet" href="style.css">
+<script>
+(function() {
+  try {
+    var root = document.documentElement;
+    var theme = localStorage.getItem('ocelot-docs-theme');
+    if (!theme) theme = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+    root.setAttribute('data-theme', theme);
+    if (localStorage.getItem('ocelot-docs-private') === 'hide') root.classList.add('hide-private');
+  } catch (e) {}
+})();
+</script>
+</head>
+<body>
+<div class="topbar">
+  <a class="topbar-title" href="index.html">@@SITE@@</a>
+  <div class="search">
+    <input id="symbol-search" class="search-input" type="search" placeholder="Search symbols (Ctrl+K or /)" autocomplete="off" spellcheck="false" aria-label="Search symbols" aria-keyshortcuts="Control+K Meta+K">
+    <div id="search-results" class="search-results" role="listbox" hidden></div>
+  </div>
+  <div class="controls">
+    <button type="button" id="private-toggle" class="toggle" aria-pressed="false">Hide private</button>
+    <button type="button" id="theme-toggle" class="toggle" aria-label="Toggle color theme">Dark mode</button>
+  </div>
+</div>
+<div class="layout">
+<aside class="sidebar">
+@@NAV@@
+</aside>
+<main>
+@@BODY@@
+@@NOTE@@
+</main>
+</div>
+<script>
+(function() {
+  var root = document.documentElement;
+  var themeButton = document.getElementById('theme-toggle');
+  var privateButton = document.getElementById('private-toggle');
+  function applyTheme() {
+    var dark = root.getAttribute('data-theme') === 'dark';
+    themeButton.textContent = dark ? 'Light mode' : 'Dark mode';
+  }
+  function applyPrivate() {
+    var hidden = root.classList.contains('hide-private');
+    privateButton.textContent = hidden ? 'Show private' : 'Hide private';
+    privateButton.setAttribute('aria-pressed', String(hidden));
+  }
+  themeButton.addEventListener('click', function() {
+    var next = root.getAttribute('data-theme') === 'dark' ? 'light' : 'dark';
+    root.setAttribute('data-theme', next);
+    try { localStorage.setItem('ocelot-docs-theme', next); } catch (e) {}
+    applyTheme();
+  });
+  privateButton.addEventListener('click', function() {
+    root.classList.toggle('hide-private');
+    try { localStorage.setItem('ocelot-docs-private', root.classList.contains('hide-private') ? 'hide' : 'show'); } catch (e) {}
+    applyPrivate();
+  });
+  applyTheme();
+  applyPrivate();
+})();
+</script>
+<script src="search-data.js"></script>
+<script>
+@@SEARCH_JS@@
+</script>
+</body>
+</html>

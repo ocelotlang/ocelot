@@ -4,21 +4,25 @@ use ../util
 use common
 use std/string
 use std/path
+use std/process
 
 const FIELD_WIDTH = 20
 
 export fn run() i32:
     row("ocelot", "v0.1.0")
-    row("ocelot commit", "unknown")
+    row("ocelot commit", :build.vcs_hash())
     row("build", "release")
-    row("target", "linux/x86_64")
-    row("rustc", tool_version("rustc"))
-    row("cargo", tool_version("cargo"))
+    row("target", target_os() + "/" + target_arch())
+    row("rustc", tool_version("rustc", arg1("--version")))
+    row("cargo", tool_version("cargo", arg1("--version")))
     blank()
 
-    row("os", "linux, " + os_name())
-    row("kernel", command_line("uname", "-sr"))
-    row("arch", "x86_64, 64bit, little endian")
+    row("os", env_os() + ", " + os_name())
+    var kernel = command_line("uname", arg1("-sr"))
+    if kernel == "":
+        kernel = "unknown"
+    row("kernel", kernel)
+    row("arch", arch_text())
     row("hostname", hostname())
     row("cwd", util.current_dir())
     row("shell", env_value("SHELL"))
@@ -31,46 +35,51 @@ export fn run() i32:
     row("swap", swap())
     blank()
 
-    var args = util.cli_args()
-    var exe = "unknown"
-    if args.len > 0:
-        exe = util.normalize_path(args[0])
-    row("executable", exe)
-    row("modified", modified(exe))
-    row("binary size", file_size(exe))
-    var home = util.current_dir()
+    var exe = process.this_process()
+    if exe == "":
+        row("executable", "unknown")
+        row("modified", "unknown")
+        row("binary size", "unknown")
+    else:
+        row("executable", exe)
+        row("modified", modified(exe))
+        row("binary size", file_size(exe))
+    var home = ocelot_home()
     row("ocelot home", status_path(home))
-    var ocelib = common.find_ocelib()
-    if ocelib != "":
-        row("ocelib", status_path(ocelib))
-        row("ocelib source", "OCELIB")
-        row("ocelib modules", util.int_text(count_modules(ocelib) as i64))
+    var std = find_ocelib()
+    if std.path != "":
+        row("ocelib", status_path(std.path))
+        row("ocelib source", std.source)
+        row("ocelib modules", util.int_text(count_modules(std.path) as i64))
     else:
         row("ocelib", "not found")
         row("ocelib source", "n/a")
         row("ocelib modules", "n/a")
-    row("temp", status_path("/tmp"))
-    row("cache", status_path("/tmp/ocelot/ocelot-cache"))
-    row("runtime", "embedded (ocrt.h, ocrt.c, ocpal.h, oc_atomic.h, tcc_stdatomic.h)")
+    row("temp", status_path(temp_dir()))
+    row("cache", status_path(cache_root()))
+    row(
+        "runtime",
+        "embedded (ocrt.h, ocrt.c, ocpal.h, oc_atomic.h, tcc_stdatomic.h)"
+    )
     blank()
 
     row("cc", cc_version())
-    row("gcc", tool_version("gcc"))
-    row("clang", tool_version("clang"))
-    row("tcc", tool_version_args("tcc", "-v"))
-    row("emcc", tool_version("emcc"))
-    row("make", tool_version("make"))
-    row("ld", tool_version("ld"))
-    row("lld", tool_version("ld.lld"))
-    row("lld-link", tool_version("lld-link"))
-    row("glibc", command_line("ldd", "--version"))
-    row("pkg-config", tool_version("pkg-config"))
+    row("gcc", tool_version("gcc", arg1("--version")))
+    row("clang", tool_version("clang", arg1("--version")))
+    row("tcc", tool_version("tcc", arg1("-v")))
+    row("emcc", tool_version("emcc", arg1("--version")))
+    row("make", tool_version("make", arg1("--version")))
+    row("ld", tool_version("ld", arg1("--version")))
+    row("lld", tool_version("ld.lld", arg1("--version")))
+    row("lld-link", tool_version("lld-link", arg1("--version")))
+    row("glibc", libc_version())
+    row("pkg-config", tool_version("pkg-config", arg1("--version")))
     blank()
 
-    row("git", tool_version("git"))
-    row("git root", command_or("git rev-parse --show-toplevel", "N/A"))
-    row("git commit", command_or("git rev-parse --short HEAD", "N/A"))
-    row("git branch", command_or("git branch --show-current", "N/A"))
+    row("git", tool_version("git", arg1("--version")))
+    row("git root", git_root())
+    row("git commit", git_commit())
+    row("git branch", git_branch())
     row("git status", git_status())
     if util.file_exists(util.join_path(util.current_dir(), ".git/config")):
         row(".git/config", "present")
@@ -81,6 +90,11 @@ export fn run() i32:
     row("TCC", env_value("TCC"))
     row("RUSTFLAGS", env_value("RUSTFLAGS"))
     return 0
+
+fn arg1(value str) vec(str):
+    var out = vec(str)(0)
+    out.push(value)
+    return out
 
 fn row(field str, value str):
     var pad = FIELD_WIDTH - field.len
@@ -110,118 +124,267 @@ fn first_line(text str) str:
             return value
     return ""
 
-fn command_line_ex(program str, flags str) str:
-    var text = util.command_output(common.quote(program) + " " + flags + " 2>&1")
-    var line = first_line(text)
+fn command_line_ex(program str, args vec(str)) str:
+    var command = common.quote(program)
+    for i in range(args.len):
+        command = command + " " + common.quote(args[i])
+    command = command + " 2>&1"
+    var result = process.output(command) else:
+        return ""
+    if result.status != 0:
+        return ""
+    return first_line(result.text)
+
+fn command_line(program str, args vec(str)) str:
+    return command_line_ex(program, args)
+
+fn tool_version(program str, args vec(str)) str:
+    var line = command_line_ex(program, args)
     if line == "":
         return "not found"
     return line
-
-fn command_line(program str, flag str) str:
-    return command_line_ex(program, common.quote(flag))
-
-fn tool_version(program str) str:
-    return tool_version_args(program, "--version")
-
-fn tool_version_args(program str, flag str) str:
-    return command_line_ex(program, common.quote(flag))
 
 fn cc_version() str:
     var cc = util.env_get("CC")
     if cc == "":
         cc = "cc"
-    return tool_version(cc)
+    return tool_version(cc, arg1("--version"))
 
-fn command_or(command str, fallback str) str:
-    var text = util.command_output(command + " 2>/dev/null")
-    var line = first_line(text)
+fn libc_version() str:
+    var line = command_line_ex("ldd", arg1("--version"))
+    if line == "":
+        return "not found"
+    return line
+
+fn command_or(program str, args vec(str), fallback str) str:
+    var line = command_line_ex(program, args)
     if line == "":
         return fallback
     return line
 
+fn git_root() str:
+    return command_or("git", git_args2("rev-parse", "--show-toplevel"), "N/A")
+
+fn git_commit() str:
+    var args = vec(str)(0)
+    args.push("rev-parse")
+    args.push("--short")
+    args.push("HEAD")
+    return command_or("git", args, "N/A")
+
+fn git_branch() str:
+    var args = vec(str)(0)
+    args.push("branch")
+    args.push("--show-current")
+    return command_or("git", args, "N/A")
+
+fn git_args2(a str, b str) vec(str):
+    var args = vec(str)(0)
+    args.push(a)
+    args.push(b)
+    return args
+
 fn git_status() str:
-    var text = util.command_output("git status --porcelain 2>/dev/null")
-    var lines = string.lines(text)
+    var result = process.output("git status --porcelain 2>/dev/null") else:
+        return "N/A"
+    if result.status != 0:
+        return "N/A"
+    var lines = string.lines(result.text)
     var changes = 0
     for i in range(lines.len):
         if string.trim(lines[i]) != "":
             changes += 1
-    if util.run_command("git status --porcelain >/dev/null 2>&1") != 0:
-        return "N/A"
     if changes == 0:
         return "clean"
     return util.int_text(changes as i64) + " change(s)"
 
+fn env_os() str:
+    static if target.os == "darwin" or target.os == "macos":
+        return "macos"
+    else:
+        return target.os
+
+fn env_arch() str:
+    static if target.arch == "arm64" or target.arch == "aarch64":
+        return "aarch64"
+    else:
+        return target.arch
+
+fn target_os() str:
+    static if target.os == "macos" or target.os == "darwin":
+        return "darwin"
+    else:
+        return target.os
+
+fn target_arch() str:
+    static if target.arch == "aarch64" or target.arch == "arm64":
+        return "arm64"
+    else:
+        return target.arch
+
+fn arch_text() str:
+    var bits = "32"
+    static if target.arch == "x86_64" or target.arch == "amd64"
+        or target.arch == "arm64" or target.arch == "aarch64"
+        or target.arch == "riscv64" or target.arch == "powerpc64"
+        or target.arch == "ppc64" or target.arch == "s390x"
+        or target.arch == "wasm64":
+        bits = "64"
+    var endian = "little"
+    static if target.arch == "s390x" or target.arch == "powerpc"
+        or target.arch == "powerpc64" or target.arch == "sparc"
+        or target.arch == "sparc64" or target.arch == "mips"
+        or target.arch == "mips64":
+        endian = "big"
+    return env_arch() + ", " + bits + "bit, " + endian + " endian"
+
 fn os_name() str:
-    var text = util.read_text("/etc/os-release") else:
-        return command_line("uname", "-s")
-    var lines = string.lines(text)
-    for i in range(lines.len):
-        var line = lines[i]
-        if util.starts_with(line, "PRETTY_NAME="):
-            var value = util.str_sub(line, 12, line.len as i32)
-            value = string.trim(value)
-            if util.starts_with(value, "\"") and util.ends_with(value, "\""):
-                value = util.str_sub(value, 1, value.len as i32 - 1)
-            return value
-    return command_line("uname", "-s")
+    match util.read_text("/etc/os-release"):
+        Some(text):
+            var lines = string.lines(text)
+            for i in range(lines.len):
+                var line = lines[i]
+                if util.starts_with(line, "PRETTY_NAME="):
+                    var value = util.str_sub(line, 12, line.len as i32)
+                    value = string.trim(value)
+                    for value.len > 0 and value.ptr()[0] == 34:
+                        value = util.str_sub(value, 1, value.len as i32)
+                    for value.len > 0 and value.ptr()[value.len - 1] == 34:
+                        value = util.str_sub(value, 0, value.len as i32 - 1)
+                    return value
+        None:
+            pass
+    var line = command_line("uname", arg1("-s"))
+    if line != "":
+        return line
+    return env_os()
 
 fn hostname() str:
-    var text = util.read_text("/etc/hostname") else:
-        return env_value("HOSTNAME")
-    var value = string.trim(text)
-    if value == "":
-        return env_value("HOSTNAME")
-    return value
-
-fn cpuinfo_value(key str) str:
-    var text = util.read_text("/proc/cpuinfo") else:
-        return ""
-    var lines = string.lines(text)
-    for i in range(lines.len):
-        var line = lines[i]
-        var at = util.str_index(line, ":")
-        if at < 0:
-            continue
-        var name = string.trim(util.str_sub(line, 0, at))
-        if name == key:
-            var value = string.trim(util.str_sub(line, at + 1, line.len as i32))
+    match util.read_text("/etc/hostname"):
+        Some(text):
+            var value = string.trim(text)
             if value != "":
                 return value
+        None:
+            pass
+    return env_value("HOSTNAME")
+
+fn cpuinfo_value(key str) str:
+    match util.read_text("/proc/cpuinfo"):
+        Some(text):
+            var lines = string.lines(text)
+            for i in range(lines.len):
+                var line = lines[i]
+                var at = util.str_index(line, ":")
+                if at < 0:
+                    continue
+                var name = string.trim(util.str_sub(line, 0, at))
+                if name == key:
+                    var value = string.trim(
+                        util.str_sub(line, at + 1, line.len as i32)
+                    )
+                    if value != "":
+                        return value
+        None:
+            pass
     return ""
 
 fn cpu_model() str:
     var model = cpuinfo_value("model name")
     if model != "":
         return model
-    return command_line("uname", "-p")
+    var line = command_line("uname", arg1("-p"))
+    if line != "":
+        return line
+    return "unknown"
+
+fn parse_cpu_number(value str) i64:
+    var text = string.trim(value)
+    match string.parse_i64(text):
+        Fine(number):
+            if number > 0:
+                return number
+        Err(_):
+            pass
+    return 0
+
+fn logical_cpus() i64:
+    var line = command_line("getconf", arg1("_NPROCESSORS_ONLN"))
+    var count = parse_cpu_number(line)
+    if count > 0:
+        return count
+    var args = vec(str)(0)
+    args.push("-n")
+    args.push("hw.logicalcpu")
+    line = command_line("sysctl", args)
+    count = parse_cpu_number(line)
+    if count > 0:
+        return count
+    line = command_line("nproc", vec(str)(0))
+    return parse_cpu_number(line)
+
+fn physical_cpus() i64:
+    match util.read_text("/proc/cpuinfo"):
+        Some(text):
+            var pairs = util.map_new(i32)()
+            var physical = ""
+            var lines = string.lines(text)
+            for i in range(lines.len):
+                var line = lines[i]
+                if string.trim(line) == "":
+                    continue
+                var at = util.str_index(line, ":")
+                if at < 0:
+                    continue
+                var key = string.trim(util.str_sub(line, 0, at))
+                var value = string.trim(
+                    util.str_sub(line, at + 1, line.len as i32)
+                )
+                if key == "physical id":
+                    physical = value
+                elif key == "core id":
+                    util.map_set(i32)(
+                        pairs, physical + "|" + value, pairs.keys.len as i32
+                    )
+            if pairs.keys.len > 0:
+                return pairs.keys.len as i64
+        None:
+            pass
+    return 0
 
 fn cpu_count() str:
-    var text = util.command_output("nproc 2>/dev/null")
-    var value = string.trim(text)
-    if value == "":
-        return "unknown"
-    return value
+    var logical = logical_cpus()
+    var physical = physical_cpus()
+    if physical > 0 and physical != logical:
+        return util.int_text(logical) + " logical, "
+            + util.int_text(physical) + " physical"
+    if physical > 0:
+        return util.int_text(logical) + " (" + util.int_text(physical) + ")"
+    return util.int_text(logical)
 
 fn meminfo_value(key str) i64:
-    var text = util.read_text("/proc/meminfo") else:
-        return -1
-    var lines = string.lines(text)
-    for i in range(lines.len):
-        var line = lines[i]
-        var at = util.str_index(line, ":")
-        if at < 0:
-            continue
-        var name = util.str_sub(line, 0, at)
-        if name != key:
-            continue
-        var rest = util.str_sub(line, at + 1, line.len as i32)
-        var parts = string.split_whitespace(rest)
-        if parts.len == 0:
-            return -1
-        var parsed = string.parse_i64(parts[0]) else:
-            return -1
-        return parsed
+    match util.read_text("/proc/meminfo"):
+        Some(text):
+            var lines = string.lines(text)
+            for i in range(lines.len):
+                var line = lines[i]
+                var at = util.str_index(line, ":")
+                if at < 0:
+                    continue
+                var name = util.str_sub(line, 0, at)
+                if name != key:
+                    continue
+                var rest = util.str_sub(line, at + 1, line.len as i32)
+                var parts = string.split_whitespace(rest)
+                if parts.len == 0:
+                    return -1
+                match string.parse_i64(parts[0]):
+                    Fine(value):
+                        return value
+                    Err(_):
+                        return -1
+        None:
+            pass
     return -1
 
 fn format_kb(kb i64) str:
@@ -260,29 +423,142 @@ fn swap() str:
     return format_kb(total - free) + " used / " + format_kb(total) + " total"
 
 fn load_average() str:
-    var text = util.read_text("/proc/loadavg") else:
-        return "unknown"
-    var parts = string.split_whitespace(text)
-    if parts.len < 3:
-        return "unknown"
-    return parts[0] + " " + parts[1] + " " + parts[2]
+    match util.read_text("/proc/loadavg"):
+        Some(text):
+            var parts = string.split_whitespace(text)
+            if parts.len < 3:
+                return "unknown"
+            return parts[0] + " " + parts[1] + " " + parts[2]
+        None:
+            return "unknown"
 
 fn modified(p str) str:
-    var text = util.command_output(
-        "date -r " + common.quote(p) + " '+%Y-%m-%d %H:%M:%S %Z' 2>/dev/null"
-    )
-    var line = string.trim(text)
+    var args = vec(str)(0)
+    args.push("-r")
+    args.push(p)
+    args.push("+%Y-%m-%d %H:%M:%S %Z")
+    var line = command_line("date", args)
     if line != "":
         return line
+    var text = util.command_output(
+        "stat -f %m " + common.quote(p) + " 2>/dev/null"
+    )
+    var value = string.trim(text)
+    if value == "":
+        text = util.command_output(
+            "stat -c %Y " + common.quote(p) + " 2>/dev/null"
+        )
+        value = string.trim(text)
+    if value != "":
+        return value + " (unix)"
     return "unknown"
 
 fn file_size(p str) str:
-    var text = util.command_output("wc -c < " + common.quote(p) + " 2>/dev/null")
-    var line = string.trim(text)
-    var value = string.parse_i64(line) else:
+    var result = process.output("wc -c < " + common.quote(p) + " 2>/dev/null") else:
         return "unknown"
-    return common.human_size(value)
+    if result.status != 0:
+        return "unknown"
+    var line = string.trim(result.text)
+    match string.parse_i64(line):
+        Fine(value):
+            return human_size(value)
+        Err(_):
+            return "unknown"
+
+fn human_size(bytes i64) str:
+    var value = bytes as f64
+    var unit = 0
+    for value >= 1024.0 and unit < 4:
+        value = value / 1024.0
+        unit += 1
+    if unit == 0:
+        return util.int_text(bytes) + " B"
+    return float2(value) + " " + size_unit(unit)
+
+fn size_unit(unit i32) str:
+    if unit == 1:
+        return "KB"
+    if unit == 2:
+        return "MB"
+    if unit == 3:
+        return "GB"
+    return "TB"
+
+type StdInfo:
+    path   str
+    source str
+
+fn canonical_path(p str) str:
+    var text = string.trim(
+        util.command_output("cd " + common.quote(p) + " 2>/dev/null && pwd -P")
+    )
+    if text != "":
+        return text
+    return util.normalize_path(p)
+
+fn ocelot_home() str:
+    var exe = process.this_process()
+    if exe != "":
+        var dir = util.dirname(exe)
+        for depth in range(8):
+            if common.is_dir(util.join_path(dir, "ocelib"))
+                and util.file_exists(util.join_path(dir, "Cargo.toml")):
+                return util.normalize_path(dir)
+            var parent = util.dirname(dir)
+            if parent == dir or parent == "." or parent == "":
+                break
+            dir = parent
+    return util.current_dir()
+
+fn find_ocelib() ref StdInfo:
+    var explicit = util.env_get("OCELIB")
+    if explicit != "" and common.is_dir(explicit):
+        return make StdInfo(
+            canonical_path(explicit), "OCELIB environment variable"
+        )
+    var exe = process.this_process()
+    if exe != "":
+        var candidate = util.join_path(util.dirname(exe), "ocelib")
+        if common.is_dir(candidate):
+            return make StdInfo(canonical_path(candidate), "beside the executable")
+    var cwd = util.current_dir()
+    var candidate = util.join_path(cwd, "ocelib")
+    if common.is_dir(candidate):
+        return make StdInfo(canonical_path(candidate), "working directory")
+    candidate = util.join_path(ocelot_home(), "ocelib")
+    if common.is_dir(candidate):
+        return make StdInfo(canonical_path(candidate), "compiler build tree")
+    return make StdInfo("", "")
 
 fn count_modules(root str) i32:
-    var files = common.list_oc_files(root)
-    return files.len as i32
+    var text = util.command_output(
+        "find " + common.quote(root) + " -type f -name '*.oc' 2>/dev/null | wc -l"
+    )
+    var line = string.trim(text)
+    match string.parse_i64(line):
+        Fine(value):
+            return value as i32
+        Err(_):
+            return 0
+
+fn temp_dir() str:
+    static if target.os == "windows":
+        var value = util.env_get("TMP")
+        if value == "":
+            value = util.env_get("TEMP")
+        if value == "":
+            value = "."
+        return value
+    else:
+        var value = util.env_get("TMPDIR")
+        if value != "":
+            return value
+        return "/tmp"
+
+fn cache_root() str:
+    if util.file_exists("/tmp/ocelot"):
+        return "/tmp/ocelot/ocelot-cache"
+    var base = temp_dir()
+    if base.len > 0 and base.ptr()[base.len - 1] == 47:
+        return base + "ocelot-cache"
+    return base + "/ocelot-cache"
