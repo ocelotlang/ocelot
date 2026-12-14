@@ -61,8 +61,8 @@ done
 
 cat >"$TMP/bootstrap-smoke.oc" <<'EOF'
 fn main():
-    var text = \\bootstrap
-               \\ok
+    var text = l"bootstrap"
+               "ok"
     assert text == "bootstrap\nok"
 EOF
 

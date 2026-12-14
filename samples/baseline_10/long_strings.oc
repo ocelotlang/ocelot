@@ -1,0 +1,27 @@
+test "long strings join quoted lines with newlines":
+    var text = l"hello"
+               "world"
+               " the space before this is preserved"
+    assert text == "hello\nworld\n the space before this is preserved"
+
+test "long strings can contain empty lines":
+    var text = l""
+               ""
+               "tail"
+    assert text == "\n\ntail"
+
+test "long string segments process escapes":
+    var text = l"line\nwith escape"
+               "a \\ backslash"
+    assert text == "line\nwith escape\na \\ backslash"
+
+test "long strings end at the first line without a quote":
+    var text = l"first"
+               "second"
+    var after = 1
+    assert text == "first\nsecond"
+    assert after == 1
+
+test "l is still a normal identifier":
+    var l = 5
+    assert l == 5

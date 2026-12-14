@@ -161,8 +161,8 @@ fn run(l ref Lexer):
             string(l)
         elif b == 39:
             char_literal(l)
-        elif b == 92 and peek_at(l, 1) == 92:
-            multiline_string(l)
+        elif b == 108 and peek_at(l, 1) == 34:
+            long_string(l)
         elif b >= 48 and b <= 57:
             number(l)
         elif util.is_alpha(b) or b >= 128:
@@ -471,14 +471,23 @@ fn ident_kind(text str) TokenKind:
 
 fn string(l ref Lexer):
     var start = l.pos
-    l.pos += 1
     var out = vec(u8)(0)
+    if !string_body(l, out, start):
+        diag.error(
+            l.d,
+            "E0005",
+            "unterminated string literal",
+            ast.Span(l.file, start, l.pos)
+        )
+    push_tok(l, TokenKind.Str, start, out.to_str(), 0, 0.0)
+
+fn string_body(l ref Lexer, out vec(u8), start i32) bool:
+    l.pos += 1
     for l.pos < l.src.len as i32:
         var b = peek(l)
         if b == 34:
             l.pos += 1
-            push_tok(l, TokenKind.Str, start, out.to_str(), 0, 0.0)
-            return
+            return true
         if b == 10 or b == 13:
             break
         if b == 92:
@@ -515,26 +524,26 @@ fn string(l ref Lexer):
             continue
         out.push(b)
         l.pos += 1
-    diag.error(
-        l.d,
-        "E0005",
-        "unterminated string literal",
-        ast.Span(l.file, start, l.pos)
-    )
-    push_tok(l, TokenKind.Str, start, out.to_str(), 0, 0.0)
+    return false
 
-fn multiline_string(l ref Lexer):
+fn long_string(l ref Lexer):
     var start = l.pos
-    l.pos += 2
+    l.pos += 1
     var out = vec(u8)(0)
+    if !string_body(l, out, start):
+        diag.error(
+            l.d,
+            "E0005",
+            "unterminated string literal",
+            ast.Span(l.file, start, l.pos)
+        )
+        push_tok(l, TokenKind.Str, start, out.to_str(), 0, 0.0)
+        return
     for true:
-        for l.pos < l.src.len as i32:
-            var b = peek(l)
-            if b == 10 or b == 13:
-                break
-            out.push(b)
-            l.pos += 1
         if l.pos >= l.src.len as i32:
+            break
+        var b = peek(l)
+        if b != 10 and b != 13:
             break
         var newline = l.pos
         if peek(l) == 13:
@@ -546,10 +555,18 @@ fn multiline_string(l ref Lexer):
         var scan = l.pos
         for scan < l.src.len as i32 and (l.src.ptr()[scan] == 32 or l.src.ptr()[scan] == 9):
             scan += 1
-        if scan + 1 < l.src.len as i32
-            and l.src.ptr()[scan] == 92 and l.src.ptr()[scan + 1] == 92:
+        if scan < l.src.len as i32 and l.src.ptr()[scan] == 34:
+            var segment_start = scan
+            l.pos = scan
             out.push(10)
-            l.pos = scan + 2
+            if !string_body(l, out, segment_start):
+                diag.error(
+                    l.d,
+                    "E0005",
+                    "unterminated string literal",
+                    ast.Span(l.file, segment_start, l.pos)
+                )
+                break
         else:
             l.pos = newline
             break

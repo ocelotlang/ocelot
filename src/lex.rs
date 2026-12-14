@@ -191,7 +191,7 @@ impl<'a> Lexer<'a> {
                 }
                 b'"' => self.string(),
                 b'\'' => self.char_literal(),
-                b'\\' if self.peek_at(1) == b'\\' => self.multiline_string(),
+                b'l' if self.peek_at(1) == b'"' => self.long_string(),
                 b'0'..=b'9' => self.number(),
                 b'a'..=b'z' | b'A'..=b'Z' | b'_' => self.ident(),
                 _ if b >= 0x80 => self.ident(),
@@ -534,15 +534,20 @@ impl<'a> Lexer<'a> {
 
     fn string(&mut self) {
         let start = self.pos;
-        self.pos += 1;
         let mut out = String::new();
-        let mut terminated = false;
+        if !self.string_body(&mut out) {
+            self.error("E0005", "unterminated string literal", start);
+        }
+        self.push(TokenKind::Str(out), start);
+    }
+
+    fn string_body(&mut self, out: &mut String) -> bool {
+        self.pos += 1;
         while self.pos < self.src.len() {
             let b = self.peek();
             if b == b'"' {
                 self.pos += 1;
-                terminated = true;
-                break;
+                return true;
             }
             if b == b'\n' || b == b'\r' {
                 break;
@@ -586,34 +591,20 @@ impl<'a> Lexer<'a> {
             out.push(b as char);
             self.pos += 1;
         }
-        if !terminated {
-            self.error("E0005", "unterminated string literal", start);
-        }
-        self.push(TokenKind::Str(out), start);
+        false
     }
 
-    fn multiline_string(&mut self) {
+    fn long_string(&mut self) {
         let start = self.pos;
-        self.pos += 2;
+        self.pos += 1;
         let mut out = String::new();
+        if !self.string_body(&mut out) {
+            self.error("E0005", "unterminated string literal", start);
+            self.push(TokenKind::Str(out), start);
+            return;
+        }
         loop {
-            while self.pos < self.src.len() {
-                let b = self.peek();
-                if b == b'\n' || b == b'\r' {
-                    break;
-                }
-                if b >= 0x80 {
-                    let rest = std::str::from_utf8(&self.src[self.pos..]).ok();
-                    if let Some(ch) = rest.and_then(|s| s.chars().next()) {
-                        out.push(ch);
-                        self.pos += ch.len_utf8();
-                        continue;
-                    }
-                }
-                out.push(b as char);
-                self.pos += 1;
-            }
-            if self.pos >= self.src.len() {
+            if self.pos >= self.src.len() || !matches!(self.peek(), b'\n' | b'\r') {
                 break;
             }
             let newline_start = self.pos;
@@ -629,13 +620,18 @@ impl<'a> Lexer<'a> {
             while scan < self.src.len() && matches!(self.src[scan], b' ' | b'\t') {
                 scan += 1;
             }
-            if scan + 1 < self.src.len() && self.src[scan] == b'\\' && self.src[scan + 1] == b'\\' {
+            if scan < self.src.len() && self.src[scan] == b'"' {
+                let segment_start = scan;
+                self.pos = scan;
                 out.push('\n');
-                self.pos = scan + 2;
-                continue;
+                if !self.string_body(&mut out) {
+                    self.error("E0005", "unterminated string literal", segment_start);
+                    break;
+                }
+            } else {
+                self.pos = newline_start;
+                break;
             }
-            self.pos = newline_start;
-            break;
         }
         self.push(TokenKind::Str(out), start);
     }

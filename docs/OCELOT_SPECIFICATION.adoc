@@ -215,18 +215,18 @@ var greeting = "hello\nworld"
 var answer = "value=\x2a"
 ----
 
-A multiline string begins with a double backslash (`\\`) and continues on each following line
-that has `\\` as its first non-whitespace characters. The leading indentation and the `\\`
-marker are not part of the value. Text after the marker is preserved exactly, including spaces,
-and consecutive lines are joined with newline characters; a bare marker produces an empty line.
-Multiline strings are raw: escape sequences are not interpreted. The string ends at the first
-line that does not contain a marker, and that line is lexed normally.
+A long string begins with `l"` and continues on each following line whose first non-whitespace
+character is `"`. Each quoted segment uses the same escapes as an ordinary string. Leading
+indentation before a continuation quote is ignored, and the decoded segments are joined with
+newline characters; an empty segment `""` produces an empty line. The long string ends at the
+first line that does not start with a quoted segment, and that line is lexed normally. An
+identifier named `l` remains ordinary unless it is immediately followed by `"`.
 
 [source,ocelot]
 ----
-var text = \\hello
-           \\world
-           \\ the space before this is preserved
+var text = l"hello"
+           "world"
+           " the space before this is preserved"
 ----
 
 === 2.6. Rune literals
