@@ -8865,7 +8865,7 @@ b6:;
     goto b8;
   }
 b7:;
-  v23 = "666276c";
+  v23 = "cddfe5a";
   v22 = v23;
   v24 = "ocelot 0.1.0 (";
   v25 = oc_str_concat(v24, v22);
