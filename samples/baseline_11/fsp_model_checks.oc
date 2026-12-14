@@ -24,10 +24,10 @@ group g(inp recv chan(M), out send chan(M)):
     run:
         w = worker(inp, out)
     check:
-        deadlock_free()
-        terminates()
-        reachable(w.Ready)
-        never(w.Unused)
+        :fsp.deadlock_free()
+        :fsp.terminates()
+        :fsp.reachable(w.Ready)
+        :fsp.never(w.Unused)
 
 test "model checks accept reachable and never":
     var inp = chan(M)(1)

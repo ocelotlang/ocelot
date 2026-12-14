@@ -741,6 +741,10 @@ A leading colon marks a builtin namespace. The supported builtins are:
 | `:immix.collect()` | `void` | request a collection
 |===
 
+The `:fsp.*` check directives (`:fsp.deadlock_free()`, `:fsp.terminates()`,
+`:fsp.reachable(instance.State)`, and `:fsp.never(instance.State)`) are a separate compiler
+namespace used only inside a `group`'s `check:` block (<<fsp>>).
+
 `:mem.alloc` and `:mem.allocu` return a managed buffer with its length in the object header.
 `.len`, indexing, and assignment work on it; indexing is bounds-checked. `:mem.allocu` requires
 an element type with no GC references. Both builtins also accept the type and count as two
@@ -1539,10 +1543,13 @@ group_decl   = "group" IDENT "(" params ")" ":" NL INDENT
                  [ "check" ":" NL INDENT { check NL } DEDENT ]
                DEDENT
 
-check        = "deadlock_free" "(" ")"
-             | "terminates" "(" ")"
-             | ("reachable" | "never") "(" IDENT "." IDENT ")"
+check        = ":fsp.deadlock_free" "(" ")"
+             | ":fsp.terminates" "(" ")"
+             | (":fsp.reachable" | ":fsp.never") "(" IDENT "." IDENT ")"
 ----
+
+The `check:` entries are compiler builtins in the `:fsp.*` namespace and are only valid
+inside a `group`'s `check:` block.
 
 Each `link:` entry names a channel with element type and literal capacity at least 1. After
 flattening nested groups, every link must have exactly one sender and one receiver, matching
@@ -1575,9 +1582,9 @@ The always-on behavioural checks are:
 
 A step-state send on a full or closed link is blocked for the model. An instance that has
 reached `stop` is finished rather than blocked, so all instances stopping is normal termination.
-Optional `check:` entries add `terminates()` (`E0606`, every maximal run reaches all stopped),
-`reachable(i.S)` and `never(i.S)` (`E0607`). Reported model errors include a trace of the steps
-that reach the offending state or transition.
+Optional `check:` entries add `:fsp.deadlock_free()`, `:fsp.terminates()` (`E0606`, every maximal
+run reaches all stopped), `:fsp.reachable(i.S)` and `:fsp.never(i.S)` (`E0607`). Reported model
+errors include a trace of the steps that reach the offending state or transition.
 
 === 9.11. Concurrency diagnostics
 
@@ -2196,8 +2203,8 @@ effect.
 | `E0603` | invalid boundary forwarding
 | `E0604` | reachable deadlock in group model
 | `E0605` | reachable send to stopped receiver
-| `E0606` | `terminates()` violated
-| `E0607` | `reachable()` or `never()` violated
+| `E0606` | `:fsp.terminates()` violated
+| `E0607` | `:fsp.reachable()` or `:fsp.never()` violated
 | `E0608` | group state-space bound exceeded
 | `E0609` | unknown or invalid `check` target
 | `E0900` | `static if` condition is not constant

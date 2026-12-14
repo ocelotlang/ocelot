@@ -6,7 +6,7 @@ group g():
     run:
         x = p()
     check:
-        never(x.S)
+        :fsp.never(x.S)
 
 fn main():
     pass

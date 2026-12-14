@@ -6,7 +6,7 @@ group g():
     run:
         x = p()
     check:
-        reachable(x.Nope)
+        :fsp.reachable(x.Nope)
 
 fn main():
     pass

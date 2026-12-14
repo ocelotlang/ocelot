@@ -1,0 +1,12 @@
+pro p():
+    state S:
+        stop
+
+group g():
+    run:
+        x = p()
+    check:
+        :fsp.unknown_check()
+
+fn main():
+    pass

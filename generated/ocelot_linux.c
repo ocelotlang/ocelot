@@ -8725,6 +8725,7 @@ static main__mod_ast_fn_Expr* main__mod_ast_fn_expr_base(main__mod_ast_fn_ExprTa
 static main__mod_ast_fn_Expr* main__mod_ast_fn_expr_wrap(main__mod_ast_fn_ExprTag a0, main__mod_ast_fn_Expr* a1, main__mod_ast_fn_Span a2);
 static main__mod_ast_fn_Expr* main__mod_parser_fn_parse_postfix(main__mod_parser_fn_Parser* a0);
 static main__mod_ast_fn_Expr* main__mod_parser_fn_parse_primary(main__mod_parser_fn_Parser* a0);
+static const char* main__mod_parser_fn_parse_builtin_name(main__mod_parser_fn_Parser* a0);
 static main__mod_ast_fn_Expr* main__mod_ast_fn_expr_var(const char* a0, main__mod_ast_fn_Span a1);
 static main__mod_ast_fn_Expr* main__mod_ast_fn_expr_int(int64_t a0, main__mod_ast_fn_Span a1);
 static main__mod_ast_fn_Expr* main__mod_ast_fn_expr_float(double a0, main__mod_ast_fn_Span a1);
@@ -11781,7 +11782,7 @@ b6:;
     goto b9;
   }
 b7:;
-  v20 = "c86e9d5";
+  v20 = "a764af9";
   v21 = "ocelot ";
   v683 = "0.1.1";
   v22 = oc_str_concat(v21, v683);
@@ -81801,399 +81802,313 @@ static main__mod_ast_fn_Expr* main__mod_parser_fn_parse_primary(main__mod_parser
   main__mod_lexer_fn_TokenKind v2;
   main__mod_lexer_fn_TokenKind v3;
   bool v4;
-  main__mod_lexer_fn_Token* v5;
-  const char* v6;
-  const char* v7;
-  bool v8;
-  const char* v9;
-  const char* v10;
-  main__mod_lexer_fn_TokenKind v11;
-  main__mod_lexer_fn_TokenKind v12;
-  bool v13;
-  main__mod_lexer_fn_Token* v14;
-  const char* v15;
-  const char** v16;
-  main__mod_lexer_fn_TokenKind v17;
-  main__mod_lexer_fn_TokenKind v18;
+  const char* v5;
+  main__mod_ast_fn_Span v6;
+  main__mod_ast_fn_Span v7;
+  main__mod_ast_fn_Expr* v8;
+  main__mod_lexer_fn_TokenKind v9;
+  bool v10;
+  main__mod_lexer_fn_Token* v11;
+  int64_t v12;
+  int64_t* v13;
+  main__mod_ast_fn_Expr* v14;
+  const char** v15;
+  const char* v16;
+  const char** v17;
+  bool* v18;
   bool v19;
-  main__mod_lexer_fn_Token* v20;
-  const char* v21;
-  main__mod_lexer_fn_TokenKind v22;
-  main__mod_lexer_fn_TokenKind v23;
-  bool v24;
-  main__mod_lexer_fn_Token* v25;
-  const char* v26;
-  const char* v27;
-  main__mod_lexer_fn_Token* v28;
-  const char* v29;
+  bool* v20;
+  main__mod_lexer_fn_TokenKind v21;
+  bool v22;
+  main__mod_lexer_fn_Token* v23;
+  double v24;
+  double* v25;
+  main__mod_ast_fn_Expr* v26;
+  main__mod_lexer_fn_TokenKind v27;
+  bool v28;
+  main__mod_lexer_fn_Token* v29;
   const char* v30;
-  int v31;
-  const char* v32;
+  const char** v31;
+  main__mod_ast_fn_Expr* v32;
   main__mod_lexer_fn_TokenKind v33;
   bool v34;
-  bool v35;
-  const char* v36;
-  const char* v37;
-  main__mod_ast_fn_Span v38;
-  main__mod_ast_fn_Span v39;
-  main__mod_ast_fn_Expr* v40;
-  main__mod_lexer_fn_TokenKind v41;
-  bool v42;
-  main__mod_lexer_fn_Token* v43;
-  int64_t v44;
-  int64_t* v45;
-  main__mod_ast_fn_Expr* v46;
-  const char** v47;
-  const char* v48;
-  const char** v49;
-  bool* v50;
+  main__mod_lexer_fn_Token* v35;
+  int64_t v36;
+  int64_t* v37;
+  int32_t v38;
+  main__mod_ast_fn_Expr* v39;
+  main__mod_lexer_fn_TokenKind v40;
+  bool v41;
+  main__mod_lexer_fn_Token* v42;
+  bool v43;
+  main__mod_ast_fn_Expr* v44;
+  main__mod_lexer_fn_TokenKind v45;
+  bool v46;
+  main__mod_lexer_fn_Token* v47;
+  bool v48;
+  main__mod_ast_fn_Expr* v49;
+  main__mod_lexer_fn_TokenKind v50;
   bool v51;
-  bool* v52;
-  main__mod_lexer_fn_TokenKind v53;
-  bool v54;
-  main__mod_lexer_fn_Token* v55;
-  double v56;
-  double* v57;
-  main__mod_ast_fn_Expr* v58;
-  main__mod_lexer_fn_TokenKind v59;
-  bool v60;
-  main__mod_lexer_fn_Token* v61;
-  const char* v62;
-  const char** v63;
-  main__mod_ast_fn_Expr* v64;
-  main__mod_lexer_fn_TokenKind v65;
-  bool v66;
-  main__mod_lexer_fn_Token* v67;
-  int64_t v68;
-  int64_t* v69;
-  int32_t v70;
+  main__mod_lexer_fn_Token* v52;
+  main__mod_ast_fn_Expr* v53;
+  int v54;
+  const char* v55;
+  main__mod_ast_fn_Expr* v56;
+  main__mod_ast_fn_Span v57;
+  main__mod_ast_fn_Span* v58;
+  main__mod_ast_fn_Span v59;
+  main__mod_ast_fn_Expr* v60;
+  main__mod_lexer_fn_TokenKind v61;
+  bool v62;
+  main__mod_lexer_fn_Token* v63;
+  const char* v64;
+  const char** v65;
+  main__mod_ast_fn_Expr* v66;
+  main__mod_lexer_fn_TokenKind v67;
+  bool v68;
+  main__mod_lexer_fn_Token* v69;
+  const char* v70;
   main__mod_ast_fn_Expr* v71;
   main__mod_lexer_fn_TokenKind v72;
   bool v73;
   main__mod_lexer_fn_Token* v74;
-  bool v75;
+  const char* v75;
   main__mod_ast_fn_Expr* v76;
   main__mod_lexer_fn_TokenKind v77;
   bool v78;
   main__mod_lexer_fn_Token* v79;
-  bool v80;
-  main__mod_ast_fn_Expr* v81;
-  main__mod_lexer_fn_TokenKind v82;
-  bool v83;
-  main__mod_lexer_fn_Token* v84;
+  main__mod_lexer_fn_TokenKind v80;
+  const char* v81;
+  bool v82;
+  main__mod_lexer_fn_TokenKind v83;
+  bool v84;
   main__mod_ast_fn_Expr* v85;
-  int v86;
-  const char* v87;
+  main__mod_lexer_fn_TokenKind v86;
+  bool v87;
   main__mod_ast_fn_Expr* v88;
-  main__mod_ast_fn_Span v89;
-  main__mod_ast_fn_Span* v90;
-  main__mod_ast_fn_Span v91;
-  main__mod_ast_fn_Expr* v92;
-  main__mod_lexer_fn_TokenKind v93;
+  main__mod_lexer_fn_TokenKind v89;
+  bool v90;
+  main__mod_lexer_fn_TokenKind v91;
+  bool v92;
+  bool v93;
   bool v94;
-  main__mod_lexer_fn_Token* v95;
-  const char* v96;
-  const char** v97;
-  main__mod_ast_fn_Expr* v98;
-  main__mod_lexer_fn_TokenKind v99;
-  bool v100;
-  main__mod_lexer_fn_Token* v101;
-  const char* v102;
-  main__mod_ast_fn_Expr* v103;
+  main__mod_ast_fn_Expr* v95;
+  main__mod_lexer_fn_TokenKind v96;
+  bool v97;
+  main__mod_lexer_fn_Token* v98;
+  main__mod_ast_fn_Expr* v99;
+  main__mod_ast_fn_ExprTag v100;
+  main__mod_ast_fn_Span v101;
+  main__mod_ast_fn_Span* v102;
+  main__mod_ast_fn_Span v103;
   main__mod_lexer_fn_TokenKind v104;
   bool v105;
-  main__mod_lexer_fn_Token* v106;
-  const char* v107;
-  main__mod_ast_fn_Expr* v108;
-  main__mod_lexer_fn_TokenKind v109;
-  bool v110;
-  main__mod_lexer_fn_Token* v111;
-  main__mod_lexer_fn_TokenKind v112;
-  const char* v113;
-  bool v114;
-  main__mod_lexer_fn_TokenKind v115;
-  bool v116;
-  main__mod_ast_fn_Expr* v117;
-  main__mod_lexer_fn_TokenKind v118;
-  bool v119;
-  main__mod_ast_fn_Expr* v120;
-  main__mod_lexer_fn_TokenKind v121;
+  main__mod_lexer_fn_TokenKind v106;
+  bool v107;
+  bool v108;
+  bool v109;
+  main__mod_lexer_fn_Token* v110;
+  main__mod_ast_fn_Expr* v111;
+  main__mod_ast_fn_ExprTag v112;
+  main__mod_ast_fn_Span v113;
+  main__mod_ast_fn_Span* v114;
+  main__mod_ast_fn_Span v115;
+  const char* v116;
+  main__mod_lexer_fn_Token* v117;
+  const char* v118;
+  const char* v119;
+  int v120;
+  main__mod_lexer_fn_Token* v121;
   bool v122;
-  main__mod_lexer_fn_TokenKind v123;
-  bool v124;
-  bool v125;
-  bool v126;
+  main__mod_ast_fn_Expr* v123;
+  uintptr_t v124;
+  oc_vec* v125;
+  main__mod_ast_fn_Expr* v126;
   main__mod_ast_fn_Expr* v127;
-  main__mod_lexer_fn_TokenKind v128;
-  bool v129;
-  main__mod_lexer_fn_Token* v130;
-  main__mod_ast_fn_Expr* v131;
-  main__mod_ast_fn_ExprTag v132;
-  main__mod_ast_fn_Span v133;
-  main__mod_ast_fn_Span* v134;
-  main__mod_ast_fn_Span v135;
-  main__mod_lexer_fn_TokenKind v136;
-  bool v137;
-  main__mod_lexer_fn_TokenKind v138;
-  bool v139;
-  bool v140;
-  bool v141;
-  main__mod_lexer_fn_Token* v142;
-  main__mod_ast_fn_Expr* v143;
-  main__mod_ast_fn_ExprTag v144;
-  main__mod_ast_fn_Span v145;
-  main__mod_ast_fn_Span* v146;
-  main__mod_ast_fn_Span v147;
-  const char* v148;
-  main__mod_lexer_fn_Token* v149;
-  const char* v150;
-  const char* v151;
-  int v152;
-  main__mod_lexer_fn_Token* v153;
-  bool v154;
-  main__mod_ast_fn_Expr* v155;
-  const char* v156;
-  int v157;
-  uintptr_t v158;
-  oc_vec* v159;
-  main__mod_ast_fn_Expr* v160;
-  main__mod_ast_fn_Expr* v161;
-  main__mod_ast_fn_Expr** v162;
-  main__mod_ast_fn_Expr* v163;
-  main__mod_ast_fn_Expr** v164;
-  const char* v165;
-  int v166;
+  main__mod_ast_fn_Expr** v128;
+  main__mod_ast_fn_Expr* v129;
+  main__mod_ast_fn_Expr** v130;
+  const char* v131;
+  int v132;
   memset((void*)&v2, 0, sizeof(v2));
   memset((void*)&v3, 0, sizeof(v3));
   v5 = 0;
-  v6 = 0;
-  v7 = 0;
-  v9 = 0;
-  v10 = 0;
-  memset((void*)&v11, 0, sizeof(v11));
-  memset((void*)&v12, 0, sizeof(v12));
+  v8 = 0;
+  memset((void*)&v9, 0, sizeof(v9));
+  v11 = 0;
+  v13 = 0;
   v14 = 0;
   v15 = 0;
   v16 = 0;
-  memset((void*)&v17, 0, sizeof(v17));
-  memset((void*)&v18, 0, sizeof(v18));
+  v17 = 0;
+  v18 = 0;
   v20 = 0;
-  v21 = 0;
-  memset((void*)&v22, 0, sizeof(v22));
-  memset((void*)&v23, 0, sizeof(v23));
+  memset((void*)&v21, 0, sizeof(v21));
+  v23 = 0;
   v25 = 0;
   v26 = 0;
-  v27 = 0;
-  v28 = 0;
+  memset((void*)&v27, 0, sizeof(v27));
   v29 = 0;
   v30 = 0;
+  v31 = 0;
   v32 = 0;
   memset((void*)&v33, 0, sizeof(v33));
-  v36 = 0;
+  v35 = 0;
   v37 = 0;
-  v40 = 0;
-  memset((void*)&v41, 0, sizeof(v41));
-  v43 = 0;
-  v45 = 0;
-  v46 = 0;
+  v39 = 0;
+  memset((void*)&v40, 0, sizeof(v40));
+  v42 = 0;
+  v44 = 0;
+  memset((void*)&v45, 0, sizeof(v45));
   v47 = 0;
-  v48 = 0;
   v49 = 0;
-  v50 = 0;
+  memset((void*)&v50, 0, sizeof(v50));
   v52 = 0;
-  memset((void*)&v53, 0, sizeof(v53));
+  v53 = 0;
   v55 = 0;
-  v57 = 0;
+  v56 = 0;
   v58 = 0;
-  memset((void*)&v59, 0, sizeof(v59));
-  v61 = 0;
-  v62 = 0;
+  v60 = 0;
+  memset((void*)&v61, 0, sizeof(v61));
   v63 = 0;
   v64 = 0;
-  memset((void*)&v65, 0, sizeof(v65));
-  v67 = 0;
+  v65 = 0;
+  v66 = 0;
+  memset((void*)&v67, 0, sizeof(v67));
   v69 = 0;
+  v70 = 0;
   v71 = 0;
   memset((void*)&v72, 0, sizeof(v72));
   v74 = 0;
+  v75 = 0;
   v76 = 0;
   memset((void*)&v77, 0, sizeof(v77));
   v79 = 0;
+  memset((void*)&v80, 0, sizeof(v80));
   v81 = 0;
-  memset((void*)&v82, 0, sizeof(v82));
-  v84 = 0;
+  memset((void*)&v83, 0, sizeof(v83));
   v85 = 0;
-  v87 = 0;
+  memset((void*)&v86, 0, sizeof(v86));
   v88 = 0;
-  v90 = 0;
-  v92 = 0;
-  memset((void*)&v93, 0, sizeof(v93));
+  memset((void*)&v89, 0, sizeof(v89));
+  memset((void*)&v91, 0, sizeof(v91));
   v95 = 0;
-  v96 = 0;
-  v97 = 0;
+  memset((void*)&v96, 0, sizeof(v96));
   v98 = 0;
-  memset((void*)&v99, 0, sizeof(v99));
-  v101 = 0;
+  v99 = 0;
+  memset((void*)&v100, 0, sizeof(v100));
   v102 = 0;
-  v103 = 0;
   memset((void*)&v104, 0, sizeof(v104));
-  v106 = 0;
-  v107 = 0;
-  v108 = 0;
-  memset((void*)&v109, 0, sizeof(v109));
+  memset((void*)&v106, 0, sizeof(v106));
+  v110 = 0;
   v111 = 0;
   memset((void*)&v112, 0, sizeof(v112));
-  v113 = 0;
-  memset((void*)&v115, 0, sizeof(v115));
+  v114 = 0;
+  v116 = 0;
   v117 = 0;
-  memset((void*)&v118, 0, sizeof(v118));
-  v120 = 0;
-  memset((void*)&v121, 0, sizeof(v121));
-  memset((void*)&v123, 0, sizeof(v123));
+  v118 = 0;
+  v119 = 0;
+  v121 = 0;
+  v123 = 0;
+  v125 = 0;
+  v126 = 0;
   v127 = 0;
-  memset((void*)&v128, 0, sizeof(v128));
+  v128 = 0;
+  v129 = 0;
   v130 = 0;
   v131 = 0;
-  memset((void*)&v132, 0, sizeof(v132));
-  v134 = 0;
-  memset((void*)&v136, 0, sizeof(v136));
-  memset((void*)&v138, 0, sizeof(v138));
-  v142 = 0;
-  v143 = 0;
-  memset((void*)&v144, 0, sizeof(v144));
-  v146 = 0;
-  v148 = 0;
-  v149 = 0;
-  v150 = 0;
-  v151 = 0;
-  v153 = 0;
-  v155 = 0;
-  v156 = 0;
-  v159 = 0;
-  v160 = 0;
-  v161 = 0;
-  v162 = 0;
-  v163 = 0;
-  v164 = 0;
-  v165 = 0;
-  oc_root_entry __oc_roots[114] = {
+  oc_root_entry __oc_roots[88] = {
     { (void*)&v0, OC_ROOT_REF },
     { (void*)&v2, 499 },
     { (void*)&v3, 499 },
     { (void*)&v5, OC_ROOT_REF },
-    { (void*)&v6, OC_ROOT_REF },
-    { (void*)&v7, OC_ROOT_REF },
-    { (void*)&v9, OC_ROOT_REF },
-    { (void*)&v10, OC_ROOT_REF },
-    { (void*)&v11, 499 },
-    { (void*)&v12, 499 },
+    { (void*)&v8, OC_ROOT_REF },
+    { (void*)&v9, 499 },
+    { (void*)&v11, OC_ROOT_REF },
+    { (void*)&v13, OC_ROOT_REF },
     { (void*)&v14, OC_ROOT_REF },
     { (void*)&v15, OC_ROOT_REF },
     { (void*)&v16, OC_ROOT_REF },
-    { (void*)&v17, 499 },
-    { (void*)&v18, 499 },
+    { (void*)&v17, OC_ROOT_REF },
+    { (void*)&v18, OC_ROOT_REF },
     { (void*)&v20, OC_ROOT_REF },
-    { (void*)&v21, OC_ROOT_REF },
-    { (void*)&v22, 499 },
-    { (void*)&v23, 499 },
+    { (void*)&v21, 499 },
+    { (void*)&v23, OC_ROOT_REF },
     { (void*)&v25, OC_ROOT_REF },
     { (void*)&v26, OC_ROOT_REF },
-    { (void*)&v27, OC_ROOT_REF },
-    { (void*)&v28, OC_ROOT_REF },
+    { (void*)&v27, 499 },
     { (void*)&v29, OC_ROOT_REF },
     { (void*)&v30, OC_ROOT_REF },
+    { (void*)&v31, OC_ROOT_REF },
     { (void*)&v32, OC_ROOT_REF },
     { (void*)&v33, 499 },
-    { (void*)&v36, OC_ROOT_REF },
+    { (void*)&v35, OC_ROOT_REF },
     { (void*)&v37, OC_ROOT_REF },
-    { (void*)&v40, OC_ROOT_REF },
-    { (void*)&v41, 499 },
-    { (void*)&v43, OC_ROOT_REF },
-    { (void*)&v45, OC_ROOT_REF },
-    { (void*)&v46, OC_ROOT_REF },
+    { (void*)&v39, OC_ROOT_REF },
+    { (void*)&v40, 499 },
+    { (void*)&v42, OC_ROOT_REF },
+    { (void*)&v44, OC_ROOT_REF },
+    { (void*)&v45, 499 },
     { (void*)&v47, OC_ROOT_REF },
-    { (void*)&v48, OC_ROOT_REF },
     { (void*)&v49, OC_ROOT_REF },
-    { (void*)&v50, OC_ROOT_REF },
+    { (void*)&v50, 499 },
     { (void*)&v52, OC_ROOT_REF },
-    { (void*)&v53, 499 },
+    { (void*)&v53, OC_ROOT_REF },
     { (void*)&v55, OC_ROOT_REF },
-    { (void*)&v57, OC_ROOT_REF },
+    { (void*)&v56, OC_ROOT_REF },
     { (void*)&v58, OC_ROOT_REF },
-    { (void*)&v59, 499 },
-    { (void*)&v61, OC_ROOT_REF },
-    { (void*)&v62, OC_ROOT_REF },
+    { (void*)&v60, OC_ROOT_REF },
+    { (void*)&v61, 499 },
     { (void*)&v63, OC_ROOT_REF },
     { (void*)&v64, OC_ROOT_REF },
-    { (void*)&v65, 499 },
-    { (void*)&v67, OC_ROOT_REF },
+    { (void*)&v65, OC_ROOT_REF },
+    { (void*)&v66, OC_ROOT_REF },
+    { (void*)&v67, 499 },
     { (void*)&v69, OC_ROOT_REF },
+    { (void*)&v70, OC_ROOT_REF },
     { (void*)&v71, OC_ROOT_REF },
     { (void*)&v72, 499 },
     { (void*)&v74, OC_ROOT_REF },
+    { (void*)&v75, OC_ROOT_REF },
     { (void*)&v76, OC_ROOT_REF },
     { (void*)&v77, 499 },
     { (void*)&v79, OC_ROOT_REF },
+    { (void*)&v80, 499 },
     { (void*)&v81, OC_ROOT_REF },
-    { (void*)&v82, 499 },
-    { (void*)&v84, OC_ROOT_REF },
+    { (void*)&v83, 499 },
     { (void*)&v85, OC_ROOT_REF },
-    { (void*)&v87, OC_ROOT_REF },
+    { (void*)&v86, 499 },
     { (void*)&v88, OC_ROOT_REF },
-    { (void*)&v90, OC_ROOT_REF },
-    { (void*)&v92, OC_ROOT_REF },
-    { (void*)&v93, 499 },
+    { (void*)&v89, 499 },
+    { (void*)&v91, 499 },
     { (void*)&v95, OC_ROOT_REF },
-    { (void*)&v96, OC_ROOT_REF },
-    { (void*)&v97, OC_ROOT_REF },
+    { (void*)&v96, 499 },
     { (void*)&v98, OC_ROOT_REF },
-    { (void*)&v99, 499 },
-    { (void*)&v101, OC_ROOT_REF },
+    { (void*)&v99, OC_ROOT_REF },
+    { (void*)&v100, 503 },
     { (void*)&v102, OC_ROOT_REF },
-    { (void*)&v103, OC_ROOT_REF },
     { (void*)&v104, 499 },
-    { (void*)&v106, OC_ROOT_REF },
-    { (void*)&v107, OC_ROOT_REF },
-    { (void*)&v108, OC_ROOT_REF },
-    { (void*)&v109, 499 },
+    { (void*)&v106, 499 },
+    { (void*)&v110, OC_ROOT_REF },
     { (void*)&v111, OC_ROOT_REF },
-    { (void*)&v112, 499 },
-    { (void*)&v113, OC_ROOT_REF },
-    { (void*)&v115, 499 },
+    { (void*)&v112, 503 },
+    { (void*)&v114, OC_ROOT_REF },
+    { (void*)&v116, OC_ROOT_REF },
     { (void*)&v117, OC_ROOT_REF },
-    { (void*)&v118, 499 },
-    { (void*)&v120, OC_ROOT_REF },
-    { (void*)&v121, 499 },
-    { (void*)&v123, 499 },
+    { (void*)&v118, OC_ROOT_REF },
+    { (void*)&v119, OC_ROOT_REF },
+    { (void*)&v121, OC_ROOT_REF },
+    { (void*)&v123, OC_ROOT_REF },
+    { (void*)&v125, OC_ROOT_REF },
+    { (void*)&v126, OC_ROOT_REF },
     { (void*)&v127, OC_ROOT_REF },
-    { (void*)&v128, 499 },
+    { (void*)&v128, OC_ROOT_REF },
+    { (void*)&v129, OC_ROOT_REF },
     { (void*)&v130, OC_ROOT_REF },
     { (void*)&v131, OC_ROOT_REF },
-    { (void*)&v132, 503 },
-    { (void*)&v134, OC_ROOT_REF },
-    { (void*)&v136, 499 },
-    { (void*)&v138, 499 },
-    { (void*)&v142, OC_ROOT_REF },
-    { (void*)&v143, OC_ROOT_REF },
-    { (void*)&v144, 503 },
-    { (void*)&v146, OC_ROOT_REF },
-    { (void*)&v148, OC_ROOT_REF },
-    { (void*)&v149, OC_ROOT_REF },
-    { (void*)&v150, OC_ROOT_REF },
-    { (void*)&v151, OC_ROOT_REF },
-    { (void*)&v153, OC_ROOT_REF },
-    { (void*)&v155, OC_ROOT_REF },
-    { (void*)&v156, OC_ROOT_REF },
-    { (void*)&v159, OC_ROOT_REF },
-    { (void*)&v160, OC_ROOT_REF },
-    { (void*)&v161, OC_ROOT_REF },
-    { (void*)&v162, OC_ROOT_REF },
-    { (void*)&v163, OC_ROOT_REF },
-    { (void*)&v164, OC_ROOT_REF },
-    { (void*)&v165, OC_ROOT_REF },
   };
   oc_root_frame __oc_rf;
-  oc_root_push(&__oc_rf, __oc_roots, 114);
+  oc_root_push(&__oc_rf, __oc_roots, 88);
   v0 = a0;
   v1 = main__mod_parser_fn_span(v0);
   v2 = main__mod_parser_fn_peek_kind(v0);
@@ -82205,156 +82120,162 @@ static main__mod_ast_fn_Expr* main__mod_parser_fn_parse_primary(main__mod_parser
     goto b3;
   }
 b1:;
-  v5 = main__mod_parser_fn_bump(v0);
-  v7 = ":";
-  v6 = v7;
-  goto b5;
+  v5 = main__mod_parser_fn_parse_builtin_name(v0);
+  v6 = main__mod_parser_fn_span(v0);
+  v7 = main__mod_ast_fn_span_merge(v1, v6);
+  v8 = main__mod_ast_fn_expr_var(v5, v7);
+  oc_root_pop(&__oc_rf);
+  return v8;
 b3:;
-  v41 = (main__mod_lexer_fn_TokenKind)4;
-  v42 = (v2 == v41);
-  if (v42) {
+  v9 = (main__mod_lexer_fn_TokenKind)4;
+  v10 = (v2 == v9);
+  if (v10) {
+    goto b4;
+  } else {
+    goto b6;
+  }
+b4:;
+  v11 = main__mod_parser_fn_bump(v0);
+  v13 = &((main__mod_lexer_fn_Token*)v11)->ival;
+  v12 = *(int64_t*)v13;
+  v14 = main__mod_ast_fn_expr_int(v12, v1);
+  v15 = &((main__mod_ast_fn_Expr*)v14)->text2;
+  v17 = &((main__mod_lexer_fn_Token*)v11)->text;
+  v16 = *(const char**)v17;
+  *(const char**)v15 = v16;
+  v18 = &((main__mod_ast_fn_Expr*)v14)->big;
+  v20 = &((main__mod_lexer_fn_Token*)v11)->big;
+  v19 = *(bool*)v20;
+  *(bool*)v18 = v19;
+  oc_root_pop(&__oc_rf);
+  return v14;
+b6:;
+  v21 = (main__mod_lexer_fn_TokenKind)5;
+  v22 = (v2 == v21);
+  if (v22) {
+    goto b7;
+  } else {
+    goto b9;
+  }
+b7:;
+  v23 = main__mod_parser_fn_bump(v0);
+  v25 = &((main__mod_lexer_fn_Token*)v23)->fval;
+  v24 = *(double*)v25;
+  v26 = main__mod_ast_fn_expr_float(v24, v1);
+  oc_root_pop(&__oc_rf);
+  return v26;
+b9:;
+  v27 = (main__mod_lexer_fn_TokenKind)6;
+  v28 = (v2 == v27);
+  if (v28) {
+    goto b10;
+  } else {
+    goto b12;
+  }
+b10:;
+  v29 = main__mod_parser_fn_bump(v0);
+  v31 = &((main__mod_lexer_fn_Token*)v29)->text;
+  v30 = *(const char**)v31;
+  v32 = main__mod_ast_fn_expr_str(v30, v1);
+  oc_root_pop(&__oc_rf);
+  return v32;
+b12:;
+  v33 = (main__mod_lexer_fn_TokenKind)7;
+  v34 = (v2 == v33);
+  if (v34) {
+    goto b13;
+  } else {
+    goto b15;
+  }
+b13:;
+  v35 = main__mod_parser_fn_bump(v0);
+  v37 = &((main__mod_lexer_fn_Token*)v35)->ival;
+  v36 = *(int64_t*)v37;
+  v38 = (int32_t)v36;
+  v39 = main__mod_ast_fn_expr_rune(v38, v1);
+  oc_root_pop(&__oc_rf);
+  return v39;
+b15:;
+  v40 = (main__mod_lexer_fn_TokenKind)44;
+  v41 = (v2 == v40);
+  if (v41) {
+    goto b16;
+  } else {
+    goto b18;
+  }
+b16:;
+  v42 = main__mod_parser_fn_bump(v0);
+  v43 = true;
+  v44 = main__mod_ast_fn_expr_bool(v43, v1);
+  oc_root_pop(&__oc_rf);
+  return v44;
+b18:;
+  v45 = (main__mod_lexer_fn_TokenKind)45;
+  v46 = (v2 == v45);
+  if (v46) {
     goto b19;
   } else {
     goto b21;
   }
-b5:;
-  v10 = "";
-  v9 = v10;
-  v11 = main__mod_parser_fn_peek_kind(v0);
-  v12 = (main__mod_lexer_fn_TokenKind)8;
-  v13 = (v11 == v12);
-  if (v13) {
-    goto b7;
-  } else {
-    goto b8;
-  }
-b6:;
-  v38 = main__mod_parser_fn_span(v0);
-  v39 = main__mod_ast_fn_span_merge(v1, v38);
-  v40 = main__mod_ast_fn_expr_var(v6, v39);
-  oc_root_pop(&__oc_rf);
-  return v40;
-b7:;
-  v14 = main__mod_parser_fn_bump(v0);
-  v16 = &((main__mod_lexer_fn_Token*)v14)->text;
-  v15 = *(const char**)v16;
-  v9 = v15;
-  goto b9;
-b8:;
-  v17 = main__mod_parser_fn_peek_kind(v0);
-  v18 = (main__mod_lexer_fn_TokenKind)50;
-  v19 = (v17 == v18);
-  if (v19) {
-    goto b10;
-  } else {
-    goto b11;
-  }
-b9:;
-  v32 = oc_str_concat(v6, v9);
-  v6 = v32;
-  v33 = (main__mod_lexer_fn_TokenKind)80;
-  v34 = main__mod_parser_fn_eat(v0, v33);
-  v35 = (bool)(!v34);
-  if (v35) {
-    goto b6;
-  } else {
-    goto b18;
-  }
-b10:;
-  v20 = main__mod_parser_fn_bump(v0);
-  v21 = "alloc";
-  v9 = v21;
-  goto b9;
-b11:;
-  v22 = main__mod_parser_fn_peek_kind(v0);
-  v23 = (main__mod_lexer_fn_TokenKind)51;
-  v24 = (v22 == v23);
-  if (v24) {
-    goto b13;
-  } else {
-    goto b14;
-  }
-b13:;
-  v25 = main__mod_parser_fn_bump(v0);
-  v26 = "alloc_uninit";
-  v9 = v26;
-  goto b9;
-b14:;
-  v27 = "expected builtin name, found ";
-  v28 = main__mod_parser_fn_peek_tok(v0);
-  v29 = main__mod_parser_fn_describe_tok(v28);
-  v30 = oc_str_concat(v27, v29);
-  v156 = "E0102";
-  (void)main__mod_parser_fn_error_with(v0, v156, v30);
-  goto b6;
-b18:;
-  v36 = ".";
-  v37 = oc_str_concat(v6, v36);
-  v6 = v37;
-  goto b5;
 b19:;
-  v43 = main__mod_parser_fn_bump(v0);
-  v45 = &((main__mod_lexer_fn_Token*)v43)->ival;
-  v44 = *(int64_t*)v45;
-  v46 = main__mod_ast_fn_expr_int(v44, v1);
-  v47 = &((main__mod_ast_fn_Expr*)v46)->text2;
-  v49 = &((main__mod_lexer_fn_Token*)v43)->text;
-  v48 = *(const char**)v49;
-  *(const char**)v47 = v48;
-  v50 = &((main__mod_ast_fn_Expr*)v46)->big;
-  v52 = &((main__mod_lexer_fn_Token*)v43)->big;
-  v51 = *(bool*)v52;
-  *(bool*)v50 = v51;
+  v47 = main__mod_parser_fn_bump(v0);
+  v48 = false;
+  v49 = main__mod_ast_fn_expr_bool(v48, v1);
   oc_root_pop(&__oc_rf);
-  return v46;
+  return v49;
 b21:;
-  v53 = (main__mod_lexer_fn_TokenKind)5;
-  v54 = (v2 == v53);
-  if (v54) {
+  v50 = (main__mod_lexer_fn_TokenKind)33;
+  v51 = (v2 == v50);
+  if (v51) {
     goto b22;
   } else {
     goto b24;
   }
 b22:;
-  v55 = main__mod_parser_fn_bump(v0);
-  v57 = &((main__mod_lexer_fn_Token*)v55)->fval;
-  v56 = *(double*)v57;
-  v58 = main__mod_ast_fn_expr_float(v56, v1);
+  v52 = main__mod_parser_fn_bump(v0);
+  v53 = main__mod_parser_fn_parse_primary(v0);
+  v124 = (uintptr_t)0;
+  v125 = oc_vec_new(sizeof(main__mod_ast_fn_Expr*), 822, v124);
+  if (v125->len == v125->cap) oc_vec_push(v125, (const void *)&v53, sizeof(main__mod_ast_fn_Expr*)); else ((main__mod_ast_fn_Expr**)((char*)v125->data + OC_HEADER_SIZE))[v125->len++] = v53;
+  v55 = "ref";
+  v56 = main__mod_ast_fn_expr_var(v55, v1);
+  v58 = &((main__mod_ast_fn_Expr*)v53)->span;
+  v57 = *(main__mod_ast_fn_Span*)v58;
+  v59 = main__mod_ast_fn_span_merge(v1, v57);
+  v60 = main__mod_ast_fn_expr_call(v56, v125, v59);
   oc_root_pop(&__oc_rf);
-  return v58;
+  return v60;
 b24:;
-  v59 = (main__mod_lexer_fn_TokenKind)6;
-  v60 = (v2 == v59);
-  if (v60) {
+  v61 = (main__mod_lexer_fn_TokenKind)8;
+  v62 = (v2 == v61);
+  if (v62) {
     goto b25;
   } else {
     goto b27;
   }
 b25:;
-  v61 = main__mod_parser_fn_bump(v0);
-  v63 = &((main__mod_lexer_fn_Token*)v61)->text;
-  v62 = *(const char**)v63;
-  v64 = main__mod_ast_fn_expr_str(v62, v1);
+  v63 = main__mod_parser_fn_bump(v0);
+  v65 = &((main__mod_lexer_fn_Token*)v63)->text;
+  v64 = *(const char**)v65;
+  v66 = main__mod_ast_fn_expr_var(v64, v1);
   oc_root_pop(&__oc_rf);
-  return v64;
+  return v66;
 b27:;
-  v65 = (main__mod_lexer_fn_TokenKind)7;
-  v66 = (v2 == v65);
-  if (v66) {
+  v67 = (main__mod_lexer_fn_TokenKind)32;
+  v68 = (v2 == v67);
+  if (v68) {
     goto b28;
   } else {
     goto b30;
   }
 b28:;
-  v67 = main__mod_parser_fn_bump(v0);
-  v69 = &((main__mod_lexer_fn_Token*)v67)->ival;
-  v68 = *(int64_t*)v69;
-  v70 = (int32_t)v68;
-  v71 = main__mod_ast_fn_expr_rune(v70, v1);
+  v69 = main__mod_parser_fn_bump(v0);
+  v70 = "Self";
+  v71 = main__mod_ast_fn_expr_var(v70, v1);
   oc_root_pop(&__oc_rf);
   return v71;
 b30:;
-  v72 = (main__mod_lexer_fn_TokenKind)44;
+  v72 = (main__mod_lexer_fn_TokenKind)82;
   v73 = (v2 == v72);
   if (v73) {
     goto b31;
@@ -82363,12 +82284,12 @@ b30:;
   }
 b31:;
   v74 = main__mod_parser_fn_bump(v0);
-  v75 = true;
-  v76 = main__mod_ast_fn_expr_bool(v75, v1);
+  v75 = "_";
+  v76 = main__mod_ast_fn_expr_var(v75, v1);
   oc_root_pop(&__oc_rf);
   return v76;
 b33:;
-  v77 = (main__mod_lexer_fn_TokenKind)45;
+  v77 = (main__mod_lexer_fn_TokenKind)72;
   v78 = (v2 == v77);
   if (v78) {
     goto b34;
@@ -82377,209 +82298,311 @@ b33:;
   }
 b34:;
   v79 = main__mod_parser_fn_bump(v0);
-  v80 = false;
-  v81 = main__mod_ast_fn_expr_bool(v80, v1);
+  v126 = main__mod_parser_fn_parse_or(v0);
+  v80 = (main__mod_lexer_fn_TokenKind)73;
+  v81 = "`)`";
+  v82 = main__mod_parser_fn_expect(v0, v80, v81);
   oc_root_pop(&__oc_rf);
-  return v81;
+  return v126;
 b36:;
-  v82 = (main__mod_lexer_fn_TokenKind)33;
-  v83 = (v2 == v82);
-  if (v83) {
+  v83 = (main__mod_lexer_fn_TokenKind)74;
+  v84 = (v2 == v83);
+  if (v84) {
     goto b37;
   } else {
     goto b39;
   }
 b37:;
-  v84 = main__mod_parser_fn_bump(v0);
-  v85 = main__mod_parser_fn_parse_primary(v0);
-  v158 = (uintptr_t)0;
-  v159 = oc_vec_new(sizeof(main__mod_ast_fn_Expr*), 822, v158);
-  if (v159->len == v159->cap) oc_vec_push(v159, (const void *)&v85, sizeof(main__mod_ast_fn_Expr*)); else ((main__mod_ast_fn_Expr**)((char*)v159->data + OC_HEADER_SIZE))[v159->len++] = v85;
-  v87 = "ref";
-  v88 = main__mod_ast_fn_expr_var(v87, v1);
-  v90 = &((main__mod_ast_fn_Expr*)v85)->span;
-  v89 = *(main__mod_ast_fn_Span*)v90;
-  v91 = main__mod_ast_fn_span_merge(v1, v89);
-  v92 = main__mod_ast_fn_expr_call(v88, v159, v91);
+  v85 = main__mod_parser_fn_parse_list(v0);
   oc_root_pop(&__oc_rf);
-  return v92;
+  return v85;
 b39:;
-  v93 = (main__mod_lexer_fn_TokenKind)8;
-  v94 = (v2 == v93);
-  if (v94) {
+  v86 = (main__mod_lexer_fn_TokenKind)49;
+  v87 = (v2 == v86);
+  if (v87) {
     goto b40;
   } else {
     goto b42;
   }
 b40:;
-  v95 = main__mod_parser_fn_bump(v0);
-  v97 = &((main__mod_lexer_fn_Token*)v95)->text;
-  v96 = *(const char**)v97;
-  v98 = main__mod_ast_fn_expr_var(v96, v1);
+  v88 = main__mod_parser_fn_parse_make(v0);
   oc_root_pop(&__oc_rf);
-  return v98;
+  return v88;
 b42:;
-  v99 = (main__mod_lexer_fn_TokenKind)32;
-  v100 = (v2 == v99);
-  if (v100) {
-    goto b43;
+  v89 = (main__mod_lexer_fn_TokenKind)50;
+  v90 = (v2 == v89);
+  if (v90) {
+    goto b44;
   } else {
-    goto b45;
+    goto b43;
   }
 b43:;
-  v101 = main__mod_parser_fn_bump(v0);
-  v102 = "Self";
-  v103 = main__mod_ast_fn_expr_var(v102, v1);
-  oc_root_pop(&__oc_rf);
-  return v103;
+  v91 = (main__mod_lexer_fn_TokenKind)51;
+  v92 = (v2 == v91);
+  v94 = v92;
+  goto b45;
+b44:;
+  v93 = true;
+  v94 = v93;
+  goto b45;
 b45:;
-  v104 = (main__mod_lexer_fn_TokenKind)82;
-  v105 = (v2 == v104);
-  if (v105) {
+  if (v94) {
     goto b46;
   } else {
     goto b48;
   }
 b46:;
-  v106 = main__mod_parser_fn_bump(v0);
-  v107 = "_";
-  v108 = main__mod_ast_fn_expr_var(v107, v1);
+  v95 = main__mod_parser_fn_parse_alloc(v0);
   oc_root_pop(&__oc_rf);
-  return v108;
+  return v95;
 b48:;
-  v109 = (main__mod_lexer_fn_TokenKind)72;
-  v110 = (v2 == v109);
-  if (v110) {
+  v96 = (main__mod_lexer_fn_TokenKind)27;
+  v97 = (v2 == v96);
+  if (v97) {
     goto b49;
   } else {
     goto b51;
   }
 b49:;
-  v111 = main__mod_parser_fn_bump(v0);
-  v160 = main__mod_parser_fn_parse_or(v0);
-  v112 = (main__mod_lexer_fn_TokenKind)73;
-  v113 = "`)`";
-  v114 = main__mod_parser_fn_expect(v0, v112, v113);
+  v98 = main__mod_parser_fn_bump(v0);
+  v99 = main__mod_parser_fn_parse_unary(v0);
+  v100 = (main__mod_ast_fn_ExprTag)16;
+  v102 = &((main__mod_ast_fn_Expr*)v99)->span;
+  v101 = *(main__mod_ast_fn_Span*)v102;
+  v103 = main__mod_ast_fn_span_merge(v1, v101);
+  v127 = main__mod_ast_fn_expr_base(v100, v103);
+  v128 = &((main__mod_ast_fn_Expr*)v127)->a;
+  *(main__mod_ast_fn_Expr**)v128 = v99;
   oc_root_pop(&__oc_rf);
-  return v160;
+  return v127;
 b51:;
-  v115 = (main__mod_lexer_fn_TokenKind)74;
-  v116 = (v2 == v115);
-  if (v116) {
-    goto b52;
+  v104 = (main__mod_lexer_fn_TokenKind)11;
+  v105 = (v2 == v104);
+  if (v105) {
+    goto b53;
   } else {
-    goto b54;
+    goto b52;
   }
 b52:;
-  v117 = main__mod_parser_fn_parse_list(v0);
-  oc_root_pop(&__oc_rf);
-  return v117;
+  v106 = (main__mod_lexer_fn_TokenKind)53;
+  v107 = (v2 == v106);
+  v109 = v107;
+  goto b54;
+b53:;
+  v108 = true;
+  v109 = v108;
+  goto b54;
 b54:;
-  v118 = (main__mod_lexer_fn_TokenKind)49;
-  v119 = (v2 == v118);
-  if (v119) {
+  if (v109) {
     goto b55;
   } else {
     goto b57;
   }
 b55:;
-  v120 = main__mod_parser_fn_parse_make(v0);
+  v110 = main__mod_parser_fn_bump(v0);
+  v111 = main__mod_parser_fn_parse_unary(v0);
+  v112 = (main__mod_ast_fn_ExprTag)17;
+  v114 = &((main__mod_ast_fn_Expr*)v111)->span;
+  v113 = *(main__mod_ast_fn_Span*)v114;
+  v115 = main__mod_ast_fn_span_merge(v1, v113);
+  v129 = main__mod_ast_fn_expr_base(v112, v115);
+  v130 = &((main__mod_ast_fn_Expr*)v129)->a;
+  *(main__mod_ast_fn_Expr**)v130 = v111;
   oc_root_pop(&__oc_rf);
-  return v120;
+  return v129;
 b57:;
-  v121 = (main__mod_lexer_fn_TokenKind)50;
-  v122 = (v2 == v121);
-  if (v122) {
-    goto b59;
-  } else {
-    goto b58;
-  }
-b58:;
-  v123 = (main__mod_lexer_fn_TokenKind)51;
-  v124 = (v2 == v123);
-  v126 = v124;
-  goto b60;
-b59:;
-  v125 = true;
-  v126 = v125;
-  goto b60;
-b60:;
-  if (v126) {
-    goto b61;
-  } else {
-    goto b63;
-  }
-b61:;
-  v127 = main__mod_parser_fn_parse_alloc(v0);
+  v116 = "expected an expression, found ";
+  v117 = main__mod_parser_fn_peek_tok(v0);
+  v118 = main__mod_parser_fn_describe_tok(v117);
+  v119 = oc_str_concat(v116, v118);
+  v131 = "E0102";
+  (void)main__mod_parser_fn_error_with(v0, v131, v119);
+  v121 = main__mod_parser_fn_bump(v0);
+  v122 = false;
+  v123 = main__mod_ast_fn_expr_bool(v122, v1);
   oc_root_pop(&__oc_rf);
-  return v127;
-b63:;
-  v128 = (main__mod_lexer_fn_TokenKind)27;
-  v129 = (v2 == v128);
-  if (v129) {
-    goto b64;
+  return v123;
+}
+
+static const char* main__mod_parser_fn_parse_builtin_name(main__mod_parser_fn_Parser* a0) {
+  main__mod_parser_fn_Parser* v0;
+  const char* v1;
+  const char* v2;
+  main__mod_lexer_fn_TokenKind v3;
+  const char* v4;
+  bool v5;
+  bool v6;
+  const char* v7;
+  const char* v8;
+  main__mod_lexer_fn_TokenKind v9;
+  main__mod_lexer_fn_TokenKind v10;
+  bool v11;
+  main__mod_lexer_fn_Token* v12;
+  const char* v13;
+  const char** v14;
+  main__mod_lexer_fn_TokenKind v15;
+  main__mod_lexer_fn_TokenKind v16;
+  bool v17;
+  main__mod_lexer_fn_Token* v18;
+  const char* v19;
+  main__mod_lexer_fn_TokenKind v20;
+  main__mod_lexer_fn_TokenKind v21;
+  bool v22;
+  main__mod_lexer_fn_Token* v23;
+  const char* v24;
+  const char* v25;
+  main__mod_lexer_fn_Token* v26;
+  const char* v27;
+  const char* v28;
+  int v29;
+  const char* v30;
+  main__mod_lexer_fn_TokenKind v31;
+  bool v32;
+  bool v33;
+  const char* v34;
+  const char* v35;
+  const char* v36;
+  int v37;
+  v1 = 0;
+  v2 = 0;
+  memset((void*)&v3, 0, sizeof(v3));
+  v4 = 0;
+  v7 = 0;
+  v8 = 0;
+  memset((void*)&v9, 0, sizeof(v9));
+  memset((void*)&v10, 0, sizeof(v10));
+  v12 = 0;
+  v13 = 0;
+  v14 = 0;
+  memset((void*)&v15, 0, sizeof(v15));
+  memset((void*)&v16, 0, sizeof(v16));
+  v18 = 0;
+  v19 = 0;
+  memset((void*)&v20, 0, sizeof(v20));
+  memset((void*)&v21, 0, sizeof(v21));
+  v23 = 0;
+  v24 = 0;
+  v25 = 0;
+  v26 = 0;
+  v27 = 0;
+  v28 = 0;
+  v30 = 0;
+  memset((void*)&v31, 0, sizeof(v31));
+  v34 = 0;
+  v35 = 0;
+  v36 = 0;
+  oc_root_entry __oc_roots[29] = {
+    { (void*)&v0, OC_ROOT_REF },
+    { (void*)&v1, OC_ROOT_REF },
+    { (void*)&v2, OC_ROOT_REF },
+    { (void*)&v3, 499 },
+    { (void*)&v4, OC_ROOT_REF },
+    { (void*)&v7, OC_ROOT_REF },
+    { (void*)&v8, OC_ROOT_REF },
+    { (void*)&v9, 499 },
+    { (void*)&v10, 499 },
+    { (void*)&v12, OC_ROOT_REF },
+    { (void*)&v13, OC_ROOT_REF },
+    { (void*)&v14, OC_ROOT_REF },
+    { (void*)&v15, 499 },
+    { (void*)&v16, 499 },
+    { (void*)&v18, OC_ROOT_REF },
+    { (void*)&v19, OC_ROOT_REF },
+    { (void*)&v20, 499 },
+    { (void*)&v21, 499 },
+    { (void*)&v23, OC_ROOT_REF },
+    { (void*)&v24, OC_ROOT_REF },
+    { (void*)&v25, OC_ROOT_REF },
+    { (void*)&v26, OC_ROOT_REF },
+    { (void*)&v27, OC_ROOT_REF },
+    { (void*)&v28, OC_ROOT_REF },
+    { (void*)&v30, OC_ROOT_REF },
+    { (void*)&v31, 499 },
+    { (void*)&v34, OC_ROOT_REF },
+    { (void*)&v35, OC_ROOT_REF },
+    { (void*)&v36, OC_ROOT_REF },
+  };
+  oc_root_frame __oc_rf;
+  oc_root_push(&__oc_rf, __oc_roots, 29);
+  v0 = a0;
+  v2 = ":";
+  v1 = v2;
+  v3 = (main__mod_lexer_fn_TokenKind)79;
+  v4 = "`:`";
+  v5 = main__mod_parser_fn_expect(v0, v3, v4);
+  goto b2;
+b2:;
+  v8 = "";
+  v7 = v8;
+  v9 = main__mod_parser_fn_peek_kind(v0);
+  v10 = (main__mod_lexer_fn_TokenKind)8;
+  v11 = (v9 == v10);
+  if (v11) {
+    goto b4;
   } else {
-    goto b66;
+    goto b5;
   }
-b64:;
-  v130 = main__mod_parser_fn_bump(v0);
-  v131 = main__mod_parser_fn_parse_unary(v0);
-  v132 = (main__mod_ast_fn_ExprTag)16;
-  v134 = &((main__mod_ast_fn_Expr*)v131)->span;
-  v133 = *(main__mod_ast_fn_Span*)v134;
-  v135 = main__mod_ast_fn_span_merge(v1, v133);
-  v161 = main__mod_ast_fn_expr_base(v132, v135);
-  v162 = &((main__mod_ast_fn_Expr*)v161)->a;
-  *(main__mod_ast_fn_Expr**)v162 = v131;
+b3:;
   oc_root_pop(&__oc_rf);
-  return v161;
-b66:;
-  v136 = (main__mod_lexer_fn_TokenKind)11;
-  v137 = (v2 == v136);
-  if (v137) {
-    goto b68;
+  return v1;
+b4:;
+  v12 = main__mod_parser_fn_bump(v0);
+  v14 = &((main__mod_lexer_fn_Token*)v12)->text;
+  v13 = *(const char**)v14;
+  v7 = v13;
+  goto b6;
+b5:;
+  v15 = main__mod_parser_fn_peek_kind(v0);
+  v16 = (main__mod_lexer_fn_TokenKind)50;
+  v17 = (v15 == v16);
+  if (v17) {
+    goto b7;
   } else {
-    goto b67;
+    goto b8;
   }
-b67:;
-  v138 = (main__mod_lexer_fn_TokenKind)53;
-  v139 = (v2 == v138);
-  v141 = v139;
-  goto b69;
-b68:;
-  v140 = true;
-  v141 = v140;
-  goto b69;
-b69:;
-  if (v141) {
-    goto b70;
+b6:;
+  v30 = oc_str_concat(v1, v7);
+  v1 = v30;
+  v31 = (main__mod_lexer_fn_TokenKind)80;
+  v32 = main__mod_parser_fn_eat(v0, v31);
+  v33 = (bool)(!v32);
+  if (v33) {
+    goto b3;
   } else {
-    goto b72;
+    goto b15;
   }
-b70:;
-  v142 = main__mod_parser_fn_bump(v0);
-  v143 = main__mod_parser_fn_parse_unary(v0);
-  v144 = (main__mod_ast_fn_ExprTag)17;
-  v146 = &((main__mod_ast_fn_Expr*)v143)->span;
-  v145 = *(main__mod_ast_fn_Span*)v146;
-  v147 = main__mod_ast_fn_span_merge(v1, v145);
-  v163 = main__mod_ast_fn_expr_base(v144, v147);
-  v164 = &((main__mod_ast_fn_Expr*)v163)->a;
-  *(main__mod_ast_fn_Expr**)v164 = v143;
-  oc_root_pop(&__oc_rf);
-  return v163;
-b72:;
-  v148 = "expected an expression, found ";
-  v149 = main__mod_parser_fn_peek_tok(v0);
-  v150 = main__mod_parser_fn_describe_tok(v149);
-  v151 = oc_str_concat(v148, v150);
-  v165 = "E0102";
-  (void)main__mod_parser_fn_error_with(v0, v165, v151);
-  v153 = main__mod_parser_fn_bump(v0);
-  v154 = false;
-  v155 = main__mod_ast_fn_expr_bool(v154, v1);
-  oc_root_pop(&__oc_rf);
-  return v155;
+b7:;
+  v18 = main__mod_parser_fn_bump(v0);
+  v19 = "alloc";
+  v7 = v19;
+  goto b6;
+b8:;
+  v20 = main__mod_parser_fn_peek_kind(v0);
+  v21 = (main__mod_lexer_fn_TokenKind)51;
+  v22 = (v20 == v21);
+  if (v22) {
+    goto b10;
+  } else {
+    goto b11;
+  }
+b10:;
+  v23 = main__mod_parser_fn_bump(v0);
+  v24 = "alloc_uninit";
+  v7 = v24;
+  goto b6;
+b11:;
+  v25 = "expected builtin name, found ";
+  v26 = main__mod_parser_fn_peek_tok(v0);
+  v27 = main__mod_parser_fn_describe_tok(v26);
+  v28 = oc_str_concat(v25, v27);
+  v36 = "E0102";
+  (void)main__mod_parser_fn_error_with(v0, v36, v28);
+  goto b3;
+b15:;
+  v34 = ".";
+  v35 = oc_str_concat(v1, v34);
+  v1 = v35;
+  goto b2;
 }
 
 static main__mod_ast_fn_Expr* main__mod_ast_fn_expr_var(const char* a0, main__mod_ast_fn_Span a1) {
@@ -90324,50 +90347,60 @@ static oc_vec* main__mod_parser_fn_parse_check_block(main__mod_parser_fn_Parser*
   int32_t v20;
   int32_t* v21;
   const char* v22;
-  main__mod_lexer_fn_Token* v23;
-  const char* v24;
-  const char** v25;
-  main__mod_lexer_fn_TokenKind v26;
+  const char* v23;
+  main__mod_lexer_fn_TokenKind v24;
+  main__mod_lexer_fn_TokenKind v25;
+  bool v26;
   const char* v27;
-  bool v28;
-  main__mod_lexer_fn_TokenKind v29;
-  bool v30;
-  main__mod_lexer_fn_TokenKind v31;
-  bool v32;
-  bool v33;
-  bool v34;
-  int v35;
-  main__mod_lexer_fn_TokenKind v36;
-  bool v37;
+  const char* v28;
+  int v29;
+  const char* v30;
+  main__mod_lexer_fn_Token* v31;
+  const char* v32;
+  const char** v33;
+  main__mod_lexer_fn_TokenKind v34;
+  const char* v35;
+  bool v36;
+  main__mod_lexer_fn_TokenKind v37;
   bool v38;
   main__mod_lexer_fn_TokenKind v39;
-  const char* v40;
+  bool v40;
   bool v41;
-  int v42;
-  main__mod_ast_fn_Span v43;
-  main__mod_ast_fn_Span v44;
-  int v45;
-  int32_t v46;
-  int32_t* v47;
-  bool v48;
-  main__mod_lexer_fn_Token* v49;
+  bool v42;
+  int v43;
+  main__mod_lexer_fn_TokenKind v44;
+  bool v45;
+  bool v46;
+  main__mod_lexer_fn_TokenKind v47;
+  const char* v48;
+  bool v49;
   int v50;
-  main__mod_lexer_fn_TokenKind v51;
-  bool v52;
-  uintptr_t v53;
-  oc_vec* v54;
-  main__mod_lexer_fn_TokenKind v55;
+  main__mod_ast_fn_Span v51;
+  main__mod_ast_fn_Span v52;
+  int v53;
+  int32_t v54;
+  int32_t* v55;
   bool v56;
-  main__mod_lexer_fn_TokenKind v57;
-  bool v58;
-  uintptr_t v59;
-  oc_vec* v60;
-  main__mod_lexer_fn_TokenKind v61;
-  bool v62;
-  main__mod_ast_fn_Expr* v63;
-  main__mod_ast_fn_CheckDecl* v64;
+  main__mod_lexer_fn_Token* v57;
+  int v58;
+  main__mod_lexer_fn_TokenKind v59;
+  bool v60;
+  uintptr_t v61;
+  oc_vec* v62;
+  main__mod_lexer_fn_TokenKind v63;
+  bool v64;
   main__mod_lexer_fn_TokenKind v65;
   bool v66;
+  const char* v67;
+  int v68;
+  uintptr_t v69;
+  oc_vec* v70;
+  main__mod_lexer_fn_TokenKind v71;
+  bool v72;
+  main__mod_ast_fn_Expr* v73;
+  main__mod_ast_fn_CheckDecl* v74;
+  main__mod_lexer_fn_TokenKind v75;
+  bool v76;
   v1 = 0;
   memset((void*)&v2, 0, sizeof(v2));
   v3 = 0;
@@ -90380,27 +90413,34 @@ static oc_vec* main__mod_parser_fn_parse_check_block(main__mod_parser_fn_Parser*
   v21 = 0;
   v22 = 0;
   v23 = 0;
-  v24 = 0;
-  v25 = 0;
-  memset((void*)&v26, 0, sizeof(v26));
+  memset((void*)&v24, 0, sizeof(v24));
+  memset((void*)&v25, 0, sizeof(v25));
   v27 = 0;
-  memset((void*)&v29, 0, sizeof(v29));
-  memset((void*)&v31, 0, sizeof(v31));
-  memset((void*)&v36, 0, sizeof(v36));
+  v28 = 0;
+  v30 = 0;
+  v31 = 0;
+  v32 = 0;
+  v33 = 0;
+  memset((void*)&v34, 0, sizeof(v34));
+  v35 = 0;
+  memset((void*)&v37, 0, sizeof(v37));
   memset((void*)&v39, 0, sizeof(v39));
-  v40 = 0;
-  v47 = 0;
-  v49 = 0;
-  memset((void*)&v51, 0, sizeof(v51));
-  v54 = 0;
-  memset((void*)&v55, 0, sizeof(v55));
-  memset((void*)&v57, 0, sizeof(v57));
-  v60 = 0;
-  memset((void*)&v61, 0, sizeof(v61));
-  v63 = 0;
-  v64 = 0;
+  memset((void*)&v44, 0, sizeof(v44));
+  memset((void*)&v47, 0, sizeof(v47));
+  v48 = 0;
+  v55 = 0;
+  v57 = 0;
+  memset((void*)&v59, 0, sizeof(v59));
+  v62 = 0;
+  memset((void*)&v63, 0, sizeof(v63));
   memset((void*)&v65, 0, sizeof(v65));
-  oc_root_entry __oc_roots[33] = {
+  v67 = 0;
+  v70 = 0;
+  memset((void*)&v71, 0, sizeof(v71));
+  v73 = 0;
+  v74 = 0;
+  memset((void*)&v75, 0, sizeof(v75));
+  oc_root_entry __oc_roots[40] = {
     { (void*)&v0, OC_ROOT_REF },
     { (void*)&v1, OC_ROOT_REF },
     { (void*)&v2, 499 },
@@ -90414,32 +90454,39 @@ static oc_vec* main__mod_parser_fn_parse_check_block(main__mod_parser_fn_Parser*
     { (void*)&v21, OC_ROOT_REF },
     { (void*)&v22, OC_ROOT_REF },
     { (void*)&v23, OC_ROOT_REF },
-    { (void*)&v24, OC_ROOT_REF },
-    { (void*)&v25, OC_ROOT_REF },
-    { (void*)&v26, 499 },
+    { (void*)&v24, 499 },
+    { (void*)&v25, 499 },
     { (void*)&v27, OC_ROOT_REF },
-    { (void*)&v29, 499 },
-    { (void*)&v31, 499 },
-    { (void*)&v36, 499 },
+    { (void*)&v28, OC_ROOT_REF },
+    { (void*)&v30, OC_ROOT_REF },
+    { (void*)&v31, OC_ROOT_REF },
+    { (void*)&v32, OC_ROOT_REF },
+    { (void*)&v33, OC_ROOT_REF },
+    { (void*)&v34, 499 },
+    { (void*)&v35, OC_ROOT_REF },
+    { (void*)&v37, 499 },
     { (void*)&v39, 499 },
-    { (void*)&v40, OC_ROOT_REF },
-    { (void*)&v47, OC_ROOT_REF },
-    { (void*)&v49, OC_ROOT_REF },
-    { (void*)&v51, 499 },
-    { (void*)&v54, OC_ROOT_REF },
-    { (void*)&v55, 499 },
-    { (void*)&v57, 499 },
-    { (void*)&v60, OC_ROOT_REF },
-    { (void*)&v61, 499 },
-    { (void*)&v63, OC_ROOT_REF },
-    { (void*)&v64, OC_ROOT_REF },
+    { (void*)&v44, 499 },
+    { (void*)&v47, 499 },
+    { (void*)&v48, OC_ROOT_REF },
+    { (void*)&v55, OC_ROOT_REF },
+    { (void*)&v57, OC_ROOT_REF },
+    { (void*)&v59, 499 },
+    { (void*)&v62, OC_ROOT_REF },
+    { (void*)&v63, 499 },
     { (void*)&v65, 499 },
+    { (void*)&v67, OC_ROOT_REF },
+    { (void*)&v70, OC_ROOT_REF },
+    { (void*)&v71, 499 },
+    { (void*)&v73, OC_ROOT_REF },
+    { (void*)&v74, OC_ROOT_REF },
+    { (void*)&v75, 499 },
   };
   oc_root_frame __oc_rf;
-  oc_root_push(&__oc_rf, __oc_roots, 33);
+  oc_root_push(&__oc_rf, __oc_roots, 40);
   v0 = a0;
-  v53 = (uintptr_t)0;
-  v54 = oc_vec_new(sizeof(main__mod_ast_fn_CheckDecl*), 820, v53);
+  v61 = (uintptr_t)0;
+  v62 = oc_vec_new(sizeof(main__mod_ast_fn_CheckDecl*), 820, v61);
   v1 = main__mod_parser_fn_bump(v0);
   v2 = (main__mod_lexer_fn_TokenKind)79;
   v3 = "`:`";
@@ -90459,27 +90506,27 @@ static oc_vec* main__mod_parser_fn_parse_check_block(main__mod_parser_fn_Parser*
   }
 b1:;
   oc_root_pop(&__oc_rf);
-  return v54;
+  return v62;
 b5:;
   (void)main__mod_parser_fn_skip_newlines(v0);
   v15 = (main__mod_lexer_fn_TokenKind)2;
-  v55 = main__mod_parser_fn_peek_kind(v0);
-  v56 = (v55 == v15);
-  if (v56) {
+  v63 = main__mod_parser_fn_peek_kind(v0);
+  v64 = (v63 == v15);
+  if (v64) {
     goto b8;
   } else {
     goto b7;
   }
 b6:;
-  v51 = (main__mod_lexer_fn_TokenKind)2;
-  v52 = main__mod_parser_fn_eat(v0, v51);
+  v59 = (main__mod_lexer_fn_TokenKind)2;
+  v60 = main__mod_parser_fn_eat(v0, v59);
   oc_root_pop(&__oc_rf);
-  return v54;
+  return v62;
 b7:;
   v16 = (main__mod_lexer_fn_TokenKind)3;
-  v57 = main__mod_parser_fn_peek_kind(v0);
-  v58 = (v57 == v16);
-  v18 = v58;
+  v65 = main__mod_parser_fn_peek_kind(v0);
+  v66 = (v65 == v16);
+  v18 = v66;
   goto b9;
 b8:;
   v17 = true;
@@ -90495,78 +90542,99 @@ b12:;
   v19 = main__mod_parser_fn_span(v0);
   v21 = &((main__mod_parser_fn_Parser*)v0)->pos;
   v20 = *(int32_t*)v21;
-  v22 = "check name";
-  v23 = main__mod_parser_fn_expect_ident(v0, v22);
-  v25 = &((main__mod_lexer_fn_Token*)v23)->text;
-  v24 = *(const char**)v25;
-  v59 = (uintptr_t)0;
-  v60 = oc_vec_new(sizeof(main__mod_ast_fn_Expr*), 822, v59);
-  v26 = (main__mod_lexer_fn_TokenKind)72;
-  v27 = "`(`";
-  v28 = main__mod_parser_fn_expect(v0, v26, v27);
-  goto b13;
-b13:;
-  v29 = (main__mod_lexer_fn_TokenKind)73;
-  v61 = main__mod_parser_fn_peek_kind(v0);
-  v62 = (v61 == v29);
-  v30 = (bool)(!v62);
-  if (v30) {
-    goto b16;
-  } else {
-    goto b17;
-  }
-b14:;
-  v63 = main__mod_parser_fn_parse_or(v0);
-  if (v60->len == v60->cap) oc_vec_push(v60, (const void *)&v63, sizeof(main__mod_ast_fn_Expr*)); else ((main__mod_ast_fn_Expr**)((char*)v60->data + OC_HEADER_SIZE))[v60->len++] = v63;
-  v36 = (main__mod_lexer_fn_TokenKind)78;
-  v37 = main__mod_parser_fn_eat(v0, v36);
-  v38 = (bool)(!v37);
-  if (v38) {
-    goto b15;
-  } else {
+  v23 = "";
+  v22 = v23;
+  v24 = main__mod_parser_fn_peek_kind(v0);
+  v25 = (main__mod_lexer_fn_TokenKind)79;
+  v26 = (v24 == v25);
+  if (v26) {
     goto b13;
-  }
-b15:;
-  v39 = (main__mod_lexer_fn_TokenKind)73;
-  v40 = "`)`";
-  v41 = main__mod_parser_fn_expect(v0, v39, v40);
-  (void)main__mod_parser_fn_end_line(v0);
-  v43 = main__mod_parser_fn_span(v0);
-  v44 = main__mod_ast_fn_span_merge(v19, v43);
-  v64 = (main__mod_ast_fn_CheckDecl*)oc_alloc(70);
-  v64->name = v24;
-  v64->args = v60;
-  v64->span = v44;
-  if (v54->len == v54->cap) oc_vec_push(v54, (const void *)&v64, sizeof(main__mod_ast_fn_CheckDecl*)); else ((main__mod_ast_fn_CheckDecl**)((char*)v54->data + OC_HEADER_SIZE))[v54->len++] = v64;
-  v47 = &((main__mod_parser_fn_Parser*)v0)->pos;
-  v46 = *(int32_t*)v47;
-  v48 = (v46 == v20);
-  if (v48) {
-    goto b22;
   } else {
-    goto b24;
-  }
-b16:;
-  v31 = (main__mod_lexer_fn_TokenKind)3;
-  v65 = main__mod_parser_fn_peek_kind(v0);
-  v66 = (v65 == v31);
-  v32 = (bool)(!v66);
-  v34 = v32;
-  goto b18;
-b17:;
-  v33 = false;
-  v34 = v33;
-  goto b18;
-b18:;
-  if (v34) {
     goto b14;
-  } else {
-    goto b15;
   }
-b22:;
-  v49 = main__mod_parser_fn_bump(v0);
-  goto b24;
-b24:;
+b13:;
+  v27 = main__mod_parser_fn_parse_builtin_name(v0);
+  v22 = v27;
+  goto b15;
+b14:;
+  v28 = "expected `:fsp.*` check directive";
+  v67 = "E0102";
+  (void)main__mod_parser_fn_error_with(v0, v67, v28);
+  v30 = "check name";
+  v31 = main__mod_parser_fn_expect_ident(v0, v30);
+  v33 = &((main__mod_lexer_fn_Token*)v31)->text;
+  v32 = *(const char**)v33;
+  v22 = v32;
+  goto b15;
+b15:;
+  v69 = (uintptr_t)0;
+  v70 = oc_vec_new(sizeof(main__mod_ast_fn_Expr*), 822, v69);
+  v34 = (main__mod_lexer_fn_TokenKind)72;
+  v35 = "`(`";
+  v36 = main__mod_parser_fn_expect(v0, v34, v35);
+  goto b16;
+b16:;
+  v37 = (main__mod_lexer_fn_TokenKind)73;
+  v71 = main__mod_parser_fn_peek_kind(v0);
+  v72 = (v71 == v37);
+  v38 = (bool)(!v72);
+  if (v38) {
+    goto b19;
+  } else {
+    goto b20;
+  }
+b17:;
+  v73 = main__mod_parser_fn_parse_or(v0);
+  if (v70->len == v70->cap) oc_vec_push(v70, (const void *)&v73, sizeof(main__mod_ast_fn_Expr*)); else ((main__mod_ast_fn_Expr**)((char*)v70->data + OC_HEADER_SIZE))[v70->len++] = v73;
+  v44 = (main__mod_lexer_fn_TokenKind)78;
+  v45 = main__mod_parser_fn_eat(v0, v44);
+  v46 = (bool)(!v45);
+  if (v46) {
+    goto b18;
+  } else {
+    goto b16;
+  }
+b18:;
+  v47 = (main__mod_lexer_fn_TokenKind)73;
+  v48 = "`)`";
+  v49 = main__mod_parser_fn_expect(v0, v47, v48);
+  (void)main__mod_parser_fn_end_line(v0);
+  v51 = main__mod_parser_fn_span(v0);
+  v52 = main__mod_ast_fn_span_merge(v19, v51);
+  v74 = (main__mod_ast_fn_CheckDecl*)oc_alloc(70);
+  v74->name = v22;
+  v74->args = v70;
+  v74->span = v52;
+  if (v62->len == v62->cap) oc_vec_push(v62, (const void *)&v74, sizeof(main__mod_ast_fn_CheckDecl*)); else ((main__mod_ast_fn_CheckDecl**)((char*)v62->data + OC_HEADER_SIZE))[v62->len++] = v74;
+  v55 = &((main__mod_parser_fn_Parser*)v0)->pos;
+  v54 = *(int32_t*)v55;
+  v56 = (v54 == v20);
+  if (v56) {
+    goto b25;
+  } else {
+    goto b27;
+  }
+b19:;
+  v39 = (main__mod_lexer_fn_TokenKind)3;
+  v75 = main__mod_parser_fn_peek_kind(v0);
+  v76 = (v75 == v39);
+  v40 = (bool)(!v76);
+  v42 = v40;
+  goto b21;
+b20:;
+  v41 = false;
+  v42 = v41;
+  goto b21;
+b21:;
+  if (v42) {
+    goto b17;
+  } else {
+    goto b18;
+  }
+b25:;
+  v57 = main__mod_parser_fn_bump(v0);
+  goto b27;
+b27:;
   (void)main__mod_parser_fn_skip_newlines(v0);
   goto b5;
 }
@@ -113324,7 +113392,7 @@ static int32_t main__mod_doctor_fn_run(void) {
   v2 = oc_str_concat(v1, v232);
   (void)main__mod_doctor_fn_row(v0, v2);
   v4 = "ocelot commit";
-  v5 = "c86e9d5";
+  v5 = "a764af9";
   (void)main__mod_doctor_fn_row(v4, v5);
   v7 = "build";
   v8 = main__mod_doctor_fn_build_profile();
@@ -119083,7 +119151,7 @@ static const char* main__mod_reference_fn_specification_body(void) {
   };
   oc_root_frame __oc_rf;
   oc_root_push(&__oc_rf, __oc_roots, 10);
-  v0 = "= Ocelot Language Specification\n:toc: left\n:toclevels: 3\n:toc-title: Ocelot\n:sectanchors:\n:experimental:\n:doctype: article\n:description: The language, runtime and toolchain of the Ocelot programming language.\n:keywords: Ocelot, programming language, garbage collection, concurrency, C11\n\n[.lead]\nThis document specifies the Ocelot programming language and the implementation that ships with\nthe `ocelot` compiler. It is written against the compiler in this repository, not against an\nearlier design sketch. Where prose and implementation disagree, the implementation is\nauthoritative and this document describes the implemented behaviour.\n\n== 1. Introduction\n\nOcelot is a statically typed, memory-safe systems language with Python-style indentation,\ntrailing types, built-in structured concurrency, and compile-time evaluation. Programs are\nchecked by the `ocelot` compiler, lowered to an internal IR, emitted as C11, and built with the\nhost C compiler. A tracing collector manages `ref` values; raw pointers are available for\nforeign code.\n\nThe language is deliberately small at the surface. There are no braces, no semicolons, and no\nheader files. The important facilities are part of the language rather than a macro or library\nlayer: vectors, channels, atomics, locks, `par for`, `spawn`, and `test` blocks all have\nfirst-class syntax or checker support.\n\n=== 1.1. Design goals\n\n* *Memory safety by default.* `ref` values are non-null and traced; vectors and slices are\n  bounds-checked; raw pointers are explicit.\n* *Concurrency without a framework.* Parallel loops, futures, channels, atomics, and locks are\n  language primitives, and a data-race checker rejects unsafe `par for` bodies.\n* *Compile-time evaluation as a normal tool.* `const`, `pure fn`, `static fn`, `static if`,\n  `static for`, and `static assert` run before code is emitted.\n* *A small, direct runtime.* The collector and scheduler are portable C11. The compiler emits\n  readable C and lets the system C compiler optimize it.\n* *Ergonomics.* Indentation, type inference for locals and generic arguments, uniform call\n  syntax, and no lifetime annotations.\n\n=== 1.2. Conformance and scope\n\nAn implementation conforms to this specification if it accepts the grammar, applies the static\nrules, and produces a program with the specified run-time behaviour. The bundled implementation\nis the reference. It targets Linux and single-threaded hosts today; the `-threads` flag selects\nthe platform-abstraction backend and `-target` supplies target facts for static evaluation.\n\nSome facilities described in older sketches are intentionally absent from the implementation and\nfrom this document. There is no `while` keyword (use `for cond:`), no `loop`, no\n`dyn Trait`, no `impl`, no `unsafe` blocks, no `par unsafe for`, no `new`, no `type` aliases,\nno default or named parameters, no tuple type, no string interpolation, no slice expressions\n(`a[i:j]`), and no user-defined operator overloading. Appendix <<appendix-absent>> records these\nomissions with the closest supported construct.\n\nThe checker is demand-driven: function bodies are checked when a function is instantiated from\n`main`, from a constant initialiser, or from a top-level static assertion. A function that is\nnever reached is never type-checked, so an unreachable body can contain type errors that are not\nreported.\n\n=== 1.3. Notation\n\n* Code in `monospace` is source text or an identifier.\n* Ocelot examples are shown in `ocelot` source blocks; C examples in `c` blocks.\n* `T`, `U`, and `V` stand for types; `x`, `y`, and `n` stand for values.\n* \"Must\" and \"error\" describe rules the checker enforces. \"Implementation-defined\" means the\n  bundled compiler chooses a behaviour consistently and documents it here.\n* Section references use the form `§5.2` or a cross-reference such as <<types>>.\n\n[[lexical]]\n== 2. Lexical structure\n\nOcelot source is UTF-8 text in files with the `.oc` extension. A file is a module\n(<<modules>>). The lexer produces indentation tokens, keywords, literals, and punctuation;\nwhitespace other than indentation is insignificant.\n\n=== 2.1. Lines, indentation, and blocks\n\nStatements are separated by newlines. A block is introduced by a colon at the end of a line and\ncontinues with an indented block of statements:\n\n[source,ocelot]\n----\nfn main():\n    var x = 1\n    if x > 0:\n        print(\"positive\")\n----\n\n* Indentation is measured in spaces. Four spaces per level is the canonical style.\n* A tab in leading indentation is an error (`E0002`). Tabs may appear inside string and rune\n  literals and in comments.\n* Blank lines and lines that contain only a comment do not open or close blocks.\n* An inconsistent dedent, which does not line up with any enclosing indentation level, is an\n  error (`E0003`).\n* Newlines inside parentheses are ignored, so a call or parameter list may span lines. Square\n  brackets do not suppress newlines, except in vector-literal syntax (<<vector-literals>>),\n  which has dedicated trivia handling.\n* A newline is also suppressed when the next non-blank line begins with `.`, an operator, or one\n  of the words `as`, `and`, `is`, or `or`; and when the previous token is a binary operator.\n  This is implicit continuation, not an explicit line-joining character.\n* At end of file, any open indentation levels are closed with dedents.\n\nThere is no semicolon statement separator: `;`, `{`, and `}` are lexed only so that the parser\ncan reject them with a parse error. `pass` is the empty statement, required when a block would\notherwise be empty:\n\n[source,ocelot]\n----\nfn main():\n    pass\n----\n\n=== 2.2. Comments and documentation\n\nA comment starts with `#` and runs to the end of the line. Ocelot has no block comments and no\n`//` comments.\n\n[source,ocelot]\n----\n# a full-line comment\nvar x = 1  # a trailing comment\n----\n\nDocumentation comments begin with `##`. Consecutive `##` lines form one documentation block.\nThe documentation is attached to the following declaration (or to the enclosing declaration\nwhen it is the first thing in a body) and is used by `ocelot doc` and by the standard-library\nchapter of `ocelot ref`.\n\n[source,ocelot]\n----\n## Returns the sum of two integers.\nexport fn add(a i32, b i32) i32:\n    return a + b\n----\n\n=== 2.3. Identifiers and keywords\n\nAn identifier begins with a letter or `_` and continues with letters, digits, or `_`. Unicode\nalphanumerics are accepted. `_` on its own is the wildcard token used in patterns and explicit\ngeneric argument lists (<<type-inference>>).\n\nThe following words are reserved:\n\n[cols=\"1,1,1,1\",options=\"header\"]\n|===\n| declaration | control | values | compatibility\n| `fn` | `return` | `ref` | `alloc`\n| `pure` | `if` | `Self` | `alloc_uninit`\n| `static` | `elif` | `true` | `import`\n| `comptime` | `else` | `false` |\n| `const` | `for` | `and` |\n| `type` | `in` | `or` |\n| `enum` | `match` | `not` |\n| `trait` | `par` | `is` |\n| `inst` | `with` | `make` |\n| `use` | `spawn` | `as` |\n| `export` | `task` | `where` |\n| `extern` | `reduce` | `break` |\n| `test` | `assert` | `continue` |\n| | `pass` | `var` |\n|===\n\n`alloc` and `alloc_uninit` are reserved for compatibility and are rejected with `E0310`; use\n`:mem.alloc` and `:mem.allocu` (<<builtins>>). `import` is an accepted synonym for `use`.\n\nThe words `vec`, `chan`, `atomic`, `lock`, `range`, `print`, `join`, and `update` are *not*\nreserved. They are ordinary identifiers that the parser or checker recognises in specific\npositions. A user declaration may therefore shadow them, although doing so is discouraged.\nThe FSP words `pro`, `group`, `state`, `on`, `after`, `closed`, `hold`, `ignore`, `go`, `stop`,\n`link`, `run`, `check`, `recv`, and `send` are contextual in the same way; see <<fsp>>.\n\n=== 2.4. Numeric literals\n\n* Decimal integers: `0`, `42`, `1_000`. Underscores are ignored.\n* Hexadecimal integers: `0xFF`, `0x2A_10`.\n* Binary integers: `0b1010`, `0b1111_0000`.\n* Floating-point numbers: `1.0`, `3.141_59`, `1e9`, `2.5e-3`. A decimal point is part of the\n  literal only when a digit follows it, so `1.foo` is a member access and not a float.\n\nThere are no octal literals and no numeric type suffixes. Integer literals are held at arbitrary\nprecision by the compiler and receive a default type from context: `i32` when the value fits,\notherwise `i64`, otherwise `u64`. A negative literal is unary minus applied to a positive\nliteral. A malformed literal is `E0004`.\n\n[source,ocelot]\n----\nvar mask = 0b1111_0000\nvar big  = 1_000_000\nvar pi   = 3.14159\n----\n\n=== 2.5. String literals\n\nStrings use double quotes. They are UTF-8 and immutable at run time. The recognised escapes\nare:\n\n[cols=\"1,2\"]\n|===\n| `\\n` | newline\n| `\\t` | tab\n| `\\r` | carriage return\n| `\\\\` | backslash\n| `\\\"` | double quote\n| `\\'` | single quote\n| `\\0` | NUL\n| `\\xHH` | the byte with hexadecimal value `HH`\n|===\n\nAny other escape denotes the escaped character itself. There is no `\\u{...}` escape in string\nliterals; write the character directly. Unterminated strings are `E0005`.\n\n[source,ocelot]\n----\nvar greeting = \"hello\\nworld\"\nvar answer = \"value=\\x2a\"\n----\n\nA long string begins with `l\"` and continues on each following line whose first non-whitespace\ncharacter is `\"`. Each quoted segment uses the same escapes as an ordinary string. Leading\nindentation before a continuation quote is ignored, and the decoded segments are joined with\nnewline characters; an empty segment `\"\"` produces an empty line. The long string ends at the\nfirst line that does not start with a quoted segment, and that line is lexed normally. An\nidentifier named `l` remains ordinary unless it is immediately followed by `\"`.\n\n[source,ocelot]\n----\nvar text = l\"hello\"\n           \"world\"\n           \" the space before this is preserved\"\n----\n\n=== 2.6. Rune literals\n\nA rune is a Unicode scalar value. Rune literals use single quotes and contain exactly one\nscalar. In addition to the escapes above (except `\\xHH`), rune literals accept\n`\\u{HEX}` with one or more hexadecimal digits:\n\n[source,ocelot]\n----\nvar letter  = 'a'\nvar newline = '\\n'\nvar snowman = '\\u{2603}'\n----\n\nThe value must be at most `0x10FFFF` and outside the surrogate range. An empty, multi-scalar,\nmalformed, or unterminated rune literal is `E0006`.\n\n=== 2.7. Boolean literals\n\n`true` and `false` have type `bool`. `and`, `or`, `not` are the logical operators; `&&`, `||`,\nand `!` are accepted as spellings of the same operations.\n\n[[types]]\n== 3. Types\n\nTypes are written after names, with no colon: `var x i32 = 1`, `fn f(a T) T`, `type Point`.\nType expressions are:\n\n[cols=\"1,3\",options=\"header\"]\n|===\n| form | meaning\n| `bool` | boolean\n| `str` | immutable UTF-8 string\n| `rune` | Unicode scalar value\n| `i8`, `i16`, `i32`, `i64`, `isize` | signed integers\n| `u8`, `u16`, `u32`, `u64`, `usize` | unsigned integers\n| `f32`, `f64` | floating-point numbers\n| `void` | no value\n| `ref T` | non-null, GC-traced reference to `T`\n| `ptr(T)` | raw C pointer to `T` (the parenthesised form is required)\n| `[]T` | slice of `T`; a GC-traced view\n| `vec(T)`, `chan(T)`, `atomic(T)`, `lock(T)` | reserved builtin constructors\n| `Option(T)`, `Result(T, E)`, `Future(T)` | prelude generic types\n| `Name`, `module.Name` | a declared type\n| `Name(T, ...)` | a generic instantiation\n| `fn(T, ...) R` | function type; usable for parameters, fields, and values\n| `_` | infer this type argument\n|===\n\n`usize` and `isize` are the compiler host's pointer-sized integer types. Integer and\nfloating-point types are distinct; mixing them requires `as`. `void` is a unit type: a function\nwith no declared return type returns `void`, and `void` values cannot be stored or compared.\n\n`never` is an internal type, not a nameable source type. It is the result of a diverging\nexpression such as `panic()`, and it is compatible with every expected type. Writing `never` in\na declaration resolves as an unknown type (`E0201`).\n\nArray values can arise from literals and comprehensions (<<array-values>>) and have a compiler\ntype with `.len` and `.get`, but there is no syntax for writing an array type in a declaration.\n\n=== 3.1. Primitive behaviour\n\nIntegers wrap on overflow for unsigned types and use the host C behaviour for signed types. The\ndriver compiles with `-fno-strict-aliasing` and does not rely on signed overflow. Explicit casts\nuse `as` and truncate or convert as the C cast of the corresponding width would. Integer types\nsupport `+`, `-`, `*`, `/`, `%`, the bitwise operators, and the shifts; `/` and `%` by zero are\nundefined, as in C.\n\nFloating-point types follow IEEE 754 for the selected width. `sqrt`, `floor`, `ceil`, `abs`,\n`min`, and `max` are prelude builtins (<<prelude-builtins>>).\n\n`bool` supports `and`, `or`, `not`, `==`, and `!=`. Conditions in `if`, `for`, and `assert` must\nhave type `bool`; there is no implicit conversion from integers.\n\n`rune` supports comparison and explicit conversion to and from integer types with `as`. It has\nno arithmetic operators.\n\n`str` supports `+` for concatenation, `==` and `!=`, lexicographic `<`, `<=`, `>`, `>=`, and\nprinting. Strings are immutable; `+` allocates a fresh traced string. `.len` is the number of\nUTF-8 bytes, `.ptr()` returns a `ptr(u8)` to the NUL-terminated bytes, `.rune_len()` returns the\nnumber of code points, and `.rune_at(i)` returns the `rune` at code-point index `i` with a\nbounds check. Strings do not support indexing or slicing.\n\n[source,ocelot]\n----\nvar text = \"héllo\"\nprint(text.len)          # 6 bytes\nprint(text.rune_len())   # 5 code points\nprint(text.rune_at(1))   # é\n----\n\n=== 3.2. Value types and reference types\n\nDeclarations introduced with `type` are *value types*. They are laid out as C structs, copied on\nassignment, passed by value, and are not traced unless they contain traced fields. Construct a\nvalue with `Type(field, ...)` in declaration order:\n\n[source,ocelot]\n----\ntype Point:\n    x i32\n    y i32\n\nvar p = Point(1, 2)\nvar q Point = p        # copies\n----\n\nA `ref T` is a non-null, traced reference. `make T(...)` allocates a `T` in the GC heap and\nreturns a `ref T`. The fields are auto-dereferenced, so `p.x` reads and writes through the\nreference. Nullable references are written `Option(ref T)`.\n\n`ptr(T)` is a raw, non-traced C pointer. It may be null, supports indexing `p[i]` without bounds\nchecks and pointer arithmetic `p + n` / `p - n`, and is obtained from `vec.ptr()` or\n`str.ptr()`. Raw pointers are never scanned by the collector and are intended for FFI and\nhand-written buffers.\n\n[source,ocelot]\n----\nvar p = make Point(3, 4)\np.x = 9\n\nvar xs = vec(i32)(2)\nvar raw = xs.ptr()\nraw[0] = 42\n----\n\nThere is no `free`. All traced storage is reclaimed by the collector (<<memory>>).\n\n=== 3.3. Slices\n\nA slice `[]T` is a traced view over contiguous elements. `vec(T).slice()` returns a slice that\nshares the vector's storage; it does not copy. Slices have `.len`, indexing with a bounds check,\nand `.get(i)`, which returns `Option(T)`. Slices have no `.ptr()`.\n\n[source,ocelot]\n----\nvar xs = vec(i32)(3)\nvar view []i32 = xs.slice()\nview[0] = 7\nprint(xs[0])       # 7\n----\n\n=== 3.4. Builtin containers\n\nFour generic constructors are built into the checker and are always in scope. They are not\ndeclarations in the standard library.\n\n[cols=\"1,4\",options=\"header\"]\n|===\n| constructor | meaning\n| `vec(T)` | growable contiguous vector; GC-backed\n| `chan(T)` | bounded multi-producer, multi-consumer channel\n| `atomic(T)` | single atomic cell\n| `lock(T)` | mutex that owns a value\n|===\n\n`vec(T)(n)` allocates a vector of `n` zero-initialised elements, so `.len` is `n`; use\n`vec(T)(0)` for an empty vector. It can also be built from a vector literal (<<vector-literals>>).\nIts methods are `push`, `pop`, `len`, `get`, `set`, `clear`, `slice`, and `ptr`; `v[i]` is a\nbounds-checked index. `pop()` removes and returns the last element and aborts if the vector is\nempty. `get(i)` returns `Option(T)`. `.to_str()` exists for `vec(u8)` and copies the bytes into a\nnew `str`. The internal fields of `vec` are not accessible from source.\n\n[source,ocelot]\n----\nvar xs = vec(i32)(0)\nxs.push(10)\nxs.push(20)\nprint(xs.len)\nprint(xs[0])\nvar empty = vec(i32)[]\nvar literal = vec(i32)[1, 2, 3]\n----\n\n`chan(T)(cap)` creates a bounded channel. `send` blocks while the channel is full; `recv` blocks\nwhile it is empty and returns `Option(T)`; after `close`, `recv` drains the queue and then yields\n`None`. `len` reports the number of queued values. Sending on a closed channel aborts the\nprogram.\n\n`atomic(T)(value)` creates an atomic cell. `load()` reads it, `store(v)` writes it, and `add(d)`\n(integer and float element types) returns the new value. The current runtime implements the cell\nwith a spin lock, not a lock-free sequence.\n\n`lock(T)(value)` creates a mutex owning a `T`. `get()` and `set(v)` each acquire the lock for\nthat one call. A `with` block (<<with>>) holds the lock across several statements, and\n`update(f)` applies `fn(T) T` atomically and returns the new value.\n\n=== 3.5. Prelude types\n\n`Option(T)`, `Result(T, E)`, and `Future(T)` are ordinary generic enums provided by the\nalways-imported prelude; they are in scope without qualification.\n\n* `Option(T)` has variants `Some(T)` and `None`.\n* `Result(T, E)` has variants `Fine(T)` and `Err(E)`.\n* `Future(T)` is returned by `spawn`; `join()` consumes it and returns `T`.\n\n[source,ocelot]\n----\nfn half(n i32) Result(i32, str):\n    if n < 0:\n        return Err(\"negative\")\n    return Fine(n / 2)\n----\n\nThe prelude also provides an `Err` enum with one variant, `Message(str)`. The shorthand\n`Err.Message(\"...\")` constructs the error side of a `Result(T, Err)`. A user declaration named\n`Option`, `Result`, or `Err` suppresses the prelude version of that name.\n\n=== 3.6. Generic types\n\nA declared type may take compile-time parameters. The parameter list follows the name:\n\n[source,ocelot]\n----\ntype Pair(A, B):\n    first  A\n    second B\n\ntype Mat(T, R usize, C usize):\n    data vec(T)\n----\n\nType arguments may be types or compile-time values. Instantiations are written\n`Pair(i32, str)` and `Mat(f64, 3, 3)`. Generic parameters are inferred at use sites where the\ncontext determines them; explicit arguments use the same parenthesised syntax. Value parameters\nparticipate in matching and monomorphisation; the current implementation does not allow them to\nbe used inside a function body.\n\n[[array-values]]\n[[vector-literals]]\n=== 3.7. Array values and vector literals\n\nTwo literal forms produce array-like values:\n\n* `[a, b, c]` and `[]` produce a fixed-size array value. It has `.len` (a compile-time constant),\n  indexing, and `.get(i)`. A constant out-of-range index is a compile error; a run-time index is\n  bounds-checked.\n* `vec(T)[a, b, c]`, `vec(T)[]`, and nested variants produce a `vec(T)` directly. These literals\n  may span lines.\n\n[source,ocelot]\n----\nvar fixed = [1, 2, 3]\nvar vector = vec(i32)[1, 2, 3]\nvar nested = vec(vec(i32))[vec(i32)[1], vec(i32)[2]]\n----\n\nA list comprehension builds a constant array from a compile-time range:\n\n[source,ocelot]\n----\nvar squares = [i * i for i in range(10)]\n----\n\nThe range in a comprehension must be constant, and the expression is evaluated at compile time\n(`E0903` if it is not constant, `E0901` if evaluation fails). There is no array type syntax, so\ncomprehension results are used through inference.\n\n[[expressions]]\n== 4. Expressions and operators\n\nExpressions are built from literals, names, calls, indexing, member access, unary and binary\noperators, casts, `make`, `spawn`, `ref`, `static`/`comptime`, `?`, and builtin names.\n\n=== 4.1. Operator precedence\n\nFrom lowest to highest binding; every binary level is left-associative:\n\n[cols=\"1,2,3\",options=\"header\"]\n|===\n| level | operators | notes\n| 1 | `or` | logical or; `\\|\\|` is accepted\n| 2 | `and` | logical and; `&&` is accepted\n| 3 | `==` `!=` `<` `<=` `>` `>=` `is` | comparison and pattern/type test\n| 4 | `\\|` | bitwise or\n| 5 | `^` | bitwise xor\n| 6 | `&` | bitwise and\n| 7 | `<<` `>>` | shifts\n| 8 | `+` `-` | additive\n| 9 | `*` `/` `%` | multiplicative\n| 10 | unary `-` `not` `!` `^` `~`, `spawn`, `static`, `comptime` | prefix\n| 11 | `()` `[]` `.` `as T` `?` | postfix\n| 12 | literals, names, `(expr)`, `[...]`, `make`, `ref`, `:builtin` | primary\n|===\n\nBecause `as` and `?` are postfix and bind tighter than unary and arithmetic operators,\n`-x as i32` means `-(x as i32)`, and `f()? + 1` means `(f()? ) + 1`. Because `not` is a prefix\noperator at level 10, `not a == b` parses as `(not a) == b`; write `not (a == b)` when that is\nintended. There is no exponentiation, ternary conditional, or range operator. `range(...)` is\nonly valid as the iterable of a `for` loop (<<loops>>), not as a standalone value.\n\n=== 4.2. Arithmetic, comparison, and logic\n\n`+` is defined for numbers and strings. `-`, `*`, `/`, `%` are numeric. Bitwise operators and\nshifts are defined for integer types. Comparison operators return `bool`; `==` and `!=` are\ndefined for primitives, strings, runes, references, and enums with comparable payloads.\n`and`/`or` short-circuit and require `bool` operands.\n\n[source,ocelot]\n----\nvar n = (3 + 4) * 2 % 5\nvar ok = n > 0 and n < 10\nvar flags = 0b1100 & 0b1010 | 0b0001\nvar shifted = 1 << 4\n----\n\n`expr is T` in expression position is a type test. `expr is Variant(...)` is the pattern form\nused by `if` and `match` (<<conditionals>>).\n\n=== 4.3. Casts\n\n`expr as T` converts between numeric types, between `rune` and integers, and between integer\ntypes and `usize`/`isize`. Explicit casts are required for mixed arithmetic. Casting an integer\nto a narrower integer truncates. Casting a float to an integer truncates toward zero, as in C.\n\n[source,ocelot]\n----\nvar small u8 = 255\nvar wide = small as u32\nvar ratio = wide as f64\nprint('é' as u32)\n----\n\n=== 4.4. Calls and uniform call syntax\n\nA call is `f(args)` or `receiver.name(args)`. Method syntax is uniform call syntax. When the\nreceiver is a struct or a `ref` to a struct and `name` is a function-typed field, the call\ninvokes that field directly. Otherwise the checker tries the receiver's builtin methods, then\n`inst` methods, and finally a free function whose name (or last dotted segment) matches and whose\narity is one greater than the argument count, passing the receiver as the first argument.\nArguments are positional. A trailing comma is allowed. Spread a type pack with `args...`\n(<<variadic>>).\n\n[source,ocelot]\n----\nprint(\"hello\")\nprint \"hello\"             # print-style statement sugar\ntext.len                  # field-style accessor\nvec(i32)(4).len           # builtin method\n\ntype Handler:\n    run fn(i32) i32\n\nhandler.run(4)            # call a function-typed field\n----\n\n`print value` without parentheses is accepted as sugar for `print(value)`.\n\n[[type-inference]]\n=== 4.5. Generic calls and inference\n\nA generic declaration takes a compile-time parameter list before its value parameters:\n\n[source,ocelot]\n----\npure fn add(T)(a T, b T) T:\n    return a + b\n\npure fn lerp(T, U)(a T, b T, t U) T where T: Float, U: Float:\n    return a + (b - a) * (t as T)\n----\n\nThe parser accepts any chain of call groups, so `f(A)(B)` is parsed as a call whose callee is\nitself a call. Name resolution decides the meaning: if `f` names a declaration with a\ncompile-time parameter list, the first group supplies those parameters; otherwise it is an\nordinary call. This keeps the grammar context-free and means formatting and highlighting tools\nmay see `f(A)(B)` as a double call.\n\nArguments are inferred from the value arguments when possible. Explicit arguments are given in\nthe first group; `_` asks the compiler to infer that one:\n\n[source,ocelot]\n----\nprint(add(1, 2))                    # T = i32\nprint(add(f64)(1.0, 2.0))           # explicit T\nprint(lerp(i32, _)(0, 10, 0.25))    # T = i32, U inferred\nprint(lerp(0, 10, 0.25))            # fully inferred\n----\n\nCompile-time *value* parameters are written as types or literals in the same list:\n`Mat(f64, 3, 3)`.\n\n[[variadic]]\n=== 4.6. Variadic type packs\n\nA trailing `...` on a generic parameter declares a *type pack*. A value parameter typed by the\npack captures the remaining arguments as a heterogeneous, tuple-like value:\n\n[source,ocelot]\n----\nfn printf(T...)(template str, args T...) bool where T...: Format:\n    return write(fmt.format(template, args...))\n\nprintf(\"{} is {}\", \"x\", 42)     # T... = (str, i32)\n----\n\nInside the function the pack supports `.len` (a compile-time constant), `args[i]` with a\ncompile-time index (the element has its own type at that position), and spreading `args...` into\nanother variadic call. `where T...: Format` applies the bound to every element. Packs are\nmonomorphised per call site; an empty pack is valid. A pack is not a first-class run-time value:\nit cannot be stored, returned, or passed without spreading. Use `static for` to walk one.\n\n=== 4.7. Member access and indexing\n\n`x.name` reads a field of a value or reference, or a member of a module, or an enum variant.\n`x[i]` indexes a vector, slice, raw pointer, or `:mem.alloc` buffer. Indexing a vector, slice, or\nmanaged buffer is bounds-checked. There is no slice syntax `x[i:j]`; call `.slice()` or build a\nnew vector instead.\n\nKeywords are accepted as member names, so `x.type` and `x.match` are legal when a field has that\nname, although such names are discouraged.\n\n[[error-shorthand]]\n=== 4.8. Error propagation and `else`\n\n`expr?` propagates the `Err` variant of a `Result(T, E)`. The enclosing function must return a\n`Result` with the same error type `E`; its success type may differ. `?` evaluates to the `Fine`\npayload when the value is `Fine`.\n\n[source,ocelot]\n----\nfn read_value(path str) Result(i32, str):\n    var text = fs.read_text(path)?\n    return parse_int(text)\n----\n\n`var x = value else:` unwraps an `Option` or `Result`. For an `Option`, `Some` binds and `None`\nruns the indented `else` block. For a `Result`, `Fine` binds and `Err` runs the `else` block. The\nblock should diverge, normally by `return` or `break`, because otherwise no value is bound to\n`x`:\n\n[source,ocelot]\n----\nvar value = maybe() else:\n    return Err(\"missing\")\nprint(value)\n\nvar listener = listen(\"127.0.0.1\", 8080) else:\n    return\n----\n\n`Err.Message(\"bad input\")` builds the prelude `Err.Message` error for a `Result(T, Err)`.\n\n=== 4.9. `make` and references\n\n`make T(...)` allocates a value of type `T` in the GC heap and returns a `ref T`. It accepts a\nstruct or enum type and its constructor arguments. There is no `new` keyword.\n\n[source,ocelot]\n----\nvar p = make Point(1, 2)\np.x = 3\n----\n\n`ref expr` is also recognised as a call to the builtin `ref` constructor in expression position;\nit is mainly used by the standard library's reference wrappers. Ordinary user code should use\n`make`.\n\n=== 4.10. Spawn expressions\n\n`spawn f(args)` schedules a call on the runtime and evaluates to `Future(T)` where `T` is the\ncall's return type. Arguments are evaluated before the call starts. `join()` consumes the\nfuture once and returns the result.\n\n[source,ocelot]\n----\nvar a = spawn fib(35)\nvar b = spawn fib(36)\nprint(a.join() + b.join())\n----\n\n[[prelude-builtins]]\n=== 4.11. Prelude builtins\n\nThe following names are always in scope and resolve to compiler builtins:\n\n[cols=\"1,2,3\",options=\"header\"]\n|===\n| builtin | signature | notes\n| `print` | `fn(T, ...)` | writes one or more values and a newline\n| `sqrt` | `fn(f64) f64` | floating square root\n| `floor` | `fn(f64) f64` | round toward negative infinity\n| `ceil` | `fn(f64) f64` | round toward positive infinity\n| `abs` | `fn(T) T` | absolute value for numeric types\n| `min` | `fn(T, T) T` | smaller of two values\n| `max` | `fn(T, T) T` | larger of two values\n| `panic` | `fn(...) never` | aborts; arguments are accepted but not currently printed\n|===\n\n`print` and `panic` are effects and are rejected in `pure fn`. The other prelude builtins are\npure. `sqrt`, `floor`, and `ceil` coerce their argument to `f64`; `abs` preserves its operand\ntype; `min`/`max` take two arguments and choose a floating result when either operand is a\nfloat.\n\n[[builtins]]\n=== 4.12. Compiler builtins\n\nA leading colon marks a builtin namespace. The supported builtins are:\n\n[cols=\"1,2,3\",options=\"header\"]\n|===\n| builtin | type | meaning\n| `:mem.alloc(T)(n)` | `ref T` | zeroed GC buffer of `n` elements\n| `:mem.allocu(T)(n)` | `ref T` | uninitialised buffer; `T` must be pointer-free\n| `:io.argv()` | `vec(str)` | process arguments\n| `:io.stdin()` | `str` | read all of standard input\n| `:io.file(path)` | `str` | read a whole file; aborts on error\n| `:embed(path)` | `str` | embed a file at compile time\n| `:immix.collect()` | `void` | request a collection\n|===\n\n`:mem.alloc` and `:mem.allocu` return a managed buffer with its length in the object header.\n`.len`, indexing, and assignment work on it; indexing is bounds-checked. `:mem.allocu` requires\nan element type with no GC references. Both builtins also accept the type and count as two\narguments, as in `:mem.alloc(i32, 8)`. `:io.file` aborts with a diagnostic if the file cannot be\nopened.\n\n`:embed(path)` reads a file while the program is being compiled and produces a `str` constant.\nThe path must be a string literal and is resolved relative to the source file that contains the\ncall; an absolute path is used as written. The file is read as UTF-8, and a missing or unreadable\nfile is `E0904`. Because the result is a compile-time constant, `:embed` is pure and can appear\nin `const` initialisers and `pure fn` bodies.\n\nRuntime builtins are effects and are rejected in a `pure fn`; `:embed` is the exception.\n\n[[statements]]\n== 5. Statements\n\nA block is a sequence of statements at one indentation level. Statements are declarations,\nassignments, control flow, or expressions. Executable statements may also appear at module top\nlevel; they run in a synthetic `main` unless the program declares an explicit `main`. Combining\ntop-level statements with an explicit `main` is `E0205`.\n\n=== 5.1. Local declarations\n\nLocals are introduced with `var`, always as a prefix. A declaration may include a type and an\ninitialiser; at least one of the two is required. Assignment without `var` updates an existing\nlocal; assigning to an undeclared name is an error (`E0304`).\n\n[source,ocelot]\n----\nvar x = 1\nvar y i64 = 2\nx = x + 1\n----\n\nA `var:` block declares several locals and aligns their names:\n\n[source,ocelot]\n----\nvar:\n    name  = \"ocelot\"\n    count = 3\n    scale = 1.5\n----\n\nA `var` declaration may carry an `else:` block for `Option` unwrapping (<<error-shorthand>>).\nLocals declared in an inner block are not visible after the block ends.\nShadowing an outer local in an inner block is allowed; redeclaring the same name in the same\nblock is an error.\n\n=== 5.2. Assignment\n\nAssignment updates an existing local, field, or indexed element:\n\n[source,ocelot]\n----\nx = 10\np.x = 4\nxs[0] += 1\n----\n\nThe compound operators are `+=`, `-=`, `*=`, `/=`, and `%=`. There are no `++`, `--`, or\nbitwise-assignment operators.\n\n[[conditionals]]\n=== 5.3. Conditionals\n\n`if` / `elif` / `else` require `bool` conditions:\n\n[source,ocelot]\n----\nif n < 0:\n    print(\"negative\")\nelif n == 0:\n    print(\"zero\")\nelse:\n    print(\"positive\")\n----\n\nThe condition may be an `is` pattern test. `value is Pattern` is rewritten by the parser into a\n`match` with two arms: the matching variant's bindings are visible in the `if` body, and the\n`else` branch runs otherwise.\n\n[source,ocelot]\n----\nif result is Fine(value):\n    print(value)\nelse:\n    print(\"failed\")\n----\n\n[[loops]]\n=== 5.4. Loops\n\n`for` is the only loop keyword. A range loop names an index and an iterable:\n\n[source,ocelot]\n----\nfor i in range(10):\n    print(i)\n----\n\n`range` accepts one or two arguments. `range(n)` yields `0` to `n-1`; `range(start, end)` yields\n`start` to `end-1`. There is no step argument. The loop variable is a `usize`, and the bounds are\ncoerced to `usize`. A loop whose iterable is not a `range(...)` call is `E0306`.\n\nA bare `for` takes a condition and behaves as a while loop:\n\n[source,ocelot]\n----\nvar n = 0\nfor n < 5:\n    n += 1\n----\n\nOmitting the condition loops forever:\n\n[source,ocelot]\n----\nfor:\n    var job = jobs.recv() else:\n        break\n    handle(job)\n----\n\n`break` exits the innermost loop and `continue` starts the next iteration. There is no `while`\nkeyword, no loop label, and no `do` form. `range` is not a value and cannot be called outside a\nloop header.\n\n=== 5.5. Match\n\n`match` destructures an enum value. Each arm names a variant, optionally binding its payload:\n\n[source,ocelot]\n----\nmatch find(xs, 7):\n    Some(value):\n        print(value)\n    None:\n        print(\"not found\")\n----\n\nEnum constructors and patterns use the variant name; a module-qualified enum uses\n`module.Enum.Variant`. Nested patterns are allowed, as in `Some(Inner(x))`, and `_` ignores a\nbinding position. There are no literal patterns, guards, or `=>` arms. `match` requires an enum\nvalue (`E0325`), and a variant name that the enum does not have is `E0326`.\n\n[source,ocelot]\n----\nenum Message:\n    Text(str)\n    Number(i64)\n\nmatch message:\n    Text(text):\n        print(text)\n    Number(value):\n        print(value)\n----\n\nA variant payload is declared with at most one parenthesised type in the current\nimplementation. Use a struct as the payload when several values belong together.\n\n=== 5.6. `with` blocks\n\n[[with]]\n`with lock as name:` acquires a lock for the whole body and binds its value to `name`:\n\n[source,ocelot]\n----\nvar state = lock(i32)(0)\n\nwith state as value:\n    value = value + 1\n    value = value + 1\n----\n\n`return`, `break`, and `continue` cannot escape a `with` block (`E0425`); the lock is always\nreleased at the end. The locked expression must have type `lock(T)` (`E0424`). Lowering reads the\nprotected value into a local, runs the body, writes the local back, and unlocks.\n\n`state.update(f)` is the expression form: it applies `fn(T) T` while holding the lock and\nreturns the new value.\n\n=== 5.6.1. `defer` blocks\n\n[[defer]]\n`defer` registers cleanup for the enclosing block. The deferred statement runs when that block\nexits, in reverse order of registration. It runs on normal fallthrough, `return`, `break`, and\n`continue`, so it is suitable for closing files and sockets:\n\n[source,ocelot]\n----\nfn handle(socket Socket):\n    defer socket.close()\n    defer print(\"finished\")\n    socket.send(\"hello\")\n----\n\nUse `defer:` with an indented block for several statements, or a single statement after\n`defer`. `return`, `break`, and `continue` cannot escape a deferred body (`E0426`). `defer` is\nnot available during compile-time evaluation.\n\n=== 5.7. Assertions\n\n`assert expr` checks a `bool` at run time and aborts with a diagnostic when it is false. In a\n`test` block, assertions form the test body. `static assert expr` and `comptime assert expr`\ncheck at compile time.\n\n[source,ocelot]\n----\nfn main():\n    assert 1 + 1 == 2\n\nstatic assert (1 << 10) == 1024\n----\n\n=== 5.8. `pass`, expression statements, and `task`\n\n`pass` is the empty statement. A bare expression is an expression statement; its value is\ndiscarded. `print expr` is sugar for a print call.\n\n`task: expr` marks an expression as a task. It is meaningful inside a `par:` block\n(<<par-block>>); elsewhere it is an ordinary expression statement.\n\n[[declarations]]\n== 6. Declarations\n\nDeclarations appear at module top level and, for statements, inside blocks.\n\n=== 6.1. Functions\n\nA function declaration has an optional `pure` or `static` modifier, an optional `export`, the\nname, a value-parameter list, an optional return type, optional `where` clauses, and a body:\n\n```\n[export] [pure | static] fn Name[(Generics)](params) [Return] [where ...]:\n    body\n```\n\n* The first parenthesised group is the generic parameter list only when a second group follows;\n  a single group is the value-parameter list.\n* Parameters are `name Type`, comma-separated. A trailing comma is allowed. A parameter without\n  a type is `E0103`.\n* With no return type the function returns `void`.\n* A body is either an indented block after `:`, or a single expression after `=>` (or `->`,\n  which the lexer maps to the same token). The single-expression form implicitly returns the\n  expression.\n* `pure fn` is an enforced effect (<<effects>>). `static fn` is available to compile-time code\n  and may also be called at run time; it is not automatically pure.\n* `export fn` is public to importing modules (<<modules>>).\n\n[source,ocelot]\n----\n## Returns the sum of two integers.\npure fn add(a i32, b i32) i32:\n    return a + b\n\npure fn square(x i32) i32 => x * x\n----\n\n`return expr` returns a value and `return` alone returns `void`. Falling off the end of a\nfunction that declares a non-`void` return type is an error (`E0301`).\n\n=== 6.2. Generic functions\n\nA generic function puts its compile-time parameters in the first group:\n\n[source,ocelot]\n----\npure fn add(T)(a T, b T) T:\n    return a + b\n\npure fn lerp(T, U)(a T, b T, t U) T where T: Float, U: Float:\n    return a + (b - a) * (t as T)\n----\n\n`where` clauses constrain generic parameters and are checked at each call site. They may name a\nbuiltin trait (`Num`, `Float`, `Int`, `Signed`, `Unsigned`, `Eq`, `Ord`, `Any`), a declared\ntrait, a qualified trait (`T: shapes.Named`), or a function type (`T: fn(i32) i32`). A trailing\n`...` in the parameter list declares a type pack (<<variadic>>). An unknown trait name is\ncurrently accepted as an unconstrained bound. A trailing/inferred type argument that cannot be\nresolved is `E0213`.\n\n=== 6.3. Structs\n\n`type Name[(Generics)]:` declares a value type with fields:\n\n[source,ocelot]\n----\ntype Point:\n    x i32\n    y i32\n\ntype Pair(A, B):\n    first  A\n    second B\n----\n\nFields are laid out in declaration order and initialised positionally by `Type(...)`; a\nmismatched field count is `E0319`. There are no methods attached to a type; behavior comes from\ntraits (<<traits>>) and free functions. There is no `type X = ...` alias form.\n\n[[enums]]\n=== 6.4. Enums\n\n`enum Name[(Generics)]:` declares a tagged union. Each line is a variant, optionally with one\nparenthesised payload type:\n\n[source,ocelot]\n----\nenum Color:\n    Red\n    Green\n    Blue\n\nenum Error:\n    Message(str)\n    NotFound\n\nenum Option(T):\n    Some(T)\n    None\n----\n\nConstruct a payload variant as `Enum.Variant(value)`; a nullary variant is `Enum.Variant`.\nPayloads are destructured by `match` and by `is` patterns. Enums with payloads are traced by the\ncollector. Variant payloads are limited to one type argument in the current implementation. Using\na payload variant as a bare value rather than calling it is `E0216`; a missing variant is `E0215`.\n\n=== 6.5. Traits and instances\n\nA `trait` declares a set of required methods. An `inst` provides them for a concrete type or a\ngeneric target:\n\n[source,ocelot]\n----\ntrait Num:\n    pure fn zero(x Self) Self\n    pure fn add(a Self, b Self) Self\n\ninst Num of i32:\n    pure fn zero(x Self) i32:\n        return 0\n\n    pure fn add(a Self, b Self) i32:\n        return a + b\n----\n\n[[traits]]\n`inst` methods are collected and dispatched statically from the receiver type. `Self` is\nsubstituted with the instance target; `where` clauses on an instance are checked before\ndispatch. A generic target such as `vec(T)` binds its free variables when the receiver matches:\n\n[source,ocelot]\n----\ninst Num of vec(T) where T: Num:\n    pure fn zero(x Self) vec(T):\n        return vec(T)(0)\n    ...\n----\n\nThe trait name in an `inst` may be module-qualified, as in `inst fmt.Format of Point:`. Instance\ntype parameters are inferred from the target type; a remaining unbound parameter is `E0213`.\nThe trait declaration documents the intended protocol; dispatch itself is driven by the\navailable `inst` methods. There is no `dyn Trait`, no virtual dispatch, and no run-time trait\nlookup. `Self` outside a trait implementation is `E0211`.\n\n=== 6.6. Constants\n\n`const NAME [Type] = expr` declares a compile-time constant. A `const:` block groups several;\ninterior references see the whole block, so order does not matter.\n\n[source,ocelot]\n----\nconst N = 1 << 10\n\nconst:\n    BASE  = 1024\n    LIMIT = BASE * 4\n----\n\nConstants are private to their module unless marked `export`. They are evaluated at compile\ntime and may not perform I/O. A self-dependent constant is `E0207`; an initialiser that does\nnot fold is `E0208`.\n\n=== 6.7. Extern functions\n\n`extern` declares a C function. The ABI defaults to `\"C\"`, and `:: \"symbol\"` overrides the\nlinked symbol name. A trailing `...` declares a variadic extern. `from \"lib\"` records a library\ndependency for the driver.\n\n[source,ocelot]\n----\nextern \"C\" fn puts(s ptr(u8)) i32 :: \"puts\"\nextern \"C\" fn abs(x i32) i32 :: \"abs\"\nextern \"C\" fn snprintf(buf ptr(u8), n usize, fmt ptr(u8), ...) i32 :: \"snprintf\"\nextern from \"m\" fn cbrt(x f64) f64\n----\n\nA block form declares several externs at once:\n\n[source,ocelot]\n----\nextern \"C\":\n    fn puts(s ptr(u8)) i32 :: \"puts\"\n    fn putchar(c i32) i32 :: \"putchar\"\n----\n\n`export extern fn` is allowed when the C function should be visible to importers. Calls through\nan extern are not visible to the purity checker and are rejected inside `pure fn`.\n\n=== 6.8. Tests\n\n`test \"name\":` declares a run-time test. The name may be a string or a bare identifier. The body\nis an ordinary block, usually assertions. `ocelot test file.oc` runs every test in the program,\nincluding tests in imported modules.\n\n[source,ocelot]\n----\ntest \"addition\":\n    assert 1 + 1 == 2\n\ntest \"strings\":\n    var s = \"a\" + \"b\"\n    assert s == \"ab\"\n----\n\nThe test command injects a runner that calls each test through the runtime and prints\n`[ OK ]` or `[FAIL]` per test. `assert` is checked at run time; `static assert` is checked at\ncompile time.\n\n=== 6.9. Export and visibility\n\n`export` may prefix `const`, `fn`, `type`, `enum`, `trait`, and `extern fn`. Only exported\nitems are visible to other modules. Unexported declarations stay inside their module, and two\nmodules may reuse the same private names.\n\n[[modules]]\n== 7. Modules\n\nA file is a module. `use path` imports another file, and the last path segment becomes the\nqualifier used to reach its exported items:\n\n[source,ocelot]\n----\n# some/module.oc\nexport fn say(x str):\n    print(x)\n\n# main.oc\nuse some/module\n\nfn main():\n    module.say(\"hello\")\n----\n\n=== 7.1. Resolution\n\n* Paths are relative to the importing file. `use some/module` in `examples/main.oc` loads\n  `examples/some/module.oc`; the `.oc` extension is added automatically.\n* Relative paths may be written without quotes, using `.` and `..` components:\n  `use ./module` and `use ../sibling/module`.\n* A quoted path, `use \"some/module\"`, is also accepted and split on `/`.\n* A directory containing `mod.oc` is a module entry point: `use some/module` loads\n  `some/module/mod.oc` when `some/module` is a directory.\n* `std` is reserved. `use std/json` loads the compiler's bundled `ocelib/json/mod.oc` and never\n  resolves relative to the importing file. `use std` on its own is `E0406`.\n* The qualifier is the last path segment: `some/module.oc` is called as `module`, and\n  `std/json` is called as `json`.\n* Modules are loaded transitively. Cycles (`E0404`), duplicate imports (`E0403`), two files\n  imported under the same name (`E0405`), and unreadable modules (`E0401`) are errors.\n* Qualified names are resolved at load time. `module.say(...)` becomes a unique internal name\n  that the C backend mangles, so there is no run-time lookup.\n\nThe standard-library root is discovered in this order: the `OCELIB` environment variable, an\n`ocelib` directory beside the compiler executable, `ocelib` in the current directory, then the\n`ocelib` directory of the build tree. If none is found, `use std/...` is `E0407`.\n\n`import` is accepted as a synonym for `use`.\n\n=== 7.2. Qualified names\n\nExported types, traits, and constructors are referred to with the module qualifier:\n\n[source,ocelot]\n----\n# shapes.oc\nexport type Point:\n    x i32\n    y i32\n\nexport trait Named:\n    pure fn name(s Self) str\n\n# main.oc\nuse shapes\n\nfn label(T)(x T) str where T: shapes.Named:\n    return \"named\"\n\nfn main():\n    var p = shapes.Point(1, 2)\n    var q shapes.Point = p\n----\n\nAn imported module's exported trait may be implemented for a local type with the qualified name:\n`inst shapes.Named of MyType:`.\n\n=== 7.3. Name mangling\n\nThe C backend mangles module-qualified names so that two modules can define the same private\nname. The module component is the sanitised file stem. A local function `add` in `hi.oc`\nbecomes `hi__fn_add`; a function `sqrt` reached through `use math` becomes\n`hi__mod_math_fn_sqrt`. Generic instantiations append their type arguments, for example\n`hi__fn_add__i32`. The full scheme is given in <<c-backend>>.\n\n[[effects]]\n== 8. Effects and purity\n\nOcelot enforces one effect annotation: `pure`.\n\nA `pure fn` has no observable side effects. It may only call other `pure` functions and may not:\n\n* write through a reference, vector, slice, or managed buffer;\n* perform I/O, including `print`, `panic`, file access, or `:io.*`;\n* call `spawn` or `join`;\n* access atomics, locks, or channels;\n* call an `extern` function or a function value;\n* use a `with` block or a `:builtin` call.\n\nA violation is `E0421`. Because Ocelot has no mutable global variables and no closures, effects\nflow only through parameters, so the checker can reason about a `pure` call precisely.\n\nPurity has two consumers. First, a `pure fn` (or `static fn`) called with constant arguments is\nfolded at compile time (<<ctfe>>). Second, a `par for` body may freely contain `pure` calls,\nbecause they cannot write shared state (<<race-checker>>).\n\nThere is no `io` effect annotation and no effect inference. Functions without `pure` may perform\nany effect; the checker tracks purity only where it is declared, and purity is not propagated to\ncallers. `static fn` is not implicitly pure, so calling one from a `pure fn` is `E0421`.\n\n[[concurrency]]\n== 9. Concurrency\n\nConcurrency is part of the language. `par for`, `spawn`, `chan`, `atomic`, `lock`, `with`, and\nthe opt-in FSP processes/groups (`pro`, `group`) are understood by the checker and lowered by\nthe compiler. The runtime implementation is described in <<runtime>>.\n\n=== 9.1. Parallel loops\n\n`par for x in expr:` has the shape of a range loop, but its iterations may run on different\nworkers. It accepts `range` expressions only.\n\n[source,ocelot]\n----\nvar xs = vec(f64)(1_000_000)\npar for i in range(xs.len):\n    xs[i] = sqrt(i as f64)\n----\n\nThe loop variable is an independent `usize` in each iteration. Iteration order is not specified,\nand a loop with few iterations runs serially as an optimization, so a program must not depend on\neither.\n\n[[race-checker]]\n=== 9.2. Race checking\n\nA `par for` body is checked for shared writes at compile time. It may write only:\n\n. through the loop index, to a location that depends on the index, such as `xs[i]`;\n. to a variable named by a `reduce` clause;\n. through an `atomic` or a `lock`.\n\nWriting to any other local is `E0412`. Reads of shared values are allowed but must not race with\nwrites; the checker follows access paths, so `xs[i] = xs[i] + 1` is accepted while\n`xs[i] = xs[i - 1]` is rejected as a cross-iteration read. Writes through `xs[0]` (a constant\nindex), `xs.push(...)`, struct fields, and `match` arms are checked. `spawn` and `join` are\nrejected inside a `par for` (`E0414`, `E0415`); nested parallel constructs are rejected\n(`E0416`). A runtime or external call in the body is rejected (`E0417`) because the compiler\ncannot prove it free of shared writes. There is no `par unsafe for` escape hatch in this\nimplementation.\n\nThe analysis tracks an affine index of the form `a*i + b`. A write to a root (vector, field, or\nlocal) is safe when its affine differs from every write of the same root, and reads are rejected\nwhen they alias a different affine of the same root. Calls to non-`pure` functions are treated\nas writing every ref-containing argument. Calls to `pure` functions are trusted. Reads of\nlengths (`vec.len`, `slice.len`, `chan.len`) are not recorded as reads.\n\n=== 9.3. Reductions\n\nA `reduce` clause names an existing variable and one of `+`, `-`, `*`, or `/`. Each worker\naccumulates a private partial, and the partials are combined when the loop finishes:\n\n[source,ocelot]\n----\nvar total = 0\npar for i in range(xs.len) reduce(+: total):\n    total += xs[i]\n\nvar product = 1.0\npar for i in range(xs.len) reduce(*: product):\n    product *= xs[i]\n----\n\nThe reduction variable must exist before the loop (`E0413`) and must be numeric. The checker\ndoes not verify that the body actually updates it or that the operator matches the writes. Start\nsums at `0`, products at `1`; subtraction and division are order-dependent. Floating-point\nreductions may differ between runs unless the program is built with `-deterministic`.\n\n[[par-block]]\n=== 9.4. Task blocks\n\n`par:` groups tasks:\n\n[source,ocelot]\n----\npar:\n    task: load_assets()\n    task: build_index()\n----\n\nOnly expression statements in the block become tasks; the parser drops other statements. In the\ncurrent implementation the tasks are evaluated sequentially in source order, so a `par:` block\ngains parallelism only when its tasks are themselves `spawn` expressions. There are no\nstack-allocated task frames.\n\n=== 9.5. Spawning and futures\n\n`spawn f(args)` starts a call on a worker and returns `Future(T)`:\n\n[source,ocelot]\n----\nvar a = spawn fib(35)\nvar b = spawn fib(36)\nprint(a.join() + b.join())\n----\n\nArguments are evaluated before the spawned call starts. `join()` waits for completion and\nreturns the call's value. A call that returns `void` produces `Future(void)`, and `join()` on it\nis used as a statement.\n\nFutures are linear: `join()` consumes the future. Joining it twice, or using it after the join, is\n`E0423`; branch checking keeps joins in mutually exclusive branches separate, while a join that\nmay happen on only some paths is still treated conservatively. A local future created by\n`var f = spawn ...` must be joined on every path through the function, otherwise `E0427` is\nreported. Returning a future, assigning it into a field or container, or returning it from a\nfunction transfers ownership and satisfies the check. A bare `spawn f(...)` expression statement\nis an explicit detach and leaves the future unjoined by design. Linearity is tracked for plain\nlocal variables and simple aliases, not for futures stored in fields or containers.\n\nThe runtime starts each spawned call on a fresh OS thread and `join` blocks the caller until it\nfinishes. It does not steal or run other tasks while waiting.\n\n=== 9.6. Channels\n\n`chan(T)(capacity)` creates a bounded MPMC channel. `send` blocks while full; `recv` blocks while\nempty and returns `Option(T)`; after `close`, `recv` drains the queue and then yields `None`.\n`len` reports the queued count. Sending on a closed channel aborts the program. Closing wakes\nblocked receivers.\n\n[source,ocelot]\n----\nfn producer(jobs chan(i32)):\n    for i in range(4):\n        jobs.send(i)\n    jobs.close()\n\nfn main():\n    var jobs = chan(i32)(16)\n    var f = spawn producer(jobs)\n    var total = 0\n    for:\n        var job = jobs.recv() else:\n            break\n        total += job\n    f.join()\n    print(total)\n----\n\n=== 9.7. Atomics and locks\n\n`atomic(T)(value)` supports `load()`, `store(v)`, and `add(d)`; `add` returns the new value.\n\n[source,ocelot]\n----\nvar positives = atomic(usize)(0)\npar for i in range(xs.len):\n    if xs[i] > 0:\n        positives.add(1)\nprint(positives.load())\n----\n\n`lock(T)(value)` supports `get()` and `set(v)`, each holding the lock for that call. A compound\nupdate needs a `with` block, `lock.update(f)`, or a higher-level helper from `std/sync`:\n\n[source,ocelot]\n----\nvar state = lock(i32)(0)\n\nwith state as value:\n    value = value + 1\n\nstate.update(bump)      # fn(T) T; returns the new value\n----\n\nBecause `get()` and `set()` are separate critical sections, `state.set(state.get() + 1)` is not\natomic. `return`, `break`, and `continue` cannot escape a `with` block.\n\n=== 9.8. Determinism and serial fallback\n\n`-deterministic` selects static contiguous chunking and an ordered combination, so\nfloating-point reductions are reproducible. If the target has no thread support, or\n`-threads none` is given, `par for` lowers to a plain loop and `spawn` runs inline; results are\nunchanged and parallelism is lost. The collector and scheduler are described in <<runtime>>.\n\n[[fsp]]\n=== 9.9. Processes (`pro`)\n\nA `pro` declaration defines a finite-state process that owns channel endpoints and communicates\nonly through them. The FSP layer is opt-in; the words `pro`, `group`, `state`, `on`, `after`,\n`closed`, `hold`, `ignore`, `go`, `stop`, `link`, `run`, `check`, `recv`, and `send` are\ncontextual and remain ordinary identifiers elsewhere. The full grammar and worked example are\nin `docs/FSP_MAIN.adoc`.\n\n[source]\n----\npro_decl      = \"pro\" IDENT \"(\" params \")\" \":\" NL INDENT\n                  [docstring]\n                  { disposition }\n                  state_decl+\n                DEDENT\n\ndisposition   = (\"hold\" | \"ignore\") IDENT NL\nstate_decl    = \"state\" IDENT [ \"(\" params \")\" ] \":\" NL INDENT state_body DEDENT\nwait_body     = { disposition } { wait_clause }+\nwait_clause   = \"on\" IDENT \":\" NL INDENT arm+ DEDENT\n              | \"on\" IDENT \".\" \"send\" \"(\" expr \")\" \":\" block\n              | \"after\" expr \":\" block\narm           = ( VARIANT [ \"(\" (IDENT | \"_\") \")\" ] | \"closed\" ) \":\" block\nstep_body     = { statement }\ntransition    = \"go\" IDENT [ \"(\" args \")\" ] | \"stop\"\nendpoint_type = ( \"recv\" | \"send\" ) \"chan\" \"(\" type \")\"\n----\n\nA process parameter may be an ordinary value or a channel endpoint qualified with `recv` or\n`send`. Endpoints cannot escape: they cannot be stored, captured, passed to ordinary functions,\nor returned (`E0507`). Inside a process, a `recv` endpoint is used by `on ch:` and by `hold` /\n`ignore`; a `send` endpoint is used by `on ch.send(v):`, by `ch.send(v)` in step states, and by\n`ch.close()`. Passing a channel from ordinary code hands over the corresponding end; each local\nchannel binding can supply at most one `recv` end and one `send` end.\n\nProcesses have no mutable process-level variables. Values travel between states only through\nstate parameters, which are read-only bindings. The first declared state is the initial state\nand must be parameterless (`E0513`); use a parameterless step state to choose initial values.\n\nA state is either a *waiting state* or a *step state* (`E0504`):\n\n* A waiting state blocks on a set of `on` and `after` clauses. `on ch:` must be exhaustive over\n  the enum element type and include `closed:` (`E0505`). The channel element type must be an\n  enum (`E0510`). Each channel may appear at most once in `on`, and there may be at most one\n  `after` clause (`E0509`).\n* Every `recv` endpoint of a process must be accounted for in each waiting state by `on`,\n  `hold` (leave queued), or `ignore` (discard messages and close signals) (`E0506`). Process-level\n  `hold`/`ignore` declarations provide defaults that states override; conflicting dispositions\n  are `E0512`.\n* `after expr:` is an `i64` millisecond timeout evaluated on entry to the state. It runs if no\n  other clause fires; re-entering the state resets it.\n* A step state runs sequential statements and does not receive messages. Every control-flow path\n  in a state must end in `go` or `stop` (`E0501`), and no statement may follow a transition on\n  the same path (`E0502`). Loops, nested concurrency, `with`/`defer`, and `return`/`break`/\n  `continue` are rejected inside state bodies (`E0514`).\n* `go State(args)` must name an existing state with matching arguments (`E0503`). `stop`\n  terminates the process. On `stop`, every send endpoint still held is closed automatically, and\n  every recv endpoint is marked abandoned.\n* A `send` endpoint may be explicitly closed at most once. The checker propagates definite and\n  possible closed states across transitions in the process graph: a send or close after a\n  definitely closed endpoint is `E0507`, and one that may follow a close on some path is warning\n  `E0516`. Unreachable states are warned with `E0508`, and a bare `send` in a step state is\n  warned with `E0511`.\n\nA `pro` is started with `spawn` and returns `Future(void)`; it is not callable as an ordinary\nvalue or function (`E0311`). Calling a `pro` or `group` without `spawn` is rejected, and endpoint\narguments must be local channel bindings.\n\n=== 9.10. Groups (`group`) and model checks\n\nA `group` composes process instances and hidden point-to-point links:\n\n[source]\n----\ngroup_decl   = \"group\" IDENT \"(\" params \")\" \":\" NL INDENT\n                 [docstring]\n                 [ \"link\" \":\" NL INDENT { IDENT \"=\" \"chan\" \"(\" type \")\" \"(\" INT \")\" NL } DEDENT ]\n                 \"run\"  \":\" NL INDENT { IDENT \"=\" IDENT \"(\" args \")\" NL } DEDENT\n                 [ \"check\" \":\" NL INDENT { check NL } DEDENT ]\n               DEDENT\n\ncheck        = \"deadlock_free\" \"(\" \")\"\n             | \"terminates\" \"(\" \")\"\n             | (\"reachable\" | \"never\") \"(\" IDENT \".\" IDENT \")\"\n----\n\nEach `link:` entry names a channel with element type and literal capacity at least 1. After\nflattening nested groups, every link must have exactly one sender and one receiver, matching\nelement types, and a unique name (`E0602`). Each `run:` entry creates an instance of a `pro` or\nnested `group`; unknown or recursive callees, duplicate instance names, wrong arity/types, and\nunbound arguments are `E0601`. A group boundary endpoint must be forwarded to exactly one\ninstance (`E0603`). `check:` targets must name an immediate `pro` instance and one of its states\n(`E0609`). A group is started with `spawn` and returns `Future(void)`; it stops when all\ninstances stop.\n\nFor every `group`, the compiler checks structural rules and then explores the product state\nmachine of the flattened instances up to an implementation-defined bound (`E0608`). The model\ntracks each instance's current state, the FIFO sequence of variant tags in each link, and each\nlink's closed/abandoned status. State parameters and payloads are abstracted away; data-dependent\nbranches (`if`, `match`, `else:` unwraps) are treated as nondeterministic choices. Each branch of\na step or handler block is explored as a separate path, preserving the order of sends and closes\non that path, so conditional sends do not occur together in one abstract step. `after` is\ntreated as an always-enabled alternative, and calls to ordinary functions are atomic and\nassumed to terminate. Group boundary parameters are assumed to be driven arbitrarily by the\nenvironment (it may send, close, or stop at any time).\n\nThe always-on behavioural checks are:\n\n[cols=\"1,4\",options=\"header\"]\n|===\n| Code | Rule\n| `E0604` | Reachable deadlock: at least one instance is running, every running instance is blocked, and no `after` or `ignore` step can fire.\n| `E0605` | Reachable send to a link whose receiver has stopped.\n|===\n\nA step-state send on a full or closed link is blocked for the model. An instance that has\nreached `stop` is finished rather than blocked, so all instances stopping is normal termination.\nOptional `check:` entries add `terminates()` (`E0606`, every maximal run reaches all stopped),\n`reachable(i.S)` and `never(i.S)` (`E0607`). Reported model errors include a trace of the steps\nthat reach the offending state or transition.\n\n=== 9.11. Concurrency diagnostics\n\n[cols=\"1,4,1\",options=\"header\"]\n|===\n| Code | Rule | Severity\n| `E0501` | A path through a state ends without `go` or `stop`. | error\n| `E0502` | Statement after `go` or `stop` on the same path. | error\n| `E0503` | `go` target unknown, or argument count or type mismatch. | error\n| `E0504` | State mixes `on`/`after` with statements, or is a waiting state with no wait clause. | error\n| `E0505` | `on` is not exhaustive (missing/duplicate variant, missing `closed`, or wrong binding). | error\n| `E0506` | Waiting state does not account for a `recv` endpoint. | error\n| `E0507` | Endpoint misuse: wrong direction, escape, consumed end, non-local argument, or use/close after close. | error\n| `E0508` | State is unreachable from the initial state. | warning\n| `E0509` | More than one `after`, or a channel appears in two `on` clauses of a state. | error\n| `E0510` | `on` on a channel whose element type is not an enum. | error\n| `E0511` | Bare `send` in a step state. | warning\n| `E0512` | Conflicting dispositions for one channel at one level. | error\n| `E0513` | Initial state has parameters. | error\n| `E0514` | Disallowed construct in a `pro` state. | error\n| `E0515` | Duplicate state name or duplicate state/pro parameter name. | error\n| `E0516` | Send endpoint may be used or closed after a possible earlier close. | warning\n| `E0601` | Invalid instance: unbound/extra argument, unknown or recursive callee, duplicate name, or type mismatch. | error\n| `E0602` | Invalid link: wrong sender/receiver count, element type mismatch, capacity below 1, or duplicate name. | error\n| `E0603` | Boundary endpoint forwarded zero times or more than once, or wrong direction/type. | error\n| `E0604` | Deadlock reachable (trace attached). | error\n| `E0605` | Send to stopped receiver reachable (trace attached). | error\n| `E0606` | `terminates` violated (trace attached). | error\n| `E0607` | `reachable` or `never` violated (trace attached). | error\n| `E0608` | State-space bound exceeded. | error\n| `E0609` | Unknown or invalid `check` target. | error\n|===\n\n[[ctfe]]\n== 10. Compile-time evaluation\n\nOcelot evaluates a subset of the language before emission. Compile-time code runs on typed\nvalues in an interpreter inside the compiler.\n\n=== 10.1. Constant expressions\n\n`const` declarations are evaluated at compile time. `pure fn` and `static fn` called with\nconstant arguments are folded automatically.\n\n[source,ocelot]\n----\nconst N = 1 << 10\n\npure fn fib(n u32) u32:\n    if n < 2:\n        return n\n    return fib(n - 1) + fib(n - 2)\n\nconst FIB = fib(10)\n----\n\n=== 10.2. `static` and `comptime`\n\n`static` and `comptime` are synonyms in statements and expressions. The forms are:\n\n[cols=\"1,2\",options=\"header\"]\n|===\n| form | meaning\n| `static if cond:` | keep only the taken branch\n| `static for x in expr:` | unroll a constant range\n| `static assert expr` | check at compile time\n| `static expr` | evaluate an expression at compile time\n| `comptime if` / `comptime for` / `comptime assert` / `comptime expr` | aliases\n| `static fn` | a function callable at compile time\n|===\n\n[source,ocelot]\n----\nstatic if target.os == \"linux\":\n    print(\"linux\")\nelse:\n    print(\"other\")\n\nstatic for i in range(4):\n    print(i)\n\nstatic assert N == 1024\nvar folded = comptime 2 * 3\n----\n\n`static for` unrolls a constant `range(...)`; its body is checked once per iteration with the\nloop variable bound to a constant `i32`. A non-constant range is `E0902`. `static if` checks only\nthe selected branch. `static assert` on a false or non-constant condition is `E0903`. A\n`static`/`comptime` condition that is not constant is `E0900`. A failed comprehension is\n`E0901`. The interpreter has a tick budget and a recursion-depth limit, so deeply recursive\ncompile-time code can fail.\n\n=== 10.3. Target facts\n\nThe static names `target.os` and `target.arch` are compile-time strings derived from `-target`,\nor from the host when it is absent. They are ordinary values in static conditions:\n\n[source,ocelot]\n----\nstatic if target.os == \"linux\":\n    ...\nstatic if target.arch == \"arm64\":\n    ...\n----\n\nAt module top level, `static if` is resolved by the loader with a smaller evaluator that\nunderstands booleans, comparisons over integers and strings, and the names `os`, `arch`,\n`target.os`, and `target.arch`.\n\n=== 10.4. Limits\n\nCompile-time code cannot perform runtime I/O. Runtime calls, `spawn`, `join`, FFI, `with`, and\n`match` are rejected in a static context. The one compile-time file read is `:embed(path)`,\nwhich embeds the file's contents as a `str` constant. `static`-built reference data is emitted\nas static C data with an immortal header, and static evaluation emits the GC type descriptors\nand pointer bitmaps it needs. There is no `static error(...)` statement.\n\n[[memory]]\n== 11. Memory management\n\nOcelot uses a tracing collector for `ref` values, vectors, slices, strings, channel objects, and\nother traced objects. There is no manual `free` and no ownership annotation. The collector is\nstop-the-world and parallel; precise root frames are supplemented by a conservative native-stack\nscan, and heap edges are precise.\n\n[NOTE]\n====\nThis chapter describes the collector in `runtime/ocrt.c` as implemented. The runtime is a\nblock-structured, line-marked heap with side metadata and an optional evacuation pass. It is not\na byte-for-byte reproduction of any published collector, and it differs from earlier sketches in\nthis repository in several important respects.\n====\n\n=== 11.1. Heap layout\n\nThe heap is a single reserved virtual range. It defaults to 384 MiB and is controlled at run\ntime by `OC_HEAP_MB` (minimum 16 MiB); reservation is halved up to four times if the operating\nsystem refuses the request. On Linux the range is reserved with `mmap(PROT_NONE, MAP_NORESERVE)`\nand committed lazily in 2 MiB groups with `mprotect`.\n\n[cols=\"1,2,3\",options=\"header\"]\n|===\n| unit | size | notes\n| block | 32 KiB | allocation and reclamation unit\n| line | 256 B | marking unit; 128 lines per block\n| large object | greater than 8 KiB | allocated with `malloc`, tracked in a side table\n| header | 8 B | `u32 type_id` and `u32 aux`\n| alignment | 16 B | object start alignment\n|===\n\nAll metadata is in side tables, indexed by address: a `BlockMeta` array with hole counts and\nstate, a byte per line for the current marking epoch, an object mark bitmap (one bit per 16 B),\nand an object-start bitmap used to resolve interior pointers. Blocks stay payload-only. The\nobject-start bitmap is set on every allocation, so the fast path does pay one atomic bit store.\n\nLarge objects are not taken from the reserved range; they are separately allocated and recorded\nso that a conservative pointer can find them.\n\n=== 11.2. Object layout\n\nAn object begins with an 8-byte header storing a 32-bit type descriptor index and 32 bits of\nauxiliary data. For array-like objects the low 28 bits of `aux` hold the element count; the top\nbits hold the `LARGE`, `PINNED`, `FORWARDED`, and `BUSY` flags. The type descriptor table records\nthe size, element stride, scan kind, pointer offsets, and element descriptor.\n\nThe scan kinds are `NOSCAN`, `OFFSETS`, `PTRARRAY`, and `OBJARRAY` (`runtime/ocrt.h`). `NOSCAN`\nobjects contain no references and are never scanned. `PTRARRAY` and `OBJARRAY` describe vectors\nand slices whose element type determines scanning. `vec(f64)` data is therefore never traced,\nwhile `vec(ref T)` data is.\n\n`str` is a traced, NUL-terminated byte object with a true byte length. `vec(T)` and `[]T` are\ntraced wrapper objects pointing at a traced backing store. `chan`, `atomic`, and `lock` also\nhave runtime object headers and descriptors. Payload-carrying enums are represented as a tag and\na union; payload-free enums are plain `int32_t` values.\n\n=== 11.3. Allocation\n\nAllocation enters the runtime through `oc_alloc(type_id)`, an out-of-line call. For objects up to\n8 KiB it bumps a thread-local cursor inside the current block, marks the used lines with the\ncurrent epoch, sets the object-start bit, and writes the two header words. `make T(...)`\ninitialises fields explicitly, so no zeroing is required; `vec` storage and `:mem.alloc` are\nzeroed by their constructors.\n\nWhen the current block is exhausted, a slow path searches for a hole using the line-epoch bytes,\nmemories the hole, and acquires a block from the recyclable list, then the free list, then the\nfresh committed range. A collection is triggered when the allocation threshold is crossed. The\nfirst collection threshold is 4 MiB; after each cycle it becomes `1.5 × live bytes` with a 4 MiB\nminimum. `OC_GC_STRESS=n` forces a collection every `n` slow paths.\n\n=== 11.4. Collection and marking\n\nA collection stops the world, bumps the epoch, clears the mark and start bitmaps, and marks from\ntwo root sources:\n\n. precise root frames published by generated code, which describe each traced local;\n. a conservative scan of each mutator's native stack (disable with `OC_GC_CONSERVATIVE=0`).\n\nLive futures are also scanned precisely. Mark workers are OS threads created for that collection;\ntheir count is `OC_GC_WORKERS`, defaulting to the CPU count and clamped to 16. Each worker has a\nspin-locked local work deque; idle workers steal one object at a time. Marking an object sets\nits mark bit with `atomic_fetch_or`, marks its lines with the epoch, and scans children according\nto the descriptor. Child loads are prefetched. Conservative hits pin the containing object so it\nwill not move.\n\n=== 11.5. Reclamation and evacuation\n\nReclamation is an eager sweep over every allocated block, distributed across workers. Each block\ncounts live lines against the current epoch, then becomes free (no live lines), full, or\nrecyclable. Dead object-start bits are cleared. Large objects are freed and the large table is\ncompacted. Recyclable blocks are kept on one LIFO list; they are not ordered by hole count.\nSurplus committed memory is decommitted when the committed range exceeds the used range by more\nthan 4 MiB.\n\nOpportunistic evacuation is available when `OC_GC_EVAC=1` (off by default). The collector selects\nup to 64 recyclable blocks with a small live fraction, copies precise objects into free blocks,\ninstalls forwarding pointers, and pins conservative-root objects. Verification (`OC_GC_VERIFY=1`\nor `-gc-verify`) checks precise roots, object sizes, line marks, and scanned children after each\ncollection.\n\n=== 11.6. Safepoints\n\nA global read-mostly flag indicates that a collection is pending. Generated code calls\n`oc_safepoint()` at every function entry and on every loop iteration; the current implementation\ndoes not strip-mine polls or elide loops with small trip counts. At a poll a thread publishes\nits stack pointer and parks until the collection finishes. Threads waiting in the runtime's\nfutex-based channels and joins bracket the wait as a native section; calls to user `extern`\nfunctions are not bracketed.\n\n[[runtime]]\n== 12. Runtime and platform layer\n\nThe runtime is portable C11 in `runtime/`. It consists of `ocrt.c` (collector, scheduler,\nchannels, atomics, locks, I/O support), `ocrt.h` (the interface seen by generated C),\n`ocpal.h` (the platform abstraction layer), and one PAL implementation.\n\n=== 12.1. Platform abstraction layer\n\nOnly `ocpal_*.c` includes OS headers. The PAL API covers virtual memory, threads, stack bounds,\nCPU count, parking, yielding, and a monotonic clock:\n\n[source,c]\n----\nvoid*    oc_pal_reserve(size_t n, size_t align);\nbool     oc_pal_commit(void* p, size_t n);\nvoid     oc_pal_decommit(void* p, size_t n);\nvoid     oc_pal_release(void* p, size_t n);\n\noc_thread oc_pal_spawn(void (*fn)(void*), void* arg, size_t stack);\nvoid      oc_pal_join(oc_thread t);\nvoid      oc_pal_stack_bounds(void** lo, void** hi);\nunsigned  oc_pal_ncpu(void);\n\nvoid oc_pal_wait(oc_atomic_u32* a, uint32_t expect, uint64_t timeout_ns);\nvoid oc_pal_wake(oc_atomic_u32* a, int n);\nvoid oc_pal_yield(void);\n\nuint64_t oc_pal_now_ns(void);\n----\n\nThe bundled backends are `linux` and `none`. The driver selects `linux` for Linux targets and\n`none` for everything else, unless `-threads` forces one. With `none`, `par for` lowers to a\nplain loop, `spawn` runs inline, and the collector marks serially. Other backend names from older\nsketches (`win32`, `darwin`, `bsd`, `wasm`, `c11`) are not implemented in this tree. `ocrt.c`\ndoes contain Windows branches for file, process, and random APIs, but there is no Windows PAL.\n\nOn Linux, reserve is `mmap`, commit is `mprotect`, decommit is `madvise(MADV_DONTNEED)` plus\n`mprotect`, threads are `pthread_create`, CPU count honours the affinity mask, stack bounds use\n`pthread_getattr_np`, and parking is raw private futex wait/wake. The `none` backend reserves\nwith `calloc`, runs spawns synchronously, and makes parking a no-op.\n\n=== 12.2. Execution model\n\nThe runtime has no persistent worker pool. `par for` computes a grain of\n`n / (8 × CPUs)` (minimum 64) and runs serially when there is one CPU, when `n < 1024`, or when\n`n < 2 × grain`. Otherwise it starts up to 15 worker threads and lets the calling thread work as\nwell; chunks are claimed from an atomic counter. `-deterministic` replaces the shared counter\nwith one static contiguous range per worker.\n\nReductions follow the same serial/parallel decision. Each worker gets a zeroed partial slot,\naccumulates into it, and the slots are combined in a linear fixed-order loop. Partial slots are\nnot cache-line padded. `spawn` creates a future object, starts a thread, and records the future\nin a global list so the collector can scan it. `join` spins and futex-waits on the future's done\nflag, joins the thread, copies the result, and frees the future. If thread creation fails, the\ncall runs inline.\n\n`par:` blocks are evaluated sequentially by lowering, as described in <<par-block>>.\n\n=== 12.3. Channels, atomics, and locks\n\nChannels are bounded ring buffers with a spin lock, two futex sequence words (`data_seq`,\n`space_seq`), and a closed flag. `send` blocks on `space_seq` when full, writes, bumps\n`data_seq`, and wakes; `recv` blocks on `data_seq` when empty, and returns \"closed\" only when the\nchannel is closed and drained. Sends on a closed channel abort. `close` wakes both words.\n\nAtomics are a heap cell plus an `atomic_flag` spin lock; `load`, `store`, and `add` take the lock\naround the operation. Locks are the same spin lock around a value; `with` lowers to enter, read\ninto a local, body, write back, and leave.\n\n=== 12.4. Generated program shape\n\nThe compiler writes `program.c`, `ocrt.c`, the chosen PAL, and headers into a temporary directory.\nIt compiles `ocrt.c` and the PAL to object files, cached by a hash of the runtime sources and\nbuild flags, then links them with `program.c`. The C compiler is invoked with `-w -std=c11 -O2\n-fno-strict-aliasing`, plus `-lpthread` for a non-`none` backend, `-lm`, and any libraries named\nby `extern from \"lib\"`. `-gc-verify` and `-deterministic` add their `-D` definitions. `-keep`\npreserves the build directory.\n\n`jit` prefers `tcc` when the target uses the `none` backend and a `tcc` executable is available,\nand otherwise falls back to the configured C compiler. The TCC path compiles the program and the\nruntime in a single invocation using a `stdatomic.h` shim.\n\n=== 12.5. Runtime environment\n\n[cols=\"1,2\",options=\"header\"]\n|===\n| variable | effect\n| `OCELIB` | overrides the location of the standard library (loader)\n| `OC_HEAP_MB` | heap reservation in MiB (default 384, minimum 16)\n| `OC_GC_WORKERS` | mark and sweep worker count (default CPU count, maximum 16)\n| `OC_GC_STRESS` | collect every `n` allocation slow paths\n| `OC_GC_EVAC` | enable opportunistic evacuation (`1`)\n| `OC_GC_VERIFY` | run the heap verifier after each collection (`1`)\n| `OC_GC_CONSERVATIVE` | disable the conservative stack scan when set to `0`\n| `CC` | default C compiler used by the driver\n| `TCC` | TCC binary used by the JIT path\n|===\n\n`OC_THREADS` is not read by the current runtime.\n\n[[toolchain]]\n== 13. Toolchain and command line\n\n`ocelot` is the compiler driver. It loads modules, lexes, parses, checks, lowers to an internal\nIR, emits C, invokes the C compiler, and optionally runs the result.\n\n=== 13.1. Pipeline\n\n```\nsource → load `use` modules → lex (INDENT/DEDENT) → parse\n       → resolve names and `f(A)(B)` → typecheck, effects, and race checks\n       → monomorphise and static-evaluate → lower to IR\n       → emit C11 → cc -O0 (with runtime objects; pass `-opt:3` or\n         `-profile:release` for optimized runtime builds)\n```\n\nLoading and parsing happen once per module. The loader renames imported items and merges every\nmodule into one flat program before checking.\n\n=== 13.2. Commands\n\n[cols=\"1,3\",options=\"header\"]\n|===\n| command | effect\n| `ocelot file.oc` | same as `jit`: compile quickly and run\n| `jit` | compile and run, preferring `tcc` for single-threaded targets\n| `run` | compile and run\n| `build` | build an executable; use `-o:file` (or `-o file`) to name it\n| `test` | compile and run all `test` blocks\n| `prof` | compile, run, and profile every function; arguments after `--` (or after the file) are passed to the program\n| `emit-c` | print the generated C\n| `emit-ir` | print the lowered IR\n| `ast` | print the parsed syntax tree\n| `explain CODE` | print the long-form explanation for an error code\n| `fmt [file or dir]` | format a source file, a directory in place, or stdin with `-`; `-o -` writes stdout\n| `lint [file or dir]` | report lint findings as JSON\n| `doc [file or dir]` | write a static HTML documentation site; `-md` also writes Markdown\n| `ref` | write `OCELOT_LANGUAGE_REFERENCE.adoc` to the current directory\n| `lsp` | run the language server over stdin/stdout for editor integration\n| `doctor` | print compiler, host, memory, standard-library, C-toolchain, and Git information\n|===\n\n`build` writes its executable to `-o` when given; otherwise it places it inside the temporary\nbuild directory, which is deleted at the end unless `-keep` is used. `emit-c` and `emit-ir`\nprint to standard output and ignore `-o`.\n\n`lint` reports L001 for verbose matches, L002 for redundant `void` return types, and L003 for\nnested `Option`/`Result` matches that can use guard-style `else` unwrapping. `-fix` applies the\nsafe rewrites in place.\n\n`ref` reports the active standard library and writes a self-contained AsciiDoc reference. The\nfile begins with a document header and copies of this specification's chapters, followed by a\ngenerated chapter for every module under the active `ocelib`.\n\n=== 13.3. Flags\n\nAll flags use a single dash. Flags that take a value use a colon, for example `-cc:clang`.\n`-o` also accepts the detached form (`-o file`). Flags go before the file name. Builds use the\n`dev` profile (`-O0`) by default; runtime optimization is opt-in with `-profile:release` or\n`-opt:3`.\n\n[cols=\"1,3\",options=\"header\"]\n|===\n| flag | meaning\n| `-o:file`, `-o file` | output path for `build`\n| `-cc:compiler` | C compiler to invoke (default `$CC` or `cc`)\n| `-l:library` | link an extra system library\n| `-target:os/arch` | set the compile-time target facts and choose a PAL for the OS\n| `-src-target:os.arch` | emit a self-contained C source bundle for the target instead of building an executable\n| `-threads:backend` | force a PAL backend (`linux` or `none`)\n| `-profile:name` | build profile: `dev` (default) or `release`\n| `-opt[:0-3]` | C optimization level; default `0`, bare `-opt` means `2`\n| `-native` | add `-march=native` to the C compiler\n| `-deterministic` | static chunking and ordered reductions\n| `-gc-verify` | build with the heap verifier enabled\n| `-prof` | instrument functions for profiling\n| `-diag:fmt` | `pretty` (default), `short`, or `json` diagnostics\n| `-ascii` | plain-ASCII diagnostic frames\n| `-color:mode` | `auto` (default), `always`, or `never`\n| `-errtrace` | accepted; reserved for fuller traces (no effect in this build)\n| `-werror` | promote warnings to errors (no warnings are currently emitted)\n| `-keep` | keep the generated C build directory\n| `-w` | write `fmt` output back to the source file\n| `-fix` | apply lint fixes in place\n| `-md` | also write Markdown documentation from `doc`\n| `-v`, `-version` | show the compiler version and embedded git commit\n| `-vv`, `-vvv` | show stage progress; `-vvv` emits one JSON line per stage\n|===\n\n`-target` does not pass an architecture flag to the C compiler. It changes `target.os` and\n`target.arch` for static evaluation and selects the PAL based on the OS component. `isize` and\n`usize` always follow the compiler host, not the requested target.\n\n[[c-backend]]\n=== 13.4. C backend\n\nEmitted C begins with the standard integer, boolean, size, string, and math headers plus\n`ocrt.h`. It defines the program's types and GC type-descriptor table, prototypes, functions, and\na `main` that initialises the runtime. Generics are fully monomorphised: every instantiation is a\nseparate C function or struct with a mangled name. Locals whose type contains references are\ndeclared `volatile` and registered in a precise root frame.\n\nThe mangling scheme is:\n\n* `sanitise(module) + \"__\" + \"fn_\" + sanitise(name)`, then `\"__\" + mangle(type)` for each type\n  argument. The module is the sanitised file stem.\n* A qualified reference `alias.item` becomes\n  `sanitise(module) + \"__mod_\" + sanitise(alias) + \"_fn_\" + sanitise(item)`.\n* Structs and enums use the same function-style prefix.\n* Outlined parallel helpers append `_par<n>`, `_reduce<n>`, or `_spawn<n>` to the enclosing\n  function's mangled name.\n\n[cols=\"1,2\",options=\"header\"]\n|===\n| source | C name in `hi.oc`\n| `fn main()` | `hi__fn_main`\n| `fn add(T)(a T, b T) T` at `i32` | `hi__fn_add__i32`\n| `use math` then `math.sqrt` | `hi__mod_math_fn_sqrt`\n| `Pair(i32, str)` | `hi__fn_Pair__i32__str`\n| `vec(f64)` | `vec_f64`\n| the first `par for` in `main` | `hi__fn_main_par0`\n|===\n\nThe C type mapping is direct: `str` is `const char*`, `rune` is `uint32_t`, `ref T` and `ptr(T)`\nare `T*`, `vec`/`slice`/`chan`/`atomic`/`lock`/`future` are runtime struct pointers, and a\nvalue-type declaration becomes a `struct` whose first field is a `uint64_t` GC header.\n\n[source,c]\n----\n#include \"ocrt.h\"\n\nstatic inline int32_t hi__fn_some_func(int32_t x) {\n    return x + 40;\n}\n\nint main(int argc, char** argv) {\n    oc_set_args(argc, argv);\n    oc_rt_init();\n    hi__fn_main();\n    oc_rt_shutdown();\n    return 0;\n}\n----\n\nA `par for` is lowered to an outlined body plus a context struct and a runtime call:\n\n[source,c]\n----\ntypedef struct { oc_vec* xs; } hi__fn_main__ctx0;\n\nstatic void hi__fn_main_par0(void* c, size_t lo, size_t hi) {\n    oc_vec* xs = ((hi__fn_main__ctx0*)c)->xs;\n    for (size_t i = lo; i < hi; i++) {\n        double v = sqrt((double)i);\n        oc_vec_set(xs, i, &v, sizeof v);\n    }\n}\n\noc_parallel_for(0, xs->len, OC_AUTO, hi__fn_main_par0, &ctx);\n----\n\n[[diagnostics]]\n== 14. Diagnostics\n\nDiagnostics are the compiler's user interface. They are structured data and can be rendered as\npretty multi-line frames, one-line compiler output, or JSON for editors.\n\n=== 14.1. Formats\n\n* `-diag pretty` (default) prints source frames with one primary span, secondary labels, notes,\n  and an optional `help` line.\n* `-diag short` prints `file:line:col: error: message`, suitable for quickfix lists and CI.\n* `-diag json` prints structured objects for editors and language servers.\n* `-ascii` replaces Unicode frame characters with `|`, `-`, and `^`.\n* `-color auto` enables colour only on a terminal; `always` and `never` override it.\n\n`ocelot explain CODE` prints a long-form explanation for a subset of codes: `E0277`, `E0308`,\n`E0401` through `E0405`, `E0412`, `E0414` through `E0417`, `E0421`, `E0423`, `E0424`, `E0425`,\nand `E0901`. Other codes, including `E0427` and the FSP diagnostics `E05xx`/`E06xx`, print a\nnotice that no long-form explanation exists. `-errtrace` is accepted but currently has no\neffect.\n\n=== 14.2. Design rules\n\n. Say what it is, where, and why, in that order. The headline is one sentence; labels carry the\n  explanation.\n. Label the declaration site and the use site where both are available.\n. Prefer a mechanical `help:` line where the fix is obvious.\n. Never expose generated C. Mangled names are demangled for the user.\n. Keep stable error codes so documentation and `explain` stay useful.\n. Degrade gracefully when colour or Unicode is unavailable.\n\n=== 14.3. Error codes\n\n[cols=\"1,3\",options=\"header\"]\n|===\n| code | meaning\n| `E0002` | tab in indentation\n| `E0003` | inconsistent dedent\n| `E0004` | malformed hexadecimal, binary, integer, or float literal\n| `E0005` | unterminated string literal\n| `E0006` | malformed, non-scalar, or unterminated rune literal; bad `\\u{}` escape\n| `E0007` | unexpected character\n| `E0100` | expected a token\n| `E0101` | expected an identifier or member name\n| `E0102` | malformed expression or type\n| `E0103` | parameter is missing a type\n| `E0200` | duplicate type, enum, or constant\n| `E0201` | unknown type\n| `E0202` | unknown name, function, builtin, or external function\n| `E0205` | bad program shape: no `main`, bad `main`, or top-level statements plus `main`\n| `E0206` | `main` must return nothing or an integer\n| `E0207` | constant depends on itself\n| `E0208` | initialiser is not a compile-time constant\n| `E0209` | wrong type-argument arity for `vec`, `Future`, `ptr`, `chan`, `atomic`, `lock`, `ref`\n| `E0211` | `Self` outside a trait implementation\n| `E0212` | wrong number of type arguments for a function, struct, or enum\n| `E0213` | could not infer all type arguments, or unbound instance generic\n| `E0214` | enum requires type arguments\n| `E0215` | enum has no such variant\n| `E0216` | payload variant used as a bare value\n| `E0277` | trait bound not satisfied\n| `E0300` | `var` needs a type or initialiser; `else` needs an initialiser\n| `E0301` | missing return value\n| `E0303` | `break` or `continue` outside a loop\n| `E0304` | assignment to an unknown variable\n| `E0305` | `range` expects one or two arguments\n| `E0306` | loop iterable is not `range(...)`\n| `E0307` | constant index out of range\n| `E0308` | type mismatch, unindexable value, or out-of-range literal\n| `E0309` | type has no such field or member\n| `E0310` | `alloc`/`alloc_uninit` replaced by `:mem.alloc`/`:mem.allocu`\n| `E0311` | generic function used as a value, or value is not callable\n| `E0313` | prelude builtin argument error\n| `E0314` | constructor arity or allocator restriction\n| `E0315` | no such method on a type\n| `E0316` | builtin method argument error\n| `E0317` | `make` on an enum expects one value argument\n| `E0318` | `make` expects a struct or enum type\n| `E0319` | struct constructor field count mismatch\n| `E0320` | list elements have different types\n| `E0321` | call or constructor arity mismatch; invalid constructor\n| `E0322` | struct constructor type-argument count mismatch\n| `E0323` | `?` on a non-`Result`, or error-type mismatch\n| `E0324` | `else` unwrapping a non-`Option`\n| `E0325` | `match` on a non-enum value\n| `E0326` | variant not found; invalid spread\n| `E0327` | pattern, pack-index, or spread error\n| `E0328` | variadic parameter mismatch; missing prelude enum or variant\n| `E0401` | cannot read a source file or module\n| `E0402` | qualified name is private or missing\n| `E0403` | module imported more than once\n| `E0404` | module imports itself\n| `E0405` | one module name refers to two files\n| `E0406` | `std` alone is reserved\n| `E0407` | cannot find the standard library\n| `E0412` | `par` body writes shared or unanalysable state, or cross-iteration read\n| `E0413` | reduction variable is not defined\n| `E0414` | `spawn` inside a parallel loop\n| `E0415` | `join` inside a parallel loop\n| `E0416` | nested parallel construct\n| `E0417` | runtime or external call in a `par for` body\n| `E0421` | `pure fn` performs an effect\n| `E0423` | future joined twice or used after join\n| `E0424` | `with` expects a `lock`\n| `E0425` | control flow escapes a `with` block\n| `E0426` | control flow escapes a `defer` block\n| `E0427` | spawned local future is not joined on every path\n| `E0501` | `pro` state path does not end in `go` or `stop`\n| `E0502` | statement after a transition on the same path\n| `E0503` | unknown `go` target or argument mismatch\n| `E0504` | waiting/step state body shape is invalid\n| `E0505` | `on` arms are missing, duplicated, or wrongly bound\n| `E0506` | waiting state does not account for a `recv` endpoint\n| `E0507` | endpoint misuse, escape, or use/close after close\n| `E0508` | unreachable `pro` state (warning)\n| `E0509` | duplicate channel `on` clause or more than one `after`\n| `E0510` | `on` channel element type is not an enum\n| `E0511` | bare `send` in a step state (warning)\n| `E0512` | conflicting dispositions for one channel\n| `E0513` | initial state has parameters\n| `E0514` | disallowed construct inside a `pro` state\n| `E0515` | duplicate state or parameter name\n| `E0516` | endpoint may be used or closed after a possible close (warning)\n| `E0601` | invalid group instance or callee\n| `E0602` | invalid group link\n| `E0603` | invalid boundary forwarding\n| `E0604` | reachable deadlock in group model\n| `E0605` | reachable send to stopped receiver\n| `E0606` | `terminates()` violated\n| `E0607` | `reachable()` or `never()` violated\n| `E0608` | group state-space bound exceeded\n| `E0609` | unknown or invalid `check` target\n| `E0900` | `static if` condition is not constant\n| `E0901` | compile-time evaluation failed\n| `E0902` | `static for` requires a constant range\n| `E0903` | static assertion failed, non-constant static assert, or non-constant comprehension range\n| `E0904` | `:embed` path is not a string literal, or the file cannot be resolved or read\n|===\n\n[[appendix-absent]]\n== Appendix A. Deliberate omissions\n\nThe following constructs appear in earlier design sketches or in other languages but are not\npart of this implementation. The table gives the supported alternative.\n\n[cols=\"1,2\",options=\"header\"]\n|===\n| absent | alternative\n| `while` | `for cond:`\n| `loop` | `for:`\n| `unsafe` | raw `ptr(T)` and `extern`\n| `par unsafe for` | restructure the loop; the checker has no override\n| `new` | `make T(...)` for references, `T(...)` for values\n| `dyn Trait` | static dispatch through `inst` and monomorphisation\n| `impl` | `inst Trait of Type:`\n| `type X = Y` | declare a struct with the fields directly\n| default or named parameters | positional arguments and helper functions\n| tuple type | a `type` struct\n| string interpolation | `+`, `fmt.format`, or `fmt.to_text`\n| `a[i:j]` slicing | `vec.slice()` and index arithmetic\n| `..` ranges | `range(start, end)` in a loop header\n| `**`, `?:`, `++`, `--` | explicit calls and assignments\n| octal literals or numeric suffixes | hex/binary literals and `as`\n| `\\u{...}` in strings | write the character, or use a rune literal\n| `map`/`set` reserved words | `std/collections` types\n| `io` effect | only `pure` is tracked\n| `static error(...)` | `static assert false`\n| `never` as a written type | omit the return type, or use `panic()`\n| array type syntax | infer array values from literals or comprehensions\n|===\n\n== Appendix B. Grammar summary\n\nThis is a compact summary of the accepted surface grammar; it is not a parser specification.\n\n[source,text]\n----\nmodule        := { item | statement }\nitem          := use | const | const_block | type_decl | enum_decl | trait_decl\n               | inst_decl | extern_decl | fn_decl | test_decl | static_if\nuse           := (\"use\" | \"import\") (path | string)\nconst         := [\"export\"] \"const\" ident [type] \"=\" expr\nconst_block   := [\"export\"] \"const\" \":\" INDENT { ident [type] \"=\" expr } DEDENT\ntype_decl     := [\"export\"] \"type\" ident [generic_params] \":\" INDENT { ident type } DEDENT\nenum_decl     := [\"export\"] \"enum\" ident [generic_params] \":\" INDENT { ident [ \"(\" type \")\" ] } DEDENT\ntrait_decl    := [\"export\"] \"trait\" ident [generic_params] \":\" INDENT { method_decl } DEDENT\ninst_decl     := \"inst\" qualified_ident \"of\" type [where] \":\" INDENT { method_decl } DEDENT\nextern_decl   := \"extern\" [string] [\"from\" string]\n                 (\"fn\" ... | \":\" INDENT { \"fn\" ... } DEDENT)\nfn_decl       := [\"export\"] [\"pure\" | \"static\"] \"fn\" ident [generic_params]\n                 \"(\" params \")\" [type] [where] (\":\" block | (\"=>\" | \"->\") expr)\ntest_decl     := \"test\" (string | ident) \":\" block\nstatement     := var_decl | var_block | assignment | return | if_stmt | for_stmt\n               | match_stmt | par_stmt | with_stmt | defer_stmt | static_stmt\n               | assert_stmt | \"break\" | \"continue\" | \"pass\" | \"task\" \":\" expr | expr\nvar_decl      := \"var\" ident [type] [\"=\" expr] [\"else\" \":\" block]\nvar_block     := \"var\" \":\" INDENT { ident [type] [\"=\" expr] } DEDENT\nif_stmt       := \"if\" expr \":\" block { \"elif\" expr \":\" block } [\"else\" \":\" block]\nfor_stmt      := \"for\" [ident \"in\"] expr \":\" block\npar_stmt      := \"par\" \"for\" ident \"in\" expr [\"reduce\" \"(\" op \":\" ident \")\"] \":\" block\n               | \"par\" \":\" block\nmatch_stmt    := \"match\" expr \":\" INDENT { pattern \":\" block } DEDENT\nwith_stmt     := \"with\" expr \"as\" ident \":\" block\ndefer_stmt    := \"defer\" (statement | \":\" block)\nstatic_stmt   := (\"static\" | \"comptime\") (\"if\" | \"for\" | \"assert\" | expr)\nexpr          := precedence climbing over the operators in §4.1\n----\n\n== Appendix C. Glossary\n\n[cols=\"1,3\"]\n|===\n| term | meaning\n| *block* | an indented sequence of statements introduced by `:`\n| *builtin* | a name resolved by the compiler, written `:ns.name`\n| *CTFE* | compile-time function evaluation (<<ctfe>>)\n| *effect* | an observable action; `pure` forbids all of them\n| *future* | the value returned by `spawn`, consumed by `join`\n| *mangle* | the deterministic C name for a module-qualified or generic item\n| *monomorphise* | emit a separate C function or type for each instantiation\n| *PAL* | platform abstraction layer; the only OS-specific C\n| *prelude* | declarations always in scope (`Option`, `Result`, `Err`, `Future`, builtins)\n| *reduction* | a `par for` accumulation into a named variable\n| *rune* | a Unicode scalar value\n| *traced* | known to the collector and scanned for references\n|===\n";
+  v0 = "= Ocelot Language Specification\n:toc: left\n:toclevels: 3\n:toc-title: Ocelot\n:sectanchors:\n:experimental:\n:doctype: article\n:description: The language, runtime and toolchain of the Ocelot programming language.\n:keywords: Ocelot, programming language, garbage collection, concurrency, C11\n\n[.lead]\nThis document specifies the Ocelot programming language and the implementation that ships with\nthe `ocelot` compiler. It is written against the compiler in this repository, not against an\nearlier design sketch. Where prose and implementation disagree, the implementation is\nauthoritative and this document describes the implemented behaviour.\n\n== 1. Introduction\n\nOcelot is a statically typed, memory-safe systems language with Python-style indentation,\ntrailing types, built-in structured concurrency, and compile-time evaluation. Programs are\nchecked by the `ocelot` compiler, lowered to an internal IR, emitted as C11, and built with the\nhost C compiler. A tracing collector manages `ref` values; raw pointers are available for\nforeign code.\n\nThe language is deliberately small at the surface. There are no braces, no semicolons, and no\nheader files. The important facilities are part of the language rather than a macro or library\nlayer: vectors, channels, atomics, locks, `par for`, `spawn`, and `test` blocks all have\nfirst-class syntax or checker support.\n\n=== 1.1. Design goals\n\n* *Memory safety by default.* `ref` values are non-null and traced; vectors and slices are\n  bounds-checked; raw pointers are explicit.\n* *Concurrency without a framework.* Parallel loops, futures, channels, atomics, and locks are\n  language primitives, and a data-race checker rejects unsafe `par for` bodies.\n* *Compile-time evaluation as a normal tool.* `const`, `pure fn`, `static fn`, `static if`,\n  `static for`, and `static assert` run before code is emitted.\n* *A small, direct runtime.* The collector and scheduler are portable C11. The compiler emits\n  readable C and lets the system C compiler optimize it.\n* *Ergonomics.* Indentation, type inference for locals and generic arguments, uniform call\n  syntax, and no lifetime annotations.\n\n=== 1.2. Conformance and scope\n\nAn implementation conforms to this specification if it accepts the grammar, applies the static\nrules, and produces a program with the specified run-time behaviour. The bundled implementation\nis the reference. It targets Linux and single-threaded hosts today; the `-threads` flag selects\nthe platform-abstraction backend and `-target` supplies target facts for static evaluation.\n\nSome facilities described in older sketches are intentionally absent from the implementation and\nfrom this document. There is no `while` keyword (use `for cond:`), no `loop`, no\n`dyn Trait`, no `impl`, no `unsafe` blocks, no `par unsafe for`, no `new`, no `type` aliases,\nno default or named parameters, no tuple type, no string interpolation, no slice expressions\n(`a[i:j]`), and no user-defined operator overloading. Appendix <<appendix-absent>> records these\nomissions with the closest supported construct.\n\nThe checker is demand-driven: function bodies are checked when a function is instantiated from\n`main`, from a constant initialiser, or from a top-level static assertion. A function that is\nnever reached is never type-checked, so an unreachable body can contain type errors that are not\nreported.\n\n=== 1.3. Notation\n\n* Code in `monospace` is source text or an identifier.\n* Ocelot examples are shown in `ocelot` source blocks; C examples in `c` blocks.\n* `T`, `U`, and `V` stand for types; `x`, `y`, and `n` stand for values.\n* \"Must\" and \"error\" describe rules the checker enforces. \"Implementation-defined\" means the\n  bundled compiler chooses a behaviour consistently and documents it here.\n* Section references use the form `§5.2` or a cross-reference such as <<types>>.\n\n[[lexical]]\n== 2. Lexical structure\n\nOcelot source is UTF-8 text in files with the `.oc` extension. A file is a module\n(<<modules>>). The lexer produces indentation tokens, keywords, literals, and punctuation;\nwhitespace other than indentation is insignificant.\n\n=== 2.1. Lines, indentation, and blocks\n\nStatements are separated by newlines. A block is introduced by a colon at the end of a line and\ncontinues with an indented block of statements:\n\n[source,ocelot]\n----\nfn main():\n    var x = 1\n    if x > 0:\n        print(\"positive\")\n----\n\n* Indentation is measured in spaces. Four spaces per level is the canonical style.\n* A tab in leading indentation is an error (`E0002`). Tabs may appear inside string and rune\n  literals and in comments.\n* Blank lines and lines that contain only a comment do not open or close blocks.\n* An inconsistent dedent, which does not line up with any enclosing indentation level, is an\n  error (`E0003`).\n* Newlines inside parentheses are ignored, so a call or parameter list may span lines. Square\n  brackets do not suppress newlines, except in vector-literal syntax (<<vector-literals>>),\n  which has dedicated trivia handling.\n* A newline is also suppressed when the next non-blank line begins with `.`, an operator, or one\n  of the words `as`, `and`, `is`, or `or`; and when the previous token is a binary operator.\n  This is implicit continuation, not an explicit line-joining character.\n* At end of file, any open indentation levels are closed with dedents.\n\nThere is no semicolon statement separator: `;`, `{`, and `}` are lexed only so that the parser\ncan reject them with a parse error. `pass` is the empty statement, required when a block would\notherwise be empty:\n\n[source,ocelot]\n----\nfn main():\n    pass\n----\n\n=== 2.2. Comments and documentation\n\nA comment starts with `#` and runs to the end of the line. Ocelot has no block comments and no\n`//` comments.\n\n[source,ocelot]\n----\n# a full-line comment\nvar x = 1  # a trailing comment\n----\n\nDocumentation comments begin with `##`. Consecutive `##` lines form one documentation block.\nThe documentation is attached to the following declaration (or to the enclosing declaration\nwhen it is the first thing in a body) and is used by `ocelot doc` and by the standard-library\nchapter of `ocelot ref`.\n\n[source,ocelot]\n----\n## Returns the sum of two integers.\nexport fn add(a i32, b i32) i32:\n    return a + b\n----\n\n=== 2.3. Identifiers and keywords\n\nAn identifier begins with a letter or `_` and continues with letters, digits, or `_`. Unicode\nalphanumerics are accepted. `_` on its own is the wildcard token used in patterns and explicit\ngeneric argument lists (<<type-inference>>).\n\nThe following words are reserved:\n\n[cols=\"1,1,1,1\",options=\"header\"]\n|===\n| declaration | control | values | compatibility\n| `fn` | `return` | `ref` | `alloc`\n| `pure` | `if` | `Self` | `alloc_uninit`\n| `static` | `elif` | `true` | `import`\n| `comptime` | `else` | `false` |\n| `const` | `for` | `and` |\n| `type` | `in` | `or` |\n| `enum` | `match` | `not` |\n| `trait` | `par` | `is` |\n| `inst` | `with` | `make` |\n| `use` | `spawn` | `as` |\n| `export` | `task` | `where` |\n| `extern` | `reduce` | `break` |\n| `test` | `assert` | `continue` |\n| | `pass` | `var` |\n|===\n\n`alloc` and `alloc_uninit` are reserved for compatibility and are rejected with `E0310`; use\n`:mem.alloc` and `:mem.allocu` (<<builtins>>). `import` is an accepted synonym for `use`.\n\nThe words `vec`, `chan`, `atomic`, `lock`, `range`, `print`, `join`, and `update` are *not*\nreserved. They are ordinary identifiers that the parser or checker recognises in specific\npositions. A user declaration may therefore shadow them, although doing so is discouraged.\nThe FSP words `pro`, `group`, `state`, `on`, `after`, `closed`, `hold`, `ignore`, `go`, `stop`,\n`link`, `run`, `check`, `recv`, and `send` are contextual in the same way; see <<fsp>>.\n\n=== 2.4. Numeric literals\n\n* Decimal integers: `0`, `42`, `1_000`. Underscores are ignored.\n* Hexadecimal integers: `0xFF`, `0x2A_10`.\n* Binary integers: `0b1010`, `0b1111_0000`.\n* Floating-point numbers: `1.0`, `3.141_59`, `1e9`, `2.5e-3`. A decimal point is part of the\n  literal only when a digit follows it, so `1.foo` is a member access and not a float.\n\nThere are no octal literals and no numeric type suffixes. Integer literals are held at arbitrary\nprecision by the compiler and receive a default type from context: `i32` when the value fits,\notherwise `i64`, otherwise `u64`. A negative literal is unary minus applied to a positive\nliteral. A malformed literal is `E0004`.\n\n[source,ocelot]\n----\nvar mask = 0b1111_0000\nvar big  = 1_000_000\nvar pi   = 3.14159\n----\n\n=== 2.5. String literals\n\nStrings use double quotes. They are UTF-8 and immutable at run time. The recognised escapes\nare:\n\n[cols=\"1,2\"]\n|===\n| `\\n` | newline\n| `\\t` | tab\n| `\\r` | carriage return\n| `\\\\` | backslash\n| `\\\"` | double quote\n| `\\'` | single quote\n| `\\0` | NUL\n| `\\xHH` | the byte with hexadecimal value `HH`\n|===\n\nAny other escape denotes the escaped character itself. There is no `\\u{...}` escape in string\nliterals; write the character directly. Unterminated strings are `E0005`.\n\n[source,ocelot]\n----\nvar greeting = \"hello\\nworld\"\nvar answer = \"value=\\x2a\"\n----\n\nA long string begins with `l\"` and continues on each following line whose first non-whitespace\ncharacter is `\"`. Each quoted segment uses the same escapes as an ordinary string. Leading\nindentation before a continuation quote is ignored, and the decoded segments are joined with\nnewline characters; an empty segment `\"\"` produces an empty line. The long string ends at the\nfirst line that does not start with a quoted segment, and that line is lexed normally. An\nidentifier named `l` remains ordinary unless it is immediately followed by `\"`.\n\n[source,ocelot]\n----\nvar text = l\"hello\"\n           \"world\"\n           \" the space before this is preserved\"\n----\n\n=== 2.6. Rune literals\n\nA rune is a Unicode scalar value. Rune literals use single quotes and contain exactly one\nscalar. In addition to the escapes above (except `\\xHH`), rune literals accept\n`\\u{HEX}` with one or more hexadecimal digits:\n\n[source,ocelot]\n----\nvar letter  = 'a'\nvar newline = '\\n'\nvar snowman = '\\u{2603}'\n----\n\nThe value must be at most `0x10FFFF` and outside the surrogate range. An empty, multi-scalar,\nmalformed, or unterminated rune literal is `E0006`.\n\n=== 2.7. Boolean literals\n\n`true` and `false` have type `bool`. `and`, `or`, `not` are the logical operators; `&&`, `||`,\nand `!` are accepted as spellings of the same operations.\n\n[[types]]\n== 3. Types\n\nTypes are written after names, with no colon: `var x i32 = 1`, `fn f(a T) T`, `type Point`.\nType expressions are:\n\n[cols=\"1,3\",options=\"header\"]\n|===\n| form | meaning\n| `bool` | boolean\n| `str` | immutable UTF-8 string\n| `rune` | Unicode scalar value\n| `i8`, `i16`, `i32`, `i64`, `isize` | signed integers\n| `u8`, `u16`, `u32`, `u64`, `usize` | unsigned integers\n| `f32`, `f64` | floating-point numbers\n| `void` | no value\n| `ref T` | non-null, GC-traced reference to `T`\n| `ptr(T)` | raw C pointer to `T` (the parenthesised form is required)\n| `[]T` | slice of `T`; a GC-traced view\n| `vec(T)`, `chan(T)`, `atomic(T)`, `lock(T)` | reserved builtin constructors\n| `Option(T)`, `Result(T, E)`, `Future(T)` | prelude generic types\n| `Name`, `module.Name` | a declared type\n| `Name(T, ...)` | a generic instantiation\n| `fn(T, ...) R` | function type; usable for parameters, fields, and values\n| `_` | infer this type argument\n|===\n\n`usize` and `isize` are the compiler host's pointer-sized integer types. Integer and\nfloating-point types are distinct; mixing them requires `as`. `void` is a unit type: a function\nwith no declared return type returns `void`, and `void` values cannot be stored or compared.\n\n`never` is an internal type, not a nameable source type. It is the result of a diverging\nexpression such as `panic()`, and it is compatible with every expected type. Writing `never` in\na declaration resolves as an unknown type (`E0201`).\n\nArray values can arise from literals and comprehensions (<<array-values>>) and have a compiler\ntype with `.len` and `.get`, but there is no syntax for writing an array type in a declaration.\n\n=== 3.1. Primitive behaviour\n\nIntegers wrap on overflow for unsigned types and use the host C behaviour for signed types. The\ndriver compiles with `-fno-strict-aliasing` and does not rely on signed overflow. Explicit casts\nuse `as` and truncate or convert as the C cast of the corresponding width would. Integer types\nsupport `+`, `-`, `*`, `/`, `%`, the bitwise operators, and the shifts; `/` and `%` by zero are\nundefined, as in C.\n\nFloating-point types follow IEEE 754 for the selected width. `sqrt`, `floor`, `ceil`, `abs`,\n`min`, and `max` are prelude builtins (<<prelude-builtins>>).\n\n`bool` supports `and`, `or`, `not`, `==`, and `!=`. Conditions in `if`, `for`, and `assert` must\nhave type `bool`; there is no implicit conversion from integers.\n\n`rune` supports comparison and explicit conversion to and from integer types with `as`. It has\nno arithmetic operators.\n\n`str` supports `+` for concatenation, `==` and `!=`, lexicographic `<`, `<=`, `>`, `>=`, and\nprinting. Strings are immutable; `+` allocates a fresh traced string. `.len` is the number of\nUTF-8 bytes, `.ptr()` returns a `ptr(u8)` to the NUL-terminated bytes, `.rune_len()` returns the\nnumber of code points, and `.rune_at(i)` returns the `rune` at code-point index `i` with a\nbounds check. Strings do not support indexing or slicing.\n\n[source,ocelot]\n----\nvar text = \"héllo\"\nprint(text.len)          # 6 bytes\nprint(text.rune_len())   # 5 code points\nprint(text.rune_at(1))   # é\n----\n\n=== 3.2. Value types and reference types\n\nDeclarations introduced with `type` are *value types*. They are laid out as C structs, copied on\nassignment, passed by value, and are not traced unless they contain traced fields. Construct a\nvalue with `Type(field, ...)` in declaration order:\n\n[source,ocelot]\n----\ntype Point:\n    x i32\n    y i32\n\nvar p = Point(1, 2)\nvar q Point = p        # copies\n----\n\nA `ref T` is a non-null, traced reference. `make T(...)` allocates a `T` in the GC heap and\nreturns a `ref T`. The fields are auto-dereferenced, so `p.x` reads and writes through the\nreference. Nullable references are written `Option(ref T)`.\n\n`ptr(T)` is a raw, non-traced C pointer. It may be null, supports indexing `p[i]` without bounds\nchecks and pointer arithmetic `p + n` / `p - n`, and is obtained from `vec.ptr()` or\n`str.ptr()`. Raw pointers are never scanned by the collector and are intended for FFI and\nhand-written buffers.\n\n[source,ocelot]\n----\nvar p = make Point(3, 4)\np.x = 9\n\nvar xs = vec(i32)(2)\nvar raw = xs.ptr()\nraw[0] = 42\n----\n\nThere is no `free`. All traced storage is reclaimed by the collector (<<memory>>).\n\n=== 3.3. Slices\n\nA slice `[]T` is a traced view over contiguous elements. `vec(T).slice()` returns a slice that\nshares the vector's storage; it does not copy. Slices have `.len`, indexing with a bounds check,\nand `.get(i)`, which returns `Option(T)`. Slices have no `.ptr()`.\n\n[source,ocelot]\n----\nvar xs = vec(i32)(3)\nvar view []i32 = xs.slice()\nview[0] = 7\nprint(xs[0])       # 7\n----\n\n=== 3.4. Builtin containers\n\nFour generic constructors are built into the checker and are always in scope. They are not\ndeclarations in the standard library.\n\n[cols=\"1,4\",options=\"header\"]\n|===\n| constructor | meaning\n| `vec(T)` | growable contiguous vector; GC-backed\n| `chan(T)` | bounded multi-producer, multi-consumer channel\n| `atomic(T)` | single atomic cell\n| `lock(T)` | mutex that owns a value\n|===\n\n`vec(T)(n)` allocates a vector of `n` zero-initialised elements, so `.len` is `n`; use\n`vec(T)(0)` for an empty vector. It can also be built from a vector literal (<<vector-literals>>).\nIts methods are `push`, `pop`, `len`, `get`, `set`, `clear`, `slice`, and `ptr`; `v[i]` is a\nbounds-checked index. `pop()` removes and returns the last element and aborts if the vector is\nempty. `get(i)` returns `Option(T)`. `.to_str()` exists for `vec(u8)` and copies the bytes into a\nnew `str`. The internal fields of `vec` are not accessible from source.\n\n[source,ocelot]\n----\nvar xs = vec(i32)(0)\nxs.push(10)\nxs.push(20)\nprint(xs.len)\nprint(xs[0])\nvar empty = vec(i32)[]\nvar literal = vec(i32)[1, 2, 3]\n----\n\n`chan(T)(cap)` creates a bounded channel. `send` blocks while the channel is full; `recv` blocks\nwhile it is empty and returns `Option(T)`; after `close`, `recv` drains the queue and then yields\n`None`. `len` reports the number of queued values. Sending on a closed channel aborts the\nprogram.\n\n`atomic(T)(value)` creates an atomic cell. `load()` reads it, `store(v)` writes it, and `add(d)`\n(integer and float element types) returns the new value. The current runtime implements the cell\nwith a spin lock, not a lock-free sequence.\n\n`lock(T)(value)` creates a mutex owning a `T`. `get()` and `set(v)` each acquire the lock for\nthat one call. A `with` block (<<with>>) holds the lock across several statements, and\n`update(f)` applies `fn(T) T` atomically and returns the new value.\n\n=== 3.5. Prelude types\n\n`Option(T)`, `Result(T, E)`, and `Future(T)` are ordinary generic enums provided by the\nalways-imported prelude; they are in scope without qualification.\n\n* `Option(T)` has variants `Some(T)` and `None`.\n* `Result(T, E)` has variants `Fine(T)` and `Err(E)`.\n* `Future(T)` is returned by `spawn`; `join()` consumes it and returns `T`.\n\n[source,ocelot]\n----\nfn half(n i32) Result(i32, str):\n    if n < 0:\n        return Err(\"negative\")\n    return Fine(n / 2)\n----\n\nThe prelude also provides an `Err` enum with one variant, `Message(str)`. The shorthand\n`Err.Message(\"...\")` constructs the error side of a `Result(T, Err)`. A user declaration named\n`Option`, `Result`, or `Err` suppresses the prelude version of that name.\n\n=== 3.6. Generic types\n\nA declared type may take compile-time parameters. The parameter list follows the name:\n\n[source,ocelot]\n----\ntype Pair(A, B):\n    first  A\n    second B\n\ntype Mat(T, R usize, C usize):\n    data vec(T)\n----\n\nType arguments may be types or compile-time values. Instantiations are written\n`Pair(i32, str)` and `Mat(f64, 3, 3)`. Generic parameters are inferred at use sites where the\ncontext determines them; explicit arguments use the same parenthesised syntax. Value parameters\nparticipate in matching and monomorphisation; the current implementation does not allow them to\nbe used inside a function body.\n\n[[array-values]]\n[[vector-literals]]\n=== 3.7. Array values and vector literals\n\nTwo literal forms produce array-like values:\n\n* `[a, b, c]` and `[]` produce a fixed-size array value. It has `.len` (a compile-time constant),\n  indexing, and `.get(i)`. A constant out-of-range index is a compile error; a run-time index is\n  bounds-checked.\n* `vec(T)[a, b, c]`, `vec(T)[]`, and nested variants produce a `vec(T)` directly. These literals\n  may span lines.\n\n[source,ocelot]\n----\nvar fixed = [1, 2, 3]\nvar vector = vec(i32)[1, 2, 3]\nvar nested = vec(vec(i32))[vec(i32)[1], vec(i32)[2]]\n----\n\nA list comprehension builds a constant array from a compile-time range:\n\n[source,ocelot]\n----\nvar squares = [i * i for i in range(10)]\n----\n\nThe range in a comprehension must be constant, and the expression is evaluated at compile time\n(`E0903` if it is not constant, `E0901` if evaluation fails). There is no array type syntax, so\ncomprehension results are used through inference.\n\n[[expressions]]\n== 4. Expressions and operators\n\nExpressions are built from literals, names, calls, indexing, member access, unary and binary\noperators, casts, `make`, `spawn`, `ref`, `static`/`comptime`, `?`, and builtin names.\n\n=== 4.1. Operator precedence\n\nFrom lowest to highest binding; every binary level is left-associative:\n\n[cols=\"1,2,3\",options=\"header\"]\n|===\n| level | operators | notes\n| 1 | `or` | logical or; `\\|\\|` is accepted\n| 2 | `and` | logical and; `&&` is accepted\n| 3 | `==` `!=` `<` `<=` `>` `>=` `is` | comparison and pattern/type test\n| 4 | `\\|` | bitwise or\n| 5 | `^` | bitwise xor\n| 6 | `&` | bitwise and\n| 7 | `<<` `>>` | shifts\n| 8 | `+` `-` | additive\n| 9 | `*` `/` `%` | multiplicative\n| 10 | unary `-` `not` `!` `^` `~`, `spawn`, `static`, `comptime` | prefix\n| 11 | `()` `[]` `.` `as T` `?` | postfix\n| 12 | literals, names, `(expr)`, `[...]`, `make`, `ref`, `:builtin` | primary\n|===\n\nBecause `as` and `?` are postfix and bind tighter than unary and arithmetic operators,\n`-x as i32` means `-(x as i32)`, and `f()? + 1` means `(f()? ) + 1`. Because `not` is a prefix\noperator at level 10, `not a == b` parses as `(not a) == b`; write `not (a == b)` when that is\nintended. There is no exponentiation, ternary conditional, or range operator. `range(...)` is\nonly valid as the iterable of a `for` loop (<<loops>>), not as a standalone value.\n\n=== 4.2. Arithmetic, comparison, and logic\n\n`+` is defined for numbers and strings. `-`, `*`, `/`, `%` are numeric. Bitwise operators and\nshifts are defined for integer types. Comparison operators return `bool`; `==` and `!=` are\ndefined for primitives, strings, runes, references, and enums with comparable payloads.\n`and`/`or` short-circuit and require `bool` operands.\n\n[source,ocelot]\n----\nvar n = (3 + 4) * 2 % 5\nvar ok = n > 0 and n < 10\nvar flags = 0b1100 & 0b1010 | 0b0001\nvar shifted = 1 << 4\n----\n\n`expr is T` in expression position is a type test. `expr is Variant(...)` is the pattern form\nused by `if` and `match` (<<conditionals>>).\n\n=== 4.3. Casts\n\n`expr as T` converts between numeric types, between `rune` and integers, and between integer\ntypes and `usize`/`isize`. Explicit casts are required for mixed arithmetic. Casting an integer\nto a narrower integer truncates. Casting a float to an integer truncates toward zero, as in C.\n\n[source,ocelot]\n----\nvar small u8 = 255\nvar wide = small as u32\nvar ratio = wide as f64\nprint('é' as u32)\n----\n\n=== 4.4. Calls and uniform call syntax\n\nA call is `f(args)` or `receiver.name(args)`. Method syntax is uniform call syntax. When the\nreceiver is a struct or a `ref` to a struct and `name` is a function-typed field, the call\ninvokes that field directly. Otherwise the checker tries the receiver's builtin methods, then\n`inst` methods, and finally a free function whose name (or last dotted segment) matches and whose\narity is one greater than the argument count, passing the receiver as the first argument.\nArguments are positional. A trailing comma is allowed. Spread a type pack with `args...`\n(<<variadic>>).\n\n[source,ocelot]\n----\nprint(\"hello\")\nprint \"hello\"             # print-style statement sugar\ntext.len                  # field-style accessor\nvec(i32)(4).len           # builtin method\n\ntype Handler:\n    run fn(i32) i32\n\nhandler.run(4)            # call a function-typed field\n----\n\n`print value` without parentheses is accepted as sugar for `print(value)`.\n\n[[type-inference]]\n=== 4.5. Generic calls and inference\n\nA generic declaration takes a compile-time parameter list before its value parameters:\n\n[source,ocelot]\n----\npure fn add(T)(a T, b T) T:\n    return a + b\n\npure fn lerp(T, U)(a T, b T, t U) T where T: Float, U: Float:\n    return a + (b - a) * (t as T)\n----\n\nThe parser accepts any chain of call groups, so `f(A)(B)` is parsed as a call whose callee is\nitself a call. Name resolution decides the meaning: if `f` names a declaration with a\ncompile-time parameter list, the first group supplies those parameters; otherwise it is an\nordinary call. This keeps the grammar context-free and means formatting and highlighting tools\nmay see `f(A)(B)` as a double call.\n\nArguments are inferred from the value arguments when possible. Explicit arguments are given in\nthe first group; `_` asks the compiler to infer that one:\n\n[source,ocelot]\n----\nprint(add(1, 2))                    # T = i32\nprint(add(f64)(1.0, 2.0))           # explicit T\nprint(lerp(i32, _)(0, 10, 0.25))    # T = i32, U inferred\nprint(lerp(0, 10, 0.25))            # fully inferred\n----\n\nCompile-time *value* parameters are written as types or literals in the same list:\n`Mat(f64, 3, 3)`.\n\n[[variadic]]\n=== 4.6. Variadic type packs\n\nA trailing `...` on a generic parameter declares a *type pack*. A value parameter typed by the\npack captures the remaining arguments as a heterogeneous, tuple-like value:\n\n[source,ocelot]\n----\nfn printf(T...)(template str, args T...) bool where T...: Format:\n    return write(fmt.format(template, args...))\n\nprintf(\"{} is {}\", \"x\", 42)     # T... = (str, i32)\n----\n\nInside the function the pack supports `.len` (a compile-time constant), `args[i]` with a\ncompile-time index (the element has its own type at that position), and spreading `args...` into\nanother variadic call. `where T...: Format` applies the bound to every element. Packs are\nmonomorphised per call site; an empty pack is valid. A pack is not a first-class run-time value:\nit cannot be stored, returned, or passed without spreading. Use `static for` to walk one.\n\n=== 4.7. Member access and indexing\n\n`x.name` reads a field of a value or reference, or a member of a module, or an enum variant.\n`x[i]` indexes a vector, slice, raw pointer, or `:mem.alloc` buffer. Indexing a vector, slice, or\nmanaged buffer is bounds-checked. There is no slice syntax `x[i:j]`; call `.slice()` or build a\nnew vector instead.\n\nKeywords are accepted as member names, so `x.type` and `x.match` are legal when a field has that\nname, although such names are discouraged.\n\n[[error-shorthand]]\n=== 4.8. Error propagation and `else`\n\n`expr?` propagates the `Err` variant of a `Result(T, E)`. The enclosing function must return a\n`Result` with the same error type `E`; its success type may differ. `?` evaluates to the `Fine`\npayload when the value is `Fine`.\n\n[source,ocelot]\n----\nfn read_value(path str) Result(i32, str):\n    var text = fs.read_text(path)?\n    return parse_int(text)\n----\n\n`var x = value else:` unwraps an `Option` or `Result`. For an `Option`, `Some` binds and `None`\nruns the indented `else` block. For a `Result`, `Fine` binds and `Err` runs the `else` block. The\nblock should diverge, normally by `return` or `break`, because otherwise no value is bound to\n`x`:\n\n[source,ocelot]\n----\nvar value = maybe() else:\n    return Err(\"missing\")\nprint(value)\n\nvar listener = listen(\"127.0.0.1\", 8080) else:\n    return\n----\n\n`Err.Message(\"bad input\")` builds the prelude `Err.Message` error for a `Result(T, Err)`.\n\n=== 4.9. `make` and references\n\n`make T(...)` allocates a value of type `T` in the GC heap and returns a `ref T`. It accepts a\nstruct or enum type and its constructor arguments. There is no `new` keyword.\n\n[source,ocelot]\n----\nvar p = make Point(1, 2)\np.x = 3\n----\n\n`ref expr` is also recognised as a call to the builtin `ref` constructor in expression position;\nit is mainly used by the standard library's reference wrappers. Ordinary user code should use\n`make`.\n\n=== 4.10. Spawn expressions\n\n`spawn f(args)` schedules a call on the runtime and evaluates to `Future(T)` where `T` is the\ncall's return type. Arguments are evaluated before the call starts. `join()` consumes the\nfuture once and returns the result.\n\n[source,ocelot]\n----\nvar a = spawn fib(35)\nvar b = spawn fib(36)\nprint(a.join() + b.join())\n----\n\n[[prelude-builtins]]\n=== 4.11. Prelude builtins\n\nThe following names are always in scope and resolve to compiler builtins:\n\n[cols=\"1,2,3\",options=\"header\"]\n|===\n| builtin | signature | notes\n| `print` | `fn(T, ...)` | writes one or more values and a newline\n| `sqrt` | `fn(f64) f64` | floating square root\n| `floor` | `fn(f64) f64` | round toward negative infinity\n| `ceil` | `fn(f64) f64` | round toward positive infinity\n| `abs` | `fn(T) T` | absolute value for numeric types\n| `min` | `fn(T, T) T` | smaller of two values\n| `max` | `fn(T, T) T` | larger of two values\n| `panic` | `fn(...) never` | aborts; arguments are accepted but not currently printed\n|===\n\n`print` and `panic` are effects and are rejected in `pure fn`. The other prelude builtins are\npure. `sqrt`, `floor`, and `ceil` coerce their argument to `f64`; `abs` preserves its operand\ntype; `min`/`max` take two arguments and choose a floating result when either operand is a\nfloat.\n\n[[builtins]]\n=== 4.12. Compiler builtins\n\nA leading colon marks a builtin namespace. The supported builtins are:\n\n[cols=\"1,2,3\",options=\"header\"]\n|===\n| builtin | type | meaning\n| `:mem.alloc(T)(n)` | `ref T` | zeroed GC buffer of `n` elements\n| `:mem.allocu(T)(n)` | `ref T` | uninitialised buffer; `T` must be pointer-free\n| `:io.argv()` | `vec(str)` | process arguments\n| `:io.stdin()` | `str` | read all of standard input\n| `:io.file(path)` | `str` | read a whole file; aborts on error\n| `:embed(path)` | `str` | embed a file at compile time\n| `:immix.collect()` | `void` | request a collection\n|===\n\nThe `:fsp.*` check directives (`:fsp.deadlock_free()`, `:fsp.terminates()`,\n`:fsp.reachable(instance.State)`, and `:fsp.never(instance.State)`) are a separate compiler\nnamespace used only inside a `group`'s `check:` block (<<fsp>>).\n\n`:mem.alloc` and `:mem.allocu` return a managed buffer with its length in the object header.\n`.len`, indexing, and assignment work on it; indexing is bounds-checked. `:mem.allocu` requires\nan element type with no GC references. Both builtins also accept the type and count as two\narguments, as in `:mem.alloc(i32, 8)`. `:io.file` aborts with a diagnostic if the file cannot be\nopened.\n\n`:embed(path)` reads a file while the program is being compiled and produces a `str` constant.\nThe path must be a string literal and is resolved relative to the source file that contains the\ncall; an absolute path is used as written. The file is read as UTF-8, and a missing or unreadable\nfile is `E0904`. Because the result is a compile-time constant, `:embed` is pure and can appear\nin `const` initialisers and `pure fn` bodies.\n\nRuntime builtins are effects and are rejected in a `pure fn`; `:embed` is the exception.\n\n[[statements]]\n== 5. Statements\n\nA block is a sequence of statements at one indentation level. Statements are declarations,\nassignments, control flow, or expressions. Executable statements may also appear at module top\nlevel; they run in a synthetic `main` unless the program declares an explicit `main`. Combining\ntop-level statements with an explicit `main` is `E0205`.\n\n=== 5.1. Local declarations\n\nLocals are introduced with `var`, always as a prefix. A declaration may include a type and an\ninitialiser; at least one of the two is required. Assignment without `var` updates an existing\nlocal; assigning to an undeclared name is an error (`E0304`).\n\n[source,ocelot]\n----\nvar x = 1\nvar y i64 = 2\nx = x + 1\n----\n\nA `var:` block declares several locals and aligns their names:\n\n[source,ocelot]\n----\nvar:\n    name  = \"ocelot\"\n    count = 3\n    scale = 1.5\n----\n\nA `var` declaration may carry an `else:` block for `Option` unwrapping (<<error-shorthand>>).\nLocals declared in an inner block are not visible after the block ends.\nShadowing an outer local in an inner block is allowed; redeclaring the same name in the same\nblock is an error.\n\n=== 5.2. Assignment\n\nAssignment updates an existing local, field, or indexed element:\n\n[source,ocelot]\n----\nx = 10\np.x = 4\nxs[0] += 1\n----\n\nThe compound operators are `+=`, `-=`, `*=`, `/=`, and `%=`. There are no `++`, `--`, or\nbitwise-assignment operators.\n\n[[conditionals]]\n=== 5.3. Conditionals\n\n`if` / `elif` / `else` require `bool` conditions:\n\n[source,ocelot]\n----\nif n < 0:\n    print(\"negative\")\nelif n == 0:\n    print(\"zero\")\nelse:\n    print(\"positive\")\n----\n\nThe condition may be an `is` pattern test. `value is Pattern` is rewritten by the parser into a\n`match` with two arms: the matching variant's bindings are visible in the `if` body, and the\n`else` branch runs otherwise.\n\n[source,ocelot]\n----\nif result is Fine(value):\n    print(value)\nelse:\n    print(\"failed\")\n----\n\n[[loops]]\n=== 5.4. Loops\n\n`for` is the only loop keyword. A range loop names an index and an iterable:\n\n[source,ocelot]\n----\nfor i in range(10):\n    print(i)\n----\n\n`range` accepts one or two arguments. `range(n)` yields `0` to `n-1`; `range(start, end)` yields\n`start` to `end-1`. There is no step argument. The loop variable is a `usize`, and the bounds are\ncoerced to `usize`. A loop whose iterable is not a `range(...)` call is `E0306`.\n\nA bare `for` takes a condition and behaves as a while loop:\n\n[source,ocelot]\n----\nvar n = 0\nfor n < 5:\n    n += 1\n----\n\nOmitting the condition loops forever:\n\n[source,ocelot]\n----\nfor:\n    var job = jobs.recv() else:\n        break\n    handle(job)\n----\n\n`break` exits the innermost loop and `continue` starts the next iteration. There is no `while`\nkeyword, no loop label, and no `do` form. `range` is not a value and cannot be called outside a\nloop header.\n\n=== 5.5. Match\n\n`match` destructures an enum value. Each arm names a variant, optionally binding its payload:\n\n[source,ocelot]\n----\nmatch find(xs, 7):\n    Some(value):\n        print(value)\n    None:\n        print(\"not found\")\n----\n\nEnum constructors and patterns use the variant name; a module-qualified enum uses\n`module.Enum.Variant`. Nested patterns are allowed, as in `Some(Inner(x))`, and `_` ignores a\nbinding position. There are no literal patterns, guards, or `=>` arms. `match` requires an enum\nvalue (`E0325`), and a variant name that the enum does not have is `E0326`.\n\n[source,ocelot]\n----\nenum Message:\n    Text(str)\n    Number(i64)\n\nmatch message:\n    Text(text):\n        print(text)\n    Number(value):\n        print(value)\n----\n\nA variant payload is declared with at most one parenthesised type in the current\nimplementation. Use a struct as the payload when several values belong together.\n\n=== 5.6. `with` blocks\n\n[[with]]\n`with lock as name:` acquires a lock for the whole body and binds its value to `name`:\n\n[source,ocelot]\n----\nvar state = lock(i32)(0)\n\nwith state as value:\n    value = value + 1\n    value = value + 1\n----\n\n`return`, `break`, and `continue` cannot escape a `with` block (`E0425`); the lock is always\nreleased at the end. The locked expression must have type `lock(T)` (`E0424`). Lowering reads the\nprotected value into a local, runs the body, writes the local back, and unlocks.\n\n`state.update(f)` is the expression form: it applies `fn(T) T` while holding the lock and\nreturns the new value.\n\n=== 5.6.1. `defer` blocks\n\n[[defer]]\n`defer` registers cleanup for the enclosing block. The deferred statement runs when that block\nexits, in reverse order of registration. It runs on normal fallthrough, `return`, `break`, and\n`continue`, so it is suitable for closing files and sockets:\n\n[source,ocelot]\n----\nfn handle(socket Socket):\n    defer socket.close()\n    defer print(\"finished\")\n    socket.send(\"hello\")\n----\n\nUse `defer:` with an indented block for several statements, or a single statement after\n`defer`. `return`, `break`, and `continue` cannot escape a deferred body (`E0426`). `defer` is\nnot available during compile-time evaluation.\n\n=== 5.7. Assertions\n\n`assert expr` checks a `bool` at run time and aborts with a diagnostic when it is false. In a\n`test` block, assertions form the test body. `static assert expr` and `comptime assert expr`\ncheck at compile time.\n\n[source,ocelot]\n----\nfn main():\n    assert 1 + 1 == 2\n\nstatic assert (1 << 10) == 1024\n----\n\n=== 5.8. `pass`, expression statements, and `task`\n\n`pass` is the empty statement. A bare expression is an expression statement; its value is\ndiscarded. `print expr` is sugar for a print call.\n\n`task: expr` marks an expression as a task. It is meaningful inside a `par:` block\n(<<par-block>>); elsewhere it is an ordinary expression statement.\n\n[[declarations]]\n== 6. Declarations\n\nDeclarations appear at module top level and, for statements, inside blocks.\n\n=== 6.1. Functions\n\nA function declaration has an optional `pure` or `static` modifier, an optional `export`, the\nname, a value-parameter list, an optional return type, optional `where` clauses, and a body:\n\n```\n[export] [pure | static] fn Name[(Generics)](params) [Return] [where ...]:\n    body\n```\n\n* The first parenthesised group is the generic parameter list only when a second group follows;\n  a single group is the value-parameter list.\n* Parameters are `name Type`, comma-separated. A trailing comma is allowed. A parameter without\n  a type is `E0103`.\n* With no return type the function returns `void`.\n* A body is either an indented block after `:`, or a single expression after `=>` (or `->`,\n  which the lexer maps to the same token). The single-expression form implicitly returns the\n  expression.\n* `pure fn` is an enforced effect (<<effects>>). `static fn` is available to compile-time code\n  and may also be called at run time; it is not automatically pure.\n* `export fn` is public to importing modules (<<modules>>).\n\n[source,ocelot]\n----\n## Returns the sum of two integers.\npure fn add(a i32, b i32) i32:\n    return a + b\n\npure fn square(x i32) i32 => x * x\n----\n\n`return expr` returns a value and `return` alone returns `void`. Falling off the end of a\nfunction that declares a non-`void` return type is an error (`E0301`).\n\n=== 6.2. Generic functions\n\nA generic function puts its compile-time parameters in the first group:\n\n[source,ocelot]\n----\npure fn add(T)(a T, b T) T:\n    return a + b\n\npure fn lerp(T, U)(a T, b T, t U) T where T: Float, U: Float:\n    return a + (b - a) * (t as T)\n----\n\n`where` clauses constrain generic parameters and are checked at each call site. They may name a\nbuiltin trait (`Num`, `Float`, `Int`, `Signed`, `Unsigned`, `Eq`, `Ord`, `Any`), a declared\ntrait, a qualified trait (`T: shapes.Named`), or a function type (`T: fn(i32) i32`). A trailing\n`...` in the parameter list declares a type pack (<<variadic>>). An unknown trait name is\ncurrently accepted as an unconstrained bound. A trailing/inferred type argument that cannot be\nresolved is `E0213`.\n\n=== 6.3. Structs\n\n`type Name[(Generics)]:` declares a value type with fields:\n\n[source,ocelot]\n----\ntype Point:\n    x i32\n    y i32\n\ntype Pair(A, B):\n    first  A\n    second B\n----\n\nFields are laid out in declaration order and initialised positionally by `Type(...)`; a\nmismatched field count is `E0319`. There are no methods attached to a type; behavior comes from\ntraits (<<traits>>) and free functions. There is no `type X = ...` alias form.\n\n[[enums]]\n=== 6.4. Enums\n\n`enum Name[(Generics)]:` declares a tagged union. Each line is a variant, optionally with one\nparenthesised payload type:\n\n[source,ocelot]\n----\nenum Color:\n    Red\n    Green\n    Blue\n\nenum Error:\n    Message(str)\n    NotFound\n\nenum Option(T):\n    Some(T)\n    None\n----\n\nConstruct a payload variant as `Enum.Variant(value)`; a nullary variant is `Enum.Variant`.\nPayloads are destructured by `match` and by `is` patterns. Enums with payloads are traced by the\ncollector. Variant payloads are limited to one type argument in the current implementation. Using\na payload variant as a bare value rather than calling it is `E0216`; a missing variant is `E0215`.\n\n=== 6.5. Traits and instances\n\nA `trait` declares a set of required methods. An `inst` provides them for a concrete type or a\ngeneric target:\n\n[source,ocelot]\n----\ntrait Num:\n    pure fn zero(x Self) Self\n    pure fn add(a Self, b Self) Self\n\ninst Num of i32:\n    pure fn zero(x Self) i32:\n        return 0\n\n    pure fn add(a Self, b Self) i32:\n        return a + b\n----\n\n[[traits]]\n`inst` methods are collected and dispatched statically from the receiver type. `Self` is\nsubstituted with the instance target; `where` clauses on an instance are checked before\ndispatch. A generic target such as `vec(T)` binds its free variables when the receiver matches:\n\n[source,ocelot]\n----\ninst Num of vec(T) where T: Num:\n    pure fn zero(x Self) vec(T):\n        return vec(T)(0)\n    ...\n----\n\nThe trait name in an `inst` may be module-qualified, as in `inst fmt.Format of Point:`. Instance\ntype parameters are inferred from the target type; a remaining unbound parameter is `E0213`.\nThe trait declaration documents the intended protocol; dispatch itself is driven by the\navailable `inst` methods. There is no `dyn Trait`, no virtual dispatch, and no run-time trait\nlookup. `Self` outside a trait implementation is `E0211`.\n\n=== 6.6. Constants\n\n`const NAME [Type] = expr` declares a compile-time constant. A `const:` block groups several;\ninterior references see the whole block, so order does not matter.\n\n[source,ocelot]\n----\nconst N = 1 << 10\n\nconst:\n    BASE  = 1024\n    LIMIT = BASE * 4\n----\n\nConstants are private to their module unless marked `export`. They are evaluated at compile\ntime and may not perform I/O. A self-dependent constant is `E0207`; an initialiser that does\nnot fold is `E0208`.\n\n=== 6.7. Extern functions\n\n`extern` declares a C function. The ABI defaults to `\"C\"`, and `:: \"symbol\"` overrides the\nlinked symbol name. A trailing `...` declares a variadic extern. `from \"lib\"` records a library\ndependency for the driver.\n\n[source,ocelot]\n----\nextern \"C\" fn puts(s ptr(u8)) i32 :: \"puts\"\nextern \"C\" fn abs(x i32) i32 :: \"abs\"\nextern \"C\" fn snprintf(buf ptr(u8), n usize, fmt ptr(u8), ...) i32 :: \"snprintf\"\nextern from \"m\" fn cbrt(x f64) f64\n----\n\nA block form declares several externs at once:\n\n[source,ocelot]\n----\nextern \"C\":\n    fn puts(s ptr(u8)) i32 :: \"puts\"\n    fn putchar(c i32) i32 :: \"putchar\"\n----\n\n`export extern fn` is allowed when the C function should be visible to importers. Calls through\nan extern are not visible to the purity checker and are rejected inside `pure fn`.\n\n=== 6.8. Tests\n\n`test \"name\":` declares a run-time test. The name may be a string or a bare identifier. The body\nis an ordinary block, usually assertions. `ocelot test file.oc` runs every test in the program,\nincluding tests in imported modules.\n\n[source,ocelot]\n----\ntest \"addition\":\n    assert 1 + 1 == 2\n\ntest \"strings\":\n    var s = \"a\" + \"b\"\n    assert s == \"ab\"\n----\n\nThe test command injects a runner that calls each test through the runtime and prints\n`[ OK ]` or `[FAIL]` per test. `assert` is checked at run time; `static assert` is checked at\ncompile time.\n\n=== 6.9. Export and visibility\n\n`export` may prefix `const`, `fn`, `type`, `enum`, `trait`, and `extern fn`. Only exported\nitems are visible to other modules. Unexported declarations stay inside their module, and two\nmodules may reuse the same private names.\n\n[[modules]]\n== 7. Modules\n\nA file is a module. `use path` imports another file, and the last path segment becomes the\nqualifier used to reach its exported items:\n\n[source,ocelot]\n----\n# some/module.oc\nexport fn say(x str):\n    print(x)\n\n# main.oc\nuse some/module\n\nfn main():\n    module.say(\"hello\")\n----\n\n=== 7.1. Resolution\n\n* Paths are relative to the importing file. `use some/module` in `examples/main.oc` loads\n  `examples/some/module.oc`; the `.oc` extension is added automatically.\n* Relative paths may be written without quotes, using `.` and `..` components:\n  `use ./module` and `use ../sibling/module`.\n* A quoted path, `use \"some/module\"`, is also accepted and split on `/`.\n* A directory containing `mod.oc` is a module entry point: `use some/module` loads\n  `some/module/mod.oc` when `some/module` is a directory.\n* `std` is reserved. `use std/json` loads the compiler's bundled `ocelib/json/mod.oc` and never\n  resolves relative to the importing file. `use std` on its own is `E0406`.\n* The qualifier is the last path segment: `some/module.oc` is called as `module`, and\n  `std/json` is called as `json`.\n* Modules are loaded transitively. Cycles (`E0404`), duplicate imports (`E0403`), two files\n  imported under the same name (`E0405`), and unreadable modules (`E0401`) are errors.\n* Qualified names are resolved at load time. `module.say(...)` becomes a unique internal name\n  that the C backend mangles, so there is no run-time lookup.\n\nThe standard-library root is discovered in this order: the `OCELIB` environment variable, an\n`ocelib` directory beside the compiler executable, `ocelib` in the current directory, then the\n`ocelib` directory of the build tree. If none is found, `use std/...` is `E0407`.\n\n`import` is accepted as a synonym for `use`.\n\n=== 7.2. Qualified names\n\nExported types, traits, and constructors are referred to with the module qualifier:\n\n[source,ocelot]\n----\n# shapes.oc\nexport type Point:\n    x i32\n    y i32\n\nexport trait Named:\n    pure fn name(s Self) str\n\n# main.oc\nuse shapes\n\nfn label(T)(x T) str where T: shapes.Named:\n    return \"named\"\n\nfn main():\n    var p = shapes.Point(1, 2)\n    var q shapes.Point = p\n----\n\nAn imported module's exported trait may be implemented for a local type with the qualified name:\n`inst shapes.Named of MyType:`.\n\n=== 7.3. Name mangling\n\nThe C backend mangles module-qualified names so that two modules can define the same private\nname. The module component is the sanitised file stem. A local function `add` in `hi.oc`\nbecomes `hi__fn_add`; a function `sqrt` reached through `use math` becomes\n`hi__mod_math_fn_sqrt`. Generic instantiations append their type arguments, for example\n`hi__fn_add__i32`. The full scheme is given in <<c-backend>>.\n\n[[effects]]\n== 8. Effects and purity\n\nOcelot enforces one effect annotation: `pure`.\n\nA `pure fn` has no observable side effects. It may only call other `pure` functions and may not:\n\n* write through a reference, vector, slice, or managed buffer;\n* perform I/O, including `print`, `panic`, file access, or `:io.*`;\n* call `spawn` or `join`;\n* access atomics, locks, or channels;\n* call an `extern` function or a function value;\n* use a `with` block or a `:builtin` call.\n\nA violation is `E0421`. Because Ocelot has no mutable global variables and no closures, effects\nflow only through parameters, so the checker can reason about a `pure` call precisely.\n\nPurity has two consumers. First, a `pure fn` (or `static fn`) called with constant arguments is\nfolded at compile time (<<ctfe>>). Second, a `par for` body may freely contain `pure` calls,\nbecause they cannot write shared state (<<race-checker>>).\n\nThere is no `io` effect annotation and no effect inference. Functions without `pure` may perform\nany effect; the checker tracks purity only where it is declared, and purity is not propagated to\ncallers. `static fn` is not implicitly pure, so calling one from a `pure fn` is `E0421`.\n\n[[concurrency]]\n== 9. Concurrency\n\nConcurrency is part of the language. `par for`, `spawn`, `chan`, `atomic`, `lock`, `with`, and\nthe opt-in FSP processes/groups (`pro`, `group`) are understood by the checker and lowered by\nthe compiler. The runtime implementation is described in <<runtime>>.\n\n=== 9.1. Parallel loops\n\n`par for x in expr:` has the shape of a range loop, but its iterations may run on different\nworkers. It accepts `range` expressions only.\n\n[source,ocelot]\n----\nvar xs = vec(f64)(1_000_000)\npar for i in range(xs.len):\n    xs[i] = sqrt(i as f64)\n----\n\nThe loop variable is an independent `usize` in each iteration. Iteration order is not specified,\nand a loop with few iterations runs serially as an optimization, so a program must not depend on\neither.\n\n[[race-checker]]\n=== 9.2. Race checking\n\nA `par for` body is checked for shared writes at compile time. It may write only:\n\n. through the loop index, to a location that depends on the index, such as `xs[i]`;\n. to a variable named by a `reduce` clause;\n. through an `atomic` or a `lock`.\n\nWriting to any other local is `E0412`. Reads of shared values are allowed but must not race with\nwrites; the checker follows access paths, so `xs[i] = xs[i] + 1` is accepted while\n`xs[i] = xs[i - 1]` is rejected as a cross-iteration read. Writes through `xs[0]` (a constant\nindex), `xs.push(...)`, struct fields, and `match` arms are checked. `spawn` and `join` are\nrejected inside a `par for` (`E0414`, `E0415`); nested parallel constructs are rejected\n(`E0416`). A runtime or external call in the body is rejected (`E0417`) because the compiler\ncannot prove it free of shared writes. There is no `par unsafe for` escape hatch in this\nimplementation.\n\nThe analysis tracks an affine index of the form `a*i + b`. A write to a root (vector, field, or\nlocal) is safe when its affine differs from every write of the same root, and reads are rejected\nwhen they alias a different affine of the same root. Calls to non-`pure` functions are treated\nas writing every ref-containing argument. Calls to `pure` functions are trusted. Reads of\nlengths (`vec.len`, `slice.len`, `chan.len`) are not recorded as reads.\n\n=== 9.3. Reductions\n\nA `reduce` clause names an existing variable and one of `+`, `-`, `*`, or `/`. Each worker\naccumulates a private partial, and the partials are combined when the loop finishes:\n\n[source,ocelot]\n----\nvar total = 0\npar for i in range(xs.len) reduce(+: total):\n    total += xs[i]\n\nvar product = 1.0\npar for i in range(xs.len) reduce(*: product):\n    product *= xs[i]\n----\n\nThe reduction variable must exist before the loop (`E0413`) and must be numeric. The checker\ndoes not verify that the body actually updates it or that the operator matches the writes. Start\nsums at `0`, products at `1`; subtraction and division are order-dependent. Floating-point\nreductions may differ between runs unless the program is built with `-deterministic`.\n\n[[par-block]]\n=== 9.4. Task blocks\n\n`par:` groups tasks:\n\n[source,ocelot]\n----\npar:\n    task: load_assets()\n    task: build_index()\n----\n\nOnly expression statements in the block become tasks; the parser drops other statements. In the\ncurrent implementation the tasks are evaluated sequentially in source order, so a `par:` block\ngains parallelism only when its tasks are themselves `spawn` expressions. There are no\nstack-allocated task frames.\n\n=== 9.5. Spawning and futures\n\n`spawn f(args)` starts a call on a worker and returns `Future(T)`:\n\n[source,ocelot]\n----\nvar a = spawn fib(35)\nvar b = spawn fib(36)\nprint(a.join() + b.join())\n----\n\nArguments are evaluated before the spawned call starts. `join()` waits for completion and\nreturns the call's value. A call that returns `void` produces `Future(void)`, and `join()` on it\nis used as a statement.\n\nFutures are linear: `join()` consumes the future. Joining it twice, or using it after the join, is\n`E0423`; branch checking keeps joins in mutually exclusive branches separate, while a join that\nmay happen on only some paths is still treated conservatively. A local future created by\n`var f = spawn ...` must be joined on every path through the function, otherwise `E0427` is\nreported. Returning a future, assigning it into a field or container, or returning it from a\nfunction transfers ownership and satisfies the check. A bare `spawn f(...)` expression statement\nis an explicit detach and leaves the future unjoined by design. Linearity is tracked for plain\nlocal variables and simple aliases, not for futures stored in fields or containers.\n\nThe runtime starts each spawned call on a fresh OS thread and `join` blocks the caller until it\nfinishes. It does not steal or run other tasks while waiting.\n\n=== 9.6. Channels\n\n`chan(T)(capacity)` creates a bounded MPMC channel. `send` blocks while full; `recv` blocks while\nempty and returns `Option(T)`; after `close`, `recv` drains the queue and then yields `None`.\n`len` reports the queued count. Sending on a closed channel aborts the program. Closing wakes\nblocked receivers.\n\n[source,ocelot]\n----\nfn producer(jobs chan(i32)):\n    for i in range(4):\n        jobs.send(i)\n    jobs.close()\n\nfn main():\n    var jobs = chan(i32)(16)\n    var f = spawn producer(jobs)\n    var total = 0\n    for:\n        var job = jobs.recv() else:\n            break\n        total += job\n    f.join()\n    print(total)\n----\n\n=== 9.7. Atomics and locks\n\n`atomic(T)(value)` supports `load()`, `store(v)`, and `add(d)`; `add` returns the new value.\n\n[source,ocelot]\n----\nvar positives = atomic(usize)(0)\npar for i in range(xs.len):\n    if xs[i] > 0:\n        positives.add(1)\nprint(positives.load())\n----\n\n`lock(T)(value)` supports `get()` and `set(v)`, each holding the lock for that call. A compound\nupdate needs a `with` block, `lock.update(f)`, or a higher-level helper from `std/sync`:\n\n[source,ocelot]\n----\nvar state = lock(i32)(0)\n\nwith state as value:\n    value = value + 1\n\nstate.update(bump)      # fn(T) T; returns the new value\n----\n\nBecause `get()` and `set()` are separate critical sections, `state.set(state.get() + 1)` is not\natomic. `return`, `break`, and `continue` cannot escape a `with` block.\n\n=== 9.8. Determinism and serial fallback\n\n`-deterministic` selects static contiguous chunking and an ordered combination, so\nfloating-point reductions are reproducible. If the target has no thread support, or\n`-threads none` is given, `par for` lowers to a plain loop and `spawn` runs inline; results are\nunchanged and parallelism is lost. The collector and scheduler are described in <<runtime>>.\n\n[[fsp]]\n=== 9.9. Processes (`pro`)\n\nA `pro` declaration defines a finite-state process that owns channel endpoints and communicates\nonly through them. The FSP layer is opt-in; the words `pro`, `group`, `state`, `on`, `after`,\n`closed`, `hold`, `ignore`, `go`, `stop`, `link`, `run`, `check`, `recv`, and `send` are\ncontextual and remain ordinary identifiers elsewhere. The full grammar and worked example are\nin `docs/FSP_MAIN.adoc`.\n\n[source]\n----\npro_decl      = \"pro\" IDENT \"(\" params \")\" \":\" NL INDENT\n                  [docstring]\n                  { disposition }\n                  state_decl+\n                DEDENT\n\ndisposition   = (\"hold\" | \"ignore\") IDENT NL\nstate_decl    = \"state\" IDENT [ \"(\" params \")\" ] \":\" NL INDENT state_body DEDENT\nwait_body     = { disposition } { wait_clause }+\nwait_clause   = \"on\" IDENT \":\" NL INDENT arm+ DEDENT\n              | \"on\" IDENT \".\" \"send\" \"(\" expr \")\" \":\" block\n              | \"after\" expr \":\" block\narm           = ( VARIANT [ \"(\" (IDENT | \"_\") \")\" ] | \"closed\" ) \":\" block\nstep_body     = { statement }\ntransition    = \"go\" IDENT [ \"(\" args \")\" ] | \"stop\"\nendpoint_type = ( \"recv\" | \"send\" ) \"chan\" \"(\" type \")\"\n----\n\nA process parameter may be an ordinary value or a channel endpoint qualified with `recv` or\n`send`. Endpoints cannot escape: they cannot be stored, captured, passed to ordinary functions,\nor returned (`E0507`). Inside a process, a `recv` endpoint is used by `on ch:` and by `hold` /\n`ignore`; a `send` endpoint is used by `on ch.send(v):`, by `ch.send(v)` in step states, and by\n`ch.close()`. Passing a channel from ordinary code hands over the corresponding end; each local\nchannel binding can supply at most one `recv` end and one `send` end.\n\nProcesses have no mutable process-level variables. Values travel between states only through\nstate parameters, which are read-only bindings. The first declared state is the initial state\nand must be parameterless (`E0513`); use a parameterless step state to choose initial values.\n\nA state is either a *waiting state* or a *step state* (`E0504`):\n\n* A waiting state blocks on a set of `on` and `after` clauses. `on ch:` must be exhaustive over\n  the enum element type and include `closed:` (`E0505`). The channel element type must be an\n  enum (`E0510`). Each channel may appear at most once in `on`, and there may be at most one\n  `after` clause (`E0509`).\n* Every `recv` endpoint of a process must be accounted for in each waiting state by `on`,\n  `hold` (leave queued), or `ignore` (discard messages and close signals) (`E0506`). Process-level\n  `hold`/`ignore` declarations provide defaults that states override; conflicting dispositions\n  are `E0512`.\n* `after expr:` is an `i64` millisecond timeout evaluated on entry to the state. It runs if no\n  other clause fires; re-entering the state resets it.\n* A step state runs sequential statements and does not receive messages. Every control-flow path\n  in a state must end in `go` or `stop` (`E0501`), and no statement may follow a transition on\n  the same path (`E0502`). Loops, nested concurrency, `with`/`defer`, and `return`/`break`/\n  `continue` are rejected inside state bodies (`E0514`).\n* `go State(args)` must name an existing state with matching arguments (`E0503`). `stop`\n  terminates the process. On `stop`, every send endpoint still held is closed automatically, and\n  every recv endpoint is marked abandoned.\n* A `send` endpoint may be explicitly closed at most once. The checker propagates definite and\n  possible closed states across transitions in the process graph: a send or close after a\n  definitely closed endpoint is `E0507`, and one that may follow a close on some path is warning\n  `E0516`. Unreachable states are warned with `E0508`, and a bare `send` in a step state is\n  warned with `E0511`.\n\nA `pro` is started with `spawn` and returns `Future(void)`; it is not callable as an ordinary\nvalue or function (`E0311`). Calling a `pro` or `group` without `spawn` is rejected, and endpoint\narguments must be local channel bindings.\n\n=== 9.10. Groups (`group`) and model checks\n\nA `group` composes process instances and hidden point-to-point links:\n\n[source]\n----\ngroup_decl   = \"group\" IDENT \"(\" params \")\" \":\" NL INDENT\n                 [docstring]\n                 [ \"link\" \":\" NL INDENT { IDENT \"=\" \"chan\" \"(\" type \")\" \"(\" INT \")\" NL } DEDENT ]\n                 \"run\"  \":\" NL INDENT { IDENT \"=\" IDENT \"(\" args \")\" NL } DEDENT\n                 [ \"check\" \":\" NL INDENT { check NL } DEDENT ]\n               DEDENT\n\ncheck        = \":fsp.deadlock_free\" \"(\" \")\"\n             | \":fsp.terminates\" \"(\" \")\"\n             | (\":fsp.reachable\" | \":fsp.never\") \"(\" IDENT \".\" IDENT \")\"\n----\n\nThe `check:` entries are compiler builtins in the `:fsp.*` namespace and are only valid\ninside a `group`'s `check:` block.\n\nEach `link:` entry names a channel with element type and literal capacity at least 1. After\nflattening nested groups, every link must have exactly one sender and one receiver, matching\nelement types, and a unique name (`E0602`). Each `run:` entry creates an instance of a `pro` or\nnested `group`; unknown or recursive callees, duplicate instance names, wrong arity/types, and\nunbound arguments are `E0601`. A group boundary endpoint must be forwarded to exactly one\ninstance (`E0603`). `check:` targets must name an immediate `pro` instance and one of its states\n(`E0609`). A group is started with `spawn` and returns `Future(void)`; it stops when all\ninstances stop.\n\nFor every `group`, the compiler checks structural rules and then explores the product state\nmachine of the flattened instances up to an implementation-defined bound (`E0608`). The model\ntracks each instance's current state, the FIFO sequence of variant tags in each link, and each\nlink's closed/abandoned status. State parameters and payloads are abstracted away; data-dependent\nbranches (`if`, `match`, `else:` unwraps) are treated as nondeterministic choices. Each branch of\na step or handler block is explored as a separate path, preserving the order of sends and closes\non that path, so conditional sends do not occur together in one abstract step. `after` is\ntreated as an always-enabled alternative, and calls to ordinary functions are atomic and\nassumed to terminate. Group boundary parameters are assumed to be driven arbitrarily by the\nenvironment (it may send, close, or stop at any time).\n\nThe always-on behavioural checks are:\n\n[cols=\"1,4\",options=\"header\"]\n|===\n| Code | Rule\n| `E0604` | Reachable deadlock: at least one instance is running, every running instance is blocked, and no `after` or `ignore` step can fire.\n| `E0605` | Reachable send to a link whose receiver has stopped.\n|===\n\nA step-state send on a full or closed link is blocked for the model. An instance that has\nreached `stop` is finished rather than blocked, so all instances stopping is normal termination.\nOptional `check:` entries add `:fsp.deadlock_free()`, `:fsp.terminates()` (`E0606`, every maximal\nrun reaches all stopped), `:fsp.reachable(i.S)` and `:fsp.never(i.S)` (`E0607`). Reported model\nerrors include a trace of the steps that reach the offending state or transition.\n\n=== 9.11. Concurrency diagnostics\n\n[cols=\"1,4,1\",options=\"header\"]\n|===\n| Code | Rule | Severity\n| `E0501` | A path through a state ends without `go` or `stop`. | error\n| `E0502` | Statement after `go` or `stop` on the same path. | error\n| `E0503` | `go` target unknown, or argument count or type mismatch. | error\n| `E0504` | State mixes `on`/`after` with statements, or is a waiting state with no wait clause. | error\n| `E0505` | `on` is not exhaustive (missing/duplicate variant, missing `closed`, or wrong binding). | error\n| `E0506` | Waiting state does not account for a `recv` endpoint. | error\n| `E0507` | Endpoint misuse: wrong direction, escape, consumed end, non-local argument, or use/close after close. | error\n| `E0508` | State is unreachable from the initial state. | warning\n| `E0509` | More than one `after`, or a channel appears in two `on` clauses of a state. | error\n| `E0510` | `on` on a channel whose element type is not an enum. | error\n| `E0511` | Bare `send` in a step state. | warning\n| `E0512` | Conflicting dispositions for one channel at one level. | error\n| `E0513` | Initial state has parameters. | error\n| `E0514` | Disallowed construct in a `pro` state. | error\n| `E0515` | Duplicate state name or duplicate state/pro parameter name. | error\n| `E0516` | Send endpoint may be used or closed after a possible earlier close. | warning\n| `E0601` | Invalid instance: unbound/extra argument, unknown or recursive callee, duplicate name, or type mismatch. | error\n| `E0602` | Invalid link: wrong sender/receiver count, element type mismatch, capacity below 1, or duplicate name. | error\n| `E0603` | Boundary endpoint forwarded zero times or more than once, or wrong direction/type. | error\n| `E0604` | Deadlock reachable (trace attached). | error\n| `E0605` | Send to stopped receiver reachable (trace attached). | error\n| `E0606` | `terminates` violated (trace attached). | error\n| `E0607` | `reachable` or `never` violated (trace attached). | error\n| `E0608` | State-space bound exceeded. | error\n| `E0609` | Unknown or invalid `check` target. | error\n|===\n\n[[ctfe]]\n== 10. Compile-time evaluation\n\nOcelot evaluates a subset of the language before emission. Compile-time code runs on typed\nvalues in an interpreter inside the compiler.\n\n=== 10.1. Constant expressions\n\n`const` declarations are evaluated at compile time. `pure fn` and `static fn` called with\nconstant arguments are folded automatically.\n\n[source,ocelot]\n----\nconst N = 1 << 10\n\npure fn fib(n u32) u32:\n    if n < 2:\n        return n\n    return fib(n - 1) + fib(n - 2)\n\nconst FIB = fib(10)\n----\n\n=== 10.2. `static` and `comptime`\n\n`static` and `comptime` are synonyms in statements and expressions. The forms are:\n\n[cols=\"1,2\",options=\"header\"]\n|===\n| form | meaning\n| `static if cond:` | keep only the taken branch\n| `static for x in expr:` | unroll a constant range\n| `static assert expr` | check at compile time\n| `static expr` | evaluate an expression at compile time\n| `comptime if` / `comptime for` / `comptime assert` / `comptime expr` | aliases\n| `static fn` | a function callable at compile time\n|===\n\n[source,ocelot]\n----\nstatic if target.os == \"linux\":\n    print(\"linux\")\nelse:\n    print(\"other\")\n\nstatic for i in range(4):\n    print(i)\n\nstatic assert N == 1024\nvar folded = comptime 2 * 3\n----\n\n`static for` unrolls a constant `range(...)`; its body is checked once per iteration with the\nloop variable bound to a constant `i32`. A non-constant range is `E0902`. `static if` checks only\nthe selected branch. `static assert` on a false or non-constant condition is `E0903`. A\n`static`/`comptime` condition that is not constant is `E0900`. A failed comprehension is\n`E0901`. The interpreter has a tick budget and a recursion-depth limit, so deeply recursive\ncompile-time code can fail.\n\n=== 10.3. Target facts\n\nThe static names `target.os` and `target.arch` are compile-time strings derived from `-target`,\nor from the host when it is absent. They are ordinary values in static conditions:\n\n[source,ocelot]\n----\nstatic if target.os == \"linux\":\n    ...\nstatic if target.arch == \"arm64\":\n    ...\n----\n\nAt module top level, `static if` is resolved by the loader with a smaller evaluator that\nunderstands booleans, comparisons over integers and strings, and the names `os`, `arch`,\n`target.os`, and `target.arch`.\n\n=== 10.4. Limits\n\nCompile-time code cannot perform runtime I/O. Runtime calls, `spawn`, `join`, FFI, `with`, and\n`match` are rejected in a static context. The one compile-time file read is `:embed(path)`,\nwhich embeds the file's contents as a `str` constant. `static`-built reference data is emitted\nas static C data with an immortal header, and static evaluation emits the GC type descriptors\nand pointer bitmaps it needs. There is no `static error(...)` statement.\n\n[[memory]]\n== 11. Memory management\n\nOcelot uses a tracing collector for `ref` values, vectors, slices, strings, channel objects, and\nother traced objects. There is no manual `free` and no ownership annotation. The collector is\nstop-the-world and parallel; precise root frames are supplemented by a conservative native-stack\nscan, and heap edges are precise.\n\n[NOTE]\n====\nThis chapter describes the collector in `runtime/ocrt.c` as implemented. The runtime is a\nblock-structured, line-marked heap with side metadata and an optional evacuation pass. It is not\na byte-for-byte reproduction of any published collector, and it differs from earlier sketches in\nthis repository in several important respects.\n====\n\n=== 11.1. Heap layout\n\nThe heap is a single reserved virtual range. It defaults to 384 MiB and is controlled at run\ntime by `OC_HEAP_MB` (minimum 16 MiB); reservation is halved up to four times if the operating\nsystem refuses the request. On Linux the range is reserved with `mmap(PROT_NONE, MAP_NORESERVE)`\nand committed lazily in 2 MiB groups with `mprotect`.\n\n[cols=\"1,2,3\",options=\"header\"]\n|===\n| unit | size | notes\n| block | 32 KiB | allocation and reclamation unit\n| line | 256 B | marking unit; 128 lines per block\n| large object | greater than 8 KiB | allocated with `malloc`, tracked in a side table\n| header | 8 B | `u32 type_id` and `u32 aux`\n| alignment | 16 B | object start alignment\n|===\n\nAll metadata is in side tables, indexed by address: a `BlockMeta` array with hole counts and\nstate, a byte per line for the current marking epoch, an object mark bitmap (one bit per 16 B),\nand an object-start bitmap used to resolve interior pointers. Blocks stay payload-only. The\nobject-start bitmap is set on every allocation, so the fast path does pay one atomic bit store.\n\nLarge objects are not taken from the reserved range; they are separately allocated and recorded\nso that a conservative pointer can find them.\n\n=== 11.2. Object layout\n\nAn object begins with an 8-byte header storing a 32-bit type descriptor index and 32 bits of\nauxiliary data. For array-like objects the low 28 bits of `aux` hold the element count; the top\nbits hold the `LARGE`, `PINNED`, `FORWARDED`, and `BUSY` flags. The type descriptor table records\nthe size, element stride, scan kind, pointer offsets, and element descriptor.\n\nThe scan kinds are `NOSCAN`, `OFFSETS`, `PTRARRAY`, and `OBJARRAY` (`runtime/ocrt.h`). `NOSCAN`\nobjects contain no references and are never scanned. `PTRARRAY` and `OBJARRAY` describe vectors\nand slices whose element type determines scanning. `vec(f64)` data is therefore never traced,\nwhile `vec(ref T)` data is.\n\n`str` is a traced, NUL-terminated byte object with a true byte length. `vec(T)` and `[]T` are\ntraced wrapper objects pointing at a traced backing store. `chan`, `atomic`, and `lock` also\nhave runtime object headers and descriptors. Payload-carrying enums are represented as a tag and\na union; payload-free enums are plain `int32_t` values.\n\n=== 11.3. Allocation\n\nAllocation enters the runtime through `oc_alloc(type_id)`, an out-of-line call. For objects up to\n8 KiB it bumps a thread-local cursor inside the current block, marks the used lines with the\ncurrent epoch, sets the object-start bit, and writes the two header words. `make T(...)`\ninitialises fields explicitly, so no zeroing is required; `vec` storage and `:mem.alloc` are\nzeroed by their constructors.\n\nWhen the current block is exhausted, a slow path searches for a hole using the line-epoch bytes,\nmemories the hole, and acquires a block from the recyclable list, then the free list, then the\nfresh committed range. A collection is triggered when the allocation threshold is crossed. The\nfirst collection threshold is 4 MiB; after each cycle it becomes `1.5 × live bytes` with a 4 MiB\nminimum. `OC_GC_STRESS=n` forces a collection every `n` slow paths.\n\n=== 11.4. Collection and marking\n\nA collection stops the world, bumps the epoch, clears the mark and start bitmaps, and marks from\ntwo root sources:\n\n. precise root frames published by generated code, which describe each traced local;\n. a conservative scan of each mutator's native stack (disable with `OC_GC_CONSERVATIVE=0`).\n\nLive futures are also scanned precisely. Mark workers are OS threads created for that collection;\ntheir count is `OC_GC_WORKERS`, defaulting to the CPU count and clamped to 16. Each worker has a\nspin-locked local work deque; idle workers steal one object at a time. Marking an object sets\nits mark bit with `atomic_fetch_or`, marks its lines with the epoch, and scans children according\nto the descriptor. Child loads are prefetched. Conservative hits pin the containing object so it\nwill not move.\n\n=== 11.5. Reclamation and evacuation\n\nReclamation is an eager sweep over every allocated block, distributed across workers. Each block\ncounts live lines against the current epoch, then becomes free (no live lines), full, or\nrecyclable. Dead object-start bits are cleared. Large objects are freed and the large table is\ncompacted. Recyclable blocks are kept on one LIFO list; they are not ordered by hole count.\nSurplus committed memory is decommitted when the committed range exceeds the used range by more\nthan 4 MiB.\n\nOpportunistic evacuation is available when `OC_GC_EVAC=1` (off by default). The collector selects\nup to 64 recyclable blocks with a small live fraction, copies precise objects into free blocks,\ninstalls forwarding pointers, and pins conservative-root objects. Verification (`OC_GC_VERIFY=1`\nor `-gc-verify`) checks precise roots, object sizes, line marks, and scanned children after each\ncollection.\n\n=== 11.6. Safepoints\n\nA global read-mostly flag indicates that a collection is pending. Generated code calls\n`oc_safepoint()` at every function entry and on every loop iteration; the current implementation\ndoes not strip-mine polls or elide loops with small trip counts. At a poll a thread publishes\nits stack pointer and parks until the collection finishes. Threads waiting in the runtime's\nfutex-based channels and joins bracket the wait as a native section; calls to user `extern`\nfunctions are not bracketed.\n\n[[runtime]]\n== 12. Runtime and platform layer\n\nThe runtime is portable C11 in `runtime/`. It consists of `ocrt.c` (collector, scheduler,\nchannels, atomics, locks, I/O support), `ocrt.h` (the interface seen by generated C),\n`ocpal.h` (the platform abstraction layer), and one PAL implementation.\n\n=== 12.1. Platform abstraction layer\n\nOnly `ocpal_*.c` includes OS headers. The PAL API covers virtual memory, threads, stack bounds,\nCPU count, parking, yielding, and a monotonic clock:\n\n[source,c]\n----\nvoid*    oc_pal_reserve(size_t n, size_t align);\nbool     oc_pal_commit(void* p, size_t n);\nvoid     oc_pal_decommit(void* p, size_t n);\nvoid     oc_pal_release(void* p, size_t n);\n\noc_thread oc_pal_spawn(void (*fn)(void*), void* arg, size_t stack);\nvoid      oc_pal_join(oc_thread t);\nvoid      oc_pal_stack_bounds(void** lo, void** hi);\nunsigned  oc_pal_ncpu(void);\n\nvoid oc_pal_wait(oc_atomic_u32* a, uint32_t expect, uint64_t timeout_ns);\nvoid oc_pal_wake(oc_atomic_u32* a, int n);\nvoid oc_pal_yield(void);\n\nuint64_t oc_pal_now_ns(void);\n----\n\nThe bundled backends are `linux` and `none`. The driver selects `linux` for Linux targets and\n`none` for everything else, unless `-threads` forces one. With `none`, `par for` lowers to a\nplain loop, `spawn` runs inline, and the collector marks serially. Other backend names from older\nsketches (`win32`, `darwin`, `bsd`, `wasm`, `c11`) are not implemented in this tree. `ocrt.c`\ndoes contain Windows branches for file, process, and random APIs, but there is no Windows PAL.\n\nOn Linux, reserve is `mmap`, commit is `mprotect`, decommit is `madvise(MADV_DONTNEED)` plus\n`mprotect`, threads are `pthread_create`, CPU count honours the affinity mask, stack bounds use\n`pthread_getattr_np`, and parking is raw private futex wait/wake. The `none` backend reserves\nwith `calloc`, runs spawns synchronously, and makes parking a no-op.\n\n=== 12.2. Execution model\n\nThe runtime has no persistent worker pool. `par for` computes a grain of\n`n / (8 × CPUs)` (minimum 64) and runs serially when there is one CPU, when `n < 1024`, or when\n`n < 2 × grain`. Otherwise it starts up to 15 worker threads and lets the calling thread work as\nwell; chunks are claimed from an atomic counter. `-deterministic` replaces the shared counter\nwith one static contiguous range per worker.\n\nReductions follow the same serial/parallel decision. Each worker gets a zeroed partial slot,\naccumulates into it, and the slots are combined in a linear fixed-order loop. Partial slots are\nnot cache-line padded. `spawn` creates a future object, starts a thread, and records the future\nin a global list so the collector can scan it. `join` spins and futex-waits on the future's done\nflag, joins the thread, copies the result, and frees the future. If thread creation fails, the\ncall runs inline.\n\n`par:` blocks are evaluated sequentially by lowering, as described in <<par-block>>.\n\n=== 12.3. Channels, atomics, and locks\n\nChannels are bounded ring buffers with a spin lock, two futex sequence words (`data_seq`,\n`space_seq`), and a closed flag. `send` blocks on `space_seq` when full, writes, bumps\n`data_seq`, and wakes; `recv` blocks on `data_seq` when empty, and returns \"closed\" only when the\nchannel is closed and drained. Sends on a closed channel abort. `close` wakes both words.\n\nAtomics are a heap cell plus an `atomic_flag` spin lock; `load`, `store`, and `add` take the lock\naround the operation. Locks are the same spin lock around a value; `with` lowers to enter, read\ninto a local, body, write back, and leave.\n\n=== 12.4. Generated program shape\n\nThe compiler writes `program.c`, `ocrt.c`, the chosen PAL, and headers into a temporary directory.\nIt compiles `ocrt.c` and the PAL to object files, cached by a hash of the runtime sources and\nbuild flags, then links them with `program.c`. The C compiler is invoked with `-w -std=c11 -O2\n-fno-strict-aliasing`, plus `-lpthread` for a non-`none` backend, `-lm`, and any libraries named\nby `extern from \"lib\"`. `-gc-verify` and `-deterministic` add their `-D` definitions. `-keep`\npreserves the build directory.\n\n`jit` prefers `tcc` when the target uses the `none` backend and a `tcc` executable is available,\nand otherwise falls back to the configured C compiler. The TCC path compiles the program and the\nruntime in a single invocation using a `stdatomic.h` shim.\n\n=== 12.5. Runtime environment\n\n[cols=\"1,2\",options=\"header\"]\n|===\n| variable | effect\n| `OCELIB` | overrides the location of the standard library (loader)\n| `OC_HEAP_MB` | heap reservation in MiB (default 384, minimum 16)\n| `OC_GC_WORKERS` | mark and sweep worker count (default CPU count, maximum 16)\n| `OC_GC_STRESS` | collect every `n` allocation slow paths\n| `OC_GC_EVAC` | enable opportunistic evacuation (`1`)\n| `OC_GC_VERIFY` | run the heap verifier after each collection (`1`)\n| `OC_GC_CONSERVATIVE` | disable the conservative stack scan when set to `0`\n| `CC` | default C compiler used by the driver\n| `TCC` | TCC binary used by the JIT path\n|===\n\n`OC_THREADS` is not read by the current runtime.\n\n[[toolchain]]\n== 13. Toolchain and command line\n\n`ocelot` is the compiler driver. It loads modules, lexes, parses, checks, lowers to an internal\nIR, emits C, invokes the C compiler, and optionally runs the result.\n\n=== 13.1. Pipeline\n\n```\nsource → load `use` modules → lex (INDENT/DEDENT) → parse\n       → resolve names and `f(A)(B)` → typecheck, effects, and race checks\n       → monomorphise and static-evaluate → lower to IR\n       → emit C11 → cc -O0 (with runtime objects; pass `-opt:3` or\n         `-profile:release` for optimized runtime builds)\n```\n\nLoading and parsing happen once per module. The loader renames imported items and merges every\nmodule into one flat program before checking.\n\n=== 13.2. Commands\n\n[cols=\"1,3\",options=\"header\"]\n|===\n| command | effect\n| `ocelot file.oc` | same as `jit`: compile quickly and run\n| `jit` | compile and run, preferring `tcc` for single-threaded targets\n| `run` | compile and run\n| `build` | build an executable; use `-o:file` (or `-o file`) to name it\n| `test` | compile and run all `test` blocks\n| `prof` | compile, run, and profile every function; arguments after `--` (or after the file) are passed to the program\n| `emit-c` | print the generated C\n| `emit-ir` | print the lowered IR\n| `ast` | print the parsed syntax tree\n| `explain CODE` | print the long-form explanation for an error code\n| `fmt [file or dir]` | format a source file, a directory in place, or stdin with `-`; `-o -` writes stdout\n| `lint [file or dir]` | report lint findings as JSON\n| `doc [file or dir]` | write a static HTML documentation site; `-md` also writes Markdown\n| `ref` | write `OCELOT_LANGUAGE_REFERENCE.adoc` to the current directory\n| `lsp` | run the language server over stdin/stdout for editor integration\n| `doctor` | print compiler, host, memory, standard-library, C-toolchain, and Git information\n|===\n\n`build` writes its executable to `-o` when given; otherwise it places it inside the temporary\nbuild directory, which is deleted at the end unless `-keep` is used. `emit-c` and `emit-ir`\nprint to standard output and ignore `-o`.\n\n`lint` reports L001 for verbose matches, L002 for redundant `void` return types, and L003 for\nnested `Option`/`Result` matches that can use guard-style `else` unwrapping. `-fix` applies the\nsafe rewrites in place.\n\n`ref` reports the active standard library and writes a self-contained AsciiDoc reference. The\nfile begins with a document header and copies of this specification's chapters, followed by a\ngenerated chapter for every module under the active `ocelib`.\n\n=== 13.3. Flags\n\nAll flags use a single dash. Flags that take a value use a colon, for example `-cc:clang`.\n`-o` also accepts the detached form (`-o file`). Flags go before the file name. Builds use the\n`dev` profile (`-O0`) by default; runtime optimization is opt-in with `-profile:release` or\n`-opt:3`.\n\n[cols=\"1,3\",options=\"header\"]\n|===\n| flag | meaning\n| `-o:file`, `-o file` | output path for `build`\n| `-cc:compiler` | C compiler to invoke (default `$CC` or `cc`)\n| `-l:library` | link an extra system library\n| `-target:os/arch` | set the compile-time target facts and choose a PAL for the OS\n| `-src-target:os.arch` | emit a self-contained C source bundle for the target instead of building an executable\n| `-threads:backend` | force a PAL backend (`linux` or `none`)\n| `-profile:name` | build profile: `dev` (default) or `release`\n| `-opt[:0-3]` | C optimization level; default `0`, bare `-opt` means `2`\n| `-native` | add `-march=native` to the C compiler\n| `-deterministic` | static chunking and ordered reductions\n| `-gc-verify` | build with the heap verifier enabled\n| `-prof` | instrument functions for profiling\n| `-diag:fmt` | `pretty` (default), `short`, or `json` diagnostics\n| `-ascii` | plain-ASCII diagnostic frames\n| `-color:mode` | `auto` (default), `always`, or `never`\n| `-errtrace` | accepted; reserved for fuller traces (no effect in this build)\n| `-werror` | promote warnings to errors (no warnings are currently emitted)\n| `-keep` | keep the generated C build directory\n| `-w` | write `fmt` output back to the source file\n| `-fix` | apply lint fixes in place\n| `-md` | also write Markdown documentation from `doc`\n| `-v`, `-version` | show the compiler version and embedded git commit\n| `-vv`, `-vvv` | show stage progress; `-vvv` emits one JSON line per stage\n|===\n\n`-target` does not pass an architecture flag to the C compiler. It changes `target.os` and\n`target.arch` for static evaluation and selects the PAL based on the OS component. `isize` and\n`usize` always follow the compiler host, not the requested target.\n\n[[c-backend]]\n=== 13.4. C backend\n\nEmitted C begins with the standard integer, boolean, size, string, and math headers plus\n`ocrt.h`. It defines the program's types and GC type-descriptor table, prototypes, functions, and\na `main` that initialises the runtime. Generics are fully monomorphised: every instantiation is a\nseparate C function or struct with a mangled name. Locals whose type contains references are\ndeclared `volatile` and registered in a precise root frame.\n\nThe mangling scheme is:\n\n* `sanitise(module) + \"__\" + \"fn_\" + sanitise(name)`, then `\"__\" + mangle(type)` for each type\n  argument. The module is the sanitised file stem.\n* A qualified reference `alias.item` becomes\n  `sanitise(module) + \"__mod_\" + sanitise(alias) + \"_fn_\" + sanitise(item)`.\n* Structs and enums use the same function-style prefix.\n* Outlined parallel helpers append `_par<n>`, `_reduce<n>`, or `_spawn<n>` to the enclosing\n  function's mangled name.\n\n[cols=\"1,2\",options=\"header\"]\n|===\n| source | C name in `hi.oc`\n| `fn main()` | `hi__fn_main`\n| `fn add(T)(a T, b T) T` at `i32` | `hi__fn_add__i32`\n| `use math` then `math.sqrt` | `hi__mod_math_fn_sqrt`\n| `Pair(i32, str)` | `hi__fn_Pair__i32__str`\n| `vec(f64)` | `vec_f64`\n| the first `par for` in `main` | `hi__fn_main_par0`\n|===\n\nThe C type mapping is direct: `str` is `const char*`, `rune` is `uint32_t`, `ref T` and `ptr(T)`\nare `T*`, `vec`/`slice`/`chan`/`atomic`/`lock`/`future` are runtime struct pointers, and a\nvalue-type declaration becomes a `struct` whose first field is a `uint64_t` GC header.\n\n[source,c]\n----\n#include \"ocrt.h\"\n\nstatic inline int32_t hi__fn_some_func(int32_t x) {\n    return x + 40;\n}\n\nint main(int argc, char** argv) {\n    oc_set_args(argc, argv);\n    oc_rt_init();\n    hi__fn_main();\n    oc_rt_shutdown();\n    return 0;\n}\n----\n\nA `par for` is lowered to an outlined body plus a context struct and a runtime call:\n\n[source,c]\n----\ntypedef struct { oc_vec* xs; } hi__fn_main__ctx0;\n\nstatic void hi__fn_main_par0(void* c, size_t lo, size_t hi) {\n    oc_vec* xs = ((hi__fn_main__ctx0*)c)->xs;\n    for (size_t i = lo; i < hi; i++) {\n        double v = sqrt((double)i);\n        oc_vec_set(xs, i, &v, sizeof v);\n    }\n}\n\noc_parallel_for(0, xs->len, OC_AUTO, hi__fn_main_par0, &ctx);\n----\n\n[[diagnostics]]\n== 14. Diagnostics\n\nDiagnostics are the compiler's user interface. They are structured data and can be rendered as\npretty multi-line frames, one-line compiler output, or JSON for editors.\n\n=== 14.1. Formats\n\n* `-diag pretty` (default) prints source frames with one primary span, secondary labels, notes,\n  and an optional `help` line.\n* `-diag short` prints `file:line:col: error: message`, suitable for quickfix lists and CI.\n* `-diag json` prints structured objects for editors and language servers.\n* `-ascii` replaces Unicode frame characters with `|`, `-`, and `^`.\n* `-color auto` enables colour only on a terminal; `always` and `never` override it.\n\n`ocelot explain CODE` prints a long-form explanation for a subset of codes: `E0277`, `E0308`,\n`E0401` through `E0405`, `E0412`, `E0414` through `E0417`, `E0421`, `E0423`, `E0424`, `E0425`,\nand `E0901`. Other codes, including `E0427` and the FSP diagnostics `E05xx`/`E06xx`, print a\nnotice that no long-form explanation exists. `-errtrace` is accepted but currently has no\neffect.\n\n=== 14.2. Design rules\n\n. Say what it is, where, and why, in that order. The headline is one sentence; labels carry the\n  explanation.\n. Label the declaration site and the use site where both are available.\n. Prefer a mechanical `help:` line where the fix is obvious.\n. Never expose generated C. Mangled names are demangled for the user.\n. Keep stable error codes so documentation and `explain` stay useful.\n. Degrade gracefully when colour or Unicode is unavailable.\n\n=== 14.3. Error codes\n\n[cols=\"1,3\",options=\"header\"]\n|===\n| code | meaning\n| `E0002` | tab in indentation\n| `E0003` | inconsistent dedent\n| `E0004` | malformed hexadecimal, binary, integer, or float literal\n| `E0005` | unterminated string literal\n| `E0006` | malformed, non-scalar, or unterminated rune literal; bad `\\u{}` escape\n| `E0007` | unexpected character\n| `E0100` | expected a token\n| `E0101` | expected an identifier or member name\n| `E0102` | malformed expression or type\n| `E0103` | parameter is missing a type\n| `E0200` | duplicate type, enum, or constant\n| `E0201` | unknown type\n| `E0202` | unknown name, function, builtin, or external function\n| `E0205` | bad program shape: no `main`, bad `main`, or top-level statements plus `main`\n| `E0206` | `main` must return nothing or an integer\n| `E0207` | constant depends on itself\n| `E0208` | initialiser is not a compile-time constant\n| `E0209` | wrong type-argument arity for `vec`, `Future`, `ptr`, `chan`, `atomic`, `lock`, `ref`\n| `E0211` | `Self` outside a trait implementation\n| `E0212` | wrong number of type arguments for a function, struct, or enum\n| `E0213` | could not infer all type arguments, or unbound instance generic\n| `E0214` | enum requires type arguments\n| `E0215` | enum has no such variant\n| `E0216` | payload variant used as a bare value\n| `E0277` | trait bound not satisfied\n| `E0300` | `var` needs a type or initialiser; `else` needs an initialiser\n| `E0301` | missing return value\n| `E0303` | `break` or `continue` outside a loop\n| `E0304` | assignment to an unknown variable\n| `E0305` | `range` expects one or two arguments\n| `E0306` | loop iterable is not `range(...)`\n| `E0307` | constant index out of range\n| `E0308` | type mismatch, unindexable value, or out-of-range literal\n| `E0309` | type has no such field or member\n| `E0310` | `alloc`/`alloc_uninit` replaced by `:mem.alloc`/`:mem.allocu`\n| `E0311` | generic function used as a value, or value is not callable\n| `E0313` | prelude builtin argument error\n| `E0314` | constructor arity or allocator restriction\n| `E0315` | no such method on a type\n| `E0316` | builtin method argument error\n| `E0317` | `make` on an enum expects one value argument\n| `E0318` | `make` expects a struct or enum type\n| `E0319` | struct constructor field count mismatch\n| `E0320` | list elements have different types\n| `E0321` | call or constructor arity mismatch; invalid constructor\n| `E0322` | struct constructor type-argument count mismatch\n| `E0323` | `?` on a non-`Result`, or error-type mismatch\n| `E0324` | `else` unwrapping a non-`Option`\n| `E0325` | `match` on a non-enum value\n| `E0326` | variant not found; invalid spread\n| `E0327` | pattern, pack-index, or spread error\n| `E0328` | variadic parameter mismatch; missing prelude enum or variant\n| `E0401` | cannot read a source file or module\n| `E0402` | qualified name is private or missing\n| `E0403` | module imported more than once\n| `E0404` | module imports itself\n| `E0405` | one module name refers to two files\n| `E0406` | `std` alone is reserved\n| `E0407` | cannot find the standard library\n| `E0412` | `par` body writes shared or unanalysable state, or cross-iteration read\n| `E0413` | reduction variable is not defined\n| `E0414` | `spawn` inside a parallel loop\n| `E0415` | `join` inside a parallel loop\n| `E0416` | nested parallel construct\n| `E0417` | runtime or external call in a `par for` body\n| `E0421` | `pure fn` performs an effect\n| `E0423` | future joined twice or used after join\n| `E0424` | `with` expects a `lock`\n| `E0425` | control flow escapes a `with` block\n| `E0426` | control flow escapes a `defer` block\n| `E0427` | spawned local future is not joined on every path\n| `E0501` | `pro` state path does not end in `go` or `stop`\n| `E0502` | statement after a transition on the same path\n| `E0503` | unknown `go` target or argument mismatch\n| `E0504` | waiting/step state body shape is invalid\n| `E0505` | `on` arms are missing, duplicated, or wrongly bound\n| `E0506` | waiting state does not account for a `recv` endpoint\n| `E0507` | endpoint misuse, escape, or use/close after close\n| `E0508` | unreachable `pro` state (warning)\n| `E0509` | duplicate channel `on` clause or more than one `after`\n| `E0510` | `on` channel element type is not an enum\n| `E0511` | bare `send` in a step state (warning)\n| `E0512` | conflicting dispositions for one channel\n| `E0513` | initial state has parameters\n| `E0514` | disallowed construct inside a `pro` state\n| `E0515` | duplicate state or parameter name\n| `E0516` | endpoint may be used or closed after a possible close (warning)\n| `E0601` | invalid group instance or callee\n| `E0602` | invalid group link\n| `E0603` | invalid boundary forwarding\n| `E0604` | reachable deadlock in group model\n| `E0605` | reachable send to stopped receiver\n| `E0606` | `:fsp.terminates()` violated\n| `E0607` | `:fsp.reachable()` or `:fsp.never()` violated\n| `E0608` | group state-space bound exceeded\n| `E0609` | unknown or invalid `check` target\n| `E0900` | `static if` condition is not constant\n| `E0901` | compile-time evaluation failed\n| `E0902` | `static for` requires a constant range\n| `E0903` | static assertion failed, non-constant static assert, or non-constant comprehension range\n| `E0904` | `:embed` path is not a string literal, or the file cannot be resolved or read\n|===\n\n[[appendix-absent]]\n== Appendix A. Deliberate omissions\n\nThe following constructs appear in earlier design sketches or in other languages but are not\npart of this implementation. The table gives the supported alternative.\n\n[cols=\"1,2\",options=\"header\"]\n|===\n| absent | alternative\n| `while` | `for cond:`\n| `loop` | `for:`\n| `unsafe` | raw `ptr(T)` and `extern`\n| `par unsafe for` | restructure the loop; the checker has no override\n| `new` | `make T(...)` for references, `T(...)` for values\n| `dyn Trait` | static dispatch through `inst` and monomorphisation\n| `impl` | `inst Trait of Type:`\n| `type X = Y` | declare a struct with the fields directly\n| default or named parameters | positional arguments and helper functions\n| tuple type | a `type` struct\n| string interpolation | `+`, `fmt.format`, or `fmt.to_text`\n| `a[i:j]` slicing | `vec.slice()` and index arithmetic\n| `..` ranges | `range(start, end)` in a loop header\n| `**`, `?:`, `++`, `--` | explicit calls and assignments\n| octal literals or numeric suffixes | hex/binary literals and `as`\n| `\\u{...}` in strings | write the character, or use a rune literal\n| `map`/`set` reserved words | `std/collections` types\n| `io` effect | only `pure` is tracked\n| `static error(...)` | `static assert false`\n| `never` as a written type | omit the return type, or use `panic()`\n| array type syntax | infer array values from literals or comprehensions\n|===\n\n== Appendix B. Grammar summary\n\nThis is a compact summary of the accepted surface grammar; it is not a parser specification.\n\n[source,text]\n----\nmodule        := { item | statement }\nitem          := use | const | const_block | type_decl | enum_decl | trait_decl\n               | inst_decl | extern_decl | fn_decl | test_decl | static_if\nuse           := (\"use\" | \"import\") (path | string)\nconst         := [\"export\"] \"const\" ident [type] \"=\" expr\nconst_block   := [\"export\"] \"const\" \":\" INDENT { ident [type] \"=\" expr } DEDENT\ntype_decl     := [\"export\"] \"type\" ident [generic_params] \":\" INDENT { ident type } DEDENT\nenum_decl     := [\"export\"] \"enum\" ident [generic_params] \":\" INDENT { ident [ \"(\" type \")\" ] } DEDENT\ntrait_decl    := [\"export\"] \"trait\" ident [generic_params] \":\" INDENT { method_decl } DEDENT\ninst_decl     := \"inst\" qualified_ident \"of\" type [where] \":\" INDENT { method_decl } DEDENT\nextern_decl   := \"extern\" [string] [\"from\" string]\n                 (\"fn\" ... | \":\" INDENT { \"fn\" ... } DEDENT)\nfn_decl       := [\"export\"] [\"pure\" | \"static\"] \"fn\" ident [generic_params]\n                 \"(\" params \")\" [type] [where] (\":\" block | (\"=>\" | \"->\") expr)\ntest_decl     := \"test\" (string | ident) \":\" block\nstatement     := var_decl | var_block | assignment | return | if_stmt | for_stmt\n               | match_stmt | par_stmt | with_stmt | defer_stmt | static_stmt\n               | assert_stmt | \"break\" | \"continue\" | \"pass\" | \"task\" \":\" expr | expr\nvar_decl      := \"var\" ident [type] [\"=\" expr] [\"else\" \":\" block]\nvar_block     := \"var\" \":\" INDENT { ident [type] [\"=\" expr] } DEDENT\nif_stmt       := \"if\" expr \":\" block { \"elif\" expr \":\" block } [\"else\" \":\" block]\nfor_stmt      := \"for\" [ident \"in\"] expr \":\" block\npar_stmt      := \"par\" \"for\" ident \"in\" expr [\"reduce\" \"(\" op \":\" ident \")\"] \":\" block\n               | \"par\" \":\" block\nmatch_stmt    := \"match\" expr \":\" INDENT { pattern \":\" block } DEDENT\nwith_stmt     := \"with\" expr \"as\" ident \":\" block\ndefer_stmt    := \"defer\" (statement | \":\" block)\nstatic_stmt   := (\"static\" | \"comptime\") (\"if\" | \"for\" | \"assert\" | expr)\nexpr          := precedence climbing over the operators in §4.1\n----\n\n== Appendix C. Glossary\n\n[cols=\"1,3\"]\n|===\n| term | meaning\n| *block* | an indented sequence of statements introduced by `:`\n| *builtin* | a name resolved by the compiler, written `:ns.name`\n| *CTFE* | compile-time function evaluation (<<ctfe>>)\n| *effect* | an observable action; `pure` forbids all of them\n| *future* | the value returned by `spawn`, consumed by `join`\n| *mangle* | the deterministic C name for a module-qualified or generic item\n| *monomorphise* | emit a separate C function or type for each instantiation\n| *PAL* | platform abstraction layer; the only OS-specific C\n| *prelude* | declarations always in scope (`Option`, `Result`, `Err`, `Future`, builtins)\n| *reduction* | a `par for` accumulation into a named variable\n| *rune* | a Unicode scalar value\n| *traced* | known to the collector and scanned for references\n|===\n";
   v1 = main__mod_string_fn_lines(v0);
   v3 = v1->len;
   v2 = v3;
@@ -252262,7 +252330,7 @@ b132:;
   v495 = ((main__mod_ast_fn_CheckDecl**)((char*)v493->data + OC_HEADER_SIZE))[v490];
   v497 = &((main__mod_ast_fn_CheckDecl*)v495)->name;
   v496 = *(const char**)v497;
-  v498 = "deadlock_free";
+  v498 = ":fsp.deadlock_free";
   v499 = oc_str_eq(v496, v498);
   if (v499) {
     goto b136;
@@ -252287,7 +252355,7 @@ b134:;
 b135:;
   v501 = &((main__mod_ast_fn_CheckDecl*)v495)->name;
   v500 = *(const char**)v501;
-  v502 = "terminates";
+  v502 = ":fsp.terminates";
   v503 = oc_str_eq(v500, v502);
   v505 = v503;
   goto b137;
@@ -252315,7 +252383,7 @@ b138:;
 b139:;
   v524 = &((main__mod_ast_fn_CheckDecl*)v495)->name;
   v523 = *(const char**)v524;
-  v525 = "reachable";
+  v525 = ":fsp.reachable";
   v526 = oc_str_eq(v523, v525);
   if (v526) {
     goto b145;
@@ -252339,7 +252407,7 @@ b141:;
 b144:;
   v528 = &((main__mod_ast_fn_CheckDecl*)v495)->name;
   v527 = *(const char**)v528;
-  v529 = "never";
+  v529 = ":fsp.never";
   v530 = oc_str_eq(v527, v529);
   v532 = v530;
   goto b146;
@@ -256380,7 +256448,7 @@ b182:;
   v667 = ((main__mod_ast_fn_CheckDecl**)((char*)v665->data + OC_HEADER_SIZE))[v662];
   v669 = &((main__mod_ast_fn_CheckDecl*)v667)->name;
   v668 = *(const char**)v669;
-  v670 = "terminates";
+  v670 = ":fsp.terminates";
   v671 = oc_str_eq(v668, v670);
   if (v671) {
     goto b185;
@@ -256610,7 +256678,7 @@ b224:;
   goto b222;
 b226:;
   v751 = "E0606";
-  v752 = "`terminates()` violated in group `";
+  v752 = "`:fsp.terminates()` violated in group `";
   v754 = &((main__mod_ast_fn_Item*)v5)->name;
   v753 = *(const char**)v754;
   v755 = oc_str_concat(v752, v753);
@@ -256636,7 +256704,7 @@ b230:;
   v772 = ((main__mod_ast_fn_CheckDecl**)((char*)v770->data + OC_HEADER_SIZE))[v767];
   v774 = &((main__mod_ast_fn_CheckDecl*)v772)->name;
   v773 = *(const char**)v774;
-  v775 = "reachable";
+  v775 = ":fsp.reachable";
   v776 = oc_str_eq(v773, v775);
   v777 = (bool)(!v776);
   if (v777) {
@@ -256654,7 +256722,7 @@ b232:;
 b233:;
   v779 = &((main__mod_ast_fn_CheckDecl*)v772)->name;
   v778 = *(const char**)v779;
-  v780 = "never";
+  v780 = ":fsp.never";
   v781 = oc_str_eq(v778, v780);
   v782 = (bool)(!v781);
   v784 = v782;
@@ -256856,7 +256924,7 @@ b270:;
 b271:;
   v872 = &((main__mod_ast_fn_CheckDecl*)v772)->name;
   v871 = *(const char**)v872;
-  v873 = "reachable";
+  v873 = ":fsp.reachable";
   v874 = oc_str_eq(v871, v873);
   if (v874) {
     goto b275;
@@ -256906,7 +256974,7 @@ b278:;
 b280:;
   v899 = &((main__mod_ast_fn_CheckDecl*)v772)->name;
   v898 = *(const char**)v899;
-  v900 = "never";
+  v900 = ":fsp.never";
   v901 = oc_str_eq(v898, v900);
   if (v901) {
     goto b281;
@@ -256941,7 +257009,7 @@ b284:;
   v916 = &((main__mod_ast_fn_Expr*)v913)->text;
   v915 = *(const char**)v916;
   v917 = oc_str_concat(v912, v915);
-  v918 = "` is reachable but declared `never`";
+  v918 = "` is reachable but declared `:fsp.never`";
   v919 = oc_str_concat(v917, v918);
   v921 = &((main__mod_ast_fn_CheckDecl*)v772)->span;
   v920 = *(main__mod_ast_fn_Span*)v921;

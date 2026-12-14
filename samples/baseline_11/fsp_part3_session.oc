@@ -137,9 +137,9 @@ group session():
         ctl  = controller(report, drain)
 
     check:
-        deadlock_free()
-        terminates()
-        reachable(conn.Closing)
+        :fsp.deadlock_free()
+        :fsp.terminates()
+        :fsp.reachable(conn.Closing)
 
 fn main():
     var s = spawn session()

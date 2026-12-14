@@ -6590,7 +6590,7 @@ fn fsp_check_group(ck ref Checker, gi i32):
             )
     for ci in range(g.group_checks.len):
         var chk = g.group_checks[ci]
-        if chk.name == "deadlock_free" or chk.name == "terminates":
+        if chk.name == ":fsp.deadlock_free" or chk.name == ":fsp.terminates":
             if chk.args.len != 0:
                 diag.error(
                     ck.d,
@@ -6598,7 +6598,7 @@ fn fsp_check_group(ck ref Checker, gi i32):
                     "`" + chk.name + "()` takes no arguments",
                     chk.span
                 )
-        elif chk.name == "reachable" or chk.name == "never":
+        elif chk.name == ":fsp.reachable" or chk.name == ":fsp.never":
             if chk.args.len != 1:
                 diag.error(
                     ck.d,
@@ -7892,7 +7892,7 @@ fn fsp_check_group_model(ck ref Checker, gi i32):
         return
     var want_terminates = false
     for ci in range(g.group_checks.len):
-        if g.group_checks[ci].name == "terminates":
+        if g.group_checks[ci].name == ":fsp.terminates":
             want_terminates = true
     if want_terminates:
         var n = nodes.len
@@ -7923,7 +7923,7 @@ fn fsp_check_group_model(ck ref Checker, gi i32):
                 fsp_model_error(
                     ck,
                     "E0606",
-                    "`terminates()` violated in group `" + g.name + "`",
+                    "`:fsp.terminates()` violated in group `" + g.name + "`",
                     g.span,
                     nodes,
                     i
@@ -7931,7 +7931,7 @@ fn fsp_check_group_model(ck ref Checker, gi i32):
                 break
     for ci in range(g.group_checks.len):
         var chk = g.group_checks[ci]
-        if chk.name != "reachable" and chk.name != "never":
+        if chk.name != ":fsp.reachable" and chk.name != ":fsp.never":
             continue
         if chk.args.len != 1:
             continue
@@ -7956,7 +7956,7 @@ fn fsp_check_group_model(ck ref Checker, gi i32):
             if nodes[i].tags[fp] == sidx:
                 reached_idx = i
                 break
-        if chk.name == "reachable" and reached_idx < 0:
+        if chk.name == ":fsp.reachable" and reached_idx < 0:
             diag.error(
                 ck.d,
                 "E0607",
@@ -7964,12 +7964,12 @@ fn fsp_check_group_model(ck ref Checker, gi i32):
                 + "` is not reachable",
                 chk.span
             )
-        if chk.name == "never" and reached_idx >= 0:
+        if chk.name == ":fsp.never" and reached_idx >= 0:
             fsp_model_error(
                 ck,
                 "E0607",
                 "state `" + a.text + "` of instance `" + a.a.text
-                + "` is reachable but declared `never`",
+                + "` is reachable but declared `:fsp.never`",
                 chk.span,
                 nodes,
                 reached_idx

@@ -6,7 +6,7 @@ group g():
     run:
         p = spin()
     check:
-        terminates()
+        :fsp.terminates()
 
 fn main():
     pass

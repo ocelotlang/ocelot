@@ -354,8 +354,13 @@ run_block   = "run"  ":" NL INDENT { IDENT "=" callee "(" args ")" NL } DEDENT
 check_block = "check" ":" NL INDENT { check NL } DEDENT
 
 callee      = IDENT                         # a pro or another group
-check       = IDENT "(" [ args ] ")"       # deadlock_free(), terminates(), reachable(i.S), never(i.S)
+check       = ":fsp.deadlock_free" "(" ")"
+            | ":fsp.terminates" "(" ")"
+            | (":fsp.reachable" | ":fsp.never") "(" IDENT "." IDENT ")"
 ----
+
+The four check directives are compiler builtins under the `:fsp.` namespace and are only valid
+inside `check:` blocks.
 
 === Links
 
@@ -436,10 +441,10 @@ A step-state `send` on a full link counts as blocked. An instance that has reach
 [cols="2,4,1",options="header"]
 |===
 | Check | Meaning | Code
-| `deadlock_free()` | Documents the always-on `E0604` check. Allowed for readability. | `E0604`
-| `terminates()` | Under weak fairness, every maximal run ends with all instances stopped. | `E0606`
-| `reachable(i.S)` | State `S` of instance `i` is reachable. | `E0607`
-| `never(i.S)` | State `S` of instance `i` is not reachable. | `E0607`
+| `:fsp.deadlock_free()` | Documents the always-on `E0604` check. Allowed for readability. | `E0604`
+| `:fsp.terminates()` | Under weak fairness, every maximal run ends with all instances stopped. | `E0606`
+| `:fsp.reachable(i.S)` | State `S` of instance `i` is reachable. | `E0607`
+| `:fsp.never(i.S)` | State `S` of instance `i` is not reachable. | `E0607`
 |===
 
 === Diagnostics for composition
@@ -470,8 +475,8 @@ A step-state `send` on a full link counts as blocked. An instance that has reach
 | parallel composition | `run:` block in a `group`
 | hiding | `link:` entries, hidden by default
 | relabeling | passing a boundary or link under another parameter name
-| `ERROR` state / safety property | `E0605`, `never(...)`
-| progress property | `terminates`, `reachable(...)`
+| `ERROR` state / safety property | `E0605`, `:fsp.never(...)`
+| progress property | `:fsp.terminates()`, `:fsp.reachable(...)`
 | synchronous rendezvous | capacity-0 links (see <<Open questions>>)
 |===
 
@@ -628,9 +633,9 @@ group session():
         ctl  = controller(report, drain)
 
     check:
-        deadlock_free()
-        terminates()
-        reachable(conn.Closing)
+        :fsp.deadlock_free()
+        :fsp.terminates()
+        :fsp.reachable(conn.Closing)
 
 fn main():
     var s = spawn session()

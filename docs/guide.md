@@ -579,16 +579,17 @@ group stage(inp recv chan(Line), out send chan(Line)):
     run:
         e = echo(inp, out)
     check:
-        deadlock_free()
-        terminates()
+        :fsp.deadlock_free()
+        :fsp.terminates()
 ```
 
 A `link:` block declares private channels such as `wire = chan(Line)(2)` and passes them to
 instances in `run:`. Links are hidden by default and must have exactly one sender and one
 receiver. A `group` can take boundary endpoints, nest other groups, and optionally declare
-`check:` properties: `deadlock_free()`, `terminates()`, `reachable(instance.State)`, and
-`never(instance.State)`. Start a process or group with `spawn`, just like a function returning
-`void`:
+`check:` properties: `:fsp.deadlock_free()`, `:fsp.terminates()`,
+`:fsp.reachable(instance.State)`, and `:fsp.never(instance.State)`. These are compiler builtins
+under the `:fsp.` namespace and are only valid inside a `check:` block. Start a process or group
+with `spawn`, just like a function returning `void`:
 
 ```
 fn main():

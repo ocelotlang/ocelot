@@ -1228,7 +1228,12 @@ fn parse_check_block(p ref Parser) vec(ref ast.CheckDecl):
             break
         var start = span(p)
         var before = p.pos
-        var name = expect_ident(p, "check name").text
+        var name = ""
+        if peek_kind(p) == lexer.TokenKind.Colon:
+            name = parse_builtin_name(p)
+        else:
+            error_here(p, "expected `:fsp.*` check directive")
+            name = expect_ident(p, "check name").text
         var args = ast.expr_vec()
         expect(p, lexer.TokenKind.LParen, "`(`")
         for !at(p, lexer.TokenKind.RParen) and !at(p, lexer.TokenKind.Eof):
@@ -2062,29 +2067,33 @@ fn parse_postfix(p ref Parser) ref ast.Expr:
             break
     return e
 
+fn parse_builtin_name(p ref Parser) str:
+    var name = ":"
+    expect(p, lexer.TokenKind.Colon, "`:`")
+    for true:
+        var part = ""
+        if peek_kind(p) == lexer.TokenKind.Ident:
+            part = bump(p).text
+        elif peek_kind(p) == lexer.TokenKind.KwAlloc:
+            bump(p)
+            part = "alloc"
+        elif peek_kind(p) == lexer.TokenKind.KwAllocUninit:
+            bump(p)
+            part = "alloc_uninit"
+        else:
+            error_here(p, "expected builtin name, found " + describe_tok(peek_tok(p)))
+            break
+        name = name + part
+        if !eat(p, lexer.TokenKind.Dot):
+            break
+        name = name + "."
+    return name
+
 fn parse_primary(p ref Parser) ref ast.Expr:
     var start = span(p)
     var k = peek_kind(p)
     if k == lexer.TokenKind.Colon:
-        bump(p)
-        var name = ":"
-        for true:
-            var part = ""
-            if peek_kind(p) == lexer.TokenKind.Ident:
-                part = bump(p).text
-            elif peek_kind(p) == lexer.TokenKind.KwAlloc:
-                bump(p)
-                part = "alloc"
-            elif peek_kind(p) == lexer.TokenKind.KwAllocUninit:
-                bump(p)
-                part = "alloc_uninit"
-            else:
-                error_here(p, "expected builtin name, found " + describe_tok(peek_tok(p)))
-                break
-            name = name + part
-            if !eat(p, lexer.TokenKind.Dot):
-                break
-            name = name + "."
+        var name = parse_builtin_name(p)
         return ast.expr_var(name, ast.span_merge(start, span(p)))
     if k == lexer.TokenKind.Int:
         var tok = bump(p)
