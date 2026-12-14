@@ -198,6 +198,9 @@ export fn make_dir(path str) bool:
 export fn join_path(a str, b str) str:
     return path.join(a, b)
 
+export fn is_absolute(p str) bool:
+    return path.is_absolute(p)
+
 export fn current_dir() str:
     return path.current_dir()
 

@@ -765,6 +765,7 @@ impl Server {
                 &module,
                 Target::host(),
                 &mut diagnostics,
+                Some(&sources),
             ),
             None => Program::default(),
         };
@@ -1809,6 +1810,7 @@ fn builtin_help(name: &str) -> Option<String> {
         "max" => return Some("```ocelot\nfn max(a T, b T) T\n```\n\nLarger of two values.".into()),
         "panic" => return Some("```ocelot\nfn panic(message str) never\n```\n\nAbort with a message.".into()),
         "range" => return Some("```ocelot\nrange(end usize)\nrange(start usize, end usize)\n```\n\nLoop over a range of indices.".into()),
+        ":embed" | "embed" => return Some("```ocelot\nconst value = :embed(\"path\")\n```\n\nEmbed a file into the program at compile time. The path is relative to the source file containing the call.".into()),
         _ => return None,
     };
     Some(format!("```ocelot\n{}\n```\n\n{}", name, text))

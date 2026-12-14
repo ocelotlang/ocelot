@@ -9,4 +9,4 @@ cargo build --manifest-path "$root/Cargo.toml"
 "$root/target/debug/ocelot" build "$here/src/main.oc" -o "$here/ocelot2"
 
 echo "built $here/ocelot2"
-echo "the runtime is found beside the repository; override with OCELOT_RUNTIME."
+echo "the C runtime is embedded in the binary."

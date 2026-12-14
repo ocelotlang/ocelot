@@ -6,7 +6,7 @@ use crate::sem::eval::Interp;
 use crate::sem::program::*;
 use crate::sem::typed::*;
 use crate::sem::types::*;
-use crate::source::Span;
+use crate::source::{SourceMap, Span};
 
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum ConstState {
@@ -31,6 +31,7 @@ pub struct Checker<'a> {
     pub diags: &'a mut Diagnostics,
     pub program: Program,
     target: Target,
+    sources: Option<&'a SourceMap>,
     fn_defs: Vec<&'a FnItem>,
     struct_defs: Vec<&'a StructItem>,
     enum_defs: Vec<&'a EnumItem>,
@@ -212,10 +213,20 @@ pub fn check(
     module_name: &str,
     target: Target,
     diags: &mut Diagnostics,
+    sources: Option<&SourceMap>,
     run_tests: bool,
     color: bool,
 ) -> Program {
-    check_impl(ast, module_name, target, diags, run_tests, color, false)
+    check_impl(
+        ast,
+        module_name,
+        target,
+        diags,
+        sources,
+        run_tests,
+        color,
+        false,
+    )
 }
 
 pub fn check_document(
@@ -223,8 +234,9 @@ pub fn check_document(
     module_name: &str,
     target: Target,
     diags: &mut Diagnostics,
+    sources: Option<&SourceMap>,
 ) -> Program {
-    check_impl(ast, module_name, target, diags, true, false, true)
+    check_impl(ast, module_name, target, diags, sources, true, false, true)
 }
 
 fn check_impl(
@@ -232,6 +244,7 @@ fn check_impl(
     module_name: &str,
     target: Target,
     diags: &mut Diagnostics,
+    sources: Option<&SourceMap>,
     run_tests: bool,
     color: bool,
     check_all: bool,
@@ -289,6 +302,7 @@ fn check_impl(
             ..Program::default()
         },
         target,
+        sources,
         fn_defs: Vec::new(),
         struct_defs: Vec::new(),
         enum_defs: Vec::new(),
@@ -3897,7 +3911,56 @@ impl<'c, 'a> FnChecker<'c, 'a> {
         }
     }
 
+    fn check_embed(&mut self, args: &[Expr], span: Span) -> TExpr {
+        if args.len() != 1 {
+            return self.error("E0316", "`embed` expects a path", span);
+        }
+        let ExprKind::Str(path) = &args[0].kind else {
+            return self.error(
+                "E0904",
+                "`embed` expects a string literal path",
+                args[0].span,
+            );
+        };
+        let Some(sources) = self.ck.sources else {
+            return self.error(
+                "E0904",
+                "cannot resolve the source file for `embed`",
+                span,
+            );
+        };
+        let Some(source) = sources.files.get(span.file as usize) else {
+            return self.error(
+                "E0904",
+                "cannot resolve the source file for `embed`",
+                span,
+            );
+        };
+        let base = source.path.parent().unwrap_or_else(|| std::path::Path::new("."));
+        let full = base.join(path);
+        let text = match std::fs::read_to_string(&full) {
+            Ok(text) => text,
+            Err(error) => {
+                return self.error(
+                    "E0904",
+                    format!("cannot embed `{}`: {}", full.display(), error),
+                    span,
+                );
+            }
+        };
+        let value = ConstValue::Str(text);
+        TExpr {
+            kind: TExprKind::Const(value.clone()),
+            ty: Ty::Str,
+            span,
+            constant: Some(value),
+        }
+    }
+
     fn check_ns_call(&mut self, name: &str, args: &[Expr], span: Span) -> TExpr {
+        if name == ":embed" {
+            return self.check_embed(args, span);
+        }
         if self.is_pure {
             self.pure_error(
                 format!("`{}` is not allowed in a `pure` function", name),

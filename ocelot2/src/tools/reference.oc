@@ -6,6 +6,7 @@ use doc
 use std/string
 
 const FILE_NAME = "OCELOT_LANGUAGE_REFERENCE.adoc"
+const SPECIFICATION = :embed("../../../docs/OCELOT_SPECIFICATION.adoc")
 
 export fn run() i32:
     var cwd = util.current_dir()
@@ -46,14 +47,7 @@ export fn run() i32:
     return 0
 
 fn specification_body() str:
-    var spec = common.find_upwards("docs/OCELOT_SPECIFICATION.adoc")
-    if spec == "":
-        spec = common.find_upwards("OCELOT_SPECIFICATION.adoc")
-    if spec == "":
-        return "== Ocelot Language Reference\n\n"
-    var text = util.read_text(spec) else:
-        return "== Ocelot Language Reference\n\n"
-    var lines = string.lines(text)
+    var lines = string.lines(SPECIFICATION)
     var at = 0
     for i in range(lines.len):
         if string.trim(lines[i]) == "":

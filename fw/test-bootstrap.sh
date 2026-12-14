@@ -30,12 +30,6 @@ if ! [[ "$GENERATIONS" =~ ^[1-9][0-9]*$ ]]; then
 	exit 2
 fi
 
-export OCELOT_RUNTIME="${OCELOT_RUNTIME:-$ROOT/runtime}"
-if [ ! -f "$OCELOT_RUNTIME/ocrt.c" ]; then
-	echo "error: OCELOT_RUNTIME does not contain ocrt.c: $OCELOT_RUNTIME" >&2
-	exit 2
-fi
-
 TMP="$(mktemp -d "${TMPDIR:-/tmp}/ocelot-bootstrap.XXXXXX")" || exit 2
 trap 'rm -rf "$TMP"' EXIT
 

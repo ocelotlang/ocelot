@@ -874,6 +874,7 @@ fn compile(opts: &Options, file: &Path) -> Result<i32, String> {
             &module,
             target,
             &mut diags,
+            Some(&sources),
             opts.cmd == Cmd::Test,
             color_enabled(opts),
         ),
@@ -1623,6 +1624,7 @@ fn explain(code: &str) -> String {
         "E0404" => "E0404: module imports form a cycle. Break the cycle by moving shared items into a third module.".into(),
         "E0405" => "E0405: two different files were imported under the same module name.".into(),
         "E0901" => "E0901: compile-time evaluation failed.".into(),
+        "E0904" => "E0904: an embedded file could not be resolved or read.\n`:embed(\"path\")` reads a file at compile time relative to the source file that contains the call.".into(),
         _ => format!("No long-form explanation is available for {}.", code),
     }
 }

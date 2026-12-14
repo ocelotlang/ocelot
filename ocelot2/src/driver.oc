@@ -19,6 +19,15 @@ use util
 extern "C" fn oc_stdio_write(text str) bool :: "oc_stdio_write"
 extern "C" fn isatty(fd i32) i32 :: "isatty"
 
+const RT_OCRT_H = :embed("../../runtime/ocrt.h")
+const RT_OCRT_C = :embed("../../runtime/ocrt.c")
+const RT_OCPAL_H = :embed("../../runtime/ocpal.h")
+const RT_OC_ATOMIC_H = :embed("../../runtime/oc_atomic.h")
+const RT_OCNET_C = :embed("../../runtime/ocnet.c")
+const RT_OCOS_C = :embed("../../runtime/ocos.c")
+const RT_OCENC_C = :embed("../../runtime/ocenc.c")
+const RT_OCPAL_LINUX_C = :embed("../../runtime/ocpal_linux.c")
+
 type Options:
     cmd           str
     file          str
@@ -124,6 +133,7 @@ export fn run() i32:
         module_name,
         opts.target_os,
         opts.target_arch,
+        loaded.paths,
         d,
         opts.run_tests,
         false
@@ -332,17 +342,14 @@ fn build(opts ref Options, source str) i32:
     if dir == "":
         dir = "/tmp/ocelot2-build"
         util.make_dir(dir)
-    var rt = find_runtime()
-    if rt == "":
-        util.eprint("ocelot2: cannot find the C runtime directory (set OCELOT_RUNTIME)")
-        return 1
     if !util.write_text(util.join_path(dir, "program.c"), source):
         util.eprint("ocelot2: cannot write generated C")
         return 1
     var files = runtime_files()
     for i in range(files.len):
-        var text = util.read_text(util.join_path(rt, files[i])) else:
-            util.eprint("ocelot2: cannot read runtime file " + files[i])
+        var text = runtime_text(files[i])
+        if text == "":
+            util.eprint("ocelot2: runtime file " + files[i] + " is not embedded")
             return 1
         if !util.write_text(util.join_path(dir, files[i]), text):
             util.eprint("ocelot2: cannot write runtime file " + files[i])
@@ -391,22 +398,23 @@ fn runtime_files() vec(str):
     out.push("ocpal_linux.c")
     return out
 
-fn find_runtime() str:
-    var explicit = util.env_get("OCELOT_RUNTIME")
-    if explicit != "" and util.file_exists(util.join_path(explicit, "ocrt.c")):
-        return explicit
-    var args = util.cli_args()
-    if args.len > 0:
-        var exe_dir = util.dirname(args[0])
-        var near = util.join_path(exe_dir, "../runtime")
-        if util.file_exists(util.join_path(near, "ocrt.c")):
-            return near
-    if util.file_exists("runtime/ocrt.c"):
-        return "runtime"
-    if util.file_exists("../runtime/ocrt.c"):
-        return "../runtime"
-    if util.file_exists("../../runtime/ocrt.c"):
-        return "../../runtime"
+fn runtime_text(name str) str:
+    if name == "ocrt.h":
+        return RT_OCRT_H
+    if name == "ocrt.c":
+        return RT_OCRT_C
+    if name == "ocpal.h":
+        return RT_OCPAL_H
+    if name == "oc_atomic.h":
+        return RT_OC_ATOMIC_H
+    if name == "ocnet.c":
+        return RT_OCNET_C
+    if name == "ocos.c":
+        return RT_OCOS_C
+    if name == "ocenc.c":
+        return RT_OCENC_C
+    if name == "ocpal_linux.c":
+        return RT_OCPAL_LINUX_C
     return ""
 
 fn quote(text str) str:
@@ -415,6 +423,8 @@ fn quote(text str) str:
 fn explain(code str) str:
     if code == "E0205":
         return "E0205: no `main` function found."
+    if code == "E0904":
+        return "E0904: an embedded file could not be resolved or read.\n`:embed(\"path\")` reads a file at compile time relative to the source file that contains the call."
     return "No long-form explanation is available for " + code + "."
 
 fn usage():

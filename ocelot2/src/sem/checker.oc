@@ -42,6 +42,7 @@ export type Checker:
     module              str
     os                  str
     arch                str
+    paths               vec(str)
     fn_defs             vec(ref ast.Item)
     fn_name_keys        vec(str)
     fn_name_vals        vec(i32)
@@ -82,6 +83,7 @@ fn checker_new(
     module    str,
     os        str,
     arch      str,
+    paths     vec(str),
     run_tests bool,
     color     bool
 ) ref Checker:
@@ -92,6 +94,7 @@ fn checker_new(
         module,
         os,
         arch,
+        paths,
         ast.item_vec(),
         vec(str)(0),
         vec(i32)(0),
@@ -141,12 +144,13 @@ export fn check(
     module    str,
     os        str,
     arch      str,
+    paths     vec(str),
     d         ref diag.Diags,
     run_tests bool,
     color     bool
 ) ref program.Program:
     var ts = types.ts_new()
-    var ck = checker_new(d, ts, module, os, arch, run_tests, color)
+    var ck = checker_new(d, ts, module, os, arch, paths, run_tests, color)
     ck.p.ts = ts
     add_builtin_enums(ck)
     prepare_stmts(ck, m)
@@ -2279,6 +2283,38 @@ fn check_buf_alloc(
     out.zero = zero
     return out
 
+fn check_embed(
+    ctx  ref FnCtx,
+    args vec(ref ast.Expr),
+    sp   ast.Span
+) ref typed.TExpr:
+    var ck = ctx.ck
+    if args.len != 1:
+        return error_expr(ck, "E0316", "`embed` expects a path", sp)
+    if args[0].tag != ast.ExprTag.Str:
+        return error_expr(
+            ck,
+            "E0904",
+            "`embed` expects a string literal path",
+            args[0].span
+        )
+    var path = args[0].text
+    var full = path
+    if !util.is_absolute(path):
+        var base = ""
+        if sp.file >= 0 and sp.file < ck.paths.len:
+            base = util.dirname(ck.paths[sp.file])
+        if base != "":
+            full = util.join_path(base, path)
+    var text = util.read_text(full) else:
+        return error_expr(
+            ck,
+            "E0904",
+            "cannot embed `" + path + "`: " + full,
+            sp
+        )
+    return const_expr(ck, consts.cv_str(text), types.t_str(ck.ts), sp)
+
 fn check_ns_call(
     ctx  ref FnCtx,
     name str,
@@ -2286,6 +2322,8 @@ fn check_ns_call(
     sp   ast.Span
 ) ref typed.TExpr:
     var ck = ctx.ck
+    if name == ":embed":
+        return check_embed(ctx, args, sp)
     if name == ":immix.collect":
         if args.len != 0:
             return error_expr(ck, "E0316", "`collect` takes no arguments", sp)

@@ -735,6 +735,7 @@ A leading colon marks a builtin namespace. The supported builtins are:
 | `:io.argv()` | `vec(str)` | process arguments
 | `:io.stdin()` | `str` | read all of standard input
 | `:io.file(path)` | `str` | read a whole file; aborts on error
+| `:embed(path)` | `str` | embed a file at compile time
 | `:immix.collect()` | `void` | request a collection
 |===
 
@@ -742,7 +743,15 @@ A leading colon marks a builtin namespace. The supported builtins are:
 `.len`, indexing, and assignment work on it; indexing is bounds-checked. `:mem.allocu` requires
 an element type with no GC references. Both builtins also accept the type and count as two
 arguments, as in `:mem.alloc(i32, 8)`. `:io.file` aborts with a diagnostic if the file cannot be
-opened. Every `:builtin` call is impure and is rejected in a `pure fn`.
+opened.
+
+`:embed(path)` reads a file while the program is being compiled and produces a `str` constant.
+The path must be a string literal and is resolved relative to the source file that contains the
+call; an absolute path is used as written. The file is read as UTF-8, and a missing or unreadable
+file is `E0904`. Because the result is a compile-time constant, `:embed` is pure and can appear
+in `const` initialisers and `pure fn` bodies.
+
+Runtime builtins are effects and are rejected in a `pure fn`; `:embed` is the exception.
 
 [[statements]]
 == 5. Statements
@@ -1520,11 +1529,11 @@ understands booleans, comparisons over integers and strings, and the names `os`,
 
 === 10.4. Limits
 
-Compile-time code cannot perform I/O. Runtime calls, `spawn`, `join`, FFI, `with`, and `match`
-are rejected in a static context. `static`-built reference data is emitted as static C data with
-an immortal header, and static evaluation emits the GC type descriptors and pointer bitmaps it
-needs. There is no `embed` builtin in this implementation; read files with `:io.file` or
-`std/fs` at run time. There is no `static error(...)` statement.
+Compile-time code cannot perform runtime I/O. Runtime calls, `spawn`, `join`, FFI, `with`, and
+`match` are rejected in a static context. The one compile-time file read is `:embed(path)`,
+which embeds the file's contents as a `str` constant. `static`-built reference data is emitted
+as static C data with an immortal header, and static evaluation emits the GC type descriptors
+and pointer bitmaps it needs. There is no `static error(...)` statement.
 
 [[memory]]
 == 11. Memory management
@@ -2000,6 +2009,7 @@ accepted but currently has no effect.
 | `E0901` | compile-time evaluation failed
 | `E0902` | `static for` requires a constant range
 | `E0903` | static assertion failed, non-constant static assert, or non-constant comprehension range
+| `E0904` | `:embed` path is not a string literal, or the file cannot be resolved or read
 |===
 
 [[appendix-absent]]
@@ -2029,7 +2039,6 @@ part of this implementation. The table gives the supported alternative.
 | `\u{...}` in strings | write the character, or use a rune literal
 | `map`/`set` reserved words | `std/collections` types
 | `io` effect | only `pure` is tracked
-| `embed(...)` | `:io.file` or `std/fs` at run time
 | `static error(...)` | `static assert false`
 | `never` as a written type | omit the return type, or use `panic()`
 | array type syntax | infer array values from literals or comprehensions

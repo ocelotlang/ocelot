@@ -49,31 +49,6 @@ export fn list_dir_entries(root str) vec(str):
             out.push(lines[i])
     return out
 
-export fn find_upwards(relative str) str:
-    var explicit = util.env_get("OCELOT_" + candidate_env(relative))
-    if explicit != "" and util.file_exists(explicit):
-        return explicit
-    var args = util.cli_args()
-    if args.len > 0:
-        var dir = util.dirname(args[0])
-        for depth in range(7):
-            var candidate = util.join_path(dir, relative)
-            if util.file_exists(candidate):
-                return util.normalize_path(candidate)
-            dir = util.join_path(dir, "..")
-    var dir = util.current_dir()
-    for depth in range(7):
-        var candidate = util.join_path(dir, relative)
-        if util.file_exists(candidate):
-            return util.normalize_path(candidate)
-        dir = util.join_path(dir, "..")
-    return ""
-
-fn candidate_env(relative str) str:
-    if util.ends_with(relative, "OCELOT_SPECIFICATION.adoc"):
-        return "SPEC"
-    return "ROOT"
-
 export fn find_ocelib() str:
     var explicit = util.env_get("OCELIB")
     if explicit != "" and util.file_exists(util.join_path(explicit, "fs/mod.oc")):
@@ -108,27 +83,6 @@ export fn line_count(text str) i32:
         if p[i] == 10:
             count += 1
     return count
-
-export fn line_bounds(text str, line i32) i32:
-    var current = 0
-    var start = 0
-    var p = text.ptr()
-    var i = 0
-    for i < text.len as i32:
-        if current == line:
-            break
-        if p[i] == 10:
-            current += 1
-            start = i + 1
-        i += 1
-    return start
-    return start
-
-export fn line_text(text str, line i32) str:
-    var lines = string.lines(text)
-    if line < 0 or line >= lines.len:
-        return ""
-    return lines[line]
 
 export fn line_of_offset(text str, offset i32) i32:
     var line = 0
