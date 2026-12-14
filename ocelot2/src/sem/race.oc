@@ -1,0 +1,728 @@
+## Parallel loop and task-block race analysis.
+
+use ../ast/ast
+use ../frontend/diag
+use consts
+use program
+use types
+use typed
+use ../util
+
+type AffineVal:
+    slope  i64
+    offset i64
+
+type AccessVal:
+    root   i32
+    affine ref AffineVal
+
+type RaceWrite:
+    root   i32
+    affine ref AffineVal
+    span   ast.Span
+
+type RaceRead:
+    root   i32
+    affine ref AffineVal
+    span   ast.Span
+
+type RaceState:
+    d              ref diag.Diags
+    p              ref program.Program
+    ts             ref types.TypeStore
+    infer_bindings vec(i32)
+    var_names      vec(str)
+    var_tys        vec(i32)
+    loop_var       i32
+    reduce_var     i32
+    alias          ref util.IntMap
+    fresh          ref util.IntMap
+    writes         vec(ref RaceWrite)
+    reads          vec(ref RaceRead)
+
+export fn check_par_for(
+    d              ref diag.Diags,
+    p              ref program.Program,
+    ts             ref types.TypeStore,
+    infer_bindings vec(i32),
+    var_names      vec(str),
+    var_tys        vec(i32),
+    body           vec(ref typed.TStmt),
+    loop_var       i32,
+    reduce_var     i32
+):
+    var state = make RaceState(
+        d,
+        p,
+        ts,
+        infer_bindings,
+        var_names,
+        var_tys,
+        loop_var,
+        reduce_var,
+        util.imap_new(),
+        util.imap_new(),
+        vec(ref RaceWrite)(0),
+        vec(ref RaceRead)(0)
+    )
+    scan_stmts(state, body)
+    finish(state)
+
+export fn check_par_block(
+    d              ref diag.Diags,
+    p              ref program.Program,
+    ts             ref types.TypeStore,
+    infer_bindings vec(i32),
+    var_names      vec(str),
+    var_tys        vec(i32),
+    tasks          vec(ref typed.TExpr)
+):
+    var state = make RaceState(
+        d,
+        p,
+        ts,
+        infer_bindings,
+        var_names,
+        var_tys,
+        -1,
+        -1,
+        util.imap_new(),
+        util.imap_new(),
+        vec(ref RaceWrite)(0),
+        vec(ref RaceRead)(0)
+    )
+    for i in range(tasks.len):
+        scan_expr(state, tasks[i])
+    finish(state)
+
+fn race_resolve_ty(st ref RaceState, ty i32) i32:
+    var n = types.node(st.ts, ty)
+    if n.kind == types.TyKind.Infer:
+        if n.n >= 0 and n.n < st.infer_bindings.len
+            and st.infer_bindings[n.n] >= 0:
+            return race_resolve_ty(st, st.infer_bindings[n.n])
+        return ty
+    if n.kind == types.TyKind.Ref:
+        return types.t_ref(st.ts, race_resolve_ty(st, n.a))
+    if n.kind == types.TyKind.Ptr:
+        return types.t_ptr(st.ts, race_resolve_ty(st, n.a))
+    if n.kind == types.TyKind.Vector:
+        return types.t_vec(st.ts, race_resolve_ty(st, n.a))
+    if n.kind == types.TyKind.Future:
+        return types.t_future(st.ts, race_resolve_ty(st, n.a))
+    if n.kind == types.TyKind.Slice:
+        return types.t_slice(st.ts, race_resolve_ty(st, n.a))
+    if n.kind == types.TyKind.Chan:
+        return types.t_chan(st.ts, race_resolve_ty(st, n.a))
+    if n.kind == types.TyKind.Atomic:
+        return types.t_atomic(st.ts, race_resolve_ty(st, n.a))
+    if n.kind == types.TyKind.Lock:
+        return types.t_lock(st.ts, race_resolve_ty(st, n.a))
+    if n.kind == types.TyKind.Fn:
+        var ps = vec(i32)(0)
+        for i in range(n.list.len):
+            ps.push(race_resolve_ty(st, n.list[i]))
+        return types.t_fn(st.ts, ps, race_resolve_ty(st, n.a))
+    if n.kind == types.TyKind.Array:
+        return types.t_array(
+            st.ts,
+            race_resolve_ty(st, n.a),
+            n.n
+        )
+    if n.kind == types.TyKind.Tuple:
+        var items = vec(i32)(0)
+        for i in range(n.list.len):
+            items.push(race_resolve_ty(st, n.list[i]))
+        return types.t_tuple(st.ts, items)
+    return ty
+
+fn is_safe_handle(st ref RaceState, ty i32, depth i32) bool:
+    if depth > 16:
+        return false
+    var rt = race_resolve_ty(st, ty)
+    var n = types.node(st.ts, rt)
+    if n.kind == types.TyKind.Void or n.kind == types.TyKind.Bool
+        or n.kind == types.TyKind.Str or n.kind == types.TyKind.Rune
+        or n.kind == types.TyKind.Int or n.kind == types.TyKind.Float
+        or n.kind == types.TyKind.Atomic or n.kind == types.TyKind.Lock
+        or n.kind == types.TyKind.Chan or n.kind == types.TyKind.Fn
+        or n.kind == types.TyKind.Never:
+        return true
+    if n.kind == types.TyKind.Struct:
+        if n.n < 0 or n.n >= st.p.structs.len:
+            return false
+        var info = st.p.structs[n.n]
+        for i in range(info.fields.len):
+            if !is_safe_handle(st, info.fields[i].ty, depth + 1):
+                return false
+        return true
+    if n.kind == types.TyKind.Enum:
+        if n.n < 0 or n.n >= st.p.enums.len:
+            return false
+        var info = st.p.enums[n.n]
+        for i in range(info.variants.len):
+            if info.variants[i].payload >= 0:
+                if !is_safe_handle(st, info.variants[i].payload, depth + 1):
+                    return false
+        return true
+    if n.kind == types.TyKind.Array:
+        return is_safe_handle(st, n.a, depth + 1)
+    if n.kind == types.TyKind.Tuple:
+        for i in range(n.list.len):
+            if !is_safe_handle(st, n.list[i], depth + 1):
+                return false
+        return true
+    if n.kind == types.TyKind.Ref:
+        var inner = types.node(st.ts, race_resolve_ty(st, n.a))
+        if inner.kind != types.TyKind.Struct and inner.kind != types.TyKind.Enum:
+            return false
+        return is_safe_handle(st, n.a, depth + 1)
+    return false
+
+fn type_has_refs(st ref RaceState, ty i32) bool:
+    return !is_safe_handle(st, ty, 0)
+
+fn resolve_var(st ref RaceState, var_id i32) i32:
+    var current = var_id
+    var guard = 0
+    for guard < 64:
+        var next = util.imap_get(st.alias, current)
+        if next < 0 or next == current:
+            break
+        current = next
+        guard += 1
+    return current
+
+fn is_safe_root(st ref RaceState, root i32) bool:
+    var resolved = resolve_var(st, root)
+    if util.imap_has(st.fresh, resolved):
+        return true
+    return st.reduce_var == resolved
+
+fn var_name(st ref RaceState, root i32) str:
+    if root >= 0 and root < st.var_names.len:
+        return st.var_names[root]
+    return "v" + util.int_text(root as i64)
+
+fn mark_fresh(st ref RaceState, var_id i32):
+    util.imap_set(st.fresh, var_id, 1)
+
+fn clear_fresh(st ref RaceState, var_id i32):
+    for i in range(st.fresh.keys.len):
+        if st.fresh.keys[i] == var_id:
+            var j = i
+            for j + 1 < st.fresh.keys.len:
+                st.fresh.keys[j] = st.fresh.keys[j + 1]
+                st.fresh.vals[j] = st.fresh.vals[j + 1]
+                j += 1
+            st.fresh.keys.pop()
+            st.fresh.vals.pop()
+            return
+
+fn affine_of(st ref RaceState, e ref typed.TExpr) ref AffineVal:
+    if e == 0 as ref typed.TExpr:
+        return 0 as ref AffineVal
+    if e.tag == typed.TExprTag.Local:
+        if st.loop_var >= 0 and e.var_id == st.loop_var:
+            return make AffineVal(1, 0)
+        return 0 as ref AffineVal
+    if e.tag == typed.TExprTag.Const:
+        if e.cval != 0 as ref consts.CVal
+            and e.cval.kind == consts.CValKind.Int:
+            return make AffineVal(0, e.cval.ival)
+        return 0 as ref AffineVal
+    if e.tag == typed.TExprTag.Cast:
+        return affine_of(st, e.a)
+    if e.tag == typed.TExprTag.Unary and e.unop == ast.UnOp.Neg:
+        var v = affine_of(st, e.a)
+        if v == 0 as ref AffineVal:
+            return 0 as ref AffineVal
+        return make AffineVal(-v.slope, -v.offset)
+    if e.tag == typed.TExprTag.Binary:
+        var lhs = affine_of(st, e.a)
+        if lhs == 0 as ref AffineVal:
+            return 0 as ref AffineVal
+        var rhs = affine_of(st, e.b)
+        if rhs == 0 as ref AffineVal:
+            return 0 as ref AffineVal
+        if e.op == ast.Op.Add:
+            return make AffineVal(lhs.slope + rhs.slope, lhs.offset + rhs.offset)
+        if e.op == ast.Op.Sub:
+            return make AffineVal(lhs.slope - rhs.slope, lhs.offset - rhs.offset)
+        if e.op == ast.Op.Mul:
+            if lhs.slope == 0:
+                return make AffineVal(0, lhs.offset * rhs.offset)
+            if rhs.slope == 0:
+                return make AffineVal(lhs.slope * rhs.offset, lhs.offset * rhs.offset)
+            return 0 as ref AffineVal
+        if e.op == ast.Op.Div:
+            if rhs.slope == 0 and rhs.offset != 0:
+                return make AffineVal(lhs.slope / rhs.offset, lhs.offset / rhs.offset)
+            return 0 as ref AffineVal
+    return 0 as ref AffineVal
+
+fn access_of(st ref RaceState, e ref typed.TExpr) ref AccessVal:
+    if e == 0 as ref typed.TExpr:
+        return 0 as ref AccessVal
+    if e.tag == typed.TExprTag.Local:
+        return make AccessVal(e.var_id, 0 as ref AffineVal)
+    if e.tag == typed.TExprTag.Field or e.tag == typed.TExprTag.Deref:
+        return access_of(st, e.a)
+    if e.tag == typed.TExprTag.Index or e.tag == typed.TExprTag.BufIndex
+        or e.tag == typed.TExprTag.SliceGet:
+        var base = access_of(st, e.a)
+        if base == 0 as ref AccessVal:
+            return 0 as ref AccessVal
+        var aff = base.affine
+        if aff == 0 as ref AffineVal:
+            var idx_aff = affine_of(st, e.b)
+            if idx_aff != 0 as ref AffineVal and idx_aff.slope != 0:
+                aff = idx_aff
+        return make AccessVal(base.root, aff)
+    return 0 as ref AccessVal
+
+fn resolved_access(st ref RaceState, e ref typed.TExpr) ref AccessVal:
+    var acc = access_of(st, e)
+    if acc == 0 as ref AccessVal:
+        return 0 as ref AccessVal
+    return make AccessVal(resolve_var(st, acc.root), acc.affine)
+
+fn index_reads(st ref RaceState, e ref typed.TExpr):
+    if e == 0 as ref typed.TExpr:
+        return
+    if e.tag == typed.TExprTag.Index or e.tag == typed.TExprTag.BufIndex
+        or e.tag == typed.TExprTag.SliceGet:
+        scan_expr(st, e.b)
+        return
+    if e.tag == typed.TExprTag.Field or e.tag == typed.TExprTag.Deref:
+        index_reads(st, e.a)
+
+fn record_read(st ref RaceState, e ref typed.TExpr):
+    var acc = resolved_access(st, e)
+    if acc != 0 as ref AccessVal and !is_safe_root(st, acc.root):
+        st.reads.push(make RaceRead(acc.root, acc.affine, e.span))
+    index_reads(st, e)
+
+fn write_place(
+    st            ref RaceState,
+    e             ref typed.TExpr,
+    sp            ast.Span,
+    mutating_call bool
+):
+    index_reads(st, e)
+    var acc = resolved_access(st, e)
+    if acc == 0 as ref AccessVal:
+        diag.error(
+            st.d,
+            "E0412",
+            "par for body writes to a location the compiler cannot analyse",
+            sp
+        )
+        diag.add_note(
+            st.d,
+            "writes in a parallel loop must go through the loop index, a reduce variable, or an atomic/lock"
+        )
+        return
+    if is_safe_root(st, acc.root):
+        return
+    var name = var_name(st, acc.root)
+    if acc.affine != 0 as ref AffineVal:
+        st.writes.push(make RaceWrite(acc.root, acc.affine, sp))
+        return
+    var message = "par for body writes to shared state"
+    if mutating_call:
+        message = "par for body mutates `" + name + "` from every iteration"
+    diag.error(st.d, "E0412", message, sp)
+    diag.add_label(st.d, sp, "every iteration accesses the same location")
+    diag.add_note(
+        st.d,
+        "a `par for` body may only write through the loop index, to a `reduce` variable, or through `atomic`/`lock`"
+    )
+    diag.add_help(
+        st.d,
+        "index the write with the loop variable, or make it a reduction"
+    )
+
+fn write_indexed(
+    st    ref RaceState,
+    base  ref typed.TExpr,
+    index ref typed.TExpr,
+    sp    ast.Span
+):
+    scan_expr(st, index)
+    var acc = resolved_access(st, base)
+    if acc == 0 as ref AccessVal:
+        write_place(st, base, sp, true)
+        return
+    var root = resolve_var(st, acc.root)
+    if is_safe_root(st, root):
+        return
+    var aff = acc.affine
+    if aff == 0 as ref AffineVal:
+        var idx_aff = affine_of(st, index)
+        if idx_aff != 0 as ref AffineVal and idx_aff.slope != 0:
+            aff = idx_aff
+    if aff != 0 as ref AffineVal:
+        st.writes.push(make RaceWrite(root, aff, sp))
+        return
+    write_place(st, base, sp, true)
+
+fn bind_alias(
+    st     ref RaceState,
+    var_id i32,
+    value  ref typed.TExpr,
+    ty     i32
+):
+    if !type_has_refs(st, ty):
+        mark_fresh(st, var_id)
+        return
+    var acc = resolved_access(st, value)
+    if acc != 0 as ref AccessVal:
+        util.imap_set(st.alias, var_id, acc.root)
+        return
+    if value.tag == typed.TExprTag.VectorNew
+        or value.tag == typed.TExprTag.VectorLiteral
+        or value.tag == typed.TExprTag.List
+        or value.tag == typed.TExprTag.StructNew
+        or value.tag == typed.TExprTag.NewStruct
+        or value.tag == typed.TExprTag.EnumNew
+        or value.tag == typed.TExprTag.NewEnum:
+        mark_fresh(st, var_id)
+        return
+    if value.tag == typed.TExprTag.Cast:
+        bind_alias(st, var_id, value.a, ty)
+
+fn call_write(st ref RaceState, arg ref typed.TExpr, sp ast.Span):
+    if arg == 0 as ref typed.TExpr:
+        return
+    if !type_has_refs(st, arg.ty):
+        return
+    var acc = resolved_access(st, arg)
+    if acc == 0 as ref AccessVal:
+        return
+    var root = resolve_var(st, acc.root)
+    if is_safe_root(st, root):
+        return
+    if acc.affine != 0 as ref AffineVal:
+        st.writes.push(make RaceWrite(root, acc.affine, sp))
+        return
+    write_place(st, arg, sp, true)
+
+fn scan_stmts(st ref RaceState, body vec(ref typed.TStmt)):
+    for i in range(body.len):
+        scan_stmt(st, body[i])
+
+fn scan_stmt(st ref RaceState, s ref typed.TStmt):
+    if s == 0 as ref typed.TStmt:
+        return
+    if s.tag == typed.TStmtTag.Var:
+        if s.value != 0 as ref typed.TExpr:
+            scan_expr(st, s.value)
+            bind_alias(st, s.var_id, s.value, s.ty)
+        else:
+            mark_fresh(st, s.var_id)
+        if s.unwrap != 0 as ref typed.TUnwrap:
+            scan_stmts(st, s.unwrap.else_body)
+            mark_fresh(st, s.var_id)
+    elif s.tag == typed.TStmtTag.Assign:
+        scan_expr(st, s.value)
+        index_reads(st, s.target)
+        write_place(st, s.target, s.span, false)
+        if s.op != ast.AssignOp.Assign:
+            var acc = resolved_access(st, s.target)
+            if acc != 0 as ref AccessVal and !is_safe_root(st, acc.root):
+                st.reads.push(make RaceRead(acc.root, acc.affine, s.target.span))
+        if s.target.tag == typed.TExprTag.Local
+            and type_has_refs(st, s.target.ty):
+            bind_alias(st, s.target.var_id, s.value, s.target.ty)
+    elif s.tag == typed.TStmtTag.Expr:
+        scan_expr(st, s.value)
+    elif s.tag == typed.TStmtTag.Return:
+        if s.value != 0 as ref typed.TExpr:
+            scan_expr(st, s.value)
+    elif s.tag == typed.TStmtTag.If:
+        scan_expr(st, s.cond)
+        scan_stmts(st, s.then_body)
+        scan_stmts(st, s.else_body)
+    elif s.tag == typed.TStmtTag.While:
+        scan_expr(st, s.cond)
+        scan_stmts(st, s.then_body)
+    elif s.tag == typed.TStmtTag.ForRange:
+        scan_expr(st, s.lo)
+        scan_expr(st, s.hi)
+        mark_fresh(st, s.var_id)
+        scan_stmts(st, s.then_body)
+    elif s.tag == typed.TStmtTag.Match:
+        scan_expr(st, s.value)
+        for i in range(s.arms.len):
+            var arm = s.arms[i]
+            for j in range(arm.bindings.len):
+                var binding = arm.bindings[j]
+                if type_has_refs(st, binding.ty):
+                    clear_fresh(st, binding.var_id)
+                else:
+                    mark_fresh(st, binding.var_id)
+            scan_stmts(st, arm.body)
+    elif s.tag == typed.TStmtTag.ParFor:
+        diag.error(st.d, "E0416", "nested `par for` is not supported", s.span)
+        diag.add_note(
+            st.d,
+            "a parallel loop cannot contain another parallel loop"
+        )
+        scan_expr(st, s.lo)
+        scan_expr(st, s.hi)
+        scan_stmts(st, s.then_body)
+    elif s.tag == typed.TStmtTag.ParBlock:
+        diag.error(st.d, "E0416", "nested `par` block is not supported", s.span)
+        diag.add_note(
+            st.d,
+            "a parallel loop cannot contain another parallel block"
+        )
+        for i in range(s.then_body.len):
+            if s.then_body[i].tag == typed.TStmtTag.Expr:
+                scan_expr(st, s.then_body[i].value)
+    elif s.tag == typed.TStmtTag.With:
+        scan_expr(st, s.target)
+        mark_fresh(st, s.var_id)
+        scan_stmts(st, s.then_body)
+    elif s.tag == typed.TStmtTag.Defer:
+        scan_stmts(st, s.then_body)
+    elif s.tag == typed.TStmtTag.Assert:
+        scan_expr(st, s.cond)
+
+fn scan_expr(st ref RaceState, e ref typed.TExpr):
+    if e == 0 as ref typed.TExpr:
+        return
+    var tag = e.tag
+    if tag == typed.TExprTag.Const or tag == typed.TExprTag.Void
+        or tag == typed.TExprTag.FnRef:
+        return
+    if tag == typed.TExprTag.Local:
+        record_read(st, e)
+        return
+    if tag == typed.TExprTag.Tuple or tag == typed.TExprTag.List:
+        for i in range(e.list.len):
+            scan_expr(st, e.list[i])
+        return
+    if tag == typed.TExprTag.Unary:
+        scan_expr(st, e.a)
+        return
+    if tag == typed.TExprTag.Binary:
+        scan_expr(st, e.a)
+        scan_expr(st, e.b)
+        return
+    if tag == typed.TExprTag.Call:
+        for i in range(e.list.len):
+            scan_expr(st, e.list[i])
+        if e.target == typed.TargetKind.Fn:
+            if e.target_id >= 0 and e.target_id < st.p.funcs.len:
+                var f = st.p.funcs[e.target_id]
+                if !f.is_pure:
+                    for i in range(e.list.len):
+                        call_write(st, e.list[i], e.span)
+        elif e.target == typed.TargetKind.Runtime:
+            if !util.starts_with(e.target_name, "oc_atomic_add"):
+                diag.error(
+                    st.d,
+                    "E0417",
+                    "runtime or external call in a `par for` body",
+                    e.span
+                )
+                diag.add_note(
+                    st.d,
+                    "the compiler cannot prove that this call is free of shared writes"
+                )
+        return
+    if tag == typed.TExprTag.IndirectCall:
+        scan_expr(st, e.a)
+        for i in range(e.list.len):
+            scan_expr(st, e.list[i])
+        for i in range(e.list.len):
+            call_write(st, e.list[i], e.span)
+        return
+    if tag == typed.TExprTag.Field or tag == typed.TExprTag.Deref:
+        if access_of(st, e) != 0 as ref AccessVal:
+            record_read(st, e)
+        else:
+            scan_expr(st, e.a)
+        return
+    if tag == typed.TExprTag.Index or tag == typed.TExprTag.BufIndex
+        or tag == typed.TExprTag.SliceGet:
+        if access_of(st, e) != 0 as ref AccessVal:
+            record_read(st, e)
+        else:
+            scan_expr(st, e.a)
+            scan_expr(st, e.b)
+        return
+    if tag == typed.TExprTag.Cast:
+        scan_expr(st, e.a)
+        return
+    if tag == typed.TExprTag.StructNew or tag == typed.TExprTag.NewStruct:
+        for i in range(e.list.len):
+            scan_expr(st, e.list[i])
+        return
+    if tag == typed.TExprTag.NewEnum:
+        scan_expr(st, e.a)
+        return
+    if tag == typed.TExprTag.EnumNew:
+        if e.a != 0 as ref typed.TExpr:
+            scan_expr(st, e.a)
+        return
+    if tag == typed.TExprTag.EnumTag or tag == typed.TExprTag.EnumPayload:
+        scan_expr(st, e.a)
+        return
+    if tag == typed.TExprTag.GetOption:
+        scan_expr(st, e.a)
+        scan_expr(st, e.b)
+        return
+    if tag == typed.TExprTag.Try:
+        scan_expr(st, e.a)
+        return
+    if tag == typed.TExprTag.VectorNew:
+        scan_expr(st, e.a)
+        return
+    if tag == typed.TExprTag.VectorLiteral:
+        for i in range(e.list.len):
+            scan_expr(st, e.list[i])
+        return
+    if tag == typed.TExprTag.VectorPush:
+        scan_expr(st, e.b)
+        write_place(st, e.a, e.span, true)
+        return
+    if tag == typed.TExprTag.VectorPop or tag == typed.TExprTag.VectorClear:
+        write_place(st, e.a, e.span, true)
+        return
+    if tag == typed.TExprTag.VectorLen:
+        return
+    if tag == typed.TExprTag.VectorGet:
+        index_reads(st, e.a)
+        scan_expr(st, e.b)
+        var acc = resolved_access(st, e.a)
+        if acc != 0 as ref AccessVal and !is_safe_root(st, acc.root):
+            var aff = acc.affine
+            if aff == 0 as ref AffineVal:
+                var idx_aff = affine_of(st, e.b)
+                if idx_aff != 0 as ref AffineVal and idx_aff.slope != 0:
+                    aff = idx_aff
+            st.reads.push(make RaceRead(acc.root, aff, e.span))
+        return
+    if tag == typed.TExprTag.VectorSet:
+        if e.list.len > 0:
+            scan_expr(st, e.list[0])
+        write_indexed(st, e.a, e.b, e.span)
+        return
+    if tag == typed.TExprTag.SliceNew or tag == typed.TExprTag.SliceLen:
+        return
+    if tag == typed.TExprTag.StrLen:
+        scan_expr(st, e.a)
+        return
+    if tag == typed.TExprTag.AtomicNew:
+        scan_expr(st, e.a)
+        return
+    if tag == typed.TExprTag.AtomicLoad:
+        return
+    if tag == typed.TExprTag.AtomicStore:
+        scan_expr(st, e.b)
+        return
+    if tag == typed.TExprTag.LockNew:
+        scan_expr(st, e.a)
+        return
+    if tag == typed.TExprTag.LockGet:
+        return
+    if tag == typed.TExprTag.LockSet:
+        scan_expr(st, e.b)
+        return
+    if tag == typed.TExprTag.LockUpdate:
+        scan_expr(st, e.b)
+        return
+    if tag == typed.TExprTag.ChanNew:
+        scan_expr(st, e.a)
+        return
+    if tag == typed.TExprTag.ChanSend:
+        scan_expr(st, e.b)
+        return
+    if tag == typed.TExprTag.ChanRecv or tag == typed.TExprTag.ChanClose
+        or tag == typed.TExprTag.ChanLen:
+        return
+    if tag == typed.TExprTag.BufAlloc:
+        scan_expr(st, e.a)
+        return
+    if tag == typed.TExprTag.BufLen or tag == typed.TExprTag.IoArgv
+        or tag == typed.TExprTag.IoStdin:
+        return
+    if tag == typed.TExprTag.IoFile:
+        scan_expr(st, e.a)
+        return
+    if tag == typed.TExprTag.Spawn:
+        diag.error(
+            st.d,
+            "E0414",
+            "`spawn` is not allowed inside a parallel loop",
+            e.span
+        )
+        diag.add_label(st.d, e.span, "this task is created by every iteration")
+        diag.add_note(
+            st.d,
+            "a spawned task inside `par for` creates unbounded nested parallelism"
+        )
+        diag.add_help(st.d, "move the `spawn` outside the loop")
+        scan_expr(st, e.a)
+        return
+    if tag == typed.TExprTag.Join:
+        diag.error(
+            st.d,
+            "E0415",
+            "`join` is not allowed inside a parallel loop",
+            e.span
+        )
+        diag.add_note(
+            st.d,
+            "joining a future from several iterations is a shared read"
+        )
+        scan_expr(st, e.a)
+        return
+
+fn affine_equal(a ref AffineVal, b ref AffineVal) bool:
+    if a == 0 as ref AffineVal and b == 0 as ref AffineVal:
+        return true
+    if a == 0 as ref AffineVal or b == 0 as ref AffineVal:
+        return false
+    return a.slope == b.slope and a.offset == b.offset
+
+fn finish(st ref RaceState):
+    var emitted = util.map_new(i32)()
+    for wi in range(st.writes.len):
+        var w = st.writes[wi]
+        for ri in range(st.reads.len):
+            var r = st.reads[ri]
+            if r.root != w.root:
+                continue
+            if affine_equal(r.affine, w.affine):
+                continue
+            var key = util.int_text(r.span.file as i64) + ":"
+                + util.int_text(r.span.start as i64) + ":"
+                + util.int_text(r.span.end as i64)
+            if util.map_has(i32)(emitted, key):
+                continue
+            util.map_set(i32)(emitted, key, 1)
+            var name = var_name(st, r.root)
+            diag.error(
+                st.d,
+                "E0412",
+                "par for body reads state written by another iteration",
+                r.span
+            )
+            diag.add_label(
+                st.d,
+                r.span,
+                "this read of `" + name + "` may race"
+            )
+            diag.add_label(st.d, w.span, "another iteration writes here")
+            diag.add_note(
+                st.d,
+                "each iteration must read and write the same element, or disjoint elements"
+            )
+            diag.add_help(
+                st.d,
+                "restructure the loop so iterations do not depend on each other"
+            )

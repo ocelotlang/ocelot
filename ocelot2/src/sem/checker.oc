@@ -5,6 +5,7 @@ use ../frontend/diag
 use ../project/build
 use consts
 use program
+use race
 use types
 use typed
 use ../util
@@ -1002,6 +1003,67 @@ fn const_var_set(ctx ref FnCtx, var_id i32, value ref consts.CVal):
     ctx.const_vars.push(var_id)
     ctx.const_vals.push(value)
 
+fn pure_error(ck ref Checker, message str, sp ast.Span):
+    diag.error(ck.d, "E0421", message, sp)
+    diag.add_note(
+        ck.d,
+        "`pure fn` may only call other `pure` functions and may not mutate shared state"
+    )
+    diag.add_help(ck.d, "remove the operation, or drop `pure` from the declaration")
+
+fn pure_write_allowed(ctx ref FnCtx, target ref typed.TExpr) bool:
+    if target.tag == typed.TExprTag.Local:
+        return true
+    if target.tag == typed.TExprTag.Field:
+        if target.through_ref:
+            return false
+        return types.kind(
+            ctx.ck.ts,
+            resolve_ty(ctx.ck, target.a.ty)
+        ) != types.TyKind.Ref
+    if target.tag == typed.TExprTag.Index or target.tag == typed.TExprTag.BufIndex:
+        return types.kind(
+            ctx.ck.ts,
+            resolve_ty(ctx.ck, target.a.ty)
+        ) == types.TyKind.Array
+    return false
+
+type Escape:
+    span ast.Span
+    text str
+
+fn scan_with_escapes(
+    stmts      vec(ref typed.TStmt),
+    loop_depth i32,
+    out        vec(ref Escape)
+):
+    for i in range(stmts.len):
+        var s = stmts[i]
+        if s.tag == typed.TStmtTag.Return:
+            out.push(make Escape(s.span, "return"))
+        elif s.tag == typed.TStmtTag.Break:
+            if loop_depth == 0:
+                out.push(make Escape(s.span, "break"))
+        elif s.tag == typed.TStmtTag.Continue:
+            if loop_depth == 0:
+                out.push(make Escape(s.span, "continue"))
+        elif s.tag == typed.TStmtTag.If:
+            scan_with_escapes(s.then_body, loop_depth, out)
+            scan_with_escapes(s.else_body, loop_depth, out)
+        elif s.tag == typed.TStmtTag.Match:
+            for j in range(s.arms.len):
+                scan_with_escapes(s.arms[j].body, loop_depth, out)
+        elif s.tag == typed.TStmtTag.While or s.tag == typed.TStmtTag.ForRange
+            or s.tag == typed.TStmtTag.ParFor:
+            scan_with_escapes(s.then_body, loop_depth + 1, out)
+        elif s.tag == typed.TStmtTag.With:
+            scan_with_escapes(s.then_body, loop_depth, out)
+        elif s.tag == typed.TStmtTag.Defer:
+            scan_with_escapes(s.then_body, 0, out)
+        elif s.tag == typed.TStmtTag.Var:
+            if s.unwrap != 0 as ref typed.TUnwrap:
+                scan_with_escapes(s.unwrap.else_body, loop_depth, out)
+
 fn error_expr(ck ref Checker, code str, message str, sp ast.Span) ref typed.TExpr:
     diag.error(ck.d, code, message, sp)
     return typed.texpr_base(typed.TExprTag.Void, types.t_void(ck.ts), sp)
@@ -1976,6 +2038,12 @@ fn check_call(ctx ref FnCtx, call ref ast.Expr, sp ast.Span) ref typed.TExpr:
                     )
                 for i in range(args.len):
                     checked.push(coerce(ctx, check_expr(ctx, args[i]), n.list[i], sp))
+                if ctx.is_pure:
+                    pure_error(
+                        ck,
+                        "`pure` function cannot call a function value",
+                        sp
+                    )
                 var out = typed.texpr_base(typed.TExprTag.IndirectCall, n.a, sp)
                 out.a = local_expr(ck, vid, ty, callee.span, 0 as ref consts.CVal)
                 out.list = checked
@@ -2166,6 +2234,15 @@ fn check_builtin(
     sp   ast.Span
 ) ref typed.TExpr:
     var ck = ctx.ck
+    if ctx.is_pure and (b == 0 or b == 7):
+        var name = "print"
+        if b == 7:
+            name = "panic"
+        pure_error(
+            ck,
+            "`" + name + "` is not allowed in a `pure` function",
+            sp
+        )
     if b == 0:
         if args.len == 0:
             return error_expr(ck, "E0313", "`print` expects an argument", sp)
@@ -2420,6 +2497,12 @@ fn check_ns_call(
         return check_embed(ctx, args, sp)
     if util.starts_with(name, ":build."):
         return check_build(ctx, name, args, sp)
+    if ctx.is_pure:
+        pure_error(
+            ck,
+            "`" + name + "` is not allowed in a `pure` function",
+            sp
+        )
     if name == ":immix.collect":
         if args.len != 0:
             return error_expr(ck, "E0316", "`collect` takes no arguments", sp)
@@ -2470,6 +2553,8 @@ fn check_extern_call(
     sp   ast.Span
 ) ref typed.TExpr:
     var ck = ctx.ck
+    if ctx.is_pure:
+        pure_error(ck, "`pure` function cannot call an external function", sp)
     var info = ck.p.externs[idx]
     if !info.variadic and info.params.len != args.len:
         return error_expr(
@@ -2662,9 +2747,32 @@ fn check_method(
         return field_call
     var ty = resolve_ty(ck, base.ty)
     var n = types.node(ck.ts, ty)
+    if ctx.is_pure:
+        var impure = false
+        if n.kind == types.TyKind.Vector:
+            impure = name == "push" or name == "pop" or name == "clear"
+                or name == "set"
+        elif n.kind == types.TyKind.Ref
+            and types.kind(ck.ts, n.a) == types.TyKind.Vector:
+            impure = name == "push" or name == "pop" or name == "clear"
+                or name == "set"
+        elif n.kind == types.TyKind.Atomic:
+            impure = name == "load" or name == "store" or name == "add"
+        elif n.kind == types.TyKind.Lock:
+            impure = name == "get" or name == "set" or name == "update"
+        elif n.kind == types.TyKind.Chan:
+            impure = name == "send" or name == "recv" or name == "close"
+        if impure:
+            pure_error(
+                ck,
+                "`" + name + "` mutates or reads shared state",
+                sp
+            )
     if n.kind == types.TyKind.Future and name == "join":
         if args.len != 0:
             return error_expr(ck, "E0316", "`join` takes no arguments", sp)
+        if ctx.is_pure:
+            pure_error(ck, "`join` is not allowed in a `pure` function", sp)
         if base.tag == typed.TExprTag.Local:
             if util.imap_has(ctx.joined, base.var_id):
                 diag.error(ck.d, "E0423", "future joined more than once", sp)
@@ -2944,6 +3052,12 @@ fn check_field_call(
             var fnty = types.node(ck.ts, fty)
             if fnty.kind != types.TyKind.Fn:
                 return 0 as ref typed.TExpr
+            if ctx.is_pure:
+                pure_error(
+                    ck,
+                    "`pure` function cannot call a function value",
+                    sp
+                )
             if args.len != fnty.list.len:
                 return error_expr(
                     ck,
@@ -3561,7 +3675,17 @@ fn check_stmt(ctx ref FnCtx, s ref ast.Stmt, out vec(ref typed.TStmt)):
         var body = check_stmts(ctx, s.body)
         ctx.loop_depth -= 1
         pop_scope(ctx)
-        check_par_body(ck, body, vid, reduce_var, s.span)
+        race.check_par_for(
+            ck.d,
+            ck.p,
+            ck.ts,
+            ck.infer_bindings,
+            ck.var_names,
+            ck.var_tys,
+            body,
+            vid,
+            reduce_var
+        )
         var ts = typed.tstmt_base(typed.TStmtTag.ParFor, s.span)
         ts.var_id = vid
         ts.lo = lo
@@ -3572,18 +3696,31 @@ fn check_stmt(ctx ref FnCtx, s ref ast.Stmt, out vec(ref typed.TStmt)):
         out.push(ts)
     elif s.tag == ast.StmtTag.ParBlock:
         var body = typed.tstmt_vec()
+        var tasks = typed.texpr_vec()
         push_scope(ctx)
         for i in range(s.body.len):
             if s.body[i].tag == ast.StmtTag.Expr:
                 var e = check_expr(ctx, s.body[i].value)
+                tasks.push(e)
                 var ts = typed.tstmt_base(typed.TStmtTag.Expr, s.body[i].span)
                 ts.value = e
                 body.push(ts)
         pop_scope(ctx)
+        race.check_par_block(
+            ck.d,
+            ck.p,
+            ck.ts,
+            ck.infer_bindings,
+            ck.var_names,
+            ck.var_tys,
+            tasks
+        )
         var ts = typed.tstmt_base(typed.TStmtTag.ParBlock, s.span)
         ts.then_body = body
         out.push(ts)
     elif s.tag == ast.StmtTag.With:
+        if ctx.is_pure:
+            pure_error(ck, "`with` is not allowed in a `pure` function", s.span)
         var lock = check_expr(ctx, s.target)
         var lty = resolve_ty(ck, lock.ty)
         var ln = types.node(ck.ts, lty)
@@ -3595,6 +3732,17 @@ fn check_stmt(ctx ref FnCtx, s ref ast.Stmt, out vec(ref typed.TStmt)):
         define(ctx, s.name, vid)
         var body = check_stmts(ctx, s.body)
         pop_scope(ctx)
+        var escapes = vec(ref Escape)(0)
+        scan_with_escapes(body, 0, escapes)
+        for i in range(escapes.len):
+            diag.error(
+                ck.d,
+                "E0425",
+                "`" + escapes[i].text + "` cannot escape a `with` block",
+                escapes[i].span
+            )
+            diag.add_note(ck.d, "a `with` block holds a lock until its end")
+            diag.add_help(ck.d, "move the control flow outside the block")
         var ts = typed.tstmt_base(typed.TStmtTag.With, s.span)
         ts.target = lock
         ts.var_id = vid
@@ -3603,6 +3751,23 @@ fn check_stmt(ctx ref FnCtx, s ref ast.Stmt, out vec(ref typed.TStmt)):
         out.push(ts)
     elif s.tag == ast.StmtTag.Defer:
         var body = check_block(ctx, s.body)
+        var escapes = vec(ref Escape)(0)
+        scan_with_escapes(body, 0, escapes)
+        for i in range(escapes.len):
+            diag.error(
+                ck.d,
+                "E0426",
+                "`" + escapes[i].text + "` cannot escape a `defer` block",
+                escapes[i].span
+            )
+            diag.add_note(
+                ck.d,
+                "deferred statements run when the enclosing block exits"
+            )
+            diag.add_help(
+                ck.d,
+                "move the control flow outside the deferred statement"
+            )
         var ts = typed.tstmt_base(typed.TStmtTag.Defer, s.span)
         ts.then_body = body
         out.push(ts)
@@ -3810,6 +3975,12 @@ fn check_assign(ctx ref FnCtx, s ref ast.Stmt, out vec(ref typed.TStmt)):
             )
             return
         var rhs = coerce(ctx, check_expr(ctx, s.value), elem, s.span)
+        if ctx.is_pure and !pure_write_allowed(ctx, lvalue):
+            pure_error(
+                ck,
+                "`pure` function cannot mutate through a reference or vector",
+                s.span
+            )
         var ts = typed.tstmt_base(typed.TStmtTag.Assign, s.span)
         ts.target = lvalue
         ts.op = s.op
@@ -3818,6 +3989,8 @@ fn check_assign(ctx ref FnCtx, s ref ast.Stmt, out vec(ref typed.TStmt)):
         return
     var target = check_expr(ctx, s.target)
     var rhs = coerce(ctx, check_expr(ctx, s.value), target.ty, s.span)
+    if ctx.is_pure and !pure_write_allowed(ctx, target):
+        pure_error(ck, "`pure` function cannot mutate shared state", s.span)
     var ts = typed.tstmt_base(typed.TStmtTag.Assign, s.span)
     ts.target = target
     ts.op = s.op
@@ -4017,180 +4190,6 @@ fn check_match(ctx ref FnCtx, s ref ast.Stmt, out vec(ref typed.TStmt)):
     ts.ty = n.n
     ts.arms = arms
     out.push(ts)
-
-fn check_par_body(
-    ck         ref Checker,
-    body       vec(ref typed.TStmt),
-    loop_var   i32,
-    reduce_var i32,
-    sp         ast.Span
-):
-    var locals = util.imap_new()
-    scan_par_stmts(ck, body, loop_var, reduce_var, locals, sp)
-
-fn scan_par_stmts(
-    ck         ref Checker,
-    body       vec(ref typed.TStmt),
-    loop_var   i32,
-    reduce_var i32,
-    locals     ref util.IntMap,
-    sp         ast.Span
-):
-    for i in range(body.len):
-        scan_par_stmt(ck, body[i], loop_var, reduce_var, locals, sp)
-
-fn scan_par_stmt(
-    ck         ref Checker,
-    s          ref typed.TStmt,
-    loop_var   i32,
-    reduce_var i32,
-    locals     ref util.IntMap,
-    sp         ast.Span
-):
-    scan_par_expr(ck, s.value)
-    scan_par_expr(ck, s.cond)
-    scan_par_expr(ck, s.target)
-    scan_par_expr(ck, s.lo)
-    scan_par_expr(ck, s.hi)
-    if s.tag == typed.TStmtTag.Var:
-        util.imap_set(locals, s.var_id, 1)
-    elif s.tag == typed.TStmtTag.Assign:
-        var t = s.target
-        if t.tag == typed.TExprTag.Local:
-            if t.var_id != reduce_var and !util.imap_has(locals, t.var_id):
-                diag.error(ck.d, "E0412", "par for body writes to shared state", s.span)
-                diag.add_label(ck.d, s.span, "every iteration accesses the same location")
-                diag.add_note(
-                    ck.d,
-                    "a `par for` body may only write through the loop index, to a `reduce` variable, or through `atomic`/`lock`"
-                )
-                diag.add_help(
-                    ck.d,
-                    "index the write with the loop variable, or make it a reduction"
-                )
-        elif t.tag == typed.TExprTag.VectorGet or t.tag == typed.TExprTag.Index
-            or t.tag == typed.TExprTag.SliceGet or t.tag == typed.TExprTag.BufIndex:
-            if !expr_uses_var(t.b, loop_var):
-                diag.error(
-                    ck.d,
-                    "E0412",
-                    "par for body writes through shared state",
-                    s.span
-                )
-            if t.a.tag == typed.TExprTag.Local:
-                check_par_read(ck, s.value, t.a.var_id, loop_var, s.span, t.span)
-        elif t.tag == typed.TExprTag.Field:
-            diag.error(ck.d, "E0412", "par for body writes to shared state", s.span)
-            diag.add_label(ck.d, s.span, "every iteration accesses the same location")
-            diag.add_note(
-                ck.d,
-                "a `par for` body may only write through the loop index, to a `reduce` variable, or through `atomic`/`lock`"
-            )
-            diag.add_help(
-                ck.d,
-                "index the write with the loop variable, or make it a reduction"
-            )
-    elif s.tag == typed.TStmtTag.If or s.tag == typed.TStmtTag.While
-        or s.tag == typed.TStmtTag.ForRange or s.tag == typed.TStmtTag.ParFor:
-        scan_par_stmts(ck, s.then_body, loop_var, reduce_var, locals, sp)
-        scan_par_stmts(ck, s.else_body, loop_var, reduce_var, locals, sp)
-    elif s.tag == typed.TStmtTag.Match:
-        for i in range(s.arms.len):
-            scan_par_stmts(ck, s.arms[i].body, loop_var, reduce_var, locals, sp)
-    elif s.tag == typed.TStmtTag.ParBlock or s.tag == typed.TStmtTag.Defer:
-        scan_par_stmts(ck, s.then_body, loop_var, reduce_var, locals, sp)
-
-fn scan_par_expr(ck ref Checker, e ref typed.TExpr):
-    if e == 0 as ref typed.TExpr:
-        return
-    if e.tag == typed.TExprTag.Spawn:
-        diag.error(
-            ck.d,
-            "E0414",
-            "`spawn` is not allowed inside a parallel loop",
-            e.span
-        )
-        diag.add_label(ck.d, e.span, "this task is created by every iteration")
-        diag.add_note(
-            ck.d,
-            "a spawned task inside `par for` creates unbounded nested parallelism"
-        )
-        diag.add_help(ck.d, "move the `spawn` outside the loop")
-    if e.tag == typed.TExprTag.Join:
-        diag.error(
-            ck.d,
-            "E0415",
-            "`join` is not allowed inside a parallel loop",
-            e.span
-        )
-        diag.add_note(ck.d, "joining a future from several iterations is a shared read")
-    scan_par_expr(ck, e.a)
-    scan_par_expr(ck, e.b)
-    for i in range(e.list.len):
-        scan_par_expr(ck, e.list[i])
-
-fn check_par_read(
-    ck       ref Checker,
-    e        ref typed.TExpr,
-    base_id  i32,
-    loop_var i32,
-    sp       ast.Span,
-    write_sp ast.Span
-) bool:
-    if e == 0 as ref typed.TExpr:
-        return false
-    if e.tag == typed.TExprTag.VectorGet or e.tag == typed.TExprTag.Index
-        or e.tag == typed.TExprTag.SliceGet or e.tag == typed.TExprTag.BufIndex:
-        if e.a.tag == typed.TExprTag.Local and e.a.var_id == base_id:
-            var safe = false
-            if e.b.tag == typed.TExprTag.Local and e.b.var_id == loop_var:
-                safe = true
-            if !safe:
-                var name = "value"
-                if base_id >= 0 and base_id < ck.var_names.len:
-                    name = ck.var_names[base_id]
-                diag.error(
-                    ck.d,
-                    "E0412",
-                    "par for body reads state written by another iteration",
-                    e.span
-                )
-                diag.add_label(ck.d, e.span, "this read of `" + name + "` may race")
-                diag.add_label(ck.d, write_sp, "another iteration writes here")
-                diag.add_note(
-                    ck.d,
-                    "each iteration must read and write the same element, or disjoint elements"
-                )
-                diag.add_help(
-                    ck.d,
-                    "restructure the loop so iterations do not depend on each other"
-                )
-                return true
-    if check_par_read(ck, e.a, base_id, loop_var, sp, write_sp):
-        return true
-    if check_par_read(ck, e.b, base_id, loop_var, sp, write_sp):
-        return true
-    for i in range(e.list.len):
-        if check_par_read(ck, e.list[i], base_id, loop_var, sp, write_sp):
-            return true
-    return false
-
-fn expr_uses_var(e ref typed.TExpr, var_id i32) bool:
-    if e == 0 as ref typed.TExpr:
-        return false
-    if e.tag == typed.TExprTag.Local:
-        return e.var_id == var_id
-    if e.tag == typed.TExprTag.Binary or e.tag == typed.TExprTag.Index
-        or e.tag == typed.TExprTag.VectorGet:
-        return expr_uses_var(e.a, var_id) or expr_uses_var(e.b, var_id)
-    if e.tag == typed.TExprTag.Unary or e.tag == typed.TExprTag.Cast
-        or e.tag == typed.TExprTag.Field or e.tag == typed.TExprTag.SliceGet
-        or e.tag == typed.TExprTag.BufIndex:
-        return expr_uses_var(e.a, var_id)
-    for i in range(e.list.len):
-        if expr_uses_var(e.list[i], var_id):
-            return true
-    return false
 
 fn check_const_named(ck ref Checker, name str, sp ast.Span) ref consts.CVal:
     if util.map_get_or(i32)(ck.const_states, name, 0) == 2:
