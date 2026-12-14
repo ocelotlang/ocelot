@@ -636,6 +636,12 @@ ocelot emit-ir hello.oc
 ocelot emit-c hello.oc -o hello.c
 ```
 
+`-src-target os.arch` selects a target for static evaluation and writes a self-contained C source file with the runtime included, so the output can be compiled on that target with any C11 compiler:
+
+```
+ocelot hello.oc -src-target darwin.aarch64 -o hello.c
+```
+
 `doc` writes a static HTML documentation site for a file or directory, with a cross-module symbol search. Press `Ctrl+K` (`Cmd+K` on macOS) or `/` to focus the search box, type part of a symbol name or signature, and use the arrow keys to pick a result. `-md` also writes Markdown pages:
 
 ```

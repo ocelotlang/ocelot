@@ -1811,6 +1811,7 @@ name.
 | `-o file` | output path for `build`
 | `-cc compiler` | C compiler to invoke (default `$CC` or `cc`)
 | `-target os/arch` | set the compile-time target facts and choose a PAL for the OS
+| `-src-target os.arch` | emit a self-contained C source bundle for the target instead of building an executable
 | `-threads backend` | force a PAL backend (`linux` or `none`)
 | `-deterministic` | static chunking and ordered reductions
 | `-gc-verify` | build with the heap verifier enabled

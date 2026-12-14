@@ -31,8 +31,12 @@ const:
     RT_OCNET_C       = :embed("../../runtime/ocnet.c")
     RT_OCOS_C        = :embed("../../runtime/ocos.c")
     RT_OCENC_C       = :embed("../../runtime/ocenc.c")
+    RT_OCHTTP_C      = :embed("../../runtime/ochttp.c")
+    RT_OCTERM_C      = :embed("../../runtime/octerm.c")
+    RT_OCTLS_C       = :embed("../../runtime/octls.c")
     RT_OCPAL_LINUX_C = :embed("../../runtime/ocpal_linux.c")
     RT_OCPAL_NONE_C  = :embed("../../runtime/ocpal_none.c")
+    SOURCE_PRELUDE   = "#if defined(_WIN32)\n#define _CRT_RAND_S\n#endif\n#if !defined(_WIN32)\n#ifndef _POSIX_C_SOURCE\n#define _POSIX_C_SOURCE 200809L\n#endif\n#ifndef _DEFAULT_SOURCE\n#define _DEFAULT_SOURCE 1\n#endif\n#if defined(__APPLE__)\n#ifndef _DARWIN_C_SOURCE\n#define _DARWIN_C_SOURCE 1\n#endif\n#endif\n#endif\n"
 
 type Options:
     cmd            str
@@ -43,6 +47,7 @@ type Options:
     run_tests      bool
     emit_ir        bool
     emit_c         bool
+    src_target     bool
     target_os      str
     target_arch    str
     diag_format    str
@@ -346,8 +351,14 @@ export fn run() i32:
         write_out(ir.dump(m, p.ts))
         return 0
     var source = cgen.emit_c(p, m, loaded.paths, loaded.texts, opts.prof)
+    if opts.src_target:
+        var bundle = emit_source_bundle(opts, p, source)
+        if !write_source(opts, bundle):
+            return 1
+        return 0
     if opts.emit_c:
-        write_out(source)
+        if !write_source(opts, source):
+            return 1
         return 0
     return build(opts, source, settings)
 
@@ -432,6 +443,7 @@ fn parse_args(args vec(str)) ref Options:
         false,
         false,
         false,
+        false,
         "linux",
         "x86_64",
         "pretty",
@@ -510,12 +522,27 @@ fn parse_args(args vec(str)) ref Options:
             i += 1
             if i < args.len:
                 var spec = args[i]
-                var slash = util.str_index(spec, "/")
-                if slash >= 0:
-                    o.target_os = util.str_sub(spec, 0, slash)
-                    o.target_arch = util.str_sub(spec, slash + 1, spec.len as i32)
+                var sep = util.str_index(spec, ".")
+                if sep < 0:
+                    sep = util.str_index(spec, "/")
+                if sep >= 0:
+                    o.target_os = util.str_sub(spec, 0, sep)
+                    o.target_arch = util.str_sub(spec, sep + 1, spec.len as i32)
                 else:
                     o.target_os = spec
+        elif a == "-src-target":
+            i += 1
+            if i < args.len:
+                var spec = args[i]
+                var sep = util.str_index(spec, ".")
+                if sep < 0:
+                    sep = util.str_index(spec, "/")
+                if sep >= 0:
+                    o.target_os = util.str_sub(spec, 0, sep)
+                    o.target_arch = util.str_sub(spec, sep + 1, spec.len as i32)
+                else:
+                    o.target_os = spec
+                o.src_target = true
         elif a == "-diag":
             i += 1
             if i < args.len:
@@ -761,6 +788,75 @@ fn build(opts ref Options, source str, settings ref manifest.BuildSettings) i32:
     if !opts.keep:
         util.run_command("rm -rf " + quote(dir))
     return run_code
+
+fn strip_local_includes(text str) str:
+    var lines = util.str_split(text, 10)
+    var out = vec(u8)(0)
+    for i in range(lines.len):
+        var trimmed = util.trim_text(lines[i])
+        if trimmed != "#include \"ocrt.h\"" and trimmed != "#include \"ocpal.h\""
+            and trimmed != "#include \"oc_atomic.h\"":
+            util.push_text(out, lines[i])
+            if i + 1 < lines.len:
+                out.push(10)
+    return out.to_str()
+
+fn emit_source_bundle(opts ref Options, p ref program.Program, program_c str) str:
+    var out = vec(u8)(0)
+    util.push_text(out, SOURCE_PRELUDE)
+    if opts.gc_verify:
+        util.push_text(out, "#define OC_GC_VERIFY 1\n")
+    if opts.deterministic:
+        util.push_text(out, "#define OC_DETERMINISTIC 1\n")
+    util.push_text(out, strip_local_includes(RT_OC_ATOMIC_H))
+    out.push(10)
+    util.push_text(out, strip_local_includes(RT_OCPAL_H))
+    out.push(10)
+    util.push_text(out, strip_local_includes(RT_OCRT_H))
+    out.push(10)
+    util.push_text(out, strip_local_includes(program_c))
+    out.push(10)
+    var pal_text = RT_OCPAL_NONE_C
+    if opts.threads != "none" and opts.target_os == "linux":
+        pal_text = RT_OCPAL_LINUX_C
+    util.push_text(out, strip_local_includes(RT_OCRT_C))
+    out.push(10)
+    util.push_text(out, strip_local_includes(pal_text))
+    out.push(10)
+    util.push_text(out, strip_local_includes(RT_OCNET_C))
+    out.push(10)
+    util.push_text(out, strip_local_includes(RT_OCOS_C))
+    out.push(10)
+    util.push_text(out, strip_local_includes(RT_OCENC_C))
+    out.push(10)
+    if uses_runtime(p, "oc_http_"):
+        util.push_text(out, strip_local_includes(RT_OCHTTP_C))
+        out.push(10)
+    if uses_runtime(p, "oc_tls_"):
+        util.push_text(out, strip_local_includes(RT_OCTLS_C))
+        out.push(10)
+    if uses_runtime(p, "oc_term_"):
+        util.push_text(out, strip_local_includes(RT_OCTERM_C))
+        out.push(10)
+    return out.to_str()
+
+fn uses_runtime(p ref program.Program, prefix str) bool:
+    for i in range(p.externs.len):
+        if util.starts_with(p.externs[i].symbol, prefix):
+            return true
+    return false
+
+fn write_source(opts ref Options, text str) bool:
+    if opts.output == "" or opts.output == "-":
+        write_out(text)
+        return true
+    var parent = util.dirname(opts.output)
+    if parent != "" and parent != ".":
+        util.make_dir(parent)
+    if !util.write_text(opts.output, text):
+        util.eprint("ocelot2: cannot write " + opts.output)
+        return false
+    return true
 
 fn runtime_files() vec(str):
     return vec(str)[
@@ -1256,6 +1352,7 @@ fn usage():
         + "     -cc compiler    the compiler to use for the generated code\n"
         + "     -l  library     link an extra system library (for example `-l curl`)\n"
         + "     -target os/arch the target os/architecture\n"
+        + "     -src-target t   cross-compile via C source for target os.arch\n"
         + "     -threads b/e    the threading backend\n"
         + "     -deterministic  static chunking and ordered combination\n"
         + "     -gc-verify      enable gc verification\n"

@@ -61,6 +61,7 @@ struct Options {
     cc: String,
     cc_set: bool,
     target: Target,
+    src_target: bool,
     libs: Vec<String>,
     threads: Option<String>,
     deterministic: bool,
@@ -106,6 +107,7 @@ impl Default for Options {
             cc: std::env::var("CC").unwrap_or_else(|_| "cc".into()),
             cc_set: false,
             target: Target::host(),
+            src_target: false,
             libs: Vec::new(),
             threads: None,
             deterministic: false,
@@ -279,6 +281,11 @@ fn execute(args: &[String]) -> Result<i32, String> {
                 "-target" => {
                     i += 1;
                     opts.target = Target::parse(&value(args, i, "-target")?);
+                }
+                "-src-target" => {
+                    i += 1;
+                    opts.target = Target::parse(&value(args, i, "-src-target")?);
+                    opts.src_target = true;
                 }
                 "-threads" => {
                     i += 1;
@@ -497,7 +504,7 @@ fn execute(args: &[String]) -> Result<i32, String> {
                     ));
                 }
             }
-            if opts.cmd == Cmd::Build && opts.output.is_none() {
+            if opts.cmd == Cmd::Build && !opts.src_target && opts.output.is_none() {
                 let name = project.manifest.executable_name(&opts.target);
                 opts.output = Some(
                     project
@@ -530,7 +537,7 @@ fn execute(args: &[String]) -> Result<i32, String> {
     if opts.cmd == Cmd::Doc {
         return doc_path(&opts, &file);
     }
-    if opts.cmd == Cmd::Build && opts.output.is_none() {
+    if opts.cmd == Cmd::Build && !opts.src_target && opts.output.is_none() {
         opts.output = Some(default_build_output(&file, &opts.target));
     }
     compile(&opts, &file)
@@ -932,13 +939,19 @@ fn compile(opts: &Options, file: &Path) -> Result<i32, String> {
         opts.native,
         opts.profile_set,
     )?;
+    if opts.src_target && opts.cmd != Cmd::EmitIr {
+        let source = emit_source_bundle(opts, &program, &ir, &sources);
+        write_source_output(opts, &source)?;
+        return Ok(0);
+    }
     match opts.cmd {
         Cmd::EmitIr => {
             print!("{}", dump(&ir));
             Ok(0)
         }
         Cmd::EmitC => {
-            print!("{}", emit_c(&program, &ir, opts.profile, &sources));
+            let source = emit_c(&program, &ir, opts.profile, &sources);
+            write_source_output(opts, &source)?;
             Ok(0)
         }
         Cmd::Jit => build(opts, &program, &ir, true, &sources, &settings),
@@ -1268,6 +1281,92 @@ fn cleanup(opts: &Options, dir: &Path) {
     } else {
         let _ = fs::remove_dir_all(dir);
     }
+}
+
+const SOURCE_PRELUDE: &str = "#if defined(_WIN32)\n#define _CRT_RAND_S\n#endif\n#if !defined(_WIN32)\n#ifndef _POSIX_C_SOURCE\n#define _POSIX_C_SOURCE 200809L\n#endif\n#ifndef _DEFAULT_SOURCE\n#define _DEFAULT_SOURCE 1\n#endif\n#if defined(__APPLE__)\n#ifndef _DARWIN_C_SOURCE\n#define _DARWIN_C_SOURCE 1\n#endif\n#endif\n#endif\n";
+
+fn strip_local_includes(text: &str) -> String {
+    let mut out = String::with_capacity(text.len());
+    for line in text.split_inclusive('\n') {
+        let trimmed = line.trim();
+        if matches!(
+            trimmed,
+            "#include \"ocrt.h\"" | "#include \"ocpal.h\"" | "#include \"oc_atomic.h\""
+        ) {
+            continue;
+        }
+        out.push_str(line);
+    }
+    out
+}
+
+fn emit_source_bundle(
+    opts: &Options,
+    program: &crate::sem::program::Program,
+    ir: &crate::ir::types::IrModule,
+    sources: &SourceMap,
+) -> String {
+    let program_c = emit_c(program, ir, opts.profile, sources);
+    let mut out = String::new();
+    out.push_str(SOURCE_PRELUDE);
+    if opts.gc_verify {
+        out.push_str("#define OC_GC_VERIFY 1\n");
+    }
+    if opts.deterministic {
+        out.push_str("#define OC_DETERMINISTIC 1\n");
+    }
+    for header in [OC_ATOMIC_H, OCPAL_H, OCRT_H] {
+        out.push_str(&strip_local_includes(header));
+        out.push('\n');
+    }
+    out.push_str(&strip_local_includes(&program_c));
+    out.push('\n');
+
+    let threads = opts.threads.clone().unwrap_or_else(|| {
+        if opts.target.os == "linux" {
+            "linux".into()
+        } else {
+            "none".into()
+        }
+    });
+    let pal = if threads == "none" || opts.target.os != "linux" {
+        OCPAL_NONE_C
+    } else {
+        OCPAL_LINUX_C
+    };
+    let mut runtime = vec![OCRT_C, pal, OCNET_C, OCOS_C, OCENC_C];
+    if uses_http(program) {
+        runtime.push(OCHTTP_C);
+    }
+    if uses_tls(program) {
+        runtime.push(OCTLS_C);
+    }
+    if uses_term(program) {
+        runtime.push(OCTERM_C);
+    }
+    for source in runtime {
+        out.push_str(&strip_local_includes(source));
+        out.push('\n');
+    }
+    out
+}
+
+fn write_source_output(opts: &Options, source: &str) -> Result<(), String> {
+    let Some(path) = &opts.output else {
+        print!("{}", source);
+        return Ok(());
+    };
+    if path == Path::new("-") {
+        print!("{}", source);
+        return Ok(());
+    }
+    let output = absolute(path);
+    if let Some(parent) = output.parent() {
+        fs::create_dir_all(parent)
+            .map_err(|error| format!("cannot create {}: {}", parent.display(), error))?;
+    }
+    fs::write(&output, source)
+        .map_err(|error| format!("cannot write {}: {}", output.display(), error))
 }
 
 fn write_runtime(dir: &Path) -> Result<(), String> {
@@ -1683,6 +1782,7 @@ fn usage() {
      -cc compiler    the compiler to use for the generated code
      -l  library     link an extra system library (for example `-l curl`)
      -target os/arch the target os/architecture
+     -src-target t   cross-compile via C source for target os.arch
      -threads b/e    the threading backend
      -deterministic  static chunking and ordered combination
      -gc-verify      enable gc verification

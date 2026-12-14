@@ -289,7 +289,8 @@ impl Target {
     }
 
     pub fn parse(spec: &str) -> Self {
-        let mut parts = spec.split('/');
+        let sep = if spec.contains('.') { '.' } else { '/' };
+        let mut parts = spec.split(sep);
         let os = parts.next().unwrap_or("linux").to_string();
         let arch = parts.next().unwrap_or(std::env::consts::ARCH).to_string();
         Self { os, arch }
