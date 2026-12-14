@@ -3,7 +3,7 @@
 use ast
 use diag
 use lexer
-use "../util"
+use ../util
 
 export type Parser:
     file   i32
@@ -85,6 +85,15 @@ fn expect_ident(p ref Parser, what str) ref lexer.Token:
         return t
     error_here(p, "expected " + what)
     return t
+
+fn expect_module_part(p ref Parser) str:
+    if at(p, lexer.TokenKind.Dot):
+        var part = ""
+        for at(p, lexer.TokenKind.Dot):
+            bump(p)
+            part = part + "."
+        return part
+    return expect_ident(p, "module path").text
 
 fn expect_qualified_ident(p ref Parser, what str) ref NameSpan:
     var t = expect_ident(p, what)
@@ -412,7 +421,7 @@ fn parse_use(p ref Parser) ref ast.Item:
                 path.push(parts[i])
     else:
         for true:
-            path.push(expect_ident(p, "module path").text)
+            path.push(expect_module_part(p))
             if !eat(p, lexer.TokenKind.Slash):
                 break
     if path.len == 0:

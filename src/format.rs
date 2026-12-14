@@ -575,7 +575,8 @@ fn render_line(line: &mut Line, toks: &[Tok]) {
         if let Some(p) = prev {
             let slash =
                 matches!(token.kind, TokenKind::Slash) || matches!(toks[p].kind, TokenKind::Slash);
-            if !(path_mode && slash) && space_between(toks, p, id) {
+            let keyword = path_mode && matches!(toks[p].kind, TokenKind::Use | TokenKind::Import);
+            if keyword || (!(path_mode && slash) && space_between(toks, p, id)) {
                 out.push(' ');
             }
         }
@@ -1074,7 +1075,8 @@ fn render_ids(toks: &[Tok], ids: &[usize], path_mode: bool) -> String {
         if let Some(p) = prev {
             let slash =
                 matches!(token.kind, TokenKind::Slash) || matches!(toks[p].kind, TokenKind::Slash);
-            if !(path_mode && slash) && space_between(toks, p, id) {
+            let keyword = path_mode && matches!(toks[p].kind, TokenKind::Use | TokenKind::Import);
+            if keyword || (!(path_mode && slash) && space_between(toks, p, id)) {
                 out.push(' ');
             }
         }
@@ -1619,6 +1621,12 @@ mod tests {
     fn keeps_exported_const_declarations() {
         let source = "export const ANSWER = 42\nexport const GREETING str = \"hello\"\n";
         assert_format(source, source);
+    }
+
+    #[test]
+    fn keeps_relative_imports_quoteless_and_spaced() {
+        let source = "use ../frontend/ast\nuse ../../util\nuse ./local\nuse std/stdio\n";
+        assert_eq!(format_source(source), source);
     }
 
     #[test]

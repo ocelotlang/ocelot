@@ -587,7 +587,7 @@ impl<'a> Parser<'a> {
                 }
             }
             _ => loop {
-                let (part, _) = self.expect_ident("module path");
+                let (part, _) = self.expect_module_part();
                 path.push(part);
                 if !self.eat(&TokenKind::Slash) {
                     break;
@@ -599,6 +599,18 @@ impl<'a> Parser<'a> {
         }
         self.end_line();
         Some(UseItem { path, span: start })
+    }
+
+    fn expect_module_part(&mut self) -> (String, Span) {
+        let span = self.span();
+        if self.at(&TokenKind::Dot) {
+            let mut part = String::new();
+            while self.eat(&TokenKind::Dot) {
+                part.push('.');
+            }
+            return (part, span);
+        }
+        self.expect_ident("module path")
     }
 
     fn parse_test(&mut self) -> Option<TestItem> {

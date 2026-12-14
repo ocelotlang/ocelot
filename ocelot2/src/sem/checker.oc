@@ -1,12 +1,12 @@
 ## Semantic analysis: type inference, monomorphization, constant folding, and checking.
 
-use "../frontend/ast"
-use "../frontend/diag"
+use ../frontend/ast
+use ../frontend/diag
 use consts
 use program
 use types
 use typed
-use "../util"
+use ../util
 
 export type InstMethod:
     item      ref ast.Item

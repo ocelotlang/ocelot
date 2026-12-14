@@ -1,11 +1,11 @@
 ## Block-based intermediate representation and lowering from the typed tree.
 
-use "../frontend/ast"
-use "../sem/consts"
-use "../sem/program"
-use "../sem/types"
-use "../sem/typed"
-use "../util"
+use ../frontend/ast
+use ../sem/consts
+use ../sem/program
+use ../sem/types
+use ../sem/typed
+use ../util
 
 export enum IrTag:
     Const
@@ -2258,16 +2258,16 @@ fn lower_spawn(b ref Builder, inner ref typed.TExpr, future_ty i32) i32:
         var c_name = b.func.c_name + "_spawn" + util.int_text(b.l.outlined.len as i64)
         var f = function_new(name, c_name, types.t_void(b.l.ts))
         var b2 = make Builder(
-        b.l,
-        f,
-        0,
-        util.imap_new(),
-        false,
-        vec(ref LoopCtx)(0),
-        vec(ref DeferEntry)(0),
-        vec(ref DeferScope)(0),
-        false
-    )
+            b.l,
+            f,
+            0,
+            util.imap_new(),
+            false,
+            vec(ref LoopCtx)(0),
+            vec(ref DeferEntry)(0),
+            vec(ref DeferScope)(0),
+            false
+        )
         var ctx_v = value(b2, types.t_ref(b.l.ts, types.t_void(b.l.ts)))
         var fut_v = value(b2, types.t_ref(b.l.ts, types.t_void(b.l.ts)))
         f.params = vec2(ctx_v, fut_v)

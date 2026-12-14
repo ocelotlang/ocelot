@@ -1177,6 +1177,8 @@ fn main():
 
 * Paths are relative to the importing file. `use some/module` in `examples/main.oc` loads
   `examples/some/module.oc`; the `.oc` extension is added automatically.
+* Relative paths may be written without quotes, using `.` and `..` components:
+  `use ./module` and `use ../sibling/module`.
 * A quoted path, `use "some/module"`, is also accepted and split on `/`.
 * A directory containing `mod.oc` is a module entry point: `use some/module` loads
   `some/module/mod.oc` when `some/module` is a directory.

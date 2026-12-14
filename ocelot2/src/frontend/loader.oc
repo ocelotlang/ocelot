@@ -4,7 +4,7 @@ use ast
 use diag
 use lexer
 use parser
-use "../util"
+use ../util
 
 export type Loaded:
     module ref ast.Module

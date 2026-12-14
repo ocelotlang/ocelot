@@ -2,7 +2,7 @@
 
 use ast
 use diag
-use "../util"
+use ../util
 
 extern "C" fn strtod(s str, end ptr(u8)) f64 :: "strtod"
 

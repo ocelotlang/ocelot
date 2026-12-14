@@ -1,7 +1,7 @@
 ## Type interning, type constructors, and shared semantic program metadata.
 
-use "../frontend/ast"
-use "../util"
+use ../frontend/ast
+use ../util
 
 export enum IntKind:
     I8
