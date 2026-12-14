@@ -3,9 +3,10 @@ set -euo pipefail
 
 SCRIPT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
 ROOT="$(dirname -- "$SCRIPT_DIR")"
+PROJECT="$ROOT/ocelot2"
 GENERATIONS="${OCELOT_BOOTSTRAP_GENERATIONS:-4}"
 PROFILE="${OCELOT_BOOTSTRAP_PROFILE:-dev}"
-SOURCE="$ROOT/ocelot2/src/main.oc"
+SOURCE="$PROJECT/src/main.oc"
 EXE=""
 case "$(uname -s 2>/dev/null || echo unknown)" in
 	MINGW*|MSYS*|CYGWIN*) EXE=".exe" ;;
@@ -15,6 +16,10 @@ cd "$ROOT" || exit 2
 
 if [ -n "${OCE_BIN:-}" ]; then
 	compiler="$OCE_BIN"
+	case "$compiler" in
+	/* | [A-Za-z]:[\\/]*) ;;
+	*) compiler="$PWD/$compiler" ;;
+	esac
 else
 	echo "building the Rust compiler (dev)"
 	cargo build --quiet
@@ -48,7 +53,7 @@ gen=1
 while [ "$gen" -le "$GENERATIONS" ]; do
 	out="$TMP/ocelot2-gen$gen$EXE"
 	echo "generation $gen: $SOURCE -> $out"
-	"$compiler" build "$SOURCE" -o "$out" -profile "$PROFILE" -diag short -color never
+	(cd "$PROJECT" && "$compiler" build -o "$out" -profile "$PROFILE" -diag short -color never)
 	if [ ! -x "$out" ]; then
 		echo "error: generation $gen did not produce an executable" >&2
 		exit 1

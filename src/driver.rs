@@ -1287,7 +1287,17 @@ fn cleanup(opts: &Options, dir: &Path) {
     }
 }
 
-const SOURCE_PRELUDE: &str = "#if defined(_WIN32)\n#define _CRT_RAND_S\n#endif\n#if !defined(_WIN32)\n#ifndef _POSIX_C_SOURCE\n#define _POSIX_C_SOURCE 200809L\n#endif\n#ifndef _DEFAULT_SOURCE\n#define _DEFAULT_SOURCE 1\n#endif\n#if defined(__APPLE__)\n#ifndef _DARWIN_C_SOURCE\n#define _DARWIN_C_SOURCE 1\n#endif\n#endif\n#endif\n";
+const SOURCE_PRELUDE: &str = "#if defined(_WIN32)\n#define _CRT_RAND_S\n#endif\n#if !defined(_WIN32)\n#ifndef _POSIX_C_SOURCE\n#define _POSIX_C_SOURCE 200809L\n#endif\n#ifndef _DEFAULT_SOURCE\n#define _DEFAULT_SOURCE 1\n#endif\n#if defined(__APPLE__)\n#ifndef _DARWIN_C_SOURCE\n#define _DARWIN_C_SOURCE 1\n#endif\n#endif\n#endif\n#include <stdio.h>\n#include <stdlib.h>\n#if defined(_WIN32) && defined(_MSC_VER)\n#include <io.h>\n#define isatty _isatty\n#else\n#include <unistd.h>\n#endif\n";
+
+const BUNDLE_LIBC_EXTERNS: &[&str] = &[
+    "snprintf",
+    "strtod",
+    "strtof",
+    "strtold",
+    "getchar",
+    "putchar",
+    "isatty",
+];
 
 fn strip_local_includes(text: &str) -> String {
     let mut out = String::with_capacity(text.len());
@@ -1297,6 +1307,31 @@ fn strip_local_includes(text: &str) -> String {
             trimmed,
             "#include \"ocrt.h\"" | "#include \"ocpal.h\"" | "#include \"oc_atomic.h\""
         ) {
+            continue;
+        }
+        out.push_str(line);
+    }
+    out
+}
+
+fn is_bundle_libc_extern(trimmed: &str) -> bool {
+    if !trimmed.starts_with("extern ") {
+        return false;
+    }
+    BUNDLE_LIBC_EXTERNS
+        .iter()
+        .any(|name| trimmed.contains(&format!(" {}(", name)))
+}
+
+fn strip_bundle_program(text: &str) -> String {
+    let mut out = String::with_capacity(text.len());
+    for line in text.split_inclusive('\n') {
+        let trimmed = line.trim();
+        let local_include = matches!(
+            trimmed,
+            "#include \"ocrt.h\"" | "#include \"ocpal.h\"" | "#include \"oc_atomic.h\""
+        );
+        if local_include || is_bundle_libc_extern(trimmed) {
             continue;
         }
         out.push_str(line);
@@ -1323,7 +1358,7 @@ fn emit_source_bundle(
         out.push_str(&strip_local_includes(header));
         out.push('\n');
     }
-    out.push_str(&strip_local_includes(&program_c));
+    out.push_str(&strip_bundle_program(&program_c));
     out.push('\n');
 
     let threads = opts.threads.clone().unwrap_or_else(|| {

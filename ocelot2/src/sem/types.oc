@@ -54,6 +54,8 @@ export type TyNode:
 export type TypeStore:
     nodes       vec(ref TyNode)
     infer_count i32
+    buckets     vec(i32)
+    empty       vec(i32)
 
 export type FieldInfo:
     name  str
@@ -96,41 +98,97 @@ export type ExternInfo:
     span     ast.Span
 
 export fn ts_new() ref TypeStore:
-    return make TypeStore(vec(ref TyNode)(0), 0)
+    return make TypeStore(vec(ref TyNode)(0), 0, vec(i32)(256), vec(i32)(0))
 
-fn mk(ts ref TypeStore, kind TyKind, a i32, n i32, list vec(i32), value i64) i32:
+fn ty_hash(kind TyKind, a i32, n i32, list vec(i32), value i64) i32:
+    var h u64 = 1469598103934665603
+    var prime u64 = 1099511628211
+    var x = kind as i32
+    h = (h ^ (x as u64)) * prime
+    h = (h ^ (a as u64)) * prime
+    h = (h ^ (n as u64)) * prime
+    h = (h ^ (value as u64)) * prime
+    for i in range(list.len):
+        h = (h ^ (list[i] as u64)) * prime
+    return h as i32
+
+fn ty_node_matches(
+    node ref TyNode,
+    kind TyKind,
+    a i32,
+    n i32,
+    list vec(i32),
+    value i64
+) bool:
+    if node.kind != kind or node.a != a or node.n != n or node.value != value:
+        return false
+    if node.list.len != list.len:
+        return false
+    for j in range(list.len):
+        if node.list[j] != list[j]:
+            return false
+    return true
+
+fn ts_grow(ts ref TypeStore):
+    var cap = ts.buckets.len * 2
+    if cap < 256:
+        cap = 256
+    var next = vec(i32)(cap)
+    var mask = cap as i32 - 1
     for i in range(ts.nodes.len):
         var node = ts.nodes[i]
-        if node.kind == kind and node.a == a and node.n == n and node.value == value
-            and node.list.len == list.len:
-            var same = true
-            for j in range(list.len):
-                if node.list[j] != list[j]:
-                    same = false
-                    break
-            if same:
-                return i as i32
+        var h = ty_hash(node.kind, node.a, node.n, node.list, node.value)
+        var slot = h & mask
+        for:
+            if next[slot] == 0:
+                break
+            slot = (slot + 1) & mask
+        next[slot] = (i as i32) + 1
+    ts.buckets = next
+
+fn mk(ts ref TypeStore, kind TyKind, a i32, n i32, list vec(i32), value i64) i32:
+    var mask = ts.buckets.len as i32 - 1
+    var h = ty_hash(kind, a, n, list, value)
+    var slot = h & mask
+    for:
+        var entry = ts.buckets[slot]
+        if entry == 0:
+            break
+        var id = entry - 1
+        if ty_node_matches(ts.nodes[id], kind, a, n, list, value):
+            return id
+        slot = (slot + 1) & mask
+    var blen = ts.buckets.len as i32
+    if (ts.nodes.len as i32 + 1) * 2 >= blen:
+        ts_grow(ts)
+        mask = ts.buckets.len as i32 - 1
+        slot = h & mask
+        for:
+            if ts.buckets[slot] == 0:
+                break
+            slot = (slot + 1) & mask
     var id = ts.nodes.len as i32
     ts.nodes.push(make TyNode(kind, a, n, list, value))
+    ts.buckets[slot] = id + 1
     return id
 
 export fn t_void(ts ref TypeStore) i32:
-    return mk(ts, TyKind.Void, 0, 0, vec(i32)(0), 0)
+    return mk(ts, TyKind.Void, 0, 0, ts.empty, 0)
 
 export fn t_bool(ts ref TypeStore) i32:
-    return mk(ts, TyKind.Bool, 0, 0, vec(i32)(0), 0)
+    return mk(ts, TyKind.Bool, 0, 0, ts.empty, 0)
 
 export fn t_str(ts ref TypeStore) i32:
-    return mk(ts, TyKind.Str, 0, 0, vec(i32)(0), 0)
+    return mk(ts, TyKind.Str, 0, 0, ts.empty, 0)
 
 export fn t_rune(ts ref TypeStore) i32:
-    return mk(ts, TyKind.Rune, 0, 0, vec(i32)(0), 0)
+    return mk(ts, TyKind.Rune, 0, 0, ts.empty, 0)
 
 export fn t_int(ts ref TypeStore, k IntKind) i32:
-    return mk(ts, TyKind.Int, 0, k as i32, vec(i32)(0), 0)
+    return mk(ts, TyKind.Int, 0, k as i32, ts.empty, 0)
 
 export fn t_float(ts ref TypeStore, k FloatKind) i32:
-    return mk(ts, TyKind.Float, 0, k as i32, vec(i32)(0), 0)
+    return mk(ts, TyKind.Float, 0, k as i32, ts.empty, 0)
 
 export fn t_i32(ts ref TypeStore) i32:
     return t_int(ts, IntKind.I32)
@@ -151,57 +209,57 @@ export fn t_f64(ts ref TypeStore) i32:
     return t_float(ts, FloatKind.F64)
 
 export fn t_ref(ts ref TypeStore, inner i32) i32:
-    return mk(ts, TyKind.Ref, inner, 0, vec(i32)(0), 0)
+    return mk(ts, TyKind.Ref, inner, 0, ts.empty, 0)
 
 export fn t_ptr(ts ref TypeStore, inner i32) i32:
-    return mk(ts, TyKind.Ptr, inner, 0, vec(i32)(0), 0)
+    return mk(ts, TyKind.Ptr, inner, 0, ts.empty, 0)
 
 export fn t_vec(ts ref TypeStore, inner i32) i32:
-    return mk(ts, TyKind.Vector, inner, 0, vec(i32)(0), 0)
+    return mk(ts, TyKind.Vector, inner, 0, ts.empty, 0)
 
 export fn t_future(ts ref TypeStore, inner i32) i32:
-    return mk(ts, TyKind.Future, inner, 0, vec(i32)(0), 0)
+    return mk(ts, TyKind.Future, inner, 0, ts.empty, 0)
 
 export fn t_slice(ts ref TypeStore, inner i32) i32:
-    return mk(ts, TyKind.Slice, inner, 0, vec(i32)(0), 0)
+    return mk(ts, TyKind.Slice, inner, 0, ts.empty, 0)
 
 export fn t_chan(ts ref TypeStore, inner i32) i32:
-    return mk(ts, TyKind.Chan, inner, 0, vec(i32)(0), 0)
+    return mk(ts, TyKind.Chan, inner, 0, ts.empty, 0)
 
 export fn t_atomic(ts ref TypeStore, inner i32) i32:
-    return mk(ts, TyKind.Atomic, inner, 0, vec(i32)(0), 0)
+    return mk(ts, TyKind.Atomic, inner, 0, ts.empty, 0)
 
 export fn t_lock(ts ref TypeStore, inner i32) i32:
-    return mk(ts, TyKind.Lock, inner, 0, vec(i32)(0), 0)
+    return mk(ts, TyKind.Lock, inner, 0, ts.empty, 0)
 
 export fn t_fn(ts ref TypeStore, params vec(i32), ret i32) i32:
     return mk(ts, TyKind.Fn, ret, 0, params, 0)
 
 export fn t_struct(ts ref TypeStore, id i32) i32:
-    return mk(ts, TyKind.Struct, 0, id, vec(i32)(0), 0)
+    return mk(ts, TyKind.Struct, 0, id, ts.empty, 0)
 
 export fn t_enum(ts ref TypeStore, id i32) i32:
-    return mk(ts, TyKind.Enum, 0, id, vec(i32)(0), 0)
+    return mk(ts, TyKind.Enum, 0, id, ts.empty, 0)
 
 export fn t_array(ts ref TypeStore, elem i32, n i32) i32:
-    return mk(ts, TyKind.Array, elem, n, vec(i32)(0), 0)
+    return mk(ts, TyKind.Array, elem, n, ts.empty, 0)
 
 export fn t_tuple(ts ref TypeStore, items vec(i32)) i32:
     return mk(ts, TyKind.Tuple, 0, 0, items, 0)
 
 export fn t_param(ts ref TypeStore, index i32) i32:
-    return mk(ts, TyKind.Param, 0, index, vec(i32)(0), 0)
+    return mk(ts, TyKind.Param, 0, index, ts.empty, 0)
 
 export fn t_value(ts ref TypeStore, value i64) i32:
-    return mk(ts, TyKind.Value, 0, 0, vec(i32)(0), value)
+    return mk(ts, TyKind.Value, 0, 0, ts.empty, value)
 
 export fn t_infer(ts ref TypeStore) i32:
     var id = ts.infer_count
     ts.infer_count += 1
-    return mk(ts, TyKind.Infer, 0, id, vec(i32)(0), 0)
+    return mk(ts, TyKind.Infer, 0, id, ts.empty, 0)
 
 export fn t_never(ts ref TypeStore) i32:
-    return mk(ts, TyKind.Never, 0, 0, vec(i32)(0), 0)
+    return mk(ts, TyKind.Never, 0, 0, ts.empty, 0)
 
 export fn node(ts ref TypeStore, ty i32) ref TyNode:
     if ty < 0 or ty >= ts.nodes.len:

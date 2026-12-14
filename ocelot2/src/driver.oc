@@ -36,7 +36,7 @@ const:
     RT_OCTLS_C       = :embed("../../runtime/octls.c")
     RT_OCPAL_LINUX_C = :embed("../../runtime/ocpal_linux.c")
     RT_OCPAL_NONE_C  = :embed("../../runtime/ocpal_none.c")
-    SOURCE_PRELUDE   = "#if defined(_WIN32)\n#define _CRT_RAND_S\n#endif\n#if !defined(_WIN32)\n#ifndef _POSIX_C_SOURCE\n#define _POSIX_C_SOURCE 200809L\n#endif\n#ifndef _DEFAULT_SOURCE\n#define _DEFAULT_SOURCE 1\n#endif\n#if defined(__APPLE__)\n#ifndef _DARWIN_C_SOURCE\n#define _DARWIN_C_SOURCE 1\n#endif\n#endif\n#endif\n"
+    SOURCE_PRELUDE   = "#if defined(_WIN32)\n#define _CRT_RAND_S\n#endif\n#if !defined(_WIN32)\n#ifndef _POSIX_C_SOURCE\n#define _POSIX_C_SOURCE 200809L\n#endif\n#ifndef _DEFAULT_SOURCE\n#define _DEFAULT_SOURCE 1\n#endif\n#if defined(__APPLE__)\n#ifndef _DARWIN_C_SOURCE\n#define _DARWIN_C_SOURCE 1\n#endif\n#endif\n#endif\n#include <stdio.h>\n#include <stdlib.h>\n#if defined(_WIN32) && defined(_MSC_VER)\n#include <io.h>\n#define isatty _isatty\n#else\n#include <unistd.h>\n#endif\n"
 
 type Options:
     cmd            str
@@ -97,7 +97,8 @@ export fn run() i32:
         util.eprint("ocelot: " + opts.err)
         return 2
     if opts.version:
-        print("ocelot 0.1.0 (unknown)")
+        var gh = :build.vcs_hash()
+        print("ocelot 0.1.0 (" + gh + ")")
         return 0
     if opts.cmd == "help":
         usage()
@@ -834,6 +835,71 @@ fn strip_local_includes(text str) str:
                 out.push(10)
     return out.to_str()
 
+fn bundle_text_at(text str, pos usize, needle str) bool:
+    if pos + needle.len > text.len:
+        return false
+    var p = text.ptr()
+    var q = needle.ptr()
+    for j in range(needle.len):
+        if p[pos + j] != q[j]:
+            return false
+    return true
+
+fn bundle_line_equals(text str, start usize, end usize, needle str) bool:
+    var p = text.ptr()
+    var a = start
+    for a < end and (p[a] == 32 or p[a] == 9):
+        a += 1
+    if end - a != needle.len:
+        return false
+    return bundle_text_at(text, a, needle)
+
+fn bundle_line_dropped(text str, start usize, end usize) bool:
+    if bundle_line_equals(text, start, end, "#include \"ocrt.h\"")
+        or bundle_line_equals(text, start, end, "#include \"ocpal.h\"")
+        or bundle_line_equals(text, start, end, "#include \"oc_atomic.h\""):
+        return true
+    var p = text.ptr()
+    var a = start
+    for a < end and (p[a] == 32 or p[a] == 9):
+        a += 1
+    if end - a < 7:
+        return false
+    if !bundle_text_at(text, a, "extern "):
+        return false
+    var pos = a
+    for pos + 1 < end:
+        if bundle_text_at(text, pos, " snprintf(")
+            or bundle_text_at(text, pos, " strtod(")
+            or bundle_text_at(text, pos, " strtof(")
+            or bundle_text_at(text, pos, " strtold(")
+            or bundle_text_at(text, pos, " getchar(")
+            or bundle_text_at(text, pos, " putchar(")
+            or bundle_text_at(text, pos, " isatty("):
+            return true
+        pos += 1
+    return false
+
+fn strip_bundle_program(text str) str:
+    var p = text.ptr()
+    var out = vec(u8)(0)
+    var start usize = 0
+    for i in range(text.len):
+        if p[i] == 10:
+            if !bundle_line_dropped(text, start, i):
+                var j = start
+                for j <= i:
+                    out.push(p[j])
+                    j += 1
+            start = i + 1
+    if start < text.len:
+        if !bundle_line_dropped(text, start, text.len):
+            var j = start
+            for j < text.len:
+                out.push(p[j])
+                j += 1
+    return out.to_str()
+
 fn emit_source_bundle(opts ref Options, p ref program.Program, program_c str) str:
     var out = vec(u8)(0)
     util.push_text(out, SOURCE_PRELUDE)
@@ -847,7 +913,7 @@ fn emit_source_bundle(opts ref Options, p ref program.Program, program_c str) st
     out.push(10)
     util.push_text(out, strip_local_includes(RT_OCRT_H))
     out.push(10)
-    util.push_text(out, strip_local_includes(program_c))
+    util.push_text(out, strip_bundle_program(program_c))
     out.push(10)
     var pal_text = RT_OCPAL_NONE_C
     if opts.threads != "none" and opts.target_os == "linux":

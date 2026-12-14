@@ -149,6 +149,54 @@ static LargeObj *large_objs;
 static uint32_t large_count;
 static uint32_t large_cap;
 
+#define OC_LARGE_BLOOM_WORDS 256u
+static _Atomic uint64_t large_bloom[OC_LARGE_BLOOM_WORDS];
+static _Atomic uint64_t str_len_gen;
+
+typedef struct {
+    const char *ptr;
+    size_t len;
+    uint64_t gen;
+} OCStrLenCacheEntry;
+
+static OC_TLS OCStrLenCacheEntry str_len_cache[8];
+
+static uint64_t large_bloom_hash(const void *p)
+{
+    uint64_t x = (uint64_t)(uintptr_t)p;
+    x ^= x >> 33;
+    x *= 0xff51afd7ed558ccdull;
+    x ^= x >> 33;
+    return x;
+}
+
+static void large_bloom_add(const void *p)
+{
+    uint64_t h = large_bloom_hash(p);
+    uint32_t i1 = (uint32_t)(h & (OC_LARGE_BLOOM_WORDS * 64u - 1u));
+    uint32_t i2 = (uint32_t)((h >> 32) & (OC_LARGE_BLOOM_WORDS * 64u - 1u));
+    atomic_fetch_or_explicit(&large_bloom[i1 >> 6], 1ull << (i1 & 63u),
+                             memory_order_relaxed);
+    atomic_fetch_or_explicit(&large_bloom[i2 >> 6], 1ull << (i2 & 63u),
+                             memory_order_relaxed);
+}
+
+static int large_bloom_maybe(const void *p)
+{
+    uint64_t h = large_bloom_hash(p);
+    uint32_t i1 = (uint32_t)(h & (OC_LARGE_BLOOM_WORDS * 64u - 1u));
+    uint32_t i2 = (uint32_t)((h >> 32) & (OC_LARGE_BLOOM_WORDS * 64u - 1u));
+    uint64_t w1 = atomic_load_explicit(&large_bloom[i1 >> 6], memory_order_relaxed);
+    uint64_t w2 = atomic_load_explicit(&large_bloom[i2 >> 6], memory_order_relaxed);
+    return (w1 & (1ull << (i1 & 63u))) != 0 && (w2 & (1ull << (i2 & 63u))) != 0;
+}
+
+static void large_bloom_clear(void)
+{
+    for (uint32_t i = 0; i < OC_LARGE_BLOOM_WORDS; i++)
+        atomic_store_explicit(&large_bloom[i], 0, memory_order_relaxed);
+}
+
 static OC_TLS OCMutator *tls_mutator;
 
 static uint8_t epoch = 1;
@@ -623,6 +671,7 @@ static void *large_alloc(size_t total, uint32_t type_id, uint32_t aux)
     large_objs[large_count].pinned = 0;
     large_objs[large_count].live = 0;
     large_count++;
+    large_bloom_add(p);
     oc_flag_unlock(&large_lock);
     atomic_fetch_add_explicit(&bytes_since_gc, total, memory_order_relaxed);
     return p;
@@ -1208,17 +1257,25 @@ static void sweep_large(void)
     oc_flag_lock(&large_lock);
     live_large_last = 0;
     uint32_t i = 0;
+    int removed = 0;
     while (i < large_count) {
         LargeObj *l = &large_objs[i];
         if (!l->marked) {
             free(l->base);
             large_objs[i] = large_objs[--large_count];
+            removed = 1;
         } else {
             l->live = 1;
             l->marked = 0;
             live_large_last += l->size;
             i++;
         }
+    }
+    if (removed) {
+        atomic_fetch_add_explicit(&str_len_gen, 1, memory_order_release);
+        large_bloom_clear();
+        for (uint32_t j = 0; j < large_count; j++)
+            large_bloom_add(large_objs[j].base);
     }
     oc_flag_unlock(&large_lock);
 }
@@ -3284,7 +3341,54 @@ int oc_str_cmp(const char *a, const char *b)
     return strcmp(a ? a : "", b ? b : "");
 }
 
-size_t oc_str_len(const char *s) { return s ? strlen(s) : 0; }
+size_t oc_str_len(const char *s)
+{
+    if (!s)
+        return 0;
+    uintptr_t p = (uintptr_t)s;
+    if (initialized && heap_base &&
+        p >= (uintptr_t)heap_base + OC_HEADER_SIZE &&
+        p < (uintptr_t)(heap_base + heap_bytes)) {
+        const uint32_t *hdr = (const uint32_t *)(p - OC_HEADER_SIZE);
+        if (hdr[0] == OC_DESC_BYTES) {
+            uint32_t aux = hdr[1] & OC_LEN_MASK;
+            return aux ? (size_t)(aux - 1) : 0;
+        }
+    }
+    uint64_t gen = atomic_load_explicit(&str_len_gen, memory_order_acquire);
+    uint32_t slot = (uint32_t)(((p >> 4) ^ (p >> 12)) & 7u);
+    OCStrLenCacheEntry *entry = &str_len_cache[slot];
+    if (entry->ptr == s && entry->gen == gen)
+        return entry->len;
+    size_t len = (size_t)-1;
+    if (initialized) {
+        uintptr_t base = p - OC_HEADER_SIZE;
+        if (large_bloom_maybe((const void *)base)) {
+            int found = 0;
+            oc_flag_lock(&large_lock);
+            for (uint32_t i = 0; i < large_count; i++) {
+                if ((uintptr_t)large_objs[i].base == base) {
+                    found = 1;
+                    break;
+                }
+            }
+            oc_flag_unlock(&large_lock);
+            if (found) {
+                const uint32_t *hdr = (const uint32_t *)base;
+                if (hdr[0] == OC_DESC_BYTES) {
+                    uint32_t aux = hdr[1] & OC_LEN_MASK;
+                    len = aux ? (size_t)(aux - 1) : 0;
+                }
+            }
+        }
+    }
+    if (len == (size_t)-1)
+        len = strlen(s);
+    entry->ptr = s;
+    entry->len = len;
+    entry->gen = gen;
+    return len;
+}
 
 uint8_t *oc_str_ptr(const char *s) { return (uint8_t *)s; }
 
@@ -3294,8 +3398,8 @@ const char *oc_str_concat(const char *a, const char *b)
         a = "";
     if (!b)
         b = "";
-    size_t na = strlen(a);
-    size_t nb = strlen(b);
+    size_t na = oc_str_len(a);
+    size_t nb = oc_str_len(b);
     void *base = oc_alloc_array(OC_DESC_BYTES, na + nb + 1);
     if (!base)
         abort();

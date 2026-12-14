@@ -1,0 +1,110 @@
+name: release
+
+on:
+  push:
+    tags:
+      - 'v*'
+
+permissions:
+  contents: write
+
+jobs:
+  source:
+    name: build C sources
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: dtolnay/rust-toolchain@stable
+
+      - name: Build seed compiler
+        run: cargo build --release
+
+      - name: Bootstrap self-hosted compiler C sources
+        run: ./fw/bootstrap-src.sh --compiler target/release/ocelot
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: source-bundles
+          path: bootstrap/*.c
+          if-no-files-found: error
+
+  build:
+    name: build ${{ matrix.binary }}
+    needs: source
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - runner: ubuntu-latest
+            source: ocelot_linux.c
+            binary: ocelot-linux-x86_64
+          - runner: macos-14
+            source: ocelot_darwin.c
+            binary: ocelot-darwin-arm64
+          - runner: windows-latest
+            source: ocelot_win.c
+            binary: ocelot-windows-x86_64.exe
+    runs-on: ${{ matrix.runner }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: source-bundles
+          path: bootstrap
+
+      - name: Install compiler from C source (Unix)
+        if: runner.os != 'Windows'
+        run: |
+          ./fw/install.sh --source "bootstrap/${{ matrix.source }}" --prefix "${{ runner.temp }}/ocelot"
+          mkdir -p dist
+          mv "${{ runner.temp }}/ocelot/bin/ocelot" "dist/${{ matrix.binary }}"
+          "dist/${{ matrix.binary }}" -v
+
+      - uses: msys2/setup-msys2@v2
+        if: runner.os == 'Windows'
+        with:
+          msystem: MINGW64
+          install: mingw-w64-x86_64-gcc
+
+      - name: Install compiler from C source (Windows)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $env:Path = "C:\msys64\mingw64\bin;$env:Path"
+          pwsh -NoProfile -ExecutionPolicy Bypass -File ./fw/install.ps1 -Source "bootstrap/${{ matrix.source }}" -Prefix "${{ runner.temp }}\ocelot"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          New-Item -ItemType Directory -Force -Path dist | Out-Null
+          Move-Item -Force "${{ runner.temp }}\ocelot\bin\ocelot.exe" "dist/${{ matrix.binary }}"
+          & "dist/${{ matrix.binary }}" -v
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.binary }}
+          path: dist/${{ matrix.binary }}
+          if-no-files-found: error
+
+  release:
+    name: publish release
+    needs: build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: release
+          merge-multiple: true
+
+      - name: Publish GitHub release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          ls -la release
+          if gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1; then
+            gh release upload "$GITHUB_REF_NAME" release/* --clobber
+          else
+            gh release create "$GITHUB_REF_NAME" release/* \
+              --title "$GITHUB_REF_NAME" \
+              --generate-notes
+          fi
