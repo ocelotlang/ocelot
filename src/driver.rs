@@ -5,6 +5,7 @@ use std::process::Command as Proc;
 use std::time::{Instant, SystemTime, UNIX_EPOCH};
 
 use crate::backend::emit_c;
+use crate::build::BuildEnv;
 use crate::diag::Diagnostics;
 use crate::ir::display::dump;
 use crate::ir::types::lower_program;
@@ -843,6 +844,10 @@ fn compile(opts: &Options, file: &Path) -> Result<i32, String> {
     let mut sources = SourceMap::default();
     let mut diags = Diagnostics::default();
     let target = opts.target.clone();
+    let build_env = opts
+        .project
+        .as_ref()
+        .map(|project| BuildEnv::new(&project.manifest, &project.root, &target));
     let dep_roots = opts
         .project
         .as_ref()
@@ -877,6 +882,7 @@ fn compile(opts: &Options, file: &Path) -> Result<i32, String> {
             Some(&sources),
             opts.cmd == Cmd::Test,
             color_enabled(opts),
+            build_env,
         ),
         None => crate::sem::program::Program {
             module: module.clone(),
@@ -1625,6 +1631,7 @@ fn explain(code: &str) -> String {
         "E0405" => "E0405: two different files were imported under the same module name.".into(),
         "E0901" => "E0901: compile-time evaluation failed.".into(),
         "E0904" => "E0904: an embedded file could not be resolved or read.\n`:embed(\"path\")` reads a file at compile time relative to the source file that contains the call.".into(),
+        "E0905" => "E0905: build information is unavailable.\n`:build` reads the package version, target platform, VCS hash, and [computed.attribs] entries from ocelot.toml during compilation. Computed commands may not use redirection or `rm`.".into(),
         _ => format!("No long-form explanation is available for {}.", code),
     }
 }

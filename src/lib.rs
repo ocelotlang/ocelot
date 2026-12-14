@@ -1,5 +1,6 @@
 pub mod ast;
 pub mod backend;
+pub mod build;
 pub mod diag;
 pub mod doc;
 pub mod doctor;

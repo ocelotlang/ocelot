@@ -759,6 +759,11 @@ impl Server {
             .and_then(|name| name.to_str())
             .map(sanitize)
             .unwrap_or_else(|| "program".into());
+        let build = crate::package::find_root(&path)
+            .and_then(|root| crate::package::Project::discover(&root).ok().flatten())
+            .map(|project| {
+                crate::build::BuildEnv::new(&project.manifest, &project.root, &Target::host())
+            });
         let program = match &ast {
             Some(ast) => crate::sem::check::check_document(
                 ast.clone(),
@@ -766,6 +771,7 @@ impl Server {
                 Target::host(),
                 &mut diagnostics,
                 Some(&sources),
+                build,
             ),
             None => Program::default(),
         };
@@ -1811,6 +1817,10 @@ fn builtin_help(name: &str) -> Option<String> {
         "panic" => return Some("```ocelot\nfn panic(message str) never\n```\n\nAbort with a message.".into()),
         "range" => return Some("```ocelot\nrange(end usize)\nrange(start usize, end usize)\n```\n\nLoop over a range of indices.".into()),
         ":embed" | "embed" => return Some("```ocelot\nconst value = :embed(\"path\")\n```\n\nEmbed a file into the program at compile time. The path is relative to the source file containing the call.".into()),
+        ":build.version" => return Some("```ocelot\nconst version = :build.version()\n```\n\nRead the package version from `ocelot.toml` at compile time.".into()),
+        ":build.platform" => return Some("```ocelot\nconst platform = :build.platform()\n```\n\nGet the target platform as `os-arch` at compile time.".into()),
+        ":build.vcs_hash" => return Some("```ocelot\nconst hash = :build.vcs_hash()\n```\n\nGet the short hash of the project's current VCS revision at compile time.".into()),
+        ":build.computed" => return Some("```ocelot\nconst value = :build.computed(\"name\")\n```\n\nRun a command from `[computed.attribs]` in `ocelot.toml` and capture its standard output at compile time.".into()),
         _ => return None,
     };
     Some(format!("```ocelot\n{}\n```\n\n{}", name, text))

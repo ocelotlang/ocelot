@@ -1,6 +1,7 @@
 use std::collections::{HashMap, HashSet};
 
 use crate::ast::*;
+use crate::build::BuildEnv;
 use crate::diag::{Diagnostic, Diagnostics};
 use crate::sem::eval::Interp;
 use crate::sem::program::*;
@@ -31,6 +32,9 @@ pub struct Checker<'a> {
     pub diags: &'a mut Diagnostics,
     pub program: Program,
     target: Target,
+    build: Option<BuildEnv>,
+    computed_cache: HashMap<String, Result<String, String>>,
+    vcs_hash_cache: Option<String>,
     sources: Option<&'a SourceMap>,
     fn_defs: Vec<&'a FnItem>,
     struct_defs: Vec<&'a StructItem>,
@@ -216,6 +220,7 @@ pub fn check(
     sources: Option<&SourceMap>,
     run_tests: bool,
     color: bool,
+    build: Option<BuildEnv>,
 ) -> Program {
     check_impl(
         ast,
@@ -226,6 +231,7 @@ pub fn check(
         run_tests,
         color,
         false,
+        build,
     )
 }
 
@@ -235,8 +241,19 @@ pub fn check_document(
     target: Target,
     diags: &mut Diagnostics,
     sources: Option<&SourceMap>,
+    build: Option<BuildEnv>,
 ) -> Program {
-    check_impl(ast, module_name, target, diags, sources, true, false, true)
+    check_impl(
+        ast,
+        module_name,
+        target,
+        diags,
+        sources,
+        true,
+        false,
+        true,
+        build,
+    )
 }
 
 fn check_impl(
@@ -248,6 +265,7 @@ fn check_impl(
     run_tests: bool,
     color: bool,
     check_all: bool,
+    build: Option<BuildEnv>,
 ) -> Program {
     add_builtin_enums(&mut ast);
     let has_main = ast
@@ -302,6 +320,9 @@ fn check_impl(
             ..Program::default()
         },
         target,
+        build,
+        computed_cache: HashMap::new(),
+        vcs_hash_cache: None,
         sources,
         fn_defs: Vec::new(),
         struct_defs: Vec::new(),
@@ -3957,9 +3978,90 @@ impl<'c, 'a> FnChecker<'c, 'a> {
         }
     }
 
+    fn check_build(&mut self, name: &str, args: &[Expr], span: Span) -> TExpr {
+        let Some(build) = self.ck.build.as_ref() else {
+            return self.error(
+                "E0905",
+                "`:build` is only available inside a project with an ocelot.toml",
+                span,
+            );
+        };
+        let version = build.version.clone();
+        let platform = build.platform.clone();
+        let root = build.root.clone();
+        let computed = build.computed.clone();
+        let value = match name {
+            ":build.version" | ":build.platform" | ":build.vcs_hash" => {
+                if !args.is_empty() {
+                    return self.error(
+                        "E0905",
+                        format!("`{}` takes no arguments", name.trim_start_matches(':')),
+                        span,
+                    );
+                }
+                if name == ":build.version" {
+                    version
+                } else if name == ":build.platform" {
+                    platform
+                } else if let Some(hash) = &self.ck.vcs_hash_cache {
+                    hash.clone()
+                } else {
+                    let hash = crate::build::vcs_hash(&root);
+                    self.ck.vcs_hash_cache = Some(hash.clone());
+                    hash
+                }
+            }
+            ":build.computed" => {
+                if args.len() != 1 {
+                    return self.error(
+                        "E0905",
+                        "`build.computed` expects a computed field name",
+                        span,
+                    );
+                }
+                let ExprKind::Str(field) = &args[0].kind else {
+                    return self.error(
+                        "E0905",
+                        "`build.computed` expects a string literal name",
+                        args[0].span,
+                    );
+                };
+                let Some(command) = computed.get(field).cloned() else {
+                    return self.error(
+                        "E0905",
+                        format!("no computed field named `{}` in [computed.attribs]", field),
+                        span,
+                    );
+                };
+                let result = if let Some(result) = self.ck.computed_cache.get(field) {
+                    result.clone()
+                } else {
+                    let result = crate::build::run_computed(&root, &command);
+                    self.ck.computed_cache.insert(field.clone(), result.clone());
+                    result
+                };
+                match result {
+                    Ok(value) => value,
+                    Err(message) => return self.error("E0905", message, span),
+                }
+            }
+            _ => return self.error("E0202", format!("unknown builtin `{}`", name), span),
+        };
+        let value = ConstValue::Str(value);
+        TExpr {
+            kind: TExprKind::Const(value.clone()),
+            ty: Ty::Str,
+            span,
+            constant: Some(value),
+        }
+    }
+
     fn check_ns_call(&mut self, name: &str, args: &[Expr], span: Span) -> TExpr {
         if name == ":embed" {
             return self.check_embed(args, span);
+        }
+        if name.starts_with(":build.") {
+            return self.check_build(name, args, span);
         }
         if self.is_pure {
             self.pure_error(

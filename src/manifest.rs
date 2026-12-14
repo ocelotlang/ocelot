@@ -488,6 +488,7 @@ pub struct Manifest {
     pub profiles: BTreeMap<String, Profile>,
     pub dependencies: BTreeMap<String, Dependency>,
     pub external: BTreeMap<String, ExternalDependency>,
+    pub computed: BTreeMap<String, String>,
 }
 
 #[derive(Clone, Debug, Default)]
@@ -716,6 +717,20 @@ impl Manifest {
                 manifest
                     .external
                     .insert(name.clone(), parse_external(value)?);
+            }
+        }
+
+        if let Some(computed) = root.get("computed").and_then(TomlValue::as_table) {
+            if let Some(attribs) = computed.get("attribs").and_then(TomlValue::as_table) {
+                for (name, value) in attribs {
+                    let TomlValue::String(command) = value else {
+                        return Err(format!(
+                            "[computed.attribs] `{}` must be a command string",
+                            name
+                        ));
+                    };
+                    manifest.computed.insert(name.clone(), command.clone());
+                }
             }
         }
 
@@ -2075,6 +2090,9 @@ cflags = ["-O2", "-fPIC"]
 sources = ["src/*.c"]
 include = ["include"]
 ldflags = ["-Lbuild", "-lsome"]
+
+[computed.attribs]
+jj_hash = "jj log --no-graph -r @ -T 'commit_id ++ \"\\n\"'"
 "#;
 
     #[test]
@@ -2091,6 +2109,10 @@ ldflags = ["-Lbuild", "-lsome"]
         );
         assert_eq!(manifest.external["some-c-library"].sources, vec!["src/*.c"]);
         assert_eq!(manifest.external["some-c-library"].revspec(), Some("abc"));
+        assert_eq!(
+            manifest.computed["jj_hash"],
+            r#"jj log --no-graph -r @ -T 'commit_id ++ "\n"'"#
+        );
     }
 
     #[test]
