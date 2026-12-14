@@ -1069,6 +1069,15 @@ fn build(
     fs::write(dir.join(pal_name), pal_source).map_err(|e| e.to_string())?;
     let pal_file = pal_name;
 
+    let (dep_cflags, dep_libs) = dependency_flags(program, &opts.target.os);
+    let mut effective = settings.clone();
+    for flag in dep_cflags {
+        if !effective.cflags.contains(&flag) {
+            effective.cflags.push(flag);
+        }
+    }
+    let settings = &effective;
+
     let output = match &opts.output {
         Some(p) => absolute(p),
         None => dir.join(if opts.target.os == "windows" {
@@ -1101,6 +1110,7 @@ fn build(
                 program,
                 settings,
                 &external_args,
+                &dep_libs,
                 &work_dir,
             ) {
                 Ok(true) => {
@@ -1173,7 +1183,7 @@ fn build(
     for flag in &settings.ldflags {
         cmd.arg(flag);
     }
-    for lib in extern_libs(program) {
+    for lib in &dep_libs {
         cmd.arg(lib);
     }
     for lib in user_libs(opts) {
@@ -1212,6 +1222,7 @@ fn jit_compile(
     program: &crate::sem::program::Program,
     settings: &BuildSettings,
     external_args: &[String],
+    dep_libs: &[String],
     work_dir: &Path,
 ) -> Result<bool, String> {
     fs::write(dir.join("stdatomic.h"), TCC_STDATOMIC_H).map_err(|e| e.to_string())?;
@@ -1242,8 +1253,6 @@ fn jit_compile(
     }
     if uses_tls(program) {
         cmd.arg(dir.join("octls.c"));
-        cmd.arg("-lssl");
-        cmd.arg("-lcrypto");
     }
     cmd.arg("-lm");
     if opts.target.os == "linux" {
@@ -1264,7 +1273,7 @@ fn jit_compile(
     for flag in &settings.ldflags {
         cmd.arg(flag);
     }
-    for lib in extern_libs(program) {
+    for lib in dep_libs {
         cmd.arg(lib);
     }
     for lib in user_libs(opts) {
@@ -1641,18 +1650,108 @@ fn extern_libs(program: &crate::sem::program::Program) -> Vec<String> {
             libs.push(flag);
         }
     }
-    if uses_http(program) && !libs.iter().any(|flag| flag == "-lcurl") {
-        libs.push("-lcurl".into());
+    libs
+}
+
+fn pkg_config_flags(package: &str, mode: &str) -> Vec<String> {
+    let output = match std::process::Command::new("pkg-config")
+        .arg(mode)
+        .arg(package)
+        .output()
+    {
+        Ok(output) if output.status.success() => output,
+        _ => return Vec::new(),
+    };
+    String::from_utf8_lossy(&output.stdout)
+        .split_whitespace()
+        .map(String::from)
+        .collect()
+}
+
+fn dependency_flags(
+    program: &crate::sem::program::Program,
+    target_os: &str,
+) -> (Vec<String>, Vec<String>) {
+    let mut cflags = Vec::new();
+    let mut libs = extern_libs(program);
+    let host = crate::sem::types::Target::host().os;
+    let can_pkg = target_os == host || (target_os == "macos" && host == "darwin");
+    if uses_http(program) {
+        let mut added = false;
+        if can_pkg && is_darwin_os(target_os) && is_darwin_os(&host) {
+            if let Ok(output) = std::process::Command::new("xcrun")
+                .args(["--show-sdk-path"])
+                .output()
+            {
+                if output.status.success() {
+                    let sdk = String::from_utf8_lossy(&output.stdout).trim().to_string();
+                    if !sdk.is_empty()
+                        && std::path::Path::new(&sdk)
+                            .join("usr/lib/libcurl.tbd")
+                            .is_file()
+                    {
+                        let flag = format!("-L{}/usr/lib", sdk);
+                        if !libs.contains(&flag) {
+                            libs.push(flag);
+                        }
+                        if !libs.iter().any(|flag| flag == "-lcurl") {
+                            libs.push("-lcurl".into());
+                        }
+                        added = true;
+                    }
+                }
+            }
+        }
+        if !added && can_pkg {
+            let pkg_cflags = pkg_config_flags("libcurl", "--cflags");
+            let pkg_libs = pkg_config_flags("libcurl", "--libs");
+            if !pkg_libs.is_empty() {
+                for flag in pkg_cflags {
+                    if !cflags.contains(&flag) {
+                        cflags.push(flag);
+                    }
+                }
+                for flag in pkg_libs {
+                    if !libs.contains(&flag) {
+                        libs.push(flag);
+                    }
+                }
+                added = true;
+            }
+        }
+        if !added && !libs.iter().any(|flag| flag == "-lcurl") {
+            libs.push("-lcurl".into());
+        }
     }
     if uses_tls(program) {
-        if !libs.iter().any(|flag| flag == "-lssl") {
-            libs.push("-lssl".into());
+        let mut added = false;
+        if can_pkg {
+            let pkg_cflags = pkg_config_flags("openssl", "--cflags");
+            let pkg_libs = pkg_config_flags("openssl", "--libs");
+            if !pkg_libs.is_empty() {
+                for flag in pkg_cflags {
+                    if !cflags.contains(&flag) {
+                        cflags.push(flag);
+                    }
+                }
+                for flag in pkg_libs {
+                    if !libs.contains(&flag) {
+                        libs.push(flag);
+                    }
+                }
+                added = true;
+            }
         }
-        if !libs.iter().any(|flag| flag == "-lcrypto") {
-            libs.push("-lcrypto".into());
+        if !added {
+            if !libs.iter().any(|flag| flag == "-lssl") {
+                libs.push("-lssl".into());
+            }
+            if !libs.iter().any(|flag| flag == "-lcrypto") {
+                libs.push("-lcrypto".into());
+            }
         }
     }
-    libs
+    (cflags, libs)
 }
 
 fn temp_dir() -> PathBuf {

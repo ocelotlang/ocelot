@@ -3416,6 +3416,8 @@ int64_t oc_abs_i64(int64_t v) { return v < 0 ? -v : v; }
 intptr_t oc_abs_isize(intptr_t v) { return v < 0 ? -v : v; }
 float oc_abs_f32(float v) { return fabsf(v); }
 double oc_abs_f64(double v) { return fabs(v); }
+int32_t oc_f64_is_nan(double v) { return isnan(v) ? 1 : 0; }
+int32_t oc_f64_is_inf(double v) { return isinf(v) ? (v < 0.0 ? -1 : 1) : 0; }
 
 #define OC_MINMAX(T, S) \
     T oc_min_##S(T a, T b) { return a < b ? a : b; } \

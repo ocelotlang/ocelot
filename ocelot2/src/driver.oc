@@ -18,6 +18,7 @@ use tools/lint
 use tools/lsp
 use tools/reference
 use util
+use std/string
 
 extern "C" fn oc_stdio_write(text str) bool :: "oc_stdio_write"
 extern "C" fn isatty(fd i32) i32 :: "isatty"
@@ -362,7 +363,7 @@ export fn run() i32:
         if !write_source(opts, source):
             return 1
         return 0
-    return build(opts, source, settings)
+    return build(opts, source, settings, p)
 
 fn package_result(result Result(i32, Err)) i32:
     match result:
@@ -704,7 +705,77 @@ fn make_temp_build_dir() str:
         return ""
     return dir
 
-fn build(opts ref Options, source str, settings ref manifest.BuildSettings) i32:
+fn lib_has(libs vec(str), flag str) bool:
+    for i in range(libs.len):
+        if libs[i] == flag:
+            return true
+    return false
+
+fn external_dep_flags(
+    p ref program.Program,
+    target_os str,
+    needs_http bool,
+    needs_tls bool
+) vec(str):
+    var flags = vec(str)(0)
+    for i in range(p.externs.len):
+        var library = p.externs[i].library
+        if library == "":
+            continue
+        var name = library
+        if util.starts_with(name, "lib"):
+            name = util.str_sub(name, 2, name.len as i32)
+        if name == "" or name == "c" or name == "m" or name == "libc":
+            continue
+        var flag = "-l" + name
+        if !lib_has(flags, flag):
+            flags.push(flag)
+    var can_pkg = target_os == host_os()
+    if needs_http:
+        var added = false
+        if (target_os == "darwin" or target_os == "macos")
+            and (host_os() == "darwin"):
+            var sdk = string.trim(
+                util.command_output("xcrun --show-sdk-path 2>/dev/null")
+            )
+            if sdk != ""
+                and util.file_exists(util.join_path(sdk, "usr/lib/libcurl.tbd")):
+                var lib_flag = "-L" + util.join_path(sdk, "usr/lib")
+                if !lib_has(flags, lib_flag):
+                    flags.push(lib_flag)
+                if !lib_has(flags, "-lcurl"):
+                    flags.push("-lcurl")
+                added = true
+        if !added and can_pkg:
+            var pflags = string.split_whitespace(
+                util.command_output("pkg-config --cflags --libs libcurl 2>/dev/null")
+            )
+            if pflags.len > 0:
+                for i in range(pflags.len):
+                    if !lib_has(flags, pflags[i]):
+                        flags.push(pflags[i])
+                added = true
+        if !added and !lib_has(flags, "-lcurl"):
+            flags.push("-lcurl")
+    if needs_tls:
+        var added = false
+        if can_pkg:
+            var pflags = string.split_whitespace(
+                util.command_output("pkg-config --cflags --libs openssl 2>/dev/null")
+            )
+            if pflags.len > 0:
+                for i in range(pflags.len):
+                    if !lib_has(flags, pflags[i]):
+                        flags.push(pflags[i])
+                added = true
+        if !added:
+            if !lib_has(flags, "-lssl"):
+                flags.push("-lssl")
+            if !lib_has(flags, "-lcrypto"):
+                flags.push("-lcrypto")
+    return flags
+
+fn build(opts ref Options, source str, settings ref manifest.BuildSettings, p ref program.Program) i32:
     var dir = make_temp_build_dir()
     if dir == "":
         util.eprint("ocelot2: cannot create temporary build directory")
@@ -777,6 +848,10 @@ fn build(opts ref Options, source str, settings ref manifest.BuildSettings) i32:
                     Message(message):
                         util.eprint("ocelot2: " + message)
                         return 1
+    var needs_http = uses_runtime(p, "oc_http_")
+    var needs_tls = uses_runtime(p, "oc_tls_")
+    var needs_term = uses_runtime(p, "oc_term_")
+    var dep_flags = external_dep_flags(p, opts.target_os, needs_http, needs_tls)
     var cmd = quote(settings.cc)
         + " -std=c11 -w -fno-strict-aliasing -Wno-builtin-declaration-mismatch -I "
         + quote(dir) + " -o " + quote(output) + " "
@@ -786,6 +861,12 @@ fn build(opts ref Options, source str, settings ref manifest.BuildSettings) i32:
         + quote(util.join_path(dir, "ocnet.c")) + " "
         + quote(util.join_path(dir, "ocos.c")) + " "
         + quote(util.join_path(dir, "ocenc.c"))
+    if needs_http:
+        cmd = cmd + " " + quote(util.join_path(dir, "ochttp.c"))
+    if needs_tls:
+        cmd = cmd + " " + quote(util.join_path(dir, "octls.c"))
+    if needs_term:
+        cmd = cmd + " " + quote(util.join_path(dir, "octerm.c"))
     for i in range(settings.cflags.len):
         cmd = cmd + " " + quote(settings.cflags[i])
     if opts.gc_verify:
@@ -802,6 +883,8 @@ fn build(opts ref Options, source str, settings ref manifest.BuildSettings) i32:
             name = util.str_sub(name, 2, name.len as i32)
         if name != "":
             cmd = cmd + " -l" + name
+    for i in range(dep_flags.len):
+        cmd = cmd + " " + quote(dep_flags[i])
     cmd = cmd + " -lm"
     if opts.target_os == "linux":
         cmd = cmd + " -lpthread"
@@ -989,6 +1072,9 @@ fn runtime_files() vec(str):
         "ocnet.c",
         "ocos.c",
         "ocenc.c",
+        "ochttp.c",
+        "octls.c",
+        "octerm.c",
         "ocpal_linux.c",
         "ocpal_darwin.c",
         "ocpal_none.c"
@@ -1009,6 +1095,12 @@ fn runtime_text(name str) str:
         return RT_OCOS_C
     if name == "ocenc.c":
         return RT_OCENC_C
+    if name == "ochttp.c":
+        return RT_OCHTTP_C
+    if name == "octls.c":
+        return RT_OCTLS_C
+    if name == "octerm.c":
+        return RT_OCTERM_C
     if name == "ocpal_linux.c":
         return RT_OCPAL_LINUX_C
     if name == "ocpal_darwin.c":

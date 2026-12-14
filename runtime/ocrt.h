@@ -139,6 +139,8 @@ int64_t oc_abs_i64(int64_t v);
 float oc_abs_f32(float v);
 double oc_abs_f64(double v);
 intptr_t oc_abs_isize(intptr_t v);
+int32_t oc_f64_is_nan(double v);
+int32_t oc_f64_is_inf(double v);
 
 int8_t oc_min_i8(int8_t a, int8_t b);
 int16_t oc_min_i16(int16_t a, int16_t b);

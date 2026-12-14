@@ -9,6 +9,9 @@ use ../util
 use ir
 use std/fmt
 
+extern "C" fn oc_f64_is_nan(x f64) i32 :: "oc_f64_is_nan"
+extern "C" fn oc_f64_is_inf(x f64) i32 :: "oc_f64_is_inf"
+
 enum DescKind:
     Dummy
     Vector
@@ -1369,6 +1372,13 @@ fn const_c(ctx ref Context, value ref consts.CVal, ty i32) str:
             return "(" + c_type(ctx, ty) + ")(-9223372036854775807ll - 1ll)"
         return "(" + c_type(ctx, ty) + ")" + util.int_text(value.ival) + suffix
     if value.kind == consts.CValKind.Float:
+        if oc_f64_is_nan(value.fval) != 0:
+            return "(" + c_type(ctx, ty) + ")NAN"
+        var inf = oc_f64_is_inf(value.fval)
+        if inf != 0:
+            if inf < 0:
+                return "(" + c_type(ctx, ty) + ")(-INFINITY)"
+            return "(" + c_type(ctx, ty) + ")INFINITY"
         var s = fmt_float(value.fval)
         if util.str_index(s, ".") < 0 and util.str_index(s, "e") < 0
             and util.str_index(s, "E") < 0:
