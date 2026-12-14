@@ -2,6 +2,7 @@
 
 use ../ast/ast
 use ../frontend/diag
+use ../project/build
 use consts
 use program
 use types
@@ -76,6 +77,10 @@ export type Checker:
     infer_bindings      vec(i32)
     run_tests           bool
     color               bool
+    build               ref build.BuildEnv
+    vcs_hash            str
+    vcs_done            bool
+    computed_cache      ref util.Map(str)
 
 fn checker_new(
     d         ref diag.Diags,
@@ -85,7 +90,8 @@ fn checker_new(
     arch      str,
     paths     vec(str),
     run_tests bool,
-    color     bool
+    color     bool,
+    env       ref build.BuildEnv
 ) ref Checker:
     return make Checker(
         d,
@@ -127,7 +133,11 @@ fn checker_new(
         0,
         vec(i32)(0),
         run_tests,
-        color
+        color,
+        env,
+        "",
+        false,
+        util.map_new(str)()
     )
 
 fn scope_new() ref Scope:
@@ -147,10 +157,11 @@ export fn check(
     paths     vec(str),
     d         ref diag.Diags,
     run_tests bool,
-    color     bool
+    color     bool,
+    env       ref build.BuildEnv
 ) ref program.Program:
     var ts = types.ts_new()
-    var ck = checker_new(d, ts, module, os, arch, paths, run_tests, color)
+    var ck = checker_new(d, ts, module, os, arch, paths, run_tests, color, env)
     ck.p.ts = ts
     add_builtin_enums(ck)
     prepare_stmts(ck, m)
@@ -2315,6 +2326,76 @@ fn check_embed(
         )
     return const_expr(ck, consts.cv_str(text), types.t_str(ck.ts), sp)
 
+fn check_build(
+    ctx  ref FnCtx,
+    name str,
+    args vec(ref ast.Expr),
+    sp   ast.Span
+) ref typed.TExpr:
+    var ck = ctx.ck
+    if ck.build == 0 as ref build.BuildEnv:
+        return error_expr(
+            ck,
+            "E0905",
+            "`:build` is only available inside a project with an ocelot.toml",
+            sp
+        )
+    if name == ":build.version" or name == ":build.platform"
+        or name == ":build.vcs_hash":
+        if args.len != 0:
+            return error_expr(
+                ck,
+                "E0905",
+                "`" + util.str_sub(name, 1, name.len as i32) + "` takes no arguments",
+                sp
+            )
+        var value = ck.build.version
+        if name == ":build.platform":
+            value = ck.build.platform
+        elif name == ":build.vcs_hash":
+            if !ck.vcs_done:
+                ck.vcs_hash = build.vcs_hash(ck.build.root)
+                ck.vcs_done = true
+            value = ck.vcs_hash
+        return const_expr(ck, consts.cv_str(value), types.t_str(ck.ts), sp)
+    if name == ":build.computed":
+        if args.len != 1:
+            return error_expr(
+                ck,
+                "E0905",
+                "`build.computed` expects a computed field name",
+                sp
+            )
+        if args[0].tag != ast.ExprTag.Str:
+            return error_expr(
+                ck,
+                "E0905",
+                "`build.computed` expects a string literal name",
+                args[0].span
+            )
+        var field = args[0].text
+        var command = util.map_get(str)(ck.build.computed, field) else:
+            return error_expr(
+                ck,
+                "E0905",
+                "no computed field named `" + field + "` in [computed.attribs]",
+                sp
+            )
+        match util.map_get(str)(ck.computed_cache, field):
+            Some(value):
+                return const_expr(ck, consts.cv_str(value), types.t_str(ck.ts), sp)
+            None:
+                pass
+        match build.run_computed(ck.build.root, command):
+            Fine(value):
+                util.map_set(str)(ck.computed_cache, field, value)
+                return const_expr(ck, consts.cv_str(value), types.t_str(ck.ts), sp)
+            Err(e):
+                match e:
+                    Message(message):
+                        return error_expr(ck, "E0905", message, sp)
+    return error_expr(ck, "E0202", "unknown builtin `" + name + "`", sp)
+
 fn check_ns_call(
     ctx  ref FnCtx,
     name str,
@@ -2324,6 +2405,8 @@ fn check_ns_call(
     var ck = ctx.ck
     if name == ":embed":
         return check_embed(ctx, args, sp)
+    if util.starts_with(name, ":build."):
+        return check_build(ctx, name, args, sp)
     if name == ":immix.collect":
         if args.len != 0:
             return error_expr(ck, "E0316", "`collect` takes no arguments", sp)

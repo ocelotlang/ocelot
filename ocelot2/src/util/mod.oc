@@ -53,6 +53,19 @@ export fn map_clear(V)(m ref Map(V)):
     m.keys.clear()
     m.vals.clear()
 
+export fn map_remove(V)(m ref Map(V), key str) bool:
+    for i in range(m.keys.len):
+        if m.keys[i] == key:
+            var j = i
+            for j + 1 < m.keys.len:
+                m.keys[j] = m.keys[j + 1]
+                m.vals[j] = m.vals[j + 1]
+                j += 1
+            m.keys.pop()
+            m.vals.pop()
+            return true
+    return false
+
 export fn imap_new() ref IntMap:
     return make IntMap(vec(i32)(0), vec(i32)(0))
 

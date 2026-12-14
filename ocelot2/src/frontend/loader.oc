@@ -11,6 +11,17 @@ export type Loaded:
     paths  vec(str)
     texts  vec(str)
 
+export type DepRoot:
+    name  str
+    root  str
+    entry str
+
+export fn dep_root_vec() vec(ref DepRoot):
+    return vec(ref DepRoot)(0)
+
+export fn dep_root_new(name str, root str, entry str) ref DepRoot:
+    return make DepRoot(name, root, entry)
+
 type ModuleRec:
     path  str
     items vec(ref ast.Item)
@@ -39,8 +50,9 @@ type Loader:
     all          ref util.Map(i32)
     imports      ref util.Map(i32)
     scopes       vec(ref Scope)
+    deps         vec(ref DepRoot)
 
-export fn load(entry str, d ref diag.Diags, os str, arch str) ref Loaded:
+export fn load(entry str, d ref diag.Diags, os str, arch str, deps vec(ref DepRoot)) ref Loaded:
     var entry_path = util.normalize_path(entry)
     var l = make Loader(
         d,
@@ -56,7 +68,8 @@ export fn load(entry str, d ref diag.Diags, os str, arch str) ref Loaded:
         util.map_new(str)(),
         util.map_new(i32)(),
         util.map_new(i32)(),
-        vec(ref Scope)(0)
+        vec(ref Scope)(0),
+        deps
     )
     l.scopes.push(make Scope(util.map_new(i32)()))
     var module = ast.module_new()
@@ -130,7 +143,25 @@ fn resolve_module_path(l ref Loader, dir str, parts vec(str)) str:
     var p = dir
     for i in range(parts.len):
         p = util.join_path(p, parts[i])
-    return module_path(p)
+    var relative = module_path(p)
+    if relative != "":
+        return relative
+    if parts.len > 0:
+        for i in range(l.deps.len):
+            var dep = l.deps[i]
+            if dep.name != parts[0]:
+                continue
+            if parts.len == 1:
+                if dep.entry != "":
+                    return dep.entry
+                return module_path(dep.root)
+            var target = dep.root
+            for j in range(1, parts.len):
+                target = util.join_path(target, parts[j])
+            var found = module_path(target)
+            if found != "":
+                return found
+    return relative
 
 fn find_std_root() str:
     var explicit = util.env_get("OCELIB")
