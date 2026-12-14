@@ -797,6 +797,19 @@ fn valid_profile_name(profile str) bool:
             return false
     return true
 
+fn probe_default_cc() str:
+    if util.run_command("command -v clang >/dev/null 2>&1") == 0:
+        return "clang"
+    if util.run_command("command -v gcc >/dev/null 2>&1") == 0:
+        return "gcc"
+    return "cc"
+
+export fn default_cc() str:
+    var env_cc = util.env_get("CC")
+    if env_cc != "":
+        return env_cc
+    return probe_default_cc()
+
 export fn resolve_build_settings(
     m                ref Manifest,
     profile          str,
@@ -815,10 +828,11 @@ export fn resolve_build_settings(
             + "` must be between 0 and 3"
         )
     var env_cc = util.env_get("CC")
+    var fallback_cc = probe_default_cc()
     var settings = make BuildSettings(
-        "cc",
+        fallback_cc,
         "c++",
-        "cc",
+        fallback_cc,
         "c++",
         vec(str)(0),
         vec(str)(0),

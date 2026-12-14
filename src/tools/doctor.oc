@@ -3,8 +3,8 @@
 use ../util
 use ../stdloc
 use ../version
+use ../project/manifest
 use common
-use std/env
 use std/string
 use std/path
 use std/process
@@ -167,13 +167,7 @@ fn tool_version(program str, args vec(str)) str:
     return line
 
 fn cc_version() str:
-    var cc = "cc"
-    match env.get("CC"):
-        Some(value):
-            cc = value
-        None:
-            pass
-    return tool_version(cc, arg1("--version"))
+    return tool_version(manifest.default_cc(), arg1("--version"))
 
 fn libc_version() str:
     var line = command_line_ex("ldd", arg1("--version"))

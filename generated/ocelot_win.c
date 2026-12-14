@@ -8531,6 +8531,8 @@ int32_t main__mod_doctor_fn_count_modules(const char* a0);
 const char* main__mod_doctor_fn_temp_dir(void);
 const char* main__mod_doctor_fn_cache_root(void);
 const char* main__mod_doctor_fn_cc_version(void);
+const char* main__mod_manifest_fn_default_cc(void);
+const char* main__mod_manifest_fn_probe_default_cc(void);
 const char* main__mod_doctor_fn_libc_version(void);
 const char* main__mod_doctor_fn_git_root(void);
 oc_vec* main__mod_doctor_fn_git_args2(const char* a0, const char* a1);
@@ -11077,7 +11079,7 @@ b6:;
     goto b9;
   }
 b7:;
-  v21 = "d86779b";
+  v21 = "9e66b98";
   v22 = "ocelot ";
   v23 = main__mod_version_fn_version();
   v24 = oc_str_concat(v22, v23);
@@ -107074,7 +107076,7 @@ int32_t main__mod_doctor_fn_run(void) {
   (void)main__mod_doctor_fn_row(v0, v3);
   v4 = 0;
   v5 = "ocelot commit";
-  v6 = "d86779b";
+  v6 = "9e66b98";
   (void)main__mod_doctor_fn_row(v5, v6);
   v7 = 0;
   v8 = "build";
@@ -112031,70 +112033,126 @@ b9:;
 const char* main__mod_doctor_fn_cc_version(void) {
   const char* volatile v0;
   const char* volatile v1;
-  const char* volatile v2;
-  main__fn_Option__str volatile v3;
-  int32_t v4;
-  int32_t v5;
-  bool v6;
-  const char* volatile v7;
-  int32_t v8;
-  int32_t v9;
-  bool v10;
-  const char* volatile v11;
-  oc_vec* volatile v12;
-  const char* volatile v13;
+  oc_vec* volatile v2;
+  const char* volatile v3;
   v0 = 0;
   v1 = 0;
   v2 = 0;
-  memset((void*)&v3, 0, sizeof(v3));
-  v7 = 0;
-  v11 = 0;
-  v12 = 0;
-  v13 = 0;
-  oc_root_entry __oc_roots[8] = {
+  v3 = 0;
+  oc_root_entry __oc_roots[4] = {
     { (void*)&v0, OC_ROOT_REF },
     { (void*)&v1, OC_ROOT_REF },
     { (void*)&v2, OC_ROOT_REF },
-    { (void*)&v3, 225 },
-    { (void*)&v7, OC_ROOT_REF },
-    { (void*)&v11, OC_ROOT_REF },
-    { (void*)&v12, OC_ROOT_REF },
-    { (void*)&v13, OC_ROOT_REF },
+    { (void*)&v3, OC_ROOT_REF },
   };
   oc_root_frame __oc_rf;
-  oc_root_push(&__oc_rf, __oc_roots, 8);
+  oc_root_push(&__oc_rf, __oc_roots, 4);
   oc_safepoint();
-  v1 = "cc";
-  v0 = v1;
-  v2 = "CC";
-  v3 = main__mod_env_fn_get(v2);
-  v4 = v3.tag;
-  v5 = (int32_t)0;
-  v6 = (v4 == v5);
-  if (v6) {
-    goto b2;
+  v0 = main__mod_manifest_fn_default_cc();
+  v1 = "--version";
+  v2 = main__mod_doctor_fn_arg1(v1);
+  v3 = main__mod_doctor_fn_tool_version(v0, v2);
+  oc_root_pop(&__oc_rf);
+  return v3;
+}
+
+const char* main__mod_manifest_fn_default_cc(void) {
+  const char* volatile v0;
+  const char* volatile v1;
+  const char* volatile v2;
+  bool v3;
+  bool v4;
+  const char* volatile v5;
+  v0 = 0;
+  v1 = 0;
+  v2 = 0;
+  v5 = 0;
+  oc_root_entry __oc_roots[4] = {
+    { (void*)&v0, OC_ROOT_REF },
+    { (void*)&v1, OC_ROOT_REF },
+    { (void*)&v2, OC_ROOT_REF },
+    { (void*)&v5, OC_ROOT_REF },
+  };
+  oc_root_frame __oc_rf;
+  oc_root_push(&__oc_rf, __oc_roots, 4);
+  oc_safepoint();
+  v0 = "CC";
+  v1 = main__mod_util_fn_env_get(v0);
+  v2 = "";
+  v3 = oc_str_eq(v1, v2);
+  v4 = (bool)(!v3);
+  if (v4) {
+    goto b1;
   } else {
     goto b3;
   }
 b1:;
-  v11 = "--version";
-  v12 = main__mod_doctor_fn_arg1(v11);
-  v13 = main__mod_doctor_fn_tool_version(v0, v12);
   oc_root_pop(&__oc_rf);
-  return v13;
-b2:;
-  v7 = v3.value.v0;
-  v0 = v7;
-  goto b1;
+  return v1;
 b3:;
-  v8 = v3.tag;
-  v9 = (int32_t)1;
-  v10 = (v8 == v9);
-  if (v10) {
+  v5 = main__mod_manifest_fn_probe_default_cc();
+  oc_root_pop(&__oc_rf);
+  return v5;
+}
+
+const char* main__mod_manifest_fn_probe_default_cc(void) {
+  const char* volatile v0;
+  int32_t v1;
+  int32_t v2;
+  bool v3;
+  const char* volatile v4;
+  const char* volatile v5;
+  int32_t v6;
+  int32_t v7;
+  bool v8;
+  const char* volatile v9;
+  const char* volatile v10;
+  v0 = 0;
+  v4 = 0;
+  v5 = 0;
+  v9 = 0;
+  v10 = 0;
+  oc_root_entry __oc_roots[5] = {
+    { (void*)&v0, OC_ROOT_REF },
+    { (void*)&v4, OC_ROOT_REF },
+    { (void*)&v5, OC_ROOT_REF },
+    { (void*)&v9, OC_ROOT_REF },
+    { (void*)&v10, OC_ROOT_REF },
+  };
+  oc_root_frame __oc_rf;
+  oc_root_push(&__oc_rf, __oc_roots, 5);
+  oc_safepoint();
+  v0 = "command -v clang >/dev/null 2>&1";
+  v1 = main__mod_util_fn_run_command(v0);
+  v2 = (int32_t)0;
+  v3 = (v1 == v2);
+  if (v3) {
     goto b1;
   } else {
-    goto b1;
+    goto b3;
   }
+b1:;
+  v4 = "clang";
+  oc_root_pop(&__oc_rf);
+  return v4;
+b3:;
+  v5 = "command -v gcc >/dev/null 2>&1";
+  v6 = main__mod_util_fn_run_command(v5);
+  v7 = (int32_t)0;
+  v8 = (v6 == v7);
+  if (v8) {
+    goto b4;
+  } else {
+    goto b6;
+  }
+b4:;
+  v9 = "gcc";
+  oc_root_pop(&__oc_rf);
+  return v9;
+b6:;
+  v10 = "cc";
+  oc_root_pop(&__oc_rf);
+  return v10;
 }
 
 const char* main__mod_doctor_fn_libc_version(void) {
@@ -316708,286 +316766,285 @@ main__fn_Result__ref_main__mod_manifest_fn_BuildSettings__main__fn_Err main__mod
   const char* volatile v30;
   const char* volatile v31;
   const char* volatile v32;
-  const char* volatile v33;
-  uintptr_t v34;
-  oc_vec* volatile v35;
-  uintptr_t v36;
-  oc_vec* volatile v37;
-  int32_t v38;
+  uintptr_t v33;
+  oc_vec* volatile v34;
+  uintptr_t v35;
+  oc_vec* volatile v36;
+  int32_t v37;
+  bool v38;
   bool v39;
-  bool v40;
-  main__mod_manifest_fn_BuildSettings* volatile v41;
-  main__mod_manifest_fn_Manifest* volatile v42;
-  bool v43;
-  const char* volatile v44;
+  main__mod_manifest_fn_BuildSettings* volatile v40;
+  main__mod_manifest_fn_Manifest* volatile v41;
+  bool v42;
+  const char* volatile v43;
+  bool v44;
   bool v45;
   bool v46;
   bool v47;
-  bool v48;
-  const char* volatile v49;
+  const char* volatile v48;
+  bool v49;
   bool v50;
   bool v51;
   bool v52;
-  bool v53;
+  const char* volatile v53;
   const char* volatile v54;
   const char* volatile v55;
   const char* volatile v56;
-  const char* volatile v57;
-  main__fn_Err volatile v58;
-  main__fn_Result__ref_main__mod_manifest_fn_BuildSettings__main__fn_Err volatile v59;
-  const char** volatile v60;
-  const char* volatile v61;
+  main__fn_Err volatile v57;
+  main__fn_Result__ref_main__mod_manifest_fn_BuildSettings__main__fn_Err volatile v58;
+  const char** volatile v59;
+  const char* volatile v60;
+  bool v61;
   bool v62;
-  bool v63;
+  const char** volatile v63;
   const char** volatile v64;
-  const char** volatile v65;
-  const char* volatile v66;
+  const char* volatile v65;
+  const char** volatile v66;
   const char** volatile v67;
-  const char** volatile v68;
-  const char* volatile v69;
-  const char** volatile v70;
+  const char* volatile v68;
+  const char** volatile v69;
+  int32_t v70;
   int32_t v71;
-  int32_t v72;
-  int32_t* volatile v73;
-  bool* volatile v74;
-  bool v75;
-  oc_vec* volatile v76;
-  oc_vec** volatile v77;
-  const char* volatile v78;
-  int64_t v79;
+  int32_t* volatile v72;
+  bool* volatile v73;
+  bool v74;
+  oc_vec* volatile v75;
+  oc_vec** volatile v76;
+  const char* volatile v77;
+  int64_t v78;
+  const char* volatile v79;
   const char* volatile v80;
-  const char* volatile v81;
-  int v82;
-  const char* volatile v83;
-  bool v84;
-  oc_vec* volatile v85;
-  oc_vec** volatile v86;
-  const char* volatile v87;
-  int v88;
-  bool* volatile v89;
-  bool v90;
-  bool* volatile v91;
-  oc_vec* volatile v92;
-  oc_vec** volatile v93;
-  const char* volatile v94;
-  int v95;
-  main__fn_Result__ref_main__mod_manifest_fn_BuildSettings__main__fn_Err volatile v96;
-  main__mod_util_fn_Map__ref_main__mod_manifest_fn_Profile* volatile v97;
-  main__mod_util_fn_Map__ref_main__mod_manifest_fn_Profile** volatile v98;
+  int v81;
+  const char* volatile v82;
+  bool v83;
+  oc_vec* volatile v84;
+  oc_vec** volatile v85;
+  const char* volatile v86;
+  int v87;
+  bool* volatile v88;
+  bool v89;
+  bool* volatile v90;
+  oc_vec* volatile v91;
+  oc_vec** volatile v92;
+  const char* volatile v93;
+  int v94;
+  main__fn_Result__ref_main__mod_manifest_fn_BuildSettings__main__fn_Err volatile v95;
+  main__mod_util_fn_Map__ref_main__mod_manifest_fn_Profile* volatile v96;
+  main__mod_util_fn_Map__ref_main__mod_manifest_fn_Profile** volatile v97;
+  bool v98;
   bool v99;
   bool v100;
   bool v101;
-  bool v102;
-  const char* volatile v103;
+  const char* volatile v102;
+  bool v103;
   bool v104;
   bool v105;
   bool v106;
-  bool v107;
-  const char* volatile v108;
+  const char* volatile v107;
+  bool v108;
   bool v109;
   bool v110;
   bool v111;
-  bool v112;
+  const char* volatile v112;
   const char* volatile v113;
   const char* volatile v114;
   const char* volatile v115;
-  const char* volatile v116;
-  main__fn_Err volatile v117;
-  main__fn_Result__ref_main__mod_manifest_fn_BuildSettings__main__fn_Err volatile v118;
+  main__fn_Err volatile v116;
+  main__fn_Result__ref_main__mod_manifest_fn_BuildSettings__main__fn_Err volatile v117;
+  main__mod_manifest_fn_Profile* volatile v118;
   main__mod_manifest_fn_Profile* volatile v119;
-  main__mod_manifest_fn_Profile* volatile v120;
-  main__mod_util_fn_Map__ref_main__mod_manifest_fn_Profile* volatile v121;
-  main__mod_util_fn_Map__ref_main__mod_manifest_fn_Profile** volatile v122;
-  main__fn_Option__ref_main__mod_manifest_fn_Profile volatile v123;
+  main__mod_util_fn_Map__ref_main__mod_manifest_fn_Profile* volatile v120;
+  main__mod_util_fn_Map__ref_main__mod_manifest_fn_Profile** volatile v121;
+  main__fn_Option__ref_main__mod_manifest_fn_Profile volatile v122;
+  int32_t v123;
   int32_t v124;
-  int32_t v125;
-  bool v126;
-  main__mod_manifest_fn_Profile* volatile v127;
+  bool v125;
+  main__mod_manifest_fn_Profile* volatile v126;
+  int32_t v127;
   int32_t v128;
-  int32_t v129;
-  bool v130;
-  const char** volatile v131;
-  main__mod_manifest_fn_BuildInfo* volatile v132;
-  main__mod_manifest_fn_BuildInfo** volatile v133;
-  bool v134;
-  bool* volatile v135;
-  const char** volatile v136;
-  main__mod_manifest_fn_BuildInfo* volatile v137;
-  main__mod_manifest_fn_BuildInfo** volatile v138;
-  const char* volatile v139;
-  const char** volatile v140;
-  const char* volatile v141;
+  bool v129;
+  const char** volatile v130;
+  main__mod_manifest_fn_BuildInfo* volatile v131;
+  main__mod_manifest_fn_BuildInfo** volatile v132;
+  bool v133;
+  bool* volatile v134;
+  const char** volatile v135;
+  main__mod_manifest_fn_BuildInfo* volatile v136;
+  main__mod_manifest_fn_BuildInfo** volatile v137;
+  const char* volatile v138;
+  const char** volatile v139;
+  const char* volatile v140;
+  bool v141;
   bool v142;
-  bool v143;
-  const char** volatile v144;
-  main__mod_manifest_fn_BuildInfo* volatile v145;
-  main__mod_manifest_fn_BuildInfo** volatile v146;
-  bool v147;
-  bool* volatile v148;
-  const char** volatile v149;
-  main__mod_manifest_fn_BuildInfo* volatile v150;
-  main__mod_manifest_fn_BuildInfo** volatile v151;
-  const char* volatile v152;
-  const char** volatile v153;
-  main__mod_manifest_fn_BuildInfo* volatile v154;
-  main__mod_manifest_fn_BuildInfo** volatile v155;
-  bool v156;
-  bool* volatile v157;
-  const char** volatile v158;
-  main__mod_manifest_fn_BuildInfo* volatile v159;
-  main__mod_manifest_fn_BuildInfo** volatile v160;
-  const char* volatile v161;
+  const char** volatile v143;
+  main__mod_manifest_fn_BuildInfo* volatile v144;
+  main__mod_manifest_fn_BuildInfo** volatile v145;
+  bool v146;
+  bool* volatile v147;
+  const char** volatile v148;
+  main__mod_manifest_fn_BuildInfo* volatile v149;
+  main__mod_manifest_fn_BuildInfo** volatile v150;
+  const char* volatile v151;
+  const char** volatile v152;
+  main__mod_manifest_fn_BuildInfo* volatile v153;
+  main__mod_manifest_fn_BuildInfo** volatile v154;
+  bool v155;
+  bool* volatile v156;
+  const char** volatile v157;
+  main__mod_manifest_fn_BuildInfo* volatile v158;
+  main__mod_manifest_fn_BuildInfo** volatile v159;
+  const char* volatile v160;
+  const char** volatile v161;
   const char** volatile v162;
-  const char** volatile v163;
-  const char* volatile v164;
-  const char** volatile v165;
-  main__mod_manifest_fn_BuildInfo* volatile v166;
-  main__mod_manifest_fn_BuildInfo** volatile v167;
-  bool v168;
-  bool* volatile v169;
-  const char** volatile v170;
-  main__mod_manifest_fn_BuildInfo* volatile v171;
-  main__mod_manifest_fn_BuildInfo** volatile v172;
-  const char* volatile v173;
+  const char* volatile v163;
+  const char** volatile v164;
+  main__mod_manifest_fn_BuildInfo* volatile v165;
+  main__mod_manifest_fn_BuildInfo** volatile v166;
+  bool v167;
+  bool* volatile v168;
+  const char** volatile v169;
+  main__mod_manifest_fn_BuildInfo* volatile v170;
+  main__mod_manifest_fn_BuildInfo** volatile v171;
+  const char* volatile v172;
+  const char** volatile v173;
   const char** volatile v174;
-  const char** volatile v175;
-  const char* volatile v176;
-  const char** volatile v177;
-  oc_vec* volatile v178;
-  oc_vec** volatile v179;
-  main__mod_manifest_fn_BuildInfo* volatile v180;
-  main__mod_manifest_fn_BuildInfo** volatile v181;
-  oc_vec* volatile v182;
-  oc_vec** volatile v183;
-  int v184;
-  oc_vec* volatile v185;
-  oc_vec** volatile v186;
-  main__mod_manifest_fn_BuildInfo* volatile v187;
-  main__mod_manifest_fn_BuildInfo** volatile v188;
-  oc_vec* volatile v189;
-  oc_vec** volatile v190;
-  int v191;
-  main__mod_manifest_fn_Profile* volatile v192;
-  bool v193;
-  oc_vec* volatile v194;
-  oc_vec** volatile v195;
-  oc_vec* volatile v196;
-  oc_vec** volatile v197;
-  int v198;
-  oc_vec* volatile v199;
-  oc_vec** volatile v200;
-  oc_vec* volatile v201;
-  oc_vec** volatile v202;
-  int v203;
+  const char* volatile v175;
+  const char** volatile v176;
+  oc_vec* volatile v177;
+  oc_vec** volatile v178;
+  main__mod_manifest_fn_BuildInfo* volatile v179;
+  main__mod_manifest_fn_BuildInfo** volatile v180;
+  oc_vec* volatile v181;
+  oc_vec** volatile v182;
+  int v183;
+  oc_vec* volatile v184;
+  oc_vec** volatile v185;
+  main__mod_manifest_fn_BuildInfo* volatile v186;
+  main__mod_manifest_fn_BuildInfo** volatile v187;
+  oc_vec* volatile v188;
+  oc_vec** volatile v189;
+  int v190;
+  main__mod_manifest_fn_Profile* volatile v191;
+  bool v192;
+  oc_vec* volatile v193;
+  oc_vec** volatile v194;
+  oc_vec* volatile v195;
+  oc_vec** volatile v196;
+  int v197;
+  oc_vec* volatile v198;
+  oc_vec** volatile v199;
+  oc_vec* volatile v200;
+  oc_vec** volatile v201;
+  int v202;
+  bool v203;
   bool v204;
-  bool v205;
+  int32_t v205;
   int32_t v206;
-  int32_t v207;
-  bool v208;
-  main__mod_manifest_fn_Profile* volatile v209;
+  bool v207;
+  main__mod_manifest_fn_Profile* volatile v208;
+  bool v209;
   bool v210;
-  bool v211;
-  bool* volatile v212;
+  bool* volatile v211;
+  bool v212;
   bool v213;
   bool v214;
-  bool v215;
-  int32_t v216;
-  int32_t* volatile v217;
-  main__mod_manifest_fn_BuildInfo* volatile v218;
-  main__mod_manifest_fn_BuildInfo** volatile v219;
-  bool v220;
-  bool* volatile v221;
-  bool v222;
-  main__mod_manifest_fn_BuildInfo* volatile v223;
-  main__mod_manifest_fn_BuildInfo** volatile v224;
-  int32_t v225;
-  int32_t* volatile v226;
-  int32_t v227;
-  bool v228;
-  const char* volatile v229;
-  int64_t v230;
+  int32_t v215;
+  int32_t* volatile v216;
+  main__mod_manifest_fn_BuildInfo* volatile v217;
+  main__mod_manifest_fn_BuildInfo** volatile v218;
+  bool v219;
+  bool* volatile v220;
+  bool v221;
+  main__mod_manifest_fn_BuildInfo* volatile v222;
+  main__mod_manifest_fn_BuildInfo** volatile v223;
+  int32_t v224;
+  int32_t* volatile v225;
+  int32_t v226;
+  bool v227;
+  const char* volatile v228;
+  int64_t v229;
+  const char* volatile v230;
   const char* volatile v231;
   const char* volatile v232;
   const char* volatile v233;
-  const char* volatile v234;
-  main__fn_Err volatile v235;
-  main__fn_Result__ref_main__mod_manifest_fn_BuildSettings__main__fn_Err volatile v236;
-  oc_vec* volatile v237;
-  oc_vec** volatile v238;
-  int v239;
-  oc_vec* volatile v240;
-  oc_vec** volatile v241;
-  const char* volatile v242;
-  int64_t v243;
+  main__fn_Err volatile v234;
+  main__fn_Result__ref_main__mod_manifest_fn_BuildSettings__main__fn_Err volatile v235;
+  oc_vec* volatile v236;
+  oc_vec** volatile v237;
+  int v238;
+  oc_vec* volatile v239;
+  oc_vec** volatile v240;
+  const char* volatile v241;
+  int64_t v242;
+  const char* volatile v243;
   const char* volatile v244;
-  const char* volatile v245;
-  int v246;
-  int32_t* volatile v247;
-  bool* volatile v248;
-  bool v249;
-  oc_vec* volatile v250;
-  oc_vec** volatile v251;
+  int v245;
+  int32_t* volatile v246;
+  bool* volatile v247;
+  bool v248;
+  oc_vec* volatile v249;
+  oc_vec** volatile v250;
+  bool v251;
   bool v252;
-  bool v253;
-  oc_vec* volatile v254;
-  oc_vec** volatile v255;
-  const char* volatile v256;
-  int v257;
-  int32_t* volatile v258;
-  int32_t v259;
-  bool* volatile v260;
-  bool v261;
-  const char* volatile v262;
-  bool v263;
-  oc_vec* volatile v264;
-  oc_vec** volatile v265;
+  oc_vec* volatile v253;
+  oc_vec** volatile v254;
+  const char* volatile v255;
+  int v256;
+  int32_t* volatile v257;
+  int32_t v258;
+  bool* volatile v259;
+  bool v260;
+  const char* volatile v261;
+  bool v262;
+  oc_vec* volatile v263;
+  oc_vec** volatile v264;
+  bool v265;
   bool v266;
   bool v267;
   bool v268;
-  bool v269;
-  oc_vec* volatile v270;
-  oc_vec** volatile v271;
-  const char* volatile v272;
-  int v273;
-  bool* volatile v274;
-  bool v275;
-  bool* volatile v276;
-  bool v277;
-  main__mod_manifest_fn_Profile* volatile v278;
+  oc_vec* volatile v269;
+  oc_vec** volatile v270;
+  const char* volatile v271;
+  int v272;
+  bool* volatile v273;
+  bool v274;
+  bool* volatile v275;
+  bool v276;
+  main__mod_manifest_fn_Profile* volatile v277;
+  bool v278;
   bool v279;
   bool v280;
   bool v281;
-  bool v282;
-  bool* volatile v283;
+  bool* volatile v282;
+  bool v283;
   bool v284;
-  bool v285;
-  bool* volatile v286;
-  bool v287;
-  bool* volatile v288;
-  bool v289;
-  bool* volatile v290;
-  bool v291;
-  main__mod_manifest_fn_BuildInfo* volatile v292;
-  main__mod_manifest_fn_BuildInfo** volatile v293;
-  bool v294;
-  bool* volatile v295;
+  bool* volatile v285;
+  bool v286;
+  bool* volatile v287;
+  bool v288;
+  bool* volatile v289;
+  bool v290;
+  main__mod_manifest_fn_BuildInfo* volatile v291;
+  main__mod_manifest_fn_BuildInfo** volatile v292;
+  bool v293;
+  bool* volatile v294;
+  bool v295;
   bool v296;
-  bool v297;
-  bool* volatile v298;
-  main__mod_manifest_fn_BuildInfo* volatile v299;
-  main__mod_manifest_fn_BuildInfo** volatile v300;
-  bool v301;
-  bool* volatile v302;
-  bool v303;
-  bool* volatile v304;
-  oc_vec* volatile v305;
-  oc_vec** volatile v306;
-  int v307;
-  oc_vec* volatile v308;
-  oc_vec** volatile v309;
-  const char* volatile v310;
-  int v311;
-  main__fn_Result__ref_main__mod_manifest_fn_BuildSettings__main__fn_Err volatile v312;
+  bool* volatile v297;
+  main__mod_manifest_fn_BuildInfo* volatile v298;
+  main__mod_manifest_fn_BuildInfo** volatile v299;
+  bool v300;
+  bool* volatile v301;
+  bool v302;
+  bool* volatile v303;
+  oc_vec* volatile v304;
+  oc_vec** volatile v305;
+  int v306;
+  oc_vec* volatile v307;
+  oc_vec** volatile v308;
+  const char* volatile v309;
+  int v310;
+  main__fn_Result__ref_main__mod_manifest_fn_BuildSettings__main__fn_Err volatile v311;
   v10 = 0;
   v11 = 0;
   v12 = 0;
@@ -317006,74 +317063,74 @@ main__fn_Result__ref_main__mod_manifest_fn_BuildSettings__main__fn_Err main__mod
   v30 = 0;
   v31 = 0;
   v32 = 0;
-  v33 = 0;
-  v35 = 0;
-  v37 = 0;
+  v34 = 0;
+  v36 = 0;
+  v40 = 0;
   v41 = 0;
-  v42 = 0;
-  v44 = 0;
-  v49 = 0;
+  v43 = 0;
+  v48 = 0;
+  v53 = 0;
   v54 = 0;
   v55 = 0;
   v56 = 0;
-  v57 = 0;
+  memset((void*)&v57, 0, sizeof(v57));
   memset((void*)&v58, 0, sizeof(v58));
-  memset((void*)&v59, 0, sizeof(v59));
+  v59 = 0;
   v60 = 0;
-  v61 = 0;
+  v63 = 0;
   v64 = 0;
   v65 = 0;
   v66 = 0;
   v67 = 0;
   v68 = 0;
   v69 = 0;
-  v70 = 0;
+  v72 = 0;
   v73 = 0;
-  v74 = 0;
+  v75 = 0;
   v76 = 0;
   v77 = 0;
-  v78 = 0;
+  v79 = 0;
   v80 = 0;
-  v81 = 0;
-  v83 = 0;
+  v82 = 0;
+  v84 = 0;
   v85 = 0;
   v86 = 0;
-  v87 = 0;
-  v89 = 0;
+  v88 = 0;
+  v90 = 0;
   v91 = 0;
   v92 = 0;
   v93 = 0;
-  v94 = 0;
-  memset((void*)&v96, 0, sizeof(v96));
+  memset((void*)&v95, 0, sizeof(v95));
+  v96 = 0;
   v97 = 0;
-  v98 = 0;
-  v103 = 0;
-  v108 = 0;
+  v102 = 0;
+  v107 = 0;
+  v112 = 0;
   v113 = 0;
   v114 = 0;
   v115 = 0;
-  v116 = 0;
+  memset((void*)&v116, 0, sizeof(v116));
   memset((void*)&v117, 0, sizeof(v117));
-  memset((void*)&v118, 0, sizeof(v118));
+  v118 = 0;
   v119 = 0;
   v120 = 0;
   v121 = 0;
-  v122 = 0;
-  memset((void*)&v123, 0, sizeof(v123));
-  v127 = 0;
+  memset((void*)&v122, 0, sizeof(v122));
+  v126 = 0;
+  v130 = 0;
   v131 = 0;
   v132 = 0;
-  v133 = 0;
+  v134 = 0;
   v135 = 0;
   v136 = 0;
   v137 = 0;
   v138 = 0;
   v139 = 0;
   v140 = 0;
-  v141 = 0;
+  v143 = 0;
   v144 = 0;
   v145 = 0;
-  v146 = 0;
+  v147 = 0;
   v148 = 0;
   v149 = 0;
   v150 = 0;
@@ -317081,7 +317138,7 @@ main__fn_Result__ref_main__mod_manifest_fn_BuildSettings__main__fn_Err main__mod
   v152 = 0;
   v153 = 0;
   v154 = 0;
-  v155 = 0;
+  v156 = 0;
   v157 = 0;
   v158 = 0;
   v159 = 0;
@@ -317092,7 +317149,7 @@ main__fn_Result__ref_main__mod_manifest_fn_BuildSettings__main__fn_Err main__mod
   v164 = 0;
   v165 = 0;
   v166 = 0;
-  v167 = 0;
+  v168 = 0;
   v169 = 0;
   v170 = 0;
   v171 = 0;
@@ -317107,82 +317164,81 @@ main__fn_Result__ref_main__mod_manifest_fn_BuildSettings__main__fn_Err main__mod
   v180 = 0;
   v181 = 0;
   v182 = 0;
-  v183 = 0;
+  v184 = 0;
   v185 = 0;
   v186 = 0;
   v187 = 0;
   v188 = 0;
   v189 = 0;
-  v190 = 0;
-  v192 = 0;
+  v191 = 0;
+  v193 = 0;
   v194 = 0;
   v195 = 0;
   v196 = 0;
-  v197 = 0;
+  v198 = 0;
   v199 = 0;
   v200 = 0;
   v201 = 0;
-  v202 = 0;
-  v209 = 0;
-  v212 = 0;
+  v208 = 0;
+  v211 = 0;
+  v216 = 0;
   v217 = 0;
   v218 = 0;
-  v219 = 0;
-  v221 = 0;
+  v220 = 0;
+  v222 = 0;
   v223 = 0;
-  v224 = 0;
-  v226 = 0;
-  v229 = 0;
+  v225 = 0;
+  v228 = 0;
+  v230 = 0;
   v231 = 0;
   v232 = 0;
   v233 = 0;
-  v234 = 0;
+  memset((void*)&v234, 0, sizeof(v234));
   memset((void*)&v235, 0, sizeof(v235));
-  memset((void*)&v236, 0, sizeof(v236));
+  v236 = 0;
   v237 = 0;
-  v238 = 0;
+  v239 = 0;
   v240 = 0;
   v241 = 0;
-  v242 = 0;
+  v243 = 0;
   v244 = 0;
-  v245 = 0;
+  v246 = 0;
   v247 = 0;
-  v248 = 0;
+  v249 = 0;
   v250 = 0;
-  v251 = 0;
+  v253 = 0;
   v254 = 0;
   v255 = 0;
-  v256 = 0;
-  v258 = 0;
-  v260 = 0;
-  v262 = 0;
+  v257 = 0;
+  v259 = 0;
+  v261 = 0;
+  v263 = 0;
   v264 = 0;
-  v265 = 0;
+  v269 = 0;
   v270 = 0;
   v271 = 0;
-  v272 = 0;
-  v274 = 0;
-  v276 = 0;
-  v278 = 0;
-  v283 = 0;
-  v286 = 0;
-  v288 = 0;
-  v290 = 0;
+  v273 = 0;
+  v275 = 0;
+  v277 = 0;
+  v282 = 0;
+  v285 = 0;
+  v287 = 0;
+  v289 = 0;
+  v291 = 0;
   v292 = 0;
-  v293 = 0;
-  v295 = 0;
+  v294 = 0;
+  v297 = 0;
   v298 = 0;
   v299 = 0;
-  v300 = 0;
-  v302 = 0;
+  v301 = 0;
+  v303 = 0;
   v304 = 0;
   v305 = 0;
-  v306 = 0;
+  v307 = 0;
   v308 = 0;
   v309 = 0;
-  v310 = 0;
-  memset((void*)&v312, 0, sizeof(v312));
-  oc_root_entry __oc_roots[197] = {
+  memset((void*)&v311, 0, sizeof(v311));
+  oc_root_entry __oc_roots[196] = {
     { (void*)&v0, OC_ROOT_REF },
     { (void*)&v1, OC_ROOT_REF },
     { (void*)&v2, OC_ROOT_REF },
@@ -317204,74 +317260,74 @@ main__fn_Result__ref_main__mod_manifest_fn_BuildSettings__main__fn_Err main__mod
     { (void*)&v30, OC_ROOT_REF },
     { (void*)&v31, OC_ROOT_REF },
     { (void*)&v32, OC_ROOT_REF },
-    { (void*)&v33, OC_ROOT_REF },
-    { (void*)&v35, OC_ROOT_REF },
-    { (void*)&v37, OC_ROOT_REF },
+    { (void*)&v34, OC_ROOT_REF },
+    { (void*)&v36, OC_ROOT_REF },
+    { (void*)&v40, OC_ROOT_REF },
     { (void*)&v41, OC_ROOT_REF },
-    { (void*)&v42, OC_ROOT_REF },
-    { (void*)&v44, OC_ROOT_REF },
-    { (void*)&v49, OC_ROOT_REF },
+    { (void*)&v43, OC_ROOT_REF },
+    { (void*)&v48, OC_ROOT_REF },
+    { (void*)&v53, OC_ROOT_REF },
     { (void*)&v54, OC_ROOT_REF },
     { (void*)&v55, OC_ROOT_REF },
     { (void*)&v56, OC_ROOT_REF },
-    { (void*)&v57, OC_ROOT_REF },
-    { (void*)&v58, 182 },
-    { (void*)&v59, 703 },
+    { (void*)&v57, 182 },
+    { (void*)&v58, 703 },
+    { (void*)&v59, OC_ROOT_REF },
     { (void*)&v60, OC_ROOT_REF },
-    { (void*)&v61, OC_ROOT_REF },
+    { (void*)&v63, OC_ROOT_REF },
     { (void*)&v64, OC_ROOT_REF },
     { (void*)&v65, OC_ROOT_REF },
     { (void*)&v66, OC_ROOT_REF },
     { (void*)&v67, OC_ROOT_REF },
     { (void*)&v68, OC_ROOT_REF },
     { (void*)&v69, OC_ROOT_REF },
-    { (void*)&v70, OC_ROOT_REF },
+    { (void*)&v72, OC_ROOT_REF },
     { (void*)&v73, OC_ROOT_REF },
-    { (void*)&v74, OC_ROOT_REF },
+    { (void*)&v75, OC_ROOT_REF },
     { (void*)&v76, OC_ROOT_REF },
     { (void*)&v77, OC_ROOT_REF },
-    { (void*)&v78, OC_ROOT_REF },
+    { (void*)&v79, OC_ROOT_REF },
     { (void*)&v80, OC_ROOT_REF },
-    { (void*)&v81, OC_ROOT_REF },
-    { (void*)&v83, OC_ROOT_REF },
+    { (void*)&v82, OC_ROOT_REF },
+    { (void*)&v84, OC_ROOT_REF },
     { (void*)&v85, OC_ROOT_REF },
     { (void*)&v86, OC_ROOT_REF },
-    { (void*)&v87, OC_ROOT_REF },
-    { (void*)&v89, OC_ROOT_REF },
+    { (void*)&v88, OC_ROOT_REF },
+    { (void*)&v90, OC_ROOT_REF },
     { (void*)&v91, OC_ROOT_REF },
     { (void*)&v92, OC_ROOT_REF },
     { (void*)&v93, OC_ROOT_REF },
-    { (void*)&v94, OC_ROOT_REF },
-    { (void*)&v96, 703 },
+    { (void*)&v95, 703 },
+    { (void*)&v96, OC_ROOT_REF },
     { (void*)&v97, OC_ROOT_REF },
-    { (void*)&v98, OC_ROOT_REF },
-    { (void*)&v103, OC_ROOT_REF },
-    { (void*)&v108, OC_ROOT_REF },
+    { (void*)&v102, OC_ROOT_REF },
+    { (void*)&v107, OC_ROOT_REF },
+    { (void*)&v112, OC_ROOT_REF },
     { (void*)&v113, OC_ROOT_REF },
     { (void*)&v114, OC_ROOT_REF },
     { (void*)&v115, OC_ROOT_REF },
-    { (void*)&v116, OC_ROOT_REF },
-    { (void*)&v117, 182 },
-    { (void*)&v118, 703 },
+    { (void*)&v116, 182 },
+    { (void*)&v117, 703 },
+    { (void*)&v118, OC_ROOT_REF },
     { (void*)&v119, OC_ROOT_REF },
     { (void*)&v120, OC_ROOT_REF },
     { (void*)&v121, OC_ROOT_REF },
-    { (void*)&v122, OC_ROOT_REF },
-    { (void*)&v123, 709 },
-    { (void*)&v127, OC_ROOT_REF },
+    { (void*)&v122, 709 },
+    { (void*)&v126, OC_ROOT_REF },
+    { (void*)&v130, OC_ROOT_REF },
     { (void*)&v131, OC_ROOT_REF },
     { (void*)&v132, OC_ROOT_REF },
-    { (void*)&v133, OC_ROOT_REF },
+    { (void*)&v134, OC_ROOT_REF },
     { (void*)&v135, OC_ROOT_REF },
     { (void*)&v136, OC_ROOT_REF },
     { (void*)&v137, OC_ROOT_REF },
     { (void*)&v138, OC_ROOT_REF },
     { (void*)&v139, OC_ROOT_REF },
     { (void*)&v140, OC_ROOT_REF },
-    { (void*)&v141, OC_ROOT_REF },
+    { (void*)&v143, OC_ROOT_REF },
     { (void*)&v144, OC_ROOT_REF },
     { (void*)&v145, OC_ROOT_REF },
-    { (void*)&v146, OC_ROOT_REF },
+    { (void*)&v147, OC_ROOT_REF },
     { (void*)&v148, OC_ROOT_REF },
     { (void*)&v149, OC_ROOT_REF },
     { (void*)&v150, OC_ROOT_REF },
@@ -317279,7 +317335,7 @@ main__fn_Result__ref_main__mod_manifest_fn_BuildSettings__main__fn_Err main__mod
     { (void*)&v152, OC_ROOT_REF },
     { (void*)&v153, OC_ROOT_REF },
     { (void*)&v154, OC_ROOT_REF },
-    { (void*)&v155, OC_ROOT_REF },
+    { (void*)&v156, OC_ROOT_REF },
     { (void*)&v157, OC_ROOT_REF },
     { (void*)&v158, OC_ROOT_REF },
     { (void*)&v159, OC_ROOT_REF },
@@ -317290,7 +317346,7 @@ main__fn_Result__ref_main__mod_manifest_fn_BuildSettings__main__fn_Err main__mod
     { (void*)&v164, OC_ROOT_REF },
     { (void*)&v165, OC_ROOT_REF },
     { (void*)&v166, OC_ROOT_REF },
-    { (void*)&v167, OC_ROOT_REF },
+    { (void*)&v168, OC_ROOT_REF },
     { (void*)&v169, OC_ROOT_REF },
     { (void*)&v170, OC_ROOT_REF },
     { (void*)&v171, OC_ROOT_REF },
@@ -317305,84 +317361,83 @@ main__fn_Result__ref_main__mod_manifest_fn_BuildSettings__main__fn_Err main__mod
     { (void*)&v180, OC_ROOT_REF },
     { (void*)&v181, OC_ROOT_REF },
     { (void*)&v182, OC_ROOT_REF },
-    { (void*)&v183, OC_ROOT_REF },
+    { (void*)&v184, OC_ROOT_REF },
     { (void*)&v185, OC_ROOT_REF },
     { (void*)&v186, OC_ROOT_REF },
     { (void*)&v187, OC_ROOT_REF },
     { (void*)&v188, OC_ROOT_REF },
     { (void*)&v189, OC_ROOT_REF },
-    { (void*)&v190, OC_ROOT_REF },
-    { (void*)&v192, OC_ROOT_REF },
+    { (void*)&v191, OC_ROOT_REF },
+    { (void*)&v193, OC_ROOT_REF },
     { (void*)&v194, OC_ROOT_REF },
     { (void*)&v195, OC_ROOT_REF },
     { (void*)&v196, OC_ROOT_REF },
-    { (void*)&v197, OC_ROOT_REF },
+    { (void*)&v198, OC_ROOT_REF },
     { (void*)&v199, OC_ROOT_REF },
     { (void*)&v200, OC_ROOT_REF },
     { (void*)&v201, OC_ROOT_REF },
-    { (void*)&v202, OC_ROOT_REF },
-    { (void*)&v209, OC_ROOT_REF },
-    { (void*)&v212, OC_ROOT_REF },
+    { (void*)&v208, OC_ROOT_REF },
+    { (void*)&v211, OC_ROOT_REF },
+    { (void*)&v216, OC_ROOT_REF },
     { (void*)&v217, OC_ROOT_REF },
     { (void*)&v218, OC_ROOT_REF },
-    { (void*)&v219, OC_ROOT_REF },
-    { (void*)&v221, OC_ROOT_REF },
+    { (void*)&v220, OC_ROOT_REF },
+    { (void*)&v222, OC_ROOT_REF },
     { (void*)&v223, OC_ROOT_REF },
-    { (void*)&v224, OC_ROOT_REF },
-    { (void*)&v226, OC_ROOT_REF },
-    { (void*)&v229, OC_ROOT_REF },
+    { (void*)&v225, OC_ROOT_REF },
+    { (void*)&v228, OC_ROOT_REF },
+    { (void*)&v230, OC_ROOT_REF },
     { (void*)&v231, OC_ROOT_REF },
     { (void*)&v232, OC_ROOT_REF },
     { (void*)&v233, OC_ROOT_REF },
-    { (void*)&v234, OC_ROOT_REF },
-    { (void*)&v235, 182 },
-    { (void*)&v236, 703 },
+    { (void*)&v234, 182 },
+    { (void*)&v235, 703 },
+    { (void*)&v236, OC_ROOT_REF },
     { (void*)&v237, OC_ROOT_REF },
-    { (void*)&v238, OC_ROOT_REF },
+    { (void*)&v239, OC_ROOT_REF },
     { (void*)&v240, OC_ROOT_REF },
     { (void*)&v241, OC_ROOT_REF },
-    { (void*)&v242, OC_ROOT_REF },
+    { (void*)&v243, OC_ROOT_REF },
     { (void*)&v244, OC_ROOT_REF },
-    { (void*)&v245, OC_ROOT_REF },
+    { (void*)&v246, OC_ROOT_REF },
     { (void*)&v247, OC_ROOT_REF },
-    { (void*)&v248, OC_ROOT_REF },
+    { (void*)&v249, OC_ROOT_REF },
     { (void*)&v250, OC_ROOT_REF },
-    { (void*)&v251, OC_ROOT_REF },
+    { (void*)&v253, OC_ROOT_REF },
     { (void*)&v254, OC_ROOT_REF },
     { (void*)&v255, OC_ROOT_REF },
-    { (void*)&v256, OC_ROOT_REF },
-    { (void*)&v258, OC_ROOT_REF },
-    { (void*)&v260, OC_ROOT_REF },
-    { (void*)&v262, OC_ROOT_REF },
+    { (void*)&v257, OC_ROOT_REF },
+    { (void*)&v259, OC_ROOT_REF },
+    { (void*)&v261, OC_ROOT_REF },
+    { (void*)&v263, OC_ROOT_REF },
     { (void*)&v264, OC_ROOT_REF },
-    { (void*)&v265, OC_ROOT_REF },
+    { (void*)&v269, OC_ROOT_REF },
     { (void*)&v270, OC_ROOT_REF },
     { (void*)&v271, OC_ROOT_REF },
-    { (void*)&v272, OC_ROOT_REF },
-    { (void*)&v274, OC_ROOT_REF },
-    { (void*)&v276, OC_ROOT_REF },
-    { (void*)&v278, OC_ROOT_REF },
-    { (void*)&v283, OC_ROOT_REF },
-    { (void*)&v286, OC_ROOT_REF },
-    { (void*)&v288, OC_ROOT_REF },
-    { (void*)&v290, OC_ROOT_REF },
+    { (void*)&v273, OC_ROOT_REF },
+    { (void*)&v275, OC_ROOT_REF },
+    { (void*)&v277, OC_ROOT_REF },
+    { (void*)&v282, OC_ROOT_REF },
+    { (void*)&v285, OC_ROOT_REF },
+    { (void*)&v287, OC_ROOT_REF },
+    { (void*)&v289, OC_ROOT_REF },
+    { (void*)&v291, OC_ROOT_REF },
     { (void*)&v292, OC_ROOT_REF },
-    { (void*)&v293, OC_ROOT_REF },
-    { (void*)&v295, OC_ROOT_REF },
+    { (void*)&v294, OC_ROOT_REF },
+    { (void*)&v297, OC_ROOT_REF },
     { (void*)&v298, OC_ROOT_REF },
     { (void*)&v299, OC_ROOT_REF },
-    { (void*)&v300, OC_ROOT_REF },
-    { (void*)&v302, OC_ROOT_REF },
+    { (void*)&v301, OC_ROOT_REF },
+    { (void*)&v303, OC_ROOT_REF },
     { (void*)&v304, OC_ROOT_REF },
     { (void*)&v305, OC_ROOT_REF },
-    { (void*)&v306, OC_ROOT_REF },
+    { (void*)&v307, OC_ROOT_REF },
     { (void*)&v308, OC_ROOT_REF },
     { (void*)&v309, OC_ROOT_REF },
-    { (void*)&v310, OC_ROOT_REF },
-    { (void*)&v312, 703 },
+    { (void*)&v311, 703 },
   };
   oc_root_frame __oc_rf;
-  oc_root_push(&__oc_rf, __oc_roots, 197);
+  oc_root_push(&__oc_rf, __oc_roots, 196);
   v0 = a0;
   v1 = a1;
   v2 = a2;
@@ -317451,30 +317506,29 @@ b7:;
 b9:;
   v28 = "CC";
   v29 = main__mod_util_fn_env_get(v28);
-  v30 = "cc";
+  v30 = main__mod_manifest_fn_probe_default_cc();
   v31 = "c++";
-  v32 = "cc";
-  v33 = "c++";
-  v34 = (uintptr_t)0;
-  v35 = oc_vec_new(sizeof(const char*), 757, v34);
-  v36 = (uintptr_t)0;
-  v37 = oc_vec_new(sizeof(const char*), 757, v36);
-  v38 = (int32_t)0;
+  v32 = "c++";
+  v33 = (uintptr_t)0;
+  v34 = oc_vec_new(sizeof(const char*), 757, v33);
+  v35 = (uintptr_t)0;
+  v36 = oc_vec_new(sizeof(const char*), 757, v35);
+  v37 = (int32_t)0;
+  v38 = false;
   v39 = false;
-  v40 = false;
-  v41 = (main__mod_manifest_fn_BuildSettings*)oc_alloc(164);
-  v41->cc = v30;
-  v41->cxx = v31;
-  v41->objc = v32;
-  v41->objcxx = v33;
-  v41->cflags = v35;
-  v41->ldflags = v37;
-  v41->opt = v38;
-  v41->opt_set = v39;
-  v41->native = v40;
-  v42 = (main__mod_manifest_fn_Manifest*)0;
-  v43 = (v0 == v42);
-  if (v43) {
+  v40 = (main__mod_manifest_fn_BuildSettings*)oc_alloc(164);
+  v40->cc = v30;
+  v40->cxx = v31;
+  v40->objc = v30;
+  v40->objcxx = v32;
+  v40->cflags = v34;
+  v40->ldflags = v36;
+  v40->opt = v37;
+  v40->opt_set = v38;
+  v40->native = v39;
+  v41 = (main__mod_manifest_fn_Manifest*)0;
+  v42 = (v0 == v41);
+  if (v42) {
     goto b10;
   } else {
     goto b12;
@@ -317492,50 +317546,50 @@ b12:;
     goto b38;
   }
 b13:;
-  v44 = "dev";
-  v45 = oc_str_eq(v1, v44);
-  v46 = (bool)(!v45);
-  v48 = v46;
+  v43 = "dev";
+  v44 = oc_str_eq(v1, v43);
+  v45 = (bool)(!v44);
+  v47 = v45;
   goto b15;
 b14:;
-  v47 = false;
-  v48 = v47;
+  v46 = false;
+  v47 = v46;
   goto b15;
 b15:;
-  if (v48) {
+  if (v47) {
     goto b16;
   } else {
     goto b17;
   }
 b16:;
-  v49 = "release";
-  v50 = oc_str_eq(v1, v49);
-  v51 = (bool)(!v50);
-  v53 = v51;
+  v48 = "release";
+  v49 = oc_str_eq(v1, v48);
+  v50 = (bool)(!v49);
+  v52 = v50;
   goto b18;
 b17:;
-  v52 = false;
-  v53 = v52;
+  v51 = false;
+  v52 = v51;
   goto b18;
 b18:;
-  if (v53) {
+  if (v52) {
     goto b19;
   } else {
     goto b21;
   }
 b19:;
-  v54 = "unknown build profile `";
-  v55 = oc_str_concat(v54, v1);
-  v56 = "`; only `dev` and `release` exist without ocelot.toml";
-  v57 = oc_str_concat(v55, v56);
+  v53 = "unknown build profile `";
+  v54 = oc_str_concat(v53, v1);
+  v55 = "`; only `dev` and `release` exist without ocelot.toml";
+  v56 = oc_str_concat(v54, v55);
+  memset((void*)&v57, 0, sizeof(v57));
+  v57.tag = 0;
+  v57.value.v0 = v56;
   memset((void*)&v58, 0, sizeof(v58));
-  v58.tag = 0;
-  v58.value.v0 = v57;
-  memset((void*)&v59, 0, sizeof(v59));
-  v59.tag = 1;
-  v59.value.v1 = v58;
+  v58.tag = 1;
+  v58.value.v1 = v57;
   oc_root_pop(&__oc_rf);
-  return v59;
+  return v58;
 b21:;
   if (v3) {
     goto b22;
@@ -317543,164 +317597,164 @@ b21:;
     goto b23;
   }
 b22:;
-  v60 = &((main__mod_manifest_fn_BuildSettings*)v41)->cc;
-  *(const char**)v60 = v2;
+  v59 = &((main__mod_manifest_fn_BuildSettings*)v40)->cc;
+  *(const char**)v59 = v2;
   goto b24;
 b23:;
-  v61 = "";
-  v62 = oc_str_eq(v29, v61);
-  v63 = (bool)(!v62);
-  if (v63) {
+  v60 = "";
+  v61 = oc_str_eq(v29, v60);
+  v62 = (bool)(!v61);
+  if (v62) {
     goto b25;
   } else {
     goto b24;
   }
 b24:;
-  v65 = &((main__mod_manifest_fn_BuildSettings*)v41)->objc;
-  v67 = &((main__mod_manifest_fn_BuildSettings*)v41)->cc;
-  v66 = *(const char**)v67;
-  *(const char**)v65 = v66;
-  v68 = &((main__mod_manifest_fn_BuildSettings*)v41)->objcxx;
-  v70 = &((main__mod_manifest_fn_BuildSettings*)v41)->cxx;
-  v69 = *(const char**)v70;
-  *(const char**)v68 = v69;
-  v72 = (int32_t)0;
-  v71 = v72;
+  v64 = &((main__mod_manifest_fn_BuildSettings*)v40)->objc;
+  v66 = &((main__mod_manifest_fn_BuildSettings*)v40)->cc;
+  v65 = *(const char**)v66;
+  *(const char**)v64 = v65;
+  v67 = &((main__mod_manifest_fn_BuildSettings*)v40)->objcxx;
+  v69 = &((main__mod_manifest_fn_BuildSettings*)v40)->cxx;
+  v68 = *(const char**)v69;
+  *(const char**)v67 = v68;
+  v71 = (int32_t)0;
+  v70 = v71;
   if (v5) {
     goto b28;
   } else {
     goto b30;
   }
 b25:;
-  v64 = &((main__mod_manifest_fn_BuildSettings*)v41)->cc;
-  *(const char**)v64 = v29;
+  v63 = &((main__mod_manifest_fn_BuildSettings*)v40)->cc;
+  *(const char**)v63 = v29;
   goto b24;
 b28:;
-  v71 = v4;
+  v70 = v4;
   goto b30;
 b30:;
-  v73 = &((main__mod_manifest_fn_BuildSettings*)v41)->opt;
-  *(int32_t*)v73 = v71;
-  v74 = &((main__mod_manifest_fn_BuildSettings*)v41)->opt_set;
-  v75 = true;
-  *(bool*)v74 = v75;
-  v77 = &((main__mod_manifest_fn_BuildSettings*)v41)->cflags;
-  v76 = *(oc_vec**)v77;
-  v78 = "-O";
-  v79 = (int64_t)v71;
-  v80 = main__mod_util_fn_int_text(v79);
-  v81 = oc_str_concat(v78, v80);
-  oc_vec_push(v76, (const void *)&v81, sizeof(const char*));
-  v82 = 0;
-  v83 = "dev";
-  v84 = oc_str_eq(v1, v83);
-  if (v84) {
+  v72 = &((main__mod_manifest_fn_BuildSettings*)v40)->opt;
+  *(int32_t*)v72 = v70;
+  v73 = &((main__mod_manifest_fn_BuildSettings*)v40)->opt_set;
+  v74 = true;
+  *(bool*)v73 = v74;
+  v76 = &((main__mod_manifest_fn_BuildSettings*)v40)->cflags;
+  v75 = *(oc_vec**)v76;
+  v77 = "-O";
+  v78 = (int64_t)v70;
+  v79 = main__mod_util_fn_int_text(v78);
+  v80 = oc_str_concat(v77, v79);
+  oc_vec_push(v75, (const void *)&v80, sizeof(const char*));
+  v81 = 0;
+  v82 = "dev";
+  v83 = oc_str_eq(v1, v82);
+  if (v83) {
     goto b31;
   } else {
     goto b33;
   }
 b31:;
-  v86 = &((main__mod_manifest_fn_BuildSettings*)v41)->cflags;
-  v85 = *(oc_vec**)v86;
-  v87 = "-g";
-  oc_vec_push(v85, (const void *)&v87, sizeof(const char*));
-  v88 = 0;
+  v85 = &((main__mod_manifest_fn_BuildSettings*)v40)->cflags;
+  v84 = *(oc_vec**)v85;
+  v86 = "-g";
+  oc_vec_push(v84, (const void *)&v86, sizeof(const char*));
+  v87 = 0;
   goto b33;
 b33:;
-  v89 = &((main__mod_manifest_fn_BuildSettings*)v41)->native;
-  *(bool*)v89 = v6;
-  v91 = &((main__mod_manifest_fn_BuildSettings*)v41)->native;
-  v90 = *(bool*)v91;
-  if (v90) {
+  v88 = &((main__mod_manifest_fn_BuildSettings*)v40)->native;
+  *(bool*)v88 = v6;
+  v90 = &((main__mod_manifest_fn_BuildSettings*)v40)->native;
+  v89 = *(bool*)v90;
+  if (v89) {
     goto b34;
   } else {
     goto b36;
   }
 b34:;
-  v93 = &((main__mod_manifest_fn_BuildSettings*)v41)->cflags;
-  v92 = *(oc_vec**)v93;
-  v94 = "-march=native";
-  oc_vec_push(v92, (const void *)&v94, sizeof(const char*));
-  v95 = 0;
+  v92 = &((main__mod_manifest_fn_BuildSettings*)v40)->cflags;
+  v91 = *(oc_vec**)v92;
+  v93 = "-march=native";
+  oc_vec_push(v91, (const void *)&v93, sizeof(const char*));
+  v94 = 0;
   goto b36;
 b36:;
-  memset((void*)&v96, 0, sizeof(v96));
-  v96.tag = 0;
-  v96.value.v0 = v41;
+  memset((void*)&v95, 0, sizeof(v95));
+  v95.tag = 0;
+  v95.value.v0 = v40;
   oc_root_pop(&__oc_rf);
-  return v96;
+  return v95;
 b37:;
-  v98 = &((main__mod_manifest_fn_Manifest*)v0)->profiles;
-  v97 = *(main__mod_util_fn_Map__ref_main__mod_manifest_fn_Profile**)v98;
-  v99 = main__mod_util_fn_map_has__ref_main__mod_manifest_fn_Profile(v97, v1);
-  v100 = (bool)(!v99);
-  v102 = v100;
+  v97 = &((main__mod_manifest_fn_Manifest*)v0)->profiles;
+  v96 = *(main__mod_util_fn_Map__ref_main__mod_manifest_fn_Profile**)v97;
+  v98 = main__mod_util_fn_map_has__ref_main__mod_manifest_fn_Profile(v96, v1);
+  v99 = (bool)(!v98);
+  v101 = v99;
   goto b39;
 b38:;
-  v101 = false;
-  v102 = v101;
+  v100 = false;
+  v101 = v100;
   goto b39;
 b39:;
-  if (v102) {
+  if (v101) {
     goto b40;
   } else {
     goto b41;
   }
 b40:;
-  v103 = "dev";
-  v104 = oc_str_eq(v1, v103);
-  v105 = (bool)(!v104);
-  v107 = v105;
+  v102 = "dev";
+  v103 = oc_str_eq(v1, v102);
+  v104 = (bool)(!v103);
+  v106 = v104;
   goto b42;
 b41:;
-  v106 = false;
-  v107 = v106;
+  v105 = false;
+  v106 = v105;
   goto b42;
 b42:;
-  if (v107) {
+  if (v106) {
     goto b43;
   } else {
     goto b44;
   }
 b43:;
-  v108 = "release";
-  v109 = oc_str_eq(v1, v108);
-  v110 = (bool)(!v109);
-  v112 = v110;
+  v107 = "release";
+  v108 = oc_str_eq(v1, v107);
+  v109 = (bool)(!v108);
+  v111 = v109;
   goto b45;
 b44:;
-  v111 = false;
-  v112 = v111;
+  v110 = false;
+  v111 = v110;
   goto b45;
 b45:;
-  if (v112) {
+  if (v111) {
     goto b46;
   } else {
     goto b48;
   }
 b46:;
-  v113 = "unknown build profile `";
-  v114 = oc_str_concat(v113, v1);
-  v115 = "`";
-  v116 = oc_str_concat(v114, v115);
+  v112 = "unknown build profile `";
+  v113 = oc_str_concat(v112, v1);
+  v114 = "`";
+  v115 = oc_str_concat(v113, v114);
+  memset((void*)&v116, 0, sizeof(v116));
+  v116.tag = 0;
+  v116.value.v0 = v115;
   memset((void*)&v117, 0, sizeof(v117));
-  v117.tag = 0;
-  v117.value.v0 = v116;
-  memset((void*)&v118, 0, sizeof(v118));
-  v118.tag = 1;
-  v118.value.v1 = v117;
+  v117.tag = 1;
+  v117.value.v1 = v116;
   oc_root_pop(&__oc_rf);
-  return v118;
+  return v117;
 b48:;
-  v120 = (main__mod_manifest_fn_Profile*)0;
-  v119 = v120;
-  v122 = &((main__mod_manifest_fn_Manifest*)v0)->profiles;
-  v121 = *(main__mod_util_fn_Map__ref_main__mod_manifest_fn_Profile**)v122;
-  v123 = main__mod_util_fn_map_get__ref_main__mod_manifest_fn_Profile(v121, v1);
-  v124 = v123.tag;
-  v125 = (int32_t)0;
-  v126 = (v124 == v125);
-  if (v126) {
+  v119 = (main__mod_manifest_fn_Profile*)0;
+  v118 = v119;
+  v121 = &((main__mod_manifest_fn_Manifest*)v0)->profiles;
+  v120 = *(main__mod_util_fn_Map__ref_main__mod_manifest_fn_Profile**)v121;
+  v122 = main__mod_util_fn_map_get__ref_main__mod_manifest_fn_Profile(v120, v1);
+  v123 = v122.tag;
+  v124 = (int32_t)0;
+  v125 = (v123 == v124);
+  if (v125) {
     goto b50;
   } else {
     goto b51;
@@ -317712,430 +317766,430 @@ b49:;
     goto b55;
   }
 b50:;
-  v127 = v123.value.v0;
-  v119 = v127;
+  v126 = v122.value.v0;
+  v118 = v126;
   goto b49;
 b51:;
-  v128 = v123.tag;
-  v129 = (int32_t)1;
-  v130 = (v128 == v129);
-  if (v130) {
+  v127 = v122.tag;
+  v128 = (int32_t)1;
+  v129 = (v127 == v128);
+  if (v129) {
     goto b49;
   } else {
     goto b49;
   }
 b54:;
-  v131 = &((main__mod_manifest_fn_BuildSettings*)v41)->cc;
-  *(const char**)v131 = v2;
+  v130 = &((main__mod_manifest_fn_BuildSettings*)v40)->cc;
+  *(const char**)v130 = v2;
   goto b56;
 b55:;
-  v133 = &((main__mod_manifest_fn_Manifest*)v0)->build;
-  v132 = *(main__mod_manifest_fn_BuildInfo**)v133;
-  v135 = &((main__mod_manifest_fn_BuildInfo*)v132)->cc_set;
-  v134 = *(bool*)v135;
-  if (v134) {
+  v132 = &((main__mod_manifest_fn_Manifest*)v0)->build;
+  v131 = *(main__mod_manifest_fn_BuildInfo**)v132;
+  v134 = &((main__mod_manifest_fn_BuildInfo*)v131)->cc_set;
+  v133 = *(bool*)v134;
+  if (v133) {
     goto b57;
   } else {
     goto b58;
   }
 b56:;
-  v146 = &((main__mod_manifest_fn_Manifest*)v0)->build;
-  v145 = *(main__mod_manifest_fn_BuildInfo**)v146;
-  v148 = &((main__mod_manifest_fn_BuildInfo*)v145)->cxx_set;
-  v147 = *(bool*)v148;
-  if (v147) {
+  v145 = &((main__mod_manifest_fn_Manifest*)v0)->build;
+  v144 = *(main__mod_manifest_fn_BuildInfo**)v145;
+  v147 = &((main__mod_manifest_fn_BuildInfo*)v144)->cxx_set;
+  v146 = *(bool*)v147;
+  if (v146) {
     goto b63;
   } else {
     goto b65;
   }
 b57:;
-  v136 = &((main__mod_manifest_fn_BuildSettings*)v41)->cc;
-  v138 = &((main__mod_manifest_fn_Manifest*)v0)->build;
-  v137 = *(main__mod_manifest_fn_BuildInfo**)v138;
-  v140 = &((main__mod_manifest_fn_BuildInfo*)v137)->cc;
-  v139 = *(const char**)v140;
-  *(const char**)v136 = v139;
+  v135 = &((main__mod_manifest_fn_BuildSettings*)v40)->cc;
+  v137 = &((main__mod_manifest_fn_Manifest*)v0)->build;
+  v136 = *(main__mod_manifest_fn_BuildInfo**)v137;
+  v139 = &((main__mod_manifest_fn_BuildInfo*)v136)->cc;
+  v138 = *(const char**)v139;
+  *(const char**)v135 = v138;
   goto b56;
 b58:;
-  v141 = "";
-  v142 = oc_str_eq(v29, v141);
-  v143 = (bool)(!v142);
-  if (v143) {
+  v140 = "";
+  v141 = oc_str_eq(v29, v140);
+  v142 = (bool)(!v141);
+  if (v142) {
     goto b60;
   } else {
     goto b56;
   }
 b60:;
-  v144 = &((main__mod_manifest_fn_BuildSettings*)v41)->cc;
-  *(const char**)v144 = v29;
+  v143 = &((main__mod_manifest_fn_BuildSettings*)v40)->cc;
+  *(const char**)v143 = v29;
   goto b56;
 b63:;
-  v149 = &((main__mod_manifest_fn_BuildSettings*)v41)->cxx;
-  v151 = &((main__mod_manifest_fn_Manifest*)v0)->build;
-  v150 = *(main__mod_manifest_fn_BuildInfo**)v151;
-  v153 = &((main__mod_manifest_fn_BuildInfo*)v150)->cxx;
-  v152 = *(const char**)v153;
-  *(const char**)v149 = v152;
+  v148 = &((main__mod_manifest_fn_BuildSettings*)v40)->cxx;
+  v150 = &((main__mod_manifest_fn_Manifest*)v0)->build;
+  v149 = *(main__mod_manifest_fn_BuildInfo**)v150;
+  v152 = &((main__mod_manifest_fn_BuildInfo*)v149)->cxx;
+  v151 = *(const char**)v152;
+  *(const char**)v148 = v151;
   goto b65;
 b65:;
-  v155 = &((main__mod_manifest_fn_Manifest*)v0)->build;
-  v154 = *(main__mod_manifest_fn_BuildInfo**)v155;
-  v157 = &((main__mod_manifest_fn_BuildInfo*)v154)->objc_set;
-  v156 = *(bool*)v157;
-  if (v156) {
+  v154 = &((main__mod_manifest_fn_Manifest*)v0)->build;
+  v153 = *(main__mod_manifest_fn_BuildInfo**)v154;
+  v156 = &((main__mod_manifest_fn_BuildInfo*)v153)->objc_set;
+  v155 = *(bool*)v156;
+  if (v155) {
     goto b66;
   } else {
     goto b67;
   }
 b66:;
-  v158 = &((main__mod_manifest_fn_BuildSettings*)v41)->objc;
-  v160 = &((main__mod_manifest_fn_Manifest*)v0)->build;
-  v159 = *(main__mod_manifest_fn_BuildInfo**)v160;
-  v162 = &((main__mod_manifest_fn_BuildInfo*)v159)->objc;
-  v161 = *(const char**)v162;
-  *(const char**)v158 = v161;
+  v157 = &((main__mod_manifest_fn_BuildSettings*)v40)->objc;
+  v159 = &((main__mod_manifest_fn_Manifest*)v0)->build;
+  v158 = *(main__mod_manifest_fn_BuildInfo**)v159;
+  v161 = &((main__mod_manifest_fn_BuildInfo*)v158)->objc;
+  v160 = *(const char**)v161;
+  *(const char**)v157 = v160;
   goto b68;
 b67:;
-  v163 = &((main__mod_manifest_fn_BuildSettings*)v41)->objc;
-  v165 = &((main__mod_manifest_fn_BuildSettings*)v41)->cc;
-  v164 = *(const char**)v165;
-  *(const char**)v163 = v164;
+  v162 = &((main__mod_manifest_fn_BuildSettings*)v40)->objc;
+  v164 = &((main__mod_manifest_fn_BuildSettings*)v40)->cc;
+  v163 = *(const char**)v164;
+  *(const char**)v162 = v163;
   goto b68;
 b68:;
-  v167 = &((main__mod_manifest_fn_Manifest*)v0)->build;
-  v166 = *(main__mod_manifest_fn_BuildInfo**)v167;
-  v169 = &((main__mod_manifest_fn_BuildInfo*)v166)->objcxx_set;
-  v168 = *(bool*)v169;
-  if (v168) {
+  v166 = &((main__mod_manifest_fn_Manifest*)v0)->build;
+  v165 = *(main__mod_manifest_fn_BuildInfo**)v166;
+  v168 = &((main__mod_manifest_fn_BuildInfo*)v165)->objcxx_set;
+  v167 = *(bool*)v168;
+  if (v167) {
     goto b69;
   } else {
     goto b70;
   }
 b69:;
-  v170 = &((main__mod_manifest_fn_BuildSettings*)v41)->objcxx;
-  v172 = &((main__mod_manifest_fn_Manifest*)v0)->build;
-  v171 = *(main__mod_manifest_fn_BuildInfo**)v172;
-  v174 = &((main__mod_manifest_fn_BuildInfo*)v171)->objcxx;
-  v173 = *(const char**)v174;
-  *(const char**)v170 = v173;
+  v169 = &((main__mod_manifest_fn_BuildSettings*)v40)->objcxx;
+  v171 = &((main__mod_manifest_fn_Manifest*)v0)->build;
+  v170 = *(main__mod_manifest_fn_BuildInfo**)v171;
+  v173 = &((main__mod_manifest_fn_BuildInfo*)v170)->objcxx;
+  v172 = *(const char**)v173;
+  *(const char**)v169 = v172;
   goto b71;
 b70:;
-  v175 = &((main__mod_manifest_fn_BuildSettings*)v41)->objcxx;
-  v177 = &((main__mod_manifest_fn_BuildSettings*)v41)->cxx;
-  v176 = *(const char**)v177;
-  *(const char**)v175 = v176;
+  v174 = &((main__mod_manifest_fn_BuildSettings*)v40)->objcxx;
+  v176 = &((main__mod_manifest_fn_BuildSettings*)v40)->cxx;
+  v175 = *(const char**)v176;
+  *(const char**)v174 = v175;
   goto b71;
 b71:;
-  v179 = &((main__mod_manifest_fn_BuildSettings*)v41)->cflags;
-  v178 = *(oc_vec**)v179;
-  v181 = &((main__mod_manifest_fn_Manifest*)v0)->build;
-  v180 = *(main__mod_manifest_fn_BuildInfo**)v181;
-  v183 = &((main__mod_manifest_fn_BuildInfo*)v180)->cflags;
-  v182 = *(oc_vec**)v183;
-  (void)main__mod_manifest_fn_append_flags(v178, v182);
-  v184 = 0;
-  v186 = &((main__mod_manifest_fn_BuildSettings*)v41)->ldflags;
-  v185 = *(oc_vec**)v186;
-  v188 = &((main__mod_manifest_fn_Manifest*)v0)->build;
-  v187 = *(main__mod_manifest_fn_BuildInfo**)v188;
-  v190 = &((main__mod_manifest_fn_BuildInfo*)v187)->ldflags;
-  v189 = *(oc_vec**)v190;
-  (void)main__mod_manifest_fn_append_flags(v185, v189);
-  v191 = 0;
-  v192 = (main__mod_manifest_fn_Profile*)0;
-  v193 = (v119 != v192);
-  if (v193) {
+  v178 = &((main__mod_manifest_fn_BuildSettings*)v40)->cflags;
+  v177 = *(oc_vec**)v178;
+  v180 = &((main__mod_manifest_fn_Manifest*)v0)->build;
+  v179 = *(main__mod_manifest_fn_BuildInfo**)v180;
+  v182 = &((main__mod_manifest_fn_BuildInfo*)v179)->cflags;
+  v181 = *(oc_vec**)v182;
+  (void)main__mod_manifest_fn_append_flags(v177, v181);
+  v183 = 0;
+  v185 = &((main__mod_manifest_fn_BuildSettings*)v40)->ldflags;
+  v184 = *(oc_vec**)v185;
+  v187 = &((main__mod_manifest_fn_Manifest*)v0)->build;
+  v186 = *(main__mod_manifest_fn_BuildInfo**)v187;
+  v189 = &((main__mod_manifest_fn_BuildInfo*)v186)->ldflags;
+  v188 = *(oc_vec**)v189;
+  (void)main__mod_manifest_fn_append_flags(v184, v188);
+  v190 = 0;
+  v191 = (main__mod_manifest_fn_Profile*)0;
+  v192 = (v118 != v191);
+  if (v192) {
     goto b72;
   } else {
     goto b74;
   }
 b72:;
-  v195 = &((main__mod_manifest_fn_BuildSettings*)v41)->cflags;
-  v194 = *(oc_vec**)v195;
-  v197 = &((main__mod_manifest_fn_Profile*)v119)->cflags;
-  v196 = *(oc_vec**)v197;
-  (void)main__mod_manifest_fn_append_flags(v194, v196);
-  v198 = 0;
-  v200 = &((main__mod_manifest_fn_BuildSettings*)v41)->ldflags;
-  v199 = *(oc_vec**)v200;
-  v202 = &((main__mod_manifest_fn_Profile*)v119)->ldflags;
-  v201 = *(oc_vec**)v202;
-  (void)main__mod_manifest_fn_append_flags(v199, v201);
-  v203 = 0;
+  v194 = &((main__mod_manifest_fn_BuildSettings*)v40)->cflags;
+  v193 = *(oc_vec**)v194;
+  v196 = &((main__mod_manifest_fn_Profile*)v118)->cflags;
+  v195 = *(oc_vec**)v196;
+  (void)main__mod_manifest_fn_append_flags(v193, v195);
+  v197 = 0;
+  v199 = &((main__mod_manifest_fn_BuildSettings*)v40)->ldflags;
+  v198 = *(oc_vec**)v199;
+  v201 = &((main__mod_manifest_fn_Profile*)v118)->ldflags;
+  v200 = *(oc_vec**)v201;
+  (void)main__mod_manifest_fn_append_flags(v198, v200);
+  v202 = 0;
   goto b74;
 b74:;
-  v205 = false;
-  v204 = v205;
-  v207 = (int32_t)0;
-  v206 = v207;
+  v204 = false;
+  v203 = v204;
+  v206 = (int32_t)0;
+  v205 = v206;
   if (v5) {
     goto b75;
   } else {
     goto b76;
   }
 b75:;
-  v208 = true;
-  v204 = v208;
-  v206 = v4;
+  v207 = true;
+  v203 = v207;
+  v205 = v4;
   goto b77;
 b76:;
-  v209 = (main__mod_manifest_fn_Profile*)0;
-  v210 = (v119 != v209);
-  if (v210) {
+  v208 = (main__mod_manifest_fn_Profile*)0;
+  v209 = (v118 != v208);
+  if (v209) {
     goto b78;
   } else {
     goto b79;
   }
 b77:;
-  if (v204) {
+  if (v203) {
     goto b87;
   } else {
     goto b88;
   }
 b78:;
-  v212 = &((main__mod_manifest_fn_Profile*)v119)->opt_set;
-  v211 = *(bool*)v212;
-  v214 = v211;
+  v211 = &((main__mod_manifest_fn_Profile*)v118)->opt_set;
+  v210 = *(bool*)v211;
+  v213 = v210;
   goto b80;
 b79:;
-  v213 = false;
-  v214 = v213;
+  v212 = false;
+  v213 = v212;
   goto b80;
 b80:;
-  if (v214) {
+  if (v213) {
     goto b81;
   } else {
     goto b82;
   }
 b81:;
-  v215 = true;
-  v204 = v215;
-  v217 = &((main__mod_manifest_fn_Profile*)v119)->opt;
-  v216 = *(int32_t*)v217;
-  v206 = v216;
+  v214 = true;
+  v203 = v214;
+  v216 = &((main__mod_manifest_fn_Profile*)v118)->opt;
+  v215 = *(int32_t*)v216;
+  v205 = v215;
   goto b77;
 b82:;
-  v219 = &((main__mod_manifest_fn_Manifest*)v0)->build;
-  v218 = *(main__mod_manifest_fn_BuildInfo**)v219;
-  v221 = &((main__mod_manifest_fn_BuildInfo*)v218)->opt_set;
-  v220 = *(bool*)v221;
-  if (v220) {
+  v218 = &((main__mod_manifest_fn_Manifest*)v0)->build;
+  v217 = *(main__mod_manifest_fn_BuildInfo**)v218;
+  v220 = &((main__mod_manifest_fn_BuildInfo*)v217)->opt_set;
+  v219 = *(bool*)v220;
+  if (v219) {
     goto b84;
   } else {
     goto b77;
   }
 b84:;
-  v222 = true;
-  v204 = v222;
-  v224 = &((main__mod_manifest_fn_Manifest*)v0)->build;
-  v223 = *(main__mod_manifest_fn_BuildInfo**)v224;
-  v226 = &((main__mod_manifest_fn_BuildInfo*)v223)->opt;
-  v225 = *(int32_t*)v226;
-  v206 = v225;
+  v221 = true;
+  v203 = v221;
+  v223 = &((main__mod_manifest_fn_Manifest*)v0)->build;
+  v222 = *(main__mod_manifest_fn_BuildInfo**)v223;
+  v225 = &((main__mod_manifest_fn_BuildInfo*)v222)->opt;
+  v224 = *(int32_t*)v225;
+  v205 = v224;
   goto b77;
 b87:;
-  v227 = (int32_t)3;
-  v228 = (v206 > v227);
-  if (v228) {
+  v226 = (int32_t)3;
+  v227 = (v205 > v226);
+  if (v227) {
     goto b90;
   } else {
     goto b92;
   }
 b88:;
-  v251 = &((main__mod_manifest_fn_BuildSettings*)v41)->cflags;
-  v250 = *(oc_vec**)v251;
-  v252 = main__mod_manifest_fn_has_optimization_flag(v250);
-  v253 = (bool)(!v252);
-  if (v253) {
+  v250 = &((main__mod_manifest_fn_BuildSettings*)v40)->cflags;
+  v249 = *(oc_vec**)v250;
+  v251 = main__mod_manifest_fn_has_optimization_flag(v249);
+  v252 = (bool)(!v251);
+  if (v252) {
     goto b93;
   } else {
     goto b89;
   }
 b89:;
-  v262 = "dev";
-  v263 = oc_str_eq(v1, v262);
-  if (v263) {
+  v261 = "dev";
+  v262 = oc_str_eq(v1, v261);
+  if (v262) {
     goto b96;
   } else {
     goto b97;
   }
 b90:;
-  v229 = "optimization level `";
-  v230 = (int64_t)v206;
-  v231 = main__mod_util_fn_int_text(v230);
-  v232 = oc_str_concat(v229, v231);
-  v233 = "` must be between 0 and 3";
-  v234 = oc_str_concat(v232, v233);
+  v228 = "optimization level `";
+  v229 = (int64_t)v205;
+  v230 = main__mod_util_fn_int_text(v229);
+  v231 = oc_str_concat(v228, v230);
+  v232 = "` must be between 0 and 3";
+  v233 = oc_str_concat(v231, v232);
+  memset((void*)&v234, 0, sizeof(v234));
+  v234.tag = 0;
+  v234.value.v0 = v233;
   memset((void*)&v235, 0, sizeof(v235));
-  v235.tag = 0;
-  v235.value.v0 = v234;
-  memset((void*)&v236, 0, sizeof(v236));
-  v236.tag = 1;
-  v236.value.v1 = v235;
+  v235.tag = 1;
+  v235.value.v1 = v234;
   oc_root_pop(&__oc_rf);
-  return v236;
+  return v235;
 b92:;
-  v238 = &((main__mod_manifest_fn_BuildSettings*)v41)->cflags;
-  v237 = *(oc_vec**)v238;
-  (void)main__mod_manifest_fn_remove_optimization_flags(v237);
-  v239 = 0;
-  v241 = &((main__mod_manifest_fn_BuildSettings*)v41)->cflags;
-  v240 = *(oc_vec**)v241;
-  v242 = "-O";
-  v243 = (int64_t)v206;
-  v244 = main__mod_util_fn_int_text(v243);
-  v245 = oc_str_concat(v242, v244);
-  oc_vec_push(v240, (const void *)&v245, sizeof(const char*));
-  v246 = 0;
-  v247 = &((main__mod_manifest_fn_BuildSettings*)v41)->opt;
-  *(int32_t*)v247 = v206;
-  v248 = &((main__mod_manifest_fn_BuildSettings*)v41)->opt_set;
-  v249 = true;
-  *(bool*)v248 = v249;
+  v237 = &((main__mod_manifest_fn_BuildSettings*)v40)->cflags;
+  v236 = *(oc_vec**)v237;
+  (void)main__mod_manifest_fn_remove_optimization_flags(v236);
+  v238 = 0;
+  v240 = &((main__mod_manifest_fn_BuildSettings*)v40)->cflags;
+  v239 = *(oc_vec**)v240;
+  v241 = "-O";
+  v242 = (int64_t)v205;
+  v243 = main__mod_util_fn_int_text(v242);
+  v244 = oc_str_concat(v241, v243);
+  oc_vec_push(v239, (const void *)&v244, sizeof(const char*));
+  v245 = 0;
+  v246 = &((main__mod_manifest_fn_BuildSettings*)v40)->opt;
+  *(int32_t*)v246 = v205;
+  v247 = &((main__mod_manifest_fn_BuildSettings*)v40)->opt_set;
+  v248 = true;
+  *(bool*)v247 = v248;
   goto b89;
 b93:;
-  v255 = &((main__mod_manifest_fn_BuildSettings*)v41)->cflags;
-  v254 = *(oc_vec**)v255;
-  v256 = "-O0";
-  oc_vec_push(v254, (const void *)&v256, sizeof(const char*));
-  v257 = 0;
-  v258 = &((main__mod_manifest_fn_BuildSettings*)v41)->opt;
-  v259 = (int32_t)0;
-  *(int32_t*)v258 = v259;
-  v260 = &((main__mod_manifest_fn_BuildSettings*)v41)->opt_set;
-  v261 = true;
-  *(bool*)v260 = v261;
+  v254 = &((main__mod_manifest_fn_BuildSettings*)v40)->cflags;
+  v253 = *(oc_vec**)v254;
+  v255 = "-O0";
+  oc_vec_push(v253, (const void *)&v255, sizeof(const char*));
+  v256 = 0;
+  v257 = &((main__mod_manifest_fn_BuildSettings*)v40)->opt;
+  v258 = (int32_t)0;
+  *(int32_t*)v257 = v258;
+  v259 = &((main__mod_manifest_fn_BuildSettings*)v40)->opt_set;
+  v260 = true;
+  *(bool*)v259 = v260;
   goto b89;
 b96:;
-  v265 = &((main__mod_manifest_fn_BuildSettings*)v41)->cflags;
-  v264 = *(oc_vec**)v265;
-  v266 = main__mod_manifest_fn_has_debug_flag(v264);
-  v267 = (bool)(!v266);
-  v269 = v267;
+  v264 = &((main__mod_manifest_fn_BuildSettings*)v40)->cflags;
+  v263 = *(oc_vec**)v264;
+  v265 = main__mod_manifest_fn_has_debug_flag(v263);
+  v266 = (bool)(!v265);
+  v268 = v266;
   goto b98;
 b97:;
-  v268 = false;
-  v269 = v268;
+  v267 = false;
+  v268 = v267;
   goto b98;
 b98:;
-  if (v269) {
+  if (v268) {
     goto b99;
   } else {
     goto b101;
   }
 b99:;
-  v271 = &((main__mod_manifest_fn_BuildSettings*)v41)->cflags;
-  v270 = *(oc_vec**)v271;
-  v272 = "-g";
-  oc_vec_push(v270, (const void *)&v272, sizeof(const char*));
-  v273 = 0;
+  v270 = &((main__mod_manifest_fn_BuildSettings*)v40)->cflags;
+  v269 = *(oc_vec**)v270;
+  v271 = "-g";
+  oc_vec_push(v269, (const void *)&v271, sizeof(const char*));
+  v272 = 0;
   goto b101;
 b101:;
-  v274 = &((main__mod_manifest_fn_BuildSettings*)v41)->native;
-  *(bool*)v274 = v6;
-  v276 = &((main__mod_manifest_fn_BuildSettings*)v41)->native;
-  v275 = *(bool*)v276;
-  v277 = (bool)(!v275);
-  if (v277) {
+  v273 = &((main__mod_manifest_fn_BuildSettings*)v40)->native;
+  *(bool*)v273 = v6;
+  v275 = &((main__mod_manifest_fn_BuildSettings*)v40)->native;
+  v274 = *(bool*)v275;
+  v276 = (bool)(!v274);
+  if (v276) {
     goto b102;
   } else {
     goto b103;
   }
 b102:;
-  v278 = (main__mod_manifest_fn_Profile*)0;
-  v279 = (v119 != v278);
-  v281 = v279;
+  v277 = (main__mod_manifest_fn_Profile*)0;
+  v278 = (v118 != v277);
+  v280 = v278;
   goto b104;
 b103:;
-  v280 = false;
-  v281 = v280;
+  v279 = false;
+  v280 = v279;
   goto b104;
 b104:;
-  if (v281) {
+  if (v280) {
     goto b105;
   } else {
     goto b106;
   }
 b105:;
-  v283 = &((main__mod_manifest_fn_Profile*)v119)->native_set;
-  v282 = *(bool*)v283;
-  v285 = v282;
+  v282 = &((main__mod_manifest_fn_Profile*)v118)->native_set;
+  v281 = *(bool*)v282;
+  v284 = v281;
   goto b107;
 b106:;
-  v284 = false;
-  v285 = v284;
+  v283 = false;
+  v284 = v283;
   goto b107;
 b107:;
-  if (v285) {
+  if (v284) {
     goto b108;
   } else {
     goto b109;
   }
 b108:;
-  v286 = &((main__mod_manifest_fn_BuildSettings*)v41)->native;
-  v288 = &((main__mod_manifest_fn_Profile*)v119)->native;
-  v287 = *(bool*)v288;
-  *(bool*)v286 = v287;
+  v285 = &((main__mod_manifest_fn_BuildSettings*)v40)->native;
+  v287 = &((main__mod_manifest_fn_Profile*)v118)->native;
+  v286 = *(bool*)v287;
+  *(bool*)v285 = v286;
   goto b110;
 b109:;
-  v290 = &((main__mod_manifest_fn_BuildSettings*)v41)->native;
-  v289 = *(bool*)v290;
-  v291 = (bool)(!v289);
-  if (v291) {
+  v289 = &((main__mod_manifest_fn_BuildSettings*)v40)->native;
+  v288 = *(bool*)v289;
+  v290 = (bool)(!v288);
+  if (v290) {
     goto b111;
   } else {
     goto b112;
   }
 b110:;
-  v304 = &((main__mod_manifest_fn_BuildSettings*)v41)->native;
-  v303 = *(bool*)v304;
-  if (v303) {
+  v303 = &((main__mod_manifest_fn_BuildSettings*)v40)->native;
+  v302 = *(bool*)v303;
+  if (v302) {
     goto b117;
   } else {
     goto b119;
   }
 b111:;
-  v293 = &((main__mod_manifest_fn_Manifest*)v0)->build;
-  v292 = *(main__mod_manifest_fn_BuildInfo**)v293;
-  v295 = &((main__mod_manifest_fn_BuildInfo*)v292)->native_set;
-  v294 = *(bool*)v295;
-  v297 = v294;
+  v292 = &((main__mod_manifest_fn_Manifest*)v0)->build;
+  v291 = *(main__mod_manifest_fn_BuildInfo**)v292;
+  v294 = &((main__mod_manifest_fn_BuildInfo*)v291)->native_set;
+  v293 = *(bool*)v294;
+  v296 = v293;
   goto b113;
 b112:;
-  v296 = false;
-  v297 = v296;
+  v295 = false;
+  v296 = v295;
   goto b113;
 b113:;
-  if (v297) {
+  if (v296) {
     goto b114;
   } else {
     goto b110;
   }
 b114:;
-  v298 = &((main__mod_manifest_fn_BuildSettings*)v41)->native;
-  v300 = &((main__mod_manifest_fn_Manifest*)v0)->build;
-  v299 = *(main__mod_manifest_fn_BuildInfo**)v300;
-  v302 = &((main__mod_manifest_fn_BuildInfo*)v299)->native;
-  v301 = *(bool*)v302;
-  *(bool*)v298 = v301;
+  v297 = &((main__mod_manifest_fn_BuildSettings*)v40)->native;
+  v299 = &((main__mod_manifest_fn_Manifest*)v0)->build;
+  v298 = *(main__mod_manifest_fn_BuildInfo**)v299;
+  v301 = &((main__mod_manifest_fn_BuildInfo*)v298)->native;
+  v300 = *(bool*)v301;
+  *(bool*)v297 = v300;
   goto b110;
 b117:;
-  v306 = &((main__mod_manifest_fn_BuildSettings*)v41)->cflags;
-  v305 = *(oc_vec**)v306;
-  (void)main__mod_manifest_fn_remove_native_flags(v305);
-  v307 = 0;
-  v309 = &((main__mod_manifest_fn_BuildSettings*)v41)->cflags;
-  v308 = *(oc_vec**)v309;
-  v310 = "-march=native";
-  oc_vec_push(v308, (const void *)&v310, sizeof(const char*));
-  v311 = 0;
+  v305 = &((main__mod_manifest_fn_BuildSettings*)v40)->cflags;
+  v304 = *(oc_vec**)v305;
+  (void)main__mod_manifest_fn_remove_native_flags(v304);
+  v306 = 0;
+  v308 = &((main__mod_manifest_fn_BuildSettings*)v40)->cflags;
+  v307 = *(oc_vec**)v308;
+  v309 = "-march=native";
+  oc_vec_push(v307, (const void *)&v309, sizeof(const char*));
+  v310 = 0;
   goto b119;
 b119:;
-  memset((void*)&v312, 0, sizeof(v312));
-  v312.tag = 0;
-  v312.value.v0 = v41;
+  memset((void*)&v311, 0, sizeof(v311));
+  v311.tag = 0;
+  v311.value.v0 = v40;
   oc_root_pop(&__oc_rf);
-  return v312;
+  return v311;
 }
 
 bool main__mod_manifest_fn_valid_profile_name(const char* a0) {
