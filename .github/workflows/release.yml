@@ -19,7 +19,7 @@ jobs:
             source: ocelot_linux.c
             executable: ocelot
             archive: ocelot-linux-x86_64.zip
-          - runner: macos-14
+          - runner: macos-15
             source: ocelot_darwin.c
             executable: ocelot
             archive: ocelot-darwin-arm64.zip
