@@ -8,7 +8,7 @@ use doc
 use std/string
 
 const FILE_NAME = "OCELOT_LANGUAGE_REFERENCE.adoc"
-const SPECIFICATION = :embed("../../../docs/OCELOT_SPECIFICATION.adoc")
+const SPECIFICATION = :embed("../../docs/OCELOT_SPECIFICATION.adoc")
 
 export fn run() i32:
     var cwd = util.current_dir()

@@ -1,5 +1,5 @@
 [package]
-name = "ocelot2"
+name = "ocelot"
 version = "0.1.0"
 type = "binary"
 authors = ["Navid M <navidmomtahen@gmail.com>"]
@@ -8,8 +8,8 @@ ocelot = "0.1.0"
 entry = "src/main.oc"
 
 [bin]
-default = "ocelot2"
-windows = "ocelot2.exe"
+default = "ocelot"
+windows = "ocelot.exe"
 
 [build]
 cflags = []

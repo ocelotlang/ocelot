@@ -3,23 +3,26 @@ set -euo pipefail
 
 SCRIPT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
 ROOT="$(dirname -- "$SCRIPT_DIR")"
-PROJECT="$ROOT/ocelot2"
+PROJECT="$ROOT"
 SOURCE="$PROJECT/src/main.oc"
 OUT_DIR="$ROOT/generated"
 COMPILER="${OCE_BIN:-}"
+
+. "$SCRIPT_DIR/seed.sh"
 
 usage() {
 	cat <<'EOF'
 usage: bootstrap-src.sh [options]
 
-Builds the self-hosted compiler with the seed compiler, then uses
+Builds the self-hosted compiler with a seed compiler, then uses
 `-src-target` to write self-contained C source bundles into generated/:
   ocelot_win.c     (windows.x86_64)
   ocelot_darwin.c  (darwin.arm64)
   ocelot_linux.c   (linux.x86_64)
 
 options:
-  --compiler PATH  seed compiler to use (default: build target/release/ocelot)
+  --compiler PATH  seed compiler to use (default: compile the checked-in
+                   generated/ocelot_<platform>.c bundle with the system C compiler)
   --out DIR        output directory (default: generated/)
   -h, --help       show this help
 
@@ -93,10 +96,13 @@ case "$(uname -s 2>/dev/null || echo unknown)" in
 MINGW* | MSYS* | CYGWIN*) EXE=".exe" ;;
 esac
 
+TMP="$(mktemp -d "${TMPDIR:-/tmp}/ocelot-src-bootstrap.XXXXXX")" || exit 2
+trap 'rm -rf "$TMP"' EXIT
+
 if [ -z "$COMPILER" ]; then
-	echo "building the seed compiler (release)"
-	cargo build --release --quiet --manifest-path "$ROOT/Cargo.toml"
-	COMPILER="$ROOT/target/release/ocelot$EXE"
+	echo "building seed compiler from generated C source"
+	COMPILER="$TMP/ocelot-seed$EXE"
+	ocelot_build_seed "$COMPILER" "$ROOT"
 fi
 
 if [ ! -x "$COMPILER" ]; then
@@ -104,10 +110,7 @@ if [ ! -x "$COMPILER" ]; then
 	exit 2
 fi
 
-TMP="$(mktemp -d "${TMPDIR:-/tmp}/ocelot-src-bootstrap.XXXXXX")" || exit 2
-trap 'rm -rf "$TMP"' EXIT
-
-SELF="$TMP/ocelot2$EXE"
+SELF="$TMP/ocelot$EXE"
 echo "seed compiler: $COMPILER"
 echo "building the self-hosted compiler"
 "$COMPILER" build -o "$SELF" -profile release -diag short -color never

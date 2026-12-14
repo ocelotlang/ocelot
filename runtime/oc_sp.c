@@ -35,3 +35,6 @@
 #else
 #include <unistd.h>
 #endif
+#if !defined(_WIN32)
+#include <sys/resource.h>
+#endif

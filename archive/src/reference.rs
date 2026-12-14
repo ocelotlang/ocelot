@@ -1,7 +1,7 @@
 use std::fs;
 use std::path::{Path, PathBuf};
 
-const SPECIFICATION: &str = include_str!("../docs/OCELOT_SPECIFICATION.adoc");
+const SPECIFICATION: &str = include_str!("../../docs/OCELOT_SPECIFICATION.adoc");
 
 pub const FILE_NAME: &str = "OCELOT_LANGUAGE_REFERENCE.adoc";
 

@@ -15,20 +15,20 @@ use crate::sem::check::check;
 use crate::sem::types::Target;
 use crate::source::SourceMap;
 
-const OCRT_H: &str = include_str!("../runtime/ocrt.h");
-const OCRT_C: &str = include_str!("../runtime/ocrt.c");
-const OCPAL_H: &str = include_str!("../runtime/ocpal.h");
-const OCPAL_LINUX_C: &str = include_str!("../runtime/ocpal_linux.c");
-const OCPAL_DARWIN_C: &str = include_str!("../runtime/ocpal_darwin.c");
-const OCPAL_NONE_C: &str = include_str!("../runtime/ocpal_none.c");
-const OC_ATOMIC_H: &str = include_str!("../runtime/oc_atomic.h");
-const TCC_STDATOMIC_H: &str = include_str!("../runtime/tcc_stdatomic.h");
-const OCNET_C: &str = include_str!("../runtime/ocnet.c");
-const OCOS_C: &str = include_str!("../runtime/ocos.c");
-const OCHTTP_C: &str = include_str!("../runtime/ochttp.c");
-const OCENC_C: &str = include_str!("../runtime/ocenc.c");
-const OCTERM_C: &str = include_str!("../runtime/octerm.c");
-const OCTLS_C: &str = include_str!("../runtime/octls.c");
+const OCRT_H: &str = include_str!("../../runtime/ocrt.h");
+const OCRT_C: &str = include_str!("../../runtime/ocrt.c");
+const OCPAL_H: &str = include_str!("../../runtime/ocpal.h");
+const OCPAL_LINUX_C: &str = include_str!("../../runtime/ocpal_linux.c");
+const OCPAL_DARWIN_C: &str = include_str!("../../runtime/ocpal_darwin.c");
+const OCPAL_NONE_C: &str = include_str!("../../runtime/ocpal_none.c");
+const OC_ATOMIC_H: &str = include_str!("../../runtime/oc_atomic.h");
+const TCC_STDATOMIC_H: &str = include_str!("../../runtime/tcc_stdatomic.h");
+const OCNET_C: &str = include_str!("../../runtime/ocnet.c");
+const OCOS_C: &str = include_str!("../../runtime/ocos.c");
+const OCHTTP_C: &str = include_str!("../../runtime/ochttp.c");
+const OCENC_C: &str = include_str!("../../runtime/ocenc.c");
+const OCTERM_C: &str = include_str!("../../runtime/octerm.c");
+const OCTLS_C: &str = include_str!("../../runtime/octls.c");
 
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum Cmd {

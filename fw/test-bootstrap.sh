@@ -3,7 +3,7 @@ set -euo pipefail
 
 SCRIPT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
 ROOT="$(dirname -- "$SCRIPT_DIR")"
-PROJECT="$ROOT/ocelot2"
+PROJECT="$ROOT"
 GENERATIONS="${OCELOT_BOOTSTRAP_GENERATIONS:-4}"
 PROFILE="${OCELOT_BOOTSTRAP_PROFILE:-dev}"
 SOURCE="$PROJECT/src/main.oc"
@@ -12,26 +12,16 @@ case "$(uname -s 2>/dev/null || echo unknown)" in
 	MINGW*|MSYS*|CYGWIN*) EXE=".exe" ;;
 esac
 
+. "$SCRIPT_DIR/seed.sh"
+
 cd "$ROOT" || exit 2
 
-if [ -n "${OCE_BIN:-}" ]; then
-	compiler="$OCE_BIN"
-	case "$compiler" in
-	/* | [A-Za-z]:[\\/]*) ;;
-	*) compiler="$PWD/$compiler" ;;
-	esac
-else
-	echo "building the Rust compiler (dev)"
-	cargo build --quiet
-	compiler="$ROOT/target/debug/ocelot$EXE"
-fi
-
-if [ ! -x "$compiler" ]; then
-	echo "error: compiler not found or not executable: $compiler" >&2
-	exit 2
-fi
 if [ ! -f "$SOURCE" ]; then
 	echo "error: self-hosted compiler source not found: $SOURCE" >&2
+	exit 2
+fi
+if [ ! -f "$PROJECT/ocelot.toml" ]; then
+	echo "error: self-hosted compiler manifest not found: $PROJECT/ocelot.toml" >&2
 	exit 2
 fi
 if ! [[ "$GENERATIONS" =~ ^[1-9][0-9]*$ ]]; then
@@ -42,6 +32,23 @@ fi
 TMP="$(mktemp -d "${TMPDIR:-/tmp}/ocelot-bootstrap.XXXXXX")" || exit 2
 trap 'rm -rf "$TMP"' EXIT
 
+if [ -n "${OCE_BIN:-}" ]; then
+	compiler="$OCE_BIN"
+	case "$compiler" in
+	/* | [A-Za-z]:[\\/]*) ;;
+	*) compiler="$PWD/$compiler" ;;
+	esac
+else
+	echo "building seed compiler from generated C source"
+	compiler="$TMP/ocelot-seed$EXE"
+	ocelot_build_seed "$compiler" "$ROOT"
+fi
+
+if [ ! -x "$compiler" ]; then
+	echo "error: compiler not found or not executable: $compiler" >&2
+	exit 2
+fi
+
 echo "ocelot bootstrap"
 echo "seed compiler: $compiler"
 echo "source: $SOURCE"
@@ -51,7 +58,7 @@ echo
 
 gen=1
 while [ "$gen" -le "$GENERATIONS" ]; do
-	out="$TMP/ocelot2-gen$gen$EXE"
+	out="$TMP/ocelot-gen$gen$EXE"
 	echo "generation $gen: $SOURCE -> $out"
 	(cd "$PROJECT" && "$compiler" build -o "$out" -profile "$PROFILE" -diag short -color never)
 	if [ ! -x "$out" ]; then

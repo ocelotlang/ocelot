@@ -3,7 +3,7 @@ set -euo pipefail
 
 SCRIPT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
 ROOT="$(dirname -- "$SCRIPT_DIR")"
-PROJECT="$ROOT/ocelot2"
+PROJECT="$ROOT"
 SOURCE="$PROJECT/src/main.oc"
 GENERATIONS="${OCELOT_SELF_GENERATIONS:-4}"
 PROFILE="${OCELOT_SELF_PROFILE:-release}"
@@ -11,6 +11,8 @@ EXE=""
 case "$(uname -s 2>/dev/null || echo unknown)" in
 MINGW* | MSYS* | CYGWIN*) EXE=".exe" ;;
 esac
+
+. "$SCRIPT_DIR/seed.sh"
 
 if ! [[ "$GENERATIONS" =~ ^[1-9][0-9]*$ ]]; then
 	echo "error: OCELOT_SELF_GENERATIONS must be a positive integer" >&2
@@ -25,6 +27,9 @@ if [ ! -f "$PROJECT/ocelot.toml" ]; then
 	exit 2
 fi
 
+TMP="$(mktemp -d "${TMPDIR:-/tmp}/ocelot-self-test.XXXXXX")" || exit 2
+trap 'rm -rf "$TMP"' EXIT
+
 if [ -n "${OCE_BIN:-}" ]; then
 	SEED="$OCE_BIN"
 	case "$SEED" in
@@ -32,9 +37,9 @@ if [ -n "${OCE_BIN:-}" ]; then
 	*) SEED="$PWD/$SEED" ;;
 	esac
 else
-	echo "building the seed compiler (release)"
-	cargo build --release --quiet --manifest-path "$ROOT/Cargo.toml"
-	SEED="$ROOT/target/release/ocelot$EXE"
+	echo "building seed compiler from generated C source"
+	SEED="$TMP/ocelot-seed$EXE"
+	ocelot_build_seed "$SEED" "$ROOT"
 fi
 
 if [ ! -x "$SEED" ]; then
@@ -42,16 +47,13 @@ if [ ! -x "$SEED" ]; then
 	exit 2
 fi
 
-TMP="$(mktemp -d "${TMPDIR:-/tmp}/ocelot-self-test.XXXXXX")" || exit 2
-trap 'rm -rf "$TMP"' EXIT
-
 echo "self-hosted compiler test"
 echo "seed compiler: $SEED"
 echo "generations: $GENERATIONS"
 echo "profile: $PROFILE"
 echo
 
-COMPILER="$TMP/ocelot2-gen1$EXE"
+COMPILER="$TMP/ocelot-gen1$EXE"
 echo "generation 1: $SOURCE -> $COMPILER"
 (cd "$PROJECT" && "$SEED" build -o "$COMPILER" -profile "$PROFILE" -diag short -color never)
 if [ ! -x "$COMPILER" ]; then
@@ -61,7 +63,7 @@ fi
 
 gen=2
 while [ "$gen" -le "$GENERATIONS" ]; do
-	out="$TMP/ocelot2-gen$gen$EXE"
+	out="$TMP/ocelot-gen$gen$EXE"
 	echo "generation $gen: $SOURCE -> $out"
 	(cd "$PROJECT" && "$COMPILER" build -o "$out" -profile "$PROFILE" -diag short -color never)
 	if [ ! -x "$out" ]; then

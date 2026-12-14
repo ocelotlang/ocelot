@@ -8,21 +8,34 @@ cd "$ROOT" || {
 	exit 2
 }
 
-BIN="${OCE_BIN:-$ROOT/target/release/ocelot}"
-if [ -z "${OCE_BIN:-}" ]; then
-	echo "building oce..."
-	if ! cargo build --quiet; then
-		echo "error: cargo build failed" >&2
-		exit 2
-	fi
+. "$SCRIPT_DIR/seed.sh"
+
+EXE=""
+case "$(uname -s 2>/dev/null || echo unknown)" in
+MINGW* | MSYS* | CYGWIN*) EXE=".exe" ;;
+esac
+
+TMP="$(mktemp -d "${TMPDIR:-/tmp}/ocelot-test.XXXXXX")" || exit 2
+trap 'rm -rf "$TMP"' EXIT
+
+BIN="${OCE_BIN:-}"
+if [ -n "$BIN" ]; then
+	case "$BIN" in
+	/* | [A-Za-z]:[\\/]*) ;;
+	*) BIN="$ROOT/$BIN" ;;
+	esac
+else
+	echo "building self-hosted compiler..."
+	SEED="$TMP/ocelot-seed$EXE"
+	ocelot_build_seed "$SEED" "$ROOT" || exit 2
+	BIN="$TMP/ocelot$EXE"
+	(cd "$ROOT" && "$SEED" build -o "$BIN" -profile release -diag short -color never) || exit 2
 fi
 if [ ! -x "$BIN" ]; then
 	echo "error: compiler not found or not executable: $BIN" >&2
 	exit 2
 fi
 
-TMP="$(mktemp -d "${TMPDIR:-/tmp}/ocelot-test.XXXXXX")" || exit 2
-trap 'rm -rf "$TMP"' EXIT
 RESULTS="$TMP/results"
 : >"$RESULTS"
 
