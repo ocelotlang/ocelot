@@ -191,8 +191,8 @@ var pi   = 3.14159
 
 === 2.5. String literals
 
-Strings use double quotes and are single-line. They are UTF-8 and immutable at run time. The
-recognised escapes are:
+Strings use double quotes. They are UTF-8 and immutable at run time. The recognised escapes
+are:
 
 [cols="1,2"]
 |===
@@ -213,6 +213,20 @@ literals; write the character directly. Unterminated strings are `E0005`.
 ----
 var greeting = "hello\nworld"
 var answer = "value=\x2a"
+----
+
+A multiline string begins with a double backslash (`\\`) and continues on each following line
+that has `\\` as its first non-whitespace characters. The leading indentation and the `\\`
+marker are not part of the value. Text after the marker is preserved exactly, including spaces,
+and consecutive lines are joined with newline characters; a bare marker produces an empty line.
+Multiline strings are raw: escape sequences are not interpreted. The string ends at the first
+line that does not contain a marker, and that line is lexed normally.
+
+[source,ocelot]
+----
+var text = \\hello
+           \\world
+           \\ the space before this is preserved
 ----
 
 === 2.6. Rune literals

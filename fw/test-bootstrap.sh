@@ -1,0 +1,74 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+SCRIPT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
+ROOT="$(dirname -- "$SCRIPT_DIR")"
+GENERATIONS="${OCELOT_BOOTSTRAP_GENERATIONS:-4}"
+PROFILE="${OCELOT_BOOTSTRAP_PROFILE:-dev}"
+SOURCE="$ROOT/ocelot2/src/main.oc"
+
+cd "$ROOT" || exit 2
+
+if [ -n "${OCE_BIN:-}" ]; then
+	compiler="$OCE_BIN"
+else
+	echo "building the Rust compiler (dev)"
+	cargo build --quiet
+	compiler="$ROOT/target/debug/ocelot"
+fi
+
+if [ ! -x "$compiler" ]; then
+	echo "error: compiler not found or not executable: $compiler" >&2
+	exit 2
+fi
+if [ ! -f "$SOURCE" ]; then
+	echo "error: self-hosted compiler source not found: $SOURCE" >&2
+	exit 2
+fi
+if ! [[ "$GENERATIONS" =~ ^[1-9][0-9]*$ ]]; then
+	echo "error: OCELOT_BOOTSTRAP_GENERATIONS must be a positive integer" >&2
+	exit 2
+fi
+
+export OCELOT_RUNTIME="${OCELOT_RUNTIME:-$ROOT/runtime}"
+if [ ! -f "$OCELOT_RUNTIME/ocrt.c" ]; then
+	echo "error: OCELOT_RUNTIME does not contain ocrt.c: $OCELOT_RUNTIME" >&2
+	exit 2
+fi
+
+TMP="$(mktemp -d "${TMPDIR:-/tmp}/ocelot-bootstrap.XXXXXX")" || exit 2
+trap 'rm -rf "$TMP"' EXIT
+
+echo "ocelot bootstrap"
+echo "seed compiler: $compiler"
+echo "source: $SOURCE"
+echo "generations: $GENERATIONS"
+echo "profile: $PROFILE"
+echo
+
+gen=1
+while [ "$gen" -le "$GENERATIONS" ]; do
+	out="$TMP/ocelot2-gen$gen"
+	echo "generation $gen: $SOURCE -> $out"
+	"$compiler" build "$SOURCE" -o "$out" -profile "$PROFILE" -diag short -color never
+	if [ ! -x "$out" ]; then
+		echo "error: generation $gen did not produce an executable" >&2
+		exit 1
+	fi
+	compiler="$out"
+	gen=$((gen + 1))
+done
+
+cat >"$TMP/bootstrap-smoke.oc" <<'EOF'
+fn main():
+    var text = \\bootstrap
+               \\ok
+    assert text == "bootstrap\nok"
+EOF
+
+echo
+echo "checking generation $GENERATIONS"
+"$compiler" run "$TMP/bootstrap-smoke.oc"
+echo
+echo "bootstrap succeeded through generation $GENERATIONS"
+echo "final compiler: $compiler"

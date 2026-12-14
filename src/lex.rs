@@ -191,6 +191,7 @@ impl<'a> Lexer<'a> {
                 }
                 b'"' => self.string(),
                 b'\'' => self.char_literal(),
+                b'\\' if self.peek_at(1) == b'\\' => self.multiline_string(),
                 b'0'..=b'9' => self.number(),
                 b'a'..=b'z' | b'A'..=b'Z' | b'_' => self.ident(),
                 _ if b >= 0x80 => self.ident(),
@@ -587,6 +588,54 @@ impl<'a> Lexer<'a> {
         }
         if !terminated {
             self.error("E0005", "unterminated string literal", start);
+        }
+        self.push(TokenKind::Str(out), start);
+    }
+
+    fn multiline_string(&mut self) {
+        let start = self.pos;
+        self.pos += 2;
+        let mut out = String::new();
+        loop {
+            while self.pos < self.src.len() {
+                let b = self.peek();
+                if b == b'\n' || b == b'\r' {
+                    break;
+                }
+                if b >= 0x80 {
+                    let rest = std::str::from_utf8(&self.src[self.pos..]).ok();
+                    if let Some(ch) = rest.and_then(|s| s.chars().next()) {
+                        out.push(ch);
+                        self.pos += ch.len_utf8();
+                        continue;
+                    }
+                }
+                out.push(b as char);
+                self.pos += 1;
+            }
+            if self.pos >= self.src.len() {
+                break;
+            }
+            let newline_start = self.pos;
+            if self.peek() == b'\r' {
+                self.pos += 1;
+                if self.peek() == b'\n' {
+                    self.pos += 1;
+                }
+            } else {
+                self.pos += 1;
+            }
+            let mut scan = self.pos;
+            while scan < self.src.len() && matches!(self.src[scan], b' ' | b'\t') {
+                scan += 1;
+            }
+            if scan + 1 < self.src.len() && self.src[scan] == b'\\' && self.src[scan + 1] == b'\\' {
+                out.push('\n');
+                self.pos = scan + 2;
+                continue;
+            }
+            self.pos = newline_start;
+            break;
         }
         self.push(TokenKind::Str(out), start);
     }
