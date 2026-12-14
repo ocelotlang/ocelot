@@ -32,50 +32,50 @@ const RT_OCENC_C = :embed("../../runtime/ocenc.c")
 const RT_OCPAL_LINUX_C = :embed("../../runtime/ocpal_linux.c")
 
 type Options:
-    cmd           str
-    file          str
-    output        str
-    cc            str
-    keep          bool
-    run_tests     bool
-    emit_ir       bool
-    emit_c        bool
-    target_os     str
-    target_arch   str
-    diag_format   str
-    color         str
-    ascii         bool
-    werror        bool
-    deterministic bool
-    gc_verify     bool
-    threads       str
-    native        bool
-    opt           i32
-    profile_name  str
-    write         bool
-    fix           bool
-    markdown      bool
-    version       bool
-    verbose       i32
-    explain       str
-    err           str
-    cc_set        bool
-    profile_set   bool
-    opt_set       bool
-    libs          vec(str)
-    rev           str
-    tag           str
-    vcs           str
-    external      bool
-    init_name     str
-    init_version  str
-    init_type     str
-    init_license  str
-    init_authors  vec(str)
-    init_entry    str
-    ocelot_pin    str
+    cmd            str
+    file           str
+    output         str
+    cc             str
+    keep           bool
+    run_tests      bool
+    emit_ir        bool
+    emit_c         bool
+    target_os      str
+    target_arch    str
+    diag_format    str
+    color          str
+    ascii          bool
+    werror         bool
+    deterministic  bool
+    gc_verify      bool
+    threads        str
+    native         bool
+    opt            i32
+    profile_name   str
+    write          bool
+    fix            bool
+    markdown       bool
+    version        bool
+    verbose        i32
+    explain        str
+    err            str
+    cc_set         bool
+    profile_set    bool
+    opt_set        bool
+    libs           vec(str)
+    rev            str
+    tag            str
+    vcs            str
+    external       bool
+    init_name      str
+    init_version   str
+    init_type      str
+    init_license   str
+    init_authors   vec(str)
+    init_entry     str
+    ocelot_pin     str
     ocelot_min_pin str
-    project       ref package.Project
+    project        ref package.Project
 
 export fn run() i32:
     var args = util.cli_args()
@@ -219,7 +219,8 @@ export fn run() i32:
         usage()
         util.eprint("ocelot: no input file")
         return 2
-    if opts.cmd == "build" and opts.output == "" and opts.project != 0 as ref package.Project:
+    if opts.cmd == "build" and opts.output == ""
+        and opts.project != 0 as ref package.Project:
         var exe = manifest.executable_name(opts.project.manifest, opts.target_os)
         opts.output = util.join_path(
             util.join_path(
@@ -330,10 +331,8 @@ fn run_ast(opts ref Options) i32:
     var tokens = lexer.lex(0, text, d)
     var module = parser.parse(0, tokens, d)
     var failed = diag.has_errors(d)
-    var paths = vec(str)(0)
-    paths.push(file)
-    var texts = vec(str)(0)
-    texts.push(text)
+    var paths = vec(str)[file]
+    var texts = vec(str)[text]
     diag.print_diagnostics(d, paths, texts, opts.diag_format == "short")
     write_out(display.dump(module, file, color_enabled(opts)))
     if failed:
@@ -661,16 +660,16 @@ fn build(opts ref Options, source str, settings ref manifest.BuildSettings) i32:
     return run_code
 
 fn runtime_files() vec(str):
-    var out = vec(str)(0)
-    out.push("ocrt.h")
-    out.push("ocrt.c")
-    out.push("ocpal.h")
-    out.push("oc_atomic.h")
-    out.push("ocnet.c")
-    out.push("ocos.c")
-    out.push("ocenc.c")
-    out.push("ocpal_linux.c")
-    return out
+    return vec(str)[
+        "ocrt.h",
+        "ocrt.c",
+        "ocpal.h",
+        "oc_atomic.h",
+        "ocnet.c",
+        "ocos.c",
+        "ocenc.c",
+        "ocpal_linux.c"
+    ]
 
 fn runtime_text(name str) str:
     if name == "ocrt.h":
@@ -702,108 +701,407 @@ type ErrorInfo:
 fn err_row(code str, summary str, details str) ref ErrorInfo:
     return make ErrorInfo(code, summary, details)
 
-fn error_infos() vec(ref ErrorInfo):
-    var out = vec(ref ErrorInfo)(0)
-    out.push(err_row("E0002", "tab in indentation", "A tab appeared in leading indentation. Ocelot indentation is space-based; replace the tab with spaces."))
-    out.push(err_row("E0003", "inconsistent dedent", "A dedent did not line up with an enclosing indentation level. Line the statement up with an earlier block."))
-    out.push(err_row("E0004", "malformed numeric literal", "A hexadecimal, binary, integer, or float literal could not be parsed. Check the digits, prefix, and suffix."))
-    out.push(err_row("E0005", "unterminated string literal", "A string literal was not closed before the end of the line. Add the closing quote or use a valid escape sequence."))
-    out.push(err_row("E0006", "malformed rune literal", "A rune literal was malformed, non-scalar, or unterminated, or a `\\u{...}` escape was invalid. Use exactly one Unicode scalar value."))
-    out.push(err_row("E0007", "unexpected character", "The lexer found a character that cannot start a token. Remove it or write it inside a string or rune literal."))
-    out.push(err_row("E0100", "expected a token", "The parser expected a specific token here. The surrounding construct is incomplete or has an extra token."))
-    out.push(err_row("E0101", "expected an identifier", "The parser expected an identifier or member name. Names cannot be keywords or literals."))
-    out.push(err_row("E0102", "malformed expression or type", "The parser could not build a complete expression or type. Check parentheses, commas, and operators on this line."))
-    out.push(err_row("E0103", "parameter is missing a type", "Every function parameter needs a type. Write `name Type` in the parameter list."))
-    out.push(err_row("E0200", "duplicate definition", "A type, enum, or constant with this name already exists in the module. Rename or remove the duplicate."))
-    out.push(err_row("E0201", "unknown type", "A type name did not resolve. Import its module or declare the type before using it."))
-    out.push(err_row("E0202", "unknown name", "An unknown name, function, builtin, or external function was used. Check spelling and imports; builtins start with `:`."))
-    out.push(err_row("E0205", "bad program shape", "The program has no `main`, has an invalid `main`, or combines top-level statements with an explicit `main`."))
-    out.push(err_row("E0206", "bad `main` return type", "`main` must return nothing or an integer. Remove the value or return an integer exit status."))
-    out.push(err_row("E0207", "constant depends on itself", "A constant initializer refers to the constant being defined. Break the cycle."))
-    out.push(err_row("E0208", "initializer is not constant", "A constant initializer is not a compile-time constant. Use literals, other constants, `:embed`, or `:build`."))
-    out.push(err_row("E0209", "type-argument arity", "`vec`, `Future`, `ptr`, `chan`, `atomic`, `lock`, and `ref` each take a fixed number of type arguments."))
-    out.push(err_row("E0211", "`Self` outside an instance", "`Self` is only valid inside `inst Trait of Type`. Use the concrete type name instead."))
-    out.push(err_row("E0212", "type-argument count", "A function, struct, or enum received the wrong number of type arguments."))
-    out.push(err_row("E0213", "type inference failed", "Not all type arguments could be inferred, or an instance generic was left unbound. Add explicit type arguments or annotations."))
-    out.push(err_row("E0214", "enum needs type arguments", "This generic enum requires type arguments before it can be used as a type or value."))
-    out.push(err_row("E0215", "missing enum variant", "The enum has no variant with this name. Check the enum declaration and spelling."))
-    out.push(err_row("E0216", "payload variant used bare", "A variant with a payload must be called with a value; it cannot be used as a bare enum value."))
-    out.push(err_row("E0277", "trait bound not satisfied", "A type does not satisfy a `where` clause requirement. Implement the trait for the type or pass a value of a supported type."))
-    out.push(err_row("E0300", "`var` needs a value", "A `var` declaration needs either a type or an initializer. An `else` block also needs an initializer to unwrap."))
-    out.push(err_row("E0301", "missing return value", "A function that declares a non-`void` return type reached a path without returning a value."))
-    out.push(err_row("E0303", "`break` or `continue` outside a loop", "Loop-control statements may only appear inside a `for`, `while`, or `par for` body."))
-    out.push(err_row("E0304", "unknown assignment target", "The left side of an assignment is not a declared local. Declare it with `var` first."))
-    out.push(err_row("E0305", "`range` arity", "`range` expects one or two arguments, such as `range(n)` or `range(start, end)`."))
-    out.push(err_row("E0306", "loop iterable is not `range`", "A `for` loop currently requires a `range(...)` expression as its iterable."))
-    out.push(err_row("E0307", "constant index out of range", "A compile-time index is outside the bounds of the constant vector or array."))
-    out.push(err_row("E0308", "type mismatch", "An expression has the wrong type, is not indexable, or contains an out-of-range literal. The labels show expected and found types."))
-    out.push(err_row("E0309", "missing field or member", "The value's type has no field or member with this name. Check the declaration or access the right value."))
-    out.push(err_row("E0310", "`alloc` was replaced", "`alloc` and `alloc_uninit` are reserved for compatibility. Use `:mem.alloc` or `:mem.allocu` with a type argument."))
-    out.push(err_row("E0311", "value is not callable", "A generic function was used as a value, or this expression is not a callable function value."))
-    out.push(err_row("E0313", "builtin argument error", "A prelude builtin received the wrong number or kind of arguments. Check its signature."))
-    out.push(err_row("E0314", "constructor or allocator arity", "A constructor or allocator received the wrong number of arguments, or `allocu` was used with a pointer-containing type."))
-    out.push(err_row("E0315", "missing method", "The receiver's type has no method with this name. Check the method and its trait instance."))
-    out.push(err_row("E0316", "builtin method argument error", "A builtin method such as `push`, `pop`, or `get` received the wrong arguments."))
-    out.push(err_row("E0317", "`make` on an enum", "`make` of an enum expects exactly one value argument for the selected variant."))
-    out.push(err_row("E0318", "`make` target is not a type", "`make` expects a struct or enum type. It cannot construct primitives or vectors."))
-    out.push(err_row("E0319", "struct field count mismatch", "A struct constructor or literal supplied a different number of fields than the struct declares."))
-    out.push(err_row("E0320", "list element type mismatch", "Elements of a list literal have different types. Make every element the same type."))
-    out.push(err_row("E0321", "call arity mismatch", "A call or constructor received the wrong number of arguments, or an invalid constructor was used."))
-    out.push(err_row("E0322", "struct type-argument count", "A struct constructor received the wrong number of type arguments."))
-    out.push(err_row("E0323", "bad `?` propagation", "`?` requires a `Result`, and the propagated error type must match the function's error type."))
-    out.push(err_row("E0324", "bad `else` unwrapping", "`else` can only unwrap an `Option` or `Result`. Check the expression's type."))
-    out.push(err_row("E0325", "`match` on a non-enum", "`match` currently requires an enum value. Use `if` for other values."))
-    out.push(err_row("E0326", "variant or spread error", "A variant was not found in the enum, or a spread expression is invalid here."))
-    out.push(err_row("E0327", "pattern or pack error", "A pattern, pack index, or spread is malformed or refers to the wrong value."))
-    out.push(err_row("E0328", "variadic or prelude error", "A variadic parameter mismatch occurred, or a required prelude enum or variant is missing."))
-    out.push(err_row("E0401", "cannot read a module", "A source file or module could not be read. `use some/module` loads `some/module.oc` relative to the importing file or a dependency root."))
-    out.push(err_row("E0402", "qualified name not visible", "A qualified name is private to its module or does not exist. Only exported items are visible outside their module."))
-    out.push(err_row("E0403", "duplicate import", "A module was imported more than once in the same file. Remove the duplicate `use`."))
-    out.push(err_row("E0404", "module import cycle", "Module imports form a cycle. Break the cycle by moving shared items into a third module."))
-    out.push(err_row("E0405", "module name conflict", "One module name refers to two different files. Rename one import with a distinct path."))
-    out.push(err_row("E0406", "`std` must name a module", "`std` is reserved and cannot be imported alone. Write `use std/stdio`, `use std/json`, and so on."))
-    out.push(err_row("E0407", "standard library not found", "The compiler cannot find the ocelib directory. Place it beside the executable or set `OCELIB`."))
-    out.push(err_row("E0412", "parallel write to shared state", "A `par` body may only write through the loop index, to a `reduce` variable, or through `atomic`/`lock`. It also cannot read state written in another iteration."))
-    out.push(err_row("E0413", "reduction variable is undefined", "The variable named by a `reduce` clause must be declared before the loop."))
-    out.push(err_row("E0414", "`spawn` inside a parallel loop", "Move `spawn` outside the loop so the task graph stays bounded."))
-    out.push(err_row("E0415", "`join` inside a parallel loop", "A future must be joined once, outside the loop."))
-    out.push(err_row("E0416", "nested parallel construct", "A `par for` or `par` block cannot contain another parallel loop or block."))
-    out.push(err_row("E0417", "runtime or external call in `par`", "A runtime or external call in a `par for` body is rejected because the compiler cannot prove it is free of shared writes."))
-    out.push(err_row("E0421", "`pure fn` performs an effect", "A pure function may only call other pure functions and may not mutate shared state, use I/O, spawn, or join."))
-    out.push(err_row("E0423", "future joined twice", "`join()` consumes a future; each future must be joined exactly once and never used afterwards."))
-    out.push(err_row("E0424", "`with` expects a lock", "The value after `with` must have type `lock(T)`."))
-    out.push(err_row("E0425", "control flow escapes `with`", "A `with` block holds its lock until the end of the block, so `return`, `break`, and `continue` cannot escape it."))
-    out.push(err_row("E0426", "control flow escapes `defer`", "Deferred statements run when the enclosing block exits, so they cannot `return`, `break`, or `continue`."))
-    out.push(err_row("E0900", "non-constant `static if`", "A `static if` condition must be a compile-time constant. Use literals, constants, `target.os`, or `target.arch`."))
-    out.push(err_row("E0901", "compile-time evaluation failed", "A compile-time expression failed while being evaluated, for example through overflow or recursion limits."))
-    out.push(err_row("E0902", "non-constant `static for` range", "A `static for` loop requires a constant `range(...)` with a constant `i32` loop bound."))
-    out.push(err_row("E0903", "static assertion failed", "A `static assert` condition was false or not constant, or a comprehension range was not constant."))
-    out.push(err_row("E0904", "embedded file cannot be read", "`:embed(\"path\")` expects a string literal and reads the file at compile time relative to the source file that contains the call."))
-    out.push(err_row("E0905", "build information unavailable", "`:build` reads the package version, target platform, VCS hash, and `[computed.attribs]` entries from ocelot.toml. It is only available inside a project, and computed commands may not use redirection, command separators, or `rm`."))
-    return out
-
-fn error_table() str:
-    var out = vec(u8)(0)
-    util.push_text(out, "error codes:\n")
-    var infos = error_infos()
-    for i in range(infos.len):
-        util.push_text(out, "  " + infos[i].code + "  " + infos[i].summary + "\n")
-    util.push_text(out, "\nrun `ocelot explain CODE` for the long form.\n")
-    return out.to_str()
-
-fn explain(code str) str:
+fn error_report(code str) str:
+    var rows = vec(ref ErrorInfo)[
+        err_row(
+            "E0002",
+            "tab in indentation",
+            "A tab appeared in leading indentation. Ocelot indentation is space-based; replace the tab with spaces."
+        ),
+        err_row(
+            "E0003",
+            "inconsistent dedent",
+            "A dedent did not line up with an enclosing indentation level. Line the statement up with an earlier block."
+        ),
+        err_row(
+            "E0004",
+            "malformed numeric literal",
+            "A hexadecimal, binary, integer, or float literal could not be parsed. Check the digits, prefix, and suffix."
+        ),
+        err_row(
+            "E0005",
+            "unterminated string literal",
+            "A string literal was not closed before the end of the line. Add the closing quote or use a valid escape sequence."
+        ),
+        err_row(
+            "E0006",
+            "malformed rune literal",
+            "A rune literal was malformed, non-scalar, or unterminated, or a `\\u{...}` escape was invalid. Use exactly one Unicode scalar value."
+        ),
+        err_row(
+            "E0007",
+            "unexpected character",
+            "The lexer found a character that cannot start a token. Remove it or write it inside a string or rune literal."
+        ),
+        err_row(
+            "E0100",
+            "expected a token",
+            "The parser expected a specific token here. The surrounding construct is incomplete or has an extra token."
+        ),
+        err_row(
+            "E0101",
+            "expected an identifier",
+            "The parser expected an identifier or member name. Names cannot be keywords or literals."
+        ),
+        err_row(
+            "E0102",
+            "malformed expression or type",
+            "The parser could not build a complete expression or type. Check parentheses, commas, and operators on this line."
+        ),
+        err_row(
+            "E0103",
+            "parameter is missing a type",
+            "Every function parameter needs a type. Write `name Type` in the parameter list."
+        ),
+        err_row(
+            "E0200",
+            "duplicate definition",
+            "A type, enum, or constant with this name already exists in the module. Rename or remove the duplicate."
+        ),
+        err_row(
+            "E0201",
+            "unknown type",
+            "A type name did not resolve. Import its module or declare the type before using it."
+        ),
+        err_row(
+            "E0202",
+            "unknown name",
+            "An unknown name, function, builtin, or external function was used. Check spelling and imports; builtins start with `:`."
+        ),
+        err_row(
+            "E0205",
+            "bad program shape",
+            "The program has no `main`, has an invalid `main`, or combines top-level statements with an explicit `main`."
+        ),
+        err_row(
+            "E0206",
+            "bad `main` return type",
+            "`main` must return nothing or an integer. Remove the value or return an integer exit status."
+        ),
+        err_row(
+            "E0207",
+            "constant depends on itself",
+            "A constant initializer refers to the constant being defined. Break the cycle."
+        ),
+        err_row(
+            "E0208",
+            "initializer is not constant",
+            "A constant initializer is not a compile-time constant. Use literals, other constants, `:embed`, or `:build`."
+        ),
+        err_row(
+            "E0209",
+            "type-argument arity",
+            "`vec`, `Future`, `ptr`, `chan`, `atomic`, `lock`, and `ref` each take a fixed number of type arguments."
+        ),
+        err_row(
+            "E0211",
+            "`Self` outside an instance",
+            "`Self` is only valid inside `inst Trait of Type`. Use the concrete type name instead."
+        ),
+        err_row(
+            "E0212",
+            "type-argument count",
+            "A function, struct, or enum received the wrong number of type arguments."
+        ),
+        err_row(
+            "E0213",
+            "type inference failed",
+            "Not all type arguments could be inferred, or an instance generic was left unbound. Add explicit type arguments or annotations."
+        ),
+        err_row(
+            "E0214",
+            "enum needs type arguments",
+            "This generic enum requires type arguments before it can be used as a type or value."
+        ),
+        err_row(
+            "E0215",
+            "missing enum variant",
+            "The enum has no variant with this name. Check the enum declaration and spelling."
+        ),
+        err_row(
+            "E0216",
+            "payload variant used bare",
+            "A variant with a payload must be called with a value; it cannot be used as a bare enum value."
+        ),
+        err_row(
+            "E0277",
+            "trait bound not satisfied",
+            "A type does not satisfy a `where` clause requirement. Implement the trait for the type or pass a value of a supported type."
+        ),
+        err_row(
+            "E0300",
+            "`var` needs a value",
+            "A `var` declaration needs either a type or an initializer. An `else` block also needs an initializer to unwrap."
+        ),
+        err_row(
+            "E0301",
+            "missing return value",
+            "A function that declares a non-`void` return type reached a path without returning a value."
+        ),
+        err_row(
+            "E0303",
+            "`break` or `continue` outside a loop",
+            "Loop-control statements may only appear inside a `for`, `while`, or `par for` body."
+        ),
+        err_row(
+            "E0304",
+            "unknown assignment target",
+            "The left side of an assignment is not a declared local. Declare it with `var` first."
+        ),
+        err_row(
+            "E0305",
+            "`range` arity",
+            "`range` expects one or two arguments, such as `range(n)` or `range(start, end)`."
+        ),
+        err_row(
+            "E0306",
+            "loop iterable is not `range`",
+            "A `for` loop currently requires a `range(...)` expression as its iterable."
+        ),
+        err_row(
+            "E0307",
+            "constant index out of range",
+            "A compile-time index is outside the bounds of the constant vector or array."
+        ),
+        err_row(
+            "E0308",
+            "type mismatch",
+            "An expression has the wrong type, is not indexable, or contains an out-of-range literal. The labels show expected and found types."
+        ),
+        err_row(
+            "E0309",
+            "missing field or member",
+            "The value's type has no field or member with this name. Check the declaration or access the right value."
+        ),
+        err_row(
+            "E0310",
+            "`alloc` was replaced",
+            "`alloc` and `alloc_uninit` are reserved for compatibility. Use `:mem.alloc` or `:mem.allocu` with a type argument."
+        ),
+        err_row(
+            "E0311",
+            "value is not callable",
+            "A generic function was used as a value, or this expression is not a callable function value."
+        ),
+        err_row(
+            "E0313",
+            "builtin argument error",
+            "A prelude builtin received the wrong number or kind of arguments. Check its signature."
+        ),
+        err_row(
+            "E0314",
+            "constructor or allocator arity",
+            "A constructor or allocator received the wrong number of arguments, or `allocu` was used with a pointer-containing type."
+        ),
+        err_row(
+            "E0315",
+            "missing method",
+            "The receiver's type has no method with this name. Check the method and its trait instance."
+        ),
+        err_row(
+            "E0316",
+            "builtin method argument error",
+            "A builtin method such as `push`, `pop`, or `get` received the wrong arguments."
+        ),
+        err_row(
+            "E0317",
+            "`make` on an enum",
+            "`make` of an enum expects exactly one value argument for the selected variant."
+        ),
+        err_row(
+            "E0318",
+            "`make` target is not a type",
+            "`make` expects a struct or enum type. It cannot construct primitives or vectors."
+        ),
+        err_row(
+            "E0319",
+            "struct field count mismatch",
+            "A struct constructor or literal supplied a different number of fields than the struct declares."
+        ),
+        err_row(
+            "E0320",
+            "list element type mismatch",
+            "Elements of a list literal have different types. Make every element the same type."
+        ),
+        err_row(
+            "E0321",
+            "call arity mismatch",
+            "A call or constructor received the wrong number of arguments, or an invalid constructor was used."
+        ),
+        err_row(
+            "E0322",
+            "struct type-argument count",
+            "A struct constructor received the wrong number of type arguments."
+        ),
+        err_row(
+            "E0323",
+            "bad `?` propagation",
+            "`?` requires a `Result`, and the propagated error type must match the function's error type."
+        ),
+        err_row(
+            "E0324",
+            "bad `else` unwrapping",
+            "`else` can only unwrap an `Option` or `Result`. Check the expression's type."
+        ),
+        err_row(
+            "E0325",
+            "`match` on a non-enum",
+            "`match` currently requires an enum value. Use `if` for other values."
+        ),
+        err_row(
+            "E0326",
+            "variant or spread error",
+            "A variant was not found in the enum, or a spread expression is invalid here."
+        ),
+        err_row(
+            "E0327",
+            "pattern or pack error",
+            "A pattern, pack index, or spread is malformed or refers to the wrong value."
+        ),
+        err_row(
+            "E0328",
+            "variadic or prelude error",
+            "A variadic parameter mismatch occurred, or a required prelude enum or variant is missing."
+        ),
+        err_row(
+            "E0401",
+            "cannot read a module",
+            "A source file or module could not be read. `use some/module` loads `some/module.oc` relative to the importing file or a dependency root."
+        ),
+        err_row(
+            "E0402",
+            "qualified name not visible",
+            "A qualified name is private to its module or does not exist. Only exported items are visible outside their module."
+        ),
+        err_row(
+            "E0403",
+            "duplicate import",
+            "A module was imported more than once in the same file. Remove the duplicate `use`."
+        ),
+        err_row(
+            "E0404",
+            "module import cycle",
+            "Module imports form a cycle. Break the cycle by moving shared items into a third module."
+        ),
+        err_row(
+            "E0405",
+            "module name conflict",
+            "One module name refers to two different files. Rename one import with a distinct path."
+        ),
+        err_row(
+            "E0406",
+            "`std` must name a module",
+            "`std` is reserved and cannot be imported alone. Write `use std/stdio`, `use std/json`, and so on."
+        ),
+        err_row(
+            "E0407",
+            "standard library not found",
+            "The compiler cannot find the ocelib directory. Place it beside the executable or set `OCELIB`."
+        ),
+        err_row(
+            "E0412",
+            "parallel write to shared state",
+            "A `par` body may only write through the loop index, to a `reduce` variable, or through `atomic`/`lock`. It also cannot read state written in another iteration."
+        ),
+        err_row(
+            "E0413",
+            "reduction variable is undefined",
+            "The variable named by a `reduce` clause must be declared before the loop."
+        ),
+        err_row(
+            "E0414",
+            "`spawn` inside a parallel loop",
+            "Move `spawn` outside the loop so the task graph stays bounded."
+        ),
+        err_row(
+            "E0415",
+            "`join` inside a parallel loop",
+            "A future must be joined once, outside the loop."
+        ),
+        err_row(
+            "E0416",
+            "nested parallel construct",
+            "A `par for` or `par` block cannot contain another parallel loop or block."
+        ),
+        err_row(
+            "E0417",
+            "runtime or external call in `par`",
+            "A runtime or external call in a `par for` body is rejected because the compiler cannot prove it is free of shared writes."
+        ),
+        err_row(
+            "E0421",
+            "`pure fn` performs an effect",
+            "A pure function may only call other pure functions and may not mutate shared state, use I/O, spawn, or join."
+        ),
+        err_row(
+            "E0423",
+            "future joined twice",
+            "`join()` consumes a future; each future must be joined exactly once and never used afterwards."
+        ),
+        err_row(
+            "E0424",
+            "`with` expects a lock",
+            "The value after `with` must have type `lock(T)`."
+        ),
+        err_row(
+            "E0425",
+            "control flow escapes `with`",
+            "A `with` block holds its lock until the end of the block, so `return`, `break`, and `continue` cannot escape it."
+        ),
+        err_row(
+            "E0426",
+            "control flow escapes `defer`",
+            "Deferred statements run when the enclosing block exits, so they cannot `return`, `break`, or `continue`."
+        ),
+        err_row(
+            "E0900",
+            "non-constant `static if`",
+            "A `static if` condition must be a compile-time constant. Use literals, constants, `target.os`, or `target.arch`."
+        ),
+        err_row(
+            "E0901",
+            "compile-time evaluation failed",
+            "A compile-time expression failed while being evaluated, for example through overflow or recursion limits."
+        ),
+        err_row(
+            "E0902",
+            "non-constant `static for` range",
+            "A `static for` loop requires a constant `range(...)` with a constant `i32` loop bound."
+        ),
+        err_row(
+            "E0903",
+            "static assertion failed",
+            "A `static assert` condition was false or not constant, or a comprehension range was not constant."
+        ),
+        err_row(
+            "E0904",
+            "embedded file cannot be read",
+            "`:embed(\"path\")` expects a string literal and reads the file at compile time relative to the source file that contains the call."
+        ),
+        err_row(
+            "E0905",
+            "build information unavailable",
+            "`:build` reads the package version, target platform, VCS hash, and `[computed.attribs]` entries from ocelot.toml. It is only available inside a project, and computed commands may not use redirection, command separators, or `rm`."
+        )
+    ]
+    if util.trim_text(code) == "":
+        var out = vec(u8)(0)
+        util.push_text(out, "error codes:\n")
+        for i in range(rows.len):
+            util.push_text(
+                out,
+                "  " + rows[i].code + "  " + rows[i].summary + "\n"
+            )
+        util.push_text(out, "\nrun `ocelot explain CODE` for the long form.\n")
+        return out.to_str()
     var wanted = util.trim_text(code)
-    var infos = error_infos()
-    for i in range(infos.len):
-        if infos[i].code == wanted:
-            return infos[i].code + ": " + infos[i].summary + "\n" + infos[i].details
+    for i in range(rows.len):
+        if rows[i].code == wanted:
+            return rows[i].code + ": " + rows[i].summary + "\n" + rows[i].details
     return "No long-form explanation is available for " + code + "."
 
 fn explain_command(code str) i32:
-    if util.trim_text(code) == "":
-        print(error_table())
-        return 0
-    print(explain(code))
+    print(error_report(code))
     return 0
 
 fn usage():

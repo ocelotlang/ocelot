@@ -955,9 +955,7 @@ fn detect_author() vec(str):
     return vec1("unknown")
 
 fn vec1(value str) vec(str):
-    var out = vec(str)(0)
-    out.push(value)
-    return out
+    return vec(str)[value]
 
 export fn init(request ref InitRequest) Result(i32, Err):
     var root = request.dir
@@ -1713,14 +1711,12 @@ test "project discovery and sources":
         assert false
         return
     assert util.str_index(ignore, "lib/") >= 0
-    var patterns = vec(str)(0)
-    patterns.push("src/*.c")
+    var patterns = vec(str)["src/*.c"]
     var found = collect_sources(root, patterns) else:
         assert false
         return
     assert found.len == 1
-    var recursive = vec(str)(0)
-    recursive.push("src/**/*.c")
+    var recursive = vec(str)["src/**/*.c"]
     var all = collect_sources(root, recursive) else:
         assert false
         return

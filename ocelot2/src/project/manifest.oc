@@ -1,7 +1,7 @@
 ## ocelot.toml, ocelot.lock, and build-profile handling for the self-hosted driver.
 
 use ../util
-use toml
+use std/toml
 use std/string
 
 const COMPILER_VERSION = "0.1.0"
@@ -228,40 +228,52 @@ export fn external_config_set(
 ):
     util.map_set(ref ExternalDependency)(configs, name, dep)
 
-fn str_or(sec ref toml.Section, key str) Result(str, Err):
-    var raw = toml.get(sec, key)
-    match raw:
+fn entries_string(entries vec(toml.Entry), key str) Result(str, Err):
+    match toml.find_entry(entries, key):
         Some(value):
-            return toml.string_value(value)
+            match toml.as_string(value):
+                Some(text):
+                    return Fine(text)
+                None:
+                    return Err.Message("`" + key + "` must be a string")
         None:
             return Fine("")
 
-fn strings_or(sec ref toml.Section, key str) Result(vec(str), Err):
-    var raw = toml.get(sec, key)
-    match raw:
+fn entries_strings(entries vec(toml.Entry), key str) Result(vec(str), Err):
+    match toml.find_entry(entries, key):
         Some(value):
-            return toml.string_array(value)
+            match toml.as_strings(value):
+                Some(values):
+                    return Fine(values)
+                None:
+                    return Err.Message("`" + key + "` must be an array of strings")
         None:
             return Fine(vec(str)(0))
 
-fn bool_or(sec ref toml.Section, key str, fallback bool) Result(bool, Err):
-    var raw = toml.get(sec, key)
-    match raw:
+fn entries_bool(entries vec(toml.Entry), key str, fallback bool) Result(bool, Err):
+    match toml.find_entry(entries, key):
         Some(value):
-            return toml.bool_value(value)
+            match toml.as_bool(value):
+                Some(flag):
+                    return Fine(flag)
+                None:
+                    return Err.Message("`" + key + "` must be a boolean")
         None:
             return Fine(fallback)
 
-fn int_or(sec ref toml.Section, key str, fallback i64) Result(i64, Err):
-    var raw = toml.get(sec, key)
-    match raw:
+fn entries_int(entries vec(toml.Entry), key str, fallback i64) Result(i64, Err):
+    match toml.find_entry(entries, key):
         Some(value):
-            return toml.int_value(value)
+            match toml.as_int(value):
+                Some(number):
+                    return Fine(number)
+                None:
+                    return Err.Message("`" + key + "` must be an integer")
         None:
             return Fine(fallback)
 
-fn has(sec ref toml.Section, key str) bool:
-    match toml.get(sec, key):
+fn entries_has(entries vec(toml.Entry), key str) bool:
+    match toml.find_entry(entries, key):
         Some(_):
             return true
         None:
@@ -420,146 +432,159 @@ export fn sanitize_name(name str) str:
         return prefix.to_str()
     return out.to_str()
 
-fn parse_dependency(raw str) Result(ref Dependency, Err):
+fn parse_dependency_entries(entries vec(toml.Entry)) Result(ref Dependency, Err):
     var dep = dependency_new()
-    var text = string.trim(raw)
-    if toml.starts_object(text):
-        var sec = toml.parse_inline(text)?
-        dep.url = str_or(sec, "url")?
-        if dep.url == "":
-            dep.url = str_or(sec, "git")?
-        if dep.url == "":
-            return Err.Message("dependency is missing `url`")
-        dep.rev = str_or(sec, "rev")?
-        if dep.rev == "":
-            dep.rev = str_or(sec, "branch")?
-        dep.tag = str_or(sec, "tag")?
-        dep.vcs = str_or(sec, "vcs")?
-        return Fine(dep)
-    dep.url = toml.string_value(text)?
-    return Fine(dep)
-
-fn parse_dependency_table(sec ref toml.Section) Result(ref Dependency, Err):
-    var dep = dependency_new()
-    dep.url = str_or(sec, "url")?
+    dep.url = entries_string(entries, "url")?
     if dep.url == "":
-        dep.url = str_or(sec, "git")?
+        dep.url = entries_string(entries, "git")?
     if dep.url == "":
         return Err.Message("dependency is missing `url`")
-    dep.rev = str_or(sec, "rev")?
+    dep.rev = entries_string(entries, "rev")?
     if dep.rev == "":
-        dep.rev = str_or(sec, "branch")?
-    dep.tag = str_or(sec, "tag")?
-    dep.vcs = str_or(sec, "vcs")?
+        dep.rev = entries_string(entries, "branch")?
+    dep.tag = entries_string(entries, "tag")?
+    dep.vcs = entries_string(entries, "vcs")?
     return Fine(dep)
 
-fn parse_external_table(sec ref toml.Section) Result(ref ExternalDependency, Err):
+fn parse_dependency_value(value toml.Value) Result(ref Dependency, Err):
+    match toml.as_string(value):
+        Some(url):
+            var dep = dependency_new()
+            dep.url = url
+            return Fine(dep)
+        None:
+            match toml.as_entries(value):
+                Some(entries):
+                    return parse_dependency_entries(entries)
+                None:
+                    return Err.Message(
+                        "dependency must be a URL string or an inline table"
+                    )
+
+fn parse_external_entries(entries vec(toml.Entry)) Result(ref ExternalDependency, Err):
     var dep = external_new()
-    dep.url = str_or(sec, "url")?
+    dep.url = entries_string(entries, "url")?
     if dep.url == "":
-        dep.url = str_or(sec, "git")?
+        dep.url = entries_string(entries, "git")?
     if dep.url == "":
         return Err.Message("external dependency is missing `url`")
-    dep.rev = str_or(sec, "rev")?
+    dep.rev = entries_string(entries, "rev")?
     if dep.rev == "":
-        dep.rev = str_or(sec, "branch")?
-    dep.tag = str_or(sec, "tag")?
-    dep.vcs = str_or(sec, "vcs")?
-    dep.cc = str_or(sec, "cc")?
-    dep.cxx = str_or(sec, "cxx")?
-    dep.objc = str_or(sec, "objc")?
-    dep.objcxx = str_or(sec, "objcxx")?
-    dep.cflags = strings_or(sec, "cflags")?
-    dep.sources = strings_or(sec, "sources")?
-    dep.include = strings_or(sec, "include")?
-    dep.build = str_or(sec, "build")?
-    dep.ldflags = strings_or(sec, "ldflags")?
-    dep.lib = str_or(sec, "lib")?
+        dep.rev = entries_string(entries, "branch")?
+    dep.tag = entries_string(entries, "tag")?
+    dep.vcs = entries_string(entries, "vcs")?
+    dep.cc = entries_string(entries, "cc")?
+    dep.cxx = entries_string(entries, "cxx")?
+    dep.objc = entries_string(entries, "objc")?
+    dep.objcxx = entries_string(entries, "objcxx")?
+    dep.cflags = entries_strings(entries, "cflags")?
+    dep.sources = entries_strings(entries, "sources")?
+    dep.include = entries_strings(entries, "include")?
+    dep.build = entries_string(entries, "build")?
+    dep.ldflags = entries_strings(entries, "ldflags")?
+    dep.lib = entries_string(entries, "lib")?
     if dep.lib != "":
         if dep.lib == "." or dep.lib == ".." or util.str_index(dep.lib, "/") >= 0
             or util.str_index(dep.lib, "\\") >= 0 or util.str_index(dep.lib, ":") >= 0:
             return Err.Message("external dependency `lib` must be a simple library name")
     return Fine(dep)
 
-fn parse_external_inline(raw str) Result(ref ExternalDependency, Err):
-    var sec = toml.parse_inline(raw)?
-    return parse_external_table(sec)
+fn parse_external_value(value toml.Value) Result(ref ExternalDependency, Err):
+    match toml.as_entries(value):
+        Some(entries):
+            return parse_external_entries(entries)
+        None:
+            return Err.Message("external dependency must be a table")
 
 fn must_name(name str) Result(bool, Err):
     return validate_package_name(name)
 
 export fn parse(text str) Result(ref Manifest, Err):
-    var doc = 0 as ref toml.Doc
     match toml.parse(text):
-        Fine(value):
-            doc = value
+        Fine(doc):
+            return parse_document(doc, text)
         Err(e):
             return Err(e)
+
+fn parse_document(doc toml.Document, text str) Result(ref Manifest, Err):
     var m = manifest_new()
     m.source = text
 
-    var pkg = toml.section(doc, "package")
-    if pkg != 0 as ref toml.Section:
-        m.package.name = str_or(pkg, "name")?
-        m.package.version = str_or(pkg, "version")?
-        m.package.authors = strings_or(pkg, "authors")?
-        m.package.license = str_or(pkg, "license")?
-        m.package.entry = str_or(pkg, "entry")?
-        m.package.ocelot_min = str_or(pkg, "ocelot-min")?
-        var kind_value = str_or(pkg, "type")?
-        m.package.kind = parse_kind(kind_value)?
-        if m.package.name != "":
-            must_name(m.package.name)?
-        if m.package.entry != "":
-            validate_entry_path(m.package.entry)?
-        match toml.get(pkg, "ocelot"):
-            Some(raw):
-                var value = string.trim(raw)
-                if toml.starts_object(value):
-                    var table = toml.parse_inline(value)?
-                    m.package.ocelot = str_or(table, "version")?
-                    var minimum = str_or(table, "min")?
-                    if minimum == "":
-                        minimum = str_or(table, "minimum")?
-                    if minimum != "":
-                        m.package.ocelot_min = minimum
-                else:
-                    m.package.ocelot = toml.string_value(value)?
-            None:
-                pass
+    match toml.table(doc, "package"):
+        Some(pkg):
+            m.package.name = entries_string(pkg.entries, "name")?
+            m.package.version = entries_string(pkg.entries, "version")?
+            m.package.authors = entries_strings(pkg.entries, "authors")?
+            m.package.license = entries_string(pkg.entries, "license")?
+            m.package.entry = entries_string(pkg.entries, "entry")?
+            m.package.ocelot_min = entries_string(pkg.entries, "ocelot-min")?
+            var kind_value = entries_string(pkg.entries, "type")?
+            m.package.kind = parse_kind(kind_value)?
+            if m.package.name != "":
+                must_name(m.package.name)?
+            if m.package.entry != "":
+                validate_entry_path(m.package.entry)?
+            match toml.find_entry(pkg.entries, "ocelot"):
+                Some(value):
+                    match toml.as_string(value):
+                        Some(pin):
+                            m.package.ocelot = pin
+                        None:
+                            match toml.as_entries(value):
+                                Some(entries):
+                                    m.package.ocelot = entries_string(
+                                        entries,
+                                        "version"
+                                    )?
+                                    var minimum = entries_string(entries, "min")?
+                                    if minimum == "":
+                                        minimum = entries_string(entries, "minimum")?
+                                    if minimum != "":
+                                        m.package.ocelot_min = minimum
+                                None:
+                                    return Err.Message(
+                                        "[package] `ocelot` must be a string or a table"
+                                    )
+                None:
+                    pass
+        None:
+            pass
 
-    for i in range(doc.sections.len):
-        var sec = doc.sections[i]
+    for i in range(doc.tables.len):
+        var sec = doc.tables[i]
         if sec.name == "bin":
             for j in range(sec.entries.len):
                 var entry = sec.entries[j]
-                var name = toml.string_value(entry.value)?
-                validate_output_name(name)?
-                if entry.key == "default" or entry.key == "name":
-                    m.bin.default_name = name
-                else:
-                    util.map_set(str)(m.bin.by_os, entry.key, name)
+                match toml.as_string(entry.value):
+                    Some(name):
+                        validate_output_name(name)?
+                        if entry.key == "default" or entry.key == "name":
+                            m.bin.default_name = name
+                        else:
+                            util.map_set(str)(m.bin.by_os, entry.key, name)
+                    None:
+                        return Err.Message("[bin] `" + entry.key + "` must be a string")
         elif sec.name == "build":
             var build = m.build
-            build.cc = str_or(sec, "cc")?
-            build.cxx = str_or(sec, "cxx")?
-            build.objc = str_or(sec, "objc")?
-            build.objcxx = str_or(sec, "objcxx")?
-            build.cflags = strings_or(sec, "cflags")?
-            build.ldflags = strings_or(sec, "ldflags")?
-            build.native = bool_or(sec, "native", false)?
-            build.native_set = has(sec, "native")
-            if has(sec, "opt"):
-                build.opt = int_or(sec, "opt", 0)? as i32
+            build.cc = entries_string(sec.entries, "cc")?
+            build.cxx = entries_string(sec.entries, "cxx")?
+            build.objc = entries_string(sec.entries, "objc")?
+            build.objcxx = entries_string(sec.entries, "objcxx")?
+            build.cflags = entries_strings(sec.entries, "cflags")?
+            build.ldflags = entries_strings(sec.entries, "ldflags")?
+            build.native = entries_bool(sec.entries, "native", false)?
+            build.native_set = entries_has(sec.entries, "native")
+            if entries_has(sec.entries, "opt"):
+                build.opt = entries_int(sec.entries, "opt", 0)? as i32
                 build.opt_set = true
         elif util.starts_with(sec.name, "profile."):
             var profile = profile_new()
-            profile.opt = int_or(sec, "opt", 0)? as i32
-            profile.opt_set = has(sec, "opt")
-            profile.cflags = strings_or(sec, "cflags")?
-            profile.ldflags = strings_or(sec, "ldflags")?
-            profile.native = bool_or(sec, "native", false)?
-            profile.native_set = has(sec, "native")
+            profile.opt = entries_int(sec.entries, "opt", 0)? as i32
+            profile.opt_set = entries_has(sec.entries, "opt")
+            profile.cflags = entries_strings(sec.entries, "cflags")?
+            profile.ldflags = entries_strings(sec.entries, "ldflags")?
+            profile.native = entries_bool(sec.entries, "native", false)?
+            profile.native_set = entries_has(sec.entries, "native")
             util.map_set(ref Profile)(
                 m.profiles,
                 util.str_sub(sec.name, 8, sec.name.len as i32),
@@ -569,19 +594,19 @@ export fn parse(text str) Result(ref Manifest, Err):
             for j in range(sec.entries.len):
                 var entry = sec.entries[j]
                 must_name(entry.key)?
-                var dep = parse_dependency(entry.value)?
+                var dep = parse_dependency_value(entry.value)?
                 util.map_set(ref Dependency)(m.dependencies, entry.key, dep)
         elif util.starts_with(sec.name, "dependencies."):
             var name = util.str_sub(sec.name, 13, sec.name.len as i32)
             must_name(name)?
-            var dep = parse_dependency_table(sec)?
+            var dep = parse_dependency_entries(sec.entries)?
             util.map_set(ref Dependency)(m.dependencies, name, dep)
         elif sec.name == "external" or sec.name == "external-dependencies"
             or sec.name == "external-deps":
             for j in range(sec.entries.len):
                 var entry = sec.entries[j]
                 must_name(entry.key)?
-                var dep = parse_external_inline(entry.value)?
+                var dep = parse_external_value(entry.value)?
                 if util.map_has(ref ExternalDependency)(m.external, entry.key):
                     return Err.Message(
                         "external dependency `" + entry.key + "` is defined twice"
@@ -590,28 +615,28 @@ export fn parse(text str) Result(ref Manifest, Err):
         elif util.starts_with(sec.name, "external."):
             var name = util.str_sub(sec.name, 9, sec.name.len as i32)
             must_name(name)?
-            var dep = parse_external_table(sec)?
+            var dep = parse_external_entries(sec.entries)?
             if util.map_has(ref ExternalDependency)(m.external, name):
                 return Err.Message("external dependency `" + name + "` is defined twice")
             util.map_set(ref ExternalDependency)(m.external, name, dep)
         elif util.starts_with(sec.name, "external-dependencies."):
             var name = util.str_sub(sec.name, 22, sec.name.len as i32)
             must_name(name)?
-            var dep = parse_external_table(sec)?
+            var dep = parse_external_entries(sec.entries)?
             if util.map_has(ref ExternalDependency)(m.external, name):
                 return Err.Message("external dependency `" + name + "` is defined twice")
             util.map_set(ref ExternalDependency)(m.external, name, dep)
         elif util.starts_with(sec.name, "external-deps."):
             var name = util.str_sub(sec.name, 14, sec.name.len as i32)
             must_name(name)?
-            var dep = parse_external_table(sec)?
+            var dep = parse_external_entries(sec.entries)?
             if util.map_has(ref ExternalDependency)(m.external, name):
                 return Err.Message("external dependency `" + name + "` is defined twice")
             util.map_set(ref ExternalDependency)(m.external, name, dep)
         elif sec.name == "computed.attribs":
             for j in range(sec.entries.len):
                 var entry = sec.entries[j]
-                var command = toml.string_value(entry.value)?
+                var command = entries_string(sec.entries, entry.key)?
                 util.map_set(str)(m.computed, entry.key, command)
     return Fine(m)
 
@@ -835,45 +860,45 @@ export fn resolve_build_settings(
         settings.cflags.push("-march=native")
     return Fine(settings)
 
-fn lock_dep_from(sec ref toml.Section, section str) Result(ref LockDep, Err):
+fn lock_dep_entries(entries vec(toml.Entry), section str) Result(ref LockDep, Err):
     var dep = lock_dep_new()
-    dep.url = str_or(sec, "url")?
+    dep.url = entries_string(entries, "url")?
     if dep.url == "":
         return Err.Message("[" + section + "] is missing `url`")
-    dep.vcs = str_or(sec, "vcs")?
+    dep.vcs = entries_string(entries, "vcs")?
     if dep.vcs == "":
         return Err.Message("[" + section + "] is missing `vcs`")
-    dep.rev = str_or(sec, "rev")?
-    dep.tag = str_or(sec, "tag")?
-    dep.commit = str_or(sec, "commit")?
+    dep.rev = entries_string(entries, "rev")?
+    dep.tag = entries_string(entries, "tag")?
+    dep.commit = entries_string(entries, "commit")?
     if dep.commit == "":
         return Err.Message("[" + section + "] is missing `commit`")
     return Fine(dep)
 
 export fn lockfile_parse(text str) Result(ref Lockfile, Err):
-    var doc = 0 as ref toml.Doc
     match toml.parse(text):
-        Fine(value):
-            doc = value
+        Fine(doc):
+            return lockfile_document(doc)
         Err(e):
             return Err(e)
+
+fn lockfile_document(doc toml.Document) Result(ref Lockfile, Err):
     var lock = lockfile_new()
-    var root = doc.sections[0]
-    lock.version = int_or(root, "version", 1)? as i32
-    lock.ocelot = str_or(root, "ocelot")?
-    for i in range(doc.sections.len):
-        var sec = doc.sections[i]
+    lock.version = entries_int(doc.root, "version", 1)? as i32
+    lock.ocelot = entries_string(doc.root, "ocelot")?
+    for i in range(doc.tables.len):
+        var sec = doc.tables[i]
         if util.starts_with(sec.name, "dependencies."):
             var name = util.str_sub(sec.name, 13, sec.name.len as i32)
             if name == "":
                 return Err.Message("[" + sec.name + "] has an empty dependency name")
-            var dep = lock_dep_from(sec, sec.name)?
+            var dep = lock_dep_entries(sec.entries, sec.name)?
             util.map_set(ref LockDep)(lock.dependencies, name, dep)
         elif util.starts_with(sec.name, "external."):
             var name = util.str_sub(sec.name, 9, sec.name.len as i32)
             if name == "":
                 return Err.Message("[" + sec.name + "] has an empty dependency name")
-            var dep = lock_dep_from(sec, sec.name)?
+            var dep = lock_dep_entries(sec.entries, sec.name)?
             util.map_set(ref LockDep)(lock.external, name, dep)
     return Fine(lock)
 
@@ -946,6 +971,19 @@ type Bounds:
     end   i32
     found bool
 
+fn normalize_name(name str) str:
+    var parts = string.split(name, ".")
+    var out = vec(str)(0)
+    for i in range(parts.len):
+        var part = string.trim(parts[i])
+        if part.len >= 2:
+            var first = part.ptr()[0]
+            var last = part.ptr()[part.len - 1]
+            if (first == 34 and last == 34) or (first == 39 and last == 39):
+                part = util.str_sub(part, 1, part.len as i32 - 1)
+        out.push(part)
+    return string.join(out, ".")
+
 fn header_name(line str) str:
     var text = string.trim(line)
     if text.len < 2:
@@ -955,7 +993,7 @@ fn header_name(line str) str:
         return ""
     if text.len >= 2 and data[1] == 91:
         return ""
-    return toml.normalize_name(util.str_sub(text, 1, text.len as i32 - 1))
+    return normalize_name(util.str_sub(text, 1, text.len as i32 - 1))
 
 fn find_bounds(lines vec(str), header str) ref Bounds:
     var start = -1
@@ -1015,7 +1053,7 @@ fn remove_key_from_section(text str, section str, key str) Result(str, Err):
         var eq = util.str_index(trimmed, "=")
         if eq < 0:
             continue
-        var left = toml.normalize_name(util.str_sub(trimmed, 0, eq))
+        var left = normalize_name(util.str_sub(trimmed, 0, eq))
         if left == key:
             at = i
             break
@@ -1325,7 +1363,7 @@ test "manifest edits":
     assert util.str_index(updated, "lib = {") < 0
     var ext = external_new_entry()
     ext.url = "https://example.com/c.git"
-    ext.sources.push("src/*.c")
+    ext.sources = vec(str)["src/*.c"]
     var inserted = insert_external(updated, "c-lib", ext) else:
         assert false
         return

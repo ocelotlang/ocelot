@@ -27,6 +27,7 @@ export enum Value:
     Float(f64)
     Bool(bool)
     Array(vec(Value))
+    Table(vec(Entry))
 
 export type Document:
     ## Represents a `Document` value.
@@ -284,6 +285,69 @@ fn numeric_start(text str) bool:
         c = data[1]
     return c >= 48 and c <= 57
 
+fn split_top_level(text str, sep u8) vec(str):
+    ## Splits text at a separator that is not nested or quoted.
+    var out = vec(str)(0)
+    var data = text.ptr()
+    var start usize = 0
+    var single = false
+    var double = false
+    var escaped = false
+    var square = 0
+    var brace = 0
+    for i in range(text.len):
+        var c = data[i]
+        if double:
+            if escaped:
+                escaped = false
+            elif c == 92:
+                escaped = true
+            elif c == 34:
+                double = false
+        elif single:
+            if c == 39:
+                single = false
+        elif c == 34:
+            double = true
+        elif c == 39:
+            single = true
+        elif c == 91:
+            square += 1
+        elif c == 93:
+            if square > 0:
+                square -= 1
+        elif c == 123:
+            brace += 1
+        elif c == 125:
+            if brace > 0:
+                brace -= 1
+        elif c == sep and square == 0 and brace == 0:
+            out.push(trim(slice_str(text, start, i)))
+            start = i + 1
+    out.push(trim(slice_str(text, start, text.len)))
+    return out
+
+fn parse_inline_table(text str) Result(Value, Err):
+    ## Parses a single-line inline table.
+    if text.len < 2 or first(text) != 123 or last(text) != 125:
+        return Err.Message("expected an inline table")
+    var inner = slice_str(text, 1, text.len - 1)
+    var parts = split_top_level(inner, 44)
+    var entries = vec(Entry)(0)
+    for i in range(parts.len):
+        var part = parts[i]
+        if part.len == 0:
+            continue
+        var at = find_assign(part)
+        if at < 0:
+            return Err.Message("expected `key = value` in inline table")
+        var key = trim(slice_str(part, 0, at as usize))
+        var value = parse_value(slice_str(part, (at as usize) + 1, part.len))?
+        if key.len == 0:
+            return Err.Message("empty key in inline table")
+        entries.push(Entry(key, value))
+    return Fine(Value.Table(entries))
+
 fn parse_value(text str) Result(Value, Err):
     ## Parses one value.
     var value = trim(text)
@@ -295,6 +359,8 @@ fn parse_value(text str) Result(Value, Err):
         return Fine(Value.Str(s))
     if c == 91:
         return parse_array(value)
+    if c == 123:
+        return parse_inline_table(value)
     if value == "true":
         return Fine(Value.Bool(true))
     if value == "false":
@@ -324,14 +390,57 @@ fn find_table(tables vec(Table), name str) i32:
             return i as i32
     return -1
 
+fn value_balanced(text str) bool:
+    ## Reports whether brackets, braces, and quotes in a value are balanced.
+    var data = text.ptr()
+    var single = false
+    var double = false
+    var escaped = false
+    var square = 0
+    var brace = 0
+    for i in range(text.len):
+        var c = data[i]
+        if double:
+            if escaped:
+                escaped = false
+            elif c == 92:
+                escaped = true
+            elif c == 34:
+                double = false
+        elif single:
+            if c == 39:
+                single = false
+        elif c == 34:
+            double = true
+        elif c == 39:
+            single = true
+        elif c == 91:
+            square += 1
+        elif c == 93:
+            square -= 1
+        elif c == 123:
+            brace += 1
+        elif c == 125:
+            brace -= 1
+    return !single and !double and square <= 0 and brace <= 0
+
 export fn parse(text str) Result(Document, Err):
     ## Parses a value from text.
     var lines = split_lines(text)
     var root = vec(Entry)(0)
     var tables = vec(Table)(0)
     var current i32 = -1
+    var pending = ""
     for i in range(lines.len):
         var line = lines[i].text
+        if pending.len == 0:
+            pending = line
+        else:
+            pending = pending + " " + line
+        if !value_balanced(pending):
+            continue
+        line = pending
+        pending = ""
         if first(line) == 91:
             if last(line) != 93:
                 return Err.Message("unterminated table")
@@ -358,6 +467,10 @@ export fn parse(text str) Result(Document, Err):
                 root.push(Entry(key, value))
             else:
                 tables[current as usize].entries.push(Entry(key, value))
+    if pending.len > 0:
+        if first(pending) == 91:
+            return Err.Message("unterminated table")
+        return Err.Message("unterminated value")
     return Fine(Document(root, tables))
 
 fn emit_entry(out vec(u8), entry Entry):
@@ -410,6 +523,15 @@ fn emit_value(out vec(u8), value Value):
             put(out, "true")
         else:
             put(out, "false")
+    elif value is Table(entries):
+        put(out, "{")
+        for i in range(entries.len):
+            if i > 0:
+                put(out, ", ")
+            put(out, entries[i].key)
+            put(out, " = ")
+            emit_value(out, entries[i].value)
+        put(out, "}")
     elif value is Array(items):
         put(out, "[")
         for i in range(items.len):
@@ -442,6 +564,21 @@ export fn stringify_value(value Value) str:
     emit_value(out, value)
     return out.to_str()
 
+export fn quote(value str) str:
+    ## Serializes a string as a TOML basic string.
+    var out = vec(u8)(0)
+    emit_value(out, Value.Str(value))
+    return out.to_str()
+
+export fn array(values vec(str)) str:
+    ## Serializes an array of strings.
+    var items = vec(Value)(0)
+    for i in range(values.len):
+        items.push(Value.Str(values[i]))
+    var out = vec(u8)(0)
+    emit_value(out, Value.Array(items))
+    return out.to_str()
+
 export fn get(table Table, key str) Option(Value):
     ## Returns the requested value.
     for i in range(table.entries.len):
@@ -462,6 +599,55 @@ export fn table(doc Document, name str) Option(Table):
     if at < 0:
         return None
     return Some(doc.tables[at as usize])
+
+export fn as_string(value Value) Option(str):
+    ## Returns the string payload of a value.
+    if value is Str(v):
+        return Some(v)
+    return None
+
+export fn as_int(value Value) Option(i64):
+    ## Returns the integer payload of a value.
+    if value is Int(v):
+        return Some(v)
+    return None
+
+export fn as_bool(value Value) Option(bool):
+    ## Returns the boolean payload of a value.
+    if value is Bool(v):
+        return Some(v)
+    return None
+
+export fn as_array(value Value) Option(vec(Value)):
+    ## Returns the array payload of a value.
+    if value is Array(items):
+        return Some(items)
+    return None
+
+export fn as_strings(value Value) Option(vec(str)):
+    ## Returns an array of strings.
+    if value is Array(items):
+        var out = vec(str)(0)
+        for i in range(items.len):
+            if items[i] is Str(text):
+                out.push(text)
+            else:
+                return None
+        return Some(out)
+    return None
+
+export fn as_entries(value Value) Option(vec(Entry)):
+    ## Returns the entries of an inline table.
+    if value is Table(entries):
+        return Some(entries)
+    return None
+
+export fn find_entry(entries vec(Entry), key str) Option(Value):
+    ## Returns a value from an entry list.
+    for i in range(entries.len):
+        if entries[i].key == key:
+            return Some(entries[i].value)
+    return None
 
 fn t_toml_ok(text str) Document:
     ## Test helper for toml ok.
@@ -570,3 +756,48 @@ test "toml errors":
     t_toml_err("a = 1e309")
     t_toml_err("a = [1, 2")
     t_toml_err("a = [1, [2, 3]")
+
+test "toml inline tables and multiline arrays":
+    var document = t_toml_ok(
+        "[dependencies]\n"
+        + "tiny = { url = \"https://example.com/tiny.git\", tag = \"v1\" }\n"
+        + "cflags = [\n"
+        + "  \"-Wall\",\n"
+        + "  \"-O2\",\n"
+        + "]\n"
+    )
+    var deps = table(document, "dependencies") else:
+        assert false
+        return
+    var tiny = get(deps, "tiny") else:
+        assert false
+        return
+    var entries = as_entries(tiny) else:
+        assert false
+        return
+    var url = find_entry(entries, "url") else:
+        assert false
+        return
+    var url_text = as_string(url) else:
+        assert false
+        return
+    assert url_text == "https://example.com/tiny.git"
+    var tag = find_entry(entries, "tag") else:
+        assert false
+        return
+    var tag_text = as_string(tag) else:
+        assert false
+        return
+    assert tag_text == "v1"
+    assert t_toml_table_value(document, "dependencies", "tiny")
+        == "{url = \"https://example.com/tiny.git\", tag = \"v1\"}"
+    var cflags = get(deps, "cflags") else:
+        assert false
+        return
+    var flags = as_strings(cflags) else:
+        assert false
+        return
+    assert flags.len == 2
+    assert flags[1] == "-O2"
+    var roundtrip = t_toml_ok(stringify(document))
+    assert t_toml_table_value(roundtrip, "dependencies", "cflags") == "[\"-Wall\", \"-O2\"]"
