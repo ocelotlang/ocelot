@@ -15,6 +15,10 @@ extern "C" fn oc_fs_exists(path str) bool :: "oc_fs_exists"
 extern "C" fn oc_fs_remove(path str) bool :: "oc_fs_remove"
 ## Binds the external `oc_fs_rename` function.
 extern "C" fn oc_fs_rename(old_path str, new_path str) bool :: "oc_fs_rename"
+## Binds the external `oc_fs_mkdir` function.
+extern "C" fn oc_fs_mkdir(path str) bool :: "oc_fs_mkdir"
+## Binds the external `oc_fs_remove_tree` function.
+extern "C" fn oc_fs_remove_tree(path str) bool :: "oc_fs_remove_tree"
 
 export fn read_text(path str) Option(str):
     ## Reads text.
@@ -42,6 +46,27 @@ export fn remove(path str) bool:
 export fn rename(old_path str, new_path str) bool:
     ## Reports whether `rename` holds.
     return oc_fs_rename(old_path, new_path)
+
+export fn mkdir_all(path str) bool:
+    ## Creates a directory and any missing parents.
+    return oc_fs_mkdir(path)
+
+export fn remove_dir_all(path str) bool:
+    ## Removes a directory tree, or a single file if `path` is not a directory.
+    return oc_fs_remove_tree(path)
+
+test "directory operations":
+    var root = "ocelib-fs-module-test-dir"
+    remove_dir_all(root)
+    var nested = "ocelib-fs-module-test-dir/a/b"
+    assert mkdir_all(nested)
+    assert mkdir_all(nested)
+    assert write_text(nested + "/file.tmp", "data")
+    var text = read_text(nested + "/file.tmp") else:
+        assert false
+    assert text == "data"
+    assert remove_dir_all(root)
+    assert !exists(root)
 
 test "file operations":
     var path = "ocelib-fs-module-test.tmp"

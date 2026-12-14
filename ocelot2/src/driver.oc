@@ -433,6 +433,18 @@ fn vstage(opts ref Options, stage str, status str, detail str):
 fn write_out(text str):
     oc_stdio_write(text)
 
+fn host_os() str:
+    static if target.os == "macos":
+        return "darwin"
+    else:
+        return target.os
+
+fn host_arch() str:
+    static if target.arch == "aarch64":
+        return "arm64"
+    else:
+        return target.arch
+
 fn parse_args(args vec(str)) ref Options:
     var o = make Options(
         "run",
@@ -444,8 +456,8 @@ fn parse_args(args vec(str)) ref Options:
         false,
         false,
         false,
-        "linux",
-        "x86_64",
+        host_os(),
+        host_arch(),
         "pretty",
         "auto",
         false,
@@ -671,11 +683,30 @@ fn is_command(name str) bool:
         or name == "ref" or name == "lsp" or name == "doctor" or name == "init"
         or name == "add" or name == "remove" or name == "restore" or name == "upgrade"
 
+fn make_temp_build_dir() str:
+    var stamp = util.int_text(oc_time_monotonic_ns())
+    var base = util.temp_dir()
+    var dir = util.join_path(base, "ocelot2-" + stamp)
+    var attempt = 0
+    for attempt < 128:
+        if !util.file_exists(dir):
+            break
+        attempt += 1
+        dir = util.join_path(
+            base,
+            "ocelot2-" + stamp + "-" + util.int_text(attempt as i64)
+        )
+    if util.file_exists(dir):
+        return ""
+    if !util.make_dir(dir):
+        return ""
+    return dir
+
 fn build(opts ref Options, source str, settings ref manifest.BuildSettings) i32:
-    var dir = util.trim_text(util.command_output("mktemp -d /tmp/ocelot2-XXXXXX"))
+    var dir = make_temp_build_dir()
     if dir == "":
-        dir = "/tmp/ocelot2-build"
-        util.make_dir(dir)
+        util.eprint("ocelot2: cannot create temporary build directory")
+        return 1
     var emit_start = oc_time_monotonic_ns()
     vstage(opts, "emit", "begin", dir)
     if !util.write_text(util.join_path(dir, "program.c"), source):
@@ -711,6 +742,8 @@ fn build(opts ref Options, source str, settings ref manifest.BuildSettings) i32:
             output = "ocelot2-out"
         else:
             output = util.join_path(dir, "ocelot2-out")
+    if opts.target_os == "windows" and !util.ends_with(output, ".exe"):
+        output = output + ".exe"
     var output_parent = util.dirname(output)
     if output_parent != "" and output_parent != ".":
         util.make_dir(output_parent)
@@ -786,7 +819,7 @@ fn build(opts ref Options, source str, settings ref manifest.BuildSettings) i32:
             else:
                 print("[NOTE] some tests failed")
     if !opts.keep:
-        util.run_command("rm -rf " + quote(dir))
+        util.remove_dir_all(dir)
     return run_code
 
 fn strip_local_includes(text str) str:
@@ -893,7 +926,25 @@ fn runtime_text(name str) str:
     return ""
 
 fn quote(text str) str:
-    return "'" + text + "'"
+    var out = vec(u8)(0)
+    var p = text.ptr()
+    static if target.os == "windows":
+        out.push(34)
+        for i in range(text.len):
+            if p[i] == 34:
+                out.push(92)
+            out.push(p[i])
+        out.push(34)
+        return out.to_str()
+    else:
+        out.push(39)
+        for i in range(text.len):
+            if p[i] == 39:
+                util.push_text(out, "'\\''")
+            else:
+                out.push(p[i])
+        out.push(39)
+        return out.to_str()
 
 type ErrorInfo:
     code    str

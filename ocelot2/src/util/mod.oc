@@ -206,7 +206,13 @@ export fn remove_file(path str) bool:
     return fs.remove(path)
 
 export fn make_dir(path str) bool:
-    return run_command("mkdir -p '" + path + "'") == 0
+    return fs.mkdir_all(path)
+
+export fn remove_dir_all(path str) bool:
+    return fs.remove_dir_all(path)
+
+export fn temp_dir() str:
+    return path.temp_dir()
 
 export fn join_path(a str, b str) str:
     return path.join(a, b)

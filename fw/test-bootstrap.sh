@@ -6,6 +6,10 @@ ROOT="$(dirname -- "$SCRIPT_DIR")"
 GENERATIONS="${OCELOT_BOOTSTRAP_GENERATIONS:-4}"
 PROFILE="${OCELOT_BOOTSTRAP_PROFILE:-dev}"
 SOURCE="$ROOT/ocelot2/src/main.oc"
+EXE=""
+case "$(uname -s 2>/dev/null || echo unknown)" in
+	MINGW*|MSYS*|CYGWIN*) EXE=".exe" ;;
+esac
 
 cd "$ROOT" || exit 2
 
@@ -14,7 +18,7 @@ if [ -n "${OCE_BIN:-}" ]; then
 else
 	echo "building the Rust compiler (dev)"
 	cargo build --quiet
-	compiler="$ROOT/target/debug/ocelot"
+	compiler="$ROOT/target/debug/ocelot$EXE"
 fi
 
 if [ ! -x "$compiler" ]; then
@@ -42,7 +46,7 @@ echo
 
 gen=1
 while [ "$gen" -le "$GENERATIONS" ]; do
-	out="$TMP/ocelot2-gen$gen"
+	out="$TMP/ocelot2-gen$gen$EXE"
 	echo "generation $gen: $SOURCE -> $out"
 	"$compiler" build "$SOURCE" -o "$out" -profile "$PROFILE" -diag short -color never
 	if [ ! -x "$out" ]; then

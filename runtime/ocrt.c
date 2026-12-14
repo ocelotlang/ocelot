@@ -2220,6 +2220,49 @@ bool oc_fs_is_file(const char *path)
 #endif
 }
 
+bool oc_fs_mkdir(const char *path)
+{
+    if (!path || !*path)
+        return false;
+    if (oc_fs_is_dir(path))
+        return true;
+    size_t len = strlen(path);
+    char *copy = (char *)malloc(len + 1);
+    if (!copy)
+        return false;
+    memcpy(copy, path, len + 1);
+    while (len > 1 && (copy[len - 1] == '/' || copy[len - 1] == '\\')) {
+        copy[--len] = '\0';
+    }
+    char *parent = NULL;
+    for (size_t i = 0; i < len; i++) {
+        if (copy[i] != '/' && copy[i] != '\\')
+            continue;
+        if (i == 0 || (i == 2 && copy[1] == ':'))
+            continue;
+        parent = copy + i;
+    }
+    if (parent) {
+        char saved = *parent;
+        *parent = '\0';
+        bool ok = oc_fs_mkdir(copy);
+        *parent = saved;
+        if (!ok) {
+            free(copy);
+            return false;
+        }
+    }
+    int rc;
+#if defined(_WIN32)
+    rc = _mkdir(copy);
+#else
+    rc = mkdir(copy, 0777);
+#endif
+    bool ok = rc == 0 || oc_fs_is_dir(copy);
+    free(copy);
+    return ok;
+}
+
 static char *oc_strdup(const char *s)
 {
     size_t n = strlen(s) + 1;
@@ -2316,6 +2359,60 @@ void oc_fs_free_list(uint8_t **list)
     for (size_t i = 0; list[i]; i++)
         free(list[i]);
     free(list);
+}
+
+bool oc_fs_remove_tree(const char *path)
+{
+    if (!path || !*path)
+        return false;
+#if defined(_WIN32)
+    if (!oc_fs_is_dir(path))
+        return remove(path) == 0;
+#else
+    struct stat st;
+    if (lstat(path, &st) != 0)
+        return false;
+    if (!S_ISDIR(st.st_mode))
+        return remove(path) == 0;
+#endif
+    uint8_t **list = oc_fs_list_dir(path);
+    if (!list)
+        return false;
+    size_t len = strlen(path);
+    bool ok = true;
+    for (size_t i = 0; list[i]; i++) {
+        if (!ok)
+            break;
+        const char *name = (const char *)list[i];
+        size_t name_len = strlen(name);
+        char *child = (char *)malloc(len + name_len + 2);
+        if (!child) {
+            ok = false;
+            break;
+        }
+        bool needs_sep = len > 0 && path[len - 1] != '/' && path[len - 1] != '\\';
+        memcpy(child, path, len);
+        size_t at = len;
+        if (needs_sep)
+            child[at++] =
+#if defined(_WIN32)
+                '\\';
+#else
+                '/';
+#endif
+        memcpy(child + at, name, name_len + 1);
+        if (!oc_fs_remove_tree(child))
+            ok = false;
+        free(child);
+    }
+    oc_fs_free_list(list);
+    if (!ok)
+        return false;
+#if defined(_WIN32)
+    return RemoveDirectoryA(path) != 0;
+#else
+    return rmdir(path) == 0;
+#endif
 }
 
 const char *oc_fs_cwd(void)

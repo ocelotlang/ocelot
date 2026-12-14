@@ -1041,7 +1041,11 @@ fn build(
 
     let output = match &opts.output {
         Some(p) => absolute(p),
-        None => dir.join("ocelot-out"),
+        None => dir.join(if opts.target.os == "windows" {
+            "ocelot-out.exe"
+        } else {
+            "ocelot-out"
+        }),
     };
     if let Some(parent) = output.parent() {
         fs::create_dir_all(parent)

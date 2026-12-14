@@ -232,6 +232,8 @@ bool oc_fs_remove(const char *path);
 bool oc_fs_rename(const char *old_path, const char *new_path);
 bool oc_fs_is_dir(const char *path);
 bool oc_fs_is_file(const char *path);
+bool oc_fs_mkdir(const char *path);
+bool oc_fs_remove_tree(const char *path);
 uint8_t **oc_fs_list_dir(const char *path);
 void oc_fs_free_list(uint8_t **list);
 const char *oc_fs_cwd(void);
