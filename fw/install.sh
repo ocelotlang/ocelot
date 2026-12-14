@@ -249,7 +249,7 @@ fi
 
 BUILT="$TMP/$BIN_NAME$EXE"
 echo "compiling the self-hosted compiler with $CC_BIN"
-"$CC_BIN" -std=c11 -O2 -w -fno-strict-aliasing -o "$BUILT" "$SRC" "${LD_FLAGS[@]}"
+"$CC_BIN" -std=c11 -O0 -w -fno-strict-aliasing -o "$BUILT" "$SRC" "${LD_FLAGS[@]}"
 if [ ! -x "$BUILT" ]; then
 	echo "error: C compilation did not produce an executable" >&2
 	exit 1

@@ -1759,7 +1759,8 @@ IR, emits C, invokes the C compiler, and optionally runs the result.
 source → load `use` modules → lex (INDENT/DEDENT) → parse
        → resolve names and `f(A)(B)` → typecheck, effects, and race checks
        → monomorphise and static-evaluate → lower to IR
-       → emit C11 → cc -O2 (with runtime objects)
+       → emit C11 → cc -O0 (with runtime objects; pass `-opt:3` or
+         `-profile:release` for optimized runtime builds)
 ```
 
 Loading and parsing happen once per module. The loader renames imported items and merges every
@@ -1773,9 +1774,9 @@ module into one flat program before checking.
 | `ocelot file.oc` | same as `jit`: compile quickly and run
 | `jit` | compile and run, preferring `tcc` for single-threaded targets
 | `run` | compile and run
-| `build` | build an executable; use `-o` to name it
+| `build` | build an executable; use `-o:file` (or `-o file`) to name it
 | `test` | compile and run all `test` blocks
-| `prof` | compile, run, and profile every function
+| `prof` | compile, run, and profile every function; arguments after `--` (or after the file) are passed to the program
 | `emit-c` | print the generated C
 | `emit-ir` | print the lowered IR
 | `ast` | print the parsed syntax tree
@@ -1802,23 +1803,29 @@ generated chapter for every module under the active `ocelib`.
 
 === 13.3. Flags
 
-All flags use a single dash, and a flag's value is the next argument. Flags go before the file
-name.
+All flags use a single dash. Flags that take a value use a colon, for example `-cc:clang`.
+`-o` also accepts the detached form (`-o file`). Flags go before the file name. Builds use the
+`dev` profile (`-O0`) by default; runtime optimization is opt-in with `-profile:release` or
+`-opt:3`.
 
 [cols="1,3",options="header"]
 |===
 | flag | meaning
-| `-o file` | output path for `build`
-| `-cc compiler` | C compiler to invoke (default `$CC` or `cc`)
-| `-target os/arch` | set the compile-time target facts and choose a PAL for the OS
-| `-src-target os.arch` | emit a self-contained C source bundle for the target instead of building an executable
-| `-threads backend` | force a PAL backend (`linux` or `none`)
+| `-o:file`, `-o file` | output path for `build`
+| `-cc:compiler` | C compiler to invoke (default `$CC` or `cc`)
+| `-l:library` | link an extra system library
+| `-target:os/arch` | set the compile-time target facts and choose a PAL for the OS
+| `-src-target:os.arch` | emit a self-contained C source bundle for the target instead of building an executable
+| `-threads:backend` | force a PAL backend (`linux` or `none`)
+| `-profile:name` | build profile: `dev` (default) or `release`
+| `-opt[:0-3]` | C optimization level; default `0`, bare `-opt` means `2`
+| `-native` | add `-march=native` to the C compiler
 | `-deterministic` | static chunking and ordered reductions
 | `-gc-verify` | build with the heap verifier enabled
 | `-prof` | instrument functions for profiling
-| `-diag fmt` | `pretty` (default), `short`, or `json` diagnostics
+| `-diag:fmt` | `pretty` (default), `short`, or `json` diagnostics
 | `-ascii` | plain-ASCII diagnostic frames
-| `-color mode` | `auto` (default), `always`, or `never`
+| `-color:mode` | `auto` (default), `always`, or `never`
 | `-errtrace` | accepted; reserved for fuller traces (no effect in this build)
 | `-werror` | promote warnings to errors (no warnings are currently emitted)
 | `-keep` | keep the generated C build directory

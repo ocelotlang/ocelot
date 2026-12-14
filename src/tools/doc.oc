@@ -45,6 +45,9 @@ type DocModule:
 type Counter:
     value i32
 
+type LineIndex:
+    starts vec(i32)
+
 const STYLE = :embed("doc_style.css")
 const SEARCH_JS = :embed("doc_search.js")
 const DOC_PAGE = :embed("doc_page.html")
@@ -206,7 +209,8 @@ fn collect_modules(input str) Result(vec(ref DocModule), Err):
             return Err.Message("cannot document " + file + ": parse errors")
         var counter = make Counter(0)
         var headers = vec(ref HeaderInfo)(0)
-        var items = build_items(module.items, text, counter, headers)
+        var line_index = line_index_new(text)
+        var items = build_items(module.items, text, line_index, counter, headers)
         var comments = extract_comments(text)
         var first_item_line = first_item_line(items)
         var assigned = util.map_new(str)()
@@ -386,20 +390,53 @@ fn take_id(c ref Counter) i32:
     c.value += 1
     return id
 
-fn line_of(text str, offset i32) i32:
-    return common.line_of_offset(text, offset) + 1
+fn line_index_new(text str) ref LineIndex:
+    var starts = vec(i32)(0)
+    starts.push(0)
+    var p = text.ptr()
+    for i in range(text.len):
+        if p[i] == 10:
+            starts.push((i + 1) as i32)
+    return make LineIndex(starts)
+
+fn line_index_line(lines ref LineIndex, offset i32) i32:
+    if lines.starts.len == 0:
+        return 1
+    var lo = 0
+    var hi = lines.starts.len
+    for lo + 1 < hi:
+        var mid = (lo + hi) / 2
+        if lines.starts[mid] <= offset:
+            lo = mid
+        else:
+            hi = mid
+    return lo + 1
+
+fn line_index_indent(lines ref LineIndex, text str, line i32) i32:
+    if line <= 0 or line > lines.starts.len:
+        return 0
+    var pos = lines.starts[line - 1]
+    var count = 0
+    var p = text.ptr()
+    for i in range(pos, text.len):
+        if p[i] == 32 or p[i] == 9:
+            count += 1
+        else:
+            break
+    return count
 
 fn build_items(
-    items   vec(ref ast.Item),
-    text    str,
-    c       ref Counter,
-    headers vec(ref HeaderInfo)
+    items      vec(ref ast.Item),
+    text       str,
+    line_index ref LineIndex,
+    c          ref Counter,
+    headers    vec(ref HeaderInfo)
 ) vec(ref DocItem):
     var out = vec(ref DocItem)(0)
     for i in range(items.len):
         var item = items[i]
         if item.tag == ast.ItemTag.Fn:
-            out.push(function_item(item, false, text, c, headers))
+            out.push(function_item(item, false, text, line_index, c, headers))
         elif item.tag == ast.ItemTag.Struct:
             var names = vec(str)(0)
             var values = vec(str)(0)
@@ -408,14 +445,14 @@ fn build_items(
                 values.push(type_text(item.fields[f].ty))
             var signature = export_prefix(item.is_exported) + "type " + item.name
                 + generics_text(item.generics)
-            var start = line_of(text, item.span.start)
+            var start = line_index_line(line_index, item.span.start)
             var body_first = 0
             if item.fields.len > 0:
-                body_first = line_of(text, item.fields[0].span.start)
+                body_first = line_index_line(line_index, item.fields[0].span.start)
             var doc_item = simple_item(
                 "type", item.name, signature, names, values, !item.is_exported, start, c
             )
-            push_header(headers, doc_item_id(doc_item), start, body_first, text)
+            push_header(headers, doc_item_id(doc_item), start, body_first, text, line_index)
             out.push(doc_item)
         elif item.tag == ast.ItemTag.Enum:
             var names = vec(str)(0)
@@ -429,29 +466,29 @@ fn build_items(
                 values.push(value)
             var signature = export_prefix(item.is_exported) + "enum " + item.name
                 + generics_text(item.generics)
-            var start = line_of(text, item.span.start)
+            var start = line_index_line(line_index, item.span.start)
             var body_first = 0
             if item.variants.len > 0:
-                body_first = line_of(text, item.variants[0].span.start)
+                body_first = line_index_line(line_index, item.variants[0].span.start)
             var doc_item = simple_item(
                 "enum", item.name, signature, names, values, !item.is_exported, start, c
             )
-            push_header(headers, doc_item_id(doc_item), start, body_first, text)
+            push_header(headers, doc_item_id(doc_item), start, body_first, text, line_index)
             out.push(doc_item)
         elif item.tag == ast.ItemTag.Trait:
             var children = vec(ref DocItem)(0)
             for m in range(item.methods.len):
                 children.push(
-                    function_item(item.methods[m], !item.is_exported, text, c, headers)
+                    function_item(item.methods[m], !item.is_exported, text, line_index, c, headers)
                 )
             var signature = export_prefix(item.is_exported) + "trait " + item.name
                 + generics_text(item.generics)
-            var start = line_of(text, item.span.start)
+            var start = line_index_line(line_index, item.span.start)
             var body_first = 0
             if item.methods.len > 0:
-                body_first = line_of(text, item.methods[0].span.start)
+                body_first = line_index_line(line_index, item.methods[0].span.start)
             var id = take_id(c)
-            push_header(headers, id, start, body_first, text)
+            push_header(headers, id, start, body_first, text, line_index)
             out.push(
                 make DocItem(
                     "trait",
@@ -470,17 +507,17 @@ fn build_items(
         elif item.tag == ast.ItemTag.Inst:
             var children = vec(ref DocItem)(0)
             for m in range(item.methods.len):
-                children.push(function_item(item.methods[m], false, text, c, headers))
+                children.push(function_item(item.methods[m], false, text, line_index, c, headers))
             var signature = "inst " + item.name2 + " of " + type_text(item.ty)
             var where_part = where_text(item.where_clauses)
             if where_part != "":
                 signature = signature + " where " + where_part
-            var start = line_of(text, item.span.start)
+            var start = line_index_line(line_index, item.span.start)
             var body_first = 0
             if item.methods.len > 0:
-                body_first = line_of(text, item.methods[0].span.start)
+                body_first = line_index_line(line_index, item.methods[0].span.start)
             var id = take_id(c)
-            push_header(headers, id, start, body_first, text)
+            push_header(headers, id, start, body_first, text, line_index)
             var name = item.name2 + " for " + type_text(item.ty)
             out.push(
                 make DocItem(
@@ -501,7 +538,7 @@ fn build_items(
             var signature = export_prefix(item.is_exported) + "const " + item.name
             if item.ty.tag != ast.TypeTag.None:
                 signature = signature + " " + type_text(item.ty)
-            var start = line_of(text, item.span.start)
+            var start = line_index_line(line_index, item.span.start)
             var doc_item = simple_item(
                 "constant",
                 item.name,
@@ -512,7 +549,7 @@ fn build_items(
                 start,
                 c
             )
-            push_header(headers, doc_item_id(doc_item), start, 0, text)
+            push_header(headers, doc_item_id(doc_item), start, 0, text, line_index)
             out.push(doc_item)
         elif item.tag == ast.ItemTag.Extern:
             var signature = export_prefix(item.is_exported) + "extern \"" + item.abi
@@ -520,7 +557,7 @@ fn build_items(
                 + ")"
             if item.ret.tag != ast.TypeTag.None:
                 signature = signature + " " + type_text(item.ret)
-            var start = line_of(text, item.span.start)
+            var start = line_index_line(line_index, item.span.start)
             var doc_item = simple_item(
                 "external function",
                 item.name,
@@ -531,15 +568,15 @@ fn build_items(
                 start,
                 c
             )
-            push_header(headers, doc_item_id(doc_item), start, 0, text)
+            push_header(headers, doc_item_id(doc_item), start, 0, text, line_index)
             out.push(doc_item)
         elif item.tag == ast.ItemTag.TopIf:
             for b in range(item.branches.len):
-                var nested = build_items(item.branches[b].block.items, text, c, headers)
+                var nested = build_items(item.branches[b].block.items, text, line_index, c, headers)
                 for n in range(nested.len):
                     out.push(nested[n])
             if item.else_block != 0 as ref ast.TopBlock:
-                var nested = build_items(item.else_block.items, text, c, headers)
+                var nested = build_items(item.else_block.items, text, line_index, c, headers)
                 for n in range(nested.len):
                     out.push(nested[n])
     assign_anchors(out, util.map_new(i32)())
@@ -552,14 +589,15 @@ fn function_item(
     function          ref ast.Item,
     inherited_private bool,
     text              str,
+    line_index        ref LineIndex,
     c                 ref Counter,
     headers           vec(ref HeaderInfo)
 ) ref DocItem:
     var id = take_id(c)
-    var start = line_of(text, function.span.start)
+    var start = line_index_line(line_index, function.span.start)
     var body_first = 0
     if function.body.len > 0:
-        body_first = line_of(text, function.body[0].span.start)
+        body_first = line_index_line(line_index, function.body[0].span.start)
     var signature = ""
     if function.is_exported:
         signature = signature + "export "
@@ -574,7 +612,7 @@ fn function_item(
     var where_part = where_text(function.where_clauses)
     if where_part != "":
         signature = signature + " where " + where_part
-    push_header(headers, id, start, body_first, text)
+    push_header(headers, id, start, body_first, text, line_index)
     return make DocItem(
         "function",
         function.name,
@@ -623,11 +661,15 @@ fn leading_indent(text str) i32:
             break
     return count
 
-fn push_header(headers vec(ref HeaderInfo), id i32, start i32, body_first i32, text str):
-    var lines = string.split(text, "\n")
-    var indent = 0
-    if start - 1 < lines.len and start - 1 >= 0:
-        indent = leading_indent(lines[start - 1])
+fn push_header(
+    headers    vec(ref HeaderInfo),
+    id         i32,
+    start      i32,
+    body_first i32,
+    text       str,
+    line_index ref LineIndex
+):
+    var indent = line_index_indent(line_index, text, start)
     headers.push(make HeaderInfo(start, start, body_first, indent))
 
 fn assign_anchors(items vec(ref DocItem), counts ref util.Map(i32)):

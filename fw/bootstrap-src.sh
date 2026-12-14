@@ -113,7 +113,7 @@ fi
 SELF="$TMP/ocelot$EXE"
 echo "seed compiler: $COMPILER"
 echo "building the self-hosted compiler"
-"$COMPILER" build -o "$SELF" -profile release -diag short -color never
+"$COMPILER" build -o:"$SELF" -diag:short -color:never
 if [ ! -x "$SELF" ]; then
 	echo "error: the seed compiler did not produce a self-hosted compiler" >&2
 	exit 1
@@ -126,7 +126,7 @@ generate() {
 	name="$2"
 	out="$OUT_DIR/$name"
 	echo "generating $name ($target)"
-	"$SELF" build -src-target "$target" -o "$out" -diag short -color never
+	"$SELF" build -src-target:"$target" -o:"$out" -diag:short -color:never
 	if [ ! -s "$out" ]; then
 		echo "error: $name was not written" >&2
 		exit 1

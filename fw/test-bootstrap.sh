@@ -60,7 +60,7 @@ gen=1
 while [ "$gen" -le "$GENERATIONS" ]; do
 	out="$TMP/ocelot-gen$gen$EXE"
 	echo "generation $gen: $SOURCE -> $out"
-	(cd "$PROJECT" && "$compiler" build -o "$out" -profile "$PROFILE" -diag short -color never)
+	(cd "$PROJECT" && "$compiler" build -o:"$out" -profile:"$PROFILE" -diag:short -color:never)
 	if [ ! -x "$out" ]; then
 		echo "error: generation $gen did not produce an executable" >&2
 		exit 1

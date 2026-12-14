@@ -94,6 +94,7 @@ type Options:
     prof           bool
     errtrace       bool
     project        ref package.Project
+    program_args   vec(str)
 
 fn ensure_stack():
     static if target.os == "darwin" or target.os == "macos" or target.os == "linux":
@@ -211,10 +212,7 @@ export fn run() i32:
             return 2
         return doc.command(opts.file, opts.markdown)
     if !opts.profile_set:
-        if opts.cmd == "build" or opts.cmd == "prof":
-            opts.profile_name = "release"
-        else:
-            opts.profile_name = "dev"
+        opts.profile_name = "dev"
     if !is_supported(opts.cmd):
         util.eprint("ocelot: unsupported command `" + opts.cmd + "`")
         return 2
@@ -530,7 +528,8 @@ fn parse_args(args vec(str)) ref Options:
         "",
         false,
         false,
-        0 as ref package.Project
+        0 as ref package.Project,
+        vec(str)(0)
     )
     var i = 1
     if i < args.len:
@@ -550,112 +549,113 @@ fn parse_args(args vec(str)) ref Options:
         o.emit_c = true
     if o.cmd == "emit-ir":
         o.emit_ir = true
-    if o.cmd == "build" or o.cmd == "prof":
-        o.profile_name = "release"
     if o.cmd == "prof":
         o.prof = true
+    var program_mode = false
     for i < args.len:
         var a = args[i]
-        if a == "-o":
-            if i + 1 >= args.len:
-                return flag_value_error(o, "-o")
+        if program_mode:
+            o.program_args.push(a)
             i += 1
-            o.output = args[i]
-        elif a == "-cc":
-            if i + 1 >= args.len:
+            continue
+        if o.cmd == "prof" and a == "--":
+            program_mode = true
+            i += 1
+            continue
+        if o.cmd == "prof" and o.file != "" and !util.starts_with(a, "-"):
+            program_mode = true
+            o.program_args.push(a)
+            i += 1
+            continue
+        var name = a
+        var value = ""
+        var has_colon = false
+        var colon = util.str_index(a, ":")
+        if util.starts_with(a, "-") and colon > 0:
+            name = util.str_sub(a, 0, colon)
+            value = util.str_sub(a, colon + 1, a.len as i32)
+            has_colon = true
+        if name == "-o":
+            if has_colon:
+                if value == "":
+                    return flag_value_error(o, "-o")
+                o.output = value
+            else:
+                if i + 1 >= args.len:
+                    return flag_value_error(o, "-o")
+                i += 1
+                o.output = args[i]
+        elif name == "-cc":
+            if !has_colon or value == "":
                 return flag_value_error(o, "-cc")
-            i += 1
-            o.cc = args[i]
+            o.cc = value
             o.cc_set = true
-        elif a == "-keep":
+        elif name == "-keep" and !has_colon:
             o.keep = true
-        elif a == "-target":
-            if i + 1 >= args.len:
+        elif name == "-target":
+            if !has_colon or value == "":
                 return flag_value_error(o, "-target")
-            i += 1
-            var spec = args[i]
-            var sep = util.str_index(spec, ".")
-            if sep < 0:
-                sep = util.str_index(spec, "/")
-            if sep >= 0:
-                o.target_os = util.str_sub(spec, 0, sep)
-                o.target_arch = util.str_sub(spec, sep + 1, spec.len as i32)
-            else:
-                o.target_os = spec
-                o.target_arch = raw_host_arch()
-        elif a == "-src-target":
-            if i + 1 >= args.len:
+            parse_target_into(o, value)
+        elif name == "-src-target":
+            if !has_colon or value == "":
                 return flag_value_error(o, "-src-target")
-            i += 1
-            var spec = args[i]
-            var sep = util.str_index(spec, ".")
-            if sep < 0:
-                sep = util.str_index(spec, "/")
-            if sep >= 0:
-                o.target_os = util.str_sub(spec, 0, sep)
-                o.target_arch = util.str_sub(spec, sep + 1, spec.len as i32)
-            else:
-                o.target_os = spec
-                o.target_arch = raw_host_arch()
+            parse_target_into(o, value)
             o.src_target = true
-        elif a == "-diag":
-            if i + 1 >= args.len:
+        elif name == "-diag":
+            if !has_colon or value == "":
                 return flag_value_error(o, "-diag")
-            i += 1
-            o.diag_format = args[i]
-        elif a == "-color":
-            if i + 1 >= args.len:
+            o.diag_format = value
+        elif name == "-color":
+            if !has_colon or value == "":
                 return flag_value_error(o, "-color")
-            i += 1
-            o.color = args[i]
-        elif a == "-ascii":
+            o.color = value
+        elif name == "-ascii" and !has_colon:
             o.ascii = true
-        elif a == "-werror":
+        elif name == "-werror" and !has_colon:
             o.werror = true
-        elif a == "-deterministic":
+        elif name == "-deterministic" and !has_colon:
             o.deterministic = true
-        elif a == "-gc-verify":
+        elif name == "-gc-verify" and !has_colon:
             o.gc_verify = true
-        elif a == "-prof":
+        elif name == "-prof" and !has_colon:
             o.prof = true
-        elif a == "-errtrace":
+        elif name == "-errtrace" and !has_colon:
             o.errtrace = true
-        elif a == "-threads":
-            if i + 1 >= args.len:
+        elif name == "-threads":
+            if !has_colon or value == "":
                 return flag_value_error(o, "-threads")
-            i += 1
-            o.threads = args[i]
-        elif a == "-native":
+            o.threads = value
+        elif name == "-native" and !has_colon:
             o.native = true
-        elif a == "-opt":
+        elif name == "-opt":
             o.opt = 2
             o.opt_set = true
-            if i + 1 < args.len:
-                var next = args[i + 1]
-                if next.len == 1:
-                    var b = next.ptr()[0]
-                    if b >= 48 and b <= 57:
-                        i += 1
-                        o.opt = (b - 48) as i32
-                        if o.opt > 3:
-                            o.err = "`-opt` level must be between 0 and 3"
-                            return o
-        elif a == "-l":
-            if i + 1 >= args.len:
+            if has_colon:
+                if value.len != 1:
+                    o.err = "`-opt` level must be between 0 and 3"
+                    return o
+                var b = value.ptr()[0]
+                if b < 48 or b > 57:
+                    o.err = "`-opt` level must be between 0 and 3"
+                    return o
+                o.opt = (b - 48) as i32
+                if o.opt > 3:
+                    o.err = "`-opt` level must be between 0 and 3"
+                    return o
+        elif name == "-l":
+            if !has_colon or value == "":
                 return flag_value_error(o, "-l")
-            i += 1
-            o.libs.push(args[i])
-        elif a == "-profile":
-            if i + 1 >= args.len:
+            o.libs.push(value)
+        elif name == "-profile":
+            if !has_colon or value == "":
                 return flag_value_error(o, "-profile")
-            i += 1
-            o.profile_name = args[i]
+            o.profile_name = value
             o.profile_set = true
-        elif a == "-w":
+        elif name == "-w" and !has_colon:
             o.write = true
-        elif a == "-fix":
+        elif name == "-fix" and !has_colon:
             o.fix = true
-        elif a == "-md":
+        elif name == "-md" and !has_colon:
             o.markdown = true
         elif a == "-":
             if o.cmd == "fmt":
@@ -663,70 +663,59 @@ fn parse_args(args vec(str)) ref Options:
                     o.err = "unexpected argument `-`"
                     return o
                 o.file = "-"
-        elif a == "-v":
+        elif name == "-v" and !has_colon:
             o.version = true
-        elif a == "-version":
-            if o.cmd == "init":
-                if i + 1 >= args.len:
+        elif name == "-version":
+            if has_colon:
+                if value == "":
                     return flag_value_error(o, "-version")
-                i += 1
-                o.init_version = args[i]
+                o.init_version = value
             else:
                 o.version = true
-        elif a == "-rev":
-            if i + 1 >= args.len:
+        elif name == "-rev":
+            if !has_colon or value == "":
                 return flag_value_error(o, "-rev")
-            i += 1
-            o.rev = args[i]
-        elif a == "-tag":
-            if i + 1 >= args.len:
+            o.rev = value
+        elif name == "-tag":
+            if !has_colon or value == "":
                 return flag_value_error(o, "-tag")
-            i += 1
-            o.tag = args[i]
-        elif a == "-vcs":
-            if i + 1 >= args.len:
+            o.tag = value
+        elif name == "-vcs":
+            if !has_colon or value == "":
                 return flag_value_error(o, "-vcs")
-            i += 1
-            o.vcs = args[i]
-        elif a == "-name":
-            if i + 1 >= args.len:
+            o.vcs = value
+        elif name == "-name":
+            if !has_colon or value == "":
                 return flag_value_error(o, "-name")
-            i += 1
-            o.init_name = args[i]
-        elif a == "-type":
-            if i + 1 >= args.len:
+            o.init_name = value
+        elif name == "-type":
+            if !has_colon or value == "":
                 return flag_value_error(o, "-type")
-            i += 1
-            o.init_type = args[i]
-        elif a == "-license":
-            if i + 1 >= args.len:
+            o.init_type = value
+        elif name == "-license":
+            if !has_colon or value == "":
                 return flag_value_error(o, "-license")
-            i += 1
-            o.init_license = args[i]
-        elif a == "-author":
-            if i + 1 >= args.len:
+            o.init_license = value
+        elif name == "-author":
+            if !has_colon or value == "":
                 return flag_value_error(o, "-author")
-            i += 1
-            o.init_authors.push(args[i])
-        elif a == "-entry":
-            if i + 1 >= args.len:
+            o.init_authors.push(value)
+        elif name == "-entry":
+            if !has_colon or value == "":
                 return flag_value_error(o, "-entry")
-            i += 1
-            o.init_entry = args[i]
-        elif a == "-ocelot":
-            if i + 1 >= args.len:
+            o.init_entry = value
+        elif name == "-ocelot":
+            if !has_colon or value == "":
                 return flag_value_error(o, "-ocelot")
-            i += 1
-            o.ocelot_pin = args[i]
-        elif a == "-ocelot-min":
-            if i + 1 >= args.len:
+            o.ocelot_pin = value
+        elif name == "-ocelot-min":
+            if !has_colon or value == "":
                 return flag_value_error(o, "-ocelot-min")
-            i += 1
-            o.ocelot_min_pin = args[i]
-        elif a == "-vv":
+            o.ocelot_min_pin = value
+        elif name == "-vv" and !has_colon:
             if o.verbose < 1:
                 o.verbose = 1
-        elif a == "-vvv":
+        elif name == "-vvv" and !has_colon:
             if o.verbose < 2:
                 o.verbose = 2
         elif util.starts_with(a, "-"):
@@ -742,6 +731,17 @@ fn parse_args(args vec(str)) ref Options:
                 return o
         i += 1
     return o
+
+fn parse_target_into(o ref Options, spec str):
+    var sep = util.str_index(spec, ".")
+    if sep < 0:
+        sep = util.str_index(spec, "/")
+    if sep >= 0:
+        o.target_os = util.str_sub(spec, 0, sep)
+        o.target_arch = util.str_sub(spec, sep + 1, spec.len as i32)
+    else:
+        o.target_os = spec
+        o.target_arch = raw_host_arch()
 
 fn flag_value_error(o ref Options, flag str) ref Options:
     o.err = "`" + flag + "` needs a value"
@@ -980,7 +980,7 @@ fn build(
                     or opts.cmd == "prof":
                     var run_start = oc_time_monotonic_ns()
                     vstage(opts, "run", "begin", output)
-                    run_code = util.run_command(quote(output))
+                    run_code = run_output(output, opts.program_args)
                     vstage(
                         opts,
                         "run",
@@ -1050,7 +1050,7 @@ fn build(
         or opts.cmd == "prof":
         var run_start = oc_time_monotonic_ns()
         vstage(opts, "run", "begin", output)
-        run_code = util.run_command(quote(output))
+        run_code = run_output(output, opts.program_args)
         vstage(
             opts,
             "run",
@@ -1387,6 +1387,12 @@ fn runtime_objects(
                 return vec(str)(0)
         out.push(object)
     return out
+
+fn run_output(output str, args vec(str)) i32:
+    var cmd = quote(output)
+    for i in range(args.len):
+        cmd = cmd + " " + quote(args[i])
+    return util.run_command(cmd)
 
 fn quote(text str) str:
     var out = vec(u8)(0)
@@ -1846,34 +1852,34 @@ fn usage():
         + "     upgrade <name>  re-resolve a dependency and update ocelot.lock\n"
         + "\n"
         + " package flags:\n"
-        + "     -rev <rev>      pin a dependency to a revision, branch, or commit\n"
-        + "     -tag <tag>      pin a dependency to a tag\n"
-        + "     -vcs <name>     VCS for an add: git, hg, svn, or veins\n"
-        + "     -profile name   build profile: dev or release (release for build, dev for run/jit/test)\n"
-        + "     -opt [0-3]      optimization level; default 0, bare `-opt` means 2\n"
+        + "     -rev:<rev>      pin a dependency to a revision, branch, or commit\n"
+        + "     -tag:<tag>      pin a dependency to a tag\n"
+        + "     -vcs:<name>     VCS for an add: git, hg, svn, or veins\n"
+        + "     -profile:name   build profile: dev or release (dev by default)\n"
+        + "     -opt[:0-3]      optimization level; default 0, bare `-opt` means 2\n"
         + "     -native         add -march=native to the C compiler\n"
-        + "     -name name      package name for `init`\n"
-        + "     -version ver    package version for `init`\n"
-        + "     -type kind      package type for `init`: binary or library\n"
-        + "     -license spdx   package license for `init`\n"
-        + "     -author text    package author for `init` (repeatable)\n"
-        + "     -entry path     entry source file for `init`\n"
-        + "     -ocelot ver     exact Ocelot version pin for `init`\n"
-        + "     -ocelot-min ver minimum Ocelot version for `init`\n"
+        + "     -name:name      package name for `init`\n"
+        + "     -version:ver    package version for `init`\n"
+        + "     -type:kind      package type for `init`: binary or library\n"
+        + "     -license:spdx   package license for `init`\n"
+        + "     -author:text    package author for `init` (repeatable)\n"
+        + "     -entry:path     entry source file for `init`\n"
+        + "     -ocelot:ver     exact Ocelot version pin for `init`\n"
+        + "     -ocelot-min:ver minimum Ocelot version for `init`\n"
         + "\n"
         + " flags:\n"
-        + "     -o  file        the output file; `-o -` writes to stdout\n"
-        + "     -cc compiler    the compiler to use for the generated code\n"
-        + "     -l  library     link an extra system library (for example `-l curl`)\n"
-        + "     -target os/arch the target os/architecture\n"
-        + "     -src-target t   cross-compile via C source for target os.arch\n"
-        + "     -threads b/e    the threading backend\n"
+        + "     -o:file         the output file; `-o -` also writes to stdout\n"
+        + "     -cc:compiler    the compiler to use for the generated code\n"
+        + "     -l:library      link an extra system library (for example `-l:curl`)\n"
+        + "     -target:os/arch the target os/architecture\n"
+        + "     -src-target:t   cross-compile via C source for target os.arch\n"
+        + "     -threads:b/e    the threading backend\n"
         + "     -deterministic  static chunking and ordered combination\n"
         + "     -gc-verify      enable gc verification\n"
         + "     -prof           instrument functions for profiling\n"
-        + "     -diag fmt       format of the diagnostics\n"
+        + "     -diag:fmt       format of the diagnostics\n"
         + "     -ascii          force non-unicode, ascii output of diagnostics\n"
-        + "     -color          enable color or not\n"
+        + "     -color:mode     enable color or not\n"
         + "     -errtrace       show error traces or not\n"
         + "     -werror         promote warnings to errors\n"
         + "     -keep           keep the generated code\n"

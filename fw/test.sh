@@ -29,7 +29,7 @@ else
 	SEED="$TMP/ocelot-seed$EXE"
 	ocelot_build_seed "$SEED" "$ROOT" || exit 2
 	BIN="$TMP/ocelot$EXE"
-	(cd "$ROOT" && "$SEED" build -o "$BIN" -profile release -diag short -color never) || exit 2
+	(cd "$ROOT" && "$SEED" build -o:"$BIN" -diag:short -color:never) || exit 2
 fi
 if [ ! -x "$BIN" ]; then
 	echo "error: compiler not found or not executable: $BIN" >&2
@@ -85,9 +85,9 @@ for dir in "${BASELINES[@]}"; do
 		detail="$TMP/$index.log"
 
 		if grep -qE '^[[:space:]]*test([[:space:]]|$)' "$file"; then
-			run_with_timeout "$BIN" test "$file" -diag short -color never >"$detail" 2>&1
+			run_with_timeout "$BIN" test "$file" -diag:short -color:never >"$detail" 2>&1
 		else
-			run_with_timeout "$BIN" build "$file" -o "$TMP/test-build-$index" -diag short -color never >"$detail" 2>&1
+			run_with_timeout "$BIN" build "$file" -o:"$TMP/test-build-$index" -diag:short -color:never >"$detail" 2>&1
 		fi
 		status=$?
 
@@ -130,7 +130,7 @@ else
 		name="${file#"$ROOT"/}"
 		detail="$TMP/stdlib-$index.log"
 
-		run_with_timeout "$BIN" test "$file" -diag short -color never >"$detail" 2>&1
+		run_with_timeout "$BIN" test "$file" -diag:short -color:never >"$detail" 2>&1
 		status=$?
 
 		result=fail

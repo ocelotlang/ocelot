@@ -612,49 +612,48 @@ fn emit_function(ctx ref Context, f ref ir.Function, func_id i32, profile bool):
             continue
         if root_type_id(ctx, ty) != "":
             roots.push(i)
-    line(
-        ctx,
-        "  oc_root_entry __oc_roots[" + util.int_text(maxlen(roots.len) as i64) + "];"
-    )
-    line(ctx, "  oc_root_frame __oc_rf;")
-    for i in range(roots.len):
-        var vid = roots[i]
-        var ty = f.value_tys[vid]
-        var is_param = false
-        for j in range(f.params.len):
-            if f.params[j] == vid:
-                is_param = true
-        if !is_param and types.kind(ctx.p.ts, ty) != types.TyKind.Array:
-            if types.kind(ctx.p.ts, ty) == types.TyKind.Struct
-                or types.kind(ctx.p.ts, ty) == types.TyKind.Enum:
-                line(
-                    ctx,
-                    "  memset((void*)&v" + util.int_text(vid as i64) + ", 0, sizeof(v"
-                    + util.int_text(vid as i64) + "));"
-                )
-            else:
-                line(ctx, "  v" + util.int_text(vid as i64) + " = 0;")
-        if types.kind(ctx.p.ts, ty) == types.TyKind.Array:
-            line(
-                ctx,
-                "  __oc_roots[" + util.int_text(i as i64) + "].addr = (void*)v"
-                + util.int_text(vid as i64) + ";"
-            )
-        else:
-            line(
-                ctx,
-                "  __oc_roots[" + util.int_text(i as i64) + "].addr = (void*)&v"
-                + util.int_text(vid as i64) + ";"
-            )
+    var has_roots = roots.len > 0
+    if has_roots:
+        for i in range(roots.len):
+            var vid = roots[i]
+            var ty = f.value_tys[vid]
+            var is_param = false
+            for j in range(f.params.len):
+                if f.params[j] == vid:
+                    is_param = true
+            if !is_param and types.kind(ctx.p.ts, ty) != types.TyKind.Array:
+                if types.kind(ctx.p.ts, ty) == types.TyKind.Struct
+                    or types.kind(ctx.p.ts, ty) == types.TyKind.Enum:
+                    line(
+                        ctx,
+                        "  memset((void*)&v" + util.int_text(vid as i64)
+                        + ", 0, sizeof(v" + util.int_text(vid as i64) + "));"
+                    )
+                else:
+                    line(ctx, "  v" + util.int_text(vid as i64) + " = 0;")
         line(
             ctx,
-            "  __oc_roots[" + util.int_text(i as i64) + "].type_id = "
-            + root_type_id(ctx, ty) + ";"
+            "  oc_root_entry __oc_roots[" + util.int_text(maxlen(roots.len) as i64)
+            + "] = {"
         )
-    line(
-        ctx,
-        "  oc_root_push(&__oc_rf, __oc_roots, " + util.int_text(roots.len as i64) + ");"
-    )
+        for i in range(roots.len):
+            var vid = roots[i]
+            var ty = f.value_tys[vid]
+            var address = "&v"
+            if types.kind(ctx.p.ts, ty) == types.TyKind.Array:
+                address = "v"
+            line(
+                ctx,
+                "    { (void*)" + address + util.int_text(vid as i64) + ", "
+                + root_type_id(ctx, ty) + " },"
+            )
+        line(ctx, "  };")
+        line(ctx, "  oc_root_frame __oc_rf;")
+        line(
+            ctx,
+            "  oc_root_push(&__oc_rf, __oc_roots, " + util.int_text(roots.len as i64)
+            + ");"
+        )
     if profile:
         line(ctx, "  uint64_t __oc_prof_t0 = oc_prof_begin(); (void)__oc_prof_t0;")
     for i in range(f.params.len):
@@ -665,11 +664,14 @@ fn emit_function(ctx ref Context, f ref ir.Function, func_id i32, profile bool):
         )
     for i in range(f.blocks.len):
         var block = f.blocks[i]
+        if i != 0 and block.insts.len == 0
+            and block.term.kind == ir.TermKind.Unreachable:
+            continue
         if i != 0:
             line(ctx, "b" + util.int_text(i as i64) + ":;")
         for j in range(block.insts.len):
             emit_inst(ctx, f, block.insts[j])
-        emit_term(ctx, f, block.term, func_id, profile)
+        emit_term(ctx, f, block.term, func_id, profile, has_roots)
     line(ctx, "}")
 
 fn maxlen(n usize) i64:
@@ -678,11 +680,12 @@ fn maxlen(n usize) i64:
     return n as i64
 
 fn emit_term(
-    ctx     ref Context,
-    f       ref ir.Function,
-    term    ref ir.Term,
-    func_id i32,
-    profile bool
+    ctx       ref Context,
+    f         ref ir.Function,
+    term      ref ir.Term,
+    func_id   i32,
+    profile   bool,
+    has_roots bool
 ):
     if term.kind == ir.TermKind.Br:
         line(ctx, "  goto b" + util.int_text(term.target as i64) + ";")
@@ -698,7 +701,8 @@ fn emit_term(
                 ctx,
                 "  oc_prof_end(" + util.int_text(func_id as i64) + ", __oc_prof_t0);"
             )
-        line(ctx, "  oc_root_pop(&__oc_rf);")
+        if has_roots:
+            line(ctx, "  oc_root_pop(&__oc_rf);")
         if term.value >= 0:
             line(ctx, "  return v" + util.int_text(term.value as i64) + ";")
         else:

@@ -6,7 +6,7 @@ ROOT="$(dirname -- "$SCRIPT_DIR")"
 PROJECT="$ROOT"
 SOURCE="$PROJECT/src/main.oc"
 GENERATIONS="${OCELOT_SELF_GENERATIONS:-4}"
-PROFILE="${OCELOT_SELF_PROFILE:-release}"
+PROFILE="${OCELOT_SELF_PROFILE:-dev}"
 EXE=""
 case "$(uname -s 2>/dev/null || echo unknown)" in
 MINGW* | MSYS* | CYGWIN*) EXE=".exe" ;;
@@ -55,7 +55,7 @@ echo
 
 COMPILER="$TMP/ocelot-gen1$EXE"
 echo "generation 1: $SOURCE -> $COMPILER"
-(cd "$PROJECT" && "$SEED" build -o "$COMPILER" -profile "$PROFILE" -diag short -color never)
+(cd "$PROJECT" && "$SEED" build -o:"$COMPILER" -profile:"$PROFILE" -diag:short -color:never)
 if [ ! -x "$COMPILER" ]; then
 	echo "error: generation 1 did not produce an executable" >&2
 	exit 1
@@ -65,7 +65,7 @@ gen=2
 while [ "$gen" -le "$GENERATIONS" ]; do
 	out="$TMP/ocelot-gen$gen$EXE"
 	echo "generation $gen: $SOURCE -> $out"
-	(cd "$PROJECT" && "$COMPILER" build -o "$out" -profile "$PROFILE" -diag short -color never)
+	(cd "$PROJECT" && "$COMPILER" build -o:"$out" -profile:"$PROFILE" -diag:short -color:never)
 	if [ ! -x "$out" ]; then
 		echo "error: generation $gen did not produce an executable" >&2
 		exit 1

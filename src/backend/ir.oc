@@ -232,7 +232,220 @@ export fn lower_program(p ref program.Program) ref IrModule:
         funcs.push(l.outlined[i])
     for i in range(l.extra_structs.len):
         p.structs.push(l.extra_structs[i])
+    for i in range(funcs.len):
+        optimize_function(funcs[i])
     return make IrModule(funcs)
+
+fn resolve_alias(alias vec(i32), value i32) i32:
+    if value < 0 or value >= alias.len:
+        return value
+    var current = value
+    for guard in range(alias.len + 1):
+        var next = alias[current]
+        if next == current or next < 0 or next >= alias.len:
+            return current
+        current = next
+    return current
+
+fn remap_value(remap vec(i32), value i32) i32:
+    if value < 0 or value >= remap.len:
+        return value
+    return remap[value]
+
+fn remap_inst(
+    ins   ref Inst,
+    alias vec(i32),
+    remap vec(i32)
+):
+    ins.dst = remap_value(remap, resolve_alias(alias, ins.dst))
+    ins.a = remap_value(remap, resolve_alias(alias, ins.a))
+    ins.b = remap_value(remap, resolve_alias(alias, ins.b))
+    ins.c = remap_value(remap, resolve_alias(alias, ins.c))
+    for i in range(ins.list.len):
+        ins.list[i] = remap_value(remap, resolve_alias(alias, ins.list[i]))
+
+fn optimize_function(f ref Function):
+    var count = f.value_tys.len as i32
+    if count <= 0 or f.blocks.len == 0:
+        return
+    var assigns = vec(i32)(count as usize)
+    for i in range(f.params.len):
+        var v = f.params[i]
+        if v >= 0 and v < count:
+            assigns[v as usize] += 1
+    for bi in range(f.blocks.len):
+        var block = f.blocks[bi]
+        for ii in range(block.insts.len):
+            var ins = block.insts[ii]
+            if ins.dst >= 0 and ins.dst < count:
+                assigns[ins.dst as usize] += 1
+    var alias = vec(i32)(count as usize)
+    for i in range(count):
+        alias[i as usize] = i
+    for bi in range(f.blocks.len):
+        var block = f.blocks[bi]
+        for ii in range(block.insts.len):
+            var ins = block.insts[ii]
+            if ins.tag != IrTag.Copy:
+                continue
+            if ins.dst < 0 or ins.a < 0 or ins.dst >= count or ins.a >= count:
+                continue
+            if ins.dst == ins.a:
+                continue
+            if assigns[ins.dst as usize] != 1 or assigns[ins.a as usize] != 1:
+                continue
+            var source = resolve_alias(alias, ins.a)
+            if source != ins.dst:
+                alias[ins.dst as usize] = source
+    for i in range(count):
+        alias[i as usize] = resolve_alias(alias, i)
+
+    var remap = vec(i32)(count as usize)
+    for i in range(count):
+        remap[i as usize] = -1
+    var new_tys = vec(i32)(0)
+    var next_id = 0
+    for i in range(count):
+        if alias[i as usize] != i:
+            continue
+        remap[i as usize] = next_id
+        new_tys.push(f.value_tys[i as usize])
+        next_id += 1
+    for i in range(f.params.len):
+        f.params[i] = remap_value(remap, resolve_alias(alias, f.params[i]))
+    for bi in range(f.blocks.len):
+        var block = f.blocks[bi]
+        if block.insts.len > 0:
+            var kept = vec(ref Inst)(0)
+            for ii in range(block.insts.len):
+                var ins = block.insts[ii]
+                if ins.tag == IrTag.Copy and ins.dst >= 0 and ins.dst < count
+                    and alias[ins.dst as usize] != ins.dst:
+                    continue
+                remap_inst(ins, alias, remap)
+                kept.push(ins)
+            block.insts = kept
+        var term = block.term
+        if term.kind == TermKind.CondBr:
+            term.cond = remap_value(remap, resolve_alias(alias, term.cond))
+        elif term.kind == TermKind.Ret:
+            term.value = remap_value(remap, resolve_alias(alias, term.value))
+    f.value_tys = new_tys
+    f.next_value = next_id
+    optimize_cfg(f)
+
+fn block_removed(f ref Function, id i32) bool:
+    if id < 0 or id >= f.blocks.len:
+        return true
+    var block = f.blocks[id]
+    return block.insts.len == 0 and block.term.kind == TermKind.Unreachable
+
+fn resolve_redirect(redirect vec(i32), target i32) i32:
+    var current = target
+    for guard in range(redirect.len + 1):
+        if current < 0 or current >= redirect.len:
+            return current
+        var next = redirect[current as usize]
+        if next == current:
+            return current
+        current = next
+    return current
+
+fn optimize_cfg(f ref Function):
+    var n = f.blocks.len as i32
+    if n <= 1:
+        return
+    var rounds = 0
+    var changed = true
+    for rounds < n + 8:
+        if !changed:
+            break
+        changed = false
+        var redirect = vec(i32)(n as usize)
+        for i in range(n):
+            redirect[i as usize] = i
+        for i in range(n):
+            if i == 0:
+                continue
+            var block = f.blocks[i as usize]
+            if block.insts.len == 0 and block.term.kind == TermKind.Br:
+                var target = block.term.target
+                if target >= 0 and target < n and target != i:
+                    redirect[i as usize] = target
+        for i in range(n):
+            redirect[i as usize] = resolve_redirect(redirect, redirect[i as usize])
+        for i in range(n):
+            if block_removed(f, i):
+                continue
+            var block = f.blocks[i as usize]
+            var term = block.term
+            if term.kind == TermKind.Br:
+                var target = term.target
+                if target >= 0 and target < n:
+                    var resolved = resolve_redirect(redirect, target)
+                    if resolved != target:
+                        term.target = resolved
+                        changed = true
+            elif term.kind == TermKind.CondBr:
+                var then_t = term.then_target
+                var else_t = term.else_target
+                if then_t >= 0 and then_t < n:
+                    var resolved = resolve_redirect(redirect, then_t)
+                    if resolved != then_t:
+                        term.then_target = resolved
+                        changed = true
+                if else_t >= 0 and else_t < n:
+                    var resolved = resolve_redirect(redirect, else_t)
+                    if resolved != else_t:
+                        term.else_target = resolved
+                        changed = true
+        for i in range(1, n):
+            if redirect[i as usize] != i:
+                var block = f.blocks[i as usize]
+                if block.insts.len == 0:
+                    block.term = term_new(TermKind.Unreachable)
+                    changed = true
+        var preds = vec(i32)(n as usize)
+        for i in range(n):
+            if block_removed(f, i):
+                continue
+            var term = f.blocks[i as usize].term
+            if term.kind == TermKind.Br:
+                if term.target >= 0 and term.target < n:
+                    preds[term.target as usize] += 1
+            elif term.kind == TermKind.CondBr:
+                if term.then_target >= 0 and term.then_target < n:
+                    preds[term.then_target as usize] += 1
+                if term.else_target >= 0 and term.else_target < n:
+                    preds[term.else_target as usize] += 1
+        for i in range(n):
+            if block_removed(f, i):
+                continue
+            var block = f.blocks[i as usize]
+            var merged = true
+            for guard in range(n + 1):
+                if !merged:
+                    break
+                merged = false
+                if block.term.kind != TermKind.Br:
+                    break
+                var target = block.term.target
+                if target <= 0 or target >= n or target == i:
+                    break
+                if block_removed(f, target):
+                    break
+                if preds[target as usize] != 1:
+                    break
+                var other = f.blocks[target as usize]
+                for k in range(other.insts.len):
+                    block.insts.push(other.insts[k])
+                block.term = other.term
+                other.insts.clear()
+                other.term = term_new(TermKind.Unreachable)
+                preds[target as usize] = 0
+                changed = true
+                merged = true
+    return
 
 fn lower_function(l ref Lowerer, tf ref typed.TFunction) ref Function:
     var f = function_new(tf.name, tf.c_name, tf.ret)

@@ -50,7 +50,7 @@ ocelot_build_seed() {
 	fi
 
 	echo "compiling seed compiler from $bundle with $cc"
-	"$cc" -std=c11 -O2 -w -fno-strict-aliasing -o "$out" "$bundle" "${ld_flags[@]}"
+	"$cc" -std=c11 -O0 -w -fno-strict-aliasing -o "$out" "$bundle" "${ld_flags[@]}"
 	if [ ! -x "$out" ]; then
 		echo "error: seed compilation did not produce an executable: $out" >&2
 		return 1

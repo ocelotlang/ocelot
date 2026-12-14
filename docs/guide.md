@@ -12,20 +12,26 @@ fn main():
 
 ## Building and running
 
-The compiler is a Rust binary:
+The self-hosted compiler builds with:
 
 ```
-cargo build
-target/debug/ocelot run hello.oc
-target/debug/ocelot build hello.oc -o hello
+./build.sh
+./ocelot run hello.oc
+./ocelot build hello.oc -o:hello
 ```
 
-Commands are `run`, `build`, `test`, `jit`, `prof`, `emit-c`, `emit-ir`, `ast`, `fmt`, `lint`, `doc`, `ref`, `lsp`, `doctor`, and `explain`. Flags use a single dash and take their value as the next argument:
+Commands are `run`, `build`, `test`, `jit`, `prof`, `emit-c`, `emit-ir`, `ast`, `fmt`, `lint`, `doc`, `ref`, `lsp`, `doctor`, and `explain`. Flags use a single dash and value-taking flags use a colon (`-o` also accepts the detached form `-o hello`):
 
 ```
-ocelot build hello.oc -target linux/arm64 -o hello
-ocelot test tests.oc -color never
+ocelot build hello.oc -target:linux/arm64 -o:hello
+ocelot test tests.oc -color:never
 ocelot fmt src/
+```
+
+Builds use the `dev` profile (`-O0`) by default for fast compilation. Enable runtime optimization explicitly with `-profile:release` or `-opt:3`. `ocelot prof` accepts program arguments after `--`, or after the source file:
+
+```
+ocelot prof src/main.oc -- build -opt:0 -o:/tmp/ocelot-profiled
 ```
 
 On Linux the default concurrency backend uses native threads. The `none` backend is single-threaded and is selected automatically for targets without Linux thread support.
@@ -633,13 +639,13 @@ ocelot fmt hello.oc -o -
 ```
 ocelot ast hello.oc
 ocelot emit-ir hello.oc
-ocelot emit-c hello.oc -o hello.c
+ocelot emit-c hello.oc -o:hello.c
 ```
 
-`-src-target os.arch` selects a target for static evaluation and writes a self-contained C source file with the runtime included, so the output can be compiled on that target with any C11 compiler:
+`-src-target:os.arch` selects a target for static evaluation and writes a self-contained C source file with the runtime included, so the output can be compiled on that target with any C11 compiler:
 
 ```
-ocelot hello.oc -src-target darwin.aarch64 -o hello.c
+ocelot hello.oc -src-target:darwin.aarch64 -o:hello.c
 ```
 
 `doc` writes a static HTML documentation site for a file or directory, with a cross-module symbol search. Press `Ctrl+K` (`Cmd+K` on macOS) or `/` to focus the search box, type part of a symbol name or signature, and use the arrow keys to pick a result. `-md` also writes Markdown pages:

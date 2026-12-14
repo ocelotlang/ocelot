@@ -67,6 +67,7 @@ export type Checker:
     fn_inst_extra_names vec(vec(str))
     fn_inst_extra_tys   vec(vec(i32))
     fn_inst_ids         vec(i32)
+    fn_inst_buckets     vec(vec(i32))
     struct_inst_defs    vec(i32)
     struct_inst_args    vec(vec(i32))
     struct_inst_ids     vec(i32)
@@ -125,6 +126,7 @@ fn checker_new(
         vec(vec(str))(0),
         vec(vec(i32))(0),
         vec(i32)(0),
+        vec(vec(i32))(0),
         vec(i32)(0),
         vec(vec(i32))(0),
         vec(i32)(0),
@@ -881,7 +883,11 @@ fn instantiate_fn(
     extra_names vec(str),
     extra_tys   vec(i32)
 ) i32:
-    for i in range(ck.fn_inst_defs.len):
+    for ck.fn_inst_buckets.len < ck.fn_defs.len:
+        ck.fn_inst_buckets.push(vec(i32)(0))
+    var bucket = ck.fn_inst_buckets[def_idx]
+    for j in range(bucket.len):
+        var i = bucket[j]
         if fn_key_matches(ck, i, def_idx, args, extra_names, extra_tys):
             return ck.fn_inst_ids[i]
     var def = ck.fn_defs[def_idx]
@@ -982,7 +988,9 @@ fn instantiate_fn(
     ck.fn_inst_args.push(clean)
     ck.fn_inst_extra_names.push(extra_names)
     ck.fn_inst_extra_tys.push(clean_extra)
+    var inst_index = ck.fn_inst_ids.len as i32
     ck.fn_inst_ids.push(id)
+    ck.fn_inst_buckets[def_idx].push(inst_index)
     var ctx = fn_ctx_new(ck, subst, ret, def.is_pure)
     for i in range(params.len):
         define(ctx, params[i].name, params[i].var_id)
