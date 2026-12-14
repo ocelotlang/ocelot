@@ -18,6 +18,7 @@ static int oc_net_started;
 #include <errno.h>
 #include <netdb.h>
 #include <netinet/in.h>
+#include <poll.h>
 #include <sys/socket.h>
 #include <sys/time.h>
 #include <sys/types.h>
@@ -199,6 +200,31 @@ intptr_t oc_net_accept(intptr_t handle)
     if (handle < 0)
         return -1;
     for (;;) {
+#if !defined(_WIN32)
+        struct timeval tv;
+        socklen_t tvlen = (socklen_t)sizeof(tv);
+        if (getsockopt((oc_socket_t)handle, SOL_SOCKET, SO_RCVTIMEO, &tv, &tvlen) == 0) {
+            long long ms = (long long)tv.tv_sec * 1000 +
+                           ((long long)tv.tv_usec + 999) / 1000;
+            if (ms > 0) {
+                struct pollfd pfd;
+                pfd.fd = (int)handle;
+                pfd.events = POLLIN;
+                pfd.revents = 0;
+                int timeout = ms > 2147483647ll ? 2147483647 : (int)ms;
+                int ready = poll(&pfd, 1, timeout);
+                if (ready == 0) {
+                    errno = EAGAIN;
+                    return -1;
+                }
+                if (ready < 0) {
+                    if (errno == EINTR)
+                        continue;
+                    return -1;
+                }
+            }
+        }
+#endif
         oc_socket_t client = accept((oc_socket_t)handle, NULL, NULL);
         if (!oc_socket_invalid(client))
             return (intptr_t)client;

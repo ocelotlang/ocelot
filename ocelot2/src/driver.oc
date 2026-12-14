@@ -34,8 +34,9 @@ const:
     RT_OCHTTP_C      = :embed("../../runtime/ochttp.c")
     RT_OCTERM_C      = :embed("../../runtime/octerm.c")
     RT_OCTLS_C       = :embed("../../runtime/octls.c")
-    RT_OCPAL_LINUX_C = :embed("../../runtime/ocpal_linux.c")
-    RT_OCPAL_NONE_C  = :embed("../../runtime/ocpal_none.c")
+    RT_OCPAL_LINUX_C  = :embed("../../runtime/ocpal_linux.c")
+    RT_OCPAL_DARWIN_C = :embed("../../runtime/ocpal_darwin.c")
+    RT_OCPAL_NONE_C   = :embed("../../runtime/ocpal_none.c")
     SOURCE_PRELUDE   = "#if defined(_WIN32)\n#define _CRT_RAND_S\n#endif\n#if !defined(_WIN32)\n#ifndef _POSIX_C_SOURCE\n#define _POSIX_C_SOURCE 200809L\n#endif\n#ifndef _DEFAULT_SOURCE\n#define _DEFAULT_SOURCE 1\n#endif\n#if defined(__APPLE__)\n#ifndef _DARWIN_C_SOURCE\n#define _DARWIN_C_SOURCE 1\n#endif\n#endif\n#endif\n#include <stdio.h>\n#include <stdlib.h>\n#if defined(_WIN32) && defined(_MSC_VER)\n#include <io.h>\n#define isatty _isatty\n#else\n#include <unistd.h>\n#endif\n"
 
 type Options:
@@ -728,9 +729,20 @@ fn build(opts ref Options, source str, settings ref manifest.BuildSettings) i32:
         "end",
         util.int_text(source.len as i64) + " bytes, " + elapsed(emit_start)
     )
-    var pal_file = "ocpal_linux.c"
-    if opts.threads == "none" or opts.target_os != "linux":
-        pal_file = "ocpal_none.c"
+    var threads = opts.threads
+    if threads == "":
+        if opts.target_os == "linux":
+            threads = "linux"
+        elif opts.target_os == "darwin" or opts.target_os == "macos":
+            threads = "darwin"
+        else:
+            threads = "none"
+    var pal_file = "ocpal_none.c"
+    if threads == "linux" and opts.target_os == "linux":
+        pal_file = "ocpal_linux.c"
+    elif threads == "darwin"
+        and (opts.target_os == "darwin" or opts.target_os == "macos"):
+        pal_file = "ocpal_darwin.c"
     var output = opts.output
     if output == "":
         if opts.cmd == "build" and opts.file != "":
@@ -915,9 +927,20 @@ fn emit_source_bundle(opts ref Options, p ref program.Program, program_c str) st
     out.push(10)
     util.push_text(out, strip_bundle_program(program_c))
     out.push(10)
+    var threads = opts.threads
+    if threads == "":
+        if opts.target_os == "linux":
+            threads = "linux"
+        elif opts.target_os == "darwin" or opts.target_os == "macos":
+            threads = "darwin"
+        else:
+            threads = "none"
     var pal_text = RT_OCPAL_NONE_C
-    if opts.threads != "none" and opts.target_os == "linux":
+    if threads == "linux" and opts.target_os == "linux":
         pal_text = RT_OCPAL_LINUX_C
+    elif threads == "darwin"
+        and (opts.target_os == "darwin" or opts.target_os == "macos"):
+        pal_text = RT_OCPAL_DARWIN_C
     util.push_text(out, strip_local_includes(RT_OCRT_C))
     out.push(10)
     util.push_text(out, strip_local_includes(pal_text))
@@ -967,6 +990,7 @@ fn runtime_files() vec(str):
         "ocos.c",
         "ocenc.c",
         "ocpal_linux.c",
+        "ocpal_darwin.c",
         "ocpal_none.c"
     ]
 
@@ -987,6 +1011,8 @@ fn runtime_text(name str) str:
         return RT_OCENC_C
     if name == "ocpal_linux.c":
         return RT_OCPAL_LINUX_C
+    if name == "ocpal_darwin.c":
+        return RT_OCPAL_DARWIN_C
     if name == "ocpal_none.c":
         return RT_OCPAL_NONE_C
     return ""

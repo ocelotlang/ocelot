@@ -19,6 +19,7 @@ const OCRT_H: &str = include_str!("../runtime/ocrt.h");
 const OCRT_C: &str = include_str!("../runtime/ocrt.c");
 const OCPAL_H: &str = include_str!("../runtime/ocpal.h");
 const OCPAL_LINUX_C: &str = include_str!("../runtime/ocpal_linux.c");
+const OCPAL_DARWIN_C: &str = include_str!("../runtime/ocpal_darwin.c");
 const OCPAL_NONE_C: &str = include_str!("../runtime/ocpal_none.c");
 const OC_ATOMIC_H: &str = include_str!("../runtime/oc_atomic.h");
 const TCC_STDATOMIC_H: &str = include_str!("../runtime/tcc_stdatomic.h");
@@ -979,6 +980,40 @@ fn compile(opts: &Options, file: &Path) -> Result<i32, String> {
     }
 }
 
+fn default_threads(os: &str) -> String {
+    if os == "linux" {
+        "linux".into()
+    } else if os == "darwin" || os == "macos" {
+        "darwin".into()
+    } else {
+        "none".into()
+    }
+}
+
+fn is_darwin_os(os: &str) -> bool {
+    os == "darwin" || os == "macos"
+}
+
+fn pal_source(opts: &Options, threads: &str) -> &'static str {
+    if threads == "linux" && opts.target.os == "linux" {
+        OCPAL_LINUX_C
+    } else if threads == "darwin" && is_darwin_os(&opts.target.os) {
+        OCPAL_DARWIN_C
+    } else {
+        OCPAL_NONE_C
+    }
+}
+
+fn pal_file_name(opts: &Options, threads: &str) -> &'static str {
+    if threads == "linux" && opts.target.os == "linux" {
+        "ocpal_linux.c"
+    } else if threads == "darwin" && is_darwin_os(&opts.target.os) {
+        "ocpal_darwin.c"
+    } else {
+        "ocpal_none.c"
+    }
+}
+
 fn build(
     opts: &Options,
     program: &crate::sem::program::Program,
@@ -1020,24 +1055,19 @@ fn build(
     });
     let threads = opts.threads.clone().unwrap_or_else(|| {
         if opts.cmd == Cmd::Jit {
-            if jit_needs_threads && opts.target.os == "linux" {
-                "linux".into()
+            if jit_needs_threads {
+                default_threads(&opts.target.os)
             } else {
                 "none".into()
             }
-        } else if opts.target.os == "linux" {
-            "linux".into()
         } else {
-            "none".into()
+            default_threads(&opts.target.os)
         }
     });
-    let pal_file = if threads == "none" || opts.target.os != "linux" {
-        fs::write(dir.join("ocpal_none.c"), OCPAL_NONE_C).map_err(|e| e.to_string())?;
-        "ocpal_none.c"
-    } else {
-        fs::write(dir.join("ocpal_linux.c"), OCPAL_LINUX_C).map_err(|e| e.to_string())?;
-        "ocpal_linux.c"
-    };
+    let pal_name = pal_file_name(opts, &threads);
+    let pal_source = pal_source(opts, &threads);
+    fs::write(dir.join(pal_name), pal_source).map_err(|e| e.to_string())?;
+    let pal_file = pal_name;
 
     let output = match &opts.output {
         Some(p) => absolute(p),
@@ -1361,18 +1391,11 @@ fn emit_source_bundle(
     out.push_str(&strip_bundle_program(&program_c));
     out.push('\n');
 
-    let threads = opts.threads.clone().unwrap_or_else(|| {
-        if opts.target.os == "linux" {
-            "linux".into()
-        } else {
-            "none".into()
-        }
-    });
-    let pal = if threads == "none" || opts.target.os != "linux" {
-        OCPAL_NONE_C
-    } else {
-        OCPAL_LINUX_C
-    };
+    let threads = opts
+        .threads
+        .clone()
+        .unwrap_or_else(|| default_threads(&opts.target.os));
+    let pal = pal_source(opts, &threads);
     let mut runtime = vec![OCRT_C, pal, OCNET_C, OCOS_C, OCENC_C];
     if uses_http(program) {
         runtime.push(OCHTTP_C);
@@ -1527,6 +1550,8 @@ fn runtime_cache_key(
         if needs_term { OCTERM_C } else { "" },
         if pal_file == "ocpal_linux.c" {
             OCPAL_LINUX_C
+        } else if pal_file == "ocpal_darwin.c" {
+            OCPAL_DARWIN_C
         } else {
             OCPAL_NONE_C
         },

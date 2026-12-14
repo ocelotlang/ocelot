@@ -26,7 +26,10 @@ trap 'rm -rf "$TMP"' EXIT
 RESULTS="$TMP/results"
 : >"$RESULTS"
 
-mapfile -t BASELINES < <(
+BASELINES=()
+while IFS= read -r line; do
+	BASELINES+=("$line")
+done < <(
 	find "$ROOT/samples" -type d -name 'baseline_*' -not -path '*/target/*' 2>/dev/null | sort
 )
 if [ "${#BASELINES[@]}" -eq 0 ]; then
@@ -37,6 +40,8 @@ fi
 run_with_timeout() {
 	if command -v timeout >/dev/null 2>&1; then
 		timeout "${TEST_TIMEOUT:-60}" "$@"
+	elif command -v perl >/dev/null 2>&1; then
+		perl -e 'alarm shift; exec @ARGV' "${TEST_TIMEOUT:-60}" "$@"
 	else
 		"$@"
 	fi
@@ -50,7 +55,10 @@ echo
 index=0
 for dir in "${BASELINES[@]}"; do
 	rel="${dir#"$ROOT"/}"
-	mapfile -t FILES < <(find "$dir" -maxdepth 1 -type f -name '*.oc' | sort)
+	FILES=()
+	while IFS= read -r line; do
+		FILES+=("$line")
+	done < <(find "$dir" -maxdepth 1 -type f -name '*.oc' | sort)
 	printf '%s (%d sample%s)\n' "$rel" "${#FILES[@]}" "$([ "${#FILES[@]}" -eq 1 ] && echo "" || echo "s")"
 	if [ "${#FILES[@]}" -eq 0 ]; then
 		echo "  (no samples)"
@@ -66,7 +74,7 @@ for dir in "${BASELINES[@]}"; do
 		if grep -qE '^[[:space:]]*test([[:space:]]|$)' "$file"; then
 			run_with_timeout "$BIN" test "$file" -diag short -color never >"$detail" 2>&1
 		else
-			run_with_timeout "$BIN" build "$file" -diag short -color never >"$detail" 2>&1
+			run_with_timeout "$BIN" build "$file" -o "$TMP/test-build-$index" -diag short -color never >"$detail" 2>&1
 		fi
 		status=$?
 
@@ -96,7 +104,10 @@ for dir in "${BASELINES[@]}"; do
 done
 
 echo "ocelib stdlib modules"
-mapfile -t STDLIB < <(find "$ROOT/ocelib" -type f -name 'mod.oc' | sort)
+STDLIB=()
+while IFS= read -r line; do
+	STDLIB+=("$line")
+done < <(find "$ROOT/ocelib" -type f -name 'mod.oc' | sort)
 if [ "${#STDLIB[@]}" -eq 0 ]; then
 	echo "  (no modules)"
 	echo
