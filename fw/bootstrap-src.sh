@@ -5,7 +5,7 @@ SCRIPT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
 ROOT="$(dirname -- "$SCRIPT_DIR")"
 PROJECT="$ROOT/ocelot2"
 SOURCE="$PROJECT/src/main.oc"
-OUT_DIR="$ROOT/bootstrap"
+OUT_DIR="$ROOT/generated"
 COMPILER="${OCE_BIN:-}"
 
 usage() {
@@ -13,14 +13,14 @@ usage() {
 usage: bootstrap-src.sh [options]
 
 Builds the self-hosted compiler with the seed compiler, then uses
-`-src-target` to write self-contained C source bundles into bootstrap/:
+`-src-target` to write self-contained C source bundles into generated/:
   ocelot_win.c     (windows.x86_64)
   ocelot_darwin.c  (darwin.arm64)
   ocelot_linux.c   (linux.x86_64)
 
 options:
   --compiler PATH  seed compiler to use (default: build target/release/ocelot)
-  --out DIR        output directory (default: bootstrap/)
+  --out DIR        output directory (default: generated/)
   -h, --help       show this help
 
 environment:

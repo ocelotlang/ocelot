@@ -34,7 +34,7 @@ jobs:
       - name: Install compiler from C source (Unix)
         if: runner.os != 'Windows'
         run: |
-          ./fw/install.sh --source "bootstrap/${{ matrix.source }}" --prefix "${{ runner.temp }}/ocelot"
+          ./fw/install.sh --source "generated/${{ matrix.source }}" --prefix "${{ runner.temp }}/ocelot"
           mkdir -p dist
           mv "${{ runner.temp }}/ocelot/bin/ocelot" "dist/${{ matrix.executable }}"
           "dist/${{ matrix.executable }}" -v
@@ -50,7 +50,7 @@ jobs:
         shell: pwsh
         run: |
           $env:Path = "C:\msys64\mingw64\bin;$env:Path"
-          pwsh -NoProfile -ExecutionPolicy Bypass -File ./fw/install.ps1 -Source "bootstrap/${{ matrix.source }}" -Prefix "${{ runner.temp }}\ocelot"
+          pwsh -NoProfile -ExecutionPolicy Bypass -File ./fw/install.ps1 -Source "generated/${{ matrix.source }}" -Prefix "${{ runner.temp }}\ocelot"
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           New-Item -ItemType Directory -Force -Path dist | Out-Null
           Move-Item -Force "${{ runner.temp }}\ocelot\bin\ocelot.exe" "dist/${{ matrix.executable }}"
@@ -102,9 +102,9 @@ jobs:
         run: |
           ls -la release
           if gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1; then
-            gh release upload "$GITHUB_REF_NAME" release/* bootstrap/*.c --clobber
+            gh release upload "$GITHUB_REF_NAME" release/* generated/*.c --clobber
           else
-            gh release create "$GITHUB_REF_NAME" release/* bootstrap/*.c \
+            gh release create "$GITHUB_REF_NAME" release/* generated/*.c \
               --title "$GITHUB_REF_NAME" \
               --generate-notes
           fi
