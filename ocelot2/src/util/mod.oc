@@ -337,5 +337,22 @@ export fn line_of(code i32) i32:
 export fn col_of(code i32) i32:
     return code % 100000
 
+export fn line_text(text str, line i32) str:
+    var start = 0
+    var current = 1
+    var p = text.ptr()
+    var i = 0
+    for i < text.len as i32 and current < line:
+        if p[i] == 10:
+            current += 1
+            start = i + 1
+        i += 1
+    var end = start
+    for end < text.len as i32 and p[end] != 10:
+        end += 1
+    if end > start and p[end - 1] == 13:
+        end -= 1
+    return str_sub(text, start, end)
+
 export fn trim_text(text str) str:
     return string.trim(text)

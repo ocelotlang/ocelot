@@ -1155,6 +1155,7 @@ fn coerce(ctx ref FnCtx, expr ref typed.TExpr, expected i32, sp ast.Span) ref ty
         + types.display(ck.ts, actual) + "`",
         sp
     )
+    diag.add_label(ck.d, expr.span, "this is `" + types.display(ck.ts, actual) + "`")
     return expr
 
 fn anchor_int_literal(
@@ -1341,6 +1342,11 @@ fn check_expr(ctx ref FnCtx, e ref ast.Expr) ref typed.TExpr:
                 "`spawn` is not allowed in a `pure` function",
                 e.span
             )
+            diag.add_note(
+                ck.d,
+                "`pure fn` may only call other `pure` functions and may not mutate shared state"
+            )
+            diag.add_help(ck.d, "remove the operation, or drop `pure` from the declaration")
         var inner = check_expr(ctx, e.a)
         var out = typed.texpr_base(
             typed.TExprTag.Spawn,
@@ -1523,6 +1529,8 @@ fn check_var(ctx ref FnCtx, name str, sp ast.Span) ref typed.TExpr:
                 "future `" + name + "` was used after it was joined",
                 sp
             )
+            diag.add_label(ck.d, sp, "this future has already been consumed")
+            diag.add_help(ck.d, "store the result of `join()` in a variable instead")
         var ty = var_ty(ck, vid)
         var c = const_var_get(ctx, vid)
         return local_expr(ck, vid, ty, sp, c)
@@ -1546,7 +1554,9 @@ fn check_var(ctx ref FnCtx, name str, sp ast.Span) ref typed.TExpr:
             return const_expr(ck, consts.cv_unit(), ty, sp)
         None:
             pass
-    return error_expr(ck, "E0202", "unknown name `" + name + "`", sp)
+    diag.error(ck.d, "E0202", "unknown name `" + name + "`", sp)
+    diag.add_help(ck.d, "declare it with `var` or check the spelling")
+    return void_expr(ck, sp)
 
 fn fn_name_exists(ck ref Checker, name str) bool:
     for i in range(ck.fn_name_keys.len):
@@ -2653,6 +2663,10 @@ fn check_method(
         if args.len != 0:
             return error_expr(ck, "E0316", "`join` takes no arguments", sp)
         if base.tag == typed.TExprTag.Local:
+            if util.imap_has(ctx.joined, base.var_id):
+                diag.error(ck.d, "E0423", "future joined more than once", sp)
+                diag.add_label(ck.d, sp, "`join()` consumes a future")
+                diag.add_help(ck.d, "each future must be joined exactly once")
             util.imap_set(ctx.joined, base.var_id, 1)
         var out = typed.texpr_base(typed.TExprTag.Join, n.a, sp)
         out.a = base
@@ -3177,6 +3191,11 @@ fn instantiate_inst_call(
             "`pure` function calls non-pure function `" + f.name + "`",
             sp
         )
+        diag.add_note(
+            ck.d,
+            "`pure fn` may only call other `pure` functions and may not mutate shared state"
+        )
+        diag.add_help(ck.d, "remove the operation, or drop `pure` from the declaration")
     var out = typed.texpr_base(typed.TExprTag.Call, f.ret, sp)
     out.target = typed.TargetKind.Fn
     out.target_id = id
@@ -3353,6 +3372,11 @@ fn instantiate_call(
                         + types.display(ck.ts, expected) + "`",
                         sp
                     )
+                    diag.add_note(
+                        ck.d,
+                        "`" + clause.param + "` must be `"
+                        + types.display(ck.ts, expected) + "`"
+                    )
             elif !trait_ok(ck, clause.trait_name, check_ty, clause.span):
                 diag.error(
                     ck.d,
@@ -3360,6 +3384,10 @@ fn instantiate_call(
                     "`" + types.display(ck.ts, check_ty) + "` does not satisfy `"
                     + clause.trait_name + "`",
                     sp
+                )
+                diag.add_note(
+                    ck.d,
+                    "`" + clause.param + "` must be `" + clause.trait_name + "`"
                 )
     for i in range(concrete.len):
         concrete[i] = resolve_ty(ck, concrete[i])
@@ -3381,6 +3409,11 @@ fn instantiate_call(
             "`pure` function calls non-pure function `" + f.name + "`",
             sp
         )
+        diag.add_note(
+            ck.d,
+            "`pure fn` may only call other `pure` functions and may not mutate shared state"
+        )
+        diag.add_help(ck.d, "remove the operation, or drop `pure` from the declaration")
     var out = typed.texpr_base(typed.TExprTag.Call, f.ret, sp)
     out.target = typed.TargetKind.Fn
     out.target_id = id
@@ -3735,6 +3768,7 @@ fn check_assign(ctx ref FnCtx, s ref ast.Stmt, out vec(ref typed.TStmt)):
             "unknown variable `" + s.target.text + "`",
             s.target.span
         )
+        diag.add_help(ck.d, "declare it with `var " + s.target.text + " = ...`")
         return
     if s.target.tag == ast.ExprTag.Index:
         var base = check_expr(ctx, s.target.a)
@@ -4022,6 +4056,15 @@ fn scan_par_stmt(
         if t.tag == typed.TExprTag.Local:
             if t.var_id != reduce_var and !util.imap_has(locals, t.var_id):
                 diag.error(ck.d, "E0412", "par for body writes to shared state", s.span)
+                diag.add_label(ck.d, s.span, "every iteration accesses the same location")
+                diag.add_note(
+                    ck.d,
+                    "a `par for` body may only write through the loop index, to a `reduce` variable, or through `atomic`/`lock`"
+                )
+                diag.add_help(
+                    ck.d,
+                    "index the write with the loop variable, or make it a reduction"
+                )
         elif t.tag == typed.TExprTag.VectorGet or t.tag == typed.TExprTag.Index
             or t.tag == typed.TExprTag.SliceGet or t.tag == typed.TExprTag.BufIndex:
             if !expr_uses_var(t.b, loop_var):
@@ -4032,9 +4075,18 @@ fn scan_par_stmt(
                     s.span
                 )
             if t.a.tag == typed.TExprTag.Local:
-                check_par_read(ck, s.value, t.a.var_id, loop_var, s.span)
+                check_par_read(ck, s.value, t.a.var_id, loop_var, s.span, t.span)
         elif t.tag == typed.TExprTag.Field:
             diag.error(ck.d, "E0412", "par for body writes to shared state", s.span)
+            diag.add_label(ck.d, s.span, "every iteration accesses the same location")
+            diag.add_note(
+                ck.d,
+                "a `par for` body may only write through the loop index, to a `reduce` variable, or through `atomic`/`lock`"
+            )
+            diag.add_help(
+                ck.d,
+                "index the write with the loop variable, or make it a reduction"
+            )
     elif s.tag == typed.TStmtTag.If or s.tag == typed.TStmtTag.While
         or s.tag == typed.TStmtTag.ForRange or s.tag == typed.TStmtTag.ParFor:
         scan_par_stmts(ck, s.then_body, loop_var, reduce_var, locals, sp)
@@ -4055,6 +4107,12 @@ fn scan_par_expr(ck ref Checker, e ref typed.TExpr):
             "`spawn` is not allowed inside a parallel loop",
             e.span
         )
+        diag.add_label(ck.d, e.span, "this task is created by every iteration")
+        diag.add_note(
+            ck.d,
+            "a spawned task inside `par for` creates unbounded nested parallelism"
+        )
+        diag.add_help(ck.d, "move the `spawn` outside the loop")
     if e.tag == typed.TExprTag.Join:
         diag.error(
             ck.d,
@@ -4062,6 +4120,7 @@ fn scan_par_expr(ck ref Checker, e ref typed.TExpr):
             "`join` is not allowed inside a parallel loop",
             e.span
         )
+        diag.add_note(ck.d, "joining a future from several iterations is a shared read")
     scan_par_expr(ck, e.a)
     scan_par_expr(ck, e.b)
     for i in range(e.list.len):
@@ -4072,7 +4131,8 @@ fn check_par_read(
     e        ref typed.TExpr,
     base_id  i32,
     loop_var i32,
-    sp       ast.Span
+    sp       ast.Span,
+    write_sp ast.Span
 ) bool:
     if e == 0 as ref typed.TExpr:
         return false
@@ -4083,19 +4143,32 @@ fn check_par_read(
             if e.b.tag == typed.TExprTag.Local and e.b.var_id == loop_var:
                 safe = true
             if !safe:
+                var name = "value"
+                if base_id >= 0 and base_id < ck.var_names.len:
+                    name = ck.var_names[base_id]
                 diag.error(
                     ck.d,
                     "E0412",
                     "par for body reads state written by another iteration",
                     e.span
                 )
+                diag.add_label(ck.d, e.span, "this read of `" + name + "` may race")
+                diag.add_label(ck.d, write_sp, "another iteration writes here")
+                diag.add_note(
+                    ck.d,
+                    "each iteration must read and write the same element, or disjoint elements"
+                )
+                diag.add_help(
+                    ck.d,
+                    "restructure the loop so iterations do not depend on each other"
+                )
                 return true
-    if check_par_read(ck, e.a, base_id, loop_var, sp):
+    if check_par_read(ck, e.a, base_id, loop_var, sp, write_sp):
         return true
-    if check_par_read(ck, e.b, base_id, loop_var, sp):
+    if check_par_read(ck, e.b, base_id, loop_var, sp, write_sp):
         return true
     for i in range(e.list.len):
-        if check_par_read(ck, e.list[i], base_id, loop_var, sp):
+        if check_par_read(ck, e.list[i], base_id, loop_var, sp, write_sp):
             return true
     return false
 

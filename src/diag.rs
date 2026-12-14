@@ -158,11 +158,16 @@ pub fn render(diag: &Diagnostic, sources: &SourceMap, ascii: bool, color: bool) 
             .max(1)
             .min(text.len() as u32) as usize;
         let pad = (col.saturating_sub(1) as usize).min(text.len());
+        let carets = "^".repeat(width);
+        let carets = match diag.severity {
+            Severity::Error => paint(color, BOLD_RED, &carets),
+            _ => carets,
+        };
         out.push_str(&format!(
             "     {} {}{}\n",
             bar,
             " ".repeat(pad),
-            "^".repeat(width)
+            carets
         ));
         quoted.insert((span.file, line));
     }

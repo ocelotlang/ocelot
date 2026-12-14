@@ -106,7 +106,7 @@ fn add_source(l ref Loader, path str, text str) i32:
 
 fn parse_file(l ref Loader, path str) ref ast.Module:
     var text = util.read_text(path) else:
-        diag.error(l.d, "E0401", "cannot read " + path, ast.Span(0, 0, 0))
+        diag.error(l.d, "E0401", "cannot read " + path, ast.Span(-1, 0, 0))
         return 0 as ref ast.Module
     var fid = add_source(l, path, text)
     var tokens = lexer.lex(fid, text, l.d)

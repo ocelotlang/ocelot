@@ -1433,14 +1433,17 @@ fn escape_string(s str) str:
         elif b < 32:
             out.push(92)
             out.push(120)
-            out.push(48)
-            out.push(48)
-            out.push(48)
-            out.push(48)
+            out.push(hex_digit(b / 16))
+            out.push(hex_digit(b % 16))
         else:
             out.push(b)
     out.push(34)
     return out.to_str()
+
+fn hex_digit(value u8) u8:
+    if value < 10:
+        return 48 + value
+    return 87 + value
 
 type Loc:
     path str

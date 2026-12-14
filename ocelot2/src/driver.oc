@@ -279,7 +279,14 @@ export fn run() i32:
         util.int_text(loaded.paths.len as i64) + " file(s), " + elapsed(load_start)
     )
     if d.items.len > 0:
-        diag.print_diagnostics(d, loaded.paths, loaded.texts, opts.diag_format)
+        diag.print_diagnostics(
+            d,
+            loaded.paths,
+            loaded.texts,
+            opts.diag_format,
+            opts.ascii,
+            color_enabled(opts)
+        )
     if diag.has_errors(d) or (opts.werror and diag.has_warnings(d)):
         return 1
     var module_name = util.basename(opts.file)
@@ -316,7 +323,14 @@ export fn run() i32:
         util.int_text(d.items.len as i64) + " diagnostic(s), " + elapsed(check_start)
     )
     if d.items.len > 0:
-        diag.print_diagnostics(d, loaded.paths, loaded.texts, opts.diag_format)
+        diag.print_diagnostics(
+            d,
+            loaded.paths,
+            loaded.texts,
+            opts.diag_format,
+            opts.ascii,
+            color_enabled(opts)
+        )
     if diag.has_errors(d) or (opts.werror and diag.has_warnings(d)):
         return 1
     var lower_start = oc_time_monotonic_ns()
@@ -364,7 +378,14 @@ fn run_ast(opts ref Options) i32:
     var failed = diag.has_errors(d)
     var paths = vec(str)[file]
     var texts = vec(str)[text]
-    diag.print_diagnostics(d, paths, texts, opts.diag_format)
+    diag.print_diagnostics(
+        d,
+        paths,
+        texts,
+        opts.diag_format,
+        opts.ascii,
+        color_enabled(opts)
+    )
     write_out(display.dump(module, file, color_enabled(opts)))
     if failed:
         return 1

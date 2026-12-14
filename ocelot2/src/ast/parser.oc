@@ -952,7 +952,7 @@ fn parse_if(p ref Parser, is_static bool) ref ast.Stmt:
                 pat = split.pattern
         expect(p, lexer.TokenKind.Colon, "`:`")
         var body = parse_indented_block(p)
-        branches.push(ast.branch_new(value, body, start))
+        branches.push(ast.branch_new(value, body, value.span))
         patterns.push(pat)
         if !at(p, lexer.TokenKind.KwElif):
             break

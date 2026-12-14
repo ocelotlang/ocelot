@@ -8,11 +8,18 @@ export enum Severity:
     Warning
     Note
 
+export type Label:
+    span    ast.Span
+    message str
+
 export type Diagnostic:
     code     str
     message  str
     span     ast.Span
     severity Severity
+    labels   vec(ref Label)
+    notes    vec(str)
+    help     str
 
 export type Diags:
     items vec(ref Diagnostic)
@@ -21,10 +28,38 @@ export fn diags_new() ref Diags:
     return make Diags(vec(ref Diagnostic)(0))
 
 export fn error(d ref Diags, code str, message str, span ast.Span):
-    d.items.push(make Diagnostic(code, message, span, Severity.Error))
+    d.items.push(make Diagnostic(
+        code,
+        message,
+        span,
+        Severity.Error,
+        vec(ref Label)(0),
+        vec(str)(0),
+        ""
+    ))
 
 export fn warning(d ref Diags, code str, message str, span ast.Span):
-    d.items.push(make Diagnostic(code, message, span, Severity.Warning))
+    d.items.push(make Diagnostic(
+        code,
+        message,
+        span,
+        Severity.Warning,
+        vec(ref Label)(0),
+        vec(str)(0),
+        ""
+    ))
+
+export fn add_label(d ref Diags, span ast.Span, message str):
+    if d.items.len > 0:
+        d.items[d.items.len - 1].labels.push(make Label(span, message))
+
+export fn add_note(d ref Diags, message str):
+    if d.items.len > 0:
+        d.items[d.items.len - 1].notes.push(message)
+
+export fn add_help(d ref Diags, message str):
+    if d.items.len > 0:
+        d.items[d.items.len - 1].help = message
 
 export fn has_errors(d ref Diags) bool:
     for i in range(d.items.len):
@@ -38,7 +73,142 @@ export fn has_warnings(d ref Diags) bool:
             return true
     return false
 
-export fn print_diagnostics(d ref Diags, paths vec(str), texts vec(str), format str):
+const:
+    RESET    = "\x1b[0m"
+    BOLD_RED = "\x1b[1;31m"
+    CYAN     = "\x1b[36m"
+
+fn paint(color bool, style str, text str) str:
+    if color and text.len > 0:
+        return style + text + RESET
+    return text
+
+fn severity_name(severity Severity) str:
+    if severity == Severity.Error:
+        return "error"
+    if severity == Severity.Warning:
+        return "warning"
+    return "note"
+
+fn pad_line_number(line i32) str:
+    var text = util.int_text(line as i64)
+    var width = text.len as i32
+    if width >= 4:
+        return text
+    return util.repeat(" ", 4 - width) + text
+
+fn already_quoted(files vec(i32), lines vec(i32), file i32, line i32) bool:
+    for i in range(files.len):
+        if files[i] == file and lines[i] == line:
+            return true
+    return false
+
+fn push_quoted(files vec(i32), lines vec(i32), file i32, line i32):
+    files.push(file)
+    lines.push(line)
+
+export fn render(
+    item  ref Diagnostic,
+    paths vec(str),
+    texts vec(str),
+    ascii bool,
+    color bool
+) str:
+    var out = ""
+    var name = severity_name(item.severity)
+    if color and item.severity == Severity.Error:
+        name = paint(true, BOLD_RED, name)
+    out = out + name + "[" + item.code + "]: " + item.message + "\n"
+
+    var bar = "│"
+    var corner = "╰"
+    if ascii:
+        bar = "|"
+        corner = "\\"
+    var quoted_files = vec(i32)(0)
+    var quoted_lines = vec(i32)(0)
+
+    var sp = item.span
+    if sp.file >= 0 and sp.file < texts.len:
+        var path = "<input>"
+        if sp.file < paths.len:
+            path = paths[sp.file]
+        var text = texts[sp.file]
+        var lc = util.line_col(text, sp.start)
+        var line = util.line_of(lc)
+        var col = util.col_of(lc)
+        out = out + "  " + corner + " " + path + ":" + util.int_text(line as i64)
+            + ":" + util.int_text(col as i64) + "\n"
+        var source = util.line_text(text, line)
+        out = out + pad_line_number(line) + " " + bar + " " + source + "\n"
+        var width = 0
+        if sp.end > sp.start:
+            width = sp.end - sp.start
+        if width < 1:
+            width = 1
+        if width > source.len as i32:
+            width = source.len as i32
+        var pad = col - 1
+        if pad < 0:
+            pad = 0
+        if pad > source.len as i32:
+            pad = source.len as i32
+        var carets = util.repeat("^", width)
+        if color and item.severity == Severity.Error:
+            carets = paint(true, BOLD_RED, carets)
+        out = out + "     " + bar + " " + util.repeat(" ", pad) + carets + "\n"
+        push_quoted(quoted_files, quoted_lines, sp.file, line)
+
+    for i in range(item.labels.len):
+        var label = item.labels[i]
+        var lsp = label.span
+        if lsp.file < 0 or lsp.file >= texts.len:
+            continue
+        var path = "<input>"
+        if lsp.file < paths.len:
+            path = paths[lsp.file]
+        var text = texts[lsp.file]
+        var lc = util.line_col(text, lsp.start)
+        var line = util.line_of(lc)
+        var col = util.col_of(lc)
+        out = out + "  " + corner + " " + path + ":" + util.int_text(line as i64)
+            + ":" + util.int_text(col as i64) + ": " + label.message + "\n"
+        if already_quoted(quoted_files, quoted_lines, lsp.file, line):
+            continue
+        push_quoted(quoted_files, quoted_lines, lsp.file, line)
+        var source = util.line_text(text, line)
+        out = out + pad_line_number(line) + " " + bar + " " + source + "\n"
+        var width = 0
+        if lsp.end > lsp.start:
+            width = lsp.end - lsp.start
+        if width < 1:
+            width = 1
+        if width > source.len as i32:
+            width = source.len as i32
+        var pad = col - 1
+        if pad < 0:
+            pad = 0
+        if pad > source.len as i32:
+            pad = source.len as i32
+        out = out + "     " + bar + " " + util.repeat(" ", pad)
+            + util.repeat("-", width) + "\n"
+
+    for i in range(item.notes.len):
+        out = out + "  " + corner + " " + paint(color, CYAN, "note:")
+            + " " + item.notes[i] + "\n"
+    if item.help != "":
+        out = out + "  " + corner + " " + paint(color, CYAN, "help:")
+            + " " + item.help + "\n"
+    return out
+
+export fn print_diagnostics(
+    d      ref Diags,
+    paths  vec(str),
+    texts  vec(str),
+    format str,
+    ascii  bool,
+    color  bool
+):
     for i in range(d.items.len):
         var item = d.items[i]
         if format == "json":
@@ -47,28 +217,27 @@ export fn print_diagnostics(d ref Diags, paths vec(str), texts vec(str), format 
                 + util.json_escape(item.message) + "\"}"
             )
             continue
-        var file = item.span.file
-        var path = "<input>"
-        if file >= 0 and file < paths.len:
-            path = paths[file]
-        var line = 1
-        var col = 1
-        if file >= 0 and file < texts.len:
-            var lc = util.line_col(texts[file], item.span.start)
-            line = util.line_of(lc)
-            col = util.col_of(lc)
-        var label = severity_name(item.severity)
-        var text = path + ":" + util.int_text(line as i64) + ":"
-            + util.int_text(col as i64) + ": " + label + "[" + item.code + "]: "
-            + item.message
         if format == "short":
-            util.eprint(text)
-        else:
-            print(text)
-
-fn severity_name(severity Severity) str:
-    if severity == Severity.Error:
-        return "error"
-    if severity == Severity.Warning:
-        return "warning"
-    return "note"
+            var file = item.span.file
+            if file < 0:
+                util.eprint(
+                    severity_name(item.severity) + "[" + item.code + "]: "
+                    + item.message
+                )
+                continue
+            var path = "<input>"
+            if file >= 0 and file < paths.len:
+                path = paths[file]
+            var line = 1
+            var col = 1
+            if file >= 0 and file < texts.len:
+                var lc = util.line_col(texts[file], item.span.start)
+                line = util.line_of(lc)
+                col = util.col_of(lc)
+            util.eprint(
+                path + ":" + util.int_text(line as i64) + ":"
+                + util.int_text(col as i64) + ": " + severity_name(item.severity)
+                + "[" + item.code + "]: " + item.message
+            )
+            continue
+        print(render(item, paths, texts, ascii, color))
