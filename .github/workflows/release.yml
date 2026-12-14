@@ -9,29 +9,8 @@ permissions:
   contents: write
 
 jobs:
-  source:
-    name: build C sources
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-
-      - uses: dtolnay/rust-toolchain@stable
-
-      - name: Build seed compiler
-        run: cargo build --release
-
-      - name: Bootstrap self-hosted compiler C sources
-        run: ./fw/bootstrap-src.sh --compiler target/release/ocelot
-
-      - uses: actions/upload-artifact@v4
-        with:
-          name: source-bundles
-          path: bootstrap/*.c
-          if-no-files-found: error
-
   build:
     name: build ${{ matrix.archive }}
-    needs: source
     strategy:
       fail-fast: false
       matrix:
@@ -51,11 +30,6 @@ jobs:
     runs-on: ${{ matrix.runner }}
     steps:
       - uses: actions/checkout@v4
-
-      - uses: actions/download-artifact@v4
-        with:
-          name: source-bundles
-          path: bootstrap
 
       - name: Install compiler from C source (Unix)
         if: runner.os != 'Windows'
@@ -115,6 +89,8 @@ jobs:
     needs: build
     runs-on: ubuntu-latest
     steps:
+      - uses: actions/checkout@v4
+
       - uses: actions/download-artifact@v4
         with:
           path: release
@@ -126,9 +102,9 @@ jobs:
         run: |
           ls -la release
           if gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1; then
-            gh release upload "$GITHUB_REF_NAME" release/* --clobber
+            gh release upload "$GITHUB_REF_NAME" release/* bootstrap/*.c --clobber
           else
-            gh release create "$GITHUB_REF_NAME" release/* \
+            gh release create "$GITHUB_REF_NAME" release/* bootstrap/*.c \
               --title "$GITHUB_REF_NAME" \
               --generate-notes
           fi
