@@ -1,12 +1,12 @@
 ## Semantic analysis: type inference, monomorphization, constant folding, and checking.
 
-use ast
+use "../frontend/ast"
+use "../frontend/diag"
 use consts
-use diag
 use program
 use types
 use typed
-use util
+use "../util"
 
 export type InstMethod:
     item      ref ast.Item
@@ -1142,6 +1142,39 @@ fn coerce(ctx ref FnCtx, expr ref typed.TExpr, expected i32, sp ast.Span) ref ty
     )
     return expr
 
+fn anchor_int_literal(
+    ctx     ref FnCtx,
+    literal ref ast.Expr,
+    checked ref typed.TExpr,
+    anchor  i32,
+    sp      ast.Span
+) ref typed.TExpr:
+    if !is_int_literal(literal):
+        return checked
+    var a = resolve_ty(ctx.ck, anchor)
+    var n = types.node(ctx.ck.ts, a)
+    if n.kind != types.TyKind.Int:
+        return checked
+    var k = n.n as types.IntKind
+    if !types.int_fits(k, int_literal(literal)):
+        return checked
+    return coerce(ctx, checked, a, sp)
+
+fn anchor_float_literal(
+    ctx     ref FnCtx,
+    literal ref ast.Expr,
+    checked ref typed.TExpr,
+    anchor  i32,
+    sp      ast.Span
+) ref typed.TExpr:
+    if !is_float_literal(literal):
+        return checked
+    var a = resolve_ty(ctx.ck, anchor)
+    var n = types.node(ctx.ck.ts, a)
+    if n.kind != types.TyKind.Float:
+        return checked
+    return coerce(ctx, checked, a, sp)
+
 fn check_binary(
     ctx ref FnCtx,
     op  ast.Op,
@@ -1152,6 +1185,14 @@ fn check_binary(
     var ck = ctx.ck
     var a = check_expr(ctx, lhs)
     var b = check_expr(ctx, rhs)
+    if is_int_literal(rhs):
+        b = anchor_int_literal(ctx, rhs, b, a.ty, sp)
+    if is_int_literal(lhs):
+        a = anchor_int_literal(ctx, lhs, a, b.ty, sp)
+    if is_float_literal(rhs):
+        b = anchor_float_literal(ctx, rhs, b, a.ty, sp)
+    if is_float_literal(lhs):
+        a = anchor_float_literal(ctx, lhs, a, b.ty, sp)
     var at = resolve_ty(ck, a.ty)
     var bt = resolve_ty(ck, b.ty)
     if op == ast.Op.And or op == ast.Op.Or:

@@ -1,12 +1,12 @@
 ## C code generation from the block IR, sharing the Rust backend's runtime ABI.
 
-use ast
-use consts
+use "../frontend/ast"
+use "../sem/consts"
+use "../sem/program"
+use "../sem/types"
+use "../sem/typed"
+use "../util"
 use ir
-use program
-use types
-use typed
-use util
 use std/fmt
 
 enum DescKind:

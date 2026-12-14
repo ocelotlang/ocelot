@@ -3,7 +3,7 @@
 use ast
 use diag
 use lexer
-use util
+use "../util"
 
 export type Parser:
     file   i32

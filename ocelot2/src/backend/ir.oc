@@ -1,11 +1,11 @@
 ## Block-based intermediate representation and lowering from the typed tree.
 
-use ast
-use consts
-use program
-use types
-use typed
-use util
+use "../frontend/ast"
+use "../sem/consts"
+use "../sem/program"
+use "../sem/types"
+use "../sem/typed"
+use "../util"
 
 export enum IrTag:
     Const
@@ -134,6 +134,13 @@ type LoopCtx:
     exit           i32
     continue_block i32
 
+type DeferEntry:
+    body vec(ref typed.TStmt)
+
+type DeferScope:
+    start   i32
+    is_loop bool
+
 type Lowerer:
     p              ref program.Program
     ts             ref types.TypeStore
@@ -142,12 +149,15 @@ type Lowerer:
     next_struct_id i32
 
 type Builder:
-    l          ref Lowerer
-    func       ref Function
-    current    i32
-    env        ref util.IntMap
-    terminated bool
-    loops      vec(ref LoopCtx)
+    l               ref Lowerer
+    func            ref Function
+    current         i32
+    env             ref util.IntMap
+    terminated      bool
+    loops           vec(ref LoopCtx)
+    defers          vec(ref DeferEntry)
+    defer_scopes    vec(ref DeferScope)
+    next_scope_loop bool
 
 export fn inst_new(tag IrTag) ref Inst:
     return make Inst(
@@ -226,7 +236,17 @@ export fn lower_program(p ref program.Program) ref IrModule:
 
 fn lower_function(l ref Lowerer, tf ref typed.TFunction) ref Function:
     var f = function_new(tf.name, tf.c_name, tf.ret)
-    var b = make Builder(l, f, 0, util.imap_new(), false, vec(ref LoopCtx)(0))
+    var b = make Builder(
+        l,
+        f,
+        0,
+        util.imap_new(),
+        false,
+        vec(ref LoopCtx)(0),
+        vec(ref DeferEntry)(0),
+        vec(ref DeferScope)(0),
+        false
+    )
     for i in range(tf.params.len):
         var p = tf.params[i]
         var v = value(b, p.ty)
@@ -359,11 +379,76 @@ fn env_set(m ref util.IntMap, key i32, value i32):
 fn env_has(m ref util.IntMap, key i32) bool:
     return util.imap_has(m, key)
 
+fn clone_defer_entries(v vec(ref DeferEntry)) vec(ref DeferEntry):
+    var out = vec(ref DeferEntry)(0)
+    for i in range(v.len):
+        out.push(v[i])
+    return out
+
+fn clone_defer_scopes(v vec(ref DeferScope)) vec(ref DeferScope):
+    var out = vec(ref DeferScope)(0)
+    for i in range(v.len):
+        out.push(v[i])
+    return out
+
 fn lower_stmts(b ref Builder, body vec(ref typed.TStmt)):
+    var saved_defers = clone_defer_entries(b.defers)
+    var saved_scopes = clone_defer_scopes(b.defer_scopes)
+    var is_loop = b.next_scope_loop
+    b.next_scope_loop = false
+    var scope = make DeferScope(b.defers.len as i32, is_loop)
+    b.defer_scopes.push(scope)
     for i in range(body.len):
         if b.terminated:
-            return
+            break
         lower_stmt(b, body[i])
+    b.defer_scopes.pop()
+    if !b.terminated:
+        run_defers_from(b, scope.start)
+    b.defers = saved_defers
+    b.defer_scopes = saved_scopes
+
+fn defers_take(b ref Builder, count i32):
+    var n = count
+    if n > b.defers.len:
+        n = b.defers.len
+    var out = vec(ref DeferEntry)(0)
+    for i in range(n):
+        out.push(b.defers[i])
+    b.defers = out
+
+fn run_defers_from(b ref Builder, start i32):
+    var bodies = vec(ref DeferEntry)(0)
+    for i in range(start, b.defers.len):
+        bodies.push(b.defers[i])
+    var i = bodies.len as i32 - 1
+    for i >= 0:
+        if b.terminated:
+            break
+        var keys = sorted_keys(b.env)
+        b.next_scope_loop = false
+        lower_stmts(b, bodies[i].body)
+        var kept = util.imap_new()
+        for j in range(keys.len):
+            if env_has(b.env, keys[j]):
+                env_set(kept, keys[j], env_get(b.env, keys[j]))
+        b.env = kept
+        i -= 1
+
+fn run_escaping_defers(b ref Builder, to_loop bool):
+    var start = -1
+    if to_loop:
+        var i = b.defer_scopes.len as i32 - 1
+        for i >= 0:
+            if b.defer_scopes[i].is_loop:
+                start = b.defer_scopes[i].start
+                break
+            i -= 1
+    else:
+        start = 0
+    if start >= 0:
+        run_defers_from(b, start)
+        defers_take(b, start)
 
 fn lower_stmt(b ref Builder, s ref typed.TStmt):
     if s.tag == typed.TStmtTag.Var:
@@ -374,9 +459,12 @@ fn lower_stmt(b ref Builder, s ref typed.TStmt):
         lower_expr(b, s.value)
     elif s.tag == typed.TStmtTag.Return:
         if s.value == 0 as ref typed.TExpr:
+            run_escaping_defers(b, false)
             ret_none(b)
         else:
-            ret_value(b, lower_expr(b, s.value))
+            var v = lower_expr(b, s.value)
+            run_escaping_defers(b, false)
+            ret_value(b, v)
     elif s.tag == typed.TStmtTag.If:
         lower_if(b, s)
     elif s.tag == typed.TStmtTag.While:
@@ -393,7 +481,7 @@ fn lower_stmt(b ref Builder, s ref typed.TStmt):
     elif s.tag == typed.TStmtTag.With:
         lower_with(b, s)
     elif s.tag == typed.TStmtTag.Defer:
-        pass
+        b.defers.push(make DeferEntry(s.then_body))
     elif s.tag == typed.TStmtTag.Assert:
         var cond = lower_expr(b, s.cond)
         var ins = inst_new(IrTag.Assert)
@@ -402,10 +490,14 @@ fn lower_stmt(b ref Builder, s ref typed.TStmt):
         emit(b, ins)
     elif s.tag == typed.TStmtTag.Break:
         if b.loops.len > 0:
-            br(b, b.loops[b.loops.len - 1].exit)
+            var exit = b.loops[b.loops.len - 1].exit
+            run_escaping_defers(b, true)
+            br(b, exit)
     elif s.tag == typed.TStmtTag.Continue:
         if b.loops.len > 0:
-            br(b, b.loops[b.loops.len - 1].continue_block)
+            var cont = b.loops[b.loops.len - 1].continue_block
+            run_escaping_defers(b, true)
+            br(b, cont)
 
 fn lower_var(b ref Builder, s ref typed.TStmt):
     var slot = value(b, s.ty)
@@ -501,6 +593,7 @@ fn lower_while(b ref Builder, s ref typed.TStmt):
     emit(b, inst_safepoint())
     b.env = clone_env(pre)
     b.loops.push(loop_ctx_new(exit, header))
+    b.next_scope_loop = true
     lower_stmts(b, s.then_body)
     b.loops.pop()
     if !b.terminated:
@@ -535,6 +628,7 @@ fn lower_for(b ref Builder, s ref typed.TStmt):
     switch(b, body)
     emit(b, inst_safepoint())
     b.loops.push(loop_ctx_new(exit, latch))
+    b.next_scope_loop = true
     lower_stmts(b, s.then_body)
     b.loops.pop()
     if !b.terminated:
@@ -612,7 +706,7 @@ fn lower_with(b ref Builder, s ref typed.TStmt):
     var read = inst_new(IrTag.LockRead)
     read.dst = val
     read.a = lock
-    read.ty = s.ty
+    read.elem_ty = s.ty
     emit(b, read)
     env_set(b.env, s.var_id, val)
     lower_stmts(b, s.then_body)
@@ -624,7 +718,7 @@ fn lower_with(b ref Builder, s ref typed.TStmt):
         var wr = inst_new(IrTag.LockWrite)
         wr.a = lock
         wr.b = v
-        wr.ty = s.ty
+        wr.elem_ty = s.ty
         emit(b, wr)
         var leave = inst_new(IrTag.LockLeave)
         leave.a = lock
@@ -1886,6 +1980,7 @@ fn lower_loop_values(
     switch(b, body_b)
     emit(b, inst_safepoint())
     b.loops.push(loop_ctx_new(exit, latch))
+    b.next_scope_loop = true
     lower_stmts(b, body)
     b.loops.pop()
     if !b.terminated:
@@ -1913,7 +2008,17 @@ fn lower_outlined_par_body(
     var name = b.func.name + "__par" + util.int_text(b.l.outlined.len as i64)
     var c_name = b.func.c_name + "_par" + util.int_text(b.l.outlined.len as i64)
     var f = function_new(name, c_name, types.t_void(b.l.ts))
-    var b2 = make Builder(b.l, f, 0, util.imap_new(), false, vec(ref LoopCtx)(0))
+    var b2 = make Builder(
+        b.l,
+        f,
+        0,
+        util.imap_new(),
+        false,
+        vec(ref LoopCtx)(0),
+        vec(ref DeferEntry)(0),
+        vec(ref DeferScope)(0),
+        false
+    )
     var ctx_v = value(b2, types.t_ref(b.l.ts, types.t_void(b.l.ts)))
     var lo_v = value(b2, types.t_usize(b.l.ts))
     var hi_v = value(b2, types.t_usize(b.l.ts))
@@ -1966,7 +2071,17 @@ fn lower_outlined_reduce_body(
     var name = b.func.name + "__reduce" + util.int_text(b.l.outlined.len as i64)
     var c_name = b.func.c_name + "_reduce" + util.int_text(b.l.outlined.len as i64)
     var f = function_new(name, c_name, types.t_void(b.l.ts))
-    var b2 = make Builder(b.l, f, 0, util.imap_new(), false, vec(ref LoopCtx)(0))
+    var b2 = make Builder(
+        b.l,
+        f,
+        0,
+        util.imap_new(),
+        false,
+        vec(ref LoopCtx)(0),
+        vec(ref DeferEntry)(0),
+        vec(ref DeferScope)(0),
+        false
+    )
     var ctx_v = value(b2, types.t_ref(b.l.ts, types.t_void(b.l.ts)))
     var lo_v = value(b2, types.t_usize(b.l.ts))
     var hi_v = value(b2, types.t_usize(b.l.ts))
@@ -2103,11 +2218,11 @@ fn lower_par(b ref Builder, s ref typed.TStmt):
         ins.name = body_name
         emit(b, ins)
 
-fn add_ctx_struct(l ref Lowerer, func_name str, fields vec(i32)) i32:
+fn add_ctx_struct(l ref Lowerer, func_name str, c_name_base str, fields vec(i32)) i32:
     var id = l.next_struct_id
     l.next_struct_id += 1
     var name = func_name + "__spawn_ctx_" + util.int_text(id as i64)
-    var c_name = func_name + "__ctx" + util.int_text(id as i64)
+    var c_name = c_name_base + "__ctx" + util.int_text(id as i64)
     var fis = types.field_vec()
     for i in range(fields.len):
         fis.push(
@@ -2131,7 +2246,7 @@ fn lower_spawn(b ref Builder, inner ref typed.TExpr, future_ty i32) i32:
         var field_tys = vec(i32)(0)
         for i in range(vals.len):
             field_tys.push(b.func.value_tys[vals[i]])
-        var struct_id = add_ctx_struct(b.l, b.func.name, field_tys)
+        var struct_id = add_ctx_struct(b.l, b.func.name, b.func.c_name, field_tys)
         var ctx_ty = types.t_ref(b.l.ts, types.t_struct(b.l.ts, struct_id))
         var ctx_val = value(b, ctx_ty)
         var ns = inst_new(IrTag.NewStruct)
@@ -2142,7 +2257,17 @@ fn lower_spawn(b ref Builder, inner ref typed.TExpr, future_ty i32) i32:
         var name = b.func.name + "__spawn" + util.int_text(b.l.outlined.len as i64)
         var c_name = b.func.c_name + "_spawn" + util.int_text(b.l.outlined.len as i64)
         var f = function_new(name, c_name, types.t_void(b.l.ts))
-        var b2 = make Builder(b.l, f, 0, util.imap_new(), false, vec(ref LoopCtx)(0))
+        var b2 = make Builder(
+        b.l,
+        f,
+        0,
+        util.imap_new(),
+        false,
+        vec(ref LoopCtx)(0),
+        vec(ref DeferEntry)(0),
+        vec(ref DeferScope)(0),
+        false
+    )
         var ctx_v = value(b2, types.t_ref(b.l.ts, types.t_void(b.l.ts)))
         var fut_v = value(b2, types.t_ref(b.l.ts, types.t_void(b.l.ts)))
         f.params = vec2(ctx_v, fut_v)

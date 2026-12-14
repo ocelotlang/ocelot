@@ -1,6 +1,6 @@
 ## Typed syntax tree produced by semantic analysis.
 
-use ast
+use "../frontend/ast"
 use consts
 use types
 

@@ -3,7 +3,7 @@
 use consts
 use types
 use typed
-use util
+use "../util"
 
 export type Program:
     ts          ref types.TypeStore

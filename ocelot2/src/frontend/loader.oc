@@ -4,7 +4,7 @@ use ast
 use diag
 use lexer
 use parser
-use util
+use "../util"
 
 export type Loaded:
     module ref ast.Module
@@ -41,6 +41,7 @@ type Loader:
     scopes       vec(ref Scope)
 
 export fn load(entry str, d ref diag.Diags, os str, arch str) ref Loaded:
+    var entry_path = util.normalize_path(entry)
     var l = make Loader(
         d,
         os,
@@ -59,10 +60,10 @@ export fn load(entry str, d ref diag.Diags, os str, arch str) ref Loaded:
     )
     l.scopes.push(make Scope(util.map_new(i32)()))
     var module = ast.module_new()
-    var ast_entry = parse_file(l, entry)
+    var ast_entry = parse_file(l, entry_path)
     if ast_entry != 0 as ref ast.Module:
         module.stmts = ast_entry.stmts
-        var dir = util.dirname(entry)
+        var dir = util.dirname(entry_path)
         resolve_uses(l, ast_entry, dir)
         l.renames = util.map_new(str)()
         for i in range(ast_entry.items.len):
@@ -119,13 +120,7 @@ fn resolve_uses(l ref Loader, m ref ast.Module, dir str):
 
 fn resolve_module_path(l ref Loader, dir str, parts vec(str)) str:
     if parts.len > 0 and parts[0] == "std":
-        var root = util.env_get("OCELIB")
-        if root == "":
-            var cwd = util.current_dir()
-            var candidate = util.join_path(cwd, "ocelib")
-            if util.file_exists(util.join_path(candidate, "fs.oc"))
-                or util.file_exists(util.join_path(candidate, "fs/mod.oc")):
-                root = candidate
+        var root = find_std_root()
         if root == "":
             return ""
         var p = root
@@ -137,13 +132,38 @@ fn resolve_module_path(l ref Loader, dir str, parts vec(str)) str:
         p = util.join_path(p, parts[i])
     return module_path(p)
 
+fn find_std_root() str:
+    var explicit = util.env_get("OCELIB")
+    if explicit != "" and std_present(explicit):
+        return util.normalize_path(explicit)
+    var args = util.cli_args()
+    if args.len > 0:
+        var exe_dir = util.dirname(args[0])
+        var beside = util.join_path(exe_dir, "ocelib")
+        if std_present(beside):
+            return util.normalize_path(beside)
+        var near = util.join_path(util.join_path(exe_dir, ".."), "ocelib")
+        if std_present(near):
+            return util.normalize_path(near)
+    var candidate = util.current_dir()
+    for i in range(4):
+        var root = util.join_path(candidate, "ocelib")
+        if std_present(root):
+            return util.normalize_path(root)
+        candidate = util.join_path(candidate, "..")
+    return ""
+
+fn std_present(root str) bool:
+    return util.file_exists(util.join_path(root, "fs/mod.oc"))
+        or util.file_exists(util.join_path(root, "fs.oc"))
+
 fn module_path(path str) str:
     if util.file_exists(path) and util.ends_with(path, ".oc"):
-        return path
+        return util.normalize_path(path)
     if util.file_exists(path + ".oc"):
-        return path + ".oc"
+        return util.normalize_path(path + ".oc")
     if util.file_exists(util.join_path(path, "mod.oc")):
-        return util.join_path(path, "mod.oc")
+        return util.normalize_path(util.join_path(path, "mod.oc"))
     return ""
 
 fn find_module(l ref Loader, path str) ref ModuleRec:

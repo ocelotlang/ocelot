@@ -1,13 +1,13 @@
 ## Command-line driver: load, check, lower, and compile through the C runtime.
 
-use checker
-use cgen
-use diag
-use display
-use ir
-use lexer
-use loader
-use parser
+use backend/cgen
+use backend/ir
+use frontend/diag
+use frontend/display
+use frontend/lexer
+use frontend/loader
+use frontend/parser
+use sem/checker
 use util
 
 extern "C" fn oc_stdio_write(text str) bool :: "oc_stdio_write"

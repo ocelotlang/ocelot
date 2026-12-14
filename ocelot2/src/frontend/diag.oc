@@ -1,7 +1,7 @@
 ## Compiler diagnostics.
 
 use ast
-use util
+use "../util"
 
 export type Diagnostic:
     code    str

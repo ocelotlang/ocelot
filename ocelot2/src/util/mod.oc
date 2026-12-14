@@ -204,6 +204,9 @@ export fn current_dir() str:
 export fn dirname(p str) str:
     return path.dirname(p)
 
+export fn normalize_path(p str) str:
+    return path.normalize(p)
+
 export fn basename(p str) str:
     return path.basename(p)
 
