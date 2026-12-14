@@ -8,6 +8,12 @@ use backend/ir
 use frontend/diag
 use frontend/loader
 use sem/checker
+use tools/doc
+use tools/doctor
+use tools/format
+use tools/lint
+use tools/lsp
+use tools/reference
 use util
 
 extern "C" fn oc_stdio_write(text str) bool :: "oc_stdio_write"
@@ -66,6 +72,35 @@ export fn run() i32:
     if opts.cmd == "explain":
         print(explain(opts.explain))
         return 0
+    if opts.cmd == "doctor":
+        if opts.file != "":
+            util.eprint("ocelot: `doctor` does not take an input file")
+            return 2
+        return doctor.run()
+    if opts.cmd == "ref":
+        if opts.file != "":
+            util.eprint("ocelot: `ref` does not take an input file")
+            return 2
+        return reference.run()
+    if opts.cmd == "lsp":
+        if opts.file != "":
+            util.eprint("ocelot: `lsp` does not take an input file")
+            return 2
+        return lsp.run()
+    if opts.cmd == "fmt":
+        if opts.file == "":
+            usage()
+            util.eprint("ocelot: no input file")
+            return 2
+        return format.run(opts.file, opts.output, opts.write)
+    if opts.cmd == "lint":
+        return lint.run(opts.file, opts.fix)
+    if opts.cmd == "doc":
+        if opts.file == "":
+            usage()
+            util.eprint("ocelot: no input file")
+            return 2
+        return doc.command(opts.file, opts.markdown)
     if opts.file == "":
         usage()
         util.eprint("ocelot: no input file")
@@ -109,6 +144,8 @@ export fn run() i32:
 fn is_supported(cmd str) bool:
     return cmd == "run" or cmd == "jit" or cmd == "build" or cmd == "test"
         or cmd == "prof" or cmd == "emit-c" or cmd == "emit-ir"
+        or cmd == "fmt" or cmd == "lint" or cmd == "doc"
+        or cmd == "ref" or cmd == "lsp" or cmd == "doctor"
 
 fn run_ast(opts ref Options) i32:
     var file = opts.file
@@ -253,6 +290,9 @@ fn parse_args(args vec(str)) ref Options:
             o.fix = true
         elif a == "-md":
             o.markdown = true
+        elif a == "-":
+            if o.cmd == "fmt":
+                o.file = "-"
         elif a == "-v":
             o.version = true
         elif a == "-version":

@@ -1,0 +1,1241 @@
+## Source formatter (`ocelot fmt`), following the Rust formatter.
+
+use ../ast/ast
+use ../ast/lexer
+use ../frontend/diag
+use ../util
+use common
+use std/string
+use std/stdio
+
+const MAX_WIDTH = 90
+
+export fn run(path str, output str, write bool) i32:
+    if path == "-":
+        if write:
+            util.eprint(
+                "ocelot: `-w` cannot be used with stdin; formatted output is written to stdout"
+            )
+            return 2
+        var text = stdio.read_all()
+        var formatted = format_source(text)
+        if output != "" and output != "-":
+            if !util.write_text(output, formatted):
+                util.eprint("ocelot: cannot write " + output)
+                return 2
+        else:
+            common.write_raw(formatted)
+        return 0
+    if common.is_dir(path):
+        if output != "":
+            util.eprint("ocelot: `-o` cannot be used when formatting a directory")
+            return 2
+        var files = common.list_oc_files(path)
+        var failed = false
+        for i in range(files.len):
+            var file = files[i]
+            var text = util.read_text(file) else:
+                util.eprint("ocelot: cannot read " + file)
+                failed = true
+                continue
+            var formatted = format_source(text)
+            if formatted != text:
+                if !util.write_text(file, formatted):
+                    util.eprint("ocelot: cannot write " + file)
+                    failed = true
+        if failed:
+            return 1
+        return 0
+    var text = util.read_text(path) else:
+        util.eprint("ocelot: cannot read " + path)
+        return 2
+    var formatted = format_source(text)
+    if output != "" and output != "-":
+        if !util.write_text(output, formatted):
+            util.eprint("ocelot: cannot write " + output)
+            return 2
+    elif output == "-":
+        common.write_raw(formatted)
+    elif write:
+        if !util.write_text(path, formatted):
+            util.eprint("ocelot: cannot write " + path)
+            return 2
+    else:
+        common.write_raw(formatted)
+    return 0
+
+export enum BlockKind:
+    Top
+    BulkConst
+    BulkVar
+    TypeBlock
+    Other
+
+export enum ColonRole:
+    Normal
+    Prefix
+    DoubleFirst
+    DoubleSecond
+    TaskSep
+
+type Tok:
+    kind  lexer.TokenKind
+    text  str
+    start i32
+    end   i32
+    line  i32
+    unary bool
+    colon ColonRole
+
+type LineInfo:
+    indent         i32
+    blank          bool
+    comment_only   bool
+    comment        str
+    has_comment    bool
+    tokens         vec(i32)
+    continuation   bool
+    start_depth    i32
+    output_indent  i32
+    opens_block    bool
+    child_kind     BlockKind
+    depth          i32
+    context        BlockKind
+    content        str
+    assign_byte    i32
+    assign_col     i32
+    field_name_len i32
+    field_name_end i32
+    is_function    bool
+
+type OutLine:
+    text         str
+    blank        bool
+    comment_only bool
+    depth        i32
+    opens_block  bool
+    is_function  bool
+
+type DepthEntry:
+    width i32
+    depth i32
+
+type Pair:
+    open  i32
+    close i32
+
+export fn format_source(text str) str:
+    var d = diag.diags_new()
+    var raw = lexer.lex(0, text, d)
+    var toks = vec(ref Tok)(0)
+    var scan = 0
+    var scan_line = 0
+    var source_bytes = text.ptr()
+    for i in range(raw.len):
+        var token = raw[i]
+        for scan < token.start:
+            if source_bytes[scan] == 10:
+                scan_line += 1
+            scan += 1
+        if token.kind == lexer.TokenKind.Newline or token.kind == lexer.TokenKind.Indent
+            or token.kind == lexer.TokenKind.Dedent or token.kind == lexer.TokenKind.Eof:
+            continue
+        if token.start < 0 or token.end < token.start or token.end > text.len as i32:
+            continue
+        var value = util.str_sub(text, token.start, token.end)
+        toks.push(
+            make Tok(
+                token.kind,
+                value,
+                token.start,
+                token.end,
+                scan_line,
+                false,
+                ColonRole.Normal
+            )
+        )
+    classify_tokens(toks)
+
+    var parts = string.split(text, "\n")
+    var line_count = parts.len
+    var by_line = vec(vec(i32))(0)
+    for i in range(line_count):
+        by_line.push(vec(i32)(0))
+    for i in range(toks.len):
+        var at = toks[i].line
+        if at >= 0 and at < line_count:
+            by_line[at].push(i)
+
+    var start_depth = line_start_depths(toks, line_count)
+    var end_depth = line_end_depths(toks, line_count)
+
+    var lines = vec(ref LineInfo)(0)
+    var previous_last = -1
+    var statement_kind = BlockKind.Other
+    for index in range(line_count):
+        var part = parts[index]
+        if part.len > 0 and part.ptr()[part.len - 1] == 13:
+            part = util.str_sub(part, 0, part.len as i32 - 1)
+        var blank = string.trim(part) == ""
+        var hash = find_comment(part)
+        var comment = ""
+        var comment_only = false
+        if hash >= 0:
+            comment = string.trim_end(util.str_sub(part, hash, part.len as i32))
+            comment_only = !blank and string.trim(util.str_sub(part, 0, hash)) == ""
+        var indent = common.indent_width(part)
+        var tokens = vec(i32)(0)
+        if !blank and !comment_only:
+            tokens = by_line[index]
+        var leading_continuation = false
+        if tokens.len > 0:
+            var first = toks[tokens[0]]
+            if start_depth[index] > 0 or is_continuation_operator(first.kind, first.unary)
+                or first.kind == lexer.TokenKind.RParen
+                or first.kind == lexer.TokenKind.RBracket
+                or first.kind == lexer.TokenKind.RBrace:
+                leading_continuation = true
+        var trailing_continuation = false
+        if previous_last >= 0:
+            trailing_continuation = is_continuation_tail(toks[previous_last].kind)
+        var continuation = leading_continuation or trailing_continuation
+        var last_colon = false
+        if tokens.len > 0:
+            last_colon = toks[tokens[tokens.len - 1]].kind == lexer.TokenKind.Colon
+        var bulk_marker = false
+        if tokens.len == 2:
+            bulk_marker = (toks[tokens[0]].kind == lexer.TokenKind.KwVar
+                or toks[tokens[0]].kind == lexer.TokenKind.KwConst)
+                and toks[tokens[1]].kind == lexer.TokenKind.Colon
+        elif tokens.len == 3:
+            bulk_marker = toks[tokens[0]].kind == lexer.TokenKind.KwExport
+                and toks[tokens[1]].kind == lexer.TokenKind.KwConst
+                and toks[tokens[2]].kind == lexer.TokenKind.Colon
+        var opens_block = last_colon and end_depth[index] == 0
+        var line_kind = block_kind_of(toks, tokens, bulk_marker)
+        var child_kind = BlockKind.Other
+        if opens_block:
+            if continuation:
+                child_kind = statement_kind
+            else:
+                child_kind = line_kind
+        var is_function = false
+        if !continuation:
+            is_function = is_function_line(toks, tokens)
+        if !blank and !comment_only:
+            if !continuation:
+                statement_kind = line_kind
+            if tokens.len > 0:
+                previous_last = tokens[tokens.len - 1]
+            else:
+                previous_last = -1
+        elif blank:
+            previous_last = -1
+        lines.push(
+            make LineInfo(
+                indent,
+                blank,
+                comment_only,
+                comment,
+                hash >= 0,
+                tokens,
+                continuation,
+                start_depth[index],
+                -1,
+                opens_block,
+                child_kind,
+                0,
+                BlockKind.Top,
+                "",
+                -1,
+                -1,
+                -1,
+                -1,
+                is_function
+            )
+        )
+
+    assign_depths(lines, toks)
+    assign_contexts(lines)
+    render_lines(lines, toks)
+    align_assignments(lines)
+    align_fields(lines)
+
+    var out = emit_lines(lines, toks)
+    align_signature_parameters(out)
+    out = separate_functions(out)
+
+    var result = vec(u8)(0)
+    for i in range(out.len):
+        if out[i].blank:
+            result.push(10)
+        else:
+            util.push_text(result, out[i].text)
+            result.push(10)
+    return result.to_str()
+
+fn out_blank() ref OutLine:
+    return make OutLine("", true, false, 0, false, false)
+
+fn is_atom_end(kind lexer.TokenKind) bool:
+    return kind == lexer.TokenKind.Int or kind == lexer.TokenKind.Float
+        or kind == lexer.TokenKind.Str or kind == lexer.TokenKind.Rune
+        or kind == lexer.TokenKind.Ident or kind == lexer.TokenKind.KwSelf
+        or kind == lexer.TokenKind.Underscore or kind == lexer.TokenKind.KwTrue
+        or kind == lexer.TokenKind.KwFalse or kind == lexer.TokenKind.RParen
+        or kind == lexer.TokenKind.RBracket or kind == lexer.TokenKind.RBrace
+        or kind == lexer.TokenKind.Question
+
+fn is_open(kind lexer.TokenKind) bool:
+    return kind == lexer.TokenKind.LParen or kind == lexer.TokenKind.LBracket
+        or kind == lexer.TokenKind.LBrace
+
+fn classify_tokens(toks vec(ref Tok)):
+    var expect_operand = true
+    for i in range(toks.len):
+        var token = toks[i]
+        if token.kind == lexer.TokenKind.Minus or token.kind == lexer.TokenKind.Bang
+            or token.kind == lexer.TokenKind.Caret or token.kind == lexer.TokenKind.Tilde
+            or token.kind == lexer.TokenKind.KwNot:
+            token.unary = expect_operand
+        expect_operand = !is_atom_end(token.kind)
+
+    for i in range(toks.len):
+        if toks[i].kind != lexer.TokenKind.Colon:
+            continue
+        var prev = -1
+        if i > 0 and toks[i - 1].line == toks[i].line:
+            prev = i - 1
+        var next = -1
+        if i + 1 < toks.len and toks[i + 1].line == toks[i].line:
+            next = i + 1
+        var role = ColonRole.Normal
+        if prev >= 0:
+            if toks[prev].kind == lexer.TokenKind.Colon
+                and toks[prev].colon == ColonRole.DoubleFirst:
+                role = ColonRole.DoubleSecond
+            elif next >= 0 and toks[next].kind == lexer.TokenKind.Colon:
+                role = ColonRole.DoubleFirst
+            elif toks[prev].kind == lexer.TokenKind.KwTask:
+                role = ColonRole.TaskSep
+            elif next >= 0:
+                if toks[i].end == toks[next].start and !is_atom_end(toks[prev].kind):
+                    role = ColonRole.Prefix
+        elif next >= 0 and toks[next].kind == lexer.TokenKind.Colon:
+            role = ColonRole.DoubleFirst
+        elif next >= 0 and toks[i].end == toks[next].start:
+            role = ColonRole.Prefix
+        toks[i].colon = role
+
+fn line_start_depths(toks vec(ref Tok), line_count i32) vec(i32):
+    var depths = vec(i32)(0)
+    var seen = vec(bool)(0)
+    for i in range(line_count):
+        depths.push(0)
+        seen.push(false)
+    var depth = 0
+    for i in range(toks.len):
+        var line = toks[i].line
+        if line >= 0 and line < line_count and !seen[line]:
+            depths[line] = depth
+            seen[line] = true
+        var kind = toks[i].kind
+        if kind == lexer.TokenKind.LParen or kind == lexer.TokenKind.LBracket
+            or kind == lexer.TokenKind.LBrace:
+            depth += 1
+        elif kind == lexer.TokenKind.RParen or kind == lexer.TokenKind.RBracket
+            or kind == lexer.TokenKind.RBrace:
+            depth -= 1
+            if depth < 0:
+                depth = 0
+    return depths
+
+fn line_end_depths(toks vec(ref Tok), line_count i32) vec(i32):
+    var depths = vec(i32)(0)
+    for i in range(line_count):
+        depths.push(0)
+    var depth = 0
+    for i in range(toks.len):
+        var kind = toks[i].kind
+        if kind == lexer.TokenKind.LParen or kind == lexer.TokenKind.LBracket
+            or kind == lexer.TokenKind.LBrace:
+            depth += 1
+        elif kind == lexer.TokenKind.RParen or kind == lexer.TokenKind.RBracket
+            or kind == lexer.TokenKind.RBrace:
+            depth -= 1
+            if depth < 0:
+                depth = 0
+        var line = toks[i].line
+        if line >= 0 and line < line_count:
+            depths[line] = depth
+    return depths
+
+fn is_continuation_operator(kind lexer.TokenKind, unary bool) bool:
+    if unary:
+        return false
+    return kind == lexer.TokenKind.Dot or kind == lexer.TokenKind.Comma
+        or kind == lexer.TokenKind.Plus or kind == lexer.TokenKind.Minus
+        or kind == lexer.TokenKind.Star or kind == lexer.TokenKind.Slash
+        or kind == lexer.TokenKind.Percent or kind == lexer.TokenKind.EqEq
+        or kind == lexer.TokenKind.NotEq or kind == lexer.TokenKind.Lt
+        or kind == lexer.TokenKind.Le or kind == lexer.TokenKind.Gt
+        or kind == lexer.TokenKind.Ge or kind == lexer.TokenKind.Amp
+        or kind == lexer.TokenKind.Pipe or kind == lexer.TokenKind.Caret
+        or kind == lexer.TokenKind.Shl or kind == lexer.TokenKind.Shr
+        or kind == lexer.TokenKind.KwAnd or kind == lexer.TokenKind.KwOr
+
+fn is_continuation_tail(kind lexer.TokenKind) bool:
+    return is_continuation_operator(kind, false)
+        or kind == lexer.TokenKind.Assign or kind == lexer.TokenKind.PlusEq
+        or kind == lexer.TokenKind.MinusEq or kind == lexer.TokenKind.StarEq
+        or kind == lexer.TokenKind.SlashEq or kind == lexer.TokenKind.PercentEq
+        or kind == lexer.TokenKind.Arrow or kind == lexer.TokenKind.LParen
+        or kind == lexer.TokenKind.LBracket or kind == lexer.TokenKind.LBrace
+        or kind == lexer.TokenKind.KwIf or kind == lexer.TokenKind.KwElif
+
+fn depth_for_width(stack vec(ref DepthEntry), width i32) i32:
+    var i = stack.len as i32 - 1
+    for i >= 0:
+        var entry = stack[i as usize]
+        if entry.width <= width:
+            if entry.width == width:
+                return entry.depth
+            return entry.depth + 1
+        i -= 1
+    return 0
+
+fn assign_depths(lines vec(ref LineInfo), toks vec(ref Tok)):
+    var stack = vec(ref DepthEntry)(0)
+    stack.push(make DepthEntry(0, 0))
+    var statement_depth = 0
+    var statement_width = 0
+    var statement_indent = 0
+    var pending = false
+    var pending_depth = 0
+    var pending_width = 0
+    var open_indents = vec(i32)(0)
+    for index in range(lines.len):
+        var line = lines[index]
+        if line.blank:
+            line.depth = 0
+            if stack.len > 0:
+                line.depth = stack[stack.len - 1].depth
+            continue
+        if line.comment_only:
+            if pending:
+                line.depth = pending_depth + 1
+            else:
+                line.depth = depth_for_width(stack, line.indent)
+            continue
+        var line_indent = 0
+        if line.continuation:
+            line.depth = statement_depth
+            if line.start_depth > 0:
+                var opener = statement_depth * 4
+                if line.start_depth - 1 < open_indents.len:
+                    opener = open_indents[line.start_depth - 1]
+                var first_is_close = false
+                if line.tokens.len > 0:
+                    var fk = toks[line.tokens[0]].kind
+                    first_is_close = fk == lexer.TokenKind.RParen
+                        or fk == lexer.TokenKind.RBracket or fk == lexer.TokenKind.RBrace
+                if first_is_close:
+                    line_indent = opener
+                else:
+                    line_indent = opener + 4
+            else:
+                line_indent = statement_indent + 4
+            line.output_indent = line_indent
+            if line.opens_block:
+                pending = true
+                pending_depth = statement_depth
+                pending_width = statement_width
+        else:
+            var width = line.indent
+            if pending:
+                var depth = pending_depth + 1
+                var position = -1
+                var i = stack.len as i32 - 1
+                for i >= 0:
+                    if stack[i as usize].width == width:
+                        position = i
+                        break
+                    i -= 1
+                if position >= 0:
+                    for stack.len > position + 1:
+                        stack.pop()
+                    if position < depth:
+                        stack.push(make DepthEntry(width, depth))
+                else:
+                    for stack.len > 1 and stack[stack.len - 1].width >= width:
+                        stack.pop()
+                    stack.push(make DepthEntry(width, depth))
+                line.depth = depth
+                pending = false
+            else:
+                var position = -1
+                var i = stack.len as i32 - 1
+                for i >= 0:
+                    if stack[i as usize].width == width:
+                        position = i
+                        break
+                    i -= 1
+                if position >= 0:
+                    for stack.len > position + 1:
+                        stack.pop()
+                    line.depth = position
+                elif width > stack[stack.len - 1].width:
+                    var depth = stack[stack.len - 1].depth + 1
+                    stack.push(make DepthEntry(width, depth))
+                    line.depth = depth
+                else:
+                    for stack.len > 1 and stack[stack.len - 1].width > width:
+                        stack.pop()
+                    var last = stack[stack.len - 1]
+                    if last.width == width:
+                        line.depth = last.depth
+                    else:
+                        var depth = last.depth + 1
+                        stack.push(make DepthEntry(width, depth))
+                        line.depth = depth
+            statement_depth = line.depth
+            statement_width = width
+            statement_indent = line.depth * 4
+            line_indent = statement_indent
+            if line.opens_block:
+                pending = true
+                pending_depth = line.depth
+                pending_width = width
+        for t in range(line.tokens.len):
+            var kind = toks[line.tokens[t]].kind
+            if kind == lexer.TokenKind.LParen or kind == lexer.TokenKind.LBracket
+                or kind == lexer.TokenKind.LBrace:
+                open_indents.push(line_indent)
+            elif kind == lexer.TokenKind.RParen or kind == lexer.TokenKind.RBracket
+                or kind == lexer.TokenKind.RBrace:
+                if open_indents.len > 0:
+                    open_indents.pop()
+
+fn assign_contexts(lines vec(ref LineInfo)):
+    var contexts = vec(BlockKind)(0)
+    contexts.push(BlockKind.Top)
+    for index in range(lines.len):
+        var line = lines[index]
+        if line.blank:
+            continue
+        if line.continuation or line.comment_only:
+            var depth = line.depth
+            if depth >= contexts.len as i32:
+                depth = contexts.len as i32 - 1
+            if depth < 0:
+                depth = 0
+            line.context = contexts[depth as usize]
+            if line.opens_block:
+                for contexts.len as i32 > depth + 1:
+                    contexts.pop()
+                contexts.push(line.child_kind)
+            continue
+        var depth = line.depth
+        for contexts.len as i32 < depth + 1:
+            contexts.push(BlockKind.Other)
+        line.context = contexts[depth as usize]
+        for contexts.len as i32 > depth + 1:
+            contexts.pop()
+        if line.opens_block:
+            contexts.push(line.child_kind)
+
+fn render_lines(lines vec(ref LineInfo), toks vec(ref Tok)):
+    for i in range(lines.len):
+        var line = lines[i]
+        if line.blank or line.comment_only:
+            continue
+        render_line(line, toks)
+
+fn render_line(line ref LineInfo, toks vec(ref Tok)):
+    var path_mode = false
+    if line.tokens.len > 0:
+        var fk = toks[line.tokens[0]].kind
+        path_mode = fk == lexer.TokenKind.KwUse or fk == lexer.TokenKind.KwImport
+    var out = vec(u8)(0)
+    var paren = 0
+    var prev = -1
+    var assign_byte = -1
+    var assign_col = -1
+    for i in range(line.tokens.len):
+        var id = line.tokens[i]
+        var token = toks[id]
+        if prev >= 0:
+            var slash = token.kind == lexer.TokenKind.Slash
+                or toks[prev].kind == lexer.TokenKind.Slash
+            var keyword = path_mode and (toks[prev].kind == lexer.TokenKind.KwUse
+                or toks[prev].kind == lexer.TokenKind.KwImport)
+            if keyword or (!(path_mode and slash) and space_between(toks, prev, id)):
+                out.push(32)
+        if paren == 0 and token.kind == lexer.TokenKind.Assign and assign_byte < 0:
+            assign_byte = out.len as i32
+            assign_col = string.rune_len(out.to_str()) as i32
+        util.push_text(out, token.text)
+        if token.kind == lexer.TokenKind.LParen or token.kind == lexer.TokenKind.LBracket
+            or token.kind == lexer.TokenKind.LBrace:
+            paren += 1
+        elif token.kind == lexer.TokenKind.RParen
+            or token.kind == lexer.TokenKind.RBracket
+            or token.kind == lexer.TokenKind.RBrace:
+            paren -= 1
+            if paren < 0:
+                paren = 0
+        prev = id
+    var field_name_len = -1
+    var field_name_end = -1
+    if line.tokens.len > 1:
+        field_name_len = string.rune_len(toks[line.tokens[0]].text) as i32
+        field_name_end = toks[line.tokens[0]].text.len as i32
+    line.content = out.to_str()
+    line.assign_byte = assign_byte
+    line.assign_col = assign_col
+    line.field_name_len = field_name_len
+    line.field_name_end = field_name_end
+
+fn space_between(toks vec(ref Tok), prev_index i32, cur_index i32) bool:
+    var prev = toks[prev_index]
+    var cur = toks[cur_index]
+    if is_open(prev.kind) or prev.kind == lexer.TokenKind.Dot:
+        return false
+    if prev.kind == lexer.TokenKind.RBracket and prev_index > 0
+        and toks[prev_index - 1].kind == lexer.TokenKind.LBracket:
+        return false
+    if cur.kind == lexer.TokenKind.Comma or cur.kind == lexer.TokenKind.RParen
+        or cur.kind == lexer.TokenKind.RBracket or cur.kind == lexer.TokenKind.RBrace
+        or cur.kind == lexer.TokenKind.Semicolon or cur.kind == lexer.TokenKind.Question
+        or cur.kind == lexer.TokenKind.Dot:
+        return false
+    if cur.kind == lexer.TokenKind.Colon:
+        if cur.colon == ColonRole.DoubleFirst:
+            return !is_open(prev.kind)
+        if cur.colon == ColonRole.DoubleSecond:
+            return false
+        if cur.colon == ColonRole.Prefix:
+            return !is_open(prev.kind)
+        if cur.colon == ColonRole.TaskSep:
+            return false
+        return false
+    if cur.kind == lexer.TokenKind.LParen:
+        if prev.unary and (prev.kind == lexer.TokenKind.Minus
+            or prev.kind == lexer.TokenKind.Bang or prev.kind == lexer.TokenKind.Caret
+            or prev.kind == lexer.TokenKind.Tilde):
+            return false
+        if is_atom_end(prev.kind) or prev.kind == lexer.TokenKind.KwFn
+            or prev.kind == lexer.TokenKind.KwReduce
+            or prev.kind == lexer.TokenKind.KwAlloc
+            or prev.kind == lexer.TokenKind.KwAllocUninit:
+            return false
+        return true
+    if cur.kind == lexer.TokenKind.LBracket:
+        if is_atom_end(prev.kind):
+            return cur.start > prev.end
+        return true
+    if prev.kind == lexer.TokenKind.Colon:
+        if prev.colon == ColonRole.Prefix or prev.colon == ColonRole.DoubleFirst:
+            return false
+        return true
+    if prev.kind == lexer.TokenKind.Comma or prev.kind == lexer.TokenKind.Semicolon:
+        return true
+    if prev.unary and (prev.kind == lexer.TokenKind.Minus
+        or prev.kind == lexer.TokenKind.Bang or prev.kind == lexer.TokenKind.Caret
+        or prev.kind == lexer.TokenKind.Tilde):
+        return false
+    return true
+
+fn emit_lines(lines vec(ref LineInfo), toks vec(ref Tok)) vec(ref OutLine):
+    var out = vec(ref OutLine)(0)
+    for index in range(lines.len):
+        var line = lines[index]
+        if line.blank:
+            if out.len == 0 or out[out.len - 1].blank:
+                continue
+            out.push(out_blank())
+            continue
+        var indent = line.depth * 4
+        if line.output_indent >= 0:
+            indent = line.output_indent
+        if line.comment_only:
+            var text = util.repeat(" ", indent) + line.comment
+            out.push(make OutLine(text, false, true, line.depth, false, false))
+            continue
+        var comment_width = 0
+        if line.has_comment:
+            comment_width = string.rune_len(line.comment) as i32 + 1
+        var content_width = string.rune_len(line.content) as i32
+        var rendered = vec(str)(0)
+        if indent + content_width + comment_width > MAX_WIDTH:
+            rendered = wrap_line_tokens(line.tokens, toks, indent)
+        else:
+            rendered.push(util.repeat(" ", indent) + line.content)
+        var last = rendered.len - 1
+        for i in range(rendered.len):
+            var text = rendered[i]
+            if i == last and line.has_comment:
+                if string.trim_end(text) != "":
+                    text = text + " "
+                text = text + line.comment
+            var opens = i == last and line.opens_block
+            var is_function = i == 0 and line.is_function
+            out.push(make OutLine(text, false, false, line.depth, opens, is_function))
+    for out.len > 0 and out[out.len - 1].blank:
+        out.pop()
+    return out
+
+fn wrap_line_tokens(tokens vec(i32), toks vec(ref Tok), indent i32) vec(str):
+    if tokens.len == 0:
+        return single(util.repeat(" ", indent))
+    var path_mode = toks[tokens[0]].kind == lexer.TokenKind.KwUse
+        or toks[tokens[0]].kind == lexer.TokenKind.KwImport
+    return layout_ids(toks, tokens, indent, MAX_WIDTH, path_mode)
+
+fn single(text str) vec(str):
+    var out = vec(str)(0)
+    out.push(text)
+    return out
+
+fn sub_ids(ids vec(i32), start i32, end i32) vec(i32):
+    var out = vec(i32)(0)
+    var i = start
+    for i < end:
+        if i >= 0 and i < ids.len as i32:
+            out.push(ids[i as usize])
+        i += 1
+    return out
+
+fn layout_ids(
+    toks      vec(ref Tok),
+    ids       vec(i32),
+    indent    i32,
+    max       i32,
+    path_mode bool
+) vec(str):
+    if ids.len == 0:
+        return single(util.repeat(" ", indent))
+    var text = render_ids(toks, ids, path_mode)
+    if indent + string.rune_len(text) as i32 <= max or ids.len == 1:
+        return single(util.repeat(" ", indent) + text)
+    var operators = split_operator_positions(toks, ids)
+    if operators.len > 0:
+        var chunks = split_ids_at(ids, operators)
+        return layout_chunks(
+            toks,
+            chunks,
+            indent,
+            max,
+            path_mode,
+            starts_statement_like(toks, ids)
+        )
+    var pair = choose_delimiter_pair(toks, ids)
+    if pair.open >= 0:
+        return layout_delimited(toks, ids, pair.open, pair.close, indent, max, path_mode)
+    return single(util.repeat(" ", indent) + text)
+
+fn layout_chunks(
+    toks           vec(ref Tok),
+    chunks         vec(vec(i32)),
+    indent         i32,
+    max            i32,
+    path_mode      bool,
+    statement_like bool
+) vec(str):
+    var lines = vec(str)(0)
+    var current = vec(i32)(0)
+    var current_indent = indent
+    var continuation_indent = indent
+    if statement_like:
+        continuation_indent = indent + 4
+    for c in range(chunks.len):
+        var chunk = chunks[c]
+        if current.len == 0:
+            current = append_ids(current, chunk)
+        else:
+            var candidate = append_ids(current, chunk)
+            var candidate_text = render_ids(toks, candidate, path_mode)
+            if current_indent + string.rune_len(candidate_text) as i32 <= max:
+                current = candidate
+            else:
+                flush_chunk(lines, toks, current, current_indent, max, path_mode)
+                current = vec(i32)(0)
+                current_indent = continuation_indent
+                current = append_ids(current, chunk)
+        if current.len > 0
+            and current_indent
+            + string.rune_len(render_ids(toks, current, path_mode)) as i32 > max:
+            var sub = layout_ids(toks, current, current_indent, max, path_mode)
+            for i in range(sub.len):
+                lines.push(sub[i])
+            current = vec(i32)(0)
+            current_indent = continuation_indent
+    flush_chunk(lines, toks, current, current_indent, max, path_mode)
+    return lines
+
+fn append_ids(a vec(i32), b vec(i32)) vec(i32):
+    var out = vec(i32)(0)
+    for i in range(a.len):
+        out.push(a[i])
+    for i in range(b.len):
+        out.push(b[i])
+    return out
+
+fn flush_chunk(
+    lines     vec(str),
+    toks      vec(ref Tok),
+    current   vec(i32),
+    indent    i32,
+    max       i32,
+    path_mode bool
+):
+    if current.len == 0:
+        return
+    if indent + string.rune_len(render_ids(toks, current, path_mode)) as i32 > max:
+        var sub = layout_ids(toks, current, indent, max, path_mode)
+        for i in range(sub.len):
+            lines.push(sub[i])
+    else:
+        lines.push(util.repeat(" ", indent) + render_ids(toks, current, path_mode))
+    for current.len > 0:
+        current.pop()
+
+fn layout_delimited(
+    toks      vec(ref Tok),
+    ids       vec(i32),
+    open      i32,
+    close     i32,
+    indent    i32,
+    max       i32,
+    path_mode bool
+) vec(str):
+    var lines = vec(str)(0)
+    var prefix = sub_ids(ids, 0, open + 1)
+    var prefix_text = render_ids(toks, prefix, path_mode)
+    if indent + string.rune_len(prefix_text) as i32 > max and prefix.len > 1:
+        var sub = layout_ids(toks, prefix, indent, max, path_mode)
+        for i in range(sub.len):
+            lines.push(sub[i])
+    else:
+        lines.push(util.repeat(" ", indent) + prefix_text)
+    var inner = sub_ids(ids, open + 1, close)
+    var ranges = comma_ranges(toks, inner)
+    for r in range(ranges.len):
+        var piece = sub_ids(inner, ranges[r].open, ranges[r].close)
+        var sub = layout_ids(toks, piece, indent + 4, max, path_mode)
+        for i in range(sub.len):
+            lines.push(sub[i])
+    var suffix = sub_ids(ids, close, ids.len)
+    if indent + string.rune_len(render_ids(toks, suffix, path_mode)) as i32 > max:
+        var sub = layout_ids(toks, suffix, indent, max, path_mode)
+        for i in range(sub.len):
+            lines.push(sub[i])
+    else:
+        lines.push(util.repeat(" ", indent) + render_ids(toks, suffix, path_mode))
+    return lines
+
+fn split_operator_positions(toks vec(ref Tok), ids vec(i32)) vec(i32):
+    var depth = 0
+    var logical = vec(i32)(0)
+    var binary = vec(i32)(0)
+    for index in range(ids.len):
+        var token = toks[ids[index]]
+        if token.kind == lexer.TokenKind.LParen or token.kind == lexer.TokenKind.LBracket
+            or token.kind == lexer.TokenKind.LBrace:
+            depth += 1
+        elif token.kind == lexer.TokenKind.RParen
+            or token.kind == lexer.TokenKind.RBracket
+            or token.kind == lexer.TokenKind.RBrace:
+            depth -= 1
+            if depth < 0:
+                depth = 0
+        if depth != 0 or index == 0 or token.unary:
+            continue
+        if token.kind == lexer.TokenKind.KwAnd or token.kind == lexer.TokenKind.KwOr:
+            logical.push(index)
+        elif is_binary_operator(token.kind):
+            binary.push(index)
+    if logical.len == 0:
+        return binary
+    return logical
+
+fn is_binary_operator(kind lexer.TokenKind) bool:
+    return kind == lexer.TokenKind.Plus or kind == lexer.TokenKind.Minus
+        or kind == lexer.TokenKind.Star or kind == lexer.TokenKind.Slash
+        or kind == lexer.TokenKind.Percent or kind == lexer.TokenKind.EqEq
+        or kind == lexer.TokenKind.NotEq or kind == lexer.TokenKind.Lt
+        or kind == lexer.TokenKind.Le or kind == lexer.TokenKind.Gt
+        or kind == lexer.TokenKind.Ge or kind == lexer.TokenKind.Amp
+        or kind == lexer.TokenKind.Pipe or kind == lexer.TokenKind.Caret
+        or kind == lexer.TokenKind.Shl or kind == lexer.TokenKind.Shr
+
+fn starts_statement_like(toks vec(ref Tok), ids vec(i32)) bool:
+    if ids.len > 0:
+        var kind = toks[ids[0]].kind
+        if kind == lexer.TokenKind.KwReturn or kind == lexer.TokenKind.KwIf
+            or kind == lexer.TokenKind.KwElif or kind == lexer.TokenKind.KwVar
+            or kind == lexer.TokenKind.KwConst or kind == lexer.TokenKind.KwType
+            or kind == lexer.TokenKind.KwEnum or kind == lexer.TokenKind.KwTrait
+            or kind == lexer.TokenKind.KwInst or kind == lexer.TokenKind.KwTest
+            or kind == lexer.TokenKind.KwUse or kind == lexer.TokenKind.KwImport
+            or kind == lexer.TokenKind.KwExport or kind == lexer.TokenKind.KwExtern
+            or kind == lexer.TokenKind.KwFn or kind == lexer.TokenKind.KwPure
+            or kind == lexer.TokenKind.KwStatic or kind == lexer.TokenKind.KwFor
+            or kind == lexer.TokenKind.KwMatch or kind == lexer.TokenKind.KwAssert
+            or kind == lexer.TokenKind.KwPar or kind == lexer.TokenKind.KwWith
+            or kind == lexer.TokenKind.KwDefer or kind == lexer.TokenKind.KwSpawn:
+            return true
+    var depth = 0
+    for i in range(ids.len):
+        var kind = toks[ids[i]].kind
+        if kind == lexer.TokenKind.LParen or kind == lexer.TokenKind.LBracket
+            or kind == lexer.TokenKind.LBrace:
+            depth += 1
+        elif kind == lexer.TokenKind.RParen or kind == lexer.TokenKind.RBracket
+            or kind == lexer.TokenKind.RBrace:
+            depth -= 1
+            if depth < 0:
+                depth = 0
+        elif depth == 0 and (kind == lexer.TokenKind.Assign
+            or kind == lexer.TokenKind.PlusEq or kind == lexer.TokenKind.MinusEq
+            or kind == lexer.TokenKind.StarEq or kind == lexer.TokenKind.SlashEq
+            or kind == lexer.TokenKind.PercentEq):
+            return true
+    return false
+
+fn split_ids_at(ids vec(i32), positions vec(i32)) vec(vec(i32)):
+    var chunks = vec(vec(i32))(0)
+    var start = 0
+    for p in range(positions.len):
+        var position = positions[p]
+        if position > start:
+            chunks.push(sub_ids(ids, start, position))
+            start = position
+    if start < ids.len as i32:
+        chunks.push(sub_ids(ids, start, ids.len))
+    return chunks
+
+fn comma_ranges(toks vec(ref Tok), ids vec(i32)) vec(ref Pair):
+    var ranges = vec(ref Pair)(0)
+    if ids.len == 0:
+        return ranges
+    var depth = 0
+    var start = 0
+    for index in range(ids.len):
+        var kind = toks[ids[index]].kind
+        if kind == lexer.TokenKind.LParen or kind == lexer.TokenKind.LBracket
+            or kind == lexer.TokenKind.LBrace:
+            depth += 1
+        elif kind == lexer.TokenKind.RParen or kind == lexer.TokenKind.RBracket
+            or kind == lexer.TokenKind.RBrace:
+            depth -= 1
+            if depth < 0:
+                depth = 0
+        elif kind == lexer.TokenKind.Comma and depth == 0:
+            ranges.push(make Pair(start, index + 1))
+            start = index + 1
+    if start < ids.len as i32:
+        ranges.push(make Pair(start, ids.len))
+    return ranges
+
+fn choose_delimiter_pair(toks vec(ref Tok), ids vec(i32)) ref Pair:
+    var stack = vec(i32)(0)
+    var pairs = vec(ref Pair)(0)
+    var commas = vec(i32)(0)
+    var nonempty = vec(bool)(0)
+    for index in range(ids.len):
+        var kind = toks[ids[index]].kind
+        if kind == lexer.TokenKind.LParen or kind == lexer.TokenKind.LBracket
+            or kind == lexer.TokenKind.LBrace:
+            stack.push(index)
+        elif kind == lexer.TokenKind.RParen or kind == lexer.TokenKind.RBracket
+            or kind == lexer.TokenKind.RBrace:
+            if stack.len > 0:
+                var open = stack.pop()
+                if stack.len == 0:
+                    var inner = sub_ids(ids, open + 1, index)
+                    pairs.push(make Pair(open, index))
+                    commas.push(comma_ranges(toks, inner).len as i32)
+                    nonempty.push(index > open + 1)
+    var i = 0
+    for i < pairs.len:
+        if commas[i] > 1:
+            return pairs[i]
+        i += 1
+    i = 0
+    for i < pairs.len:
+        if commas[i] == 1:
+            return pairs[i]
+        i += 1
+    i = 0
+    for i < pairs.len:
+        if nonempty[i]:
+            return pairs[i]
+        i += 1
+    return make Pair(-1, -1)
+
+fn render_ids(toks vec(ref Tok), ids vec(i32), path_mode bool) str:
+    var out = vec(u8)(0)
+    var prev = -1
+    for i in range(ids.len):
+        var id = ids[i]
+        var token = toks[id]
+        if prev >= 0:
+            var slash = token.kind == lexer.TokenKind.Slash
+                or toks[prev].kind == lexer.TokenKind.Slash
+            var keyword = path_mode and (toks[prev].kind == lexer.TokenKind.KwUse
+                or toks[prev].kind == lexer.TokenKind.KwImport)
+            if keyword or (!(path_mode and slash) and space_between(toks, prev, id)):
+                out.push(32)
+        util.push_text(out, token.text)
+        prev = id
+    return out.to_str()
+
+fn adjust_after(content str, at i32, padding str) str:
+    return util.str_sub(content, 0, at) + padding
+        + util.str_sub(content, at, content.len as i32)
+
+fn align_assignments(lines vec(ref LineInfo)):
+    var i = 0
+    for i < lines.len:
+        if !is_assign_group_line(lines[i]):
+            i += 1
+            continue
+        var context = lines[i].context
+        var depth = lines[i].depth
+        var j = i
+        var target = 0
+        for j < lines.len:
+            var line = lines[j]
+            if !is_assign_group_line(line) or line.context != context
+                or line.depth != depth:
+                break
+            if line.assign_col > target:
+                target = line.assign_col
+            j += 1
+        for k in range(i, j):
+            var line = lines[k]
+            var column = line.assign_col
+            if column < target:
+                var padding = util.repeat(" ", target - column)
+                line.content = adjust_after(line.content, line.assign_byte, padding)
+        i = j
+
+fn is_assign_group_line(line ref LineInfo) bool:
+    return !line.blank and !line.comment_only and !line.continuation
+        and (line.context == BlockKind.BulkConst or line.context == BlockKind.BulkVar)
+        and line.assign_byte >= 0
+
+fn align_fields(lines vec(ref LineInfo)):
+    var i = 0
+    for i < lines.len:
+        if !is_field_group_line(lines[i]):
+            i += 1
+            continue
+        var depth = lines[i].depth
+        var j = i
+        var target = 0
+        for j < lines.len:
+            var line = lines[j]
+            if !is_field_group_line(line) or line.depth != depth:
+                break
+            if line.field_name_len > target:
+                target = line.field_name_len
+            j += 1
+        for k in range(i, j):
+            var line = lines[k]
+            var length = line.field_name_len
+            if length < target:
+                var padding = util.repeat(" ", target - length)
+                line.content = adjust_after(line.content, line.field_name_end, padding)
+        i = j
+
+fn is_field_group_line(line ref LineInfo) bool:
+    return !line.blank and !line.comment_only and !line.continuation
+        and line.context == BlockKind.TypeBlock and line.field_name_len >= 0
+        and line.assign_byte < 0
+
+fn is_signature_opener(text str) bool:
+    var trimmed = string.trim_start(text)
+    if util.starts_with(trimmed, ")(") and util.ends_with(trimmed, "("):
+        return true
+    if !util.ends_with(trimmed, "("):
+        return false
+    var words = string.split_whitespace(trimmed)
+    for i in range(words.len):
+        var word = words[i]
+        if word == "export" or word == "pure" or word == "static":
+            continue
+        if word == "fn":
+            return true
+        return false
+    return false
+
+fn parameter_name(text str) ref Pair:
+    var trimmed = string.trim_start(text)
+    var bytes = trimmed.ptr()
+    var end = 0
+    for end < trimmed.len:
+        var b = bytes[end]
+        if (b >= 65 and b <= 90) or (b >= 97 and b <= 122) or (b >= 48 and b <= 57)
+            or b == 95:
+            end += 1
+        else:
+            break
+    if end == 0:
+        return make Pair(-1, -1)
+    if end >= trimmed.len:
+        return make Pair(-1, -1)
+    var after = util.str_sub(trimmed, end as i32, trimmed.len as i32)
+    if !util.starts_with(after, " ") and !util.starts_with(after, "\t"):
+        return make Pair(-1, -1)
+    var rest = string.trim_start(after)
+    if rest == "" or util.starts_with(rest, ",") or util.starts_with(rest, "#"):
+        return make Pair(-1, -1)
+    return make Pair(
+        string.rune_len(util.str_sub(trimmed, 0, end as i32)) as i32,
+        end as i32
+    )
+
+fn align_signature_parameters(out vec(ref OutLine)):
+    var index = 0
+    for index < out.len:
+        if !is_signature_opener(out[index].text):
+            index += 1
+            continue
+        var opener_indent = common.indent_width(out[index].text)
+        var param_lines = vec(i32)(0)
+        var param_name_lens = vec(i32)(0)
+        var param_name_ends = vec(i32)(0)
+        var parameter_indent = -1
+        var end = index + 1
+        for end < out.len:
+            if out[end].blank or out[end].comment_only:
+                end += 1
+                continue
+            var indent = common.indent_width(out[end].text)
+            if indent <= opener_indent:
+                break
+            if parameter_indent < 0:
+                parameter_indent = indent
+            if indent == parameter_indent:
+                var info = parameter_name(out[end].text)
+                if info.open >= 0:
+                    param_lines.push(end)
+                    param_name_lens.push(info.open)
+                    param_name_ends.push(info.close)
+            end += 1
+        var target = 0
+        for i in range(param_name_lens.len):
+            if param_name_lens[i] > target:
+                target = param_name_lens[i]
+        for i in range(param_lines.len):
+            var name_len = param_name_lens[i]
+            if name_len >= target:
+                continue
+            var line = out[param_lines[i]]
+            var indent = util.repeat(" ", common.indent_width(line.text))
+            var trimmed = string.trim_start(line.text)
+            var name_end = param_name_ends[i]
+            var name = util.str_sub(trimmed, 0, name_end)
+            var rest = string.trim_start(
+                util.str_sub(trimmed, name_end, trimmed.len as i32)
+            )
+            line.text = indent + name + util.repeat(" ", target - name_len + 1) + rest
+        if end > index + 1:
+            index = end
+        else:
+            index += 1
+
+fn separate_functions(out vec(ref OutLine)) vec(ref OutLine):
+    var result = vec(ref OutLine)(0)
+    for i in range(out.len):
+        var line = out[i]
+        if !line.is_function:
+            result.push(line)
+            continue
+        var anchor = result.len
+        for anchor > 0 and result[anchor - 1].comment_only
+            and result[anchor - 1].depth == line.depth:
+            anchor -= 1
+        var comments = vec(ref OutLine)(0)
+        for k in range(anchor, result.len):
+            comments.push(result[k])
+        for result.len > anchor:
+            result.pop()
+        var blanks = 0
+        for result.len > 0 and result[result.len - 1].blank:
+            result.pop()
+            blanks += 1
+        if result.len == 0:
+            blanks = 0
+        else:
+            var previous = result[result.len - 1]
+            var first_in_block = previous.depth + 1 == line.depth and previous.opens_block
+            if !first_in_block:
+                result.push(out_blank())
+        for k in range(comments.len):
+            result.push(comments[k])
+        result.push(line)
+    return result
+
+fn block_kind_of(toks vec(ref Tok), tokens vec(i32), bulk_marker bool) BlockKind:
+    if tokens.len == 0:
+        return BlockKind.Other
+    var first = toks[tokens[0]]
+    if bulk_marker:
+        var marker = 0
+        if first.kind == lexer.TokenKind.KwExport:
+            marker = 1
+        if toks[tokens[marker]].kind == lexer.TokenKind.KwConst:
+            return BlockKind.BulkConst
+        return BlockKind.BulkVar
+    var index = 0
+    if first.kind == lexer.TokenKind.KwExport:
+        index = 1
+    if index < tokens.len and toks[tokens[index]].kind == lexer.TokenKind.KwType:
+        return BlockKind.TypeBlock
+    return BlockKind.Other
+
+fn is_function_line(toks vec(ref Tok), tokens vec(i32)) bool:
+    if tokens.len == 0:
+        return false
+    var kind = toks[tokens[0]].kind
+    if kind == lexer.TokenKind.KwFn:
+        return true
+    if kind == lexer.TokenKind.KwPure or kind == lexer.TokenKind.KwStatic
+        or kind == lexer.TokenKind.KwExport:
+        return tokens.len > 1 and toks[tokens[1]].kind == lexer.TokenKind.KwFn
+    return false
+
+fn find_comment(line str) i32:
+    var bytes = line.ptr()
+    var i = 0
+    var in_string = false
+    var in_char = false
+    var escaped = false
+    for i < line.len:
+        var b = bytes[i]
+        if in_string:
+            if escaped:
+                escaped = false
+            elif b == 92:
+                escaped = true
+            elif b == 34:
+                in_string = false
+        elif in_char:
+            if escaped:
+                escaped = false
+            elif b == 92:
+                escaped = true
+            elif b == 39:
+                in_char = false
+        else:
+            if b == 34:
+                in_string = true
+            elif b == 39:
+                in_char = true
+            elif b == 35:
+                return i as i32
+        i += 1
+    return -1

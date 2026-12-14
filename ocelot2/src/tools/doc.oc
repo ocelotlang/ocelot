@@ -1,0 +1,1207 @@
+## HTML, Markdown, and AsciiDoc documentation generation (`ocelot doc`).
+
+use ../ast/ast
+use ../ast/lexer
+use ../ast/parser
+use ../frontend/diag
+use ../util
+use common
+use std/string
+
+type DocComment:
+    lines      vec(str)
+    start_line i32
+    end_line   i32
+    indent     i32
+
+type HeaderInfo:
+    id              i32
+    start_line      i32
+    body_first_line i32
+    header_indent   i32
+
+type DocItem:
+    kind          str
+    name          str
+    signature     str
+    detail_names  vec(str)
+    detail_values vec(str)
+    doc           vec(str)
+    children      vec(ref DocItem)
+    private       bool
+    anchor        str
+    start_line    i32
+
+type DocModule:
+    name         str
+    display_path str
+    slug         str
+    description  vec(str)
+    license      str
+    copyright    str
+    items        vec(ref DocItem)
+
+type Counter:
+    value i32
+
+const STYLE = "body{font-family:system-ui,sans-serif;margin:0;color:#1d232b;background:#fbfbfa}header.topbar{padding:1rem 2rem;background:#16324f;color:#fff}a{color:#185886}.layout{display:flex}aside{width:18rem;padding:1rem;border-right:1px solid #d8dee4;min-height:100vh}main{flex:1;padding:1.5rem 2.5rem;max-width:70rem}.doc-item{padding:.6rem 0;border-bottom:1px solid #eef1f4}.doc-item h2{margin:.4rem 0}.kind{color:#7a4d00;font-size:.8rem;text-transform:uppercase}pre{background:#f2f4f7;padding:.75rem;overflow:auto;border-radius:.3rem}.members{list-style:none;padding:0}.members li{display:flex;gap:1rem}.member-name{min-width:8rem;font-weight:600}.badge{background:#d8dee4;padding:.1rem .4rem;border-radius:.2rem;font-size:.75rem}.private{opacity:.75}.file-nav a{display:block;padding:.15rem 0}.item-nav a{display:block;font-size:.9rem;padding:.1rem 0}.item-link.child{padding-left:1rem}.active{font-weight:700}"
+
+export fn command(input str, markdown bool) i32:
+    if util.file_exists(input) == false:
+        util.eprint("ocelot: cannot read " + input + ": no such file or directory")
+        return 2
+    if common.is_dir(input):
+        if common.list_oc_files(input).len == 0:
+            util.eprint("ocelot: no .oc files found in " + input)
+            return 2
+    elif !util.ends_with(input, ".oc"):
+        util.eprint("ocelot: " + input + " is not an ocelot source file")
+        return 2
+    var result = generate(input, markdown)
+    match result:
+        Fine(path):
+            print("wrote documentation to " + path)
+            return 0
+        Err(e):
+            match e:
+                Message(text):
+                    util.eprint("ocelot: " + text)
+            return 2
+
+export fn generate(input str, markdown bool) Result(str, Err):
+    var modules = collect_modules(input)
+    var output = output_dir_for(input)
+    var problem = prepare_output(output)
+    match problem:
+        Some(message):
+            return Err.Message(message)
+        None:
+            pass
+    var site = doc_title(input)
+    write_index(output, site, modules)
+    for i in range(modules.len):
+        write_module(output, site, modules[i], modules)
+        if markdown:
+            write_markdown(output, modules[i])
+    write_search_index(output, modules)
+    util.write_text(util.join_path(output, "style.css"), STYLE)
+    if markdown:
+        write_markdown_index(output, modules)
+    return Fine(output)
+
+fn collect_modules(input str) vec(ref DocModule):
+    var files = vec(str)(0)
+    if common.is_dir(input):
+        files = common.list_oc_files(input)
+    else:
+        files.push(input)
+    files = sort_strings(files)
+    var modules = vec(ref DocModule)(0)
+    var slugs = util.map_new(i32)()
+    var first = true
+    for i in range(files.len):
+        var file = files[i]
+        var text = util.read_text(file) else:
+            continue
+        var name = module_name(input, file)
+        var slug = slugify(name)
+        if util.map_has(i32)(slugs, slug):
+            var n = util.map_get_or(i32)(slugs, slug, 1) + 1
+            util.map_set(i32)(slugs, slug, n)
+            slug = slug + util.int_text(n as i64)
+        else:
+            util.map_set(i32)(slugs, slug, 1)
+        var d = diag.diags_new()
+        var tokens = lexer.lex(0, text, d)
+        var module = parser.parse(0, tokens, d)
+        var counter = make Counter(0)
+        var headers = vec(ref HeaderInfo)(0)
+        var items = build_items(module.items, text, counter, headers)
+        var comments = extract_comments(text)
+        var first_item_line = first_item_line(items)
+        var assigned = util.map_new(str)()
+        var module_comments = vec(str)(0)
+        for c in range(comments.len):
+            var comment = comments[c]
+            var separated = first_item_line == 0 or comment.end_line + 1 < first_item_line
+            if first_item_line == 0 or comment.start_line < first_item_line:
+                if separated or has_module_metadata(comment):
+                    if module_comments.len > 0:
+                        module_comments.push("")
+                    append_lines(module_comments, comment.lines)
+                    continue
+            var owner = body_owner(comment, headers)
+            if owner < 0:
+                owner = leading_owner(comment, headers)
+            if owner >= 0:
+                var key = util.int_text(owner as i64)
+                var existing = util.map_get_or(str)(assigned, key, "")
+                if existing != "":
+                    existing = existing + "\n"
+                util.map_set(str)(assigned, key, existing + join_lines(comment.lines))
+            elif first_item_line == 0 or comment.start_line < first_item_line:
+                if module_comments.len > 0:
+                    module_comments.push("")
+                append_lines(module_comments, comment.lines)
+        apply_docs(items, assigned)
+        var description = vec(str)(0)
+        var license = ""
+        var copyright = ""
+        for c in range(module_comments.len):
+            var line = module_comments[c]
+            var trimmed = string.trim(line)
+            if util.starts_with(trimmed, "SPDX-License-Identifier:"):
+                license = trimmed
+            elif util.starts_with(trimmed, "(C)")
+                or util.starts_with(trimmed, "Copyright"):
+                copyright = trimmed
+            else:
+                description.push(string.trim_end(line))
+        trim_blank_lines(description)
+        modules.push(
+            make DocModule(
+                name,
+                display_path(input, file),
+                slug,
+                description,
+                license,
+                copyright,
+                items
+            )
+        )
+    return modules
+
+fn sort_strings(items vec(str)) vec(str):
+    var out = vec(str)(0)
+    for i in range(items.len):
+        out.push(items[i])
+    for i in range(1, out.len):
+        var value = out[i]
+        var j = i
+        for j > 0 and string.compare(out[j - 1], value) > 0:
+            out[j] = out[j - 1]
+            j -= 1
+        out[j] = value
+    return out
+
+fn module_name(input str, file str) str:
+    var relative = file
+    if common.is_dir(input):
+        if util.starts_with(file, input):
+            relative = util.str_sub(file, input.len as i32, file.len as i32)
+            if util.starts_with(relative, "/"):
+                relative = util.str_sub(relative, 1, relative.len as i32)
+    else:
+        relative = util.basename(file)
+    var name = relative
+    if util.ends_with(name, ".oc"):
+        name = util.str_sub(name, 0, name.len as i32 - 3)
+    name = string.replace_all(name, "\\", "/")
+    if util.ends_with(name, "/mod"):
+        name = util.str_sub(name, 0, name.len as i32 - 4)
+    elif name == "mod":
+        var parent_name = util.basename(util.dirname(file))
+        if parent_name != "." and parent_name != "" and parent_name != "/":
+            name = parent_name
+    if name == "":
+        return "module"
+    return name
+
+fn display_path(input str, file str) str:
+    if common.is_dir(input) and util.starts_with(file, input):
+        var relative = util.str_sub(file, input.len as i32, file.len as i32)
+        if util.starts_with(relative, "/"):
+            relative = util.str_sub(relative, 1, relative.len as i32)
+        if relative != "":
+            return relative
+    return file
+
+fn doc_title(input str) str:
+    var name = util.basename(input)
+    if name == "":
+        return "Ocelot docs"
+    return name
+
+fn output_dir_for(input str) str:
+    var name = ""
+    if common.is_dir(input):
+        name = util.basename(input)
+    else:
+        name = common.stem(input)
+    if name == "":
+        name = "docs"
+    var directory = name + "-docs"
+    var parent = util.dirname(input)
+    if parent == "" or parent == ".":
+        return directory
+    return util.join_path(parent, directory)
+
+fn prepare_output(output str) Option(str):
+    if util.file_exists(output):
+        if !common.is_dir(output):
+            return Some(
+                "refusing to write documentation: " + output + " is not a directory"
+            )
+        if common.list_dir_entries(output).len > 0:
+            return Some(
+                "refusing to write documentation into non-empty folder " + output
+            )
+    else:
+        util.make_dir(output)
+    return None
+
+fn slugify(text str) str:
+    var out = vec(u8)(0)
+    var dash = false
+    var p = text.ptr()
+    for i in range(text.len):
+        var b = p[i]
+        if (b >= 65 and b <= 90) or (b >= 97 and b <= 122) or (b >= 48 and b <= 57)
+            or b == 95:
+            if dash and out.len > 0:
+                out.push(45)
+            dash = false
+            if b >= 65 and b <= 90:
+                out.push(b + 32)
+            else:
+                out.push(b)
+        elif b < 128:
+            dash = true
+    for out.len > 0 and out[out.len - 1] == 45:
+        out.pop()
+    return out.to_str()
+
+fn take_id(c ref Counter) i32:
+    var id = c.value
+    c.value += 1
+    return id
+
+fn line_of(text str, offset i32) i32:
+    return common.line_of_offset(text, offset) + 1
+
+fn build_items(
+    items   vec(ref ast.Item),
+    text    str,
+    c       ref Counter,
+    headers vec(ref HeaderInfo)
+) vec(ref DocItem):
+    var out = vec(ref DocItem)(0)
+    for i in range(items.len):
+        var item = items[i]
+        if item.tag == ast.ItemTag.Fn:
+            out.push(function_item(item, false, text, c, headers))
+        elif item.tag == ast.ItemTag.Struct:
+            var names = vec(str)(0)
+            var values = vec(str)(0)
+            for f in range(item.fields.len):
+                names.push(item.fields[f].name)
+                values.push(type_text(item.fields[f].ty))
+            var signature = export_prefix(item.is_exported) + "type " + item.name
+                + generics_text(item.generics)
+            var start = line_of(text, item.span.start)
+            var body_first = 0
+            if item.fields.len > 0:
+                body_first = line_of(text, item.fields[0].span.start)
+            var doc_item = simple_item(
+                "type", item.name, signature, names, values, !item.is_exported, start, c
+            )
+            push_header(headers, doc_item_id(doc_item), start, body_first, text)
+            out.push(doc_item)
+        elif item.tag == ast.ItemTag.Enum:
+            var names = vec(str)(0)
+            var values = vec(str)(0)
+            for v in range(item.variants.len):
+                var variant = item.variants[v]
+                names.push(variant.name)
+                var value = variant.name
+                if variant.payload.tag != ast.TypeTag.None:
+                    value = value + ": " + type_text(variant.payload)
+                values.push(value)
+            var signature = export_prefix(item.is_exported) + "enum " + item.name
+                + generics_text(item.generics)
+            var start = line_of(text, item.span.start)
+            var body_first = 0
+            if item.variants.len > 0:
+                body_first = line_of(text, item.variants[0].span.start)
+            var doc_item = simple_item(
+                "enum", item.name, signature, names, values, !item.is_exported, start, c
+            )
+            push_header(headers, doc_item_id(doc_item), start, body_first, text)
+            out.push(doc_item)
+        elif item.tag == ast.ItemTag.Trait:
+            var children = vec(ref DocItem)(0)
+            for m in range(item.methods.len):
+                children.push(
+                    function_item(item.methods[m], !item.is_exported, text, c, headers)
+                )
+            var signature = export_prefix(item.is_exported) + "trait " + item.name
+                + generics_text(item.generics)
+            var start = line_of(text, item.span.start)
+            var body_first = 0
+            if item.methods.len > 0:
+                body_first = line_of(text, item.methods[0].span.start)
+            var id = take_id(c)
+            push_header(headers, id, start, body_first, text)
+            out.push(
+                make DocItem(
+                    "trait",
+                    item.name,
+                    signature,
+                    vec(str)(0),
+                    vec(str)(0),
+                    vec(str)(0),
+                    children,
+                    !item.is_exported,
+                    "",
+                    start
+                )
+            )
+        elif item.tag == ast.ItemTag.Inst:
+            var children = vec(ref DocItem)(0)
+            for m in range(item.methods.len):
+                children.push(function_item(item.methods[m], false, text, c, headers))
+            var signature = "inst " + item.name2 + " of " + type_text(item.ty)
+            var where_part = where_text(item.where_clauses)
+            if where_part != "":
+                signature = signature + " where " + where_part
+            var start = line_of(text, item.span.start)
+            var body_first = 0
+            if item.methods.len > 0:
+                body_first = line_of(text, item.methods[0].span.start)
+            var id = take_id(c)
+            push_header(headers, id, start, body_first, text)
+            var name = item.name2 + " for " + type_text(item.ty)
+            out.push(
+                make DocItem(
+                    "implementation",
+                    name,
+                    signature,
+                    vec(str)(0),
+                    vec(str)(0),
+                    vec(str)(0),
+                    children,
+                    false,
+                    "",
+                    start
+                )
+            )
+        elif item.tag == ast.ItemTag.Const:
+            var signature = export_prefix(item.is_exported) + "const " + item.name
+            if item.ty.tag != ast.TypeTag.None:
+                signature = signature + " " + type_text(item.ty)
+            var start = line_of(text, item.span.start)
+            var doc_item = simple_item(
+                "constant",
+                item.name,
+                signature,
+                vec(str)(0),
+                vec(str)(0),
+                !item.is_exported,
+                start,
+                c
+            )
+            push_header(headers, doc_item_id(doc_item), start, 0, text)
+            out.push(doc_item)
+        elif item.tag == ast.ItemTag.Extern:
+            var signature = export_prefix(item.is_exported) + "extern \"" + item.abi
+                + "\" fn " + item.name + "(" + params_text(item.params, false) + ")"
+            if item.ret.tag != ast.TypeTag.None:
+                signature = signature + " " + type_text(item.ret)
+            var start = line_of(text, item.span.start)
+            var doc_item = simple_item(
+                "external function",
+                item.name,
+                signature,
+                vec(str)(0),
+                vec(str)(0),
+                !item.is_exported,
+                start,
+                c
+            )
+            push_header(headers, doc_item_id(doc_item), start, 0, text)
+            out.push(doc_item)
+        elif item.tag == ast.ItemTag.TopIf:
+            for b in range(item.branches.len):
+                var nested = build_items(item.branches[b].block.items, text, c, headers)
+                for n in range(nested.len):
+                    out.push(nested[n])
+            if item.else_block != 0 as ref ast.TopBlock:
+                var nested = build_items(item.else_block.items, text, c, headers)
+                for n in range(nested.len):
+                    out.push(nested[n])
+    assign_anchors(out, util.map_new(i32)())
+    return out
+
+fn doc_item_id(item ref DocItem) i32:
+    return item.start_line
+
+fn function_item(
+    function          ref ast.Item,
+    inherited_private bool,
+    text              str,
+    c                 ref Counter,
+    headers           vec(ref HeaderInfo)
+) ref DocItem:
+    var id = take_id(c)
+    var start = line_of(text, function.span.start)
+    var body_first = 0
+    if function.body.len > 0:
+        body_first = line_of(text, function.body[0].span.start)
+    var signature = ""
+    if function.is_exported:
+        signature = signature + "export "
+    if function.is_pure:
+        signature = signature + "pure "
+    if function.is_static:
+        signature = signature + "static "
+    signature = signature + "fn " + function.name + generics_text(function.generics)
+    signature = signature + "(" + params_text(function.params, false) + ")"
+    if function.ret.tag != ast.TypeTag.None:
+        signature = signature + " " + type_text(function.ret)
+    var where_part = where_text(function.where_clauses)
+    if where_part != "":
+        signature = signature + " where " + where_part
+    push_header(headers, id, start, body_first, text)
+    return make DocItem(
+        "function",
+        function.name,
+        signature,
+        vec(str)(0),
+        vec(str)(0),
+        vec(str)(0),
+        vec(ref DocItem)(0),
+        !function.is_exported or inherited_private,
+        "",
+        start
+    )
+
+fn simple_item(
+    kind          str,
+    name          str,
+    signature     str,
+    detail_names  vec(str),
+    detail_values vec(str),
+    private       bool,
+    start         i32,
+    c             ref Counter
+) ref DocItem:
+    return make DocItem(
+        kind,
+        name,
+        signature,
+        detail_names,
+        detail_values,
+        vec(str)(0),
+        vec(ref DocItem)(0),
+        private,
+        "",
+        start
+    )
+
+fn push_header(headers vec(ref HeaderInfo), id i32, start i32, body_first i32, text str):
+    var lines = string.split(text, "\n")
+    var indent = 0
+    if start - 1 < lines.len and start - 1 >= 0:
+        indent = common.indent_width(lines[start - 1])
+    headers.push(make HeaderInfo(start, start, body_first, indent))
+
+fn assign_anchors(items vec(ref DocItem), counts ref util.Map(i32)):
+    for i in range(items.len):
+        var item = items[i]
+        var base = kind_initial(item.kind) + "-" + slugify(item.name)
+        var count = util.map_get_or(i32)(counts, base, 0) + 1
+        util.map_set(i32)(counts, base, count)
+        if count == 1:
+            item.anchor = base
+        else:
+            item.anchor = base + "-" + util.int_text(count as i64)
+        assign_anchors(item.children, counts)
+
+fn kind_initial(kind str) str:
+    if kind == "function" or kind == "external function":
+        return "fn"
+    if kind == "type":
+        return "type"
+    if kind == "enum":
+        return "enum"
+    if kind == "trait":
+        return "trait"
+    if kind == "implementation":
+        return "inst"
+    return "const"
+
+fn kind_label(kind str) str:
+    return kind
+
+fn first_item_line(items vec(ref DocItem)) i32:
+    var first = 0
+    for i in range(items.len):
+        var line = items[i].start_line
+        var child = first_item_line(items[i].children)
+        if child > 0 and (line == 0 or child < line):
+            line = child
+        if line > 0 and (first == 0 or line < first):
+            first = line
+    return first
+
+fn extract_comments(text str) vec(ref DocComment):
+    var comments = vec(ref DocComment)(0)
+    var current = make DocComment(vec(str)(0), 0, 0, 0)
+    var open = false
+    var lines = string.split(text, "\n")
+    for index in range(lines.len):
+        var raw = lines[index]
+        if raw.len > 0 and raw.ptr()[raw.len - 1] == 13:
+            raw = util.str_sub(raw, 0, raw.len as i32 - 1)
+        var indent = common.indent_width(raw)
+        var trimmed = string.trim_start(raw)
+        if util.starts_with(trimmed, "##"):
+            var rest = util.str_sub(trimmed, 2, trimmed.len as i32)
+            if util.starts_with(rest, " "):
+                rest = util.str_sub(rest, 1, rest.len as i32)
+            var line = index + 1
+            if open and current.end_line + 1 == line:
+                current.lines.push(string.trim_end(rest))
+                current.end_line = line
+            else:
+                if open:
+                    comments.push(current)
+                current = make DocComment(vec(str)(0), line, line, indent)
+                current.lines.push(string.trim_end(rest))
+                open = true
+        elif string.trim(trimmed) != "":
+            if open:
+                comments.push(current)
+                open = false
+    if open:
+        comments.push(current)
+    for i in range(comments.len):
+        dedent_doc(comments[i].lines)
+    return comments
+
+fn dedent_doc(lines vec(str)):
+    var indent = -1
+    for i in range(lines.len):
+        var line = lines[i]
+        if string.trim(line) == "" or is_bullet(line):
+            continue
+        var value = common.indent_width(line)
+        if indent < 0 or value < indent:
+            indent = value
+    if indent <= 0:
+        return
+    for i in range(lines.len):
+        var line = lines[i]
+        if line.len as i32 >= indent:
+            lines[i] = util.str_sub(line, indent, line.len as i32)
+        else:
+            lines[i] = ""
+
+fn is_bullet(line str) bool:
+    var trimmed = string.trim_start(line)
+    return util.starts_with(trimmed, "- ") or trimmed == "-"
+
+fn has_module_metadata(comment ref DocComment) bool:
+    for i in range(comment.lines.len):
+        var line = string.trim_start(comment.lines[i])
+        if util.starts_with(line, "SPDX-License-Identifier:")
+            or util.starts_with(line, "(C)") or util.starts_with(line, "Copyright"):
+            return true
+    return false
+
+fn body_owner(comment ref DocComment, headers vec(ref HeaderInfo)) i32:
+    for i in range(headers.len):
+        if headers[i].start_line == comment.end_line + 1:
+            return -1
+    var best = -1
+    var best_line = -1
+    for i in range(headers.len):
+        var h = headers[i]
+        if h.start_line < comment.start_line
+            and (h.body_first_line == 0 or comment.end_line < h.body_first_line)
+            and comment.indent > h.header_indent:
+            if h.start_line > best_line:
+                best_line = h.start_line
+                best = h.id
+    return best
+
+fn leading_owner(comment ref DocComment, headers vec(ref HeaderInfo)) i32:
+    var best = -1
+    var best_line = 0
+    for i in range(headers.len):
+        var h = headers[i]
+        if h.start_line > comment.end_line:
+            if best < 0 or h.start_line < best_line:
+                best_line = h.start_line
+                best = h.id
+    return best
+
+fn append_lines(out vec(str), lines vec(str)):
+    for i in range(lines.len):
+        out.push(lines[i])
+
+fn join_lines(lines vec(str)) str:
+    return string.join(lines, "\n")
+
+fn apply_docs(items vec(ref DocItem), assigned ref util.Map(str)):
+    for i in range(items.len):
+        var item = items[i]
+        var key = util.int_text(item.start_line as i64)
+        var value = util.map_get_or(str)(assigned, key, "")
+        if value != "":
+            item.doc = string.split(value, "\n")
+        apply_docs(item.children, assigned)
+
+fn trim_blank_lines(lines vec(str)):
+    for lines.len > 0 and string.trim(lines[lines.len - 1]) == "":
+        lines.pop()
+    for lines.len > 0 and string.trim(lines[0]) == "":
+        var i = 0
+        var keep = vec(str)(0)
+        for j in range(1, lines.len):
+            keep.push(lines[j])
+        lines.clear()
+        for j in range(keep.len):
+            lines.push(keep[j])
+
+fn export_prefix(exported bool) str:
+    if exported:
+        return "export "
+    return ""
+
+fn generics_text(generics vec(ref ast.GenericParam)) str:
+    if generics.len == 0:
+        return ""
+    var parts = vec(str)(0)
+    for i in range(generics.len):
+        var generic = generics[i]
+        var text = generic.name
+        if generic.value_ty.tag != ast.TypeTag.None:
+            text = text + ": " + type_text(generic.value_ty)
+        if generic.variadic:
+            text = text + " ..."
+        parts.push(text)
+    return "(" + string.join(parts, ", ") + ")"
+
+fn params_text(params vec(ref ast.Param), variadic bool) str:
+    var parts = vec(str)(0)
+    for i in range(params.len):
+        var param = params[i]
+        var text = param.name + " " + type_text(param.ty)
+        if param.variadic:
+            text = text + " ..."
+        parts.push(text)
+    if variadic:
+        parts.push("...")
+    return string.join(parts, ", ")
+
+fn where_text(clauses vec(ref ast.WhereClause)) str:
+    var parts = vec(str)(0)
+    for i in range(clauses.len):
+        var clause = clauses[i]
+        var constraint = clause.trait_name
+        if clause.fn_sig.tag != ast.TypeTag.None:
+            constraint = type_text(clause.fn_sig)
+        parts.push(clause.param + ": " + constraint)
+    return string.join(parts, ", ")
+
+fn type_text(ty ref ast.TypeExpr) str:
+    if ty.tag == ast.TypeTag.Name:
+        if ty.args.len == 0:
+            return ty.name
+        var args = vec(str)(0)
+        for i in range(ty.args.len):
+            args.push(type_text(ty.args[i]))
+        return ty.name + "(" + string.join(args, ", ") + ")"
+    if ty.tag == ast.TypeTag.Ref:
+        return "ref " + type_text(ty.inner)
+    if ty.tag == ast.TypeTag.Slice:
+        return "[]" + type_text(ty.inner)
+    if ty.tag == ast.TypeTag.Fn:
+        var params = vec(str)(0)
+        for i in range(ty.params.len):
+            params.push(type_text(ty.params[i]))
+        var text = "fn(" + string.join(params, ", ") + ")"
+        if ty.ret.tag != ast.TypeTag.None:
+            text = text + " " + type_text(ty.ret)
+        return text
+    if ty.tag == ast.TypeTag.Infer:
+        return "_"
+    if ty.tag == ast.TypeTag.Value:
+        return util.int_text(ty.value)
+    return ""
+
+fn write_file(path str, text str):
+    util.write_text(path, text)
+
+fn render_doc_html(lines vec(str)) str:
+    var out = vec(u8)(0)
+    var paragraph = vec(str)(0)
+    var bullets = vec(str)(0)
+    var code = vec(str)(0)
+    for i in range(lines.len):
+        var raw = lines[i]
+        var line = string.trim_end(raw)
+        var trimmed = string.trim_start(line)
+        if trimmed == "":
+            flush_doc(out, paragraph, bullets, code)
+        elif is_bullet(trimmed):
+            if paragraph.len > 0 or code.len > 0:
+                flush_doc(out, paragraph, bullets, code)
+            bullets.push(string.trim_start(util.str_sub(trimmed, 1, trimmed.len as i32)))
+        elif util.starts_with(line, "    ") or util.starts_with(line, "\t"):
+            if paragraph.len > 0 or bullets.len > 0:
+                flush_doc(out, paragraph, bullets, code)
+            if util.starts_with(line, "    "):
+                code.push(util.str_sub(line, 4, line.len as i32))
+            else:
+                code.push(util.str_sub(line, 1, line.len as i32))
+        else:
+            if bullets.len > 0 or code.len > 0:
+                flush_doc(out, paragraph, bullets, code)
+            paragraph.push(trimmed)
+    flush_doc(out, paragraph, bullets, code)
+    return out.to_str()
+
+fn flush_doc(out vec(u8), paragraph vec(str), bullets vec(str), code vec(str)):
+    if paragraph.len > 0:
+        util.push_text(out, "<p>" + inline_html(string.join(paragraph, " ")) + "</p>\n")
+        paragraph.clear()
+    if bullets.len > 0:
+        util.push_text(out, "<ul>\n")
+        for i in range(bullets.len):
+            util.push_text(out, "<li>" + inline_html(bullets[i]) + "</li>\n")
+        util.push_text(out, "</ul>\n")
+        bullets.clear()
+    if code.len > 0:
+        util.push_text(
+            out,
+            "<pre><code>" + common.escape_html(string.join(code, "\n"))
+            + "</code></pre>\n"
+        )
+        code.clear()
+
+fn inline_html(text str) str:
+    var parts = string.split(text, "`")
+    var out = vec(u8)(0)
+    var in_code = false
+    for i in range(parts.len):
+        if in_code:
+            util.push_text(out, "<code>" + common.escape_html(parts[i]) + "</code>")
+        else:
+            util.push_text(out, common.escape_html(parts[i]))
+        in_code = !in_code
+    return out.to_str()
+
+fn render_doc_markdown(lines vec(str)) str:
+    var out = vec(u8)(0)
+    var paragraph = vec(str)(0)
+    var bullets = vec(str)(0)
+    var code = vec(str)(0)
+    for i in range(lines.len):
+        var raw = lines[i]
+        var line = string.trim_end(raw)
+        var trimmed = string.trim_start(line)
+        if trimmed == "":
+            flush_md(out, paragraph, bullets, code, false)
+        elif is_bullet(trimmed):
+            if paragraph.len > 0 or code.len > 0:
+                flush_md(out, paragraph, bullets, code, false)
+            bullets.push(string.trim_start(util.str_sub(trimmed, 1, trimmed.len as i32)))
+        elif util.starts_with(line, "    ") or util.starts_with(line, "\t"):
+            if paragraph.len > 0 or bullets.len > 0:
+                flush_md(out, paragraph, bullets, code, false)
+            if util.starts_with(line, "    "):
+                code.push(util.str_sub(line, 4, line.len as i32))
+            else:
+                code.push(util.str_sub(line, 1, line.len as i32))
+        else:
+            if bullets.len > 0 or code.len > 0:
+                flush_md(out, paragraph, bullets, code, false)
+            paragraph.push(trimmed)
+    flush_md(out, paragraph, bullets, code, false)
+    return out.to_str()
+
+fn flush_md(out vec(u8), paragraph vec(str), bullets vec(str), code vec(str), adoc bool):
+    if paragraph.len > 0:
+        util.push_text(out, string.join(paragraph, " ") + "\n\n")
+        paragraph.clear()
+    if bullets.len > 0:
+        for i in range(bullets.len):
+            if adoc:
+                util.push_text(out, "* " + bullets[i] + "\n")
+            else:
+                util.push_text(out, "- " + bullets[i] + "\n")
+        out.push(10)
+        bullets.clear()
+    if code.len > 0:
+        if adoc:
+            util.push_text(
+                out,
+                "[source,ocelot]\n----\n" + string.join(code, "\n") + "\n----\n\n"
+            )
+        else:
+            util.push_text(out, "```\n" + string.join(code, "\n") + "\n```\n\n")
+        code.clear()
+
+fn item_html(item ref DocItem) str:
+    var out = vec(u8)(0)
+    var class = "doc-item"
+    if item.private:
+        class = "doc-item private"
+    util.push_text(
+        out,
+        "<section class=\"" + class + "\" id=\"" + common.escape_html(item.anchor)
+        + "\" data-name=\"" + common.escape_html(item.name) + "\" data-kind=\""
+        + kind_label(item.kind) + "\">\n"
+    )
+    util.push_text(
+        out,
+        "<h2><span class=\"kind\">" + kind_label(item.kind) + "</span> "
+        + common.escape_html(item.name) + "</h2>\n"
+    )
+    if item.private:
+        util.push_text(out, "<span class=\"badge\">private</span>\n")
+    util.push_text(
+        out,
+        "<pre class=\"signature\"><code>" + common.escape_html(item.signature)
+        + "</code></pre>\n"
+    )
+    if item.doc.len > 0:
+        util.push_text(
+            out,
+            "<div class=\"prose\">" + render_doc_html(item.doc) + "</div>\n"
+        )
+    if item.detail_names.len > 0:
+        util.push_text(out, "<ul class=\"members\">\n")
+        for i in range(item.detail_names.len):
+            util.push_text(
+                out,
+                "<li><code class=\"member-name\">"
+                + common.escape_html(item.detail_names[i])
+                + "</code><span class=\"member-type\">"
+                + common.escape_html(item.detail_values[i]) + "</span></li>\n"
+            )
+        util.push_text(out, "</ul>\n")
+    for i in range(item.children.len):
+        util.push_text(out, item_html(item.children[i]))
+    util.push_text(out, "</section>\n")
+    return out.to_str()
+
+fn nav_items(items vec(ref DocItem)) str:
+    var out = vec(u8)(0)
+    for i in range(items.len):
+        var item = items[i]
+        var class = "item-link"
+        if item.private:
+            class = class + " private"
+        util.push_text(
+            out,
+            "<a class=\"" + class + "\" href=\"#" + common.escape_html(item.anchor)
+            + "\"><span class=\"nav-kind\">" + kind_initial(item.kind) + "</span>"
+            + common.escape_html(item.name) + "</a>\n"
+        )
+        for j in range(item.children.len):
+            var child = item.children[j]
+            var cclass = "item-link child"
+            if child.private:
+                cclass = cclass + " private"
+            util.push_text(
+                out,
+                "<a class=\"" + cclass + "\" href=\"#" + common.escape_html(child.anchor)
+                + "\"><span class=\"nav-kind\">" + kind_initial(child.kind) + "</span>"
+                + common.escape_html(child.name) + "</a>\n"
+            )
+    return out.to_str()
+
+fn render_page(
+    title   str,
+    site    str,
+    current ref DocModule,
+    modules vec(ref DocModule),
+    body    str
+) str:
+    var nav = vec(u8)(0)
+    util.push_text(nav, "<nav class=\"file-nav\">\n")
+    for i in range(modules.len):
+        var module = modules[i]
+        var active = ""
+        if current != 0 as ref DocModule and module.slug == current.slug:
+            active = "active"
+        util.push_text(
+            nav,
+            "<a class=\"" + active + "\" href=\"" + module.slug + ".html\">"
+            + common.escape_html(module.name) + "</a>\n"
+        )
+    util.push_text(nav, "</nav>\n")
+    if current != 0 as ref DocModule:
+        var items_nav = nav_items(current.items)
+        if items_nav != "":
+            util.push_text(nav, "<nav class=\"item-nav\">\n" + items_nav + "</nav>\n")
+    var out = vec(u8)(0)
+    util.push_text(
+        out,
+        "<!doctype html>\n<html lang=\"en\" data-theme=\"light\">\n<head>\n"
+    )
+    util.push_text(out, "<meta charset=\"utf-8\">\n")
+    util.push_text(
+        out,
+        "<meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">\n"
+    )
+    util.push_text(out, "<title>" + common.escape_html(title) + "</title>\n")
+    util.push_text(out, "<link rel=\"stylesheet\" href=\"style.css\">\n")
+    util.push_text(out, "</head>\n<body>\n")
+    util.push_text(out, "<div class=\"topbar\"><a class=\"topbar-title\" href=\"index.html\">"
+        + common.escape_html(site) + "</a></div>\n")
+    util.push_text(out, "<div class=\"layout\">\n<aside class=\"sidebar\">\n")
+    util.push_text(out, nav.to_str())
+    util.push_text(out, "</aside>\n<main>\n")
+    util.push_text(out, body)
+    util.push_text(out, "</main>\n</div>\n</body>\n</html>\n")
+    return out.to_str()
+
+fn write_index(output str, site str, modules vec(ref DocModule)) Option(str):
+    var body = vec(u8)(0)
+    util.push_text(body, "<h1>Ocelot documentation</h1>\n<ul class=\"module-list\">\n")
+    for i in range(modules.len):
+        var module = modules[i]
+        util.push_text(
+            body,
+            "<li><a href=\"" + module.slug + ".html\"><strong>"
+            + common.escape_html(module.name) + "</strong></a><span class=\"path\">"
+            + common.escape_html(module.display_path) + "</span></li>\n"
+        )
+    util.push_text(body, "</ul>\n")
+    var page = render_page(
+        "Ocelot documentation",
+        site,
+        0 as ref DocModule,
+        modules,
+        body.to_str()
+    )
+    util.write_text(util.join_path(output, "index.html"), page)
+    return None
+
+fn write_module(
+    output  str,
+    site    str,
+    module  ref DocModule,
+    modules vec(ref DocModule)
+) Option(str):
+    var body = vec(u8)(0)
+    util.push_text(body, "<h1>" + common.escape_html(module.name) + "</h1>\n")
+    util.push_text(
+        body,
+        "<p class=\"source-path\">" + common.escape_html(module.display_path) + "</p>\n"
+    )
+    if module.description.len > 0 or module.license != "" or module.copyright != "":
+        util.push_text(body, "<header class=\"module-header\">\n")
+        if module.description.len > 0:
+            util.push_text(body, "<div class=\"module-doc prose\">"
+                + render_doc_html(module.description) + "</div>\n")
+        if module.license != "":
+            util.push_text(body, "<span class=\"module-license\">"
+                + common.escape_html(module.license) + "</span>\n")
+        if module.copyright != "":
+            util.push_text(body, "<span class=\"module-copyright\">"
+                + common.escape_html(module.copyright) + "</span>\n")
+        util.push_text(body, "</header>\n")
+    util.push_text(body, "<div class=\"items\">\n")
+    for i in range(module.items.len):
+        util.push_text(body, item_html(module.items[i]))
+    util.push_text(body, "</div>\n")
+    var page = render_page(
+        module.name + " - Ocelot docs", site, module, modules, body.to_str()
+    )
+    util.write_text(util.join_path(output, module.slug + ".html"), page)
+    return None
+
+fn write_markdown(output str, module ref DocModule):
+    var text = vec(u8)(0)
+    util.push_text(text, "# " + module.name + "\n\n`" + module.display_path + "`\n\n")
+    if module.description.len > 0:
+        util.push_text(text, render_doc_markdown(module.description))
+    if module.license != "":
+        util.push_text(text, "`" + module.license + "`\n\n")
+    if module.copyright != "":
+        util.push_text(text, "*" + module.copyright + "*\n\n")
+    write_markdown_items(text, module.items, 2, true)
+    util.write_text(util.join_path(output, module.slug + ".md"), text.to_str())
+
+fn write_markdown_items(
+    out          vec(u8),
+    items        vec(ref DocItem),
+    level        i32,
+    show_private bool
+):
+    for i in range(items.len):
+        var item = items[i]
+        if !show_private and item.private:
+            continue
+        util.push_text(
+            out,
+            util.repeat("#", level) + " " + kind_label(item.kind) + " " + item.name
+            + "\n\n"
+        )
+        if item.private:
+            util.push_text(out, "_private_\n\n")
+        util.push_text(out, "```ocelot\n" + item.signature + "\n```\n\n")
+        if item.doc.len > 0:
+            util.push_text(out, render_doc_markdown(item.doc))
+        if item.detail_names.len > 0:
+            for j in range(item.detail_names.len):
+                util.push_text(
+                    out,
+                    "- `" + item.detail_names[j] + "` `" + item.detail_values[j] + "`\n"
+                )
+            out.push(10)
+        write_markdown_items(out, item.children, level + 1, show_private)
+
+fn write_markdown_index(output str, modules vec(ref DocModule)):
+    var text = vec(u8)(0)
+    util.push_text(text, "# Ocelot documentation\n\n")
+    for i in range(modules.len):
+        var module = modules[i]
+        util.push_text(
+            text,
+            "- [" + module.name + "](" + module.slug + ".md) - `"
+            + module.display_path + "`\n"
+        )
+    text.push(10)
+    util.write_text(util.join_path(output, "index.md"), text.to_str())
+
+fn write_search_index(output str, modules vec(ref DocModule)):
+    var text = vec(u8)(0)
+    util.push_text(text, "window.OCELOT_SEARCH = [\n")
+    var first = true
+    for i in range(modules.len):
+        append_search_entries(text, modules[i], modules[i].items, first)
+        if has_entries(modules[i].items):
+            first = false
+    util.push_text(text, "];\n")
+    util.write_text(util.join_path(output, "search-data.js"), text.to_str())
+
+fn has_entries(items vec(ref DocItem)) bool:
+    return items.len > 0
+
+fn append_search_entries(
+    text   vec(u8),
+    module ref DocModule,
+    items  vec(ref DocItem),
+    first  bool
+):
+    for i in range(items.len):
+        var item = items[i]
+        if !first:
+            util.push_text(text, ",\n")
+        first = false
+        util.push_text(
+            text,
+            "  {\"name\":" + common.js_escape(item.name)
+            + ",\"kind\":" + common.js_escape(kind_label(item.kind))
+            + ",\"short\":" + common.js_escape(kind_initial(item.kind))
+            + ",\"module\":" + common.js_escape(module.name)
+            + ",\"slug\":" + common.js_escape(module.slug)
+            + ",\"anchor\":" + common.js_escape(item.anchor)
+            + ",\"signature\":" + common.js_escape(item.signature)
+            + ",\"private\":" + bool_json(item.private) + "}"
+        )
+        append_search_entries(text, module, item.children, first)
+
+fn bool_json(value bool) str:
+    if value:
+        return "true"
+    return "false"
+
+export fn library_reference_adoc(input str) str:
+    var modules = collect_modules(input)
+    modules = sort_modules(modules)
+    var out = vec(u8)(0)
+    util.push_text(out, "[[standard-library]]\n== Standard Library\n\n")
+    util.push_text(
+        out,
+        "This chapter documents the standard library that was active when this reference was generated.\n\n"
+    )
+    for i in range(modules.len):
+        var module = modules[i]
+        util.push_text(
+            out,
+            "[[std-" + module.slug + "]]\n=== std/" + module.name + "\n\n`"
+            + module.display_path + "`\n\n"
+        )
+        if module.description.len > 0:
+            util.push_text(out, render_doc_adoc(module.description))
+        if module.license != "":
+            util.push_text(out, "`" + module.license + "`\n\n")
+        if module.copyright != "":
+            util.push_text(out, "_" + module.copyright + "_\n\n")
+        write_adoc_items(out, module.items, 4, false)
+    return out.to_str()
+
+fn sort_modules(items vec(ref DocModule)) vec(ref DocModule):
+    var out = vec(ref DocModule)(0)
+    for i in range(items.len):
+        out.push(items[i])
+    for i in range(1, out.len):
+        var value = out[i]
+        var j = i
+        for j > 0 and string.compare(out[j - 1].name, value.name) > 0:
+            out[j] = out[j - 1]
+            j -= 1
+        out[j] = value
+    return out
+
+fn render_doc_adoc(lines vec(str)) str:
+    var out = vec(u8)(0)
+    var paragraph = vec(str)(0)
+    var bullets = vec(str)(0)
+    var code = vec(str)(0)
+    for i in range(lines.len):
+        var raw = lines[i]
+        var line = string.trim_end(raw)
+        var trimmed = string.trim_start(line)
+        if trimmed == "":
+            flush_md(out, paragraph, bullets, code, true)
+        elif is_bullet(trimmed):
+            if paragraph.len > 0 or code.len > 0:
+                flush_md(out, paragraph, bullets, code, true)
+            bullets.push(string.trim_start(util.str_sub(trimmed, 1, trimmed.len as i32)))
+        elif util.starts_with(line, "    ") or util.starts_with(line, "\t"):
+            if paragraph.len > 0 or bullets.len > 0:
+                flush_md(out, paragraph, bullets, code, true)
+            if util.starts_with(line, "    "):
+                code.push(util.str_sub(line, 4, line.len as i32))
+            else:
+                code.push(util.str_sub(line, 1, line.len as i32))
+        else:
+            if bullets.len > 0 or code.len > 0:
+                flush_md(out, paragraph, bullets, code, true)
+            paragraph.push(trimmed)
+    flush_md(out, paragraph, bullets, code, true)
+    return out.to_str()
+
+fn write_adoc_items(out vec(u8), items vec(ref DocItem), level i32, show_private bool):
+    for i in range(items.len):
+        var item = items[i]
+        if !show_private and item.private:
+            continue
+        util.push_text(
+            out,
+            util.repeat("=", level) + " " + kind_label(item.kind) + " " + item.name
+            + "\n\n"
+        )
+        if item.private:
+            util.push_text(out, "_private_\n\n")
+        util.push_text(out, "[source,ocelot]\n----\n" + item.signature + "\n----\n\n")
+        if item.doc.len > 0:
+            util.push_text(out, render_doc_adoc(item.doc))
+        if item.detail_names.len > 0:
+            util.push_text(out, "[cols=\"1,2\"]\n|===\n")
+            for j in range(item.detail_names.len):
+                util.push_text(
+                    out,
+                    "| `" + common.escape_adoc(item.detail_names[j]) + "`\n| `"
+                    + common.escape_adoc(item.detail_values[j]) + "`\n\n"
+                )
+            util.push_text(out, "|===\n\n")
+        write_adoc_items(out, item.children, level + 1, show_private)

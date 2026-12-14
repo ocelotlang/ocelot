@@ -1,0 +1,988 @@
+## Lint checks and fixes (`ocelot lint`), following the Rust linter.
+
+use ../ast/ast
+use ../ast/lexer
+use ../ast/parser
+use ../frontend/diag
+use ../util
+use common
+use std/string
+
+const LINT_MATCH = "L001"
+const LINT_VOID = "L002"
+const LINT_UNWRAP = "L003"
+
+type Finding:
+    code    str
+    message str
+    line    i32
+    column  i32
+
+type Edit:
+    start       i32
+    end         i32
+    replacement str
+
+type Pair:
+    open  i32
+    close i32
+
+type LintItem:
+    finding ref Finding
+    edit    ref Edit
+
+type Line:
+    start  i32
+    end    i32
+    indent i32
+
+type ArmRole:
+    valid       bool
+    is_result   bool
+    success     bool
+    binding     str
+    has_binding bool
+
+export fn run(path str, fix bool) i32:
+    if path == "":
+        path = util.current_dir()
+    if common.is_dir(path):
+        var files = common.list_oc_files(path)
+        var code = 0
+        for i in range(files.len):
+            var value = lint_file(files[i], fix)
+            if value > code:
+                code = value
+        var manifest = util.join_path(path, "ocelot.toml")
+        if util.file_exists(manifest):
+            var value = lint_manifest(manifest)
+            if value > code:
+                code = value
+        return code
+    if util.basename(path) == "ocelot.toml":
+        return lint_manifest(path)
+    return lint_file(path, fix)
+
+fn lint_file(path str, fix bool) i32:
+    var text = util.read_text(path) else:
+        util.eprint("ocelot: cannot read " + path)
+        return 2
+    if fix:
+        var findings = vec(ref Finding)(0)
+        var fixed = fix_text(text, findings) else:
+            return 1
+        for i in range(findings.len):
+            print_finding(path, findings[i], true)
+        if fixed != text:
+            if !util.write_text(path, fixed):
+                util.eprint("ocelot: cannot write " + path)
+                return 2
+        return 0
+    var findings = check_text(text) else:
+        return 1
+    for i in range(findings.len):
+        print_finding(path, findings[i], false)
+    return 0
+
+fn print_finding(path str, finding ref Finding, fixed bool):
+    var severity = "warning"
+    if finding.code == "L010" or finding.code == "L016":
+        severity = "error"
+    print(
+        "{\"file\":\"" + escape_json(path) + "\",\"line\":"
+        + util.int_text(finding.line as i64)
+        + ",\"column\":" + util.int_text(finding.column as i64)
+        + ",\"severity\":\"" + severity + "\",\"code\":\"" + finding.code
+        + "\",\"message\":\"" + escape_json(finding.message) + "\",\"fixed\":"
+        + bool_text(fixed) + "}"
+    )
+
+fn bool_text(value bool) str:
+    if value:
+        return "true"
+    return "false"
+
+fn escape_json(text str) str:
+    var out = vec(u8)(0)
+    var p = text.ptr()
+    for i in range(text.len):
+        var b = p[i]
+        if b == 92:
+            util.push_text(out, "\\\\")
+        elif b == 34:
+            util.push_text(out, "\\\"")
+        elif b == 10:
+            util.push_text(out, "\\n")
+        else:
+            out.push(b)
+    return out.to_str()
+
+fn lint_manifest(path str) i32:
+    var text = util.read_text(path) else:
+        util.eprint("ocelot: cannot read " + path)
+        return 2
+    var lines = string.lines(text)
+    var has_package = false
+    var has_name = false
+    var has_version = false
+    var has_license = false
+    var version_value = ""
+    var license_value = ""
+    var ocelot_value = ""
+    var ocelot_min_value = ""
+    var package_line = 1
+    var version_line = 1
+    var license_line = 1
+    var ocelot_line = 1
+    var ocelot_min_line = 1
+    var section = ""
+    for i in range(lines.len):
+        var line = string.trim(lines[i])
+        if line == "" or util.starts_with(line, "#"):
+            continue
+        if util.starts_with(line, "[") and util.ends_with(line, "]"):
+            section = util.str_sub(line, 1, line.len as i32 - 1)
+            if section == "package":
+                has_package = true
+                package_line = i + 1
+            continue
+        if section == "package":
+            var at = util.str_index(line, "=")
+            if at < 0:
+                continue
+            var key = string.trim(util.str_sub(line, 0, at))
+            var value = parse_manifest_value(util.str_sub(line, at + 1, line.len as i32))
+            if key == "name":
+                has_name = true
+            elif key == "version":
+                has_version = true
+                version_value = value
+                version_line = i + 1
+            elif key == "license":
+                has_license = true
+                license_value = value
+                license_line = i + 1
+            elif key == "ocelot":
+                ocelot_value = value
+                ocelot_line = i + 1
+            elif key == "ocelot-min":
+                ocelot_min_value = value
+                ocelot_min_line = i + 1
+    var findings = vec(ref Finding)(0)
+    if !has_package:
+        findings.push(make Finding("L010", "missing [package] section", 1, 1))
+    else:
+        if !has_name:
+            findings.push(
+                make Finding("L011", "[package] `name` is required", package_line, 1)
+            )
+        if !has_version:
+            findings.push(
+                make Finding("L012", "[package] `version` is required", package_line, 1)
+            )
+        elif !version_valid(version_value):
+            findings.push(
+                make Finding(
+                    "L013",
+                    "[package] `version` must look like `major.minor.patch`, found `"
+                    + version_value + "`",
+                    version_line,
+                    1
+                )
+            )
+        if !has_license:
+            findings.push(
+                make Finding(
+                    "L014",
+                    "[package] `license` is required and must be a valid SPDX identifier",
+                    package_line,
+                    1
+                )
+            )
+        if ocelot_value == "" and ocelot_min_value == "":
+            findings.push(
+                make Finding(
+                    "L017",
+                    "[package] must pin an exact ocelot version with `ocelot = \"x.y.z\"`",
+                    package_line,
+                    1
+                )
+            )
+        if ocelot_value != "" and ocelot_min_value != "":
+            findings.push(
+                make Finding(
+                    "L018",
+                    "`ocelot` and `ocelot-min` cannot both be set",
+                    ocelot_min_line,
+                    1
+                )
+            )
+        if ocelot_min_value != "":
+            findings.push(
+                make Finding(
+                    "L019",
+                    "a minimum ocelot version is discouraged; pin an exact version instead",
+                    ocelot_min_line,
+                    1
+                )
+            )
+        if ocelot_value != "" and ocelot_value != "0.1.0":
+            findings.push(
+                make Finding(
+                    "L030",
+                    "package requires ocelot " + ocelot_value
+                    + " but this compiler is 0.1.0",
+                    ocelot_line,
+                    1
+                )
+            )
+    for i in range(findings.len):
+        print_finding(path, findings[i], false)
+    return 0
+
+fn parse_manifest_value(text str) str:
+    var value = string.trim(text)
+    var hash = util.str_index(value, "#")
+    if hash >= 0:
+        value = string.trim(util.str_sub(value, 0, hash))
+    if util.starts_with(value, "\"") and util.ends_with(value, "\"") and value.len >= 2:
+        value = util.str_sub(value, 1, value.len as i32 - 1)
+    return value
+
+fn version_valid(value str) bool:
+    var text = string.trim(value)
+    if util.starts_with(text, "v"):
+        text = util.str_sub(text, 1, text.len as i32)
+    var dash = util.str_index(text, "-")
+    if dash >= 0:
+        text = util.str_sub(text, 0, dash)
+    var plus = util.str_index(text, "+")
+    if plus >= 0:
+        text = util.str_sub(text, 0, plus)
+    var parts = string.split(text, ".")
+    if parts.len < 1 or parts.len > 3:
+        return false
+    for i in range(parts.len):
+        if parts[i] == "":
+            return false
+        for j in range(parts[i].len):
+            var b = parts[i].ptr()[j]
+            if b < 48 or b > 57:
+                return false
+    return true
+
+fn check_text(text str) Option(vec(ref Finding)):
+    var d = diag.diags_new()
+    var tokens = lexer.lex(0, text, d)
+    var module = parser.parse(0, tokens, d)
+    if diag.has_errors(d):
+        var paths = vec(str)(0)
+        paths.push("<input>")
+        var texts = vec(str)(0)
+        texts.push(text)
+        diag.print_diagnostics(d, paths, texts, true)
+        return None
+    var items = collect(text, module)
+    var findings = vec(ref Finding)(0)
+    for i in range(items.len):
+        findings.push(items[i].finding)
+    sort_findings(findings)
+    return Some(findings)
+
+fn fix_text(text str, findings vec(ref Finding)) Option(str):
+    var current = text
+    for round in range(128):
+        var d = diag.diags_new()
+        var tokens = lexer.lex(0, current, d)
+        var module = parser.parse(0, tokens, d)
+        if diag.has_errors(d):
+            if current == text:
+                var paths = vec(str)(0)
+                paths.push("<input>")
+                var texts = vec(str)(0)
+                texts.push(text)
+                diag.print_diagnostics(d, paths, texts, true)
+                return None
+            break
+        var items = collect(current, module)
+        if items.len == 0:
+            break
+        var selected = select_non_overlapping(items)
+        if selected.len == 0:
+            break
+        var edits = vec(ref Edit)(0)
+        for i in range(selected.len):
+            edits.push(selected[i].edit)
+        var candidate = apply_edits(current, edits)
+        if candidate == current:
+            break
+        var d2 = diag.diags_new()
+        var tokens2 = lexer.lex(0, candidate, d2)
+        var module2 = parser.parse(0, tokens2, d2)
+        if diag.has_errors(d2):
+            break
+        for i in range(selected.len):
+            findings.push(selected[i].finding)
+        current = candidate
+    sort_findings(findings)
+    return Some(current)
+
+fn sort_findings(findings vec(ref Finding)):
+    for i in range(1, findings.len):
+        var value = findings[i]
+        var j = i
+        for j > 0 and (findings[j - 1].line > value.line
+            or (
+                findings[j - 1].line == value.line
+                and findings[j - 1].column > value.column
+            )):
+            findings[j] = findings[j - 1]
+            j -= 1
+        findings[j] = value
+
+fn build_lines(text str) vec(ref Line):
+    var lines = vec(ref Line)(0)
+    var start = 0
+    var p = text.ptr()
+    for i in range(text.len):
+        if p[i] != 10:
+            continue
+        var end = i
+        if end > start and p[end - 1] == 13:
+            end -= 1
+        lines.push(line_at(text, start as i32, end as i32))
+        start = i + 1
+    if start < text.len:
+        var end = text.len
+        if end > start and p[end - 1] == 13:
+            end -= 1
+        lines.push(line_at(text, start as i32, end as i32))
+    return lines
+
+fn line_at(text str, start i32, end i32) ref Line:
+    var raw = util.str_sub(text, start, end)
+    return make Line(start, end, common.indent_width(raw))
+
+fn line_of(lines vec(ref Line), offset i32) i32:
+    var lo = 0
+    var hi = lines.len as i32 - 1
+    var result = 0
+    for lo <= hi:
+        var mid = (lo + hi) / 2
+        if lines[mid as usize].start <= offset:
+            result = mid
+            lo = mid + 1
+        else:
+            hi = mid - 1
+    return result
+
+fn position(lines vec(ref Line), offset i32) ref Pair:
+    var index = line_of(lines, offset)
+    var line = lines[index as usize]
+    return make Pair(index + 1, offset - line.start + 1)
+
+fn pattern_span(pattern ref ast.Pattern) ast.Span:
+    return pattern.span
+
+fn render_pattern(pattern ref ast.Pattern, nested bool) str:
+    if pattern.tag == ast.PatternTag.Wildcard:
+        return "_"
+    if pattern.nested != 0 as ref ast.Pattern:
+        return pattern.name + "(" + render_pattern(pattern.nested, true) + ")"
+    if pattern.names.len == 0:
+        if nested:
+            return pattern.name + "()"
+        return pattern.name
+    return pattern.name + "(" + string.join(pattern.names, ", ") + ")"
+
+fn expr_is_pure(expr ref ast.Expr) bool:
+    if expr.tag == ast.ExprTag.Int or expr.tag == ast.ExprTag.Float
+        or expr.tag == ast.ExprTag.Str or expr.tag == ast.ExprTag.Rune
+        or expr.tag == ast.ExprTag.Bool or expr.tag == ast.ExprTag.Var:
+        return true
+    if expr.tag == ast.ExprTag.Unary:
+        return expr_is_pure(expr.a)
+    if expr.tag == ast.ExprTag.Binary:
+        return expr_is_pure(expr.a) and expr_is_pure(expr.b)
+    if expr.tag == ast.ExprTag.Index:
+        return expr_is_pure(expr.a) and expr_is_pure(expr.b)
+    if expr.tag == ast.ExprTag.Member:
+        return expr_is_pure(expr.a)
+    if expr.tag == ast.ExprTag.Cast:
+        return expr_is_pure(expr.a)
+    return false
+
+fn needs_parens(expr ref ast.Expr) bool:
+    return expr.tag == ast.ExprTag.Binary
+        and (expr.op == ast.Op.And or expr.op == ast.Op.Or)
+
+fn match_value_text(line str) str:
+    var trimmed = string.trim_start(line)
+    if !util.starts_with(trimmed, "match"):
+        return ""
+    var rest = util.str_sub(trimmed, 5, trimmed.len as i32)
+    var quote = 0
+    var escaped = false
+    var colon = -1
+    var p = rest.ptr()
+    for i in range(rest.len):
+        var ch = p[i]
+        if escaped:
+            escaped = false
+            continue
+        if quote != 0:
+            if ch == 92:
+                escaped = true
+            elif ch == quote:
+                quote = 0
+            continue
+        if ch == 39 or ch == 34:
+            quote = ch
+        elif ch == 35:
+            break
+        elif ch == 58:
+            colon = i
+            break
+    if colon < 0:
+        return ""
+    var value = string.trim(util.str_sub(rest, 0, colon))
+    return value
+
+fn trailing_comment(line str) str:
+    var quote = 0
+    var escaped = false
+    var p = line.ptr()
+    for i in range(line.len):
+        var ch = p[i]
+        if escaped:
+            escaped = false
+            continue
+        if quote != 0:
+            if ch == 92:
+                escaped = true
+            elif ch == quote:
+                quote = 0
+            continue
+        if ch == 39 or ch == 34:
+            quote = ch
+        elif ch == 35:
+            return string.trim_end(util.str_sub(line, i, line.len as i32))
+    return ""
+
+fn stmt_diverges(stmt ref ast.Stmt) bool:
+    if stmt.tag == ast.StmtTag.Return or stmt.tag == ast.StmtTag.Break
+        or stmt.tag == ast.StmtTag.Continue:
+        return true
+    if stmt.tag == ast.StmtTag.Assert:
+        return stmt.cond.tag == ast.ExprTag.Bool and stmt.cond.rval == 0
+    if stmt.tag == ast.StmtTag.Expr and stmt.value.tag == ast.ExprTag.Call:
+        return stmt.value.a.tag == ast.ExprTag.Var and stmt.value.a.text == "panic"
+    return false
+
+fn body_diverges(body vec(ref ast.Stmt)) bool:
+    if body.len == 0:
+        return false
+    return stmt_diverges(body[body.len - 1])
+
+fn classify_unwrap_arm(pattern ref ast.Pattern) ref ArmRole:
+    if pattern.tag != ast.PatternTag.Variant or pattern.nested != 0 as ref ast.Pattern:
+        return make ArmRole(false, false, false, "", false)
+    var is_result = false
+    var success = false
+    if pattern.name == "Some":
+        success = true
+    elif pattern.name == "None":
+        success = false
+    elif pattern.name == "Fine":
+        is_result = true
+        success = true
+    elif pattern.name == "Err":
+        is_result = true
+        success = false
+    else:
+        return make ArmRole(false, false, false, "", false)
+    if success:
+        if pattern.names.len == 0:
+            return make ArmRole(true, is_result, true, "", false)
+        if pattern.names.len == 1 and pattern.names[0] == "_":
+            return make ArmRole(true, is_result, true, "", false)
+        if pattern.names.len == 1:
+            return make ArmRole(true, is_result, true, pattern.names[0], true)
+        return make ArmRole(false, false, false, "", false)
+    if pattern.names.len == 0:
+        return make ArmRole(true, is_result, false, "", false)
+    if pattern.names.len == 1 and pattern.names[0] == "_":
+        return make ArmRole(true, is_result, false, "", false)
+    return make ArmRole(false, false, false, "", false)
+
+fn local_names(stmts vec(ref ast.Stmt), out ref util.Map(i32)):
+    for i in range(stmts.len):
+        var stmt = stmts[i]
+        if stmt.tag == ast.StmtTag.Var:
+            util.map_set(i32)(out, stmt.name, 1)
+            local_names(stmt.else_body, out)
+        elif stmt.tag == ast.StmtTag.If or stmt.tag == ast.StmtTag.StaticIf:
+            for b in range(stmt.branches.len):
+                local_names(stmt.branches[b].body, out)
+            local_names(stmt.else_body, out)
+        elif stmt.tag == ast.StmtTag.While or stmt.tag == ast.StmtTag.Defer:
+            local_names(stmt.body, out)
+        elif stmt.tag == ast.StmtTag.For or stmt.tag == ast.StmtTag.StaticFor
+            or stmt.tag == ast.StmtTag.ParFor:
+            util.map_set(i32)(out, stmt.name, 1)
+            local_names(stmt.body, out)
+        elif stmt.tag == ast.StmtTag.With:
+            util.map_set(i32)(out, stmt.name, 1)
+            local_names(stmt.body, out)
+        elif stmt.tag == ast.StmtTag.Match:
+            for a in range(stmt.arms.len):
+                local_names(stmt.arms[a].body, out)
+
+fn collect(text str, module ref ast.Module) vec(ref LintItem):
+    var items = vec(ref LintItem)(0)
+    for i in range(module.items.len):
+        collect_item(module.items[i], text, items)
+    if module.stmts.len > 0:
+        var names = util.map_new(i32)()
+        local_names(module.stmts, names)
+        collect_stmts(module.stmts, text, items, names)
+    return items
+
+fn collect_item(item ref ast.Item, text str, items vec(ref LintItem)):
+    if item.tag == ast.ItemTag.Fn:
+        collect_function(item, text, items)
+    elif item.tag == ast.ItemTag.Trait or item.tag == ast.ItemTag.Inst:
+        for i in range(item.methods.len):
+            collect_function(item.methods[i], text, items)
+    elif item.tag == ast.ItemTag.Test:
+        var names = util.map_new(i32)()
+        local_names(item.body, names)
+        collect_stmts(item.body, text, items, names)
+    elif item.tag == ast.ItemTag.TopIf:
+        for b in range(item.branches.len):
+            collect_block(item.branches[b].block, text, items)
+        collect_block(item.else_block, text, items)
+
+fn collect_block(block ref ast.TopBlock, text str, items vec(ref LintItem)):
+    for i in range(block.items.len):
+        collect_item(block.items[i], text, items)
+    if block.stmts.len > 0:
+        var names = util.map_new(i32)()
+        local_names(block.stmts, names)
+        collect_stmts(block.stmts, text, items, names)
+
+fn collect_function(function ref ast.Item, text str, items vec(ref LintItem)):
+    void_return(function, text, items)
+    var names = util.map_new(i32)()
+    local_names(function.body, names)
+    collect_stmts(function.body, text, items, names)
+
+fn void_return(function ref ast.Item, text str, items vec(ref LintItem)):
+    var ret = function.ret
+    if ret.tag != ast.TypeTag.Name or ret.name != "void" or ret.args.len != 0:
+        return
+    var lines = build_lines(text)
+    var line_index = line_of(lines, ret.span.start)
+    var line_start = lines[line_index].start
+    var start = ret.span.start
+    var p = text.ptr()
+    for start > line_start and (p[start - 1] == 32 or p[start - 1] == 9):
+        start -= 1
+    if start == line_start:
+        start = ret.span.start
+    var pos = position(lines, ret.span.start)
+    var finding = make Finding(
+        LINT_VOID,
+        "redundant `void` return type on `" + function.name + "`; omit it",
+        pos.open,
+        pos.close
+    )
+    items.push(make LintItem(finding, make Edit(start, ret.span.end, "")))
+
+fn collect_stmts(
+    stmts vec(ref ast.Stmt),
+    text  str,
+    items vec(ref LintItem),
+    names ref util.Map(i32)
+):
+    for i in range(stmts.len):
+        var stmt = stmts[i]
+        if stmt.tag == ast.StmtTag.Match:
+            collect_match(stmt, text, items, names)
+            for a in range(stmt.arms.len):
+                collect_stmts(stmt.arms[a].body, text, items, names)
+        elif stmt.tag == ast.StmtTag.Var:
+            collect_stmts(stmt.else_body, text, items, names)
+        elif stmt.tag == ast.StmtTag.If or stmt.tag == ast.StmtTag.StaticIf:
+            for b in range(stmt.branches.len):
+                collect_stmts(stmt.branches[b].body, text, items, names)
+            collect_stmts(stmt.else_body, text, items, names)
+        elif stmt.tag == ast.StmtTag.While or stmt.tag == ast.StmtTag.For
+            or stmt.tag == ast.StmtTag.ParFor or stmt.tag == ast.StmtTag.With
+            or stmt.tag == ast.StmtTag.Defer or stmt.tag == ast.StmtTag.StaticFor:
+            collect_stmts(stmt.body, text, items, names)
+
+fn collect_match(
+    stmt  ref ast.Stmt,
+    text  str,
+    items vec(ref LintItem),
+    names ref util.Map(i32)
+):
+    var edit = unwrap_match_edit(stmt, text, names)
+    if edit != 0 as ref Edit:
+        var lines = build_lines(text)
+        var pos = position(lines, stmt.span.start)
+        var finding = make Finding(
+            LINT_UNWRAP,
+            "nested Option/Result `match` can use guard-style unwrapping",
+            pos.open,
+            pos.close
+        )
+        items.push(make LintItem(finding, edit))
+        return
+    edit = match_edit(stmt, text)
+    if edit != 0 as ref Edit:
+        var lines = build_lines(text)
+        var pos = position(lines, stmt.span.start)
+        var finding = make Finding(
+            LINT_MATCH,
+            "verbose `match` can be replaced with an `if ... is ...` chain",
+            pos.open,
+            pos.close
+        )
+        items.push(make LintItem(finding, edit))
+
+fn block_end(lines vec(ref Line), text str, start_line i32, indent i32) i32:
+    var end = start_line + 1
+    var index = start_line + 1
+    for index < lines.len as i32:
+        var line = lines[index as usize]
+        var raw = util.str_sub(text, line.start, line.end)
+        if string.trim(raw) == "":
+            index += 1
+            continue
+        if line.indent <= indent:
+            break
+        end = index + 1
+        index += 1
+    return end
+
+fn dedent_into(
+    out     vec(u8),
+    lines   vec(ref Line),
+    text    str,
+    start   i32,
+    end     i32,
+    unit    i32,
+    newline str
+):
+    for index in range(start, end):
+        var line = lines[index as usize]
+        var raw = util.str_sub(text, line.start, line.end)
+        if string.trim(raw) == "":
+            util.push_text(out, newline)
+        else:
+            var remove = unit
+            if line.indent < remove:
+                remove = line.indent
+            util.push_text(out, util.str_sub(raw, remove, raw.len as i32))
+            util.push_text(out, newline)
+
+fn unwrap_match_edit(stmt ref ast.Stmt, text str, names ref util.Map(i32)) ref Edit:
+    var arms = stmt.arms
+    if arms.len != 2:
+        return 0 as ref Edit
+    var start = stmt.span.start
+    if !util.starts_with(util.str_sub(text, start, text.len as i32), "match"):
+        return 0 as ref Edit
+    var lines = build_lines(text)
+    var match_line = line_of(lines, start)
+    var line = lines[match_line as usize]
+    if string.trim(util.str_sub(text, line.start, start)) != "":
+        return 0 as ref Edit
+    var match_indent = line.indent
+    var value_text = match_value_text(util.str_sub(text, line.start, line.end))
+    if value_text == "":
+        return 0 as ref Edit
+    var header_lines = vec(i32)(0)
+    var header_indent = -1
+    for i in range(arms.len):
+        var span = pattern_span(arms[i].pattern)
+        var pattern_line = line_of(lines, span.start)
+        if pattern_line != line_of(lines, span.end - 1):
+            return 0 as ref Edit
+        var indent = lines[pattern_line as usize].indent
+        if indent <= match_indent:
+            return 0 as ref Edit
+        if header_indent < 0:
+            header_indent = indent
+        elif header_indent != indent:
+            return 0 as ref Edit
+        if string.trim(util.str_sub(text, lines[pattern_line as usize].start, span.start))
+            != "":
+            return 0 as ref Edit
+        if trailing_comment(
+            util.str_sub(
+                text,
+                lines[pattern_line as usize].start,
+                lines[pattern_line as usize].end
+            )
+        )
+            != "":
+            return 0 as ref Edit
+        if arms[i].body.len == 0:
+            return 0 as ref Edit
+        header_lines.push(pattern_line)
+    if header_indent < 0:
+        return 0 as ref Edit
+    var unit = header_indent - match_indent
+    if unit == 0:
+        return 0 as ref Edit
+    var end_line = block_end(lines, text, match_line, match_indent)
+    if end_line <= match_line + 1:
+        return 0 as ref Edit
+    var previous = match_line
+    for i in range(header_lines.len):
+        if header_lines[i] <= previous or header_lines[i] >= end_line:
+            return 0 as ref Edit
+        previous = header_lines[i]
+
+    var result_kind = false
+    var have_result_kind = false
+    var success_index = -1
+    var failure_index = -1
+    var binding = ""
+    var has_binding = false
+    var failure_pattern = 0 as ref ast.Pattern
+    for i in range(arms.len):
+        var role = classify_unwrap_arm(arms[i].pattern)
+        if !role.valid:
+            return 0 as ref Edit
+        if have_result_kind and result_kind != role.is_result:
+            return 0 as ref Edit
+        result_kind = role.is_result
+        have_result_kind = true
+        if role.success:
+            if success_index >= 0:
+                return 0 as ref Edit
+            success_index = i
+            binding = role.binding
+            has_binding = role.has_binding
+        else:
+            if failure_index >= 0:
+                return 0 as ref Edit
+            failure_index = i
+            failure_pattern = arms[i].pattern
+    if success_index < 0 or failure_index < 0:
+        return 0 as ref Edit
+    if !body_diverges(arms[failure_index].body):
+        return 0 as ref Edit
+    if has_binding and util.map_has(i32)(names, binding):
+        return 0 as ref Edit
+
+    var bodies_start = vec(i32)(0)
+    var bodies_end = vec(i32)(0)
+    for i in range(arms.len):
+        var body_start = header_lines[i] + 1
+        var body_end = end_line
+        if i + 1 < arms.len:
+            body_end = header_lines[i + 1]
+        if body_start >= body_end:
+            return 0 as ref Edit
+        bodies_start.push(body_start)
+        bodies_end.push(body_end)
+
+    var value = value_text
+    if needs_parens(stmt.value):
+        value = "(" + value + ")"
+    var newline = "\n"
+    if util.str_index(text, "\r\n") >= 0:
+        newline = "\r\n"
+    var out = vec(u8)(0)
+    var comment = trailing_comment(
+        string.trim_end(util.str_sub(text, line.start, line.end))
+    )
+    if comment != "":
+        util.push_text(out, util.repeat(" ", match_indent) + comment + newline)
+    util.push_text(out, util.repeat(" ", match_indent))
+    if has_binding:
+        util.push_text(out, "var " + binding + " = " + value + " else:")
+    else:
+        util.push_text(
+            out,
+            "if " + value + " is " + render_pattern(failure_pattern, false) + ":"
+        )
+    util.push_text(out, newline)
+    dedent_into(
+        out,
+        lines,
+        text,
+        bodies_start[failure_index],
+        bodies_end[failure_index],
+        unit,
+        newline
+    )
+    dedent_into(
+        out,
+        lines,
+        text,
+        bodies_start[success_index],
+        bodies_end[success_index],
+        unit * 2,
+        newline
+    )
+    var edit_start = line.start
+    var edit_end = text.len as i32
+    if end_line < lines.len as i32:
+        edit_end = lines[end_line as usize].start
+    return make Edit(edit_start, edit_end, out.to_str())
+
+fn match_edit(stmt ref ast.Stmt, text str) ref Edit:
+    var arms = stmt.arms
+    if arms.len == 0:
+        return 0 as ref Edit
+    var start = stmt.span.start
+    if !util.starts_with(util.str_sub(text, start, text.len as i32), "match"):
+        return 0 as ref Edit
+    var lines = build_lines(text)
+    var match_line = line_of(lines, start)
+    var line = lines[match_line as usize]
+    if string.trim(util.str_sub(text, line.start, start)) != "":
+        return 0 as ref Edit
+    var match_indent = line.indent
+    var value_text = match_value_text(util.str_sub(text, line.start, line.end))
+    if value_text == "":
+        return 0 as ref Edit
+    var variant_count = 0
+    var header_indent = -1
+    var header_lines = vec(i32)(0)
+    for i in range(arms.len):
+        var span = pattern_span(arms[i].pattern)
+        var pattern_line = line_of(lines, span.start)
+        if pattern_line != line_of(lines, span.end - 1):
+            return 0 as ref Edit
+        var indent = lines[pattern_line as usize].indent
+        if indent <= match_indent:
+            return 0 as ref Edit
+        if header_indent < 0:
+            header_indent = indent
+        elif header_indent != indent:
+            return 0 as ref Edit
+        if string.trim(util.str_sub(text, lines[pattern_line as usize].start, span.start))
+            != "":
+            return 0 as ref Edit
+        if arms[i].pattern.tag == ast.PatternTag.Wildcard:
+            if i + 1 != arms.len:
+                return 0 as ref Edit
+        else:
+            variant_count += 1
+            var raw = util.str_sub(text, span.start, span.end)
+            if util.str_index(raw, ".") >= 0:
+                return 0 as ref Edit
+        if arms[i].body.len == 0:
+            return 0 as ref Edit
+        header_lines.push(pattern_line)
+    if variant_count == 0:
+        return 0 as ref Edit
+    if variant_count > 1 and !expr_is_pure(stmt.value):
+        return 0 as ref Edit
+    if header_indent < 0:
+        return 0 as ref Edit
+    var unit = header_indent - match_indent
+    if unit == 0:
+        return 0 as ref Edit
+    var end_line = block_end(lines, text, match_line, match_indent)
+    if end_line <= match_line + 1:
+        return 0 as ref Edit
+    var previous = match_line
+    for i in range(header_lines.len):
+        if header_lines[i] <= previous or header_lines[i] >= end_line:
+            return 0 as ref Edit
+        previous = header_lines[i]
+
+    var value = value_text
+    if needs_parens(stmt.value):
+        value = "(" + value + ")"
+    var newline = "\n"
+    if util.str_index(text, "\r\n") >= 0:
+        newline = "\r\n"
+    var out = vec(u8)(0)
+    var comment = trailing_comment(
+        string.trim_end(util.str_sub(text, line.start, line.end))
+    )
+    if comment != "":
+        util.push_text(out, util.repeat(" ", match_indent) + comment + newline)
+    for i in range(arms.len):
+        var body_start = header_lines[i] + 1
+        var body_end = end_line
+        if i + 1 < arms.len:
+            body_end = header_lines[i + 1]
+        if body_start >= body_end:
+            return 0 as ref Edit
+        var wildcard = arms[i].pattern.tag == ast.PatternTag.Wildcard
+        var keyword = "elif"
+        if i == 0:
+            keyword = "if"
+        elif wildcard:
+            keyword = "else"
+        util.push_text(out, util.repeat(" ", match_indent) + keyword)
+        if !wildcard:
+            util.push_text(
+                out,
+                " " + value + " is " + render_pattern(arms[i].pattern, false)
+            )
+        util.push_text(out, ":")
+        var header = lines[header_lines[i] as usize]
+        var header_comment = trailing_comment(
+            string.trim_end(util.str_sub(text, header.start, header.end))
+        )
+        if header_comment != "":
+            util.push_text(out, " " + header_comment)
+        util.push_text(out, newline)
+        dedent_into(out, lines, text, body_start, body_end, unit, newline)
+    var edit_start = line.start
+    var edit_end = text.len as i32
+    if end_line < lines.len as i32:
+        edit_end = lines[end_line as usize].start
+    return make Edit(edit_start, edit_end, out.to_str())
+
+fn select_non_overlapping(items vec(ref LintItem)) vec(ref LintItem):
+    var ordered = vec(ref LintItem)(0)
+    for i in range(items.len):
+        ordered.push(items[i])
+    for i in range(1, ordered.len):
+        var value = ordered[i]
+        var j = i
+        for j > 0 and (ordered[j - 1].edit.start > value.edit.start
+            or (ordered[j - 1].edit.start == value.edit.start
+                and ordered[j - 1].edit.end < value.edit.end)):
+            ordered[j] = ordered[j - 1]
+            j -= 1
+        ordered[j] = value
+    var selected = vec(ref LintItem)(0)
+    var cursor = -1
+    for i in range(ordered.len):
+        if cursor < 0 or ordered[i].edit.start >= cursor:
+            cursor = ordered[i].edit.end
+            selected.push(ordered[i])
+    return selected
+
+fn apply_edits(text str, edits vec(ref Edit)) str:
+    var ordered = vec(ref Edit)(0)
+    for i in range(edits.len):
+        ordered.push(edits[i])
+    for i in range(1, ordered.len):
+        var value = ordered[i]
+        var j = i
+        for j > 0 and ordered[j - 1].start > value.start:
+            ordered[j] = ordered[j - 1]
+            j -= 1
+        ordered[j] = value
+    var out = text
+    var i = ordered.len as i32 - 1
+    for i >= 0:
+        var edit = ordered[i as usize]
+        out = util.str_sub(out, 0, edit.start) + edit.replacement
+            + util.str_sub(out, edit.end, out.len as i32)
+        i -= 1
+    return out

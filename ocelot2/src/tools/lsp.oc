@@ -1,0 +1,752 @@
+## Language server protocol implementation (`ocelot lsp`).
+
+use ../ast/ast
+use ../ast/lexer
+use ../ast/parser
+use ../frontend/diag
+use ../util
+use common
+use format
+use std/json
+use std/stdio
+use std/string
+
+extern "C" fn getchar() i32 :: "getchar"
+
+type Document:
+    uri     str
+    path    str
+    text    str
+    version i64
+
+type Server:
+    docs     vec(ref Document)
+    root     str
+    shutdown bool
+    exit     bool
+
+export fn run() i32:
+    var server = make Server(vec(ref Document)(0), "", false, false)
+    for true:
+        var body = read_message() else:
+            break
+        var parsed = json.parse(body)
+        match parsed:
+            Fine(message):
+                var response = handle(server, message)
+                match response:
+                    Some(value):
+                        send(value)
+                    None:
+                        pass
+            Err(e):
+                match e:
+                    Message(text):
+                        util.eprint("ocelot: cannot parse LSP message: " + text)
+        if server.exit:
+            break
+    if server.shutdown:
+        return 0
+    return 1
+
+fn read_message() Option(str):
+    var content_length = -1
+    for true:
+        var line = stdio.read_line() else:
+            return None
+        if line == "" and content_length < 0:
+            continue
+        if line == "":
+            break
+        var lower = string.to_lower(line)
+        if util.starts_with(lower, "content-length:"):
+            var value = string.trim(util.str_sub(line, 15, line.len as i32))
+            var length = string.parse_i64(value) else:
+                content_length = -1
+            if length > 0:
+                content_length = length as i32
+    if content_length < 0:
+        return None
+    var bytes = vec(u8)(0)
+    for i in range(content_length):
+        var value = getchar()
+        if value < 0:
+            break
+        bytes.push(value as u8)
+    return Some(bytes.to_str())
+
+fn send(value json.Value):
+    var body = json.stringify(value)
+    common.write_raw(
+        "Content-Length: " + util.int_text(body.len as i64) + "\r\n\r\n" + body
+    )
+    common.flush()
+
+fn object() vec(json.Field):
+    return vec(json.Field)(0)
+
+fn field(fields vec(json.Field), key str, value json.Value):
+    fields.push(json.Field(key, value))
+
+fn obj(fields vec(json.Field)) json.Value:
+    return json.Value.Object(fields)
+
+fn str_value(text str) json.Value:
+    return json.Value.Str(text)
+
+fn int_value(value i32) json.Value:
+    return json.Value.Int(value as i64)
+
+fn bool_value(value bool) json.Value:
+    return json.Value.Bool(value)
+
+fn null_value() json.Value:
+    return json.Value.Null
+
+fn member(value json.Value, key str) json.Value:
+    var found = json.get(value, key) else:
+        return json.Value.Null
+    return found
+
+fn text_of(value json.Value) str:
+    var found = json.as_str(value) else:
+        return ""
+    return found
+
+fn int_of(value json.Value, fallback i32) i32:
+    var found = json.as_int(value) else:
+        return fallback
+    return found as i32
+
+fn array_of(value json.Value) vec(json.Value):
+    match value:
+        Array(items):
+            return items
+        _:
+            return vec(json.Value)(0)
+
+fn is_null(value json.Value) bool:
+    match value:
+        Null:
+            return true
+        _:
+            return false
+
+fn response(id json.Value, result json.Value) json.Value:
+    var fields = object()
+    field(fields, "jsonrpc", str_value("2.0"))
+    field(fields, "id", id)
+    field(fields, "result", result)
+    return obj(fields)
+
+fn error_response(id json.Value, code i32, message str) json.Value:
+    var error_fields = object()
+    field(error_fields, "code", int_value(code))
+    field(error_fields, "message", str_value(message))
+    var fields = object()
+    field(fields, "jsonrpc", str_value("2.0"))
+    field(fields, "id", id)
+    field(fields, "error", obj(error_fields))
+    return obj(fields)
+
+fn notification(method str, params json.Value) json.Value:
+    var fields = object()
+    field(fields, "jsonrpc", str_value("2.0"))
+    field(fields, "method", str_value(method))
+    field(fields, "params", params)
+    return obj(fields)
+
+fn handle(s ref Server, message json.Value) Option(json.Value):
+    var method_value = json.get(message, "method") else:
+        return None
+    var method = text_of(method_value)
+    var id = member(message, "id")
+    var params = member(message, "params")
+    if method == "initialize":
+        return Some(initialize(s, id, params))
+    if method == "initialized":
+        return None
+    if method == "shutdown":
+        s.shutdown = true
+        return Some(response(id, null_value()))
+    if method == "exit":
+        s.exit = true
+        return None
+    if method == "textDocument/didOpen":
+        did_open(s, params)
+        return None
+    if method == "textDocument/didChange":
+        did_change(s, params)
+        return None
+    if method == "textDocument/didSave":
+        did_save(s, params)
+        return None
+    if method == "textDocument/didClose":
+        did_close(s, params)
+        return None
+    if method == "textDocument/hover":
+        return Some(response(id, hover(s, params)))
+    if method == "textDocument/definition":
+        return Some(response(id, definition(s, params)))
+    if method == "textDocument/documentSymbol":
+        return Some(response(id, document_symbols(s, params)))
+    if method == "workspace/symbol":
+        return Some(response(id, workspace_symbols(s, params)))
+    if method == "textDocument/codeAction":
+        return Some(response(id, json.Value.Array(vec(json.Value)(0))))
+    if method == "textDocument/formatting":
+        return Some(response(id, format_document(s, params)))
+    if method == "textDocument/signatureHelp":
+        return Some(response(id, signature_help(s, params)))
+    if is_null(id):
+        return None
+    return Some(error_response(id, -32601, "unknown method `" + method + "`"))
+
+fn initialize(s ref Server, id json.Value, params json.Value) json.Value:
+    var root_uri = text_of(member(params, "rootUri"))
+    if root_uri != "":
+        s.root = uri_to_path(root_uri)
+    else:
+        s.root = text_of(member(params, "rootPath"))
+    if s.root == "":
+        s.root = util.current_dir()
+    var capabilities = object()
+    var sync = object()
+    field(sync, "openClose", bool_value(true))
+    field(sync, "change", int_value(2))
+    var save = object()
+    field(save, "includeText", bool_value(true))
+    field(sync, "save", obj(save))
+    field(capabilities, "textDocumentSync", obj(sync))
+    field(capabilities, "hoverProvider", bool_value(true))
+    field(capabilities, "definitionProvider", bool_value(true))
+    field(capabilities, "documentSymbolProvider", bool_value(true))
+    field(capabilities, "workspaceSymbolProvider", bool_value(true))
+    field(capabilities, "documentFormattingProvider", bool_value(true))
+    var trigger = vec(json.Value)(0)
+    trigger.push(str_value("("))
+    trigger.push(str_value(","))
+    var sig = object()
+    field(sig, "triggerCharacters", json.Value.Array(trigger))
+    field(capabilities, "signatureHelpProvider", obj(sig))
+    var info = object()
+    field(info, "name", str_value("ocelot"))
+    field(info, "version", str_value("0.1.0"))
+    var result = object()
+    field(result, "capabilities", obj(capabilities))
+    field(result, "serverInfo", obj(info))
+    return response(id, obj(result))
+
+fn doc_index(s ref Server, uri str) i32:
+    for i in range(s.docs.len):
+        if s.docs[i].uri == uri:
+            return i as i32
+    return -1
+
+fn doc_path(params json.Value) str:
+    var doc = member(params, "textDocument")
+    var uri = text_of(member(doc, "uri"))
+    if uri == "":
+        return ""
+    return uri_to_path(uri)
+
+fn ensure_document(s ref Server, uri str) i32:
+    var index = doc_index(s, uri)
+    if index >= 0:
+        return index
+    var path = uri_to_path(uri)
+    var text = util.read_text(path) else:
+        return -1
+    s.docs.push(make Document(uri, path, text, 0))
+    return s.docs.len as i32 - 1
+
+fn set_document(s ref Server, uri str, path str, text str, version i64):
+    var index = doc_index(s, uri)
+    if index >= 0:
+        s.docs[index as usize].path = path
+        s.docs[index as usize].text = text
+        s.docs[index as usize].version = version
+    else:
+        s.docs.push(make Document(uri, path, text, version))
+    publish(s, uri)
+
+fn did_open(s ref Server, params json.Value):
+    var doc = member(params, "textDocument")
+    var uri = text_of(member(doc, "uri"))
+    if uri == "":
+        return
+    var path = uri_to_path(uri)
+    var text = text_of(member(doc, "text"))
+    var version = int_of(member(doc, "version"), 0)
+    set_document(s, uri, path, text, version as i64)
+
+fn did_change(s ref Server, params json.Value):
+    var doc = member(params, "textDocument")
+    var uri = text_of(member(doc, "uri"))
+    if uri == "":
+        return
+    var index = ensure_document(s, uri)
+    if index < 0:
+        return
+    var version = int_of(member(doc, "version"), 0)
+    var text = s.docs[index as usize].text
+    var changes = array_of(member(params, "contentChanges"))
+    for i in range(changes.len):
+        var change = changes[i]
+        var range = member(change, "range")
+        var replacement = text_of(member(change, "text"))
+        if is_null(range):
+            text = replacement
+        else:
+            var start = position_to_offset(text, member(range, "start"))
+            var end = position_to_offset(text, member(range, "end"))
+            if start > text.len as i32:
+                start = text.len as i32
+            if end > text.len as i32:
+                end = text.len as i32
+            if end < start:
+                end = start
+            text = util.str_sub(text, 0, start) + replacement
+                + util.str_sub(text, end, text.len as i32)
+    s.docs[index as usize].text = text
+    s.docs[index as usize].version = version as i64
+    publish(s, uri)
+
+fn did_save(s ref Server, params json.Value):
+    var doc = member(params, "textDocument")
+    var uri = text_of(member(doc, "uri"))
+    if uri == "":
+        return
+    var index = ensure_document(s, uri)
+    if index < 0:
+        return
+    var text = member(params, "text")
+    if !is_null(text):
+        s.docs[index as usize].text = text_of(text)
+    publish(s, uri)
+
+fn did_close(s ref Server, params json.Value):
+    var doc = member(params, "textDocument")
+    var uri = text_of(member(doc, "uri"))
+    if uri == "":
+        return
+    var index = doc_index(s, uri)
+    if index >= 0:
+        var kept = vec(ref Document)(0)
+        for i in range(s.docs.len):
+            if i != index:
+                kept.push(s.docs[i])
+        s.docs = kept
+    var empty = vec(json.Value)(0)
+    publish_diagnostics(uri, empty)
+
+fn publish(s ref Server, uri str):
+    var index = doc_index(s, uri)
+    if index < 0:
+        return
+    var text = s.docs[index as usize].text
+    publish_diagnostics(uri, diagnostics_for(text))
+
+fn diagnostics_for(text str) vec(json.Value):
+    var diagnostics = vec(json.Value)(0)
+    var d = diag.diags_new()
+    var tokens = lexer.lex(0, text, d)
+    parser.parse(0, tokens, d)
+    for i in range(d.items.len):
+        var item = d.items[i]
+        var fields = object()
+        field(fields, "range", range_json(text, item.span.start, item.span.end))
+        field(fields, "severity", int_value(1))
+        field(fields, "code", str_value(item.code))
+        field(fields, "source", str_value("ocelot"))
+        field(fields, "message", str_value(item.message))
+        diagnostics.push(obj(fields))
+    return diagnostics
+
+fn publish_diagnostics(uri str, diagnostics vec(json.Value)):
+    var params = object()
+    field(params, "uri", str_value(uri))
+    field(params, "diagnostics", json.Value.Array(diagnostics))
+    send(notification("textDocument/publishDiagnostics", obj(params)))
+
+fn position_to_offset(text str, position json.Value) i32:
+    var line = int_of(member(position, "line"), 0)
+    var character = int_of(member(position, "character"), 0)
+    var offset = common.offset_of_line(text, line) + character
+    if offset > text.len as i32:
+        offset = text.len as i32
+    if offset < 0:
+        offset = 0
+    return offset
+
+fn offset_to_position(text str, offset i32) json.Value:
+    var line = 0
+    var character = 0
+    var limit = offset
+    if limit > text.len as i32:
+        limit = text.len as i32
+    var p = text.ptr()
+    for i in range(limit):
+        if p[i] == 10:
+            line += 1
+            character = 0
+        else:
+            character += 1
+    var fields = object()
+    field(fields, "line", int_value(line))
+    field(fields, "character", int_value(character))
+    return obj(fields)
+
+fn range_json(text str, start i32, end i32) json.Value:
+    if end <= start:
+        end = start + 1
+    if end > text.len as i32:
+        end = text.len as i32
+    var fields = object()
+    field(fields, "start", offset_to_position(text, start))
+    field(fields, "end", offset_to_position(text, end))
+    return obj(fields)
+
+fn range_at(uri str, text str, start i32, end i32) json.Value:
+    var fields = object()
+    field(fields, "uri", str_value(uri))
+    field(fields, "range", range_json(text, start, end))
+    return obj(fields)
+
+fn identifier_at(text str, offset i32) ref Pair:
+    if text.len == 0:
+        return make Pair(-1, -1)
+    var p = text.ptr()
+    var at = offset
+    if at >= text.len as i32:
+        at = text.len as i32 - 1
+    if at < 0:
+        return make Pair(-1, -1)
+    if !is_ident(p[at]) and at > 0 and is_ident(p[at - 1]):
+        at -= 1
+    if !is_ident(p[at]):
+        return make Pair(-1, -1)
+    var start = at
+    for start > 0 and is_ident(p[start - 1]):
+        start -= 1
+    var end = at + 1
+    for end < text.len as i32 and is_ident(p[end]):
+        end += 1
+    return make Pair(start, end)
+
+fn is_ident(b u8) bool:
+    return util.is_alnum(b)
+
+type Pair:
+    open  i32
+    close i32
+
+fn word_for(params json.Value, s ref Server) str:
+    var doc = member(params, "textDocument")
+    var uri = text_of(member(doc, "uri"))
+    if uri == "":
+        return ""
+    var index = ensure_document(s, uri)
+    if index < 0:
+        return ""
+    var position = member(params, "position")
+    var offset = position_to_offset(s.docs[index as usize].text, position)
+    var span = identifier_at(s.docs[index as usize].text, offset)
+    if span.open < 0:
+        return ""
+    return util.str_sub(s.docs[index as usize].text, span.open, span.close)
+
+fn hover(s ref Server, params json.Value) json.Value:
+    var doc = member(params, "textDocument")
+    var uri = text_of(member(doc, "uri"))
+    var index = ensure_document(s, uri)
+    if index < 0:
+        return null_value()
+    var text = s.docs[index as usize].text
+    var position = member(params, "position")
+    var offset = position_to_offset(text, position)
+    var span = identifier_at(text, offset)
+    if span.open < 0:
+        return null_value()
+    var word = util.str_sub(text, span.open, span.close)
+    var signature = find_signature(text, word)
+    if signature == "":
+        signature = word
+    var result = object()
+    field(result, "contents", str_value("```ocelot\n" + signature + "\n```"))
+    field(result, "range", range_json(text, span.open, span.close))
+    return obj(result)
+
+fn find_signature(text str, word str) str:
+    var d = diag.diags_new()
+    var tokens = lexer.lex(0, text, d)
+    var module = parser.parse(0, tokens, d)
+    for i in range(module.items.len):
+        var item = module.items[i]
+        if item.name == word:
+            return item_signature(item)
+        for j in range(item.methods.len):
+            if item.methods[j].name == word:
+                return item_signature(item.methods[j])
+    return ""
+
+fn item_signature(item ref ast.Item) str:
+    if item.tag == ast.ItemTag.Fn:
+        var text = "fn " + item.name + "(" + signature_params(item.params) + ")"
+        if item.ret.tag != ast.TypeTag.None:
+            text = text + " " + signature_type(item.ret)
+        return text
+    if item.tag == ast.ItemTag.Struct:
+        return "type " + item.name
+    if item.tag == ast.ItemTag.Enum:
+        return "enum " + item.name
+    if item.tag == ast.ItemTag.Trait:
+        return "trait " + item.name
+    if item.tag == ast.ItemTag.Const:
+        return "const " + item.name
+    if item.tag == ast.ItemTag.Extern:
+        return "extern fn " + item.name
+    return item.name
+
+fn signature_params(params vec(ref ast.Param)) str:
+    var parts = vec(str)(0)
+    for i in range(params.len):
+        parts.push(params[i].name + " " + signature_type(params[i].ty))
+    return string.join(parts, ", ")
+
+fn signature_type(ty ref ast.TypeExpr) str:
+    if ty.tag == ast.TypeTag.Name:
+        if ty.args.len == 0:
+            return ty.name
+        var args = vec(str)(0)
+        for i in range(ty.args.len):
+            args.push(signature_type(ty.args[i]))
+        return ty.name + "(" + string.join(args, ", ") + ")"
+    if ty.tag == ast.TypeTag.Ref:
+        return "ref " + signature_type(ty.inner)
+    if ty.tag == ast.TypeTag.Slice:
+        return "[]" + signature_type(ty.inner)
+    if ty.tag == ast.TypeTag.Fn:
+        var params = vec(str)(0)
+        for i in range(ty.params.len):
+            params.push(signature_type(ty.params[i]))
+        return "fn(" + string.join(params, ", ") + ")"
+    if ty.tag == ast.TypeTag.Value:
+        return util.int_text(ty.value)
+    return ""
+
+fn definition(s ref Server, params json.Value) json.Value:
+    var doc = member(params, "textDocument")
+    var uri = text_of(member(doc, "uri"))
+    var index = ensure_document(s, uri)
+    if index < 0:
+        return null_value()
+    var text = s.docs[index as usize].text
+    var position = member(params, "position")
+    var offset = position_to_offset(text, position)
+    var span = identifier_at(text, offset)
+    if span.open < 0:
+        return null_value()
+    var word = util.str_sub(text, span.open, span.close)
+    var d = diag.diags_new()
+    var tokens = lexer.lex(0, text, d)
+    var module = parser.parse(0, tokens, d)
+    var found = find_item_span(module.items, word)
+    if found.open < 0:
+        return null_value()
+    return range_at(uri, text, found.open, found.close)
+
+fn find_item_span(items vec(ref ast.Item), word str) ref Pair:
+    for i in range(items.len):
+        var item = items[i]
+        if item.name == word:
+            return make Pair(item.span.start, item.span.end)
+        for j in range(item.methods.len):
+            if item.methods[j].name == word:
+                return make Pair(item.methods[j].span.start, item.methods[j].span.end)
+    return make Pair(-1, -1)
+
+fn document_symbols(s ref Server, params json.Value) json.Value:
+    var doc = member(params, "textDocument")
+    var uri = text_of(member(doc, "uri"))
+    var index = ensure_document(s, uri)
+    if index < 0:
+        return json.Value.Array(vec(json.Value)(0))
+    var text = s.docs[index as usize].text
+    var d = diag.diags_new()
+    var tokens = lexer.lex(0, text, d)
+    var module = parser.parse(0, tokens, d)
+    var out = vec(json.Value)(0)
+    append_symbols(out, module.items, uri, text)
+    return json.Value.Array(out)
+
+fn append_symbols(out vec(json.Value), items vec(ref ast.Item), uri str, text str):
+    for i in range(items.len):
+        var item = items[i]
+        if item.tag == ast.ItemTag.Use or item.tag == ast.ItemTag.TopIf:
+            continue
+        if item.name == "":
+            continue
+        var fields = object()
+        field(fields, "name", str_value(item.name))
+        field(fields, "kind", int_value(symbol_kind(item.tag)))
+        field(fields, "location", range_at(uri, text, item.span.start, item.span.end))
+        out.push(obj(fields))
+
+fn symbol_kind(tag ast.ItemTag) i32:
+    if tag == ast.ItemTag.Fn or tag == ast.ItemTag.Inst or tag == ast.ItemTag.Test:
+        return 12
+    if tag == ast.ItemTag.Struct:
+        return 23
+    if tag == ast.ItemTag.Enum:
+        return 10
+    if tag == ast.ItemTag.Trait:
+        return 11
+    if tag == ast.ItemTag.Const:
+        return 14
+    return 12
+
+fn workspace_symbols(s ref Server, params json.Value) json.Value:
+    var query = text_of(member(params, "query"))
+    var root = s.root
+    if root == "":
+        root = util.current_dir()
+    var files = common.list_oc_files(root)
+    var out = vec(json.Value)(0)
+    for i in range(files.len):
+        var path = files[i]
+        var text = util.read_text(path) else:
+            continue
+        var d = diag.diags_new()
+        var tokens = lexer.lex(0, text, d)
+        var module = parser.parse(0, tokens, d)
+        append_workspace_symbols(out, module.items, path, text, query)
+    return json.Value.Array(out)
+
+fn append_workspace_symbols(
+    out   vec(json.Value),
+    items vec(ref ast.Item),
+    path  str,
+    text  str,
+    query str
+):
+    var uri = path_to_uri(path)
+    for i in range(items.len):
+        var item = items[i]
+        if item.name == "":
+            continue
+        if query != "":
+            var lower_name = string.to_lower(item.name)
+            var lower_query = string.to_lower(query)
+            if util.str_index(lower_name, lower_query) < 0:
+                continue
+        var fields = object()
+        field(fields, "name", str_value(item.name))
+        field(fields, "kind", int_value(symbol_kind(item.tag)))
+        field(fields, "location", range_at(uri, text, item.span.start, item.span.end))
+        out.push(obj(fields))
+
+fn signature_help(s ref Server, params json.Value) json.Value:
+    var doc = member(params, "textDocument")
+    var uri = text_of(member(doc, "uri"))
+    var index = ensure_document(s, uri)
+    if index < 0:
+        return null_value()
+    var text = s.docs[index as usize].text
+    var offset = position_to_offset(text, member(params, "position"))
+    var name = callee_before(text, offset)
+    if name == "":
+        return null_value()
+    var signature = find_signature(text, name)
+    if signature == "":
+        return null_value()
+    var label = object()
+    field(label, "label", str_value(signature))
+    var signatures = vec(json.Value)(0)
+    signatures.push(obj(label))
+    var result = object()
+    field(result, "signatures", json.Value.Array(signatures))
+    field(result, "activeSignature", int_value(0))
+    field(result, "activeParameter", int_value(0))
+    return obj(result)
+
+fn callee_before(text str, offset i32) str:
+    var p = text.ptr()
+    var i = offset - 1
+    for i >= 0 and (p[i] == 32 or p[i] == 9 or p[i] == 10 or p[i] == 13 or p[i] == 40
+        or p[i] == 44):
+        i -= 1
+    var end = i + 1
+    for i >= 0 and is_ident(p[i]):
+        i -= 1
+    var start = i + 1
+    if end <= start:
+        return ""
+    return util.str_sub(text, start, end)
+
+fn unused_format_source_import(text str) str:
+    return text
+
+fn format_document(s ref Server, params json.Value) json.Value:
+    var doc = member(params, "textDocument")
+    var uri = text_of(member(doc, "uri"))
+    var index = ensure_document(s, uri)
+    var edits = vec(json.Value)(0)
+    if index < 0:
+        return json.Value.Array(edits)
+    var text = s.docs[index as usize].text
+    var formatted = format.format_source(text)
+    if formatted == text:
+        return json.Value.Array(edits)
+    var fields = object()
+    field(fields, "range", range_json(text, 0, text.len as i32))
+    field(fields, "newText", str_value(formatted))
+    edits.push(obj(fields))
+    return json.Value.Array(edits)
+
+fn format_source_import(text str) str:
+    return text
+
+fn path_to_uri(path str) str:
+    var out = vec(u8)(0)
+    util.push_text(out, "file://")
+    var p = path.ptr()
+    for i in range(path.len):
+        var b = p[i]
+        if b == 32:
+            util.push_text(out, "%20")
+        elif b == 37:
+            util.push_text(out, "%25")
+        elif b == 35:
+            util.push_text(out, "%23")
+        else:
+            out.push(b)
+    return out.to_str()
+
+fn uri_to_path(uri str) str:
+    if !util.starts_with(uri, "file://"):
+        return uri
+    var rest = util.str_sub(uri, 7, uri.len as i32)
+    var out = vec(u8)(0)
+    var p = rest.ptr()
+    var i = 0
+    for i < rest.len:
+        if p[i] == 37 and i + 2 < rest.len:
+            var hi = hex_digit(p[i + 1])
+            var lo = hex_digit(p[i + 2])
+            if hi >= 0 and lo >= 0:
+                out.push((hi * 16 + lo) as u8)
+                i += 3
+                continue
+        out.push(p[i])
+        i += 1
+    return out.to_str()
+
+fn hex_digit(b u8) i32:
+    if b >= 48 and b <= 57:
+        return (b - 48) as i32
+    if b >= 65 and b <= 70:
+        return (b - 55) as i32
+    if b >= 97 and b <= 102:
+        return (b - 87) as i32
+    return -1
