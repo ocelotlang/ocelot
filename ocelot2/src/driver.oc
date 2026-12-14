@@ -23,6 +23,8 @@ use std/string
 extern "C" fn oc_stdio_write(text str) bool :: "oc_stdio_write"
 extern "C" fn isatty(fd i32) i32 :: "isatty"
 extern "C" fn oc_time_monotonic_ns() i64 :: "oc_time_monotonic_ns"
+extern "C" fn getrlimit(resource i32, rlim ptr(u64)) i32 :: "getrlimit"
+extern "C" fn setrlimit(resource i32, rlim ptr(u64)) i32 :: "setrlimit"
 
 const:
     RT_OCRT_H        = :embed("../../runtime/ocrt.h")
@@ -89,7 +91,23 @@ type Options:
     errtrace       bool
     project        ref package.Project
 
+fn ensure_stack():
+    static if target.os == "darwin" or target.os == "macos" or target.os == "linux":
+        var rl = :mem.alloc(u64)(2)
+        rl[0] = 0 as u64
+        rl[1] = 0 as u64
+        var rp = (rl as ptr(u64)) + 1
+        if getrlimit(3, rp) == 0:
+            var target_size u64 = 67108864
+            if rl[1] != 0 and rl[1] != 18446744073709551615
+                and rl[1] < target_size:
+                target_size = rl[1]
+            if rl[0] < target_size:
+                rl[0] = target_size
+                setrlimit(3, rp)
+
 export fn run() i32:
+    ensure_stack()
     var args = util.cli_args()
     if args.len <= 1:
         usage()

@@ -31,7 +31,7 @@ type FnCtx:
     loop_depth   i32
     is_pure      bool
     joined       ref util.IntMap
-    future_alias ref util.Map(i32)
+    future_alias ref util.IntMap
     const_vars   vec(i32)
     const_vals   vec(ref consts.CVal)
     packs        vec(i32)
@@ -82,6 +82,7 @@ export type Checker:
     vcs_hash            str
     vcs_done            bool
     computed_cache      ref util.Map(str)
+    eval_error          str
 
 fn checker_new(
     d         ref diag.Diags,
@@ -138,7 +139,8 @@ fn checker_new(
         env,
         "",
         false,
-        util.map_new(str)()
+        util.map_new(str)(),
+        ""
     )
 
 fn scope_new() ref Scope:
@@ -172,6 +174,27 @@ export fn check(
     check_consts(ck)
     check_static_asserts(ck)
     check_entry(ck)
+    return ck.p
+
+export fn check_document(
+    m      ref ast.Module,
+    module str,
+    os     str,
+    arch   str,
+    paths  vec(str),
+    d      ref diag.Diags,
+    env    ref build.BuildEnv
+) ref program.Program:
+    var ts = types.ts_new()
+    var ck = checker_new(d, ts, module, os, arch, paths, true, false, env)
+    ck.p.ts = ts
+    add_builtin_enums(ck)
+    prepare_stmts(ck, m)
+    add_test_runner(ck, m)
+    collect(ck, m)
+    check_consts(ck)
+    check_static_asserts(ck)
+    check_all_fns(ck)
     return ck.p
 
 fn item_fn(name str, span ast.Span) ref ast.Item:
@@ -955,7 +978,7 @@ fn fn_ctx_new(ck ref Checker, subst ref util.Map(i32), ret i32, is_pure bool) re
         0,
         is_pure,
         util.imap_new(),
-        util.map_new(i32)(),
+        util.imap_new(),
         vec(i32)(0),
         consts.cval_vec(),
         vec(i32)(0),
@@ -1002,6 +1025,32 @@ fn const_var_set(ctx ref FnCtx, var_id i32, value ref consts.CVal):
             return
     ctx.const_vars.push(var_id)
     ctx.const_vals.push(value)
+
+fn intmap_remove(m ref util.IntMap, var_id i32):
+    for i in range(m.keys.len):
+        if m.keys[i] == var_id:
+            var j = i
+            for j + 1 < m.keys.len:
+                m.keys[j] = m.keys[j + 1]
+                m.vals[j] = m.vals[j + 1]
+                j += 1
+            m.keys.pop()
+            m.vals.pop()
+            return
+
+fn future_root(ctx ref FnCtx, var_id i32) i32:
+    var current = var_id
+    var guard = 0
+    for guard < 64:
+        var next = util.imap_get(ctx.future_alias, current)
+        if next < 0 or next == current:
+            break
+        current = next
+        guard += 1
+    return current
+
+fn joined_remove(ctx ref FnCtx, var_id i32):
+    intmap_remove(ctx.joined, var_id)
 
 fn pure_error(ck ref Checker, message str, sp ast.Span):
     diag.error(ck.d, "E0421", message, sp)
@@ -1261,6 +1310,11 @@ fn check_binary(
     sp  ast.Span
 ) ref typed.TExpr:
     var ck = ctx.ck
+    if op == ast.Op.Is:
+        var a = expr_to_ty(ctx, lhs)
+        var b = expr_to_ty(ctx, rhs)
+        var same = resolve_ty(ck, a) == resolve_ty(ck, b)
+        return const_expr(ck, consts.cv_bool(same), types.t_bool(ck.ts), sp)
     var a = check_expr(ctx, lhs)
     var b = check_expr(ctx, rhs)
     if is_int_literal(rhs):
@@ -1390,12 +1444,7 @@ fn check_expr(ctx ref FnCtx, e ref ast.Expr) ref typed.TExpr:
     if e.tag == ast.ExprTag.VecLiteral:
         return check_vec_literal(ctx, e.ty, e.list, e.span)
     if e.tag == ast.ExprTag.ListComp:
-        return error_expr(
-            ck,
-            "E0903",
-            "list comprehensions are not supported here",
-            e.span
-        )
+        return check_list_comp(ctx, e)
     if e.tag == ast.ExprTag.Spawn:
         if ctx.is_pure:
             diag.error(
@@ -1587,7 +1636,8 @@ fn check_var(ctx ref FnCtx, name str, sp ast.Span) ref typed.TExpr:
             )
             out.list = items
             return out
-        if util.imap_has(ctx.joined, vid):
+        var root = future_root(ctx, vid)
+        if util.imap_has(ctx.joined, root):
             diag.error(
                 ck.d,
                 "E0423",
@@ -1798,6 +1848,64 @@ fn check_list(ctx ref FnCtx, values vec(ref ast.Expr), sp ast.Span) ref typed.TE
         sp
     )
     out.list = checked
+    var all_const = true
+    var items = consts.cval_vec()
+    for i in range(checked.len):
+        if checked[i].cval == 0 as ref consts.CVal:
+            all_const = false
+        else:
+            items.push(checked[i].cval)
+    if all_const:
+        out.cval = consts.cv_list(items)
+    return out
+
+fn check_list_comp(ctx ref FnCtx, e ref ast.Expr) ref typed.TExpr:
+    var ck = ctx.ck
+    var r = check_range(ctx, e.b)
+    if r.lo.cval == 0 as ref consts.CVal
+        or r.lo.cval.kind != consts.CValKind.Int
+        or r.hi.cval == 0 as ref consts.CVal
+        or r.hi.cval.kind != consts.CValKind.Int:
+        return error_expr(
+            ck,
+            "E0903",
+            "list comprehensions require a constant range",
+            e.span
+        )
+    var lo = r.lo.cval.ival
+    var hi = r.hi.cval.ival
+    push_scope(ctx)
+    var vid = new_var(ck, e.text, types.t_i32(ck.ts))
+    define(ctx, e.text, vid)
+    var checked = check_expr(ctx, e.a)
+    var elem_ty = resolve_ty(ck, checked.ty)
+    var items = consts.cval_vec()
+    var i = lo
+    var ok = true
+    for i < hi:
+        var env = cenv_new()
+        cenv_set(env, vid, consts.cv_int(i))
+        ck.eval_error = ""
+        var value = interp_expr(ck, checked, env)
+        if value == 0 as ref consts.CVal:
+            var message = "comptime evaluation failed"
+            if ck.eval_error != "":
+                message = message + ": " + ck.eval_error
+            diag.error(ck.d, "E0901", message, e.span)
+            ok = false
+            break
+        items.push(value)
+        i += 1
+    pop_scope(ctx)
+    if !ok:
+        return void_expr(ck, e.span)
+    var c = consts.cv_list(items)
+    var out = typed.texpr_base(
+        typed.TExprTag.Const,
+        types.t_array(ck.ts, elem_ty, items.len as i32),
+        e.span
+    )
+    out.cval = c
     return out
 
 fn check_vec_literal(
@@ -2774,11 +2882,13 @@ fn check_method(
         if ctx.is_pure:
             pure_error(ck, "`join` is not allowed in a `pure` function", sp)
         if base.tag == typed.TExprTag.Local:
-            if util.imap_has(ctx.joined, base.var_id):
+            var root = future_root(ctx, base.var_id)
+            if util.imap_has(ctx.joined, root):
                 diag.error(ck.d, "E0423", "future joined more than once", sp)
                 diag.add_label(ck.d, sp, "`join()` consumes a future")
                 diag.add_help(ck.d, "each future must be joined exactly once")
-            util.imap_set(ctx.joined, base.var_id, 1)
+            else:
+                util.imap_set(ctx.joined, root, 1)
         var out = typed.texpr_base(typed.TExprTag.Join, n.a, sp)
         out.a = base
         return out
@@ -3909,6 +4019,11 @@ fn check_var_stmt(ctx ref FnCtx, s ref ast.Stmt, out vec(ref typed.TStmt)):
         value = coerce(ctx, value, final_ty, s.span)
     var vid = new_var(ck, s.name, final_ty)
     define(ctx, s.name, vid)
+    if types.kind(ck.ts, resolve_ty(ck, final_ty)) == types.TyKind.Future
+        and value != 0 as ref typed.TExpr
+        and value.tag == typed.TExprTag.Local:
+        var root = future_root(ctx, value.var_id)
+        util.imap_set(ctx.future_alias, vid, root)
     var ts = typed.tstmt_base(typed.TStmtTag.Var, s.span)
     ts.var_id = vid
     ts.name = s.name
@@ -3923,6 +4038,13 @@ fn check_assign(ctx ref FnCtx, s ref ast.Stmt, out vec(ref typed.TStmt)):
         if vid >= 0:
             var ty = var_ty(ck, vid)
             var rhs = coerce(ctx, check_expr(ctx, s.value), ty, s.span)
+            if types.kind(ck.ts, resolve_ty(ck, ty)) == types.TyKind.Future:
+                var root = future_root(ctx, vid)
+                joined_remove(ctx, root)
+                intmap_remove(ctx.future_alias, vid)
+                if rhs.tag == typed.TExprTag.Local:
+                    var source = future_root(ctx, rhs.var_id)
+                    util.imap_set(ctx.future_alias, vid, source)
             var target = local_expr(ck, vid, ty, s.target.span, 0 as ref consts.CVal)
             var ts = typed.tstmt_base(typed.TStmtTag.Assign, s.span)
             ts.target = target
@@ -4279,12 +4401,17 @@ fn interp_expr(ck ref Checker, e ref typed.TExpr, env ref CEnv) ref consts.CVal:
     if e.cval != 0 as ref consts.CVal:
         return e.cval
     if env.fuel <= 0:
+        if ck.eval_error == "":
+            ck.eval_error = "comptime evaluation limit reached"
         return 0 as ref consts.CVal
     env.fuel -= 1
     if e.tag == typed.TExprTag.Const:
         return e.cval
     if e.tag == typed.TExprTag.Local:
-        return cenv_get(env, e.var_id)
+        var local = cenv_get(env, e.var_id)
+        if local == 0 as ref consts.CVal and ck.eval_error == "":
+            ck.eval_error = "comptime read of uninitialized variable"
+        return local
     if e.tag == typed.TExprTag.Unary:
         var v = interp_expr(ck, e.a, env)
         if v == 0 as ref consts.CVal:
@@ -4318,9 +4445,17 @@ fn interp_expr(ck ref Checker, e ref typed.TExpr, env ref CEnv) ref consts.CVal:
                 return v
             vals.push(v)
         if e.target == typed.TargetKind.Builtin:
+            if e.builtin == typed.Builtin.Panic and ck.eval_error == "":
+                ck.eval_error = "panic during comptime evaluation"
             return interp_builtin(ck, e.builtin, vals, e.ty)
         if e.target == typed.TargetKind.Fn:
-            return interp_call(ck, e.target_id, vals)
+            if env.depth > 512:
+                if ck.eval_error == "":
+                    ck.eval_error = "comptime recursion limit reached"
+                return 0 as ref consts.CVal
+            return interp_call(ck, e.target_id, vals, env.depth + 1)
+        if ck.eval_error == "":
+            ck.eval_error = "`" + e.target_name + "` is not available at comptime"
         return 0 as ref consts.CVal
     if e.tag == typed.TExprTag.List:
         var items = consts.cval_vec()
@@ -4350,10 +4485,14 @@ fn interp_binary(
             return consts.cv_int(normalize_int(ck, ty, x * y))
         if op == ast.Op.Div:
             if y == 0:
+                if ck.eval_error == "":
+                    ck.eval_error = "division by zero at comptime"
                 return 0 as ref consts.CVal
             return consts.cv_int(normalize_int(ck, ty, x / y))
         if op == ast.Op.Rem:
             if y == 0:
+                if ck.eval_error == "":
+                    ck.eval_error = "remainder by zero at comptime"
                 return 0 as ref consts.CVal
             return consts.cv_int(normalize_int(ck, ty, x % y))
         if op == ast.Op.BitAnd:
@@ -4493,16 +4632,25 @@ fn interp_builtin(
         return a
     return 0 as ref consts.CVal
 
-fn interp_call(ck ref Checker, id i32, args vec(ref consts.CVal)) ref consts.CVal:
+fn interp_call(
+    ck    ref Checker,
+    id    i32,
+    args  vec(ref consts.CVal),
+    depth i32
+) ref consts.CVal:
     if id < 0 or id >= ck.p.funcs.len:
         return 0 as ref consts.CVal
     var f = ck.p.funcs[id]
     if !f.is_pure and !f.is_static:
+        if ck.eval_error == "":
+            ck.eval_error = "`" + f.name + "` is not pure"
         return 0 as ref consts.CVal
     if args.len != f.params.len:
+        if ck.eval_error == "":
+            ck.eval_error = "wrong argument count for `" + f.name + "`"
         return 0 as ref consts.CVal
     var env = cenv_new()
-    env.depth = 1
+    env.depth = depth
     for i in range(f.params.len):
         cenv_set(env, f.params[i].var_id, args[i])
     var out = interp_body(ck, f.body, env)
@@ -4524,8 +4672,9 @@ fn interp_body(ck ref Checker, body vec(ref typed.TStmt), env ref CEnv) ref Eval
             var v = consts.cv_unit()
             if s.value != 0 as ref typed.TExpr:
                 var got = interp_expr(ck, s.value, env)
-                if got != 0 as ref consts.CVal:
-                    v = got
+                if got == 0 as ref consts.CVal:
+                    return make EvalOut(false, true, 0 as ref consts.CVal)
+                v = got
             cenv_set(env, s.var_id, v)
         elif s.tag == typed.TStmtTag.Assign:
             var rhs = interp_expr(ck, s.value, env)
@@ -4569,9 +4718,11 @@ fn interp_body(ck ref Checker, body vec(ref typed.TStmt), env ref CEnv) ref Eval
             var cond = interp_expr(ck, s.cond, env)
             if cond == 0 as ref consts.CVal or cond.kind != consts.CValKind.Bool:
                 return make EvalOut(false, true, 0 as ref consts.CVal)
-            var inner = interp_body(ck, s.else_body, env)
+            var inner = make EvalOut(false, false, 0 as ref consts.CVal)
             if cond.bval:
                 inner = interp_body(ck, s.then_body, env)
+            else:
+                inner = interp_body(ck, s.else_body, env)
             if inner.failed or inner.done:
                 return inner
         elif s.tag == typed.TStmtTag.While:

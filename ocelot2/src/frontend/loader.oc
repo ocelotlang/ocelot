@@ -52,6 +52,8 @@ type Loader:
     imports      ref util.Map(i32)
     scopes       vec(ref Scope)
     deps         vec(ref DepRoot)
+    overlay_paths vec(str)
+    overlay_texts vec(str)
 
 export fn load(
     entry str,
@@ -59,6 +61,28 @@ export fn load(
     os    str,
     arch  str,
     deps  vec(ref DepRoot)
+) ref Loaded:
+    return load_impl(entry, d, os, arch, deps, vec(str)(0), vec(str)(0))
+
+export fn load_with_overlay(
+    entry         str,
+    d             ref diag.Diags,
+    os            str,
+    arch          str,
+    deps          vec(ref DepRoot),
+    overlay_paths vec(str),
+    overlay_texts vec(str)
+) ref Loaded:
+    return load_impl(entry, d, os, arch, deps, overlay_paths, overlay_texts)
+
+fn load_impl(
+    entry         str,
+    d             ref diag.Diags,
+    os            str,
+    arch          str,
+    deps          vec(ref DepRoot),
+    overlay_paths vec(str),
+    overlay_texts vec(str)
 ) ref Loaded:
     var entry_path = util.normalize_path(entry)
     var l = make Loader(
@@ -76,7 +100,9 @@ export fn load(
         util.map_new(i32)(),
         util.map_new(i32)(),
         vec(ref Scope)(0),
-        deps
+        deps,
+        overlay_paths,
+        overlay_texts
     )
     l.scopes.push(make Scope(util.map_new(i32)()))
     var module = ast.module_new()
@@ -105,10 +131,41 @@ fn add_source(l ref Loader, path str, text str) i32:
     l.texts.push(text)
     return id
 
+fn overlay_index(l ref Loader, path str) i32:
+    var norm = util.normalize_path(path)
+    for i in range(l.overlay_paths.len):
+        if l.overlay_paths[i] == path
+            or util.normalize_path(l.overlay_paths[i]) == norm:
+            return i as i32
+    return -1
+
+fn exists_or_overlay(l ref Loader, path str) bool:
+    if util.file_exists(path):
+        return true
+    return overlay_index(l, path) >= 0
+
+fn module_path_l(l ref Loader, path str) str:
+    if exists_or_overlay(l, path) and util.ends_with(path, ".oc"):
+        return util.normalize_path(path)
+    if exists_or_overlay(l, path + ".oc"):
+        return util.normalize_path(path + ".oc")
+    if exists_or_overlay(l, util.join_path(path, "mod.oc")):
+        return util.normalize_path(util.join_path(path, "mod.oc"))
+    return ""
+
 fn parse_file(l ref Loader, path str) ref ast.Module:
-    var text = util.read_text(path) else:
-        diag.error(l.d, "E0401", "cannot read " + path, ast.Span(-1, 0, 0))
-        return 0 as ref ast.Module
+    var text = ""
+    var oi = overlay_index(l, path)
+    if oi >= 0:
+        text = l.overlay_texts[oi]
+    else:
+        var loaded = util.read_text(path)
+        match loaded:
+            Some(value):
+                text = value
+            None:
+                diag.error(l.d, "E0401", "cannot read " + path, ast.Span(-1, 0, 0))
+                return 0 as ref ast.Module
     var fid = add_source(l, path, text)
     var tokens = lexer.lex(fid, text, l.d)
     return parser.parse(fid, tokens, l.d)
@@ -146,11 +203,11 @@ fn resolve_module_path(l ref Loader, dir str, parts vec(str)) str:
         var p = root
         for i in range(1, parts.len):
             p = util.join_path(p, parts[i])
-        return module_path(p)
+        return module_path_l(l, p)
     var p = dir
     for i in range(parts.len):
         p = util.join_path(p, parts[i])
-    var relative = module_path(p)
+    var relative = module_path_l(l, p)
     if relative != "":
         return relative
     if parts.len > 0:
@@ -161,11 +218,11 @@ fn resolve_module_path(l ref Loader, dir str, parts vec(str)) str:
             if parts.len == 1:
                 if dep.entry != "":
                     return dep.entry
-                return module_path(dep.root)
+                return module_path_l(l, dep.root)
             var target = dep.root
             for j in range(1, parts.len):
                 target = util.join_path(target, parts[j])
-            var found = module_path(target)
+            var found = module_path_l(l, target)
             if found != "":
                 return found
     return relative

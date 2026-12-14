@@ -4,6 +4,13 @@ use ../ast/ast
 use ../ast/lexer
 use ../ast/parser
 use ../frontend/diag
+use ../frontend/loader
+use ../sem/checker
+use ../sem/program
+use ../sem/types
+use ../sem/typed
+use ../project/build
+use ../project/package
 use ../util
 use common
 use format
@@ -13,17 +20,109 @@ use std/string
 
 extern "C" fn getchar() i32 :: "getchar"
 
+type Hint:
+    span ast.Span
+    text str
+
+type TypedIndex:
+    vars_name ref util.Map(str)
+    vars_ty   ref util.IntMap
+    decls     ref util.Map(str)
+    types     ref util.Map(str)
+    hints     vec(ref Hint)
+
+type Analysis:
+    has_ast     bool
+    ast         ref ast.Module
+    paths       vec(str)
+    texts       vec(str)
+    diagnostics ref diag.Diags
+    typed       ref TypedIndex
+    file        i32
+
 type Document:
-    uri     str
-    path    str
-    text    str
-    version i64
+    uri      str
+    path     str
+    text     str
+    version  i64
+    analysis ref Analysis
+    direct   ref ast.Module
 
 type Server:
     docs     vec(ref Document)
     root     str
     shutdown bool
     exit     bool
+
+type Pair:
+    open  i32
+    close i32
+
+type Symbol:
+    name       str
+    kind       i32
+    selection  ast.Span
+    detail     str
+    signature  str
+    doc        str
+    has_doc    bool
+    container  str
+    params     vec(str)
+
+type DiagOut:
+    path  str
+    value json.Value
+
+type UseHit:
+    found  bool
+    item   ref ast.Item
+    target str
+
+type CallSite:
+    found  bool
+    name   str
+    active i32
+
+type NamedSpan:
+    name str
+    span ast.Span
+
+type ExtractParam:
+    name str
+    ty   str
+
+type ExtractOutput:
+    name           str
+    ty             str
+    declared_inside bool
+
+type LocalScope:
+    found      bool
+    params     vec(ref NamedSpan)
+    body       vec(ref ast.Stmt)
+    generic    bool
+    is_pure    bool
+    is_static  bool
+
+type BlockSearch:
+    found bool
+    stmts vec(ref ast.Stmt)
+
+type NestedBody:
+    body vec(ref ast.Stmt)
+
+type SelectedBlock:
+    found    bool
+    block    vec(ref ast.Stmt)
+    selected vec(ref ast.Stmt)
+
+type TextRange:
+    start i32
+    end   i32
+
+type SpanRef:
+    found bool
+    span  ast.Span
 
 export fn run() i32:
     var server = make Server(vec(ref Document)(0), "", false, false)
@@ -97,11 +196,17 @@ fn str_value(text str) json.Value:
 fn int_value(value i32) json.Value:
     return json.Value.Int(value as i64)
 
+fn int64_value(value i64) json.Value:
+    return json.Value.Int(value)
+
 fn bool_value(value bool) json.Value:
     return json.Value.Bool(value)
 
 fn null_value() json.Value:
     return json.Value.Null
+
+fn array_value(items vec(json.Value)) json.Value:
+    return json.Value.Array(items)
 
 fn member(value json.Value, key str) json.Value:
     var found = json.get(value, key) else:
@@ -193,7 +298,7 @@ fn handle(s ref Server, message json.Value) Option(json.Value):
     if method == "workspace/symbol":
         return Some(response(id, workspace_symbols(s, params)))
     if method == "textDocument/codeAction":
-        return Some(response(id, json.Value.Array(vec(json.Value)(0))))
+        return Some(response(id, code_action(s, params)))
     if method == "textDocument/formatting":
         return Some(response(id, format_document(s, params)))
     if method == "textDocument/signatureHelp":
@@ -227,8 +332,15 @@ fn initialize(s ref Server, id json.Value, params json.Value) json.Value:
     trigger.push(str_value("("))
     trigger.push(str_value(","))
     var sig = object()
-    field(sig, "triggerCharacters", json.Value.Array(trigger))
+    field(sig, "triggerCharacters", array_value(trigger))
     field(capabilities, "signatureHelpProvider", obj(sig))
+    var kinds = vec(json.Value)(0)
+    kinds.push(str_value("refactor.extract"))
+    kinds.push(str_value("refactor.extract.function"))
+    kinds.push(str_value("refactor.extract.expression"))
+    var code_actions = object()
+    field(code_actions, "codeActionKinds", array_value(kinds))
+    field(capabilities, "codeActionProvider", obj(code_actions))
     var info = object()
     field(info, "name", str_value("ocelot"))
     field(info, "version", str_value("0.1.0"))
@@ -237,491 +349,55 @@ fn initialize(s ref Server, id json.Value, params json.Value) json.Value:
     field(result, "serverInfo", obj(info))
     return response(id, obj(result))
 
-fn doc_index(s ref Server, uri str) i32:
-    for i in range(s.docs.len):
-        if s.docs[i].uri == uri:
-            return i as i32
-    return -1
+fn absolute_path(path str) str:
+    if util.is_absolute(path):
+        return util.normalize_path(path)
+    return util.normalize_path(util.join_path(util.current_dir(), path))
 
-fn doc_path(params json.Value) str:
-    var doc = member(params, "textDocument")
-    var uri = text_of(member(doc, "uri"))
-    if uri == "":
-        return ""
-    return uri_to_path(uri)
+fn same_path(a str, b str) bool:
+    return util.normalize_path(a) == util.normalize_path(b)
 
-fn ensure_document(s ref Server, uri str) i32:
-    var index = doc_index(s, uri)
-    if index >= 0:
-        return index
-    var path = uri_to_path(uri)
-    var text = util.read_text(path) else:
-        return -1
-    s.docs.push(make Document(uri, path, text, 0))
-    return s.docs.len as i32 - 1
-
-fn set_document(s ref Server, uri str, path str, text str, version i64):
-    var index = doc_index(s, uri)
-    if index >= 0:
-        s.docs[index as usize].path = path
-        s.docs[index as usize].text = text
-        s.docs[index as usize].version = version
-    else:
-        s.docs.push(make Document(uri, path, text, version))
-    publish(s, uri)
-
-fn did_open(s ref Server, params json.Value):
-    var doc = member(params, "textDocument")
-    var uri = text_of(member(doc, "uri"))
-    if uri == "":
-        return
-    var path = uri_to_path(uri)
-    var text = text_of(member(doc, "text"))
-    var version = int_of(member(doc, "version"), 0)
-    set_document(s, uri, path, text, version as i64)
-
-fn did_change(s ref Server, params json.Value):
-    var doc = member(params, "textDocument")
-    var uri = text_of(member(doc, "uri"))
-    if uri == "":
-        return
-    var index = ensure_document(s, uri)
-    if index < 0:
-        return
-    var version = int_of(member(doc, "version"), 0)
-    var text = s.docs[index as usize].text
-    var changes = array_of(member(params, "contentChanges"))
-    for i in range(changes.len):
-        var change = changes[i]
-        var range = member(change, "range")
-        var replacement = text_of(member(change, "text"))
-        if is_null(range):
-            text = replacement
+fn sanitize_module(name str) str:
+    var out = vec(u8)(0)
+    var p = name.ptr()
+    for i in range(name.len):
+        var b = p[i]
+        if util.is_alnum(b):
+            out.push(b)
         else:
-            var start = position_to_offset(text, member(range, "start"))
-            var end = position_to_offset(text, member(range, "end"))
-            if start > text.len as i32:
-                start = text.len as i32
-            if end > text.len as i32:
-                end = text.len as i32
-            if end < start:
-                end = start
-            text = util.str_sub(text, 0, start) + replacement
-                + util.str_sub(text, end, text.len as i32)
-    s.docs[index as usize].text = text
-    s.docs[index as usize].version = version as i64
-    publish(s, uri)
+            out.push(95)
+    if out.len == 0:
+        util.push_text(out, "program")
+    return out.to_str()
 
-fn did_save(s ref Server, params json.Value):
-    var doc = member(params, "textDocument")
-    var uri = text_of(member(doc, "uri"))
-    if uri == "":
-        return
-    var index = ensure_document(s, uri)
-    if index < 0:
-        return
-    var text = member(params, "text")
-    if !is_null(text):
-        s.docs[index as usize].text = text_of(text)
-    publish(s, uri)
-
-fn did_close(s ref Server, params json.Value):
-    var doc = member(params, "textDocument")
-    var uri = text_of(member(doc, "uri"))
-    if uri == "":
-        return
-    var index = doc_index(s, uri)
-    if index >= 0:
-        var kept = vec(ref Document)(0)
-        for i in range(s.docs.len):
-            if i != index:
-                kept.push(s.docs[i])
-        s.docs = kept
-    var empty = vec(json.Value)(0)
-    publish_diagnostics(uri, empty)
-
-fn publish(s ref Server, uri str):
-    var index = doc_index(s, uri)
-    if index < 0:
-        return
-    var text = s.docs[index as usize].text
-    publish_diagnostics(uri, diagnostics_for(text))
-
-fn diagnostics_for(text str) vec(json.Value):
-    var diagnostics = vec(json.Value)(0)
-    var d = diag.diags_new()
-    var tokens = lexer.lex(0, text, d)
-    parser.parse(0, tokens, d)
-    for i in range(d.items.len):
-        var item = d.items[i]
-        var fields = object()
-        field(fields, "range", range_json(text, item.span.start, item.span.end))
-        field(fields, "severity", int_value(1))
-        field(fields, "code", str_value(item.code))
-        field(fields, "source", str_value("ocelot"))
-        field(fields, "message", str_value(item.message))
-        diagnostics.push(obj(fields))
-    return diagnostics
-
-fn publish_diagnostics(uri str, diagnostics vec(json.Value)):
-    var params = object()
-    field(params, "uri", str_value(uri))
-    field(params, "diagnostics", json.Value.Array(diagnostics))
-    send(notification("textDocument/publishDiagnostics", obj(params)))
-
-fn position_to_offset(text str, position json.Value) i32:
-    var line = int_of(member(position, "line"), 0)
-    var character = int_of(member(position, "character"), 0)
-    var offset = common.offset_of_line(text, line) + character
-    if offset > text.len as i32:
-        offset = text.len as i32
-    if offset < 0:
-        offset = 0
-    return offset
-
-fn offset_to_position(text str, offset i32) json.Value:
-    var line = 0
-    var character = 0
-    var limit = offset
-    if limit > text.len as i32:
-        limit = text.len as i32
-    var p = text.ptr()
-    for i in range(limit):
-        if p[i] == 10:
-            line += 1
-            character = 0
-        else:
-            character += 1
-    var fields = object()
-    field(fields, "line", int_value(line))
-    field(fields, "character", int_value(character))
-    return obj(fields)
-
-fn range_json(text str, start i32, end i32) json.Value:
-    if end <= start:
-        end = start + 1
-    if end > text.len as i32:
-        end = text.len as i32
-    var fields = object()
-    field(fields, "start", offset_to_position(text, start))
-    field(fields, "end", offset_to_position(text, end))
-    return obj(fields)
-
-fn range_at(uri str, text str, start i32, end i32) json.Value:
-    var fields = object()
-    field(fields, "uri", str_value(uri))
-    field(fields, "range", range_json(text, start, end))
-    return obj(fields)
-
-fn identifier_at(text str, offset i32) ref Pair:
-    if text.len == 0:
-        return make Pair(-1, -1)
-    var p = text.ptr()
-    var at = offset
-    if at >= text.len as i32:
-        at = text.len as i32 - 1
-    if at < 0:
-        return make Pair(-1, -1)
-    if !is_ident(p[at]) and at > 0 and is_ident(p[at - 1]):
-        at -= 1
-    if !is_ident(p[at]):
-        return make Pair(-1, -1)
-    var start = at
-    for start > 0 and is_ident(p[start - 1]):
-        start -= 1
-    var end = at + 1
-    for end < text.len as i32 and is_ident(p[end]):
-        end += 1
-    return make Pair(start, end)
-
-fn is_ident(b u8) bool:
-    return util.is_alnum(b)
-
-type Pair:
-    open  i32
-    close i32
-
-fn word_for(params json.Value, s ref Server) str:
-    var doc = member(params, "textDocument")
-    var uri = text_of(member(doc, "uri"))
-    if uri == "":
-        return ""
-    var index = ensure_document(s, uri)
-    if index < 0:
-        return ""
-    var position = member(params, "position")
-    var offset = position_to_offset(s.docs[index as usize].text, position)
-    var span = identifier_at(s.docs[index as usize].text, offset)
-    if span.open < 0:
-        return ""
-    return util.str_sub(s.docs[index as usize].text, span.open, span.close)
-
-fn hover(s ref Server, params json.Value) json.Value:
-    var doc = member(params, "textDocument")
-    var uri = text_of(member(doc, "uri"))
-    var index = ensure_document(s, uri)
-    if index < 0:
-        return null_value()
-    var text = s.docs[index as usize].text
-    var position = member(params, "position")
-    var offset = position_to_offset(text, position)
-    var span = identifier_at(text, offset)
-    if span.open < 0:
-        return null_value()
-    var word = util.str_sub(text, span.open, span.close)
-    var signature = find_signature(text, word)
-    if signature == "":
-        signature = word
-    var result = object()
-    field(result, "contents", str_value("```ocelot\n" + signature + "\n```"))
-    field(result, "range", range_json(text, span.open, span.close))
-    return obj(result)
-
-fn find_signature(text str, word str) str:
-    var d = diag.diags_new()
-    var tokens = lexer.lex(0, text, d)
-    var module = parser.parse(0, tokens, d)
-    for i in range(module.items.len):
-        var item = module.items[i]
-        if item.name == word:
-            return item_signature(item)
-        for j in range(item.methods.len):
-            if item.methods[j].name == word:
-                return item_signature(item.methods[j])
-    return ""
-
-fn item_signature(item ref ast.Item) str:
-    if item.tag == ast.ItemTag.Fn:
-        var text = "fn " + item.name + "(" + signature_params(item.params) + ")"
-        if item.ret.tag != ast.TypeTag.None:
-            text = text + " " + signature_type(item.ret)
-        return text
-    if item.tag == ast.ItemTag.Struct:
-        return "type " + item.name
-    if item.tag == ast.ItemTag.Enum:
-        return "enum " + item.name
-    if item.tag == ast.ItemTag.Trait:
-        return "trait " + item.name
-    if item.tag == ast.ItemTag.Const:
-        return "const " + item.name
-    if item.tag == ast.ItemTag.Extern:
-        return "extern fn " + item.name
-    return item.name
-
-fn signature_params(params vec(ref ast.Param)) str:
-    var parts = vec(str)(0)
-    for i in range(params.len):
-        parts.push(params[i].name + " " + signature_type(params[i].ty))
-    return string.join(parts, ", ")
-
-fn signature_type(ty ref ast.TypeExpr) str:
-    if ty.tag == ast.TypeTag.Name:
-        if ty.args.len == 0:
-            return ty.name
-        var args = vec(str)(0)
-        for i in range(ty.args.len):
-            args.push(signature_type(ty.args[i]))
-        return ty.name + "(" + string.join(args, ", ") + ")"
-    if ty.tag == ast.TypeTag.Ref:
-        return "ref " + signature_type(ty.inner)
-    if ty.tag == ast.TypeTag.Slice:
-        return "[]" + signature_type(ty.inner)
-    if ty.tag == ast.TypeTag.Fn:
-        var params = vec(str)(0)
-        for i in range(ty.params.len):
-            params.push(signature_type(ty.params[i]))
-        return "fn(" + string.join(params, ", ") + ")"
-    if ty.tag == ast.TypeTag.Value:
-        return util.int_text(ty.value)
-    return ""
-
-fn definition(s ref Server, params json.Value) json.Value:
-    var doc = member(params, "textDocument")
-    var uri = text_of(member(doc, "uri"))
-    var index = ensure_document(s, uri)
-    if index < 0:
-        return null_value()
-    var text = s.docs[index as usize].text
-    var position = member(params, "position")
-    var offset = position_to_offset(text, position)
-    var span = identifier_at(text, offset)
-    if span.open < 0:
-        return null_value()
-    var word = util.str_sub(text, span.open, span.close)
-    var d = diag.diags_new()
-    var tokens = lexer.lex(0, text, d)
-    var module = parser.parse(0, tokens, d)
-    var found = find_item_span(module.items, word)
-    if found.open < 0:
-        return null_value()
-    return range_at(uri, text, found.open, found.close)
-
-fn find_item_span(items vec(ref ast.Item), word str) ref Pair:
-    for i in range(items.len):
-        var item = items[i]
-        if item.name == word:
-            return make Pair(item.span.start, item.span.end)
-        for j in range(item.methods.len):
-            if item.methods[j].name == word:
-                return make Pair(item.methods[j].span.start, item.methods[j].span.end)
-    return make Pair(-1, -1)
-
-fn document_symbols(s ref Server, params json.Value) json.Value:
-    var doc = member(params, "textDocument")
-    var uri = text_of(member(doc, "uri"))
-    var index = ensure_document(s, uri)
-    if index < 0:
-        return json.Value.Array(vec(json.Value)(0))
-    var text = s.docs[index as usize].text
-    var d = diag.diags_new()
-    var tokens = lexer.lex(0, text, d)
-    var module = parser.parse(0, tokens, d)
-    var out = vec(json.Value)(0)
-    append_symbols(out, module.items, uri, text)
-    return json.Value.Array(out)
-
-fn append_symbols(out vec(json.Value), items vec(ref ast.Item), uri str, text str):
-    for i in range(items.len):
-        var item = items[i]
-        if item.tag == ast.ItemTag.Use or item.tag == ast.ItemTag.TopIf:
-            continue
-        if item.name == "":
-            continue
-        var fields = object()
-        field(fields, "name", str_value(item.name))
-        field(fields, "kind", int_value(symbol_kind(item.tag)))
-        field(fields, "location", range_at(uri, text, item.span.start, item.span.end))
-        out.push(obj(fields))
-
-fn symbol_kind(tag ast.ItemTag) i32:
-    if tag == ast.ItemTag.Fn or tag == ast.ItemTag.Inst or tag == ast.ItemTag.Test:
-        return 12
-    if tag == ast.ItemTag.Struct:
-        return 23
-    if tag == ast.ItemTag.Enum:
-        return 10
-    if tag == ast.ItemTag.Trait:
-        return 11
-    if tag == ast.ItemTag.Const:
-        return 14
-    return 12
-
-fn workspace_symbols(s ref Server, params json.Value) json.Value:
-    var query = text_of(member(params, "query"))
-    var root = s.root
-    if root == "":
-        root = util.current_dir()
-    var files = common.list_oc_files(root)
-    var out = vec(json.Value)(0)
-    for i in range(files.len):
-        var path = files[i]
-        var text = util.read_text(path) else:
-            continue
-        var d = diag.diags_new()
-        var tokens = lexer.lex(0, text, d)
-        var module = parser.parse(0, tokens, d)
-        append_workspace_symbols(out, module.items, path, text, query)
-    return json.Value.Array(out)
-
-fn append_workspace_symbols(
-    out   vec(json.Value),
-    items vec(ref ast.Item),
-    path  str,
-    text  str,
-    query str
-):
-    var uri = path_to_uri(path)
-    for i in range(items.len):
-        var item = items[i]
-        if item.name == "":
-            continue
-        if query != "":
-            var lower_name = string.to_lower(item.name)
-            var lower_query = string.to_lower(query)
-            if util.str_index(lower_name, lower_query) < 0:
-                continue
-        var fields = object()
-        field(fields, "name", str_value(item.name))
-        field(fields, "kind", int_value(symbol_kind(item.tag)))
-        field(fields, "location", range_at(uri, text, item.span.start, item.span.end))
-        out.push(obj(fields))
-
-fn signature_help(s ref Server, params json.Value) json.Value:
-    var doc = member(params, "textDocument")
-    var uri = text_of(member(doc, "uri"))
-    var index = ensure_document(s, uri)
-    if index < 0:
-        return null_value()
-    var text = s.docs[index as usize].text
-    var offset = position_to_offset(text, member(params, "position"))
-    var name = callee_before(text, offset)
-    if name == "":
-        return null_value()
-    var signature = find_signature(text, name)
-    if signature == "":
-        return null_value()
-    var label = object()
-    field(label, "label", str_value(signature))
-    var signatures = vec(json.Value)(0)
-    signatures.push(obj(label))
-    var result = object()
-    field(result, "signatures", json.Value.Array(signatures))
-    field(result, "activeSignature", int_value(0))
-    field(result, "activeParameter", int_value(0))
-    return obj(result)
-
-fn callee_before(text str, offset i32) str:
-    var p = text.ptr()
-    var i = offset - 1
-    for i >= 0 and (p[i] == 32 or p[i] == 9 or p[i] == 10 or p[i] == 13 or p[i] == 40
-        or p[i] == 44):
-        i -= 1
-    var end = i + 1
-    for i >= 0 and is_ident(p[i]):
-        i -= 1
-    var start = i + 1
-    if end <= start:
-        return ""
-    return util.str_sub(text, start, end)
-
-fn unused_format_source_import(text str) str:
-    return text
-
-fn format_document(s ref Server, params json.Value) json.Value:
-    var doc = member(params, "textDocument")
-    var uri = text_of(member(doc, "uri"))
-    var index = ensure_document(s, uri)
-    var edits = vec(json.Value)(0)
-    if index < 0:
-        return json.Value.Array(edits)
-    var text = s.docs[index as usize].text
-    var formatted = format.format_source(text)
-    if formatted == text:
-        return json.Value.Array(edits)
-    var fields = object()
-    field(fields, "range", range_json(text, 0, text.len as i32))
-    field(fields, "newText", str_value(formatted))
-    edits.push(obj(fields))
-    return json.Value.Array(edits)
-
-fn format_source_import(text str) str:
-    return text
+fn module_path_name(path str) str:
+    var name = util.basename(path)
+    if util.ends_with(name, ".oc"):
+        name = util.str_sub(name, 0, name.len as i32 - 3)
+    return sanitize_module(name)
 
 fn path_to_uri(path str) str:
+    var absolute = absolute_path(path)
     var out = vec(u8)(0)
     util.push_text(out, "file://")
-    var p = path.ptr()
-    for i in range(path.len):
+    var p = absolute.ptr()
+    for i in range(absolute.len):
         var b = p[i]
-        if b == 32:
-            util.push_text(out, "%20")
-        elif b == 37:
-            util.push_text(out, "%25")
-        elif b == 35:
-            util.push_text(out, "%23")
-        else:
+        if util.is_alnum(b) or b == 47 or b == 45 or b == 95 or b == 46
+            or b == 126 or b == 58:
             out.push(b)
+        else:
+            var hi = (b >> 4) & 15
+            var lo = b & 15
+            out.push(37)
+            out.push(hex_upper(hi))
+            out.push(hex_upper(lo))
     return out.to_str()
+
+fn hex_upper(v u8) u8:
+    if v < 10:
+        return 48 + v
+    return 55 + v
 
 fn uri_to_path(uri str) str:
     if !util.starts_with(uri, "file://"):
@@ -750,3 +426,3375 @@ fn hex_digit(b u8) i32:
     if b >= 97 and b <= 102:
         return (b - 87) as i32
     return -1
+
+fn line_of(text str, offset i32) i32:
+    return common.line_of_offset(text, offset)
+
+fn line_start_offset(text str, line i32) i32:
+    return common.offset_of_line(text, line)
+
+fn line_end_offset(text str, line i32) i32:
+    var start = line_start_offset(text, line)
+    if start >= text.len as i32:
+        return text.len as i32
+    var p = text.ptr()
+    var end = start
+    for end < text.len as i32 and p[end] != 10:
+        end += 1
+    if end > start and p[end - 1] == 13:
+        end -= 1
+    return end
+
+fn text_line(text str, line i32) str:
+    return util.str_sub(text, line_start_offset(text, line), line_end_offset(text, line))
+
+fn position_to_offset(text str, position json.Value) i32:
+    var line = int_of(member(position, "line"), 0)
+    var character = int_of(member(position, "character"), 0)
+    if line < 0:
+        line = 0
+    var start = line_start_offset(text, line)
+    var p = text.ptr()
+    var col = 0
+    var i = start
+    for i < text.len as i32 and col < character and p[i] != 10:
+        if (p[i] & 192) != 128:
+            col += 1
+        i += 1
+    return i
+
+fn offset_to_position(text str, offset i32) json.Value:
+    var limit = offset
+    if limit < 0:
+        limit = 0
+    if limit > text.len as i32:
+        limit = text.len as i32
+    var line = line_of(text, limit)
+    var start = line_start_offset(text, line)
+    var p = text.ptr()
+    var col = 0
+    for i in range(start, limit):
+        if (p[i] & 192) != 128:
+            col += 1
+    var fields = object()
+    field(fields, "line", int_value(line))
+    field(fields, "character", int_value(col))
+    return obj(fields)
+
+fn range_offsets(text str, start i32, end i32) json.Value:
+    var fields = object()
+    field(fields, "start", offset_to_position(text, start))
+    field(fields, "end", offset_to_position(text, end))
+    return obj(fields)
+
+fn location_object(path str, text str, start i32, end i32) json.Value:
+    var fields = object()
+    field(fields, "uri", str_value(path_to_uri(path)))
+    field(fields, "range", range_offsets(text, start, end))
+    return obj(fields)
+
+fn span_key(sp ast.Span) str:
+    return util.int_text(sp.file as i64) + ":"
+        + util.int_text(sp.start as i64) + ":"
+        + util.int_text(sp.end as i64)
+
+fn typed_index_new() ref TypedIndex:
+    return make TypedIndex(
+        util.map_new(str)(),
+        util.imap_new(),
+        util.map_new(str)(),
+        util.map_new(str)(),
+        vec(ref Hint)(0)
+    )
+
+fn index_set_var(idx ref TypedIndex, var_id i32, name str, ty i32):
+    util.map_set(str)(idx.vars_name, util.int_text(var_id as i64), name)
+    util.imap_set(idx.vars_ty, var_id, ty)
+
+fn index_var_name(idx ref TypedIndex, var_id i32) str:
+    return util.map_get_or(str)(
+        idx.vars_name,
+        util.int_text(var_id as i64),
+        ""
+    )
+
+fn index_var_ty(idx ref TypedIndex, var_id i32) i32:
+    return util.imap_get(idx.vars_ty, var_id)
+
+fn index_add_hint(idx ref TypedIndex, sp ast.Span, text str):
+    idx.hints.push(make Hint(sp, text))
+
+fn ty_text(ts ref types.TypeStore, ty i32, p ref program.Program) str:
+    var n = types.node(ts, ty)
+    if n.kind == types.TyKind.Void:
+        return "void"
+    if n.kind == types.TyKind.Bool:
+        return "bool"
+    if n.kind == types.TyKind.Str:
+        return "str"
+    if n.kind == types.TyKind.Rune:
+        return "rune"
+    if n.kind == types.TyKind.Int:
+        return types.int_name(n.n as types.IntKind)
+    if n.kind == types.TyKind.Float:
+        return types.float_name(n.n as types.FloatKind)
+    if n.kind == types.TyKind.Ref:
+        return "ref " + ty_text(ts, n.a, p)
+    if n.kind == types.TyKind.Ptr:
+        return "ptr(" + ty_text(ts, n.a, p) + ")"
+    if n.kind == types.TyKind.Vector:
+        return "vec(" + ty_text(ts, n.a, p) + ")"
+    if n.kind == types.TyKind.Future:
+        return "Future(" + ty_text(ts, n.a, p) + ")"
+    if n.kind == types.TyKind.Slice:
+        return "[]" + ty_text(ts, n.a, p)
+    if n.kind == types.TyKind.Chan:
+        return "chan(" + ty_text(ts, n.a, p) + ")"
+    if n.kind == types.TyKind.Atomic:
+        return "atomic(" + ty_text(ts, n.a, p) + ")"
+    if n.kind == types.TyKind.Lock:
+        return "lock(" + ty_text(ts, n.a, p) + ")"
+    if n.kind == types.TyKind.Fn:
+        var out = "fn("
+        for i in range(n.list.len):
+            if i > 0:
+                out = out + ", "
+            out = out + ty_text(ts, n.list[i], p)
+        return out + ") " + ty_text(ts, n.a, p)
+    if n.kind == types.TyKind.Struct:
+        if n.n >= 0 and n.n < p.structs.len:
+            var info = p.structs[n.n]
+            if info.args.len == 0:
+                return info.name
+            var out = info.name + "("
+            for i in range(info.args.len):
+                if i > 0:
+                    out = out + ", "
+                out = out + ty_text(ts, info.args[i], p)
+            return out + ")"
+        return types.display(ts, ty)
+    if n.kind == types.TyKind.Enum:
+        if n.n >= 0 and n.n < p.enums.len:
+            var info = p.enums[n.n]
+            if info.args.len == 0:
+                return info.name
+            var out = info.name + "("
+            for i in range(info.args.len):
+                if i > 0:
+                    out = out + ", "
+                out = out + ty_text(ts, info.args[i], p)
+            return out + ")"
+        return types.display(ts, ty)
+    if n.kind == types.TyKind.Array:
+        return "[" + ty_text(ts, n.a, p) + "; "
+            + util.int_text(n.n as i64) + "]"
+    if n.kind == types.TyKind.Tuple:
+        var out = "("
+        for i in range(n.list.len):
+            if i > 0:
+                out = out + ", "
+            out = out + ty_text(ts, n.list[i], p)
+        return out + ")"
+    return types.display(ts, ty)
+
+fn build_typed_index(p ref program.Program) ref TypedIndex:
+    var idx = typed_index_new()
+    for i in range(p.funcs.len):
+        collect_typed_function(p.funcs[i], p, idx)
+    return idx
+
+fn collect_typed_function(
+    f   ref typed.TFunction,
+    p   ref program.Program,
+    idx ref TypedIndex
+):
+    for i in range(f.params.len):
+        var param = f.params[i]
+        index_set_var(idx, param.var_id, param.name, param.ty)
+        index_add_hint(
+            idx,
+            param.span,
+            "```ocelot\n" + param.name + ": "
+            + ty_text(p.ts, param.ty, p) + "\n```\n\nParameter of `"
+            + f.name + "`"
+        )
+    for i in range(f.body.len):
+        walk_typed_stmt(f.body[i], p, idx)
+
+fn walk_typed_stmt(s ref typed.TStmt, p ref program.Program, idx ref TypedIndex):
+    if s == 0 as ref typed.TStmt:
+        return
+    if s.tag == typed.TStmtTag.Var:
+        if s.value != 0 as ref typed.TExpr:
+            walk_typed_expr(s.value, p, idx)
+        if s.unwrap != 0 as ref typed.TUnwrap:
+            for i in range(s.unwrap.else_body.len):
+                walk_typed_stmt(s.unwrap.else_body[i], p, idx)
+        index_set_var(idx, s.var_id, s.name, s.ty)
+        util.map_set(str)(
+            idx.decls,
+            span_key(s.span),
+            ty_text(p.ts, s.ty, p)
+        )
+    elif s.tag == typed.TStmtTag.Assign:
+        walk_typed_expr(s.target, p, idx)
+        walk_typed_expr(s.value, p, idx)
+    elif s.tag == typed.TStmtTag.Expr:
+        walk_typed_expr(s.value, p, idx)
+    elif s.tag == typed.TStmtTag.Return:
+        if s.value != 0 as ref typed.TExpr:
+            walk_typed_expr(s.value, p, idx)
+    elif s.tag == typed.TStmtTag.If:
+        walk_typed_expr(s.cond, p, idx)
+        for i in range(s.then_body.len):
+            walk_typed_stmt(s.then_body[i], p, idx)
+        for i in range(s.else_body.len):
+            walk_typed_stmt(s.else_body[i], p, idx)
+    elif s.tag == typed.TStmtTag.While:
+        walk_typed_expr(s.cond, p, idx)
+        for i in range(s.then_body.len):
+            walk_typed_stmt(s.then_body[i], p, idx)
+    elif s.tag == typed.TStmtTag.ForRange:
+        walk_typed_expr(s.lo, p, idx)
+        walk_typed_expr(s.hi, p, idx)
+        index_set_var(idx, s.var_id, "i", types.t_usize(p.ts))
+        util.map_set(str)(idx.decls, span_key(s.span), "usize")
+        for i in range(s.then_body.len):
+            walk_typed_stmt(s.then_body[i], p, idx)
+    elif s.tag == typed.TStmtTag.Match:
+        walk_typed_expr(s.value, p, idx)
+        for i in range(s.arms.len):
+            var arm = s.arms[i]
+            for j in range(arm.bindings.len):
+                var b = arm.bindings[j]
+                index_set_var(
+                    idx,
+                    b.var_id,
+                    "v" + util.int_text(b.var_id as i64),
+                    b.ty
+                )
+            for j in range(arm.body.len):
+                walk_typed_stmt(arm.body[j], p, idx)
+    elif s.tag == typed.TStmtTag.ParFor:
+        walk_typed_expr(s.lo, p, idx)
+        walk_typed_expr(s.hi, p, idx)
+        index_set_var(idx, s.var_id, "i", types.t_usize(p.ts))
+        util.map_set(str)(idx.decls, span_key(s.span), "usize")
+        for i in range(s.then_body.len):
+            walk_typed_stmt(s.then_body[i], p, idx)
+    elif s.tag == typed.TStmtTag.ParBlock:
+        for i in range(s.then_body.len):
+            if s.then_body[i].tag == typed.TStmtTag.Expr:
+                walk_typed_expr(s.then_body[i].value, p, idx)
+    elif s.tag == typed.TStmtTag.With:
+        walk_typed_expr(s.target, p, idx)
+        index_set_var(idx, s.var_id, s.name, s.ty)
+        util.map_set(str)(idx.decls, span_key(s.span), ty_text(p.ts, s.ty, p))
+        for i in range(s.then_body.len):
+            walk_typed_stmt(s.then_body[i], p, idx)
+    elif s.tag == typed.TStmtTag.Defer:
+        for i in range(s.then_body.len):
+            walk_typed_stmt(s.then_body[i], p, idx)
+    elif s.tag == typed.TStmtTag.Assert:
+        walk_typed_expr(s.cond, p, idx)
+
+fn walk_typed_expr(e ref typed.TExpr, p ref program.Program, idx ref TypedIndex):
+    if e == 0 as ref typed.TExpr:
+        return
+    var tk = types.kind(p.ts, e.ty)
+    if tk != types.TyKind.Infer and tk != types.TyKind.Never:
+        util.map_set(str)(
+            idx.types,
+            span_key(e.span),
+            ty_text(p.ts, e.ty, p)
+        )
+    var tag = e.tag
+    if tag == typed.TExprTag.Local:
+        var name = index_var_name(idx, e.var_id)
+        var vt = index_var_ty(idx, e.var_id)
+        if name != "" and vt >= 0:
+            index_add_hint(
+                idx,
+                e.span,
+                "```ocelot\n" + name + ": " + ty_text(p.ts, vt, p) + "\n```"
+            )
+        return
+    if tag == typed.TExprTag.Field:
+        if e.struct_id >= 0 and e.struct_id < p.structs.len:
+            var info = p.structs[e.struct_id]
+            if e.field >= 0 and e.field < info.fields.len:
+                var fld = info.fields[e.field]
+                index_add_hint(
+                    idx,
+                    e.span,
+                    "```ocelot\n" + fld.name + ": "
+                    + ty_text(p.ts, fld.ty, p) + "\n```\n\nField of `"
+                    + info.name + "`"
+                )
+        walk_typed_expr(e.a, p, idx)
+        return
+    if tag == typed.TExprTag.Tuple or tag == typed.TExprTag.List
+        or tag == typed.TExprTag.StructNew or tag == typed.TExprTag.NewStruct:
+        for i in range(e.list.len):
+            walk_typed_expr(e.list[i], p, idx)
+        return
+    if tag == typed.TExprTag.VectorLiteral:
+        for i in range(e.list.len):
+            walk_typed_expr(e.list[i], p, idx)
+        return
+    if tag == typed.TExprTag.Unary or tag == typed.TExprTag.Cast
+        or tag == typed.TExprTag.Deref or tag == typed.TExprTag.NewEnum
+        or tag == typed.TExprTag.EnumTag or tag == typed.TExprTag.EnumPayload
+        or tag == typed.TExprTag.Try or tag == typed.TExprTag.VectorNew
+        or tag == typed.TExprTag.VectorPop or tag == typed.TExprTag.VectorLen
+        or tag == typed.TExprTag.VectorClear or tag == typed.TExprTag.SliceNew
+        or tag == typed.TExprTag.SliceLen or tag == typed.TExprTag.StrLen
+        or tag == typed.TExprTag.AtomicNew or tag == typed.TExprTag.AtomicLoad
+        or tag == typed.TExprTag.LockNew or tag == typed.TExprTag.LockGet
+        or tag == typed.TExprTag.ChanNew or tag == typed.TExprTag.ChanRecv
+        or tag == typed.TExprTag.BufAlloc or tag == typed.TExprTag.BufLen
+        or tag == typed.TExprTag.IoFile or tag == typed.TExprTag.ChanClose
+        or tag == typed.TExprTag.ChanLen or tag == typed.TExprTag.Spawn
+        or tag == typed.TExprTag.Join:
+        walk_typed_expr(e.a, p, idx)
+        return
+    if tag == typed.TExprTag.Binary or tag == typed.TExprTag.Index
+        or tag == typed.TExprTag.GetOption or tag == typed.TExprTag.VectorGet
+        or tag == typed.TExprTag.SliceGet or tag == typed.TExprTag.AtomicStore
+        or tag == typed.TExprTag.LockSet or tag == typed.TExprTag.ChanSend
+        or tag == typed.TExprTag.BufIndex:
+        walk_typed_expr(e.a, p, idx)
+        walk_typed_expr(e.b, p, idx)
+        return
+    if tag == typed.TExprTag.Call or tag == typed.TExprTag.IndirectCall:
+        for i in range(e.list.len):
+            walk_typed_expr(e.list[i], p, idx)
+        return
+    if tag == typed.TExprTag.EnumNew:
+        if e.a != 0 as ref typed.TExpr:
+            walk_typed_expr(e.a, p, idx)
+        return
+    if tag == typed.TExprTag.VectorPush:
+        walk_typed_expr(e.a, p, idx)
+        walk_typed_expr(e.b, p, idx)
+        return
+    if tag == typed.TExprTag.VectorSet:
+        walk_typed_expr(e.a, p, idx)
+        walk_typed_expr(e.b, p, idx)
+        if e.list.len > 0:
+            walk_typed_expr(e.list[0], p, idx)
+        return
+    if tag == typed.TExprTag.LockUpdate:
+        walk_typed_expr(e.a, p, idx)
+        walk_typed_expr(e.b, p, idx)
+        return
+
+fn add_declaration_hints(idx ref TypedIndex, m ref ast.Module, file i32):
+    for i in range(m.items.len):
+        var item = m.items[i]
+        if item.tag == ast.ItemTag.Fn:
+            if item.has_body:
+                add_decl_stmts(idx, item.body, file)
+        elif item.tag == ast.ItemTag.Test:
+            add_decl_stmts(idx, item.body, file)
+        elif item.tag == ast.ItemTag.TopIf:
+            for j in range(item.branches.len):
+                add_decl_stmts(idx, item.branches[j].block.stmts, file)
+            if item.else_block != 0 as ref ast.TopBlock:
+                add_decl_stmts(idx, item.else_block.stmts, file)
+    add_decl_stmts(idx, m.stmts, file)
+
+fn add_decl_stmts(idx ref TypedIndex, stmts vec(ref ast.Stmt), file i32):
+    for i in range(stmts.len):
+        var stmt = stmts[i]
+        if stmt.tag == ast.StmtTag.Var:
+            var key = span_key(stmt.span)
+            if util.map_has(str)(idx.decls, key):
+                var ty = util.map_get_or(str)(idx.decls, key, "")
+                index_add_hint(
+                    idx,
+                    stmt.name_span,
+                    "```ocelot\n" + stmt.name + ": " + ty
+                    + "\n```\n\nLocal variable"
+                )
+        elif stmt.tag == ast.StmtTag.For or stmt.tag == ast.StmtTag.ParFor:
+            var key = span_key(stmt.span)
+            if util.map_has(str)(idx.decls, key):
+                var ty = util.map_get_or(str)(idx.decls, key, "")
+                index_add_hint(
+                    idx,
+                    stmt.name_span,
+                    "```ocelot\n" + stmt.name + ": " + ty
+                    + "\n```\n\nLoop variable"
+                )
+            add_decl_stmts(idx, stmt.body, file)
+        elif stmt.tag == ast.StmtTag.StaticFor:
+            var key = span_key(stmt.name_span)
+            if util.map_has(str)(idx.decls, key):
+                var ty = util.map_get_or(str)(idx.decls, key, "")
+                index_add_hint(
+                    idx,
+                    stmt.name_span,
+                    "```ocelot\n" + stmt.name + ": " + ty
+                    + "\n```\n\nLoop variable"
+                )
+            add_decl_stmts(idx, stmt.body, file)
+        elif stmt.tag == ast.StmtTag.With:
+            var key = span_key(stmt.span)
+            if util.map_has(str)(idx.decls, key):
+                var ty = util.map_get_or(str)(idx.decls, key, "")
+                index_add_hint(
+                    idx,
+                    stmt.name_span,
+                    "```ocelot\n" + stmt.name + ": " + ty
+                    + "\n```\n\nLocked value"
+                )
+            add_decl_stmts(idx, stmt.body, file)
+        elif stmt.tag == ast.StmtTag.If or stmt.tag == ast.StmtTag.StaticIf:
+            for j in range(stmt.branches.len):
+                add_decl_stmts(idx, stmt.branches[j].body, file)
+            add_decl_stmts(idx, stmt.else_body, file)
+        elif stmt.tag == ast.StmtTag.While or stmt.tag == ast.StmtTag.Defer:
+            add_decl_stmts(idx, stmt.body, file)
+        elif stmt.tag == ast.StmtTag.Match:
+            for j in range(stmt.arms.len):
+                add_decl_stmts(idx, stmt.arms[j].body, file)
+
+fn typed_hover(analysis ref Analysis, offset i32) str:
+    var file = analysis.file
+    if file < 0:
+        return ""
+    var best = 0 as ref Hint
+    var best_len = 2147483647
+    for i in range(analysis.typed.hints.len):
+        var hint = analysis.typed.hints[i]
+        if hint.span.file != file:
+            continue
+        if hint.span.start <= offset and offset <= hint.span.end:
+            var length = hint.span.end - hint.span.start
+            if length < best_len:
+                best_len = length
+                best = hint
+    if best != 0 as ref Hint:
+        return best.text
+    return ""
+
+fn word_span_in(text str, start i32, end i32, word str) ast.Span:
+    var text_end = end
+    if text_end > text.len as i32:
+        text_end = text.len as i32
+    var limit = start
+    if limit < 0:
+        limit = 0
+    if text_end > limit:
+        var slice = util.str_sub(text, limit, text_end)
+        var at = util.str_index(slice, word)
+        if at >= 0:
+            return ast.Span(0, limit + at, limit + at + word.len as i32)
+    return ast.Span(0, start, start + word.len as i32)
+
+fn last_segment(name str) str:
+    var dot = -1
+    var p = name.ptr()
+    for i in range(name.len):
+        if p[i] == 46:
+            dot = i as i32
+    if dot >= 0:
+        return util.str_sub(name, dot + 1, name.len as i32)
+    return name
+
+fn item_name_span(text str, item ref ast.Item) ast.Span:
+    if item.tag == ast.ItemTag.Test:
+        var line = line_of(text, item.span.start)
+        var start = line_start_offset(text, line)
+        var end = line_end_offset(text, line)
+        var line_text = util.str_sub(text, start, end)
+        var at = util.str_index(line_text, item.name)
+        if at >= 0:
+            return ast.Span(item.span.file, start + at, start + at + item.name.len as i32)
+        return ast.Span(item.span.file, item.span.start, item.span.end)
+    var word = last_segment(item.name)
+    var line = line_of(text, item.span.start)
+    var start = item.span.start
+    var end = line_end_offset(text, line)
+    var sp = word_span_in(text, start, end, word)
+    return ast.Span(item.span.file, sp.start, sp.end)
+
+fn analysis_text(analysis ref Analysis, file i32) str:
+    if file >= 0 and file < analysis.texts.len:
+        return analysis.texts[file]
+    return ""
+
+fn analysis_path(analysis ref Analysis, file i32) str:
+    if file >= 0 and file < analysis.paths.len:
+        return analysis.paths[file]
+    return ""
+
+fn doc_comment(analysis ref Analysis, span ast.Span) str:
+    if span.file < 0 or span.file >= analysis.texts.len:
+        return ""
+    var text = analysis.texts[span.file]
+    if text == "":
+        return ""
+    var line = line_of(text, span.start)
+    var lines = vec(str)(0)
+    var i = 1
+    for i <= 32:
+        var raw = text_line(text, line + i)
+        var trimmed = string.trim(raw)
+        if util.starts_with(trimmed, "##"):
+            lines.push(string.trim(util.str_sub(trimmed, 2, trimmed.len as i32)))
+        else:
+            break
+        i += 1
+    if lines.len == 0:
+        return ""
+    return string.join(lines, "\n")
+
+fn type_expr_text(ty ref ast.TypeExpr) str:
+    if ty == 0 as ref ast.TypeExpr:
+        return ""
+    if ty.tag == ast.TypeTag.Name:
+        if ty.args.len == 0:
+            return ty.name
+        var parts = vec(str)(0)
+        for i in range(ty.args.len):
+            parts.push(type_expr_text(ty.args[i]))
+        return ty.name + "(" + string.join(parts, ", ") + ")"
+    if ty.tag == ast.TypeTag.Ref:
+        return "ref " + type_expr_text(ty.inner)
+    if ty.tag == ast.TypeTag.Slice:
+        return "[]" + type_expr_text(ty.inner)
+    if ty.tag == ast.TypeTag.Fn:
+        var parts = vec(str)(0)
+        for i in range(ty.params.len):
+            parts.push(type_expr_text(ty.params[i]))
+        var out = "fn(" + string.join(parts, ", ") + ")"
+        if ty.ret.tag != ast.TypeTag.None:
+            out = out + " -> " + type_expr_text(ty.ret)
+        return out
+    if ty.tag == ast.TypeTag.Infer:
+        return "_"
+    if ty.tag == ast.TypeTag.Value:
+        return util.int_text(ty.value)
+    return ""
+
+fn symbols_for(analysis ref Analysis) vec(ref Symbol):
+    var out = vec(ref Symbol)(0)
+    if !analysis.has_ast or analysis.ast == 0 as ref ast.Module:
+        return out
+    collect_symbols(analysis.ast, analysis, out)
+    return out
+
+fn collect_method(
+    methods vec(ref ast.Item),
+    analysis ref Analysis,
+    container str,
+    out vec(ref Symbol)
+):
+    for i in range(methods.len):
+        var method = methods[i]
+        var parts = vec(str)(0)
+        for j in range(method.params.len):
+            var p = method.params[j]
+            var variadic = ""
+            if p.variadic:
+                variadic = "..."
+            parts.push(p.name + variadic + " " + type_expr_text(p.ty))
+        var ret = ""
+        if method.ret.tag != ast.TypeTag.None:
+            ret = " " + type_expr_text(method.ret)
+        var signature = "fn " + method.name + "(" + string.join(parts, ", ") + ")"
+            + ret
+        var text = analysis_text(analysis, method.span.file)
+        var selection = item_name_span(text, method)
+        var doc = doc_comment(analysis, selection)
+        out.push(
+            make Symbol(
+                method.name,
+                6,
+                selection,
+                signature,
+                signature,
+                doc,
+                doc != "",
+                container,
+                parts
+            )
+        )
+
+fn collect_symbols(
+    m        ref ast.Module,
+    analysis ref Analysis,
+    out      vec(ref Symbol)
+):
+    for i in range(m.items.len):
+        var item = m.items[i]
+        var text = analysis_text(analysis, item.span.file)
+        if item.tag == ast.ItemTag.Fn:
+            var parts = vec(str)(0)
+            for j in range(item.params.len):
+                var p = item.params[j]
+                var variadic = ""
+                if p.variadic:
+                    variadic = "..."
+                parts.push(p.name + variadic + " " + type_expr_text(p.ty))
+            var ret = ""
+            if item.ret.tag != ast.TypeTag.None:
+                ret = " " + type_expr_text(item.ret)
+            var prefix = ""
+            if item.is_pure:
+                prefix = "pure "
+            var signature = prefix + "fn " + item.name + "("
+                + string.join(parts, ", ") + ")" + ret
+            var selection = item_name_span(text, item)
+            var doc = doc_comment(analysis, selection)
+            out.push(
+                make Symbol(
+                    item.name,
+                    12,
+                    selection,
+                    signature,
+                    signature,
+                    doc,
+                    doc != "",
+                    "",
+                    parts
+                )
+            )
+        elif item.tag == ast.ItemTag.Const:
+            var ty = ""
+            if item.ty.tag != ast.TypeTag.None:
+                ty = ": " + type_expr_text(item.ty)
+            var prefix = ""
+            if item.is_exported:
+                prefix = "export "
+            var signature = prefix + "const " + item.name + ty
+            var selection = item_name_span(text, item)
+            var doc = doc_comment(analysis, selection)
+            out.push(
+                make Symbol(
+                    item.name,
+                    14,
+                    selection,
+                    signature,
+                    signature,
+                    doc,
+                    doc != "",
+                    "",
+                    vec(str)(0)
+                )
+            )
+        elif item.tag == ast.ItemTag.Struct:
+            var signature = "type " + item.name
+            var selection = item_name_span(text, item)
+            var doc = doc_comment(analysis, selection)
+            out.push(
+                make Symbol(
+                    item.name,
+                    23,
+                    selection,
+                    signature,
+                    signature,
+                    doc,
+                    doc != "",
+                    "",
+                    vec(str)(0)
+                )
+            )
+            for j in range(item.fields.len):
+                var fld = item.fields[j]
+                var fsig = fld.name + ": " + type_expr_text(fld.ty)
+                var fsel = ast.Span(fld.span.file, fld.span.start, fld.span.end)
+                out.push(
+                    make Symbol(
+                        item.name + "." + fld.name,
+                        8,
+                        fsel,
+                        fsig,
+                        fsig,
+                        "",
+                        false,
+                        item.name,
+                        vec(str)(0)
+                    )
+                )
+        elif item.tag == ast.ItemTag.Enum:
+            var signature = "enum " + item.name
+            var selection = item_name_span(text, item)
+            var doc = doc_comment(analysis, selection)
+            out.push(
+                make Symbol(
+                    item.name,
+                    10,
+                    selection,
+                    signature,
+                    signature,
+                    doc,
+                    doc != "",
+                    "",
+                    vec(str)(0)
+                )
+            )
+            for j in range(item.variants.len):
+                var v = item.variants[j]
+                var payload = ""
+                if v.payload.tag != ast.TypeTag.None:
+                    payload = "(" + type_expr_text(v.payload) + ")"
+                var vsig = v.name + payload
+                out.push(
+                    make Symbol(
+                        item.name + "." + v.name,
+                        22,
+                        v.span,
+                        vsig,
+                        vsig,
+                        "",
+                        false,
+                        item.name,
+                        vec(str)(0)
+                    )
+                )
+        elif item.tag == ast.ItemTag.Trait:
+            var signature = "trait " + item.name
+            var selection = item_name_span(text, item)
+            var doc = doc_comment(analysis, selection)
+            out.push(
+                make Symbol(
+                    item.name,
+                    11,
+                    selection,
+                    signature,
+                    signature,
+                    doc,
+                    doc != "",
+                    "",
+                    vec(str)(0)
+                )
+            )
+            collect_method(item.methods, analysis, item.name, out)
+        elif item.tag == ast.ItemTag.Inst:
+            collect_method(item.methods, analysis, item.name, out)
+        elif item.tag == ast.ItemTag.Extern:
+            var parts = vec(str)(0)
+            for j in range(item.params.len):
+                var p = item.params[j]
+                parts.push(p.name + " " + type_expr_text(p.ty))
+            var ret = ""
+            if item.ret.tag != ast.TypeTag.None:
+                ret = " " + type_expr_text(item.ret)
+            var signature = "extern fn " + item.name + "("
+                + string.join(parts, ", ") + ")" + ret
+            var selection = item_name_span(text, item)
+            var doc = doc_comment(analysis, selection)
+            out.push(
+                make Symbol(
+                    item.name,
+                    12,
+                    selection,
+                    signature,
+                    signature,
+                    doc,
+                    doc != "",
+                    "",
+                    parts
+                )
+            )
+        elif item.tag == ast.ItemTag.Test:
+            var signature = "test " + item.name
+            var selection = item_name_span(text, item)
+            out.push(
+                make Symbol(
+                    item.name,
+                    12,
+                    selection,
+                    signature,
+                    signature,
+                    "",
+                    false,
+                    "",
+                    vec(str)(0)
+                )
+            )
+
+fn find_symbol(
+    symbols vec(ref Symbol),
+    name    str,
+    file    i32
+) ref Symbol:
+    var matches = vec(ref Symbol)(0)
+    for i in range(symbols.len):
+        if symbols[i].name == name:
+            matches.push(symbols[i])
+    if matches.len == 0:
+        var last = last_segment(name)
+        for i in range(symbols.len):
+            if symbols[i].name == last or last_segment(symbols[i].name) == last:
+                matches.push(symbols[i])
+    if matches.len == 0:
+        return 0 as ref Symbol
+    if file >= 0:
+        for i in range(matches.len):
+            if matches[i].selection.file == file:
+                return matches[i]
+    return matches[0]
+
+fn builtin_help(name str) str:
+    if name == "i8" or name == "i16" or name == "i32" or name == "i64"
+        or name == "isize":
+        return "```ocelot\n" + name + "\n```\n\n`" + name
+            + "` is a signed integer type"
+    if name == "u8" or name == "u16" or name == "u32" or name == "u64"
+        or name == "usize":
+        return "```ocelot\n" + name + "\n```\n\n`" + name
+            + "` is an unsigned integer type"
+    if name == "f32" or name == "f64":
+        return "```ocelot\n" + name + "\n```\n\n`" + name
+            + "` is a floating-point type"
+    if name == "bool":
+        return "```ocelot\nbool\n```\n\n`bool` is `true` or `false`"
+    if name == "str":
+        return "```ocelot\nstr\n```\n\n`str` is an immutable, garbage-collected string"
+    if name == "rune":
+        return "```ocelot\nrune\n```\n\n`rune` is a Unicode scalar value"
+    if name == "void":
+        return "```ocelot\nvoid\n```\n\n`void` is the empty return type"
+    if name == "vec":
+        return "```ocelot\nvec\n```\n\n`vec(T)` is a growable vector"
+    if name == "atomic":
+        return "```ocelot\natomic\n```\n\n`atomic(T)` is a concurrently accessible cell"
+    if name == "lock":
+        return "```ocelot\nlock\n```\n\n`lock(T)` is a mutex-protected value"
+    if name == "chan":
+        return "```ocelot\nchan\n```\n\n`chan(T)` is a bounded channel"
+    if name == "Future":
+        return "```ocelot\nFuture\n```\n\n`Future(T)` is the result of a spawned task"
+    if name == "Option":
+        return "```ocelot\nOption\n```\n\n`Option(T)` is `Some(value)` or `None`"
+    if name == "Result":
+        return "```ocelot\nResult\n```\n\n`Result(T, E)` is `Fine(value)` or `Err(error)`"
+    if name == "print":
+        return "```ocelot\nfn print(value T)\n```\n\nPrint a value to standard output."
+    if name == "sqrt":
+        return "```ocelot\nfn sqrt(value f64) f64\n```\n\nSquare root."
+    if name == "abs":
+        return "```ocelot\nfn abs(value T) T\n```\n\nAbsolute value."
+    if name == "floor":
+        return "```ocelot\nfn floor(value f64) f64\n```\n\nRound down."
+    if name == "ceil":
+        return "```ocelot\nfn ceil(value f64) f64\n```\n\nRound up."
+    if name == "min":
+        return "```ocelot\nfn min(a T, b T) T\n```\n\nSmaller of two values."
+    if name == "max":
+        return "```ocelot\nfn max(a T, b T) T\n```\n\nLarger of two values."
+    if name == "panic":
+        return "```ocelot\nfn panic(message str) never\n```\n\nAbort with a message."
+    if name == "range":
+        return "```ocelot\nrange(end usize)\nrange(start usize, end usize)\n```\n\nLoop over a range of indices."
+    if name == ":embed" or name == "embed":
+        return "```ocelot\nconst value = :embed(\"path\")\n```\n\nEmbed a file into the program at compile time. The path is relative to the source file containing the call."
+    if name == ":build.version":
+        return "```ocelot\nconst version = :build.version()\n```\n\nRead the package version from `ocelot.toml` at compile time."
+    if name == ":build.platform":
+        return "```ocelot\nconst platform = :build.platform()\n```\n\nGet the target platform as `os-arch` at compile time."
+    if name == ":build.vcs_hash":
+        return "```ocelot\nconst hash = :build.vcs_hash()\n```\n\nGet the short hash of the project's current VCS revision at compile time."
+    if name == ":build.computed":
+        return "```ocelot\nconst value = :build.computed(\"name\")\n```\n\nRun a command from `[computed.attribs]` in `ocelot.toml` and capture its standard output at compile time."
+    return ""
+
+fn module_path_join(path str) str:
+    if common.is_dir(path):
+        return util.normalize_path(util.join_path(path, "mod.oc"))
+    if util.ends_with(path, ".oc"):
+        return util.normalize_path(path)
+    return util.normalize_path(path + ".oc")
+
+fn join_parts_path(dir str, parts vec(str), from i32) str:
+    var p = dir
+    for j in range(from, parts.len):
+        p = util.join_path(p, parts[j])
+    return p
+
+fn resolve_use(path str, item ref ast.Item) str:
+    if item.path.len == 0:
+        return ""
+    var dir = util.dirname(path)
+    if item.path[0] != "std":
+        var relative = module_path_join(join_parts_path(dir, item.path, 0))
+        if util.file_exists(relative):
+            return relative
+        var first = item.path[0]
+        var root = package.find_root(path)
+        if root == "":
+            return relative
+        var lookup = package.discover(root)
+        if lookup.project != 0 as ref package.Project:
+            var deps = package.dep_roots(lookup.project)
+            for i in range(deps.len):
+                var dep = deps[i]
+                if dep.name != first:
+                    continue
+                if item.path.len == 1:
+                    if dep.entry != "":
+                        return dep.entry
+                    return module_path_join(dep.root)
+                var target = join_parts_path(dep.root, item.path, 1)
+                return module_path_join(target)
+        return relative
+    var root = common.find_ocelib()
+    if root == "":
+        return ""
+    var target = join_parts_path(root, item.path, 1)
+    return module_path_join(target)
+
+fn use_at(
+    module ref ast.Module,
+    text   str,
+    offset i32,
+    path   str
+) ref UseHit:
+    for i in range(module.items.len):
+        var item = module.items[i]
+        if item.tag != ast.ItemTag.Use:
+            continue
+        var start = item.span.start
+        if start < 0:
+            start = 0
+        if start > text.len as i32:
+            start = text.len as i32
+        var line_start = 0
+        var p = text.ptr()
+        var j = start
+        for j > 0 and p[j - 1] != 10:
+            j -= 1
+        line_start = j
+        var line_end = start
+        for line_end < text.len as i32 and p[line_end] != 10:
+            line_end += 1
+        if line_start <= offset and offset <= line_end:
+            var target = resolve_use(path, item)
+            return make UseHit(true, item, target)
+    return make UseHit(false, 0 as ref ast.Item, "")
+
+fn identifier_span(text str, offset i32) ref Pair:
+    var p = text.ptr()
+    var n = text.len as i32
+    var at = offset
+    if at < 0:
+        at = 0
+    if at > n:
+        at = n
+    var start = at
+    for start > 0 and is_ident_byte(p[start - 1]):
+        start -= 1
+    var end = at
+    for end < n and is_ident_byte(p[end]):
+        end += 1
+    if start == end:
+        if at > 0 and is_ident_byte(p[at - 1]):
+            start = at - 1
+            end = at
+        else:
+            return make Pair(-1, -1)
+    return make Pair(start, end)
+
+fn identifier_at(text str, offset i32) ref Pair:
+    return identifier_span(text, offset)
+
+fn is_ident_byte(b u8) bool:
+    return util.is_alnum(b) or b >= 128
+
+fn dotted_name(text str, start i32, end i32) str:
+    var p = text.ptr()
+    var n = text.len as i32
+    var left = start
+    for true:
+        var cursor = left
+        for cursor > 0 and (p[cursor - 1] == 32 or p[cursor - 1] == 9):
+            cursor -= 1
+        if cursor == 0 or p[cursor - 1] != 46:
+            break
+        cursor -= 1
+        for cursor > 0 and (p[cursor - 1] == 32 or p[cursor - 1] == 9):
+            cursor -= 1
+        var part_start = cursor
+        for part_start > 0 and is_ident_byte(p[part_start - 1]):
+            part_start -= 1
+        if part_start == cursor:
+            break
+        left = part_start
+    var right = end
+    for true:
+        var cursor = right
+        for cursor < n and (p[cursor] == 32 or p[cursor] == 9):
+            cursor += 1
+        if cursor >= n or p[cursor] != 46:
+            break
+        cursor += 1
+        for cursor < n and (p[cursor] == 32 or p[cursor] == 9):
+            cursor += 1
+        var part_start = cursor
+        for cursor < n and is_ident_byte(p[cursor]):
+            cursor += 1
+        if cursor == part_start:
+            break
+        right = cursor
+    if left == start and right == end:
+        return ""
+    return string.trim(util.str_sub(text, left, right))
+
+fn ensure_document(s ref Server, uri str) i32:
+    var index = doc_index(s, uri)
+    if index >= 0:
+        return index
+    var path = uri_to_path(uri)
+    if path == "" or path == uri and !util.file_exists(path):
+        return -1
+    var text = util.read_text(path) else:
+        return -1
+    update_document(s, uri, path, text, 0)
+    return doc_index(s, uri)
+
+fn doc_index(s ref Server, uri str) i32:
+    for i in range(s.docs.len):
+        if s.docs[i].uri == uri:
+            return i as i32
+    return -1
+
+fn host_os() str:
+    static if target.os == "macos":
+        return "darwin"
+    else:
+        return target.os
+
+fn host_arch() str:
+    static if target.arch == "aarch64":
+        return "arm64"
+    else:
+        return target.arch
+
+fn deps_for(path str) vec(ref loader.DepRoot):
+    var root = package.find_root(path)
+    if root == "":
+        return loader.dep_root_vec()
+    var lookup = package.discover(root)
+    if lookup.project == 0 as ref package.Project:
+        return loader.dep_root_vec()
+    return package.dep_roots(lookup.project)
+
+fn build_env_for(path str) ref build.BuildEnv:
+    var root = package.find_root(path)
+    if root == "":
+        return 0 as ref build.BuildEnv
+    var lookup = package.discover(root)
+    if lookup.project == 0 as ref package.Project:
+        return 0 as ref build.BuildEnv
+    return build.env_new(
+        lookup.project.manifest,
+        lookup.project.root,
+        host_os(),
+        host_arch()
+    )
+
+fn parse_text(text str) ref ast.Module:
+    var d = diag.diags_new()
+    var tokens = lexer.lex(0, text, d)
+    return parser.parse(0, tokens, d)
+
+fn overlay_paths_for(s ref Server, path str) vec(str):
+    var out = vec(str)(0)
+    for i in range(s.docs.len):
+        if !same_path(s.docs[i].path, path):
+            out.push(s.docs[i].path)
+    out.push(path)
+    return out
+
+fn overlay_texts_for(s ref Server, path str, text str) vec(str):
+    var out = vec(str)(0)
+    for i in range(s.docs.len):
+        if !same_path(s.docs[i].path, path):
+            out.push(s.docs[i].text)
+    out.push(text)
+    return out
+
+fn find_loaded_file(paths vec(str), path str) i32:
+    for i in range(paths.len):
+        if same_path(paths[i], path):
+            return i as i32
+    return -1
+
+fn analysis_new() ref Analysis:
+    return make Analysis(
+        false,
+        0 as ref ast.Module,
+        vec(str)(0),
+        vec(str)(0),
+        diag.diags_new(),
+        typed_index_new(),
+        -1
+    )
+
+fn update_document(
+    s       ref Server,
+    uri     str,
+    path_in str,
+    text    str,
+    version i64
+):
+    var path = absolute_path(path_in)
+    var d = diag.diags_new()
+    var deps = deps_for(path)
+    var opaths = overlay_paths_for(s, path)
+    var otexts = overlay_texts_for(s, path, text)
+    var loaded = loader.load_with_overlay(
+        path,
+        d,
+        host_os(),
+        host_arch(),
+        deps,
+        opaths,
+        otexts
+    )
+    var file = find_loaded_file(loaded.paths, path)
+    var module_name = module_path_name(path)
+    var env = build_env_for(path)
+    var prog = 0 as ref program.Program
+    if loaded.module != 0 as ref ast.Module:
+        prog = checker.check_document(
+            loaded.module,
+            module_name,
+            host_os(),
+            host_arch(),
+            loaded.paths,
+            d,
+            env
+        )
+    var idx = typed_index_new()
+    if prog != 0 as ref program.Program:
+        idx = build_typed_index(prog)
+    var direct = parse_text(text)
+    if file >= 0:
+        add_declaration_hints(idx, direct, file)
+    var analysis = make Analysis(
+        loaded.module != 0 as ref ast.Module,
+        loaded.module,
+        loaded.paths,
+        loaded.texts,
+        d,
+        idx,
+        file
+    )
+    var index = doc_index(s, uri)
+    if index >= 0:
+        s.docs[index as usize].path = path
+        s.docs[index as usize].text = text
+        s.docs[index as usize].version = version
+        s.docs[index as usize].analysis = analysis
+        s.docs[index as usize].direct = direct
+    else:
+        s.docs.push(make Document(uri, path, text, version, analysis, direct))
+    publish_document(s, uri)
+
+fn publish_document(s ref Server, uri str):
+    var index = doc_index(s, uri)
+    if index < 0:
+        return
+    var doc = s.docs[index as usize]
+    var out_paths = vec(str)(0)
+    var out_diags = vec(vec(json.Value))(0)
+    for i in range(doc.analysis.diagnostics.items.len):
+        var item = doc.analysis.diagnostics.items[i]
+        var out = lsp_diagnostic(item, doc.analysis, doc.path)
+        var at = -1
+        for j in range(out_paths.len):
+            if same_path(out_paths[j], out.path):
+                at = j as i32
+                break
+        if at < 0:
+            at = out_paths.len as i32
+            out_paths.push(out.path)
+            out_diags.push(vec(json.Value)(0))
+        out_diags[at as usize].push(out.value)
+    var found_fallback = false
+    for j in range(out_paths.len):
+        if same_path(out_paths[j], doc.path):
+            found_fallback = true
+    if !found_fallback:
+        out_paths.push(doc.path)
+        out_diags.push(vec(json.Value)(0))
+    for i in range(out_paths.len):
+        publish_json(path_to_uri(out_paths[i]), out_diags[i])
+
+fn publish_json(uri str, diagnostics vec(json.Value)):
+    var params = object()
+    field(params, "uri", str_value(uri))
+    field(params, "diagnostics", array_value(diagnostics))
+    send(notification("textDocument/publishDiagnostics", obj(params)))
+
+fn lsp_diagnostic(
+    item     ref diag.Diagnostic,
+    analysis ref Analysis,
+    fallback str
+) ref DiagOut:
+    var path = fallback
+    var range = range_offsets("", 0, 0)
+    var has_span = false
+    var span = item.span
+    if span.file < 0:
+        if item.labels.len > 0:
+            span = item.labels[0].span
+    if span.file >= 0 and span.file < analysis.texts.len:
+        path = analysis_path(analysis, span.file)
+        range = range_offsets(analysis.texts[span.file], span.start, span.end)
+        has_span = true
+    var severity = 1
+    if item.severity == diag.Severity.Warning:
+        severity = 2
+    elif item.severity == diag.Severity.Note:
+        severity = 3
+    var message = item.message
+    for i in range(item.notes.len):
+        message = message + "\nnote: " + item.notes[i]
+    if item.help != "":
+        message = message + "\nhelp: " + item.help
+    var related = vec(json.Value)(0)
+    if has_span:
+        for i in range(item.labels.len):
+            var label = item.labels[i]
+            var lf = label.span.file
+            if lf < 0 or lf >= analysis.texts.len:
+                continue
+            var location = object()
+            field(
+                location,
+                "uri",
+                str_value(path_to_uri(analysis_path(analysis, lf)))
+            )
+            field(
+                location,
+                "range",
+                range_offsets(
+                    analysis.texts[lf],
+                    label.span.start,
+                    label.span.end
+                )
+            )
+            var rel = object()
+            field(rel, "location", obj(location))
+            field(rel, "message", str_value(label.message))
+            related.push(obj(rel))
+    var fields = object()
+    field(fields, "range", range)
+    field(fields, "severity", int_value(severity))
+    field(fields, "code", str_value(item.code))
+    field(fields, "source", str_value("ocelot"))
+    field(fields, "message", str_value(message))
+    field(fields, "relatedInformation", array_value(related))
+    return make DiagOut(path, obj(fields))
+
+fn did_open(s ref Server, params json.Value):
+    var doc = member(params, "textDocument")
+    var uri = text_of(member(doc, "uri"))
+    if uri == "":
+        return
+    var path = uri_to_path(uri)
+    var text = text_of(member(doc, "text"))
+    var version = int_of(member(doc, "version"), 0)
+    update_document(s, uri, path, text, version as i64)
+
+fn did_change(s ref Server, params json.Value):
+    var doc = member(params, "textDocument")
+    var uri = text_of(member(doc, "uri"))
+    if uri == "":
+        return
+    var index = doc_index(s, uri)
+    if index < 0:
+        return
+    var version = int_of(member(doc, "version"), 0)
+    var text = s.docs[index as usize].text
+    var path = s.docs[index as usize].path
+    var changes = array_of(member(params, "contentChanges"))
+    for i in range(changes.len):
+        var change = changes[i]
+        var range = member(change, "range")
+        var replacement = text_of(member(change, "text"))
+        if is_null(range):
+            text = replacement
+        else:
+            var start = position_to_offset(text, member(range, "start"))
+            var end = position_to_offset(text, member(range, "end"))
+            if start > text.len as i32:
+                start = text.len as i32
+            if end > text.len as i32:
+                end = text.len as i32
+            if end < start:
+                end = start
+            text = util.str_sub(text, 0, start) + replacement
+                + util.str_sub(text, end, text.len as i32)
+    update_document(s, uri, path, text, version as i64)
+
+fn did_save(s ref Server, params json.Value):
+    var doc = member(params, "textDocument")
+    var uri = text_of(member(doc, "uri"))
+    if uri == "":
+        return
+    var index = ensure_document(s, uri)
+    if index < 0:
+        return
+    var text = member(params, "text")
+    var value = s.docs[index as usize].text
+    if !is_null(text):
+        value = text_of(text)
+    var path = s.docs[index as usize].path
+    var version = s.docs[index as usize].version
+    update_document(s, uri, path, value, version)
+
+fn did_close(s ref Server, params json.Value):
+    var doc = member(params, "textDocument")
+    var uri = text_of(member(doc, "uri"))
+    if uri == "":
+        return
+    var index = doc_index(s, uri)
+    if index >= 0:
+        var kept = vec(ref Document)(0)
+        for i in range(s.docs.len):
+            if i != index:
+                kept.push(s.docs[i])
+        s.docs = kept
+    publish_json(uri, vec(json.Value)(0))
+
+fn request_position(params json.Value) ref Pair:
+    var doc = member(params, "textDocument")
+    var uri = text_of(member(doc, "uri"))
+    if uri == "":
+        return 0 as ref Pair
+    var position = member(params, "position")
+    if is_null(position):
+        return 0 as ref Pair
+    return make Pair(0, 0)
+
+fn hover_result(text str, offset i32, value str) json.Value:
+    var span = identifier_span(text, offset)
+    var start = offset
+    var end = offset
+    if span.open >= 0:
+        start = span.open
+        end = span.close
+    var contents = object()
+    field(contents, "kind", str_value("markdown"))
+    field(contents, "value", str_value(value))
+    var fields = object()
+    field(fields, "contents", obj(contents))
+    field(fields, "range", range_offsets(text, start, end))
+    return obj(fields)
+
+fn hover(s ref Server, params json.Value) json.Value:
+    var docv = member(params, "textDocument")
+    var uri = text_of(member(docv, "uri"))
+    if uri == "":
+        return null_value()
+    var index = ensure_document(s, uri)
+    if index < 0:
+        return null_value()
+    var doc = s.docs[index as usize]
+    var text = doc.text
+    var offset = position_to_offset(text, member(params, "position"))
+    var hit = use_at(doc.direct, text, offset, doc.path)
+    if hit.found:
+        var value = "```ocelot\nuse " + string.join(hit.item.path, "/")
+            + "\n```"
+        if hit.target != "":
+            value = value + "\n\nModule: `" + hit.target + "`"
+        else:
+            value = value + "\n\nModule not found."
+        return hover_result(text, offset, value)
+    var span = identifier_span(text, offset)
+    if span.open < 0:
+        return null_value()
+    var token = util.str_sub(text, span.open, span.close)
+    var dotted = dotted_name(text, span.open, span.close)
+    var name = token
+    if dotted != "":
+        name = dotted
+    var hint = typed_hover(doc.analysis, offset)
+    if hint != "":
+        return hover_result(text, offset, hint)
+    var symbols = symbols_for(doc.analysis)
+    var sym = find_symbol(symbols, name, doc.analysis.file)
+    if sym != 0 as ref Symbol:
+        var value = "```ocelot\n" + sym.signature + "\n```"
+        if sym.detail != "" and sym.detail != sym.signature:
+            value = value + "\n\n" + sym.detail
+        if sym.has_doc:
+            value = value + "\n\n" + sym.doc
+        return hover_result(text, offset, value)
+    var help = builtin_help(name)
+    if help != "":
+        return hover_result(text, offset, help)
+    return null_value()
+
+fn location_for_span(analysis ref Analysis, span ast.Span) json.Value:
+    if span.file >= 0 and span.file < analysis.paths.len:
+        var text = ""
+        if span.file < analysis.texts.len:
+            text = analysis.texts[span.file]
+        return location_object(
+            analysis_path(analysis, span.file),
+            text,
+            span.start,
+            span.end
+        )
+    return null_value()
+
+fn location_in_file(path str, start i32, end i32) json.Value:
+    var text = ""
+    match util.read_text(path):
+        Some(value):
+            text = value
+        None:
+            pass
+    return location_object(path, text, start, end)
+
+fn definition(s ref Server, params json.Value) json.Value:
+    var docv = member(params, "textDocument")
+    var uri = text_of(member(docv, "uri"))
+    if uri == "":
+        return null_value()
+    var index = ensure_document(s, uri)
+    if index < 0:
+        return null_value()
+    var doc = s.docs[index as usize]
+    var text = doc.text
+    var offset = position_to_offset(text, member(params, "position"))
+    var hit = use_at(doc.direct, text, offset, doc.path)
+    if hit.found:
+        if hit.target != "":
+            var items = vec(json.Value)(0)
+            items.push(location_in_file(hit.target, 0, 0))
+            return array_value(items)
+        return null_value()
+    var span = identifier_span(text, offset)
+    if span.open < 0:
+        return null_value()
+    var token = util.str_sub(text, span.open, span.close)
+    var dotted = dotted_name(text, span.open, span.close)
+    var name = token
+    if dotted != "":
+        name = dotted
+    var symbols = symbols_for(doc.analysis)
+    var sym = find_symbol(symbols, name, doc.analysis.file)
+    if sym != 0 as ref Symbol:
+        var items = vec(json.Value)(0)
+        items.push(location_for_span(doc.analysis, sym.selection))
+        return array_value(items)
+    var local = local_definition(doc.direct, text, offset, token)
+    if local.found:
+        var items = vec(json.Value)(0)
+        if doc.analysis.file >= 0:
+            var lspan = ast.Span(doc.analysis.file, local.span.start, local.span.end)
+            items.push(location_for_span(doc.analysis, lspan))
+        else:
+            items.push(location_in_file(doc.path, local.span.start, local.span.end))
+        return array_value(items)
+    return null_value()
+
+fn callee_call_at(text str, offset i32) ref CallSite:
+    var p = text.ptr()
+    var n = text.len as i32
+    var at = offset
+    if at < 0:
+        at = 0
+    if at > n:
+        at = n
+    var depth = 0
+    var open_pos = -1
+    var index = at
+    for index > 0:
+        index -= 1
+        var b = p[index]
+        if b == 41 or b == 93 or b == 125:
+            depth += 1
+        elif b == 40:
+            if depth == 0:
+                open_pos = index
+                break
+            depth -= 1
+        elif b == 91 or b == 123:
+            if depth > 0:
+                depth -= 1
+    if open_pos < 0:
+        return make CallSite(false, "", 0)
+    var cursor = open_pos
+    for cursor > 0 and (p[cursor - 1] == 32 or p[cursor - 1] == 9):
+        cursor -= 1
+    var end = cursor
+    for cursor > 0 and (is_ident_byte(p[cursor - 1]) or p[cursor - 1] == 46
+        or p[cursor - 1] == 32 or p[cursor - 1] == 9):
+        cursor -= 1
+    var name = string.trim(util.str_sub(text, cursor, end))
+    if name == "":
+        return make CallSite(false, "", 0)
+    var active = count_arguments(text, open_pos + 1, at)
+    return make CallSite(true, name, active)
+
+fn count_arguments(text str, start i32, end i32) i32:
+    var p = text.ptr()
+    var limit = end
+    if limit > text.len as i32:
+        limit = text.len as i32
+    var depth = 0
+    var count = 0
+    var in_string = false
+    var in_char = false
+    var escaped = false
+    var index = start
+    for index < limit:
+        var b = p[index]
+        if in_string or in_char:
+            if escaped:
+                escaped = false
+            elif b == 92:
+                escaped = true
+            elif (in_string and b == 34) or (in_char and b == 39):
+                in_string = false
+                in_char = false
+            index += 1
+            continue
+        if b == 34:
+            in_string = true
+        elif b == 39:
+            in_char = true
+        elif b == 35:
+            for index < limit and p[index] != 10:
+                index += 1
+            continue
+        elif b == 40 or b == 91 or b == 123:
+            depth += 1
+        elif b == 41 or b == 93 or b == 125:
+            if depth > 0:
+                depth -= 1
+        elif b == 44 and depth == 0:
+            count += 1
+        index += 1
+    return count
+
+fn signature_help(s ref Server, params json.Value) json.Value:
+    var docv = member(params, "textDocument")
+    var uri = text_of(member(docv, "uri"))
+    if uri == "":
+        return null_value()
+    var index = ensure_document(s, uri)
+    if index < 0:
+        return null_value()
+    var doc = s.docs[index as usize]
+    var text = doc.text
+    var offset = position_to_offset(text, member(params, "position"))
+    var call = callee_call_at(text, offset)
+    if !call.found:
+        return null_value()
+    var symbols = symbols_for(doc.analysis)
+    var sym = find_symbol(symbols, call.name, doc.analysis.file)
+    if sym == 0 as ref Symbol:
+        return null_value()
+    if sym.params.len == 0 and util.str_index(sym.signature, "(") < 0:
+        return null_value()
+    var active = call.active
+    if sym.params.len > 0 and active > sym.params.len - 1:
+        active = sym.params.len - 1
+    if active < 0:
+        active = 0
+    var parameters = vec(json.Value)(0)
+    for i in range(sym.params.len):
+        var param = object()
+        field(param, "label", str_value(sym.params[i]))
+        parameters.push(obj(param))
+    var signature_obj = object()
+    field(signature_obj, "label", str_value(sym.signature))
+    field(signature_obj, "parameters", array_value(parameters))
+    var signature = obj(signature_obj)
+    if sym.has_doc:
+        var docobj = object()
+        field(docobj, "kind", str_value("markdown"))
+        field(docobj, "value", str_value(sym.doc))
+        var with_doc = object()
+        field(with_doc, "label", str_value(sym.signature))
+        field(with_doc, "documentation", obj(docobj))
+        field(with_doc, "parameters", array_value(parameters))
+        signature = obj(with_doc)
+    var signatures = vec(json.Value)(0)
+    signatures.push(signature)
+    var result = object()
+    field(result, "signatures", array_value(signatures))
+    field(result, "activeSignature", int_value(0))
+    field(result, "activeParameter", int_value(active))
+    return obj(result)
+
+fn stmt_start(s ref ast.Stmt) i32:
+    return s.span.start
+
+fn stmt_end_offset(text str, s ref ast.Stmt) i32:
+    var line = line_of(text, s.span.start)
+    return line_end_offset(text, statement_end_line(text, line))
+
+fn block_contains_stmts(stmts vec(ref ast.Stmt), text str, offset i32) bool:
+    if stmts.len == 0:
+        return false
+    if stmt_start(stmts[0]) > offset:
+        return false
+    return offset <= stmt_end_offset(text, stmts[stmts.len - 1])
+
+fn local_definition(
+    module ref ast.Module,
+    text   str,
+    offset i32,
+    name   str
+) ref SpanRef:
+    var best = make SpanRef(false, ast.Span(0, 0, 0))
+    for i in range(module.items.len):
+        var item = module.items[i]
+        if item.tag == ast.ItemTag.Fn:
+            if !block_contains_stmts(item.body, text, offset):
+                continue
+            for j in range(item.params.len):
+                if item.params[j].name == name:
+                    best = make SpanRef(true, item.params[j].span)
+            local_in_stmts(item.body, text, offset, name, best)
+        elif item.tag == ast.ItemTag.Test:
+            if block_contains_stmts(item.body, text, offset):
+                local_in_stmts(item.body, text, offset, name, best)
+        elif item.tag == ast.ItemTag.TopIf:
+            for j in range(item.branches.len):
+                if block_contains_stmts(item.branches[j].block.stmts, text, offset):
+                    local_in_stmts(item.branches[j].block.stmts, text, offset, name, best)
+            if item.else_block != 0 as ref ast.TopBlock:
+                if block_contains_stmts(item.else_block.stmts, text, offset):
+                    local_in_stmts(item.else_block.stmts, text, offset, name, best)
+    local_in_stmts(module.stmts, text, offset, name, best)
+    return best
+
+fn local_in_stmts(
+    stmts  vec(ref ast.Stmt),
+    text   str,
+    offset i32,
+    name   str,
+    best   ref SpanRef
+):
+    for i in range(stmts.len):
+        var stmt = stmts[i]
+        if stmt_start(stmt) > offset:
+            break
+        if stmt.tag == ast.StmtTag.Var:
+            if stmt.name == name and stmt.name_span.start <= offset:
+                best.found = true
+                best.span = stmt.name_span
+        elif stmt.tag == ast.StmtTag.If or stmt.tag == ast.StmtTag.StaticIf:
+            var entered = false
+            for j in range(stmt.branches.len):
+                if block_contains_stmts(stmt.branches[j].body, text, offset):
+                    local_in_stmts(stmt.branches[j].body, text, offset, name, best)
+                    entered = true
+            if !entered:
+                local_in_stmts(stmt.else_body, text, offset, name, best)
+        elif stmt.tag == ast.StmtTag.While or stmt.tag == ast.StmtTag.Defer:
+            if block_contains_stmts(stmt.body, text, offset):
+                local_in_stmts(stmt.body, text, offset, name, best)
+        elif stmt.tag == ast.StmtTag.For or stmt.tag == ast.StmtTag.StaticFor
+            or stmt.tag == ast.StmtTag.ParFor:
+            if block_contains_stmts(stmt.body, text, offset):
+                if stmt.name == name and stmt.name_span.start <= offset:
+                    best.found = true
+                    best.span = stmt.name_span
+                local_in_stmts(stmt.body, text, offset, name, best)
+        elif stmt.tag == ast.StmtTag.With:
+            if block_contains_stmts(stmt.body, text, offset):
+                if stmt.name == name and stmt.name_span.start <= offset:
+                    best.found = true
+                    best.span = stmt.name_span
+                local_in_stmts(stmt.body, text, offset, name, best)
+        elif stmt.tag == ast.StmtTag.Match:
+            for j in range(stmt.arms.len):
+                var arm = stmt.arms[j]
+                if block_contains_stmts(arm.body, text, offset):
+                    if arm.pattern.tag == ast.PatternTag.Variant:
+                        for k in range(arm.pattern.names.len):
+                            if arm.pattern.names[k] == name
+                                and arm.pattern.span.start <= offset:
+                                best.found = true
+                                best.span = arm.pattern.span
+                    local_in_stmts(arm.body, text, offset, name, best)
+
+fn line_is_content(text str, line i32) bool:
+    var t = string.trim(text_line(text, line))
+    return t != "" and !util.starts_with(t, "#")
+
+fn first_content_line(text str, start i32, end i32) i32:
+    var i = start
+    for i <= end:
+        if line_is_content(text, i):
+            return i
+        i += 1
+    return -1
+
+fn last_content_line(text str, start i32, end i32) i32:
+    var i = end
+    for i >= start:
+        if line_is_content(text, i):
+            return i
+        i -= 1
+    return -1
+
+fn indentation_width(line str) i32:
+    return common.indent_width(line)
+
+fn delimiter_depth(line str, depth ref Pair):
+    var p = line.ptr()
+    var n = line.len as i32
+    var i = 0
+    for i < n:
+        var b = p[i]
+        if b == 34 or b == 39:
+            var quote = b
+            i += 1
+            for i < n:
+                if p[i] == 92:
+                    i += 2
+                elif p[i] == quote:
+                    i += 1
+                    break
+                else:
+                    i += 1
+        elif b == 35:
+            break
+        elif b == 40 or b == 91 or b == 123:
+            depth.open += 1
+            i += 1
+        elif b == 41 or b == 93 or b == 125:
+            depth.open -= 1
+            i += 1
+        else:
+            i += 1
+
+fn statement_end_line(text str, start_line i32) i32:
+    var base_indent = indentation_width(text_line(text, start_line))
+    var depth = make Pair(0, 0)
+    var end = start_line
+    var line = start_line
+    for line_start_offset(text, line) < text.len:
+        var raw = text_line(text, line)
+        var trimmed = string.trim(raw)
+        if line > start_line and trimmed == "":
+            line += 1
+            continue
+        if line > start_line and !util.starts_with(trimmed, "#"):
+            var indent = indentation_width(raw)
+            if depth.open == 0 and indent <= base_indent:
+                break
+            end = line
+        if trimmed != "" and !util.starts_with(trimmed, "#"):
+            delimiter_depth(raw, depth)
+        line += 1
+    return end
+
+fn statement_end_offset(text str, s ref ast.Stmt) i32:
+    var line = line_of(text, s.span.start)
+    return line_end_offset(text, statement_end_line(text, line))
+
+fn block_line_range(stmts vec(ref ast.Stmt), text str) ref TextRange:
+    if stmts.len == 0:
+        return make TextRange(-1, -1)
+    var first = stmts[0]
+    var last = stmts[stmts.len - 1]
+    var start = line_of(text, first.span.start)
+    var end = statement_end_line(text, line_of(text, last.span.start))
+    return make TextRange(start, end)
+
+fn block_covers(stmts vec(ref ast.Stmt), text str, first i32, last i32) bool:
+    var r = block_line_range(stmts, text)
+    if r.start < 0:
+        return false
+    return r.start <= first and last <= r.end
+
+fn item_end_line(text str, item ref ast.Item) i32:
+    var start_line = line_of(text, item.span.start)
+    var end = start_line
+    if item.tag == ast.ItemTag.Fn:
+        if item.body.len > 0:
+            end = statement_end_line(
+                text,
+                line_of(text, item.body[item.body.len - 1].span.start)
+            )
+    elif item.tag == ast.ItemTag.Test:
+        if item.body.len > 0:
+            end = statement_end_line(
+                text,
+                line_of(text, item.body[item.body.len - 1].span.start)
+            )
+    elif item.tag == ast.ItemTag.Struct:
+        for i in range(item.fields.len):
+            var l = line_of(text, item.fields[i].span.start)
+            if l > end:
+                end = l
+    elif item.tag == ast.ItemTag.Enum:
+        for i in range(item.variants.len):
+            var l = line_of(text, item.variants[i].span.start)
+            if l > end:
+                end = l
+    elif item.tag == ast.ItemTag.Trait or item.tag == ast.ItemTag.Inst:
+        for i in range(item.methods.len):
+            var l = item_end_line(text, item.methods[i])
+            if l > end:
+                end = l
+    elif item.tag == ast.ItemTag.TopIf:
+        for i in range(item.branches.len):
+            var block = item.branches[i].block
+            if block.stmts.len > 0:
+                var l = statement_end_line(
+                    text,
+                    line_of(text, block.stmts[block.stmts.len - 1].span.start)
+                )
+                if l > end:
+                    end = l
+            for j in range(block.items.len):
+                var l = item_end_line(text, block.items[j])
+                if l > end:
+                    end = l
+        if item.else_block != 0 as ref ast.TopBlock:
+            var block = item.else_block
+            if block.stmts.len > 0:
+                var l = statement_end_line(
+                    text,
+                    line_of(text, block.stmts[block.stmts.len - 1].span.start)
+                )
+                if l > end:
+                    end = l
+            for j in range(block.items.len):
+                var l = item_end_line(text, block.items[j])
+                if l > end:
+                    end = l
+    elif item.tag == ast.ItemTag.Const:
+        if item.value != 0 as ref ast.Expr:
+            var l = line_of(text, item.value.span.end)
+            if l > end:
+                end = l
+    return end
+
+fn outline_symbol(
+    name      str,
+    kind      i32,
+    text      str,
+    range_s   i32,
+    range_e   i32,
+    sel_s     i32,
+    sel_e     i32,
+    detail    str,
+    children  vec(json.Value)
+) json.Value:
+    var fields = object()
+    field(fields, "name", str_value(name))
+    field(fields, "kind", int_value(kind))
+    field(fields, "range", range_offsets(text, range_s, range_e))
+    field(fields, "selectionRange", range_offsets(text, sel_s, sel_e))
+    if detail != "":
+        field(fields, "detail", str_value(detail))
+    if children.len > 0:
+        field(fields, "children", array_value(children))
+    return obj(fields)
+
+fn item_name_offsets(text str, item ref ast.Item) ref Pair:
+    var sp = item_name_span(text, item)
+    return make Pair(sp.start, sp.end)
+
+fn outline_function_item(
+    item ref ast.Item,
+    text str,
+    kind i32,
+    name str,
+    with_params bool
+) json.Value:
+    var start_line = line_of(text, item.span.start)
+    var end_line = item_end_line(text, item)
+    var range_s = line_start_offset(text, start_line)
+    var range_e = line_end_offset(text, end_line)
+    var name_pair = item_name_offsets(text, item)
+    var children = vec(json.Value)(0)
+    if with_params:
+        for i in range(item.params.len):
+            var param = item.params[i]
+            var pline = line_of(text, param.span.start)
+            var ps = param.span.start
+            var pe = param.span.end
+            if param.ty != 0 as ref ast.TypeExpr:
+                if param.ty.span.end > pe:
+                    pe = param.ty.span.end
+            if pe <= ps:
+                pe = line_end_offset(text, pline)
+            children.push(
+                outline_symbol(
+                    param.name,
+                    13,
+                    text,
+                    ps,
+                    pe,
+                    param.span.start,
+                    param.span.end,
+                    type_expr_text(param.ty),
+                    vec(json.Value)(0)
+                )
+            )
+    var detail = ""
+    if with_params and item.ret.tag != ast.TypeTag.None:
+        detail = " -> " + type_expr_text(item.ret)
+    return outline_symbol(
+        name,
+        kind,
+        text,
+        range_s,
+        range_e,
+        name_pair.open,
+        name_pair.close,
+        detail,
+        children
+    )
+
+fn outline_item(item ref ast.Item, text str) json.Value:
+    var start_line = line_of(text, item.span.start)
+    var end_line = item_end_line(text, item)
+    var range_s = line_start_offset(text, start_line)
+    var range_e = line_end_offset(text, end_line)
+    var name_pair = item_name_offsets(text, item)
+    if item.tag == ast.ItemTag.Fn:
+        return outline_function_item(item, text, 12, item.name, true)
+    if item.tag == ast.ItemTag.Const:
+        var detail = ""
+        if item.ty.tag != ast.TypeTag.None:
+            detail = type_expr_text(item.ty)
+        return outline_symbol(
+            item.name,
+            14,
+            text,
+            range_s,
+            range_e,
+            name_pair.open,
+            name_pair.close,
+            detail,
+            vec(json.Value)(0)
+        )
+    if item.tag == ast.ItemTag.Struct:
+        var children = vec(json.Value)(0)
+        for i in range(item.fields.len):
+            var f = item.fields[i]
+            var line = line_of(text, f.span.start)
+            var fs = f.span.start
+            var fe = f.span.end
+            if f.ty != 0 as ref ast.TypeExpr:
+                if f.ty.span.end > fe:
+                    fe = f.ty.span.end
+            if fe <= fs:
+                fe = line_end_offset(text, line)
+            children.push(
+                outline_symbol(
+                    f.name,
+                    8,
+                    text,
+                    fs,
+                    fe,
+                    f.span.start,
+                    f.span.end,
+                    type_expr_text(f.ty),
+                    vec(json.Value)(0)
+                )
+            )
+        return outline_symbol(
+            item.name,
+            23,
+            text,
+            range_s,
+            range_e,
+            name_pair.open,
+            name_pair.close,
+            "",
+            children
+        )
+    if item.tag == ast.ItemTag.Enum:
+        var children = vec(json.Value)(0)
+        for i in range(item.variants.len):
+            var v = item.variants[i]
+            var line = line_of(text, v.span.start)
+            var vs = v.span.start
+            var ve = v.span.end
+            if v.payload != 0 as ref ast.TypeExpr:
+                if v.payload.span.end > ve:
+                    ve = v.payload.span.end
+            if ve <= vs:
+                ve = line_end_offset(text, line)
+            var detail = ""
+            if v.payload.tag != ast.TypeTag.None:
+                detail = type_expr_text(v.payload)
+            children.push(
+                outline_symbol(
+                    v.name,
+                    22,
+                    text,
+                    vs,
+                    ve,
+                    v.span.start,
+                    v.span.end,
+                    detail,
+                    vec(json.Value)(0)
+                )
+            )
+        return outline_symbol(
+            item.name,
+            10,
+            text,
+            range_s,
+            range_e,
+            name_pair.open,
+            name_pair.close,
+            "",
+            children
+        )
+    if item.tag == ast.ItemTag.Trait or item.tag == ast.ItemTag.Inst:
+        var children = vec(json.Value)(0)
+        for i in range(item.methods.len):
+            var m = item.methods[i]
+            children.push(outline_function_item(m, text, 6, m.name, false))
+        var detail = ""
+        if item.tag == ast.ItemTag.Inst:
+            detail = "for " + type_expr_text(item.ty)
+        return outline_symbol(
+            item.name,
+            11,
+            text,
+            range_s,
+            range_e,
+            name_pair.open,
+            name_pair.close,
+            detail,
+            children
+        )
+    if item.tag == ast.ItemTag.Test:
+        return outline_symbol(
+            item.name,
+            12,
+            text,
+            range_s,
+            range_e,
+            name_pair.open,
+            name_pair.close,
+            "test",
+            vec(json.Value)(0)
+        )
+    if item.tag == ast.ItemTag.Use:
+        var path_text = string.join(item.path, "/")
+        return outline_symbol(
+            path_text,
+            2,
+            text,
+            range_s,
+            range_e,
+            range_s,
+            range_e,
+            "module",
+            vec(json.Value)(0)
+        )
+    if item.tag == ast.ItemTag.Extern:
+        return outline_symbol(
+            item.name,
+            12,
+            text,
+            range_s,
+            range_e,
+            name_pair.open,
+            name_pair.close,
+            "extern " + item.abi,
+            vec(json.Value)(0)
+        )
+    if item.tag == ast.ItemTag.TopIf:
+        return outline_symbol(
+            "static if",
+            2,
+            text,
+            range_s,
+            range_e,
+            item.span.start,
+            item.span.end,
+            "",
+            vec(json.Value)(0)
+        )
+    return null_value()
+
+fn build_outline(module ref ast.Module, text str) vec(json.Value):
+    var out = vec(json.Value)(0)
+    for i in range(module.items.len):
+        out.push(outline_item(module.items[i], text))
+    for i in range(module.stmts.len):
+        var stmt = module.stmts[i]
+        if stmt.tag == ast.StmtTag.Var:
+            var ns = stmt.name_span.start
+            var ne = stmt.name_span.end
+            out.push(
+                outline_symbol(
+                    stmt.name,
+                    13,
+                    text,
+                    ns,
+                    ne,
+                    ns,
+                    ne,
+                    "",
+                    vec(json.Value)(0)
+                )
+            )
+    return out
+
+fn document_symbols(s ref Server, params json.Value) json.Value:
+    var docv = member(params, "textDocument")
+    var uri = text_of(member(docv, "uri"))
+    if uri == "":
+        return null_value()
+    var index = ensure_document(s, uri)
+    if index < 0:
+        return null_value()
+    var doc = s.docs[index as usize]
+    return array_value(build_outline(doc.direct, doc.text))
+
+fn workspace_symbols(s ref Server, params json.Value) json.Value:
+    var query = string.to_lower(text_of(member(params, "query")))
+    var out = vec(json.Value)(0)
+    for i in range(s.docs.len):
+        var doc = s.docs[i]
+        var symbols = symbols_for(doc.analysis)
+        for j in range(symbols.len):
+            var sym = symbols[j]
+            if query != "" and util.str_index(string.to_lower(sym.name), query) < 0:
+                continue
+            var location = object()
+            field(
+                location,
+                "uri",
+                str_value(
+                    path_to_uri(analysis_path(doc.analysis, sym.selection.file))
+                )
+            )
+            var text = analysis_text(doc.analysis, sym.selection.file)
+            field(
+                location,
+                "range",
+                range_offsets(text, sym.selection.start, sym.selection.end)
+            )
+            var fields = object()
+            field(fields, "name", str_value(sym.name))
+            field(fields, "kind", int_value(sym.kind))
+            field(fields, "location", obj(location))
+            var container = sym.container
+            if container == "":
+                container = doc.path
+            field(fields, "containerName", str_value(container))
+            out.push(obj(fields))
+            if out.len >= 200:
+                return array_value(out)
+    return array_value(out)
+
+fn format_document(s ref Server, params json.Value) json.Value:
+    var docv = member(params, "textDocument")
+    var uri = text_of(member(docv, "uri"))
+    var index = ensure_document(s, uri)
+    var edits = vec(json.Value)(0)
+    if index < 0:
+        return array_value(edits)
+    var doc = s.docs[index as usize]
+    var formatted = format.format_source(doc.text)
+    if formatted == doc.text:
+        return array_value(edits)
+    var edit = object()
+    field(edit, "range", range_offsets(doc.text, 0, doc.text.len as i32))
+    field(edit, "newText", str_value(formatted))
+    edits.push(obj(edit))
+    return array_value(edits)
+
+fn kind_requested(params json.Value, kind str) bool:
+    var ctx = member(params, "context")
+    if is_null(ctx):
+        return true
+    var only = member(ctx, "only")
+    if is_null(only):
+        return true
+    var items = array_of(only)
+    if items.len == 0:
+        return true
+    for i in range(items.len):
+        var requested = text_of(items[i])
+        if requested == "":
+            continue
+        if kind == requested:
+            return true
+        if util.starts_with(kind, requested + "."):
+            return true
+        if util.starts_with(requested, kind + "."):
+            return true
+    return false
+
+fn code_action_json(uri str, title str, kind str, edits vec(json.Value)) json.Value:
+    var changes = object()
+    field(changes, uri, array_value(edits))
+    var edit = object()
+    field(edit, "changes", obj(changes))
+    var fields = object()
+    field(fields, "title", str_value(title))
+    field(fields, "kind", str_value(kind))
+    field(fields, "edit", obj(edit))
+    return obj(fields)
+
+fn text_edit_json(text str, start i32, end i32, new_text str) json.Value:
+    var fields = object()
+    field(fields, "range", range_offsets(text, start, end))
+    field(fields, "newText", str_value(new_text))
+    return obj(fields)
+
+fn code_action(s ref Server, params json.Value) json.Value:
+    var actions = vec(json.Value)(0)
+    var docv = member(params, "textDocument")
+    var uri = text_of(member(docv, "uri"))
+    if uri == "":
+        return array_value(actions)
+    var index = ensure_document(s, uri)
+    if index < 0:
+        return array_value(actions)
+    var doc = s.docs[index as usize]
+    var range = member(params, "range")
+    if is_null(range):
+        return array_value(actions)
+    var start = position_to_offset(doc.text, member(range, "start"))
+    var end = position_to_offset(doc.text, member(range, "end"))
+    if start > end:
+        return array_value(actions)
+    if kind_requested(params, "refactor.extract"):
+        var action = extract_action(doc, uri, start, end)
+        if !is_null(action):
+            var action_kind = text_of(member(action, "kind"))
+            if kind_requested(params, action_kind):
+                actions.push(action)
+    return array_value(actions)
+
+fn extract_action(doc ref Document, uri str, start i32, end i32) json.Value:
+    var text = doc.text
+    if start >= end:
+        return null_value()
+    var start_line = line_of(text, start)
+    var raw_end_line = line_of(text, end)
+    var ended_at_line_start = false
+    if end > start and raw_end_line > start_line
+        and end == line_start_offset(text, raw_end_line):
+        ended_at_line_start = true
+    var end_line = raw_end_line
+    if ended_at_line_start:
+        end_line = raw_end_line - 1
+    var first = first_content_line(text, start_line, end_line)
+    var last = last_content_line(text, start_line, end_line)
+    if first < 0 or last < 0 or first > last:
+        return null_value()
+    var start_aligned = string.trim(
+        util.str_sub(text, line_start_offset(text, start_line), start)
+    ) == ""
+    var end_offset = end
+    if end_offset > text.len as i32:
+        end_offset = text.len as i32
+    var line_end = line_end_offset(text, end_line)
+    if end_offset > line_end:
+        line_end = end_offset
+    var end_aligned = ended_at_line_start
+    if !end_aligned:
+        end_aligned = string.trim(
+            util.str_sub(text, end_offset, line_end)
+        ) == ""
+    if start_aligned and end_aligned:
+        return extract_statements(doc, uri, first, last)
+    return extract_expression(doc, uri, start, end)
+
+fn nested_blocks(stmt ref ast.Stmt) vec(ref NestedBody):
+    var out = vec(ref NestedBody)(0)
+    if stmt.tag == ast.StmtTag.If or stmt.tag == ast.StmtTag.StaticIf:
+        for i in range(stmt.branches.len):
+            out.push(make NestedBody(stmt.branches[i].body))
+        if stmt.else_body.len > 0:
+            out.push(make NestedBody(stmt.else_body))
+    elif stmt.tag == ast.StmtTag.While or stmt.tag == ast.StmtTag.Defer
+        or stmt.tag == ast.StmtTag.For or stmt.tag == ast.StmtTag.ParFor
+        or stmt.tag == ast.StmtTag.StaticFor or stmt.tag == ast.StmtTag.With:
+        out.push(make NestedBody(stmt.body))
+    elif stmt.tag == ast.StmtTag.Match:
+        for i in range(stmt.arms.len):
+            out.push(make NestedBody(stmt.arms[i].body))
+    return out
+
+fn locate_block(
+    stmts vec(ref ast.Stmt),
+    text  str,
+    first i32,
+    last  i32
+) ref BlockSearch:
+    for i in range(stmts.len):
+        var bodies = nested_blocks(stmts[i])
+        for j in range(bodies.len):
+            var body = bodies[j].body
+            if block_covers(body, text, first, last):
+                var inner = locate_block(body, text, first, last)
+                if inner.found:
+                    return inner
+                return make BlockSearch(true, body)
+    if block_covers(stmts, text, first, last):
+        return make BlockSearch(true, stmts)
+    return make BlockSearch(false, ast.stmt_vec())
+
+fn select_in_block(
+    stmts vec(ref ast.Stmt),
+    text  str,
+    first i32,
+    last  i32
+) ref BlockSearch:
+    var selected = ast.stmt_vec()
+    for i in range(stmts.len):
+        var stmt = stmts[i]
+        var start = line_of(text, stmt.span.start)
+        var end = statement_end_line(text, start)
+        if end < first or start > last:
+            continue
+        if first <= start and end <= last:
+            selected.push(stmt)
+        else:
+            return make BlockSearch(false, ast.stmt_vec())
+    if selected.len == 0:
+        return make BlockSearch(false, ast.stmt_vec())
+    return make BlockSearch(true, selected)
+
+fn find_in_item(
+    item ref ast.Item,
+    text str,
+    first i32,
+    last i32
+) ref SelectedBlock:
+    if item.tag == ast.ItemTag.TopIf:
+        for i in range(item.branches.len):
+            var block = item.branches[i].block
+            for j in range(block.items.len):
+                var found = find_in_item(block.items[j], text, first, last)
+                if found.found:
+                    return found
+        if item.else_block != 0 as ref ast.TopBlock:
+            var block = item.else_block
+            for j in range(block.items.len):
+                var found = find_in_item(block.items[j], text, first, last)
+                if found.found:
+                    return found
+        for i in range(item.branches.len):
+            var block = item.branches[i].block
+            var located = locate_block(block.stmts, text, first, last)
+            if located.found:
+                var selected = select_in_block(located.stmts, text, first, last)
+                if selected.found:
+                    return make SelectedBlock(true, located.stmts, selected.stmts)
+        if item.else_block != 0 as ref ast.TopBlock:
+            var block = item.else_block
+            var located = locate_block(block.stmts, text, first, last)
+            if located.found:
+                var selected = select_in_block(located.stmts, text, first, last)
+                if selected.found:
+                    return make SelectedBlock(true, located.stmts, selected.stmts)
+        return make SelectedBlock(false, ast.stmt_vec(), ast.stmt_vec())
+    if item.tag == ast.ItemTag.Fn:
+        if item.has_body:
+            var located = locate_block(item.body, text, first, last)
+            if located.found:
+                var selected = select_in_block(located.stmts, text, first, last)
+                if selected.found:
+                    return make SelectedBlock(true, located.stmts, selected.stmts)
+    elif item.tag == ast.ItemTag.Test:
+        var located = locate_block(item.body, text, first, last)
+        if located.found:
+            var selected = select_in_block(located.stmts, text, first, last)
+            if selected.found:
+                return make SelectedBlock(true, located.stmts, selected.stmts)
+    elif item.tag == ast.ItemTag.Trait or item.tag == ast.ItemTag.Inst:
+        for i in range(item.methods.len):
+            var method = item.methods[i]
+            if method.has_body:
+                var located = locate_block(method.body, text, first, last)
+                if located.found:
+                    var selected = select_in_block(located.stmts, text, first, last)
+                    if selected.found:
+                        return make SelectedBlock(true, located.stmts, selected.stmts)
+    return make SelectedBlock(false, ast.stmt_vec(), ast.stmt_vec())
+
+fn find_selected_block(
+    module ref ast.Module,
+    text   str,
+    first  i32,
+    last   i32
+) ref SelectedBlock:
+    var located = locate_block(module.stmts, text, first, last)
+    if located.found:
+        var selected = select_in_block(located.stmts, text, first, last)
+        if selected.found:
+            return make SelectedBlock(true, located.stmts, selected.stmts)
+    for i in range(module.items.len):
+        var found = find_in_item(module.items[i], text, first, last)
+        if found.found:
+            return found
+    return make SelectedBlock(false, ast.stmt_vec(), ast.stmt_vec())
+
+fn contains_control_flow(stmt ref ast.Stmt) bool:
+    if stmt.tag == ast.StmtTag.Return or stmt.tag == ast.StmtTag.Break
+        or stmt.tag == ast.StmtTag.Continue:
+        return true
+    if stmt.tag == ast.StmtTag.If or stmt.tag == ast.StmtTag.StaticIf:
+        for i in range(stmt.branches.len):
+            for j in range(stmt.branches[i].body.len):
+                if contains_control_flow(stmt.branches[i].body[j]):
+                    return true
+        for i in range(stmt.else_body.len):
+            if contains_control_flow(stmt.else_body[i]):
+                return true
+        return false
+    if stmt.tag == ast.StmtTag.While or stmt.tag == ast.StmtTag.Defer
+        or stmt.tag == ast.StmtTag.For or stmt.tag == ast.StmtTag.ParFor
+        or stmt.tag == ast.StmtTag.StaticFor or stmt.tag == ast.StmtTag.With:
+        for i in range(stmt.body.len):
+            if contains_control_flow(stmt.body[i]):
+                return true
+        return false
+    if stmt.tag == ast.StmtTag.Match:
+        for i in range(stmt.arms.len):
+            for j in range(stmt.arms[i].body.len):
+                if contains_control_flow(stmt.arms[i].body[j]):
+                    return true
+        return false
+    return false
+
+fn collect_declarations(stmt ref ast.Stmt, out vec(ref NamedSpan)):
+    if stmt.tag == ast.StmtTag.Var:
+        out.push(make NamedSpan(stmt.name, stmt.name_span))
+    elif stmt.tag == ast.StmtTag.For or stmt.tag == ast.StmtTag.ParFor
+        or stmt.tag == ast.StmtTag.StaticFor:
+        out.push(make NamedSpan(stmt.name, stmt.name_span))
+        for i in range(stmt.body.len):
+            collect_declarations(stmt.body[i], out)
+    elif stmt.tag == ast.StmtTag.With:
+        out.push(make NamedSpan(stmt.name, stmt.name_span))
+        for i in range(stmt.body.len):
+            collect_declarations(stmt.body[i], out)
+    elif stmt.tag == ast.StmtTag.If or stmt.tag == ast.StmtTag.StaticIf:
+        for i in range(stmt.branches.len):
+            for j in range(stmt.branches[i].body.len):
+                collect_declarations(stmt.branches[i].body[j], out)
+        for i in range(stmt.else_body.len):
+            collect_declarations(stmt.else_body[i], out)
+    elif stmt.tag == ast.StmtTag.While or stmt.tag == ast.StmtTag.Defer:
+        for i in range(stmt.body.len):
+            collect_declarations(stmt.body[i], out)
+    elif stmt.tag == ast.StmtTag.Match:
+        for i in range(stmt.arms.len):
+            var arm = stmt.arms[i]
+            if arm.pattern.tag == ast.PatternTag.Variant:
+                for j in range(arm.pattern.names.len):
+                    out.push(make NamedSpan(arm.pattern.names[j], arm.pattern.span))
+            for j in range(arm.body.len):
+                collect_declarations(arm.body[j], out)
+
+fn collect_assignments(stmt ref ast.Stmt, out vec(ref NamedSpan)):
+    if stmt.tag == ast.StmtTag.Assign:
+        var root = assignment_root(stmt.target)
+        if root.name != "":
+            out.push(make NamedSpan(root.name, root.span))
+    elif stmt.tag == ast.StmtTag.If or stmt.tag == ast.StmtTag.StaticIf:
+        for i in range(stmt.branches.len):
+            for j in range(stmt.branches[i].body.len):
+                collect_assignments(stmt.branches[i].body[j], out)
+        for i in range(stmt.else_body.len):
+            collect_assignments(stmt.else_body[i], out)
+    elif stmt.tag == ast.StmtTag.While or stmt.tag == ast.StmtTag.Defer
+        or stmt.tag == ast.StmtTag.For or stmt.tag == ast.StmtTag.ParFor
+        or stmt.tag == ast.StmtTag.StaticFor or stmt.tag == ast.StmtTag.With:
+        for i in range(stmt.body.len):
+            collect_assignments(stmt.body[i], out)
+    elif stmt.tag == ast.StmtTag.Match:
+        for i in range(stmt.arms.len):
+            for j in range(stmt.arms[i].body.len):
+                collect_assignments(stmt.arms[i].body[j], out)
+
+fn assignment_root(expr ref ast.Expr) ref NamedSpan:
+    if expr == 0 as ref ast.Expr:
+        return make NamedSpan("", ast.Span(0, 0, 0))
+    if expr.tag == ast.ExprTag.Var:
+        return make NamedSpan(expr.text, expr.span)
+    if expr.tag == ast.ExprTag.Member or expr.tag == ast.ExprTag.Index:
+        return assignment_root(expr.a)
+    return make NamedSpan("", ast.Span(0, 0, 0))
+
+fn scan_identifiers(text str, start i32, end i32) vec(ref NamedSpan):
+    var out = vec(ref NamedSpan)(0)
+    var p = text.ptr()
+    var limit = end
+    if limit > text.len as i32:
+        limit = text.len as i32
+    var index = start
+    if index < 0:
+        index = 0
+    for index < limit:
+        var b = p[index]
+        if b == 34 or b == 39:
+            var quote = b
+            index += 1
+            for index < limit:
+                if p[index] == 92:
+                    index += 2
+                elif p[index] == quote:
+                    index += 1
+                    break
+                else:
+                    index += 1
+        elif b == 35:
+            for index < limit and p[index] != 10:
+                index += 1
+        elif is_ident_byte(b):
+            var begin = index
+            for index < limit and is_ident_byte(p[index]):
+                index += 1
+            if util.is_digit(p[begin]):
+                continue
+            var cursor = begin
+            for cursor > start and (p[cursor - 1] == 32 or p[cursor - 1] == 9):
+                cursor -= 1
+            if cursor > start and p[cursor - 1] == 46:
+                continue
+            out.push(
+                make NamedSpan(
+                    util.str_sub(text, begin, index),
+                    ast.Span(0, begin, index)
+                )
+            )
+        else:
+            index += 1
+    return out
+
+fn uses_after(text str, name str) bool:
+    var ids = scan_identifiers(text, 0, text.len as i32)
+    for i in range(ids.len):
+        if ids[i].name == name:
+            return true
+    return false
+
+fn parse_hint_type(text str) str:
+    if !util.starts_with(text, "```ocelot\n"):
+        return ""
+    var body = util.str_sub(text, 10, text.len as i32)
+    var nl = util.str_index(body, "\n")
+    var first = body
+    if nl >= 0:
+        first = util.str_sub(body, 0, nl)
+    var sep = util.str_index(first, ": ")
+    if sep < 0:
+        return ""
+    return string.trim(util.str_sub(first, sep + 2, first.len as i32))
+
+fn hint_type_at(analysis ref Analysis, start i32, end i32) str:
+    var file = analysis.file
+    if file < 0:
+        return ""
+    for i in range(analysis.typed.hints.len):
+        var h = analysis.typed.hints[i]
+        if h.span.file == file and h.span.start == start and h.span.end == end:
+            return parse_hint_type(h.text)
+    var best = 0 as ref Hint
+    var best_len = 2147483647
+    for i in range(analysis.typed.hints.len):
+        var h = analysis.typed.hints[i]
+        if h.span.file == file and h.span.start <= start and end <= h.span.end:
+            var length = h.span.end - h.span.start
+            if length < best_len:
+                best_len = length
+                best = h
+    if best != 0 as ref Hint:
+        return parse_hint_type(best.text)
+    return ""
+
+fn type_expr_has_generic_name(ty ref ast.TypeExpr) bool:
+    if ty == 0 as ref ast.TypeExpr:
+        return false
+    if ty.tag == ast.TypeTag.Name:
+        if is_generic_name(ty.name):
+            return true
+        for i in range(ty.args.len):
+            if type_expr_has_generic_name(ty.args[i]):
+                return true
+        return false
+    if ty.tag == ast.TypeTag.Ref or ty.tag == ast.TypeTag.Slice:
+        return type_expr_has_generic_name(ty.inner)
+    if ty.tag == ast.TypeTag.Fn:
+        for i in range(ty.params.len):
+            if type_expr_has_generic_name(ty.params[i]):
+                return true
+        return type_expr_has_generic_name(ty.ret)
+    return false
+
+fn is_generic_name(name str) bool:
+    if name.len < 2:
+        return false
+    var p = name.ptr()
+    if p[0] < 65 or p[0] > 90:
+        return false
+    for i in range(1, name.len):
+        if p[i] < 48 or p[i] > 57:
+            return false
+    return true
+
+fn find_scope_in_methods(
+    methods       vec(ref ast.Item),
+    text          str,
+    first         i32,
+    last          i32,
+    outer_generic bool
+) ref LocalScope:
+    for i in range(methods.len):
+        var method = methods[i]
+        if !method.has_body:
+            continue
+        if block_covers(method.body, text, first, last):
+            var params = vec(ref NamedSpan)(0)
+            for j in range(method.params.len):
+                params.push(
+                    make NamedSpan(
+                        method.params[j].name,
+                        method.params[j].span
+                    )
+                )
+            var generic = outer_generic or method.generics.len > 0
+                or method.where_clauses.len > 0
+            return make LocalScope(
+                true,
+                params,
+                method.body,
+                generic,
+                method.is_pure,
+                method.is_static
+            )
+    return make LocalScope(false, vec(ref NamedSpan)(0), ast.stmt_vec(), false, false, false)
+
+fn find_scope_in_items(
+    items vec(ref ast.Item),
+    text  str,
+    first i32,
+    last  i32
+) ref LocalScope:
+    for i in range(items.len):
+        var item = items[i]
+        if item.tag == ast.ItemTag.Fn:
+            if !item.has_body:
+                continue
+            if block_covers(item.body, text, first, last):
+                var params = vec(ref NamedSpan)(0)
+                for j in range(item.params.len):
+                    params.push(
+                        make NamedSpan(item.params[j].name, item.params[j].span)
+                    )
+                var generic = item.generics.len > 0
+                    or item.where_clauses.len > 0
+                return make LocalScope(
+                    true,
+                    params,
+                    item.body,
+                    generic,
+                    item.is_pure,
+                    item.is_static
+                )
+        elif item.tag == ast.ItemTag.Test:
+            if block_covers(item.body, text, first, last):
+                return make LocalScope(
+                    true,
+                    vec(ref NamedSpan)(0),
+                    item.body,
+                    false,
+                    false,
+                    false
+                )
+        elif item.tag == ast.ItemTag.Trait:
+            var scope = find_scope_in_methods(
+                item.methods,
+                text,
+                first,
+                last,
+                item.generics.len > 0
+            )
+            if scope.found:
+                return scope
+        elif item.tag == ast.ItemTag.Inst:
+            var outer = item.generics.len > 0 or item.where_clauses.len > 0
+                or type_expr_has_generic_name(item.ty)
+            var scope = find_scope_in_methods(item.methods, text, first, last, outer)
+            if scope.found:
+                return scope
+        elif item.tag == ast.ItemTag.TopIf:
+            for j in range(item.branches.len):
+                var block = item.branches[j].block
+                var scope = find_scope_in_items(block.items, text, first, last)
+                if scope.found:
+                    return scope
+            if item.else_block != 0 as ref ast.TopBlock:
+                var scope = find_scope_in_items(
+                    item.else_block.items,
+                    text,
+                    first,
+                    last
+                )
+                if scope.found:
+                    return scope
+            for j in range(item.branches.len):
+                var block = item.branches[j].block
+                if block_covers(block.stmts, text, first, last):
+                    return make LocalScope(
+                        true,
+                        vec(ref NamedSpan)(0),
+                        block.stmts,
+                        false,
+                        false,
+                        false
+                    )
+            if item.else_block != 0 as ref ast.TopBlock:
+                var block = item.else_block
+                if block_covers(block.stmts, text, first, last):
+                    return make LocalScope(
+                        true,
+                        vec(ref NamedSpan)(0),
+                        block.stmts,
+                        false,
+                        false,
+                        false
+                    )
+    return make LocalScope(false, vec(ref NamedSpan)(0), ast.stmt_vec(), false, false, false)
+
+fn find_local_scope(
+    module ref ast.Module,
+    text   str,
+    first  i32,
+    last   i32
+) ref LocalScope:
+    var scope = find_scope_in_items(module.items, text, first, last)
+    if scope.found:
+        return scope
+    if block_covers(module.stmts, text, first, last):
+        return make LocalScope(
+            true,
+            vec(ref NamedSpan)(0),
+            module.stmts,
+            false,
+            false,
+            false
+        )
+    return scope
+
+fn declaration_visible(text str, decl_line i32, selection_line i32) bool:
+    if decl_line >= selection_line:
+        return false
+    var decl_indent = indentation_width(text_line(text, decl_line))
+    if indentation_width(text_line(text, selection_line)) < decl_indent:
+        return false
+    var line = decl_line + 1
+    for line < selection_line:
+        var raw = text_line(text, line)
+        var trimmed = string.trim(raw)
+        if trimmed != "" and !util.starts_with(trimmed, "#"):
+            if indentation_width(raw) < decl_indent:
+                return false
+        line += 1
+    return true
+
+fn scope_visible(
+    scope ref LocalScope,
+    name  str,
+    text  str,
+    selection_line i32
+) bool:
+    for i in range(scope.params.len):
+        if scope.params[i].name == name:
+            return true
+    var decls = vec(ref NamedSpan)(0)
+    for i in range(scope.body.len):
+        collect_declarations(scope.body[i], decls)
+    for i in range(decls.len):
+        if decls[i].name == name:
+            var dl = line_of(text, decls[i].span.start)
+            if declaration_visible(text, dl, selection_line):
+                return true
+    return false
+
+fn scope_qualifier(scope ref LocalScope) str:
+    if scope.is_pure:
+        return "pure "
+    if scope.is_static:
+        return "static "
+    return ""
+
+fn unique_function_name(module ref ast.Module, base str) str:
+    var names = vec(str)(0)
+    collect_function_names(module.items, names)
+    var exists = false
+    for i in range(names.len):
+        if names[i] == base:
+            exists = true
+    if !exists:
+        return base
+    var index = 2
+    for true:
+        var candidate = base + util.int_text(index as i64)
+        var used = false
+        for i in range(names.len):
+            if names[i] == candidate:
+                used = true
+        if !used:
+            return candidate
+        index += 1
+    return base
+
+fn collect_function_names(items vec(ref ast.Item), out vec(str)):
+    for i in range(items.len):
+        var item = items[i]
+        if item.tag == ast.ItemTag.Fn or item.tag == ast.ItemTag.Extern
+            or item.tag == ast.ItemTag.Const or item.tag == ast.ItemTag.Struct
+            or item.tag == ast.ItemTag.Enum or item.tag == ast.ItemTag.Test:
+            out.push(item.name)
+        elif item.tag == ast.ItemTag.Trait:
+            out.push(item.name)
+            for j in range(item.methods.len):
+                out.push(item.methods[j].name)
+        elif item.tag == ast.ItemTag.Inst:
+            for j in range(item.methods.len):
+                out.push(item.methods[j].name)
+        elif item.tag == ast.ItemTag.TopIf:
+            for j in range(item.branches.len):
+                collect_function_names(item.branches[j].block.items, out)
+            if item.else_block != 0 as ref ast.TopBlock:
+                collect_function_names(item.else_block.items, out)
+
+fn dedent(source str) str:
+    var lines = string.split(source, "\n")
+    var min_indent = 2147483647
+    for i in range(lines.len):
+        if string.trim(lines[i]) == "":
+            continue
+        var indent = 0
+        var p = lines[i].ptr()
+        for indent < lines[i].len and (p[indent] == 32 or p[indent] == 9):
+            indent += 1
+        if indent < min_indent:
+            min_indent = indent
+    if min_indent == 2147483647:
+        min_indent = 0
+    var out = vec(str)(0)
+    for i in range(lines.len):
+        if string.trim(lines[i]) == "":
+            out.push("")
+        else:
+            out.push(util.str_sub(lines[i], min_indent, lines[i].len as i32))
+    return string.join(out, "\n")
+
+fn leading_indent(line str) str:
+    var n = 0
+    var p = line.ptr()
+    for n < line.len and (p[n] == 32 or p[n] == 9):
+        n += 1
+    return util.str_sub(line, 0, n)
+
+fn expression_body(source str) str:
+    var lines = string.split(source, "\n")
+    var first = ""
+    if lines.len > 0:
+        first = lines[0]
+    var body = "    return " + first
+    for i in range(1, lines.len):
+        body = body + "\n"
+        if string.trim(lines[i]) != "":
+            body = body + "        " + string.trim_start(lines[i])
+    return body
+
+fn trimmed_bounds(text str, start i32, end i32) ref Pair:
+    var e = end
+    if e > text.len as i32:
+        e = text.len as i32
+    var s = start
+    if s > e:
+        s = e
+    if s < 0:
+        s = 0
+    var slice = util.str_sub(text, s, e)
+    var lead = 0
+    var p = slice.ptr()
+    for lead < slice.len and util.is_space(p[lead]):
+        lead += 1
+    var trail = 0
+    for trail < slice.len - lead and util.is_space(p[slice.len - 1 - trail]):
+        trail += 1
+    return make Pair(s + lead, e - trail)
+
+fn insertion_offset(text str, item ref ast.Item) i32:
+    return line_start_offset(text, item_end_line(text, item) + 1)
+
+fn insertion_text(text str, at_in i32, code str) str:
+    var at = at_in
+    if at > text.len as i32:
+        at = text.len as i32
+    if at < 0:
+        at = 0
+    var prefix = util.str_sub(text, 0, at)
+    var out = ""
+    if prefix != "" and !util.ends_with(prefix, "\n"):
+        out = out + "\n"
+    if prefix != "" and !util.ends_with(prefix, "\n\n"):
+        out = out + "\n"
+    out = out + string.trim_end(code) + "\n"
+    return out
+
+fn find_containing_item(
+    module ref ast.Module,
+    text   str,
+    first  i32,
+    last   i32
+) ref ast.Item:
+    for i in range(module.items.len):
+        var item = module.items[i]
+        var start = line_of(text, item.span.start)
+        var end = item_end_line(text, item)
+        if start <= first and last <= end:
+            return item
+    return 0 as ref ast.Item
+
+fn extract_statements(
+    doc   ref Document,
+    uri   str,
+    first i32,
+    last  i32
+) json.Value:
+    var text = doc.text
+    var found = find_selected_block(doc.direct, text, first, last)
+    if !found.found:
+        return null_value()
+    var selected = found.selected
+    for i in range(selected.len):
+        if contains_control_flow(selected[i]):
+            return null_value()
+    var first_span = selected[0].span
+    var last_span = selected[selected.len - 1].span
+    var slice_start = line_start_offset(
+        text,
+        line_of(text, first_span.start)
+    )
+    var slice_end = line_end_offset(
+        text,
+        statement_end_line(text, line_of(text, last_span.start))
+    )
+    var declared = vec(ref NamedSpan)(0)
+    for i in range(selected.len):
+        collect_declarations(selected[i], declared)
+    var uses = scan_identifiers(text, slice_start, slice_end)
+    var scope = find_local_scope(doc.direct, text, first, last)
+    if !scope.found or scope.generic:
+        return null_value()
+    var params = vec(ref ExtractParam)(0)
+    for i in range(uses.len):
+        var name = uses[i].name
+        var is_declared = false
+        for j in range(declared.len):
+            if declared[j].name == name:
+                is_declared = true
+        if is_declared:
+            continue
+        if !scope_visible(scope, name, text, first):
+            continue
+        var dup = false
+        for j in range(params.len):
+            if params[j].name == name:
+                dup = true
+        if dup:
+            continue
+        var ty = hint_type_at(
+            doc.analysis,
+            uses[i].span.start,
+            uses[i].span.end
+        )
+        if ty == "":
+            return null_value()
+        params.push(make ExtractParam(name, ty))
+    var assigned = vec(ref NamedSpan)(0)
+    for i in range(selected.len):
+        collect_assignments(selected[i], assigned)
+    var block_end = text.len as i32
+    if found.block.len > 0:
+        var block_last = found.block[found.block.len - 1]
+        var block_last_line = statement_end_line(
+            text,
+            line_of(text, block_last.span.start)
+        )
+        block_end = line_end_offset(text, block_last_line)
+    var after_start = slice_end
+    if after_start > block_end:
+        after_start = block_end
+    var after = util.str_sub(text, after_start, block_end)
+    var outputs = vec(ref ExtractOutput)(0)
+    for i in range(assigned.len):
+        var name = assigned[i].name
+        if name == "":
+            continue
+        var inside = false
+        for j in range(declared.len):
+            if declared[j].name == name:
+                inside = true
+        if inside:
+            continue
+        if !scope_visible(scope, name, text, first):
+            continue
+        var dup = false
+        for j in range(outputs.len):
+            if outputs[j].name == name:
+                dup = true
+        if dup:
+            continue
+        var ty = hint_type_at(
+            doc.analysis,
+            assigned[i].span.start,
+            assigned[i].span.end
+        )
+        if ty == "":
+            return null_value()
+        outputs.push(make ExtractOutput(name, ty, false))
+    for i in range(declared.len):
+        var name = declared[i].name
+        var dup = false
+        for j in range(outputs.len):
+            if outputs[j].name == name:
+                dup = true
+        if dup:
+            continue
+        if !uses_after(after, name):
+            continue
+        var ty = hint_type_at(
+            doc.analysis,
+            declared[i].span.start,
+            declared[i].span.end
+        )
+        if ty == "":
+            return null_value()
+        outputs.push(make ExtractOutput(name, ty, true))
+    if outputs.len() > 1:
+        return null_value()
+    var has_output = outputs.len() == 1
+    var output = make ExtractOutput("", "", false)
+    if has_output:
+        output = outputs[0]
+    var name = unique_function_name(doc.direct, "extracted")
+    var source = util.str_sub(text, slice_start, slice_end)
+    var body = ""
+    if has_output and !output.declared_inside:
+        var in_params = false
+        for i in range(params.len):
+            if params[i].name == output.name:
+                in_params = true
+        if !in_params:
+            body = "    var " + output.name + " " + output.ty + "\n"
+    var source_lines = string.split(dedent(source), "\n")
+    for i in range(source_lines.len):
+        if string.trim(source_lines[i]) == "":
+            body = body + "\n"
+        else:
+            body = body + "    " + source_lines[i] + "\n"
+    if has_output:
+        body = body + "    return " + output.name + "\n"
+    var param_parts = vec(str)(0)
+    for i in range(params.len):
+        param_parts.push(params[i].name + " " + params[i].ty)
+    var signature = scope_qualifier(scope) + "fn " + name + "("
+        + string.join(param_parts, ", ") + ")"
+    if has_output:
+        signature = signature + " " + output.ty
+    signature = signature + ":\n" + string.trim_end(body)
+    var call_args = vec(str)(0)
+    for i in range(params.len):
+        call_args.push(params[i].name)
+    var call = name + "(" + string.join(call_args, ", ") + ")"
+    var replacement = call
+    if has_output:
+        if output.declared_inside:
+            replacement = "var " + output.name + " " + output.ty + " = " + call
+        else:
+            replacement = output.name + " = " + call
+    var indent = leading_indent(util.str_sub(text, slice_start, slice_end))
+    replacement = indent + replacement
+    var item = find_containing_item(doc.direct, text, first, last)
+    var insert_at = text.len as i32
+    if item != 0 as ref ast.Item:
+        insert_at = insertion_offset(text, item)
+    var insertion = insertion_text(text, insert_at, signature)
+    var edits = vec(json.Value)(0)
+    edits.push(text_edit_json(text, slice_start, slice_end, replacement))
+    edits.push(text_edit_json(text, insert_at, insert_at, insertion))
+    return code_action_json(
+        uri,
+        "Extract selection into function `" + name + "`",
+        "refactor.extract.function",
+        edits
+    )
+
+fn find_expression_in_expr(
+    expr  ref ast.Expr,
+    start i32,
+    end   i32
+) ref SpanRef:
+    if expr == 0 as ref ast.Expr:
+        return make SpanRef(false, ast.Span(0, 0, 0))
+    if expr.span.start == start and expr.span.end == end:
+        return make SpanRef(true, expr.span)
+    var tag = expr.tag
+    if tag == ast.ExprTag.Unary or tag == ast.ExprTag.Spawn
+        or tag == ast.ExprTag.Static or tag == ast.ExprTag.Try
+        or tag == ast.ExprTag.Spread or tag == ast.ExprTag.Member
+        or tag == ast.ExprTag.Cast:
+        return find_expression_in_expr(expr.a, start, end)
+    if tag == ast.ExprTag.Binary or tag == ast.ExprTag.Index:
+        var left = find_expression_in_expr(expr.a, start, end)
+        if left.found:
+            return left
+        return find_expression_in_expr(expr.b, start, end)
+    if tag == ast.ExprTag.Call:
+        var callee = find_expression_in_expr(expr.a, start, end)
+        if callee.found:
+            return callee
+        for i in range(expr.list.len):
+            var found = find_expression_in_expr(expr.list[i], start, end)
+            if found.found:
+                return found
+    if tag == ast.ExprTag.Make or tag == ast.ExprTag.List
+        or tag == ast.ExprTag.VecLiteral:
+        for i in range(expr.list.len):
+            var found = find_expression_in_expr(expr.list[i], start, end)
+            if found.found:
+                return found
+    if tag == ast.ExprTag.ListComp:
+        var value = find_expression_in_expr(expr.a, start, end)
+        if value.found:
+            return value
+        return find_expression_in_expr(expr.b, start, end)
+    return make SpanRef(false, ast.Span(0, 0, 0))
+
+fn find_expression_in_stmts(
+    stmts vec(ref ast.Stmt),
+    start i32,
+    end   i32
+) ref SpanRef:
+    for i in range(stmts.len):
+        var found = find_expression_in_stmt(stmts[i], start, end)
+        if found.found:
+            return found
+    return make SpanRef(false, ast.Span(0, 0, 0))
+
+fn find_expression_in_stmt(
+    stmt  ref ast.Stmt,
+    start i32,
+    end   i32
+) ref SpanRef:
+    if stmt.tag == ast.StmtTag.Var:
+        if stmt.value != 0 as ref ast.Expr:
+            return find_expression_in_expr(stmt.value, start, end)
+    elif stmt.tag == ast.StmtTag.Assign:
+        var target = find_expression_in_expr(stmt.target, start, end)
+        if target.found:
+            return target
+        return find_expression_in_expr(stmt.value, start, end)
+    elif stmt.tag == ast.StmtTag.Expr:
+        return find_expression_in_expr(stmt.value, start, end)
+    elif stmt.tag == ast.StmtTag.Return:
+        if stmt.value != 0 as ref ast.Expr:
+            return find_expression_in_expr(stmt.value, start, end)
+    elif stmt.tag == ast.StmtTag.If:
+        for i in range(stmt.branches.len):
+            var cond = find_expression_in_expr(
+                stmt.branches[i].cond,
+                start,
+                end
+            )
+            if cond.found:
+                return cond
+            var body = find_expression_in_stmts(
+                stmt.branches[i].body,
+                start,
+                end
+            )
+            if body.found:
+                return body
+        return find_expression_in_stmts(stmt.else_body, start, end)
+    elif stmt.tag == ast.StmtTag.StaticIf:
+        for i in range(stmt.branches.len):
+            var body = find_expression_in_stmts(stmt.branches[i].body, start, end)
+            if body.found:
+                return body
+        return find_expression_in_stmts(stmt.else_body, start, end)
+    elif stmt.tag == ast.StmtTag.While:
+        var cond = find_expression_in_expr(stmt.cond, start, end)
+        if cond.found:
+            return cond
+        return find_expression_in_stmts(stmt.body, start, end)
+    elif stmt.tag == ast.StmtTag.For or stmt.tag == ast.StmtTag.ParFor:
+        var iter = find_expression_in_expr(stmt.iter, start, end)
+        if iter.found:
+            return iter
+        return find_expression_in_stmts(stmt.body, start, end)
+    elif stmt.tag == ast.StmtTag.StaticFor:
+        return find_expression_in_stmts(stmt.body, start, end)
+    elif stmt.tag == ast.StmtTag.ParBlock:
+        for i in range(stmt.body.len):
+            var found = find_expression_in_expr(stmt.body[i].value, start, end)
+            if found.found:
+                return found
+    elif stmt.tag == ast.StmtTag.With:
+        var target = find_expression_in_expr(stmt.target, start, end)
+        if target.found:
+            return target
+        return find_expression_in_stmts(stmt.body, start, end)
+    elif stmt.tag == ast.StmtTag.Defer:
+        return find_expression_in_stmts(stmt.body, start, end)
+    elif stmt.tag == ast.StmtTag.Match:
+        var value = find_expression_in_expr(stmt.value, start, end)
+        if value.found:
+            return value
+        for i in range(stmt.arms.len):
+            var found = find_expression_in_stmts(stmt.arms[i].body, start, end)
+            if found.found:
+                return found
+    elif stmt.tag == ast.StmtTag.Assert:
+        return find_expression_in_expr(stmt.cond, start, end)
+    return make SpanRef(false, ast.Span(0, 0, 0))
+
+fn find_expression_in_item(
+    item  ref ast.Item,
+    start i32,
+    end   i32
+) ref SpanRef:
+    if item.tag == ast.ItemTag.Fn:
+        if item.has_body:
+            return find_expression_in_stmts(item.body, start, end)
+    elif item.tag == ast.ItemTag.Test:
+        return find_expression_in_stmts(item.body, start, end)
+    elif item.tag == ast.ItemTag.Trait or item.tag == ast.ItemTag.Inst:
+        for i in range(item.methods.len):
+            if item.methods[i].has_body:
+                var found = find_expression_in_stmts(
+                    item.methods[i].body,
+                    start,
+                    end
+                )
+                if found.found:
+                    return found
+    elif item.tag == ast.ItemTag.TopIf:
+        for i in range(item.branches.len):
+            var found = find_expression_in_stmts(
+                item.branches[i].block.stmts,
+                start,
+                end
+            )
+            if found.found:
+                return found
+        if item.else_block != 0 as ref ast.TopBlock:
+            return find_expression_in_stmts(
+                item.else_block.stmts,
+                start,
+                end
+            )
+    return make SpanRef(false, ast.Span(0, 0, 0))
+
+fn find_expression_span(
+    module ref ast.Module,
+    start  i32,
+    end    i32
+) ref SpanRef:
+    for i in range(module.items.len):
+        var found = find_expression_in_item(module.items[i], start, end)
+        if found.found:
+            return found
+    return find_expression_in_stmts(module.stmts, start, end)
+
+fn extract_expression(
+    doc   ref Document,
+    uri   str,
+    start i32,
+    end   i32
+) json.Value:
+    var text = doc.text
+    var bounds = trimmed_bounds(text, start, end)
+    var content_start = bounds.open
+    var content_end = bounds.close
+    if content_start >= content_end:
+        return null_value()
+    var span_ref = find_expression_span(doc.direct, content_start, content_end)
+    if !span_ref.found:
+        return null_value()
+    var span = span_ref.span
+    var ty = ""
+    if doc.analysis.file >= 0:
+        var key = util.int_text(doc.analysis.file as i64) + ":"
+            + util.int_text(span.start as i64) + ":"
+            + util.int_text(span.end as i64)
+        ty = util.map_get_or(str)(doc.analysis.typed.types, key, "")
+    if ty == "":
+        ty = hint_type_at(doc.analysis, span.start, span.end)
+    if ty == "" or ty == "void":
+        return null_value()
+    var first_line = line_of(text, content_start)
+    var last_line = line_of(text, content_end - 1)
+    var uses = scan_identifiers(text, content_start, content_end)
+    var scope = find_local_scope(doc.direct, text, first_line, last_line)
+    if !scope.found or scope.generic:
+        return null_value()
+    var params = vec(ref ExtractParam)(0)
+    for i in range(uses.len):
+        var name = uses[i].name
+        if !scope_visible(scope, name, text, first_line):
+            continue
+        var dup = false
+        for j in range(params.len):
+            if params[j].name == name:
+                dup = true
+        if dup:
+            continue
+        var pty = hint_type_at(
+            doc.analysis,
+            uses[i].span.start,
+            uses[i].span.end
+        )
+        if pty == "":
+            return null_value()
+        params.push(make ExtractParam(name, pty))
+    var name = unique_function_name(doc.direct, "extracted")
+    var param_parts = vec(str)(0)
+    for i in range(params.len):
+        param_parts.push(params[i].name + " " + params[i].ty)
+    var signature = scope_qualifier(scope) + "fn " + name + "("
+        + string.join(param_parts, ", ") + ") " + ty + ":\n"
+        + expression_body(util.str_sub(text, span.start, span.end))
+    var call_args = vec(str)(0)
+    for i in range(params.len):
+        call_args.push(params[i].name)
+    var call = name + "(" + string.join(call_args, ", ") + ")"
+    var item = find_containing_item(doc.direct, text, first_line, last_line)
+    var insert_at = text.len as i32
+    if item != 0 as ref ast.Item:
+        insert_at = insertion_offset(text, item)
+    var insertion = insertion_text(text, insert_at, signature)
+    var edits = vec(json.Value)(0)
+    edits.push(
+        text_edit_json(text, content_start, content_end, call)
+    )
+    edits.push(text_edit_json(text, insert_at, insert_at, insertion))
+    return code_action_json(
+        uri,
+        "Extract expression into function `" + name + "`",
+        "refactor.extract.expression",
+        edits
+    )

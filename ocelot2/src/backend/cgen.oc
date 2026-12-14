@@ -1411,6 +1411,11 @@ fn const_c(ctx ref Context, value ref consts.CVal, ty i32) str:
         if n.kind == types.TyKind.Float:
             return "0.0"
         return "0"
+    if value.kind == consts.CValKind.List:
+        var n = types.node(p.ts, ty)
+        if n.kind == types.TyKind.Array:
+            return "NULL"
+        return "0"
     return "0"
 
 fn fmt_float(v f64) str:

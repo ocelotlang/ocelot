@@ -322,6 +322,34 @@ fn const_value(b ref Builder, cv ref consts.CVal, ty i32) i32:
     emit(b, ins)
     return dst
 
+fn lower_const_list(
+    b     ref Builder,
+    items vec(ref consts.CVal),
+    ty    i32
+) i32:
+    var dst = value(b, ty)
+    var al = inst_new(IrTag.Alloca)
+    al.dst = dst
+    al.ty = ty
+    emit(b, al)
+    var elem = types.node(b.l.ts, ty).a
+    for i in range(items.len):
+        var v = const_value(b, items[i], elem)
+        var idx = const_value(b, consts.cv_int(i as i64), types.t_usize(b.l.ts))
+        var ptr = value(b, types.t_ptr(b.l.ts, elem))
+        var ep = inst_new(IrTag.ElemPtr)
+        ep.dst = ptr
+        ep.a = dst
+        ep.b = idx
+        ep.elem_ty = elem
+        emit(b, ep)
+        var st = inst_new(IrTag.Store)
+        st.a = ptr
+        st.b = v
+        st.ty = elem
+        emit(b, st)
+    return dst
+
 fn zero(b ref Builder, ty i32) i32:
     var n = types.node(b.l.ts, ty)
     var c = consts.cv_unit()
@@ -1029,6 +1057,9 @@ fn assign_op(op ast.AssignOp) ast.Op:
     return ast.Op.Add
 
 fn lower_expr(b ref Builder, e ref typed.TExpr) i32:
+    if e.cval != 0 as ref consts.CVal and e.cval.kind == consts.CValKind.List:
+        if e.tag == typed.TExprTag.Const or e.tag == typed.TExprTag.List:
+            return lower_const_list(b, e.cval.list, e.ty)
     if e.cval != 0 as ref consts.CVal and e.tag != typed.TExprTag.List:
         return const_value(b, e.cval, e.ty)
     if e.tag == typed.TExprTag.Const:
@@ -1171,6 +1202,13 @@ fn lower_expr(b ref Builder, e ref typed.TExpr) i32:
             emit(b, fg)
         return dst
     if e.tag == typed.TExprTag.Index:
+        if e.a.cval != 0 as ref consts.CVal
+            and e.a.cval.kind == consts.CValKind.List
+            and e.b.cval != 0 as ref consts.CVal
+            and e.b.cval.kind == consts.CValKind.Int:
+            var ci = e.b.cval.ival
+            if ci >= 0 and ci < e.a.cval.list.len as i64:
+                return const_value(b, e.a.cval.list[ci as usize], e.ty)
         var base = lower_expr(b, e.a)
         var idx = lower_expr(b, e.b)
         var is_vec = node_kind(b, e.a.ty) == types.TyKind.Vector
