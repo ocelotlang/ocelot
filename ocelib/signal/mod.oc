@@ -8,7 +8,11 @@ use std/time
 ## Binds the external `oc_signal_install` function.
 extern "C" fn oc_signal_install(sig i32, handler fn(i32)) i32 :: "oc_signal_install"
 ## Binds the external `oc_signal_install_data` function.
-extern "C" fn oc_signal_install_data(sig i32, handler fn(i32, ptr(void)), data ptr(void)) i32 :: "oc_signal_install_data"
+extern "C" fn oc_signal_install_data(
+    sig i32,
+    handler fn(i32, ptr(void)),
+    data ptr(void)
+) i32 :: "oc_signal_install_data"
 ## Binds the external `oc_signal_reset` function.
 extern "C" fn oc_signal_reset(sig i32) i32 :: "oc_signal_reset"
 ## Binds the external `oc_signal_ignore` function.

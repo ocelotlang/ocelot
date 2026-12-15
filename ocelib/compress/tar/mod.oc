@@ -190,7 +190,14 @@ fn split_name(name str) bool:
                 return true
     return false
 
-fn header_for(name str, size u64, mtime i64, mode u32, flag u8, link_name str) Result(vec(u8), Err):
+fn header_for(
+    name      str,
+    size      u64,
+    mtime     i64,
+    mode      u32,
+    flag      u8,
+    link_name str
+) Result(vec(u8), Err):
     ## Builds one 512-byte USTAR header.
     var header = vec(u8)(BLOCK)
     var short_name = name
@@ -284,7 +291,14 @@ export fn create(entries vec(Entry)) Result(vec(u8), Err):
         var size u64 = 0
         if is_file(entry.kind):
             size = entry.data.len as u64
-        var header = header_for(name, size, entry.mtime, mode, typeflag(entry.kind), entry.link_name)?
+        var header = header_for(
+            name,
+            size,
+            entry.mtime,
+            mode,
+            typeflag(entry.kind),
+            entry.link_name
+        )?
         for j in range(header.len):
             out.push(header[j])
         if is_file(entry.kind):
@@ -419,7 +433,12 @@ export fn read_entry(data vec(u8), offset usize) Result(Decoded, Err):
                 payload.push(data[payload_at + i])
         var mode = read_octal(data, at + 100, 8)?
         var mtime = read_octal(data, at + 136, 12)?
-        return Fine(Decoded(Entry(name, payload, mode as u32, mtime as i64, kind, link_name), next))
+        return Fine(
+            Decoded(
+                Entry(name, payload, mode as u32, mtime as i64, kind, link_name),
+                next
+            )
+        )
 
 fn slice_bytes(data vec(u8), at usize, count usize) vec(u8):
     ## Copies a byte range.

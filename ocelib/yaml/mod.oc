@@ -80,7 +80,8 @@ fn add_line(out vec(Line), text str):
             break
         start += 1
     for:
-        if end <= start or data[end - 1] != 32 and data[end - 1] != 9 and data[end - 1] != 13:
+        if end <= start or data[end - 1] != 32 and data[end - 1] != 9
+            and data[end - 1] != 13:
             break
         end -= 1
     if start >= end:
@@ -302,7 +303,8 @@ fn parse_map(p ref Parser, indent usize) Result(Value, Err):
         if rest.len == 0:
             if p.pos < p.lines.len and p.lines[p.pos].indent > indent:
                 value = parse_block(p, p.lines[p.pos].indent)?
-            elif p.pos < p.lines.len and p.lines[p.pos].indent == indent and is_list_item(p.lines[p.pos].text):
+            elif p.pos < p.lines.len and p.lines[p.pos].indent == indent
+                and is_list_item(p.lines[p.pos].text):
                 value = parse_list(p, indent)?
         else:
             value = parse_scalar(rest)?
@@ -314,7 +316,8 @@ export fn parse(text str) Result(Value, Err):
     var p = make Parser(split_lines(text), 0)
     if p.lines.len == 0:
         return Fine(Value.Null)
-    if p.lines.len == 1 and !is_list_item(p.lines[0].text) and find_colon(p.lines[0].text) < 0:
+    if p.lines.len == 1 and !is_list_item(p.lines[0].text)
+        and find_colon(p.lines[0].text) < 0:
         return parse_scalar(p.lines[0].text)
     var value = parse_block(p, p.lines[0].indent)?
     if p.pos != p.lines.len:
@@ -538,7 +541,9 @@ test "yaml maps and lists":
     assert t_yaml_get(nested_scalars, "c") == "1.5"
 
 test "yaml comments and quoting":
-    var value = t_yaml_ok("# leading\nkey: value # trailing\nurl: http://example.com\nhash: value#keep\n")
+    var value = t_yaml_ok(
+        "# leading\nkey: value # trailing\nurl: http://example.com\nhash: value#keep\n"
+    )
     assert t_yaml_get(value, "key") == "\"value\""
     assert t_yaml_get(value, "url") == "\"http://example.com\""
     assert t_yaml_get(value, "hash") == "\"value#keep\""

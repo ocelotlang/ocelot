@@ -8,7 +8,14 @@ use std/fmt
 use std/net
 
 ## Binds the external `oc_http_request` function.
-extern "C" fn oc_http_request(method str, url str, headers str, body str, timeout_ms i64, follow i32) isize :: "oc_http_request"
+extern "C" fn oc_http_request(
+    method str,
+    url str,
+    headers str,
+    body str,
+    timeout_ms i64,
+    follow i32
+) isize :: "oc_http_request"
 ## Binds the external `oc_http_status` function.
 extern "C" fn oc_http_status(handle isize) i32 :: "oc_http_status"
 ## Binds the external `oc_http_body` function.
@@ -49,12 +56,26 @@ export fn request(method str, url str, headers vec(str), body str) Response:
     ## Returns `request`.
     return request_timeout(method, url, headers, body, DEFAULT_TIMEOUT_MS, true)
 
-export fn request_timeout(method str, url str, headers vec(str), body str, timeout_ms i64, follow bool) Response:
+export fn request_timeout(
+    method     str,
+    url        str,
+    headers    vec(str),
+    body       str,
+    timeout_ms i64,
+    follow     bool
+) Response:
     ## Returns `request_timeout`.
     var follow_flag = 0
     if follow:
         follow_flag = 1
-    var handle = oc_http_request(method, url, header_text(headers), body, timeout_ms, follow_flag)
+    var handle = oc_http_request(
+        method,
+        url,
+        header_text(headers),
+        body,
+        timeout_ms,
+        follow_flag
+    )
     return from_handle(handle)
 
 export fn get(url str) Response:

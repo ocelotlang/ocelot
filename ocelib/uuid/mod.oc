@@ -228,8 +228,10 @@ test "uuid generation and namespaces":
     assert !is_nil(value)
     assert is_nil(nil())
     assert to_string(namespace_dns()) == "6ba7b810-9dad-11d1-80b4-00c04fd430c8"
-    assert to_string(v5(namespace_dns(), "www.example.com")) == "2ed6657d-e927-568b-95e1-2665a8aea6a2"
-    assert to_string(v3(namespace_dns(), "www.example.com")) == "5df41881-3aed-3515-88a7-2f4a814cf09e"
+    assert to_string(v5(namespace_dns(), "www.example.com"))
+        == "2ed6657d-e927-568b-95e1-2665a8aea6a2"
+    assert to_string(v3(namespace_dns(), "www.example.com"))
+        == "5df41881-3aed-3515-88a7-2f4a814cf09e"
 
 test "uuid construction and bytes":
     var zero = nil()
@@ -267,8 +269,10 @@ test "uuid parsing variants":
     assert version(hyphenated) == 1
     assert variant(hyphenated) == 2
     assert is_rfc4122(hyphenated)
-    assert to_string(t_uuid_ok("6BA7B8109DAD11D180B400C04FD430C8")) == "6ba7b810-9dad-11d1-80b4-00c04fd430c8"
-    assert to_string(t_uuid_ok("{6ba7b810-9dad-11d1-80b4-00c04fd430c8}")) == "6ba7b810-9dad-11d1-80b4-00c04fd430c8"
+    assert to_string(t_uuid_ok("6BA7B8109DAD11D180B400C04FD430C8"))
+        == "6ba7b810-9dad-11d1-80b4-00c04fd430c8"
+    assert to_string(t_uuid_ok("{6ba7b810-9dad-11d1-80b4-00c04fd430c8}"))
+        == "6ba7b810-9dad-11d1-80b4-00c04fd430c8"
     t_uuid_err("")
     t_uuid_err("not-a-uuid")
     t_uuid_err("6ba7b810-9dad-11d1-80b4-00c04fd430c")

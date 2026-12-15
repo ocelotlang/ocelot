@@ -31,7 +31,10 @@ fn new_token() chan(bool):
 
 export fn new_wait_group() ref WaitGroup:
     ## Creates wait group.
-    return make WaitGroup(new_token(), lock(WaitGroupState)(WaitGroupState(0, chan(bool)(0))))
+    return make WaitGroup(
+        new_token(),
+        lock(WaitGroupState)(WaitGroupState(0, chan(bool)(0)))
+    )
 
 export fn waitgroup_add(wg ref WaitGroup, n usize):
     ## Runs `waitgroup_add`.
@@ -86,7 +89,10 @@ export type Barrier:
 
 export fn new_barrier(parties usize) ref Barrier:
     ## Creates barrier.
-    return make Barrier(new_token(), lock(BarrierState)(BarrierState(0, parties, chan(bool)(0))))
+    return make Barrier(
+        new_token(),
+        lock(BarrierState)(BarrierState(0, parties, chan(bool)(0)))
+    )
 
 export fn barrier_wait(barrier ref Barrier):
     ## Runs `barrier_wait`.

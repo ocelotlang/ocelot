@@ -100,23 +100,44 @@ export fn error(logger ref Logger, message str):
     ## Runs `error`.
     log(logger, Level.Error, message)
 
-export fn logf(T ...)(logger ref Logger, level Level, template str, args T ...) where T ...: fmt.Format:
+export fn logf(T ...)(
+    logger   ref Logger,
+    level    Level,
+    template str,
+    args     T ...
+) where T ...: fmt.Format:
     ## Runs `logf`.
     log(logger, level, fmt.format(template, args ...))
 
-export fn debugf(T ...)(logger ref Logger, template str, args T ...) where T ...: fmt.Format:
+export fn debugf(T ...)(
+    logger   ref Logger,
+    template str,
+    args     T ...
+) where T ...: fmt.Format:
     ## Runs `debugf`.
     logf(logger, Level.Debug, template, args ...)
 
-export fn infof(T ...)(logger ref Logger, template str, args T ...) where T ...: fmt.Format:
+export fn infof(T ...)(
+    logger   ref Logger,
+    template str,
+    args     T ...
+) where T ...: fmt.Format:
     ## Runs `infof`.
     logf(logger, Level.Info, template, args ...)
 
-export fn warnf(T ...)(logger ref Logger, template str, args T ...) where T ...: fmt.Format:
+export fn warnf(T ...)(
+    logger   ref Logger,
+    template str,
+    args     T ...
+) where T ...: fmt.Format:
     ## Runs `warnf`.
     logf(logger, Level.Warn, template, args ...)
 
-export fn errorf(T ...)(logger ref Logger, template str, args T ...) where T ...: fmt.Format:
+export fn errorf(T ...)(
+    logger   ref Logger,
+    template str,
+    args     T ...
+) where T ...: fmt.Format:
     ## Runs `errorf`.
     logf(logger, Level.Error, template, args ...)
 

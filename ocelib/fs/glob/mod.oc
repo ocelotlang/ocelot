@@ -190,7 +190,8 @@ fn walk(directory str, prefix str, segments vec(str), index usize, out vec(str))
     var entries = list_dir(directory)
     for i in range(entries.len):
         var name = entries[i]
-        if name.len > 0 and name.ptr()[0] == 46 and (segment.len == 0 or segment.ptr()[0] != 46):
+        if name.len > 0 and name.ptr()[0] == 46
+            and (segment.len == 0 or segment.ptr()[0] != 46):
             continue
         if match_name(segment, name):
             var child = path.join(directory, name)

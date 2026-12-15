@@ -119,7 +119,8 @@ test "base58 known vectors":
     assert encode(vec(u8)[0, 0]) == "11"
     assert encode_str("") == ""
     assert encode_str("hello world") == "StV1DL6CwTryKyV"
-    assert encode_str("The quick brown fox jumps over the lazy dog") == "7DdiPPYtxLjCD3wA1po2rvZHTDYjkZYiEtazrfiwJcwnKCizhGFhBGHeRdx"
+    assert encode_str("The quick brown fox jumps over the lazy dog")
+        == "7DdiPPYtxLjCD3wA1po2rvZHTDYjkZYiEtazrfiwJcwnKCizhGFhBGHeRdx"
     var empty = decode("") else:
         assert false
     assert empty.len == 0

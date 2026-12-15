@@ -13,13 +13,23 @@ extern "C" fn oc_time_now_nanos() i32 :: "oc_time_now_nanos"
 extern "C" fn oc_time_monotonic_ns() i64 :: "oc_time_monotonic_ns"
 
 ## Binds the external `oc_time_parts` function.
-extern "C" fn oc_time_parts(secs i64, nanos i32, utc i32, out ptr(i32)) void :: "oc_time_parts"
+extern "C" fn oc_time_parts(
+    secs i64,
+    nanos i32,
+    utc i32,
+    out ptr(i32)
+) void :: "oc_time_parts"
 
 ## Binds the external `oc_time_from_parts` function.
 extern "C" fn oc_time_from_parts(parts ptr(i32), utc i32) i64 :: "oc_time_from_parts"
 
 ## Binds the external `oc_time_format` function.
-extern "C" fn oc_time_format(secs i64, nanos i32, utc i32, layout str) str :: "oc_time_format"
+extern "C" fn oc_time_format(
+    secs i64,
+    nanos i32,
+    utc i32,
+    layout str
+) str :: "oc_time_format"
 
 ## Binds the external `oc_time_sleep_ms` function.
 extern "C" fn oc_time_sleep_ms(ms i64) void :: "oc_time_sleep_ms"

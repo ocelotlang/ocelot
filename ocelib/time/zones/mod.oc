@@ -265,7 +265,16 @@ fn eu_is_dst(epoch i64) bool:
     var finish = epoch_of(year, 10, end_day, 1, 0, 0)
     return epoch >= start and epoch < finish
 
-fn southern_is_dst(epoch i64, standard i32, daylight i32, start_month i32, start_day i32, end_month i32, end_day i32, end_hour i32) bool:
+fn southern_is_dst(
+    epoch       i64,
+    standard    i32,
+    daylight    i32,
+    start_month i32,
+    start_day   i32,
+    end_month   i32,
+    end_day     i32,
+    end_hour    i32
+) bool:
     ## Evaluates a southern-hemisphere DST span.
     var year = year_of(epoch)
     var start = epoch_of(year, start_month, start_day, 2, 0, 0) - standard as i64
@@ -284,17 +293,44 @@ fn zone_is_dst(zone Zone, epoch i64) bool:
         var year = year_of(epoch)
         var start_day = nth_weekday(year, 10, 0, 1)
         var end_day = nth_weekday(year, 4, 0, 1)
-        return southern_is_dst(epoch, zone.standard, zone.daylight, 10, start_day, 4, end_day, 3)
+        return southern_is_dst(
+            epoch,
+            zone.standard,
+            zone.daylight,
+            10,
+            start_day,
+            4,
+            end_day,
+            3
+        )
     if zone.rule is NewZealand:
         var year = year_of(epoch)
         var start_day = last_weekday(year, 9, 0)
         var end_day = nth_weekday(year, 4, 0, 1)
-        return southern_is_dst(epoch, zone.standard, zone.daylight, 9, start_day, 4, end_day, 3)
+        return southern_is_dst(
+            epoch,
+            zone.standard,
+            zone.daylight,
+            9,
+            start_day,
+            4,
+            end_day,
+            3
+        )
     if zone.rule is Chile:
         var year = year_of(epoch)
         var start_day = nth_weekday(year, 9, 0, 1)
         var end_day = nth_weekday(year, 4, 0, 1)
-        return southern_is_dst(epoch, zone.standard, zone.daylight, 9, start_day, 4, end_day, 24)
+        return southern_is_dst(
+            epoch,
+            zone.standard,
+            zone.daylight,
+            9,
+            start_day,
+            4,
+            end_day,
+            24
+        )
     return false
 
 export fn offset_at(zone Zone, epoch i64) i32:
@@ -370,7 +406,8 @@ export fn offset_string(offset i32) str:
     var seconds = value % 60
     if seconds == 0:
         return sign + two_digits(hours) + ":" + two_digits(minutes)
-    return sign + two_digits(hours) + ":" + two_digits(minutes) + ":" + two_digits(seconds)
+    return sign + two_digits(hours) + ":" + two_digits(minutes) + ":"
+        + two_digits(seconds)
 
 fn parse_digits(text str, at usize, count usize) Result(i32, Err):
     ## Parses a bounded decimal field.

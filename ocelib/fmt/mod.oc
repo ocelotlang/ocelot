@@ -465,7 +465,8 @@ fn emit_arg(out vec(u8), arg Arg, spec Spec):
     var conv = spec.conv
     if conv == 0:
         if arg.kind == 1 or arg.kind == 2 or arg.kind == 5:
-            if spec.width > 0 or spec.plus or spec.space or spec.hash or spec.zero or spec.precision >= 0:
+            if spec.width > 0 or spec.plus or spec.space or spec.hash or spec.zero
+                or spec.precision >= 0:
                 if arg.kind == 1 or arg.kind == 5:
                     emit_integer(out, arg, spec, 100)
                 else:
@@ -505,9 +506,11 @@ fn emit_arg(out vec(u8), arg Arg, spec Spec):
             emit_text(out, binary, spec, true)
         else:
             emit_text(out, arg.text, spec, false)
-    elif conv == 100 or conv == 105 or conv == 117 or conv == 111 or conv == 120 or conv == 88:
+    elif conv == 100 or conv == 105 or conv == 117 or conv == 111 or conv == 120
+        or conv == 88:
         emit_integer(out, arg, spec, conv)
-    elif conv == 102 or conv == 70 or conv == 101 or conv == 69 or conv == 103 or conv == 71 or conv == 97 or conv == 65:
+    elif conv == 102 or conv == 70 or conv == 101 or conv == 69 or conv == 103
+        or conv == 71 or conv == 97 or conv == 65:
         emit_float(out, arg, spec, conv)
     elif conv == 112 or conv == 118:
         emit_text(out, arg.text, spec, false)
@@ -637,11 +640,14 @@ fn parse_percent_spec(template str, start usize) Spec:
 
 fn percent_known(conv u8) bool:
     ## Reports whether `percent_known` holds.
-    if conv == 100 or conv == 105 or conv == 117 or conv == 111 or conv == 120 or conv == 88:
+    if conv == 100 or conv == 105 or conv == 117 or conv == 111 or conv == 120
+        or conv == 88:
         return true
-    if conv == 102 or conv == 70 or conv == 101 or conv == 69 or conv == 103 or conv == 71 or conv == 97 or conv == 65:
+    if conv == 102 or conv == 70 or conv == 101 or conv == 69 or conv == 103 or conv == 71
+        or conv == 97 or conv == 65:
         return true
-    if conv == 115 or conv == 99 or conv == 98 or conv == 112 or conv == 118 or conv == 113:
+    if conv == 115 or conv == 99 or conv == 98 or conv == 112 or conv == 118
+        or conv == 113:
         return true
     return false
 

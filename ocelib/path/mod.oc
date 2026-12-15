@@ -360,7 +360,8 @@ test "path joining and separators":
     assert join("", "") == ""
     assert join("/", "a") == "/a"
     assert join_all(vec(str)(0)) == ""
-    assert join_all(vec(str)["a", "b", "c"]) == "a" + separator() + "b" + separator() + "c"
+    assert join_all(vec(str)["a", "b", "c"]) == "a" + separator() + "b" + separator()
+        + "c"
     assert to_slash("a\\b\\c") == "a/b/c"
     assert to_slash("a/b") == "a/b"
     assert from_slash("a/b") == "a" + separator() + "b"

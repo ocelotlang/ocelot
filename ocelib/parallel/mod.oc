@@ -2,7 +2,6 @@
 ##
 ## SPDX-License-Identifier: GPL-3.0-only
 ## (C) Navid Momtahen - 2026
-
 export fn for_each(T, F)(items vec(T), f F) where F: fn(T):
     ## Runs a function for every element in parallel.
     par for i in range(items.len):
@@ -88,7 +87,12 @@ export fn product(T)(items vec(T)) T where T: Num:
         total *= items[i]
     return total
 
-export fn map_reduce(T, R, F, G)(items vec(T), identity R, f F, combine G) R where F: fn(T) R, G: fn(R, R) R:
+export fn map_reduce(
+    T,
+    R,
+    F,
+    G
+)(items vec(T), identity R, f F, combine G) R where F: fn(T) R, G: fn(R, R) R:
     ## Maps every element and reduces the results.
     var mapped = map(T, R)(items, f)
     var acc = identity

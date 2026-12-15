@@ -99,16 +99,16 @@ fn permute(m vec(u32)) vec(u32):
     ]
 
 fn compress(
-    cv vec(u32),
-    block vec(u32),
-    counter u64,
+    cv        vec(u32),
+    block     vec(u32),
+    counter   u64,
     block_len u32,
-    flags u32) vec(u32):
+    flags     u32) vec(u32):
     ## Compresses the data.
-    var state = vec(u32)(16)
-    for i in range(8):
+    var       state = vec(u32)(16)
+    for       i in range(8):
         state[i] = cv[i]
-    var constants = iv()
+    var       constants = iv()
     state[8] = constants[0]
     state[9] = constants[1]
     state[10] = constants[2]
@@ -117,16 +117,16 @@ fn compress(
     state[13] = (counter >> 32) as u32
     state[14] = block_len
     state[15] = flags
-    var message = vec(u32)(16)
-    for i in range(16):
+    var       message = vec(u32)(16)
+    for       i in range(16):
         message[i] = block[i]
-    for r in range(7):
+    for       r in range(7):
         round(state, message)
         message = permute(message)
-    for i in range(8):
+    for       i in range(8):
         state[i] = state[i] ^ state[i + 8]
         state[i + 8] = state[i + 8] ^ cv[i]
-    return state
+    return    state
 
 fn word_at(data vec(u8), at usize, length usize) u32:
     ## Returns `word_at`.
@@ -171,11 +171,23 @@ fn chunk_output(chunk vec(u8), counter u64, key vec(u32), flags u32) Output:
             return Output(cv, words, counter, length as u32, block_flags)
         var next = compress(cv, words, counter, length as u32, block_flags)
         cv = copy_words(next, 0, 8)
-    return Output(cv, block_words(chunk, 0, chunk.len), counter, 0, flags | CHUNK_START | CHUNK_END)
+    return Output(
+        cv,
+        block_words(chunk, 0, chunk.len),
+        counter,
+        0,
+        flags | CHUNK_START | CHUNK_END
+    )
 
 fn chaining_value(output Output) vec(u32):
     ## Runs `chaining_value`.
-    var state = compress(output.input_cv, output.block_words, output.counter, output.block_len, output.flags)
+    var state = compress(
+        output.input_cv,
+        output.block_words,
+        output.counter,
+        output.block_len,
+        output.flags
+    )
     return copy_words(state, 0, 8)
 
 fn words_to_bytes(words vec(u32), out vec(u8), limit usize):
@@ -194,7 +206,13 @@ fn root_bytes(output Output, length usize) vec(u8):
     var out = vec(u8)(0)
     var counter u64 = 0
     for out.len < length:
-        var state = compress(output.input_cv, output.block_words, counter, output.block_len, output.flags | ROOT)
+        var state = compress(
+            output.input_cv,
+            output.block_words,
+            counter,
+            output.block_len,
+            output.flags | ROOT
+        )
         words_to_bytes(state, out, length)
         counter += 1
         if length == 0:
@@ -270,7 +288,12 @@ export fn update(hasher ref Hasher, data vec(u8)):
             hasher.chunk.push(data[i])
         at += take
         if hasher.chunk.len == CHUNK_LEN and at < data.len:
-            var output = chunk_output(hasher.chunk, hasher.chunk_counter, hasher.key, hasher.flags)
+            var output = chunk_output(
+                hasher.chunk,
+                hasher.chunk_counter,
+                hasher.key,
+                hasher.flags
+            )
             var cv = chaining_value(output)
             hasher.chunk_counter += 1
             add_chunk(hasher.stack, cv, hasher.chunk_counter, hasher.key, hasher.flags)
@@ -278,11 +301,21 @@ export fn update(hasher ref Hasher, data vec(u8)):
 
 fn hasher_output(hasher ref Hasher) Output:
     ## Returns `hasher_output`.
-    var output = chunk_output(hasher.chunk, hasher.chunk_counter, hasher.key, hasher.flags)
+    var output = chunk_output(
+        hasher.chunk,
+        hasher.chunk_counter,
+        hasher.key,
+        hasher.flags
+    )
     var i = hasher.stack.depth
     for i > 0:
         i -= 1
-        output = parent_output(hasher.stack.items[i], chaining_value(output), hasher.key, hasher.flags)
+        output = parent_output(
+            hasher.stack.items[i],
+            chaining_value(output),
+            hasher.key,
+            hasher.flags
+        )
     return output
 
 export fn finalize(hasher ref Hasher) vec(u8):
@@ -375,20 +408,60 @@ fn expect_hex(actual vec(u8), expected str) bool:
 
 test "blake3 known vectors":
     assert hash("") == "af1349b9f5f9a1a6a0404dea36dcc9499bcb25c9adc112b7cc9a93cae41f3262"
-    assert hash("abc") == "6437b3ac38465133ffb63b75273a8db548c558465d79db03fd359c6cd5bd9d85"
-    assert expect_hex(digest(test_input(0)), "af1349b9f5f9a1a6a0404dea36dcc9499bcb25c9adc112b7cc9a93cae41f3262")
-    assert expect_hex(digest(test_input(1)), "2d3adedff11b61f14c886e35afa036736dcd87a74d27b5c1510225d0f592e213")
-    assert expect_hex(digest(test_input(63)), "e9bc37a594daad83be9470df7f7b3798297c3d834ce80ba85d6e207627b7db7b")
-    assert expect_hex(digest(test_input(64)), "4eed7141ea4a5cd4b788606bd23f46e212af9cacebacdc7d1f4c6dc7f2511b98")
-    assert expect_hex(digest(test_input(65)), "de1e5fa0be70df6d2be8fffd0e99ceaa8eb6e8c93a63f2d8d1c30ecb6b263dee")
-    assert expect_hex(digest(test_input(1023)), "10108970eeda3eb932baac1428c7a2163b0e924c9a9e25b35bba72b28f70bd11")
-    assert expect_hex(digest(test_input(1024)), "42214739f095a406f3fc83deb889744ac00df831c10daa55189b5d121c855af7")
-    assert expect_hex(digest(test_input(1025)), "d00278ae47eb27b34faecf67b4fe263f82d5412916c1ffd97c8cb7fb814b8444")
-    assert expect_hex(digest(test_input(2048)), "e776b6028c7cd22a4d0ba182a8bf62205d2ef576467e838ed6f2529b85fba24a")
-    assert expect_hex(digest(test_input(2049)), "5f4d72f40d7a5f82b15ca2b2e44b1de3c2ef86c426c95c1af0b6879522563030")
-    assert expect_hex(digest(test_input(3072)), "b98cb0ff3623be03326b373de6b9095218513e64f1ee2edd2525c7ad1e5cffd2")
-    assert expect_hex(digest(test_input(3073)), "7124b49501012f81cc7f11ca069ec9226cecb8a2c850cfe644e327d22d3e1cd3")
-    assert expect_hex(digest(test_input(4096)), "015094013f57a5277b59d8475c0501042c0b642e531b0a1c8f58d2163229e969")
+    assert hash("abc")
+        == "6437b3ac38465133ffb63b75273a8db548c558465d79db03fd359c6cd5bd9d85"
+    assert expect_hex(
+        digest(test_input(0)),
+        "af1349b9f5f9a1a6a0404dea36dcc9499bcb25c9adc112b7cc9a93cae41f3262"
+    )
+    assert expect_hex(
+        digest(test_input(1)),
+        "2d3adedff11b61f14c886e35afa036736dcd87a74d27b5c1510225d0f592e213"
+    )
+    assert expect_hex(
+        digest(test_input(63)),
+        "e9bc37a594daad83be9470df7f7b3798297c3d834ce80ba85d6e207627b7db7b"
+    )
+    assert expect_hex(
+        digest(test_input(64)),
+        "4eed7141ea4a5cd4b788606bd23f46e212af9cacebacdc7d1f4c6dc7f2511b98"
+    )
+    assert expect_hex(
+        digest(test_input(65)),
+        "de1e5fa0be70df6d2be8fffd0e99ceaa8eb6e8c93a63f2d8d1c30ecb6b263dee"
+    )
+    assert expect_hex(
+        digest(test_input(1023)),
+        "10108970eeda3eb932baac1428c7a2163b0e924c9a9e25b35bba72b28f70bd11"
+    )
+    assert expect_hex(
+        digest(test_input(1024)),
+        "42214739f095a406f3fc83deb889744ac00df831c10daa55189b5d121c855af7"
+    )
+    assert expect_hex(
+        digest(test_input(1025)),
+        "d00278ae47eb27b34faecf67b4fe263f82d5412916c1ffd97c8cb7fb814b8444"
+    )
+    assert expect_hex(
+        digest(test_input(2048)),
+        "e776b6028c7cd22a4d0ba182a8bf62205d2ef576467e838ed6f2529b85fba24a"
+    )
+    assert expect_hex(
+        digest(test_input(2049)),
+        "5f4d72f40d7a5f82b15ca2b2e44b1de3c2ef86c426c95c1af0b6879522563030"
+    )
+    assert expect_hex(
+        digest(test_input(3072)),
+        "b98cb0ff3623be03326b373de6b9095218513e64f1ee2edd2525c7ad1e5cffd2"
+    )
+    assert expect_hex(
+        digest(test_input(3073)),
+        "7124b49501012f81cc7f11ca069ec9226cecb8a2c850cfe644e327d22d3e1cd3"
+    )
+    assert expect_hex(
+        digest(test_input(4096)),
+        "015094013f57a5277b59d8475c0501042c0b642e531b0a1c8f58d2163229e969"
+    )
 
 test "blake3 keyed and derive vectors":
     var key = bytes_of("whats the Elvish word for friend")
@@ -431,7 +504,10 @@ test "blake3 extended output":
         "af1349b9f5f9a1a6a0404dea36dcc9499bcb25c9adc112b7cc9a93cae41f3262e00f03e7b69af26b7faaf09fcd333050338ddfe085b8cc869ca98b206c08243a")
     var long = xof_str("abc", 131)
     assert long.len == 131
-    assert expect_hex(xof_str("abc", 32), "6437b3ac38465133ffb63b75273a8db548c558465d79db03fd359c6cd5bd9d85")
+    assert expect_hex(
+        xof_str("abc", 32),
+        "6437b3ac38465133ffb63b75273a8db548c558465d79db03fd359c6cd5bd9d85"
+    )
 
 test "blake3 incremental":
     var data = test_input(4096)
@@ -446,12 +522,18 @@ test "blake3 incremental":
             part.push(data[j])
         update(hasher, part)
         at = end
-    assert expect_hex(finalize(hasher), "015094013f57a5277b59d8475c0501042c0b642e531b0a1c8f58d2163229e969")
+    assert expect_hex(
+        finalize(hasher),
+        "015094013f57a5277b59d8475c0501042c0b642e531b0a1c8f58d2163229e969"
+    )
     var key = bytes_of("whats the Elvish word for friend")
     var keyed = new_keyed(key) else:
         assert false
     update(keyed, data)
-    assert expect_hex(finalize(keyed), "befc660aea2f1718884cd8deb9902811d332f4fc4a38cf7c7300d597a081bfc0")
+    assert expect_hex(
+        finalize(keyed),
+        "befc660aea2f1718884cd8deb9902811d332f4fc4a38cf7c7300d597a081bfc0"
+    )
     match new_keyed(vec(u8)[1, 2, 3]):
         Fine(_):
             assert false

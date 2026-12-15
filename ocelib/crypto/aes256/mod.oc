@@ -2,7 +2,6 @@
 ##
 ## SPDX-License-Identifier: GPL-3.0-only
 ## (C) Navid Momtahen - 2026
-
 fn rotl8(value u8, count u32) u8:
     ## Rotates an 8-bit value to the left.
     var v = value as u32
@@ -41,13 +40,15 @@ fn sbox(value u8) u8:
     if value != 0:
         inverse = gpow(value, 254)
     var v = inverse as u32
-    var result = v ^ (rotl8(inverse, 1) as u32) ^ (rotl8(inverse, 2) as u32) ^ (rotl8(inverse, 3) as u32) ^ (rotl8(inverse, 4) as u32) ^ 0x63
+    var result = v ^ (rotl8(inverse, 1) as u32) ^ (rotl8(inverse, 2) as u32)
+        ^ (rotl8(inverse, 3) as u32) ^ (rotl8(inverse, 4) as u32) ^ 0x63
     return (result & 0xFF) as u8
 
 fn inv_sbox(value u8) u8:
     ## Returns `inv_sbox`.
     var v = value as u32
-    var result = (rotl8(value, 1) as u32) ^ (rotl8(value, 3) as u32) ^ (rotl8(value, 6) as u32) ^ 0x05
+    var result = (rotl8(value, 1) as u32) ^ (rotl8(value, 3) as u32)
+        ^ (rotl8(value, 6) as u32) ^ 0x05
     var inverse = (result & 0xFF) as u8
     if inverse == 0:
         return 0
@@ -82,7 +83,8 @@ export fn expand_key(key vec(u8)) Result(vec(u32), Err):
     var words = vec(u32)(0)
     for i in range(nk):
         var at = i * 4
-        var word = ((key[at] as u32) << 24) | ((key[at + 1] as u32) << 16) | ((key[at + 2] as u32) << 8) | (key[at + 3] as u32)
+        var word = ((key[at] as u32) << 24) | ((key[at + 1] as u32) << 16)
+            | ((key[at + 2] as u32) << 8) | (key[at + 3] as u32)
         words.push(word)
     var rcon u8 = 1
     for i in range(nk, total):
@@ -347,7 +349,9 @@ test "aes block vectors":
     var plaintext = test_from_hex("00112233445566778899aabbccddeeff")
     var key128 = test_from_hex("000102030405060708090a0b0c0d0e0f")
     var key192 = test_from_hex("000102030405060708090a0b0c0d0e0f1011121314151617")
-    var key256 = test_from_hex("000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f")
+    var key256 = test_from_hex(
+        "000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f"
+    )
     var encrypted = encrypt_block(key128, plaintext) else:
         assert false
     assert test_to_hex(encrypted) == "69c4e0d86a7b0430d8cdb78070b4c55a"
@@ -364,7 +368,9 @@ test "aes block vectors":
 test "aes key expansion and errors":
     var key128 = test_from_hex("000102030405060708090a0b0c0d0e0f")
     var key192 = test_from_hex("000102030405060708090a0b0c0d0e0f1011121314151617")
-    var key256 = test_from_hex("000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f")
+    var key256 = test_from_hex(
+        "000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f"
+    )
     var words = expand_key(key128) else:
         assert false
     assert words.len == 44
@@ -410,7 +416,9 @@ test "aes key expansion and errors":
             assert true
 
 test "aes cbc and ctr":
-    var key = test_from_hex("000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f")
+    var key = test_from_hex(
+        "000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f"
+    )
     var iv = test_from_hex("000102030405060708090a0b0c0d0e0f")
     var plaintext = test_from_hex("00112233445566778899aabbccddeeff010203")
     var ciphertext = encrypt_cbc(key, iv, plaintext) else:
@@ -443,7 +451,9 @@ test "aes known cbc and ctr vectors":
     assert test_to_hex(ciphertext) == "874d6191b620e3261bef6864990db6ce"
 
 test "aes cbc and ctr edges":
-    var key = test_from_hex("000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f")
+    var key = test_from_hex(
+        "000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f"
+    )
     var iv = test_from_hex("000102030405060708090a0b0c0d0e0f")
     var ciphertext = encrypt_cbc(key, iv, vec(u8)(0)) else:
         assert false
@@ -475,7 +485,9 @@ test "aes cbc and ctr edges":
         assert false
     assert ciphertext.len == 0
     var wrap_nonce = test_from_hex("ffffffffffffffffffffffffffffffff")
-    var long_data = test_from_hex("000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f20")
+    var long_data = test_from_hex(
+        "000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f20"
+    )
     var ciphertext = encrypt_ctr(key, wrap_nonce, long_data) else:
         assert false
     assert ciphertext.len == long_data.len

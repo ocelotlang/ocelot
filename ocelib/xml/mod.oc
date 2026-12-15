@@ -391,7 +391,8 @@ fn at_xml_declaration(parser ref Parser) bool:
 export fn parse_document(text str) Result(Document, Err):
     ## Parse a complete XML document.
     var start usize = 0
-    if text.len >= 3 and byte_at(text, 0) == 0xEF and byte_at(text, 1) == 0xBB and byte_at(text, 2) == 0xBF:
+    if text.len >= 3 and byte_at(text, 0) == 0xEF and byte_at(text, 1) == 0xBB
+        and byte_at(text, 2) == 0xBF:
         start = 3
     var parser = make Parser(text, start)
     var version = ""
@@ -718,7 +719,9 @@ test "xml entities and cdata":
     assert value == "\"q\" 'a'"
 
 test "xml document and comments":
-    var document = parse_document("<?xml version=\"1.0\" encoding=\"UTF-8\"?><r><!--note--><a>1</a><a>2</a></r>") else:
+    var document = parse_document(
+        "<?xml version=\"1.0\" encoding=\"UTF-8\"?><r><!--note--><a>1</a><a>2</a></r>"
+    ) else:
         assert false
     assert document.version == "1.0"
     assert document.encoding == "UTF-8"
@@ -732,7 +735,8 @@ test "xml document and comments":
         None:
             assert true
     var rendered = render_document(document)
-    assert rendered == "<?xml version=\"1.0\" encoding=\"UTF-8\"?><r><!--note--><a>1</a><a>2</a></r>"
+    assert rendered
+        == "<?xml version=\"1.0\" encoding=\"UTF-8\"?><r><!--note--><a>1</a><a>2</a></r>"
     var again = parse(rendered) else:
         assert false
     assert find_all(again, "a").len == 2

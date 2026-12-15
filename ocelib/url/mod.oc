@@ -167,19 +167,25 @@ export fn parse(text str) Result(Url, Err):
             if close as usize + 1 < host_text.len:
                 if host_bytes[(close as usize) + 1] != 58:
                     return Err.Message("invalid url authority")
-                var parsed_port = parse_port(slice(host_text, (close as usize) + 2, host_text.len)) else:
+                var parsed_port = parse_port(
+                    slice(host_text, (close as usize) + 2, host_text.len)
+                ) else:
                     return Err.Message("invalid url port")
                 port = parsed_port
         else:
             var host_colon = last_byte(host_text, 58)
             if host_colon >= 0:
                 host = slice(host_text, 0, host_colon as usize)
-                var parsed_port = parse_port(slice(host_text, (host_colon as usize) + 1, host_text.len)) else:
+                var parsed_port = parse_port(
+                    slice(host_text, (host_colon as usize) + 1, host_text.len)
+                ) else:
                     return Err.Message("invalid url port")
                 port = parsed_port
             else:
                 host = host_text
-    return Fine(Url(scheme, username, password, host, port, path, query, fragment, authority))
+    return Fine(
+        Url(scheme, username, password, host, port, path, query, fragment, authority)
+    )
 
 export fn default_port(url Url) i32:
     ## Returns `default_port`.

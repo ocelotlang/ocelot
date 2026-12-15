@@ -395,7 +395,8 @@ export fn paint_style(text str, style Style) str:
 
 export fn paint_styled(text str, color Color, style Style) str:
     ## Wraps text in a foreground color and a style.
-    var open = "\x1b[" + fmt.int(style_code(style) as i64) + ";" + fmt.int(foreground_code(color) as i64) + "m"
+    var open = "\x1b[" + fmt.int(style_code(style) as i64) + ";"
+        + fmt.int(foreground_code(color) as i64) + "m"
     return open + text + "\x1b[0m"
 
 export fn set_color(color Color) bool:

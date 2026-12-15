@@ -203,7 +203,12 @@ export fn every(loop ref Loop, interval_ns i64, run fn(ptr(void)), data ptr(void
     heap_push(loop, Timer(id, base + step, step, run, data))
     return id
 
-export fn every_ms(loop ref Loop, interval_ms i64, run fn(ptr(void)), data ptr(void)) usize:
+export fn every_ms(
+    loop        ref Loop,
+    interval_ms i64,
+    run         fn(ptr(void)),
+    data        ptr(void)
+) usize:
     ## Returns `every_ms`.
     return every(loop, interval_ms * 1_000_000, run, data)
 

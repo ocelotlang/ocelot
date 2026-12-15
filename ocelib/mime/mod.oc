@@ -121,7 +121,9 @@ export fn lookup(ext str) Option(str):
     if value == "doc":
         return Some("application/msword")
     if value == "docx":
-        return Some("application/vnd.openxmlformats-officedocument.wordprocessingml.document")
+        return Some(
+            "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+        )
     if value == "xls":
         return Some("application/vnd.ms-excel")
     if value == "xlsx":
@@ -129,7 +131,9 @@ export fn lookup(ext str) Option(str):
     if value == "ppt":
         return Some("application/vnd.ms-powerpoint")
     if value == "pptx":
-        return Some("application/vnd.openxmlformats-officedocument.presentationml.presentation")
+        return Some(
+            "application/vnd.openxmlformats-officedocument.presentationml.presentation"
+        )
     if value == "odt":
         return Some("application/vnd.oasis.opendocument.text")
     if value == "ods":
@@ -138,7 +142,8 @@ export fn lookup(ext str) Option(str):
         return Some("application/rtf")
     if value == "epub":
         return Some("application/epub+zip")
-    if value == "bin" or value == "exe" or value == "dll" or value == "so" or value == "dylib":
+    if value == "bin" or value == "exe" or value == "dll" or value == "so"
+        or value == "dylib":
         return Some("application/octet-stream")
     return None
 
@@ -328,7 +333,8 @@ export fn format(media MediaType) str:
     ## Formats a value as text.
     var out = media.main_type + "/" + media.subtype
     for i in range(media.parameters.len):
-        out = out + "; " + media.parameters[i].name + "=" + parameter_text(media.parameters[i].value)
+        out = out + "; " + media.parameters[i].name + "="
+            + parameter_text(media.parameters[i].value)
     return out
 
 export fn parameter(media MediaType, name str) Option(str):
@@ -494,7 +500,8 @@ test "mime parse and parameters":
         assert false
     assert value == "flowed"
     assert format(t_mime_ok("application/json")) == "application/json"
-    assert format(t_mime_ok(" text/plain ; charset = utf-8 ")) == "text/plain; charset=utf-8"
+    assert format(t_mime_ok(" text/plain ; charset = utf-8 "))
+        == "text/plain; charset=utf-8"
     var escaped = t_mime_ok("text/plain; name=\"a\\\"b\"")
     var value = parameter(escaped, "name") else:
         assert false

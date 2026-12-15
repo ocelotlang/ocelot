@@ -2,7 +2,6 @@
 ##
 ## SPDX-License-Identifier: GPL-3.0-only
 ## (C) Navid Momtahen - 2026
-
 fn bytes_of(text str) vec(u8):
     ## Copies the bytes of a string.
     var out = vec(u8)(0)
@@ -113,11 +112,14 @@ export fn digest(data vec(u8)) vec(u8):
         var words = vec(u32)(0)
         for j in range(16):
             var at = offset + j * 4
-            var word = ((message[at] as u32) << 24) | ((message[at + 1] as u32) << 16) | ((message[at + 2] as u32) << 8) | (message[at + 3] as u32)
+            var word = ((message[at] as u32) << 24) | ((message[at + 1] as u32) << 16)
+                | ((message[at + 2] as u32) << 8) | (message[at + 3] as u32)
             words.push(word)
         for j in range(16, 64):
-            var s0 = rotr(words[j - 15], 7) ^ rotr(words[j - 15], 18) ^ (words[j - 15] >> 3)
-            var s1 = rotr(words[j - 2], 17) ^ rotr(words[j - 2], 19) ^ (words[j - 2] >> 10)
+            var s0 = rotr(words[j - 15], 7) ^ rotr(words[j - 15], 18)
+                ^ (words[j - 15] >> 3)
+            var s1 = rotr(words[j - 2], 17) ^ rotr(words[j - 2], 19)
+                ^ (words[j - 2] >> 10)
             words.push(words[j - 16] + s0 + words[j - 7] + s1)
         var a = h0
         var b = h1
@@ -193,11 +195,15 @@ export fn hash(text str) str:
 
 test "sha256 known vectors":
     assert hash("") == "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
-    assert hash("abc") == "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad"
-    assert hash("The quick brown fox jumps over the lazy dog") == "d7a8fbb307d7809469ca9abcb0082e4f8d5651e46d3cdb762d02d0bf37c9e592"
+    assert hash("abc")
+        == "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad"
+    assert hash("The quick brown fox jumps over the lazy dog")
+        == "d7a8fbb307d7809469ca9abcb0082e4f8d5651e46d3cdb762d02d0bf37c9e592"
     assert digest_str("abc").len == 32
-    assert hash("abcdbcdecdefdefgefghfghighijhijkijkljklmklmnlmnomnopnopq") == "248d6a61d20638b8e5c026930c3e6039a33ce45964ff2167f6ecedd419db06c1"
-    assert hash("abcdefghijklmnopqrstuvwxyz") == "71c480df93d6ae2f1efad1447c66c9525e316218cf51fc8d9ed832f2daf18b73"
+    assert hash("abcdbcdecdefdefgefghfghighijhijkijkljklmklmnlmnomnopnopq")
+        == "248d6a61d20638b8e5c026930c3e6039a33ce45964ff2167f6ecedd419db06c1"
+    assert hash("abcdefghijklmnopqrstuvwxyz")
+        == "71c480df93d6ae2f1efad1447c66c9525e316218cf51fc8d9ed832f2daf18b73"
 
 test "sha256 helpers":
     assert hash_bytes(bytes_of("abc")) == hash("abc")

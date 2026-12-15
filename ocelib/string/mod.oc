@@ -16,7 +16,11 @@ fn is_space(c u8) bool:
     ## Reports whether a byte is whitespace.
     return c == 32 or c == 9 or c == 10 or c == 13 or c == 11 or c == 12
 
-extern "C" fn oc_vec_append_bytes(out vec(u8), text str, n usize) void :: "oc_vec_append_bytes"
+extern "C" fn oc_vec_append_bytes(
+    out vec(u8),
+    text str,
+    n usize
+) void :: "oc_vec_append_bytes"
 
 fn put_text(out vec(u8), text str):
     ## Appends text to a byte vector.

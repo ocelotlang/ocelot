@@ -6,7 +6,11 @@
 ## Binds the external `oc_net_init` function.
 extern "C" fn oc_net_init() i32 :: "oc_net_init"
 ## Binds the external `oc_net_tcp_listen` function.
-extern "C" fn oc_net_tcp_listen(host str, port i32, backlog i32) isize :: "oc_net_tcp_listen"
+extern "C" fn oc_net_tcp_listen(
+    host str,
+    port i32,
+    backlog i32
+) isize :: "oc_net_tcp_listen"
 ## Binds the external `oc_net_tcp_connect` function.
 extern "C" fn oc_net_tcp_connect(host str, port i32) isize :: "oc_net_tcp_connect"
 ## Binds the external `oc_net_udp_bind` function.

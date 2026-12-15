@@ -21,14 +21,22 @@ fn worker_count(requested usize, total usize) usize:
         workers = total
     return workers
 
-fn map_worker(T, R, F)(jobs chan(usize), results chan(Indexed(R)), items vec(T), f F) where F: fn(T) R:
+fn map_worker(
+    T,
+    R,
+    F
+)(jobs chan(usize), results chan(Indexed(R)), items vec(T), f F) where F: fn(T) R:
     ## Returns `map_worker`.
     for:
         var index = jobs.recv() else:
             return
         results.send(Indexed(R)(index, f(items[index])))
 
-fn spawn_map_worker(T, R, F)(jobs chan(usize), results chan(Indexed(R)), items vec(T), f F) Handle where F: fn(T) R:
+fn spawn_map_worker(
+    T,
+    R,
+    F
+)(jobs chan(usize), results chan(Indexed(R)), items vec(T), f F) Handle where F: fn(T) R:
     ## Returns `spawn_map_worker`.
     return Handle(spawn map_worker(jobs, results, items, f))
 
@@ -89,7 +97,18 @@ export fn filter(T, F)(items vec(T), pred F, workers usize) vec(T) where F: fn(T
             out.push(items[i])
     return out
 
-export fn map_reduce(T, R, F, G)(items vec(T), identity R, f F, combine G, workers usize) R where F: fn(T) R, G: fn(R, R) R:
+export fn map_reduce(
+    T,
+    R,
+    F,
+    G
+)(
+    items    vec(T),
+    identity R,
+    f        F,
+    combine  G,
+    workers  usize
+) R where F: fn(T) R, G: fn(R, R) R:
     ## Maps every element and reduces the results.
     var mapped = map(T, R)(items, f, workers)
     var acc = identity

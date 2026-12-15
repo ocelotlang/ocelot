@@ -145,7 +145,8 @@ export fn is_macos() bool:
 
 export fn is_bsd() bool:
     ## Reports whether bsd.
-    if platform() is FreeBSD or platform() is OpenBSD or platform() is NetBSD or platform() is DragonFly:
+    if platform() is FreeBSD or platform() is OpenBSD or platform() is NetBSD
+        or platform() is DragonFly:
         return true
     return false
 

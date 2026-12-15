@@ -2,7 +2,6 @@
 ##
 ## SPDX-License-Identifier: GPL-3.0-only
 ## (C) Navid Momtahen - 2026
-
 export fn map(T, U, F)(xs vec(T), f F) vec(U) where F: fn(T) U:
     ## Applies a function to every element.
     var out = vec(U)(0)

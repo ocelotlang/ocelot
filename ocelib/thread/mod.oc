@@ -103,13 +103,24 @@ fn timed2(A, B, T)(f fn(A, B) T, a A, b B, result lock(Option(T)), done atomic(b
     result.set(Some(value))
     done.store(true)
 
-fn timed3(A, B, C, T)(f fn(A, B, C) T, a A, b B, c C, result lock(Option(T)), done atomic(bool)):
+fn timed3(
+    A,
+    B,
+    C,
+    T
+)(f fn(A, B, C) T, a A, b B, c C, result lock(Option(T)), done atomic(bool)):
     ## Runs `timed3`.
     var value = f(a, b, c)
     result.set(Some(value))
     done.store(true)
 
-fn timed4(A, B, C, D, T)(f fn(A, B, C, D) T, a A, b B, c C, d D, result lock(Option(T)), done atomic(bool)):
+fn timed4(
+    A,
+    B,
+    C,
+    D,
+    T
+)(f fn(A, B, C, D) T, a A, b B, c C, d D, result lock(Option(T)), done atomic(bool)):
     ## Runs `timed4`.
     var value = f(a, b, c, d)
     result.set(Some(value))
@@ -164,7 +175,13 @@ export fn start_timed3(A, B, C, T)(f fn(A, B, C) T, a A, b B, c C) TimedThread(T
     var flag = atomic(bool)(false)
     return TimedThread(T)(spawn timed3(f, a, b, c, cell, flag), flag, cell)
 
-export fn start_timed4(A, B, C, D, T)(f fn(A, B, C, D) T, a A, b B, c C, d D) TimedThread(T):
+export fn start_timed4(
+    A,
+    B,
+    C,
+    D,
+    T
+)(f fn(A, B, C, D) T, a A, b B, c C, d D) TimedThread(T):
     ## Starts timed4.
     var cell = lock(Option(T))(None)
     var flag = atomic(bool)(false)
@@ -190,7 +207,12 @@ export fn start_timed3_void(A, B, C)(f fn(A, B, C), a A, b B, c C) TimedVoidThre
     var flag = atomic(bool)(false)
     return TimedVoidThread(spawn timed3_void(f, a, b, c, flag), flag)
 
-export fn start_timed4_void(A, B, C, D)(f fn(A, B, C, D), a A, b B, c C, d D) TimedVoidThread:
+export fn start_timed4_void(
+    A,
+    B,
+    C,
+    D
+)(f fn(A, B, C, D), a A, b B, c C, d D) TimedVoidThread:
     ## Starts timed4 void.
     var flag = atomic(bool)(false)
     return TimedVoidThread(spawn timed4_void(f, a, b, c, d, flag), flag)

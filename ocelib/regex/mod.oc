@@ -254,7 +254,8 @@ fn parse_class(p ref Parser) Result(ref Node, Err):
                 return Err.Message("invalid escape in character class")
         else:
             low = advance(p)
-        if peek(p) == 45 and p.pos + 1 < p.pattern.len and byte_at(p.pattern, p.pos + 1) != 93:
+        if peek(p) == 45 and p.pos + 1 < p.pattern.len
+            and byte_at(p.pattern, p.pos + 1) != 93:
             advance(p)
             var high_marker = peek(p)
             if high_marker < 0:
@@ -577,16 +578,16 @@ fn start_slots(groups usize) vec(i32):
     return out
 
 fn add_thread(
-    prog vec(Inst),
-    list ref ThreadList,
-    pc i32,
+    prog  vec(Inst),
+    list  ref ThreadList,
+    pc    i32,
     slots vec(i32),
-    text str,
-    pos usize):
+    text  str,
+    pos   usize):
     ## Adds thread.
-    var stack = vec(Thread)(0)
+    var   stack = vec(Thread)(0)
     stack.push(Thread(pc, slots))
-    for stack.len > 0:
+    for   stack.len > 0:
         var entry = stack[stack.len - 1]
         stack.pop()
         var current = entry.pc
@@ -624,15 +625,15 @@ fn add_thread(
             list.items.push(Thread(current, current_slots))
 
 fn search_at(
-    regex ref Regex,
-    text str,
-    start usize) Option(vec(i32)):
+    regex  ref Regex,
+    text   str,
+    start  usize) Option(vec(i32)):
     ## Runs `search_at`.
-    var clist = make_list(regex.prog.len)
+    var    clist = make_list(regex.prog.len)
     add_thread(regex.prog, clist, 0, start_slots(regex.groups), text, start)
-    var pos = start
-    var matched = false
-    var result = vec(i32)(0)
+    var    pos = start
+    var    matched = false
+    var    result = vec(i32)(0)
     for:
         var nlist = make_list(regex.prog.len)
         for i in range(clist.items.len):
@@ -667,7 +668,7 @@ fn search_at(
             break
         clist = nlist
         pos += 1
-    if matched:
+    if     matched:
         return Some(result)
     return None
 

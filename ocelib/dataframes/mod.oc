@@ -331,6 +331,7 @@ export fn series(name str, values vec(Value)) Series:
     ## Builds a series and infers its dtype from the given values.
     var dtype = infer_dtype(values)
     return Series(name, dtype, coerce_values(values, dtype))
+
 export fn new_series(name str, values vec(Value)) Series:
     ## Alias for `series`.
     return series(name, values)
@@ -646,8 +647,8 @@ fn value_sort_less(left Value, right Value, descending bool) bool:
     return cmp < 0
 
 fn merge_sort_value_indices(
-    values vec(Value),
-    items vec(usize),
+    values     vec(Value),
+    items      vec(usize),
     descending bool
 ) vec(usize):
     if items.len < 2:
@@ -994,7 +995,7 @@ export fn get_cell(df DataFrame, row usize, name str) Option(Value):
     return Some(df.columns[index as usize].values[row])
 
 fn take_rows_indices(
-    df DataFrame,
+    df      DataFrame,
     indices vec(usize)
 ) Result(DataFrame, Err):
     var columns = vec(Series)(0)
@@ -1034,7 +1035,7 @@ export fn tail(df DataFrame, n usize) DataFrame:
     return frame_from_trusted(columns, count)
 
 export fn slice_rows(
-    df DataFrame,
+    df     DataFrame,
     offset usize,
     length usize
 ) DataFrame:
@@ -1242,10 +1243,10 @@ fn filter_matches(value Value, op FilterOp, rhs Value) bool:
     return cmp <= 0
 
 export fn filter_op(
-    df DataFrame,
+    df     DataFrame,
     column str,
-    op FilterOp,
-    value Value
+    op     FilterOp,
+    value  Value
 ) Result(DataFrame, Err):
     ## Keeps rows satisfying a comparison on one column.
     var index = column_index(df, column)
@@ -1259,10 +1260,10 @@ export fn filter_op(
     return take_rows_indices(df, indices)
 
 export fn filter(
-    df DataFrame,
+    df     DataFrame,
     column str,
-    op FilterOp,
-    value Value
+    op     FilterOp,
+    value  Value
 ) Result(DataFrame, Err):
     ## Alias for `filter_op`.
     return filter_op(df, column, op, value)
@@ -1292,9 +1293,9 @@ export fn filter_le(df DataFrame, column str, value Value) Result(DataFrame, Err
     return filter_op(df, column, FilterOp.Le, value)
 
 export fn filter_fn(
-    df DataFrame,
+    df     DataFrame,
     column str,
-    pred fn(Value) bool
+    pred   fn(Value) bool
 ) Result(DataFrame, Err):
     ## Keeps rows where a predicate over one column is true.
     var index = column_index(df, column)
@@ -1369,9 +1370,9 @@ export fn drop_nulls(df DataFrame, subset vec(str)) Result(DataFrame, Err):
     return take_rows_indices(df, indices)
 
 export fn fill_null(
-    df DataFrame,
+    df     DataFrame,
     column str,
-    value Value
+    value  Value
 ) Result(DataFrame, Err):
     ## Replaces nulls in one column.
     var index = column_index(df, column)
@@ -1381,9 +1382,9 @@ export fn fill_null(
     return with_column(df, filled)
 
 export fn cast_column(
-    df DataFrame,
+    df     DataFrame,
     column str,
-    dtype DType
+    dtype  DType
 ) Result(DataFrame, Err):
     ## Casts one column to a dtype.
     var index = column_index(df, column)
@@ -1394,8 +1395,8 @@ export fn cast_column(
     return with_column(df, casted)
 
 export fn sort(
-    df DataFrame,
-    column str,
+    df         DataFrame,
+    column     str,
     descending bool
 ) Result(DataFrame, Err):
     ## Sorts by one column; nulls sort last.
@@ -1404,10 +1405,10 @@ export fn sort(
     return sort_by(df, specs)
 
 fn row_less(
-    df DataFrame,
-    left usize,
-    right usize,
-    specs vec(SortSpec),
+    df      DataFrame,
+    left    usize,
+    right   usize,
+    specs   vec(SortSpec),
     indexes vec(usize)
 ) bool:
     for k in range(specs.len):
@@ -1429,9 +1430,9 @@ fn row_less(
     return false
 
 fn merge_sort_rows(
-    df DataFrame,
-    items vec(usize),
-    specs vec(SortSpec),
+    df      DataFrame,
+    items   vec(usize),
+    specs   vec(SortSpec),
     indexes vec(usize)
 ) vec(usize):
     if items.len < 2:
@@ -1483,9 +1484,9 @@ export fn sort_by(df DataFrame, specs vec(SortSpec)) Result(DataFrame, Err):
     return take_rows_indices(df, sorted)
 
 fn row_key_equal(
-    df DataFrame,
-    left usize,
-    right usize,
+    df      DataFrame,
+    left    usize,
+    right   usize,
     indexes vec(usize)
 ) bool:
     for k in range(indexes.len):
@@ -1542,9 +1543,9 @@ export fn value_counts(df DataFrame, column str) Result(DataFrame, Err):
     return Fine(frame_from_trusted(out_cols, values.len))
 
 fn binary_series(
-    left Series,
-    right Series,
-    kind i32,
+    left     Series,
+    right    Series,
+    kind     i32,
     out_name str
 ) Result(Series, Err):
     if left.values.len != right.values.len:
@@ -1906,7 +1907,7 @@ export fn agg(groups GroupBy, aggs vec(Agg)) Result(DataFrame, Err):
     return from_columns(columns)
 
 export fn aggregate(
-    df DataFrame,
+    df   DataFrame,
     keys vec(str),
     aggs vec(Agg)
 ) Result(DataFrame, Err):
@@ -1951,11 +1952,11 @@ fn join_keeps_right(how JoinHow) bool:
     return false
 
 fn join_row_matches(
-    left DataFrame,
-    right DataFrame,
-    left_row usize,
+    left      DataFrame,
+    right     DataFrame,
+    left_row  usize,
     right_row usize,
-    left_idx vec(usize),
+    left_idx  vec(usize),
     right_idx vec(usize)
 ) bool:
     for k in range(left_idx.len):
@@ -1966,11 +1967,11 @@ fn join_row_matches(
     return true
 
 export fn join_keys(
-    left DataFrame,
-    right DataFrame,
-    left_keys vec(str),
+    left       DataFrame,
+    right      DataFrame,
+    left_keys  vec(str),
     right_keys vec(str),
-    how JoinHow
+    how        JoinHow
 ) Result(DataFrame, Err):
     ## Joins two frames on explicit key columns.
     if left_keys.len == 0 or left_keys.len != right_keys.len:
@@ -2094,10 +2095,10 @@ fn column_in_names(names vec(str), name str) bool:
     return false
 
 export fn join(
-    left DataFrame,
+    left  DataFrame,
     right DataFrame,
-    on str,
-    how JoinHow
+    on    str,
+    how   JoinHow
 ) Result(DataFrame, Err):
     ## Joins two frames on one identically named key column.
     var left_keys = vec(str)(0)
@@ -2107,11 +2108,11 @@ export fn join(
     return join_keys(left, right, left_keys, right_keys, how)
 
 export fn join_on(
-    left DataFrame,
-    right DataFrame,
-    left_on str,
+    left     DataFrame,
+    right    DataFrame,
+    left_on  str,
     right_on str,
-    how JoinHow
+    how      JoinHow
 ) Result(DataFrame, Err):
     ## Joins two frames on differently named key columns.
     var left_keys = vec(str)(0)
@@ -2443,18 +2444,29 @@ test "series construction and nulls":
     assert t_series_value(filled, 0, Value.Str("x"))
     assert t_series_value(fill_null_series(nullable, Value.Float(2.0)), 1, Value.Int(2))
 
-    var casted = t_unwrap_series(cast_series(series_bool("b", vec(bool)[true, false]), DType.Int))
-    assert t_series_value(casted, 0, Value.Int(1)) and t_series_value(casted, 1, Value.Int(0))
+    var casted = t_unwrap_series(
+        cast_series(series_bool("b", vec(bool)[true, false]), DType.Int)
+    )
+    assert t_series_value(casted, 0, Value.Int(1))
+        and t_series_value(casted, 1, Value.Int(0))
     var casted = t_unwrap_series(cast_series(a, DType.Float))
     assert t_series_value(casted, 0, Value.Float(1.0))
     var casted = t_unwrap_series(cast_series(a, DType.Str))
     assert t_series_value(casted, 0, Value.Str("1"))
-    var casted = t_unwrap_series(cast_series(series_str("s", vec(str)["42", "-1"]), DType.Int))
-    assert t_series_value(casted, 0, Value.Int(42)) and t_series_value(casted, 1, Value.Int(-1))
-    var casted = t_unwrap_series(cast_series(series_str("s", vec(str)["2.5"]), DType.Float))
+    var casted = t_unwrap_series(
+        cast_series(series_str("s", vec(str)["42", "-1"]), DType.Int)
+    )
+    assert t_series_value(casted, 0, Value.Int(42))
+        and t_series_value(casted, 1, Value.Int(-1))
+    var casted = t_unwrap_series(
+        cast_series(series_str("s", vec(str)["2.5"]), DType.Float)
+    )
     assert t_series_value(casted, 0, Value.Float(2.5))
-    var casted = t_unwrap_series(cast_series(series_str("s", vec(str)["TRUE", "0"]), DType.Bool))
-    assert t_series_value(casted, 0, Value.Bool(true)) and t_series_value(casted, 1, Value.Bool(false))
+    var casted = t_unwrap_series(
+        cast_series(series_str("s", vec(str)["TRUE", "0"]), DType.Bool)
+    )
+    assert t_series_value(casted, 0, Value.Bool(true))
+        and t_series_value(casted, 1, Value.Bool(false))
     var casted = t_unwrap_series(cast_series(series_int("i", vec(i64)[1, 0]), DType.Bool))
     assert t_series_value(casted, 0, Value.Bool(true))
     var casted = t_unwrap_series(cast_series(series_float("f", vec(f64)[2.9]), DType.Int))
@@ -2521,7 +2533,9 @@ test "arith and scalar operations":
     assert t_series_value(t_unwrap_series(sub_series(a, b)), 0, Value.Int(-9))
     assert t_series_value(t_unwrap_series(mul_series(a, b)), 1, Value.Int(40))
     assert t_series_value(t_unwrap_series(div_series(b, a)), 2, Value.Int(10))
-    var rem = t_unwrap_series(rem_series(series_int("r", vec(i64)[7, 8]), series_int("d", vec(i64)[3, 5])))
+    var rem = t_unwrap_series(
+        rem_series(series_int("r", vec(i64)[7, 8]), series_int("d", vec(i64)[3, 5]))
+    )
     assert t_series_value(rem, 1, Value.Int(3))
     var fa = series_float("fa", vec(f64)[1.5, 2.0])
     var fb = series_int("fb", vec(i64)[2, 4])
@@ -2535,11 +2549,19 @@ test "arith and scalar operations":
     var sb = series_str("sb", vec(str)["x", "y"])
     assert t_series_value(t_unwrap_series(add_series(sa, sb)), 1, Value.Str("by"))
     var nulls = series("a", vec(Value)[Value.Int(1), Value.Null])
-    assert t_series_value(t_unwrap_series(add_series(nulls, series_int("c", vec(i64)[2, 3]))), 1, Value.Null)
+    assert t_series_value(
+        t_unwrap_series(add_series(nulls, series_int("c", vec(i64)[2, 3]))),
+        1,
+        Value.Null
+    )
     assert t_series_value(t_unwrap_series(add_scalar(a, Value.Int(5))), 0, Value.Int(6))
     assert t_series_value(t_unwrap_series(sub_scalar(a, Value.Int(1))), 0, Value.Int(0))
     assert t_series_value(t_unwrap_series(mul_scalar(a, Value.Int(2))), 2, Value.Int(6))
-    assert t_series_value(t_unwrap_series(div_scalar(a, Value.Float(2.0))), 0, Value.Float(0.5))
+    assert t_series_value(
+        t_unwrap_series(div_scalar(a, Value.Float(2.0))),
+        0,
+        Value.Float(0.5)
+    )
     assert t_series_value(t_unwrap_series(rem_scalar(a, Value.Int(2))), 0, Value.Int(1))
     assert t_series_value(t_unwrap_series(add_scalar(nulls, Value.Int(1))), 1, Value.Null)
     t_is_err_series(add_series(a, series_int("c", vec(i64)[1])))
@@ -2597,10 +2619,25 @@ test "frame construction and selection":
     )
     assert height(made) == 2
     assert series_null_count(made.columns[1]) == 1
-    t_is_err_df(from_rows(vec(str)["a"], vec(vec(Value))[vec(Value)[Value.Int(1), Value.Int(2)]]))
-    t_is_err_df(from_rows(vec(str)["a", "a"], vec(vec(Value))[vec(Value)[Value.Int(1), Value.Int(2)]]))
-    t_is_err_df(from_columns(vec(Series)[series_int("a", vec(i64)[1]), series_int("a", vec(i64)[2])]))
-    t_is_err_df(from_columns(vec(Series)[series_int("a", vec(i64)[1]), series_int("b", vec(i64)[1, 2])]))
+    t_is_err_df(
+        from_rows(vec(str)["a"], vec(vec(Value))[vec(Value)[Value.Int(1), Value.Int(2)]])
+    )
+    t_is_err_df(
+        from_rows(
+            vec(str)["a", "a"],
+            vec(vec(Value))[vec(Value)[Value.Int(1), Value.Int(2)]]
+        )
+    )
+    t_is_err_df(
+        from_columns(
+            vec(Series)[series_int("a", vec(i64)[1]), series_int("a", vec(i64)[2])]
+        )
+    )
+    t_is_err_df(
+        from_columns(
+            vec(Series)[series_int("a", vec(i64)[1]), series_int("b", vec(i64)[1, 2])]
+        )
+    )
     var empty_headers = t_unwrap_df(from_rows(vec(str)(0), vec(vec(Value))(0)))
     assert width(empty_headers) == 0 and height(empty_headers) == 0
     assert t_unwrap_df(from_columns(vec(Series)(0))).height == 0
@@ -2619,16 +2656,27 @@ test "frame construction and selection":
     assert has_column(same, "name")
     t_is_err_df(rename(df, "missing", "x"))
     t_is_err_df(rename(df, "name", "id"))
-    var replaced = t_unwrap_df(with_column(df, series_str("name", vec(str)["x", "y", "z"])))
+    var replaced = t_unwrap_df(
+        with_column(df, series_str("name", vec(str)["x", "y", "z"]))
+    )
     assert width(replaced) == 2 and t_cell(replaced, 0, "name", Value.Str("x"))
-    var added = t_unwrap_df(with_column(df, series_bool("flag", vec(bool)[true, false, true])))
+    var added = t_unwrap_df(
+        with_column(df, series_bool("flag", vec(bool)[true, false, true]))
+    )
     assert width(added) == 3
     t_is_err_df(with_column(df, series_bool("bad", vec(bool)[true])))
     var empty_col = t_unwrap_df(with_column(empty(), series_int("a", vec(i64)[1, 2])))
     assert height(empty_col) == 2 and width(empty_col) == 1
-    var multi = t_unwrap_df(with_columns(empty(), vec(Series)[series_int("a", vec(i64)[1]), series_int("b", vec(i64)[2])]))
+    var multi = t_unwrap_df(
+        with_columns(
+            empty(),
+            vec(Series)[series_int("a", vec(i64)[1]), series_int("b", vec(i64)[2])]
+        )
+    )
     assert width(multi) == 2
-    var hstacked = t_unwrap_df(hstack(df, vec(Series)[series_bool("ok", vec(bool)[true, false, true])]))
+    var hstacked = t_unwrap_df(
+        hstack(df, vec(Series)[series_bool("ok", vec(bool)[true, false, true])])
+    )
     assert width(hstacked) == 3
     t_is_err_df(hstack(df, vec(Series)[series_int("id", vec(i64)[1, 2, 3])]))
 
@@ -2636,12 +2684,21 @@ test "frame construction and selection":
     var bottom = t_unwrap_df(from_columns(vec(Series)[series_float("a", vec(f64)[3.5])]))
     var stacked = t_unwrap_df(vstack(top, bottom))
     assert height(stacked) == 3 and t_dtype(series_dtype(stacked.columns[0]), DType.Float)
-    var top_null = t_unwrap_df(from_columns(vec(Series)[series("a", vec(Value)[Value.Null])]))
+    var top_null = t_unwrap_df(
+        from_columns(vec(Series)[series("a", vec(Value)[Value.Null])])
+    )
     assert t_dtype(series_dtype(t_unwrap_df(vstack(top_null, top)).columns[0]), DType.Int)
     assert t_unwrap_df(vstack(empty(), top)).height == 2
     assert t_unwrap_df(vstack(top, empty())).height == 2
-    t_is_err_df(vstack(top, t_unwrap_df(from_columns(vec(Series)[series_int("b", vec(i64)[1])]))))
-    t_is_err_df(vstack(top, t_unwrap_df(from_columns(vec(Series)[series_str("a", vec(str)["x"])]))))
+    t_is_err_df(
+        vstack(top, t_unwrap_df(from_columns(vec(Series)[series_int("b", vec(i64)[1])])))
+    )
+    t_is_err_df(
+        vstack(
+            top,
+            t_unwrap_df(from_columns(vec(Series)[series_str("a", vec(str)["x"])]))
+        )
+    )
     var concatenated = t_unwrap_df(concat(vec(DataFrame)[top, top]))
     assert height(concatenated) == 4
     assert t_unwrap_df(concat(vec(DataFrame)(0))).height == 0
@@ -2733,7 +2790,11 @@ test "frame sorting and uniqueness":
     assert t_cell(multi, 2, "tag", Value.Str("b"))
     t_is_err_df(sort(df, "missing", false))
     t_is_err_df(sort_by(df, vec(SortSpec)(0)))
-    var nullable = t_unwrap_df(from_columns(vec(Series)[series("x", vec(Value)[Value.Int(2), Value.Null, Value.Int(1)])]))
+    var nullable = t_unwrap_df(
+        from_columns(
+            vec(Series)[series("x", vec(Value)[Value.Int(2), Value.Null, Value.Int(1)])]
+        )
+    )
     assert t_cell(t_unwrap_df(sort(nullable, "x", false)), 2, "x", Value.Null)
     assert t_cell(t_unwrap_df(sort(nullable, "x", true)), 2, "x", Value.Null)
 
@@ -2754,7 +2815,16 @@ test "grouping and aggregation":
         series_str("dept", vec(str)["eng", "sales", "eng", "sales", "eng"]),
         series_str("city", vec(str)["ny", "ny", "sf", "ny", "ny"]),
         series_int("salary", vec(i64)[100, 80, 120, 90, 110]),
-        series("bonus", vec(Value)[Value.Int(10), Value.Null, Value.Float(5.5), Value.Int(4), Value.Int(6)])
+        series(
+            "bonus",
+            vec(Value)[
+                Value.Int(10),
+                Value.Null,
+                Value.Float(5.5),
+                Value.Int(4),
+                Value.Int(6)
+            ]
+        )
     ]))
     var gb = group_by(df, vec(str)["dept"]) else:
         assert false
@@ -2794,7 +2864,11 @@ test "grouping and aggregation":
         assert false
         return
     assert has_column(direct, "salary") and width(direct) == 2
-    var multi = aggregate(df, vec(str)["dept", "city"], vec(Agg)[agg_sum("salary", "total")]) else:
+    var multi = aggregate(
+        df,
+        vec(str)["dept", "city"],
+        vec(Agg)[agg_sum("salary", "total")]
+    ) else:
         assert false
         return
     assert multi.height == 3
@@ -2802,7 +2876,13 @@ test "grouping and aggregation":
     t_is_err_group(group_by(df, vec(str)["missing"]))
     t_is_err_group(group_by(df, vec(str)["dept", "dept"]))
     t_is_err_df(aggregate(df, vec(str)["dept"], vec(Agg)[Agg("missing", AggOp.Sum, "x")]))
-    t_is_err_df(aggregate(df, vec(str)["dept"], vec(Agg)[agg_sum("salary", "x"), agg_mean("salary", "x")]))
+    t_is_err_df(
+        aggregate(
+            df,
+            vec(str)["dept"],
+            vec(Agg)[agg_sum("salary", "x"), agg_mean("salary", "x")]
+        )
+    )
     var all_null = t_unwrap_df(from_columns(vec(Series)[
         series_str("k", vec(str)["a", "a"]),
         series("v", vec(Value)[Value.Null, Value.Null])
@@ -2881,13 +2961,26 @@ test "joins":
     ]))
     var multi_keys_l = vec(str)["a", "b"]
     var multi_keys_r = vec(str)["a", "b"]
-    var multi_join = join_keys(keys_left, keys_right, multi_keys_l, multi_keys_r, JoinHow.Inner) else:
+    var multi_join = join_keys(
+        keys_left,
+        keys_right,
+        multi_keys_l,
+        multi_keys_r,
+        JoinHow.Inner
+    ) else:
         assert false
         return
     assert multi_join.height == 1 and t_cell(multi_join, 0, "r", Value.Int(9))
     t_is_err_df(join(left, right, "missing", JoinHow.Inner))
     t_is_err_df(join_keys(left, right, vec(str)(0), vec(str)(0), JoinHow.Inner))
-    t_is_err_df(join(left, t_unwrap_df(from_columns(vec(Series)[series_str("id", vec(str)["2"])])), "id", JoinHow.Inner))
+    t_is_err_df(
+        join(
+            left,
+            t_unwrap_df(from_columns(vec(Series)[series_str("id", vec(str)["2"])])),
+            "id",
+            JoinHow.Inner
+        )
+    )
     var float_key = t_unwrap_df(from_columns(vec(Series)[
         series_float("id", vec(f64)[1.0, 2.0]),
         series_str("tag", vec(str)["f1", "f2"])

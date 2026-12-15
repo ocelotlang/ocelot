@@ -183,7 +183,9 @@ fn read_request(socket net.Socket) Option(Request):
                         Some(colon):
                             var name = string.trim(string.substring(line, 0, colon))
                             if string.equals_ignore_case(name, "Content-Length"):
-                                var value = string.trim(string.substring(line, colon + 1, line.len))
+                                var value = string.trim(
+                                    string.substring(line, colon + 1, line.len)
+                                )
                                 match string.parse_u64(value):
                                     Fine(length):
                                         content_length = length as usize
@@ -262,7 +264,11 @@ fn accept_ready(raw ptr(void)):
     spawn serve_job(job as ptr(void))
     loop.post(server.loop, accept_ready, raw)
 
-export fn serve_with(event_loop ref loop.Loop, router ref Router, listener net.Socket) bool:
+export fn serve_with(
+    event_loop ref loop.Loop,
+    router     ref Router,
+    listener   net.Socket
+) bool:
     ## Serve using a caller-owned event loop, so timers and tasks keep running.
     var server = make Server(router, listener, event_loop, atomic(i64)(0), 1024)
     net.set_timeout(listener, 2)
@@ -304,10 +310,16 @@ fn stop_loop(raw ptr(void)):
 test "router dispatch":
     var router = new_router()
     get(router, "/hello", hello)
-    var response = dispatch(router, Request("GET", "/hello", "world", "HTTP/1.1", vec(str)(0), ""))
+    var response = dispatch(
+        router,
+        Request("GET", "/hello", "world", "HTTP/1.1", vec(str)(0), "")
+    )
     assert response.status == 200
     assert response.body == "hello world"
-    var missing = dispatch(router, Request("GET", "/missing", "", "HTTP/1.1", vec(str)(0), ""))
+    var missing = dispatch(
+        router,
+        Request("GET", "/missing", "", "HTTP/1.1", vec(str)(0), "")
+    )
     assert missing.status == 404
 
 test "http server":

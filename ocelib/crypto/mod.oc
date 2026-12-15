@@ -4,7 +4,10 @@
 ## (C) Navid Momtahen - 2026
 
 ## Binds the external `oc_crypto_random_bytes` function.
-extern "C" fn oc_crypto_random_bytes(buf ptr(u8), len usize) bool :: "oc_crypto_random_bytes"
+extern "C" fn oc_crypto_random_bytes(
+    buf ptr(u8),
+    len usize
+) bool :: "oc_crypto_random_bytes"
 ## Binds the external `oc_crypto_random_u64` function.
 extern "C" fn oc_crypto_random_u64() u64 :: "oc_crypto_random_u64"
 

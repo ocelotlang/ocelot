@@ -39,7 +39,14 @@ fn hash4(data vec(u8), at usize) u32:
     ## Returns `hash4`.
     return (read_u32(data, at) * (2654435761 as u32)) >> (32 - HASH_LOG)
 
-fn sequence(out vec(u8), literals vec(u8), start usize, finish usize, offset usize, match_len usize):
+fn sequence(
+    out       vec(u8),
+    literals  vec(u8),
+    start     usize,
+    finish    usize,
+    offset    usize,
+    match_len usize
+):
     ## Runs `sequence`.
     var lit_len = finish - start
     var token u8 = 0

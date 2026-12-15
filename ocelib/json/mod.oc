@@ -151,7 +151,8 @@ fn parse_string(p ref Parser) Result(str, Err):
             elif esc == 117:
                 var cp = parse_hex4(p)?
                 if cp >= 0xD800 and cp <= 0xDBFF:
-                    if p.pos + 6 <= p.len and p.data[p.pos] == 92 and p.data[p.pos + 1] == 117:
+                    if p.pos + 6 <= p.len and p.data[p.pos] == 92
+                        and p.data[p.pos + 1] == 117:
                         p.pos += 2
                         var low = parse_hex4(p)?
                         if low >= 0xDC00 and low <= 0xDFFF:
@@ -654,8 +655,10 @@ test "json accessor types":
 test "json pretty output":
     assert pretty(Value.Null) == "null"
     assert pretty(Value.Int(1)) == "1"
-    assert pretty(Value.Array(vec(Value)[Value.Int(1), Value.Int(2)])) == "[\n    1,\n    2\n]"
-    assert pretty(Value.Object(vec(Field)[Field("a", Value.Int(1))])) == "{\n    \"a\": 1\n}"
+    assert pretty(Value.Array(vec(Value)[Value.Int(1), Value.Int(2)]))
+        == "[\n    1,\n    2\n]"
+    assert pretty(Value.Object(vec(Field)[Field("a", Value.Int(1))]))
+        == "{\n    \"a\": 1\n}"
     var pretty_text = pretty(t_json_ok("{\"a\":[1,2]}"))
     var roundtrip = t_json_ok(pretty_text)
     assert stringify(roundtrip) == "{\"a\":[1,2]}"

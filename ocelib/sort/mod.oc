@@ -2,7 +2,6 @@
 ##
 ## SPDX-License-Identifier: GPL-3.0-only
 ## (C) Navid Momtahen - 2026
-
 export fn less_i32(a i32, b i32) bool:
     ## Reports whether `less_i32` holds.
     return a < b
@@ -82,7 +81,10 @@ export fn is_sorted(T, F)(items vec(T), less F) bool where F: fn(T, T) bool:
             return false
     return true
 
-export fn binary_search(T, F)(items vec(T), value T, less F) Option(usize) where F: fn(T, T) bool:
+export fn binary_search(
+    T,
+    F
+)(items vec(T), value T, less F) Option(usize) where F: fn(T, T) bool:
     ## Reports whether `binary_search` holds.
     var low usize = 0
     var high = items.len

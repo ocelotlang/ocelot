@@ -113,7 +113,7 @@ export fn decode_i64(data vec(u8), offset usize) Result(I64Result, Err):
         if more and shift > 70:
             return Err.Message("LEB128 value overflows i64")
     if shift < 64 and (last & 0x40) != 0:
-        result = result | ((~ (0 as u64)) << shift)
+        result = result | ((~(0 as u64)) << shift)
     return Fine(I64Result(result as i64, pos))
 
 export fn decode_u32(data vec(u8), offset usize) Result(U64Result, Err):
@@ -192,7 +192,10 @@ test "leb128 known encodings":
     t_leb_u64(128, vec(u8)[128, 1])
     t_leb_u64(300, vec(u8)[172, 2])
     t_leb_u64(624485, vec(u8)[229, 142, 38])
-    t_leb_u64(18446744073709551615, vec(u8)[255, 255, 255, 255, 255, 255, 255, 255, 255, 1])
+    t_leb_u64(
+        18446744073709551615,
+        vec(u8)[255, 255, 255, 255, 255, 255, 255, 255, 255, 1]
+    )
     t_leb_i64(0, vec(u8)[0])
     t_leb_i64(1, vec(u8)[1])
     t_leb_i64(0 - 1, vec(u8)[127])
@@ -202,8 +205,14 @@ test "leb128 known encodings":
     t_leb_i64(0 - 65, vec(u8)[191, 127])
     t_leb_i64(127, vec(u8)[255, 0])
     t_leb_i64(0 - 128, vec(u8)[128, 127])
-    t_leb_i64(9223372036854775807, vec(u8)[255, 255, 255, 255, 255, 255, 255, 255, 255, 0])
-    t_leb_i64(0 - 9223372036854775807 - 1, vec(u8)[128, 128, 128, 128, 128, 128, 128, 128, 128, 127])
+    t_leb_i64(
+        9223372036854775807,
+        vec(u8)[255, 255, 255, 255, 255, 255, 255, 255, 255, 0]
+    )
+    t_leb_i64(
+        0 - 9223372036854775807 - 1,
+        vec(u8)[128, 128, 128, 128, 128, 128, 128, 128, 128, 127]
+    )
     var appended_u = vec(u8)(0)
     append_u64(appended_u, 300)
     assert t_leb_bytes_eq(appended_u, vec(u8)[172, 2])
@@ -274,7 +283,10 @@ test "leb128 bounds and errors":
         assert false
     else:
         assert true
-    if decode_u64(vec(u8)[128, 128, 128, 128, 128, 128, 128, 128, 128, 128, 0], 0) is Fine(_):
+    if decode_u64(
+        vec(u8)[128, 128, 128, 128, 128, 128, 128, 128, 128, 128, 0],
+        0
+    ) is Fine(_):
         assert false
     else:
         assert true

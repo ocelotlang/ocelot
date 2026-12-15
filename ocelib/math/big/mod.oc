@@ -400,7 +400,8 @@ export fn to_i64(value Big) Option(i64):
         if i == 0:
             break
         i -= 1
-        if magnitude > ((18446744073709551615 as u64) - (value.limbs[i] as u64)) / (BASE as u64):
+        if magnitude > ((18446744073709551615 as u64) - (value.limbs[i] as u64))
+            / (BASE as u64):
             return None
         magnitude = magnitude * (BASE as u64) + (value.limbs[i] as u64)
     if value.negative:

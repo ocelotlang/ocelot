@@ -2,7 +2,6 @@
 ##
 ## SPDX-License-Identifier: GPL-3.0-only
 ## (C) Navid Momtahen - 2026
-
 fn encode_char(index u8, hex bool) u8:
     ## Encodes char.
     if hex:

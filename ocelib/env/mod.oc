@@ -81,7 +81,12 @@ export fn all() vec(Variable):
                     found = true
                     break
             if found:
-                out.push(Variable(substring(data, 0, split), substring(data, split + 1, data.len)))
+                out.push(
+                    Variable(
+                        substring(data, 0, split),
+                        substring(data, split + 1, data.len)
+                    )
+                )
         start = i + 1
     if start < text.len:
         var line = vec(u8)(0)
@@ -97,7 +102,9 @@ export fn all() vec(Variable):
                 found = true
                 break
         if found:
-            out.push(Variable(substring(data, 0, split), substring(data, split + 1, data.len)))
+            out.push(
+                Variable(substring(data, 0, split), substring(data, split + 1, data.len))
+            )
     return out
 
 export fn keys() vec(str):

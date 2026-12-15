@@ -103,7 +103,9 @@ fn find_name(specs vec(Spec), name str) i32:
 fn add(parsed Parsed, specs vec(Spec), index i32, value str) Parsed:
     ## Returns `add`.
     var spec = specs[index as usize]
-    parsed.occurrences.push(Occurrence(name_of(spec), spec.short_name, spec.long_name, value))
+    parsed.occurrences.push(
+        Occurrence(name_of(spec), spec.short_name, spec.long_name, value)
+    )
     return parsed
 
 fn fail(parsed Parsed, message str) Parsed:
@@ -522,7 +524,11 @@ test "flags: gnu style is opt-in":
     assert error_message(not_gnu) == "GNU-style option `--output` requires GNU mode"
 
 test "flags: short bundles":
-    var specs = vec(Spec)[switch("a", "", "a"), switch("b", "", "b"), switch("c", "", "c")]
+    var specs = vec(Spec)[
+        switch("a", "", "a"),
+        switch("b", "", "b"),
+        switch("c", "", "c")
+    ]
     var parsed = parse(specs, vec(str)["prog", "-abc", "-b"])
     assert ok(parsed)
     assert count(parsed, "a") == 1
@@ -612,7 +618,8 @@ test "flags: multiple errors are joined":
     assert error_message(parsed) == "unknown option `-x`; unknown option `-y`"
     var mixed = parse(specs, vec(str)["prog", "-x", "--bad"])
     assert !ok(mixed)
-    assert error_message(mixed) == "unknown option `-x`; GNU-style option `--bad` requires GNU mode"
+    assert error_message(mixed)
+        == "unknown option `-x`; GNU-style option `--bad` requires GNU mode"
 
 test "flags: help":
     var specs = vec(Spec)[flag("o", "output", "file", "output file")]

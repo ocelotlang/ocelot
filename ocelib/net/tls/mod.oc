@@ -10,11 +10,25 @@
 use std/net
 
 ## Binds the external `oc_tls_new` function.
-extern "C" fn oc_tls_new(fd isize, server_name str, verify i32, ca_file str, ca_path str) isize :: "oc_tls_new"
+extern "C" fn oc_tls_new(
+    fd isize,
+    server_name str,
+    verify i32,
+    ca_file str,
+    ca_path str
+) isize :: "oc_tls_new"
 ## Binds the external `oc_tls_read` function.
-extern "C" fn oc_tls_read(handle isize, buffer ptr(u8), capacity usize) i64 :: "oc_tls_read"
+extern "C" fn oc_tls_read(
+    handle isize,
+    buffer ptr(u8),
+    capacity usize
+) i64 :: "oc_tls_read"
 ## Binds the external `oc_tls_write` function.
-extern "C" fn oc_tls_write(handle isize, buffer ptr(u8), capacity usize) i64 :: "oc_tls_write"
+extern "C" fn oc_tls_write(
+    handle isize,
+    buffer ptr(u8),
+    capacity usize
+) i64 :: "oc_tls_write"
 ## Binds the external `oc_tls_shutdown` function.
 extern "C" fn oc_tls_shutdown(handle isize) i32 :: "oc_tls_shutdown"
 ## Binds the external `oc_tls_free` function.
@@ -50,7 +64,14 @@ export fn connect(host str, port i32) Result(Session, Err):
     ## Connects to a host and performs a verified TLS handshake.
     return connect_with(host, port, host, true, "", "")
 
-export fn connect_with(host str, port i32, server_name str, verify bool, ca_file str, ca_path str) Result(Session, Err):
+export fn connect_with(
+    host        str,
+    port        i32,
+    server_name str,
+    verify      bool,
+    ca_file     str,
+    ca_path     str
+) Result(Session, Err):
     ## Connects with explicit verification and CA settings.
     var socket = net.tcp_connect(host, port) else:
         return Err.Message("could not connect to " + host)
@@ -60,11 +81,23 @@ export fn wrap(socket net.Socket, server_name str) Result(Session, Err):
     ## Starts a verified TLS handshake on an existing socket.
     return wrap_with(socket, server_name, true, "", "")
 
-export fn wrap_with(socket net.Socket, server_name str, verify bool, ca_file str, ca_path str) Result(Session, Err):
+export fn wrap_with(
+    socket      net.Socket,
+    server_name str,
+    verify      bool,
+    ca_file     str,
+    ca_path     str
+) Result(Session, Err):
     ## Starts a TLS handshake with explicit verification and CA settings.
     return handshake(socket, server_name, verify, ca_file, ca_path)
 
-fn handshake(socket net.Socket, server_name str, verify bool, ca_file str, ca_path str) Result(Session, Err):
+fn handshake(
+    socket      net.Socket,
+    server_name str,
+    verify      bool,
+    ca_file     str,
+    ca_path     str
+) Result(Session, Err):
     ## Performs the TLS handshake and cleans up on failure.
     var flag = 0
     if verify:

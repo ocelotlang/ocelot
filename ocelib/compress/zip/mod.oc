@@ -127,7 +127,9 @@ fn dos_time(mtime i64) u16:
     if mtime <= 0:
         return 0
     var value = time.from_epoch_utc(mtime)
-    return (((value.hour << 11) | (value.minute << 5) | (value.second / 2)) & 0xFFFF) as u16
+    return (
+        ((value.hour << 11) | (value.minute << 5) | (value.second / 2)) & 0xFFFF
+    ) as u16
 
 fn dos_date(mtime i64) u16:
     ## Converts an epoch timestamp into a DOS date field.
@@ -159,7 +161,9 @@ fn epoch_from_dos(date u16, stamp u16) i64:
         minute = 59
     if second > 59:
         second = 59
-    return time.to_epoch(time.DateTime(year, month, day, hour, minute, second, 0, 0, 0, 0, 0, true))
+    return time.to_epoch(
+        time.DateTime(year, month, day, hour, minute, second, 0, 0, 0, 0, 0, true)
+    )
 
 export fn create(entries vec(Entry)) Result(vec(u8), Err):
     ## Creates a ZIP archive from a list of entries.
@@ -342,7 +346,15 @@ export fn read(data vec(u8)) Result(vec(Entry), Err):
             directory = true
         if (external & DIRECTORY_ATTRIBUTE) != 0:
             directory = true
-        entries.push(Entry(name, payload, method_from(method), epoch_from_dos(date, stamp), directory))
+        entries.push(
+            Entry(
+                name,
+                payload,
+                method_from(method),
+                epoch_from_dos(date, stamp),
+                directory
+            )
+        )
         at = next
     return Fine(entries)
 

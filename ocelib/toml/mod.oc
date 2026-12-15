@@ -695,12 +695,16 @@ test "toml parse and tables":
     assert stringify_value(port) == "8080"
 
 test "toml values and comments":
-    var document = t_toml_ok("title = \"demo\" # comment\nsingle = 'literal'\nescaped = \"a\\nb\"\nhash = \"x#y\"\n")
+    var document = t_toml_ok(
+        "title = \"demo\" # comment\nsingle = 'literal'\nescaped = \"a\\nb\"\nhash = \"x#y\"\n"
+    )
     assert t_toml_root(document, "title") == "\"demo\""
     assert t_toml_root(document, "single") == "\"literal\""
     assert t_toml_root(document, "escaped") == "\"a\\nb\""
     assert t_toml_root(document, "hash") == "\"x#y\""
-    var numbers = t_toml_ok("a = 42\nb = +42\nc = -42\nd = 1_000\ne = 0x10\nf = 0o10\ng = 0b101\nh = -9223372036854775808\n")
+    var numbers = t_toml_ok(
+        "a = 42\nb = +42\nc = -42\nd = 1_000\ne = 0x10\nf = 0o10\ng = 0b101\nh = -9223372036854775808\n"
+    )
     assert t_toml_root(numbers, "a") == "42"
     assert t_toml_root(numbers, "b") == "42"
     assert t_toml_root(numbers, "c") == "-42"
@@ -716,14 +720,18 @@ test "toml values and comments":
     var bools = t_toml_ok("a = true\nb = false\n")
     assert t_toml_root(bools, "a") == "true"
     assert t_toml_root(bools, "b") == "false"
-    var arrays = t_toml_ok("a = [1, 2, 3]\nb = [\"x,y\", 'z']\nc = [[1, 2], [3, 4]]\nd = []\n")
+    var arrays = t_toml_ok(
+        "a = [1, 2, 3]\nb = [\"x,y\", 'z']\nc = [[1, 2], [3, 4]]\nd = []\n"
+    )
     assert t_toml_root(arrays, "a") == "[1, 2, 3]"
     assert t_toml_root(arrays, "b") == "[\"x,y\", \"z\"]"
     assert t_toml_root(arrays, "c") == "[[1, 2], [3, 4]]"
     assert t_toml_root(arrays, "d") == "[]"
 
 test "toml tables and roundtrip":
-    var document = t_toml_ok("root = 1\n[server]\nhost = \"localhost\"\nport = 8080\n[server]\nextra = true\n[a.b]\nx = 2\n")
+    var document = t_toml_ok(
+        "root = 1\n[server]\nhost = \"localhost\"\nport = 8080\n[server]\nextra = true\n[a.b]\nx = 2\n"
+    )
     assert t_toml_root(document, "root") == "1"
     assert t_toml_table_value(document, "server", "host") == "\"localhost\""
     assert t_toml_table_value(document, "server", "port") == "8080"
@@ -800,4 +808,5 @@ test "toml inline tables and multiline arrays":
     assert flags.len == 2
     assert flags[1] == "-O2"
     var roundtrip = t_toml_ok(stringify(document))
-    assert t_toml_table_value(roundtrip, "dependencies", "cflags") == "[\"-Wall\", \"-O2\"]"
+    assert t_toml_table_value(roundtrip, "dependencies", "cflags")
+        == "[\"-Wall\", \"-O2\"]"

@@ -409,16 +409,20 @@ fn rle_lengths(lengths vec(u8)) Rle:
     return Rle(symbols, extra)
 
 fn emit_tokens(
-    bw ref BitWriter,
-    tokens vec(Token),
-    lit_lengths vec(u8),
-    lit_codes vec(u32),
+    bw           ref BitWriter,
+    tokens       vec(Token),
+    lit_lengths  vec(u8),
+    lit_codes    vec(u32),
     dist_lengths vec(u8),
-    dist_codes vec(u32)):
+    dist_codes   vec(u32)):
     ## Runs `emit_tokens`.
-    for i in range(tokens.len):
+    for          i in range(tokens.len):
         var token = tokens[i]
-        write_code(bw, lit_codes[token.sym as usize], lit_lengths[token.sym as usize] as u32)
+        write_code(
+            bw,
+            lit_codes[token.sym as usize],
+            lit_lengths[token.sym as usize] as u32
+        )
         if token.length == 0:
             continue
         var code = token.sym - 257
@@ -582,11 +586,11 @@ fn inflate_stored(br ref BitReader, out vec(u8), limit usize) Result(bool, Err):
     return Fine(true)
 
 fn inflate_codes(
-    br ref BitReader,
-    out vec(u8),
-    lit Huffman,
-    dist Huffman,
-    limit usize) Result(bool, Err):
+    br     ref BitReader,
+    out    vec(u8),
+    lit    Huffman,
+    dist   Huffman,
+    limit  usize) Result(bool, Err):
     ## Runs `inflate_codes`.
     for:
         var symbol = decode_symbol(br, lit)
@@ -608,7 +612,8 @@ fn inflate_codes(
             var dcode = decode_symbol(br, dist)
             if dcode < 0 or dcode >= 30:
                 return Err.Message("invalid deflate distance code")
-            var distance = distance_base(dcode) + read_bits(br, distance_extra(dcode)) as i32
+            var distance = distance_base(dcode)
+                + read_bits(br, distance_extra(dcode)) as i32
             if br.error:
                 return Err.Message("truncated deflate stream")
             if distance <= 0 or distance as usize > out.len:
@@ -647,7 +652,27 @@ fn inflate(src vec(u8), limit usize) Result(vec(u8), Err):
                 return Err.Message("truncated deflate header")
             if hlit > 286 or hdist > 30:
                 return Err.Message("invalid deflate table sizes")
-            var order = vec(i32)[16, 17, 18, 0, 8, 7, 9, 6, 10, 5, 11, 4, 12, 3, 13, 2, 14, 1, 15]
+            var order = vec(i32)[
+                16,
+                17,
+                18,
+                0,
+                8,
+                7,
+                9,
+                6,
+                10,
+                5,
+                11,
+                4,
+                12,
+                3,
+                13,
+                2,
+                14,
+                1,
+                15
+            ]
             var cl_lengths = vec(u8)(19)
             for i in range(hclen):
                 cl_lengths[order[i] as usize] = read_bits(br, 3) as u8

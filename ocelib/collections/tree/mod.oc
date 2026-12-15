@@ -31,7 +31,10 @@ export fn clear(T)(tree ref Tree(T)):
     tree.root = None
     tree.count = 0
 
-fn contains_node(T, F)(root Option(ref Node(T)), value T, less F) bool where F: fn(T, T) bool:
+fn contains_node(
+    T,
+    F
+)(root Option(ref Node(T)), value T, less F) bool where F: fn(T, T) bool:
     ## Reports whether `contains_node` holds.
     if root is None:
         return false
@@ -46,7 +49,10 @@ export fn contains(T, F)(tree ref Tree(T), value T, less F) bool where F: fn(T, 
     ## Reports whether the value is present.
     return contains_node(tree.root, value, less)
 
-fn insert_node(T, F)(root Option(ref Node(T)), value T, less F) Option(ref Node(T)) where F: fn(T, T) bool:
+fn insert_node(
+    T,
+    F
+)(root Option(ref Node(T)), value T, less F) Option(ref Node(T)) where F: fn(T, T) bool:
     ## Reports whether `insert_node` holds.
     if root is None:
         return Some(make Node(value, None, None))
@@ -89,7 +95,10 @@ fn max_node(T)(root Option(ref Node(T))) Option(ref Node(T)):
         elif current is None:
             return None
 
-fn remove_node(T, F)(root Option(ref Node(T)), value T, less F) Option(ref Node(T)) where F: fn(T, T) bool:
+fn remove_node(
+    T,
+    F
+)(root Option(ref Node(T)), value T, less F) Option(ref Node(T)) where F: fn(T, T) bool:
     ## Removes node.
     if root is None:
         return None

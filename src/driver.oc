@@ -12,6 +12,7 @@ use project/manifest
 use project/package
 use sem/checker
 use sem/typed
+use tools/common
 use tools/doc
 use tools/doctor
 use tools/format
@@ -95,6 +96,7 @@ type Options:
     errtrace       bool
     project        ref package.Project
     program_args   vec(str)
+    test_batch     bool
 
 fn ensure_stack():
     static if target.os == "darwin" or target.os == "macos" or target.os == "linux":
@@ -211,6 +213,11 @@ export fn run() i32:
             util.eprint("ocelot: no input file")
             return 2
         return doc.command(opts.file, opts.markdown)
+    if opts.cmd == "test" and opts.file != "" and common.is_dir(opts.file):
+        return run_test_directory(opts)
+    return run_pipeline(opts)
+
+fn run_pipeline(opts ref Options) i32:
     if !opts.profile_set:
         opts.profile_name = "dev"
     if !is_supported(opts.cmd):
@@ -399,6 +406,64 @@ export fn run() i32:
         return 0
     return build(opts, source, settings, p)
 
+fn file_has_tests(path str) bool:
+    var text = util.read_text(path) else:
+        return false
+    var d = diag.diags_new()
+    var tokens = lexer.lex(0, text, d)
+    for i in range(tokens.len):
+        if tokens[i].kind == lexer.TokenKind.KwTest:
+            return true
+    return false
+
+fn print_test_note(opts ref Options, text str):
+    if color_enabled(opts):
+        print("\x1b[36m[NOTE]\x1b[0m " + text)
+    else:
+        print("[NOTE] " + text)
+
+fn run_test_directory(opts ref Options) i32:
+    if opts.output != "":
+        util.eprint("ocelot: `-o` cannot be used when testing a directory")
+        return 2
+    var files = vec(str)(0)
+    match common.list_oc_files(opts.file):
+        Fine(value):
+            files = value
+        Err(e):
+            if e is Message(message):
+                util.eprint("ocelot: " + message)
+            else:
+                util.eprint("ocelot: cannot read " + opts.file)
+            return 2
+    var test_files = vec(str)(0)
+    for i in range(files.len):
+        if file_has_tests(files[i]):
+            test_files.push(files[i])
+    if test_files.len == 0:
+        print_test_note(opts, "no tests found in " + opts.file)
+        return 0
+    var directory = opts.file
+    var failed = false
+    opts.test_batch = true
+    for i in range(test_files.len):
+        var file = test_files[i]
+        print_test_note(opts, "running tests for " + file + "...")
+        common.flush()
+        opts.file = file
+        opts.project = 0 as ref package.Project
+        var code = run_pipeline(opts)
+        if code != 0:
+            failed = true
+    opts.test_batch = false
+    opts.file = directory
+    opts.project = 0 as ref package.Project
+    if failed:
+        print_test_note(opts, "some tests failed")
+        return 1
+    print_test_note(opts, "all tests passed")
+    return 0
+
 fn package_result(result Result(i32, Err)) i32:
     if result is Fine(code):
         return code
@@ -535,7 +600,8 @@ fn parse_args(args vec(str)) ref Options:
         false,
         false,
         0 as ref package.Project,
-        vec(str)(0)
+        vec(str)(0),
+        false
     )
     var i = 1
     if i < args.len:
@@ -1065,11 +1131,11 @@ fn build(
             "end",
             "exit " + util.int_text(run_code as i64) + ", " + elapsed(run_start)
         )
-        if opts.cmd == "test":
+        if opts.cmd == "test" and !opts.test_batch:
             if run_code == 0:
-                print("[NOTE] all tests passed")
+                print_test_note(opts, "all tests passed")
             else:
-                print("[NOTE] some tests failed")
+                print_test_note(opts, "some tests failed")
     if !opts.keep:
         util.remove_dir_all(dir)
     return run_code
