@@ -1,4 +1,4 @@
-extern "C" fn puts(s ptr(u8)) i32 :: "puts"
+extern "C" fn puts(s cstr) i32 :: "puts"
 
 static if os == "windows":
     extern "stdcall" from "kernel32":
@@ -7,7 +7,7 @@ else:
     extern "C" from "c":
         fn usleep(us u32) i32
 
-print("Hello, world.")
+puts("Hello, world.")
 
 static if os == "linux":
     usleep(2)

@@ -5,7 +5,7 @@ inst Show of i32:
     pure fn show(x Self) str:
         return "int"
 
-extern "C" fn snprintf(buf ptr(u8), n usize, fmt ptr(u8), ...) i32 :: "snprintf"
+extern "C" fn snprintf(buf ptr(u8), n usize, fmt cstr, ...) i32 :: "snprintf"
 
 fn label(T)(x T) str where T: Show:
     return x.show()

@@ -173,6 +173,19 @@ fn concat(T...)(parts T...) str where T...: Format:
 
 `pure fn` is evaluated at compile time when its arguments are constant. `static fn` is always available to compile-time code.
 
+Functions may also be marked `inline`, which requests that the backend inline the function (`static inline __attribute__((always_inline))` on GCC/Clang). Modifiers compose in any order:
+
+```
+export inline fn clamp(x i32, lo i32, hi i32) i32:
+    if x < lo:
+        return lo
+    if x > hi:
+        return hi
+    return x
+
+pure inline fn double(x i32) i32 => x + x
+```
+
 # Types and data
 
 ## Primitive types
@@ -180,7 +193,8 @@ fn concat(T...)(parts T...) str where T...: Format:
 | type                               | meaning                |
 | ---------------------------------- | ---------------------- |
 | `bool`                             | `true` or `false`      |
-| `str`                              | immutable UTF-8 string |
+| `str`                              | immutable UTF-8 string with explicit byte length |
+| `cstr`                             | raw C string pointer (`const char*`) for FFI |
 | `rune`                             | Unicode scalar value   |
 | `i8`, `i16`, `i32`, `i64`, `isize` | signed integers        |
 | `u8`, `u16`, `u32`, `u64`, `usize` | unsigned integers      |
@@ -235,7 +249,20 @@ if greeting == "hello world":
     print("same")
 ```
 
-Strings compare lexicographically. They are NUL-terminated in memory, but `.len` is the true byte length. `.ptr()` returns a byte pointer for FFI and low-level scanning.
+Strings carry both their pointer and their byte length (`{ptr, len}`), so `.len` is an O(1) field read rather than a `strlen` scan. Strings compare lexicographically using the stored length. The backing bytes remain NUL-terminated for C compatibility.
+
+`.ptr()` returns a `ptr(u8)` for low-level scanning. For FFI, use `cstr`: a `str` implicitly decays to `cstr` when passed to a C function, `s.cstr()` produces one explicitly, and `c.to_str()` copies a `cstr` into a GC-managed `str`:
+
+```
+extern "C" fn puts(s cstr) i32 :: "puts"
+extern "C" fn strlen(s cstr) usize :: "strlen"
+
+fn main():
+    var text = "hello"
+    puts(text)
+    assert text.cstr().to_str() == text
+    assert strlen(text) == 5
+```
 
 A `vec(u8)` can be converted to a string, which is the normal way to build text incrementally:
 
@@ -363,12 +390,13 @@ point.x = 9
 `ptr(T)` is a raw C pointer. It is not traced and is used for FFI and unchecked access:
 
 ```
-extern "C" fn puts(s ptr(u8)) i32 :: "puts"
+extern "C" fn puts(s cstr) i32 :: "puts"
 
 fn main():
     var xs = vec(i32)(2)
     var p = xs.ptr()
     p[0] = 42
+    puts("raw pointers are for C interop")
 ```
 
 # Modules and packages
@@ -698,11 +726,16 @@ Ocelot uses a tracing garbage collector for `ref` values, vectors, slices, strin
 
 `make T(...)` allocates a GC reference. `vec`, `make`, and string concatenation are traced automatically. `ptr(T)` is never traced.
 
-External C functions use `extern`:
+External C functions use `extern`. Parameters and returns that are C strings use the explicit `cstr` type (`const char*`), while Ocelot `str` values carry their length (`{ptr, len}`). Passing a `str` to a `cstr` parameter decays to its NUL-terminated pointer without copying:
 
 ```
 extern "C" fn abs(x i32) i32 :: "abs"
-extern "C" fn snprintf(buf ptr(u8), n usize, fmt ptr(u8), ...) i32 :: "snprintf"
+extern "C" fn snprintf(buf ptr(u8), n usize, fmt cstr, ...) i32 :: "snprintf"
+
+fn main():
+    var buf = vec(u8)(32)
+    var n = snprintf(buf.ptr(), 32, "value=%d", 42)
+    assert n > 0
 ```
 
 Uniform call syntax works on values and modules. A leading `:` marks a compiler builtin:

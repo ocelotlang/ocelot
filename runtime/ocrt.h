@@ -29,6 +29,14 @@ typedef struct oc_type {
 extern const oc_type oc_types[];
 extern const size_t oc_types_len;
 
+typedef struct oc_str {
+    const char *ptr;
+    size_t len;
+} oc_str;
+
+#define OC_STR_EMPTY ((oc_str){NULL, 0})
+#define OC_STR_LITERAL(p, n) ((oc_str){(p), (n)})
+
 typedef struct oc_vec {
     uint64_t __oc_header;
     void *data;
@@ -127,15 +135,16 @@ void oc_print_usize(uintptr_t v);
 void oc_print_f32(float v);
 void oc_print_f64(double v);
 void oc_print_bool(bool v);
-void oc_print_str(const char *v);
+void oc_print_str(oc_str v);
+void oc_print_cstr(const char *v);
 void oc_print_rune(uint32_t v);
 void oc_print_ptr(void *v);
 void oc_print_struct(void *v);
-bool oc_str_eq(const char *a, const char *b);
-const char *oc_str_concat(const char *a, const char *b);
-const char *oc_str_new(const char *data, size_t len);
-size_t oc_str_rune_len(const char *s);
-uint32_t oc_str_rune_at(const char *s, size_t index);
+bool oc_str_eq(oc_str a, oc_str b);
+oc_str oc_str_concat(oc_str a, oc_str b);
+oc_str oc_str_new(const char *data, size_t len);
+size_t oc_str_rune_len(oc_str s);
+uint32_t oc_str_rune_at(oc_str s, size_t index);
 
 int8_t oc_abs_i8(int8_t v);
 int16_t oc_abs_i16(int16_t v);
@@ -146,7 +155,7 @@ double oc_abs_f64(double v);
 intptr_t oc_abs_isize(intptr_t v);
 int32_t oc_f64_is_nan(double v);
 int32_t oc_f64_is_inf(double v);
-double oc_strtod(const char *s);
+double oc_strtod(oc_str s);
 
 int8_t oc_min_i8(int8_t a, int8_t b);
 int16_t oc_min_i16(int16_t a, int16_t b);
@@ -176,7 +185,9 @@ double oc_max_f64(double a, double b);
 
 oc_vec *oc_vec_new(size_t elem_size, uint32_t data_desc, size_t cap);
 void oc_vec_push(oc_vec *v, const void *elem, size_t elem_size);
-void oc_vec_append_bytes(oc_vec *v, const char *data, size_t n);
+void oc_vec_append_bytes(oc_vec *v, oc_str data, size_t n);
+void oc_vec_append_range(oc_vec *v, oc_str data, size_t start, size_t end);
+void oc_vec_reserve(oc_vec *v, size_t cap);
 void oc_vec_pop(oc_vec *v, void *out, size_t elem_size);
 void *oc_vec_get(oc_vec *v, size_t index);
 void oc_vec_set(oc_vec *v, size_t index, const void *elem, size_t elem_size);
@@ -186,9 +197,11 @@ void *oc_vec_ptr(oc_vec *v);
 oc_slice *oc_slice_new(oc_vec *v, size_t elem_size);
 size_t oc_slice_len(oc_slice *s);
 void *oc_slice_ptr(oc_slice *s, size_t index, size_t elem_size);
-size_t oc_str_len(const char *s);
-int oc_str_cmp(const char *a, const char *b);
-uint8_t *oc_str_ptr(const char *s);
+size_t oc_str_len(oc_str s);
+int oc_str_cmp(oc_str a, oc_str b);
+uint8_t *oc_str_ptr(oc_str s);
+const char *oc_str_cstr(oc_str s);
+oc_str oc_cstr_to_str(const char *s);
 oc_atomic *oc_atomic_new(uint32_t value_desc, size_t elem_size, const void *init);
 void oc_atomic_cell_load(oc_atomic *a, void *out, size_t size);
 void oc_atomic_cell_store(oc_atomic *a, const void *v, size_t size);
@@ -225,52 +238,52 @@ void *oc_buf_ptr(void *base, size_t index, size_t stride);
 size_t oc_buf_len(void *base);
 void oc_set_args(int argc, char **argv);
 oc_vec *oc_io_argv(uint32_t str_desc);
-const char *oc_io_stdin(void);
-const char *oc_io_file(const char *path);
-const char *oc_vec_u8_to_str(oc_vec *v);
+oc_str oc_io_stdin(void);
+oc_str oc_io_file(oc_str path);
+oc_str oc_vec_u8_to_str(oc_vec *v);
 
-bool oc_stdio_write(const char *s);
-bool oc_stdio_writeln(const char *s);
-bool oc_stdio_ewrite(const char *s);
-bool oc_stdio_ewriteln(const char *s);
+bool oc_stdio_write(oc_str s);
+bool oc_stdio_writeln(oc_str s);
+bool oc_stdio_ewrite(oc_str s);
+bool oc_stdio_ewriteln(oc_str s);
 void oc_stdio_flush(void);
-const char *oc_stdio_read_line(void);
-const char *oc_stdio_read_all(void);
+oc_str oc_stdio_read_line(void);
+oc_str oc_stdio_read_all(void);
 
-const char *oc_fs_read(const char *path);
-bool oc_fs_write(const char *path, const char *text);
-bool oc_fs_append(const char *path, const char *text);
-bool oc_fs_exists(const char *path);
-bool oc_fs_remove(const char *path);
-bool oc_fs_rename(const char *old_path, const char *new_path);
-bool oc_fs_is_dir(const char *path);
-bool oc_fs_is_file(const char *path);
-bool oc_fs_mkdir(const char *path);
-bool oc_fs_remove_tree(const char *path);
-uint8_t **oc_fs_list_dir(const char *path);
+oc_str oc_fs_read(oc_str path);
+bool oc_fs_write(oc_str path, oc_str text);
+bool oc_fs_append(oc_str path, oc_str text);
+bool oc_fs_exists(oc_str path);
+bool oc_fs_remove(oc_str path);
+bool oc_fs_rename(oc_str old_path, oc_str new_path);
+bool oc_fs_is_dir(oc_str path);
+bool oc_fs_is_file(oc_str path);
+bool oc_fs_mkdir(oc_str path);
+bool oc_fs_remove_tree(oc_str path);
+uint8_t **oc_fs_list_dir(oc_str path);
 void oc_fs_free_list(uint8_t **list);
-const char *oc_fs_cwd(void);
-const char *oc_fs_temp_dir(void);
+oc_str oc_fs_cwd(void);
+oc_str oc_fs_temp_dir(void);
 
-const char *oc_env_get(const char *name);
-bool oc_env_has(const char *name);
-bool oc_env_set(const char *name, const char *value);
-bool oc_env_unset(const char *name);
-const char *oc_env_all(void);
+oc_str oc_env_get(oc_str name);
+bool oc_env_has(oc_str name);
+bool oc_env_set(oc_str name, oc_str value);
+bool oc_env_unset(oc_str name);
+oc_str oc_env_all(void);
 
-int oc_process_run(const char *command);
-const char *oc_process_this_process(void);
-const char *oc_process_output(const char *command, int *status);
-intptr_t oc_process_spawn(const char *command);
+int oc_process_run(oc_str command);
+oc_str oc_process_this_process(void);
+oc_str oc_process_output(oc_str command, int *status);
+intptr_t oc_process_spawn(oc_str command);
 int oc_process_wait(intptr_t pid);
 int oc_process_try_wait(intptr_t pid, int *status);
 
 bool oc_crypto_random_bytes(uint8_t *buf, size_t len);
 uint64_t oc_crypto_random_u64(void);
 
-const char *oc_fmt_i64(int64_t v);
-const char *oc_fmt_u64(uint64_t v);
-const char *oc_fmt_f64(double v);
+oc_str oc_fmt_i64(int64_t v);
+oc_str oc_fmt_u64(uint64_t v);
+oc_str oc_fmt_f64(double v);
 
 typedef void (*oc_par_body)(void *ctx, size_t lo, size_t hi);
 void oc_parallel_for(size_t lo, size_t hi, size_t grain, oc_par_body body, void *ctx);
@@ -292,7 +305,7 @@ void oc_prof_end(size_t id, uint64_t start);
 void oc_prof_report(void);
 
 void oc_assert(bool cond, const char *file, int line, int col);
-void oc_test_begin(const char *name, bool color);
+void oc_test_begin(oc_str name, bool color);
 void oc_test_ok(void);
 void oc_panic(void);
 void oc_unimplemented(void);

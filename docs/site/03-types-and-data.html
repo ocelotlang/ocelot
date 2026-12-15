@@ -38,29 +38,33 @@
 </tr>
 <tr class="even">
 <td><code>str</code></td>
-<td>immutable UTF-8 string</td>
+<td>immutable UTF-8 string with explicit byte length</td>
 </tr>
 <tr class="odd">
+<td><code>cstr</code></td>
+<td>raw C string pointer (<code>const char*</code>) for FFI</td>
+</tr>
+<tr class="even">
 <td><code>rune</code></td>
 <td>Unicode scalar value</td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td><code>i8</code>, <code>i16</code>, <code>i32</code>, <code>i64</code>, <code>isize</code></td>
 <td>signed integers</td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td><code>u8</code>, <code>u16</code>, <code>u32</code>, <code>u64</code>, <code>usize</code></td>
 <td>unsigned integers</td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td><code>f32</code>, <code>f64</code></td>
 <td>floating-point numbers</td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td><code>void</code></td>
 <td>no value</td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td><code>never</code></td>
 <td>the type of <code>panic()</code></td>
 </tr>
@@ -90,7 +94,16 @@ print(text.rune_at(1))   # é</code></pre>
 print(greeting.len)
 if greeting == &quot;hello world&quot;:
     print(&quot;same&quot;)</code></pre>
-<p>Strings compare lexicographically. They are NUL-terminated in memory, but <code>.len</code> is the true byte length. <code>.ptr()</code> returns a byte pointer for FFI and low-level scanning.</p>
+<p>Strings carry both their pointer and their byte length (<code>{ptr, len}</code>), so <code>.len</code> is an O(1) field read rather than a <code>strlen</code> scan. Strings compare lexicographically using the stored length. The backing bytes remain NUL-terminated for C compatibility.</p>
+<p><code>.ptr()</code> returns a <code>ptr(u8)</code> for low-level scanning. For FFI, use <code>cstr</code>: a <code>str</code> implicitly decays to <code>cstr</code> when passed to a C function, <code>s.cstr()</code> produces one explicitly, and <code>c.to_str()</code> copies a <code>cstr</code> into a GC-managed <code>str</code>:</p>
+<pre><code>extern &quot;C&quot; fn puts(s cstr) i32 :: &quot;puts&quot;
+extern &quot;C&quot; fn strlen(s cstr) usize :: &quot;strlen&quot;
+
+fn main():
+    var text = &quot;hello&quot;
+    puts(text)
+    assert text.cstr().to_str() == text
+    assert strlen(text) == 5</code></pre>
 <p>A <code>vec(u8)</code> can be converted to a string, which is the normal way to build text incrementally:</p>
 <pre><code>var bytes = vec(u8)(0)
 bytes.push(104)
@@ -168,12 +181,13 @@ match e:
 <pre><code>var point = make Point(3, 4)
 point.x = 9</code></pre>
 <p><code>ptr(T)</code> is a raw C pointer. It is not traced and is used for FFI and unchecked access:</p>
-<pre><code>extern &quot;C&quot; fn puts(s ptr(u8)) i32 :: &quot;puts&quot;
+<pre><code>extern &quot;C&quot; fn puts(s cstr) i32 :: &quot;puts&quot;
 
 fn main():
     var xs = vec(i32)(2)
     var p = xs.ptr()
-    p[0] = 42</code></pre>
+    p[0] = 42
+    puts(&quot;raw pointers are for C interop&quot;)</code></pre>
 </main>
 </div>
 </body>

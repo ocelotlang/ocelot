@@ -49,16 +49,17 @@ static oc_tls_session *oc_tls_session_of(intptr_t handle)
     return (oc_tls_session *)handle;
 }
 
-intptr_t oc_tls_new(intptr_t fd, const char *server_name, int32_t verify,
-                    const char *ca_file, const char *ca_path)
+intptr_t oc_tls_new(intptr_t fd, oc_str server_name_s, int32_t verify,
+                    oc_str ca_file_s, oc_str ca_path_s)
 {
+    const char *server_name = server_name_s.ptr ? server_name_s.ptr : "";
+    const char *ca_file = ca_file_s.ptr ? ca_file_s.ptr : "";
+    const char *ca_path = ca_path_s.ptr ? ca_path_s.ptr : "";
     oc_tls_last[0] = '\0';
     if (fd < 0) {
         oc_tls_store_error("invalid socket");
         return 0;
     }
-    if (!server_name)
-        server_name = "";
     ERR_clear_error();
 #if OPENSSL_VERSION_NUMBER < 0x10100000L
     SSL_library_init();
@@ -229,12 +230,12 @@ int32_t oc_tls_session_reused(intptr_t handle)
     return SSL_session_reused(session->ssl) ? 1 : 0;
 }
 
-const char *oc_tls_last_error(void)
+oc_str oc_tls_last_error(void)
 {
     return oc_str_new(oc_tls_last, strlen(oc_tls_last));
 }
 
-const char *oc_tls_error(intptr_t handle)
+oc_str oc_tls_error(intptr_t handle)
 {
     oc_tls_session *session = oc_tls_session_of(handle);
     if (!session)
@@ -242,7 +243,7 @@ const char *oc_tls_error(intptr_t handle)
     return oc_str_new(session->error, strlen(session->error));
 }
 
-const char *oc_tls_version(intptr_t handle)
+oc_str oc_tls_version(intptr_t handle)
 {
     oc_tls_session *session = oc_tls_session_of(handle);
     if (!session || !session->ssl)
@@ -251,7 +252,7 @@ const char *oc_tls_version(intptr_t handle)
     return oc_str_new(text ? text : "", text ? strlen(text) : 0);
 }
 
-const char *oc_tls_cipher(intptr_t handle)
+oc_str oc_tls_cipher(intptr_t handle)
 {
     oc_tls_session *session = oc_tls_session_of(handle);
     if (!session || !session->ssl)
@@ -260,7 +261,7 @@ const char *oc_tls_cipher(intptr_t handle)
     return oc_str_new(text ? text : "", text ? strlen(text) : 0);
 }
 
-static const char *oc_tls_name(intptr_t handle, int issuer)
+static oc_str oc_tls_name(intptr_t handle, int issuer)
 {
     oc_tls_session *session = oc_tls_session_of(handle);
     if (!session || !session->ssl)
@@ -277,17 +278,17 @@ static const char *oc_tls_name(intptr_t handle, int issuer)
     return oc_str_new(buffer, strlen(buffer));
 }
 
-const char *oc_tls_peer_subject(intptr_t handle)
+oc_str oc_tls_peer_subject(intptr_t handle)
 {
     return oc_tls_name(handle, 0);
 }
 
-const char *oc_tls_peer_issuer(intptr_t handle)
+oc_str oc_tls_peer_issuer(intptr_t handle)
 {
     return oc_tls_name(handle, 1);
 }
 
-const char *oc_tls_peer_pem(intptr_t handle)
+oc_str oc_tls_peer_pem(intptr_t handle)
 {
     oc_tls_session *session = oc_tls_session_of(handle);
     if (!session || !session->ssl)
@@ -303,7 +304,7 @@ const char *oc_tls_peer_pem(intptr_t handle)
     PEM_write_bio_X509(bio, certificate);
     char *data = NULL;
     long length = BIO_get_mem_data(bio, &data);
-    const char *out = oc_str_new(data ? data : "", length > 0 ? (size_t)length : 0);
+    oc_str out = oc_str_new(data ? data : "", length > 0 ? (size_t)length : 0);
     BIO_free(bio);
     X509_free(certificate);
     return out;

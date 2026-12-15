@@ -13,7 +13,7 @@ const:
     FIELD    = "\x1b[94m"
     OPERATOR = "\x1b[1;37m"
 
-extern "C" fn snprintf(buf ptr(u8), n usize, fmt str, ...) i32 :: "snprintf"
+extern "C" fn snprintf(buf ptr(u8), n usize, fmt cstr, ...) i32 :: "snprintf"
 extern "C" fn strtod(s str) f64 :: "oc_strtod"
 
 type Node:
@@ -259,6 +259,8 @@ fn fn_node(function ref ast.Item, color bool) ref Node:
         prefix = prefix + keyword(color, "pure") + " "
     if function.is_static:
         prefix = prefix + keyword(color, "static") + " "
+    if function.is_inline:
+        prefix = prefix + keyword(color, "inline") + " "
     var node = branch(
         prefix + keyword(color, "fn") + " " + name_text(color, function.name),
         node_vec()

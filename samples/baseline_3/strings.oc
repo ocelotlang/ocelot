@@ -13,3 +13,20 @@ test "strings":
     assert t.len == 1000
     :immix.collect()
     assert t.len == 1000
+
+extern "C" fn strlen(s cstr) usize :: "strlen"
+
+pure inline fn twice(x i32) i32:
+    return x + x
+
+export inline fn thrice(x i32) i32:
+    return x + x + x
+
+test "length strings, cstr, and inline":
+    var text = "hello"
+    assert text.len == 5
+    assert text.cstr().to_str() == text
+    assert strlen(text) == 5
+    assert strlen("abc") == 3
+    assert twice(21) == 42
+    assert thrice(3) == 9

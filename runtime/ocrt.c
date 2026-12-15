@@ -1738,16 +1738,42 @@ oc_vec *oc_vec_new(size_t elem_size, uint32_t data_desc, size_t cap)
     return v;
 }
 
-void oc_vec_append_bytes(oc_vec *v, const char *data, size_t n)
+void oc_vec_append_bytes(oc_vec *v, oc_str data, size_t n)
 {
-    if (!v || !n)
+    if (!v || !data.ptr || !n)
         return;
+    if (n > data.len)
+        n = data.len;
     if (v->elem_size != 1)
         abort();
     if (v->len + n > v->cap)
         grow_vec(v, v->len + n);
-    memcpy((char *)v->data + OC_HEADER_SIZE + v->len, data, n);
+    memcpy((char *)v->data + OC_HEADER_SIZE + v->len, data.ptr, n);
     v->len += n;
+}
+
+void oc_vec_append_range(oc_vec *v, oc_str data, size_t start, size_t end)
+{
+    if (!v || !data.ptr || start >= end || start >= data.len)
+        return;
+    if (end > data.len)
+        end = data.len;
+    oc_str part = OC_STR_LITERAL(data.ptr + start, end - start);
+    oc_vec_append_bytes(v, part, end - start);
+}
+
+void oc_vec_reserve(oc_vec *v, size_t cap)
+{
+    if (!v || cap <= v->cap)
+        return;
+    void *data = oc_alloc_array(v->data_desc, cap);
+    if (!data)
+        abort();
+    if (v->data && v->len)
+        memcpy((char *)data + OC_HEADER_SIZE, (char *)v->data + OC_HEADER_SIZE,
+               v->len * v->elem_size);
+    v->data = data;
+    v->cap = cap;
 }
 
 void oc_vec_push(oc_vec *v, const void *elem, size_t elem_size)
@@ -2171,27 +2197,28 @@ void oc_set_args(int argc, char **argv)
 oc_vec *oc_io_argv(uint32_t str_desc)
 {
     int n = oc_argc < 0 ? 0 : oc_argc;
-    oc_vec *v = oc_vec_new(sizeof(const char *), str_desc, 0);
+    oc_vec *v = oc_vec_new(sizeof(oc_str), str_desc, 0);
     for (int i = 0; i < n; i++) {
         const char *arg = oc_argv[i] ? oc_argv[i] : "";
-        oc_vec_push(v, &arg, sizeof(const char *));
+        oc_str value = OC_STR_LITERAL(arg, strlen(arg));
+        oc_vec_push(v, &value, sizeof(oc_str));
     }
     return v;
 }
 
-static const char *oc_alloc_str(const char *src, size_t n)
+static oc_str oc_alloc_str(const char *src, size_t n)
 {
     void *base = oc_alloc_array(OC_DESC_BYTES, n + 1);
     if (!base)
         abort();
     char *p = (char *)base + OC_HEADER_SIZE;
-    if (n)
+    if (n && src)
         memcpy(p, src, n);
     p[n] = '\0';
-    return p;
+    return OC_STR_LITERAL(p, n);
 }
 
-const char *oc_str_new(const char *data, size_t len)
+oc_str oc_str_new(const char *data, size_t len)
 {
     if (!data)
         len = 0;
@@ -2224,56 +2251,65 @@ static char *oc_read_all(FILE *f, size_t *out_len)
     return buf;
 }
 
-const char *oc_io_stdin(void)
+oc_str oc_io_stdin(void)
 {
     size_t len = 0;
     char *buf = oc_read_all(stdin, &len);
-    const char *out = oc_alloc_str(buf, len);
+    oc_str out = oc_alloc_str(buf, len);
     free(buf);
     return out;
 }
 
-const char *oc_io_file(const char *path)
+oc_str oc_io_file(oc_str path)
 {
-    FILE *f = fopen(path ? path : "", "rb");
+    const char *p = path.ptr ? path.ptr : "";
+    FILE *f = fopen(p, "rb");
     if (!f) {
-        fprintf(stderr, "ocelot: cannot open file %s\n", path ? path : "");
+        fprintf(stderr, "ocelot: cannot open file %s\n", p);
         abort();
     }
     size_t len = 0;
     char *buf = oc_read_all(f, &len);
     fclose(f);
-    const char *out = oc_alloc_str(buf, len);
+    oc_str out = oc_alloc_str(buf, len);
     free(buf);
     return out;
 }
 
-const char *oc_vec_u8_to_str(oc_vec *v)
+oc_str oc_vec_u8_to_str(oc_vec *v)
 {
     if (!v)
-        return "";
+        return OC_STR_LITERAL("", 0);
     const char *data = (const char *)oc_vec_ptr(v);
     return oc_alloc_str(data ? data : "", v->len);
 }
 
-bool oc_stdio_write(const char *s)
+bool oc_stdio_write(oc_str s)
 {
-    return fputs(s ? s : "", stdout) >= 0;
+    if (!s.ptr || s.len == 0)
+        return true;
+    return fwrite(s.ptr, 1, s.len, stdout) == s.len;
 }
 
-bool oc_stdio_writeln(const char *s)
+bool oc_stdio_writeln(oc_str s)
 {
-    return fputs(s ? s : "", stdout) >= 0 && fputc('\n', stdout) != EOF;
+    if (!oc_stdio_write(s))
+        return false;
+    return fputc('\n', stdout) != EOF;
 }
 
-bool oc_stdio_ewrite(const char *s)
+bool oc_stdio_ewrite(oc_str s)
 {
-    return fputs(s ? s : "", stderr) >= 0;
+    if (!s.ptr || s.len == 0)
+        return true;
+    return fwrite(s.ptr, 1, s.len, stderr) == s.len;
 }
 
-bool oc_stdio_ewriteln(const char *s)
+bool oc_stdio_ewriteln(oc_str s)
 {
-    return fputs(s ? s : "", stderr) >= 0 && fputc('\n', stderr) != EOF;
+    if (!oc_stdio_ewrite(s))
+        return false;
+    return fputc('\n', stderr) != EOF;
 }
 
 void oc_stdio_flush(void)
@@ -2282,7 +2318,7 @@ void oc_stdio_flush(void)
     fflush(stderr);
 }
 
-const char *oc_stdio_read_line(void)
+oc_str oc_stdio_read_line(void)
 {
     size_t cap = 128;
     size_t len = 0;
@@ -2304,73 +2340,72 @@ const char *oc_stdio_read_line(void)
     }
     if (ch == EOF && len == 0) {
         free(buf);
-        return NULL;
+        return OC_STR_EMPTY;
     }
     if (len > 0 && buf[len - 1] == '\r')
         len--;
-    const char *out = oc_alloc_str(buf, len);
+    oc_str out = oc_alloc_str(buf, len);
     free(buf);
     return out;
 }
 
-const char *oc_stdio_read_all(void)
+oc_str oc_stdio_read_all(void)
 {
     return oc_io_stdin();
 }
 
-const char *oc_fs_read(const char *path)
+oc_str oc_fs_read(oc_str path)
 {
-    FILE *f = fopen(path ? path : "", "rb");
+    FILE *f = fopen(path.ptr ? path.ptr : "", "rb");
     if (!f)
-        return NULL;
+        return OC_STR_EMPTY;
     size_t len = 0;
     char *buf = oc_read_all(f, &len);
     fclose(f);
-    const char *out = oc_alloc_str(buf, len);
+    oc_str out = oc_alloc_str(buf, len);
     free(buf);
     return out;
 }
 
-static bool oc_fs_write_mode(const char *path, const char *text, const char *mode)
+static bool oc_fs_write_mode(const char *path, oc_str text, const char *mode)
 {
     FILE *f = fopen(path ? path : "", mode);
     if (!f)
         return false;
-    const char *s = text ? text : "";
-    size_t len = strlen(s);
-    bool ok = fwrite(s, 1, len, f) == len;
+    size_t len = text.ptr ? text.len : 0;
+    bool ok = len ? fwrite(text.ptr, 1, len, f) == len : true;
     if (fclose(f) != 0)
         ok = false;
     return ok;
 }
 
-bool oc_fs_write(const char *path, const char *text)
+bool oc_fs_write(oc_str path, oc_str text)
 {
-    return oc_fs_write_mode(path, text, "wb");
+    return oc_fs_write_mode(path.ptr, text, "wb");
 }
 
-bool oc_fs_append(const char *path, const char *text)
+bool oc_fs_append(oc_str path, oc_str text)
 {
-    return oc_fs_write_mode(path, text, "ab");
+    return oc_fs_write_mode(path.ptr, text, "ab");
 }
 
-bool oc_fs_exists(const char *path)
+bool oc_fs_exists(oc_str path)
 {
     struct stat st;
-    return path && stat(path, &st) == 0;
+    return path.ptr && stat(path.ptr, &st) == 0;
 }
 
-bool oc_fs_remove(const char *path)
+bool oc_fs_remove(oc_str path)
 {
-    return path && remove(path) == 0;
+    return path.ptr && remove(path.ptr) == 0;
 }
 
-bool oc_fs_rename(const char *old_path, const char *new_path)
+bool oc_fs_rename(oc_str old_path, oc_str new_path)
 {
-    return old_path && new_path && rename(old_path, new_path) == 0;
+    return old_path.ptr && new_path.ptr && rename(old_path.ptr, new_path.ptr) == 0;
 }
 
-bool oc_fs_is_dir(const char *path)
+static bool oc_fs_is_dir_c(const char *path)
 {
     if (!path || !*path)
         return false;
@@ -2383,7 +2418,7 @@ bool oc_fs_is_dir(const char *path)
 #endif
 }
 
-bool oc_fs_is_file(const char *path)
+static bool oc_fs_is_file_c(const char *path)
 {
     if (!path || !*path)
         return false;
@@ -2396,17 +2431,28 @@ bool oc_fs_is_file(const char *path)
 #endif
 }
 
-bool oc_fs_mkdir(const char *path)
+bool oc_fs_is_dir(oc_str path)
 {
-    if (!path || !*path)
+    return oc_fs_is_dir_c(path.ptr);
+}
+
+bool oc_fs_is_file(oc_str path)
+{
+    return oc_fs_is_file_c(path.ptr);
+}
+
+bool oc_fs_mkdir(oc_str path)
+{
+    const char *p = path.ptr;
+    if (!p || !*p)
         return false;
-    if (oc_fs_is_dir(path))
+    if (oc_fs_is_dir_c(p))
         return true;
-    size_t len = strlen(path);
+    size_t len = strlen(p);
     char *copy = (char *)malloc(len + 1);
     if (!copy)
         return false;
-    memcpy(copy, path, len + 1);
+    memcpy(copy, p, len + 1);
     while (len > 1 && (copy[len - 1] == '/' || copy[len - 1] == '\\')) {
         copy[--len] = '\0';
     }
@@ -2421,7 +2467,7 @@ bool oc_fs_mkdir(const char *path)
     if (parent) {
         char saved = *parent;
         *parent = '\0';
-        bool ok = oc_fs_mkdir(copy);
+        bool ok = oc_fs_mkdir(OC_STR_LITERAL(copy, strlen(copy)));
         *parent = saved;
         if (!ok) {
             free(copy);
@@ -2434,7 +2480,7 @@ bool oc_fs_mkdir(const char *path)
 #else
     rc = mkdir(copy, 0777);
 #endif
-    bool ok = rc == 0 || oc_fs_is_dir(copy);
+    bool ok = rc == 0 || oc_fs_is_dir_c(copy);
     free(copy);
     return ok;
 }
@@ -2450,8 +2496,9 @@ static char *oc_strdup(const char *s)
 
 void oc_fs_free_list(uint8_t **list);
 
-uint8_t **oc_fs_list_dir(const char *path)
+uint8_t **oc_fs_list_dir(oc_str path_str)
 {
+    const char *path = path_str.ptr;
     size_t cap = 16;
     size_t len = 0;
     uint8_t **list = (uint8_t **)malloc(sizeof(uint8_t *) * (cap + 1));
@@ -2537,12 +2584,13 @@ void oc_fs_free_list(uint8_t **list)
     free(list);
 }
 
-bool oc_fs_remove_tree(const char *path)
+bool oc_fs_remove_tree(oc_str path_str)
 {
+    const char *path = path_str.ptr;
     if (!path || !*path)
         return false;
 #if defined(_WIN32)
-    if (!oc_fs_is_dir(path))
+    if (!oc_fs_is_dir_c(path))
         return remove(path) == 0;
 #else
     struct stat st;
@@ -2551,7 +2599,7 @@ bool oc_fs_remove_tree(const char *path)
     if (!S_ISDIR(st.st_mode))
         return remove(path) == 0;
 #endif
-    uint8_t **list = oc_fs_list_dir(path);
+    uint8_t **list = oc_fs_list_dir(OC_STR_LITERAL(path, strlen(path)));
     if (!list)
         return false;
     size_t len = strlen(path);
@@ -2577,7 +2625,7 @@ bool oc_fs_remove_tree(const char *path)
                 '/';
 #endif
         memcpy(child + at, name, name_len + 1);
-        if (!oc_fs_remove_tree(child))
+        if (!oc_fs_remove_tree(OC_STR_LITERAL(child, strlen(child))))
             ok = false;
         free(child);
     }
@@ -2591,7 +2639,7 @@ bool oc_fs_remove_tree(const char *path)
 #endif
 }
 
-const char *oc_fs_cwd(void)
+oc_str oc_fs_cwd(void)
 {
     char buf[4096];
     buf[0] = '\0';
@@ -2605,7 +2653,7 @@ const char *oc_fs_cwd(void)
     return oc_alloc_str(buf, strlen(buf));
 }
 
-const char *oc_fs_temp_dir(void)
+oc_str oc_fs_temp_dir(void)
 {
 #if defined(_WIN32)
     char buf[4096];
@@ -2644,13 +2692,13 @@ static int oc_process_status(int status)
 #endif
 }
 
-int oc_process_run(const char *command)
+int oc_process_run(oc_str command)
 {
-    int status = system(command ? command : "");
+    int status = system(command.ptr ? command.ptr : "");
     return oc_process_status(status);
 }
 
-const char *oc_process_this_process(void)
+oc_str oc_process_this_process(void)
 {
 #if defined(_WIN32)
     DWORD cap = 260;
@@ -2673,7 +2721,7 @@ const char *oc_process_this_process(void)
         }
         buf = next;
     }
-    const char *out = oc_alloc_str(buf, strlen(buf));
+    oc_str out = oc_alloc_str(buf, strlen(buf));
     free(buf);
     return out;
 #elif defined(__APPLE__)
@@ -2691,7 +2739,7 @@ const char *oc_process_this_process(void)
     }
     char *resolved = realpath(raw, NULL);
     const char *path = resolved ? resolved : raw;
-    const char *out = oc_alloc_str(path, strlen(path));
+    oc_str out = oc_alloc_str(path, strlen(path));
     free(resolved);
     free(raw);
     return out;
@@ -2708,7 +2756,7 @@ const char *oc_process_this_process(void)
         }
         if ((size_t)n < cap - 1) {
             buf[n] = '\0';
-            const char *out = oc_alloc_str(buf, (size_t)n);
+            oc_str out = oc_alloc_str(buf, (size_t)n);
             free(buf);
             return out;
         }
@@ -2720,12 +2768,12 @@ const char *oc_process_this_process(void)
 #endif
 }
 
-const char *oc_process_output(const char *command, int *status)
+oc_str oc_process_output(oc_str command, int *status)
 {
 #if defined(_WIN32)
-    FILE *f = _popen(command ? command : "", "r");
+    FILE *f = _popen(command.ptr ? command.ptr : "", "r");
 #else
-    FILE *f = popen(command ? command : "", "r");
+    FILE *f = popen(command.ptr ? command.ptr : "", "r");
 #endif
     if (!f) {
         if (status)
@@ -2741,23 +2789,23 @@ const char *oc_process_output(const char *command, int *status)
 #endif
     if (status)
         *status = oc_process_status(code);
-    const char *out = oc_alloc_str(buf, len);
+    oc_str out = oc_alloc_str(buf, len);
     free(buf);
     return out;
 }
 
-intptr_t oc_process_spawn(const char *command)
+intptr_t oc_process_spawn(oc_str command)
 {
 #if defined(_WIN32)
-    intptr_t pid = _spawnl(_P_NOWAIT, "cmd.exe", "cmd.exe", "/C", command ? command : "",
-                           (char *)NULL);
+    intptr_t pid = _spawnl(_P_NOWAIT, "cmd.exe", "cmd.exe", "/C",
+                           command.ptr ? command.ptr : "", (char *)NULL);
     return pid;
 #else
     pid_t pid = fork();
     if (pid < 0)
         return (intptr_t)-1;
     if (pid == 0) {
-        execl("/bin/sh", "sh", "-c", command ? command : "", (char *)NULL);
+        execl("/bin/sh", "sh", "-c", command.ptr ? command.ptr : "", (char *)NULL);
         _exit(127);
     }
     return (intptr_t)pid;
@@ -2872,21 +2920,21 @@ uint64_t oc_crypto_random_u64(void)
     return value;
 }
 
-const char *oc_fmt_i64(int64_t v)
+oc_str oc_fmt_i64(int64_t v)
 {
     char buf[32];
     int n = snprintf(buf, sizeof(buf), "%lld", (long long)v);
     return oc_alloc_str(buf, n > 0 ? (size_t)n : 0);
 }
 
-const char *oc_fmt_u64(uint64_t v)
+oc_str oc_fmt_u64(uint64_t v)
 {
     char buf[32];
     int n = snprintf(buf, sizeof(buf), "%llu", (unsigned long long)v);
     return oc_alloc_str(buf, n > 0 ? (size_t)n : 0);
 }
 
-const char *oc_fmt_f64(double v)
+oc_str oc_fmt_f64(double v)
 {
     char buf[64];
     int n = snprintf(buf, sizeof(buf), "%.17g", v);
@@ -3347,9 +3395,9 @@ void oc_prof_report(void)
 static const char *oc_test_name = NULL;
 static bool oc_test_color = false;
 
-void oc_test_begin(const char *name, bool color)
+void oc_test_begin(oc_str name, bool color)
 {
-    oc_test_name = name;
+    oc_test_name = name.ptr ? name.ptr : "";
     oc_test_color = color;
 }
 
@@ -3473,16 +3521,17 @@ void oc_print_rune(uint32_t v)
     fputc('\n', stdout);
 }
 
-size_t oc_str_rune_len(const char *s)
+size_t oc_str_rune_len(oc_str s)
 {
-    if (!s)
+    if (!s.ptr)
         return 0;
     size_t count = 0;
-    const unsigned char *p = (const unsigned char *)s;
-    while (*p) {
+    const unsigned char *p = (const unsigned char *)s.ptr;
+    const unsigned char *end = p + s.len;
+    while (p < end) {
         uint32_t cp = 0;
         size_t n = oc_utf8_decode(p, &cp);
-        if (!n)
+        if (!n || p + n > end)
             break;
         p += n;
         count++;
@@ -3490,13 +3539,16 @@ size_t oc_str_rune_len(const char *s)
     return count;
 }
 
-uint32_t oc_str_rune_at(const char *s, size_t index)
+uint32_t oc_str_rune_at(oc_str s, size_t index)
 {
-    const unsigned char *p = (const unsigned char *)(s ? s : "");
+    const unsigned char *p = (const unsigned char *)(s.ptr ? s.ptr : "");
+    const unsigned char *end = p + (s.ptr ? s.len : 0);
     size_t i = 0;
-    while (*p) {
+    while (p < end) {
         uint32_t cp = 0;
         size_t n = oc_utf8_decode(p, &cp);
+        if (!n || p + n > end)
+            break;
         if (i == index)
             return cp;
         p += n;
@@ -3520,82 +3572,79 @@ void oc_print_usize(uintptr_t v) { printf("%zu\n", (size_t)v); }
 void oc_print_f32(float v) { printf("%.9g\n", (double)v); }
 void oc_print_f64(double v) { printf("%.17g\n", v); }
 void oc_print_bool(bool v) { printf("%s\n", v ? "true" : "false"); }
-void oc_print_str(const char *v) { printf("%s\n", v ? v : "(null)"); }
+void oc_print_str(oc_str v)
+{
+    if (!v.ptr) {
+        printf("(null)\n");
+        return;
+    }
+    if (v.len)
+        fwrite(v.ptr, 1, v.len, stdout);
+    fputc('\n', stdout);
+}
+void oc_print_cstr(const char *v) { printf("%s\n", v ? v : "(null)"); }
 void oc_print_ptr(void *v) { printf("%p\n", v); }
 void oc_print_struct(void *v) { (void)v; printf("<struct>\n"); }
-bool oc_str_eq(const char *a, const char *b) { return strcmp(a ? a : "", b ? b : "") == 0; }
-
-int oc_str_cmp(const char *a, const char *b)
+bool oc_str_eq(oc_str a, oc_str b)
 {
-    return strcmp(a ? a : "", b ? b : "");
+    if (a.len != b.len)
+        return false;
+    if (a.len == 0)
+        return true;
+    if (!a.ptr || !b.ptr)
+        return false;
+    return memcmp(a.ptr, b.ptr, a.len) == 0;
 }
 
-size_t oc_str_len(const char *s)
+int oc_str_cmp(oc_str a, oc_str b)
+{
+    size_t n = a.len < b.len ? a.len : b.len;
+    if (n) {
+        if (!a.ptr)
+            return -1;
+        if (!b.ptr)
+            return 1;
+        int c = memcmp(a.ptr, b.ptr, n);
+        if (c != 0)
+            return c;
+    }
+    if (a.len < b.len)
+        return -1;
+    if (a.len > b.len)
+        return 1;
+    return 0;
+}
+
+size_t oc_str_len(oc_str s)
+{
+    return s.ptr ? s.len : 0;
+}
+
+uint8_t *oc_str_ptr(oc_str s) { return (uint8_t *)s.ptr; }
+
+const char *oc_str_cstr(oc_str s) { return s.ptr ? s.ptr : ""; }
+
+oc_str oc_cstr_to_str(const char *s)
 {
     if (!s)
-        return 0;
-    uintptr_t p = (uintptr_t)s;
-    if (initialized && heap_base &&
-        p >= (uintptr_t)heap_base + OC_HEADER_SIZE &&
-        p < (uintptr_t)(heap_base + heap_bytes)) {
-        const uint32_t *hdr = (const uint32_t *)(p - OC_HEADER_SIZE);
-        if (hdr[0] == OC_DESC_BYTES) {
-            uint32_t aux = hdr[1] & OC_LEN_MASK;
-            return aux ? (size_t)(aux - 1) : 0;
-        }
-    }
-    uint64_t gen = atomic_load_explicit(&str_len_gen, memory_order_acquire);
-    uint32_t slot = (uint32_t)(((p >> 4) ^ (p >> 12)) & 7u);
-    OCStrLenCacheEntry *entry = &str_len_cache[slot];
-    if (entry->ptr == s && entry->gen == gen)
-        return entry->len;
-    size_t len = (size_t)-1;
-    if (initialized) {
-        uintptr_t base = p - OC_HEADER_SIZE;
-        if (large_bloom_maybe((const void *)base)) {
-            int found = 0;
-            oc_flag_lock(&large_lock);
-            for (uint32_t i = 0; i < large_count; i++) {
-                if ((uintptr_t)large_objs[i].base == base) {
-                    found = 1;
-                    break;
-                }
-            }
-            oc_flag_unlock(&large_lock);
-            if (found) {
-                const uint32_t *hdr = (const uint32_t *)base;
-                if (hdr[0] == OC_DESC_BYTES) {
-                    uint32_t aux = hdr[1] & OC_LEN_MASK;
-                    len = aux ? (size_t)(aux - 1) : 0;
-                }
-            }
-        }
-    }
-    if (len == (size_t)-1)
-        len = strlen(s);
-    entry->ptr = s;
-    entry->len = len;
-    entry->gen = gen;
-    return len;
+        return OC_STR_LITERAL("", 0);
+    return oc_str_new(s, strlen(s));
 }
 
-uint8_t *oc_str_ptr(const char *s) { return (uint8_t *)s; }
-
-const char *oc_str_concat(const char *a, const char *b)
+oc_str oc_str_concat(oc_str a, oc_str b)
 {
-    if (!a)
-        a = "";
-    if (!b)
-        b = "";
-    size_t na = oc_str_len(a);
-    size_t nb = oc_str_len(b);
+    size_t na = a.ptr ? a.len : 0;
+    size_t nb = b.ptr ? b.len : 0;
     void *base = oc_alloc_array(OC_DESC_BYTES, na + nb + 1);
     if (!base)
         abort();
     char *p = (char *)base + OC_HEADER_SIZE;
-    memcpy(p, a, na);
-    memcpy(p + na, b, nb + 1);
-    return p;
+    if (na)
+        memcpy(p, a.ptr, na);
+    if (nb)
+        memcpy(p + na, b.ptr, nb);
+    p[na + nb] = '\0';
+    return OC_STR_LITERAL(p, na + nb);
 }
 
 int8_t oc_abs_i8(int8_t v) { return v < 0 ? -v : v; }
@@ -3607,7 +3656,7 @@ float oc_abs_f32(float v) { return fabsf(v); }
 double oc_abs_f64(double v) { return fabs(v); }
 int32_t oc_f64_is_nan(double v) { return isnan(v) ? 1 : 0; }
 int32_t oc_f64_is_inf(double v) { return isinf(v) ? (v < 0.0 ? -1 : 1) : 0; }
-double oc_strtod(const char *s) { return strtod(s ? s : "", NULL); }
+double oc_strtod(oc_str s) { return strtod(s.ptr ? s.ptr : "", NULL); }
 
 #define OC_MINMAX(T, S) \
     T oc_min_##S(T a, T b) { return a < b ? a : b; } \

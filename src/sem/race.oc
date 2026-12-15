@@ -142,7 +142,8 @@ fn is_safe_handle(st ref RaceState, ty i32, depth i32) bool:
     var rt = race_resolve_ty(st, ty)
     var n = types.node(st.ts, rt)
     if n.kind == types.TyKind.Void or n.kind == types.TyKind.Bool
-        or n.kind == types.TyKind.Str or n.kind == types.TyKind.Rune
+        or n.kind == types.TyKind.Str or n.kind == types.TyKind.CStr
+        or n.kind == types.TyKind.Rune
         or n.kind == types.TyKind.Int or n.kind == types.TyKind.Float
         or n.kind == types.TyKind.Atomic or n.kind == types.TyKind.Lock
         or n.kind == types.TyKind.Chan or n.kind == types.TyKind.Fn

@@ -178,6 +178,7 @@ export type TFunction:
     body         vec(ref TStmt)
     is_pure      bool
     is_static    bool
+    is_inline    bool
     span         ast.Span
     generic_args vec(i32)
 
@@ -443,6 +444,7 @@ export fn tfunction_new(
     body         vec(ref TStmt),
     is_pure      bool,
     is_static    bool,
+    is_inline    bool,
     span         ast.Span,
     generic_args vec(i32)
 ) ref TFunction:
@@ -456,6 +458,7 @@ export fn tfunction_new(
         body,
         is_pure,
         is_static,
+        is_inline,
         span,
         generic_args
     )

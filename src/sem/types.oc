@@ -23,6 +23,7 @@ export enum TyKind:
     Void
     Bool
     Str
+    CStr
     Rune
     Int
     Float
@@ -180,6 +181,9 @@ export fn t_bool(ts ref TypeStore) i32:
 
 export fn t_str(ts ref TypeStore) i32:
     return mk(ts, TyKind.Str, 0, 0, ts.empty, 0)
+
+export fn t_cstr(ts ref TypeStore) i32:
+    return mk(ts, TyKind.CStr, 0, 0, ts.empty, 0)
 
 export fn t_rune(ts ref TypeStore) i32:
     return mk(ts, TyKind.Rune, 0, 0, ts.empty, 0)
@@ -470,6 +474,8 @@ export fn display(ts ref TypeStore, ty i32) str:
         return "bool"
     if n.kind == TyKind.Str:
         return "str"
+    if n.kind == TyKind.CStr:
+        return "cstr"
     if n.kind == TyKind.Rune:
         return "rune"
     if n.kind == TyKind.Int:
@@ -546,6 +552,8 @@ export fn mangle_ty(
         return "bool"
     if n.kind == TyKind.Str:
         return "str"
+    if n.kind == TyKind.CStr:
+        return "cstr"
     if n.kind == TyKind.Rune:
         return "rune"
     if n.kind == TyKind.Int:

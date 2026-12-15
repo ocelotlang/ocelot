@@ -2,6 +2,8 @@
 #define _POSIX_C_SOURCE 200809L
 #endif
 
+#include "ocrt.h"
+
 #include <stdint.h>
 #include <stdarg.h>
 #include <stdio.h>
@@ -228,8 +230,9 @@ int32_t oc_term_reset_scroll_region(void)
     return oc_term_write("\x1b[r");
 }
 
-int32_t oc_term_set_title(const char *text)
+int32_t oc_term_set_title(oc_str text_s)
 {
+    const char *text = text_s.ptr ? text_s.ptr : "";
     if (!text)
         return 0;
 #if defined(_WIN32)

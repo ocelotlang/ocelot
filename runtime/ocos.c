@@ -149,12 +149,12 @@ int64_t oc_time_from_parts(const int32_t *parts, int32_t utc)
     return (int64_t)mktime(&tmv);
 }
 
-const char *oc_time_format(int64_t secs, int32_t nanos, int32_t utc, const char *fmt)
+oc_str oc_time_format(int64_t secs, int32_t nanos, int32_t utc, oc_str fmt)
 {
     (void)nanos;
     struct tm tmv;
     oc_time_fill_tm(&tmv, secs, utc);
-    const char *layout = (fmt && fmt[0]) ? fmt : "%Y-%m-%dT%H:%M:%S";
+    const char *layout = (fmt.ptr && fmt.ptr[0]) ? fmt.ptr : "%Y-%m-%dT%H:%M:%S";
     char buffer[256];
     size_t n = strftime(buffer, sizeof(buffer), layout, &tmv);
     return oc_str_new(buffer, n);
@@ -410,42 +410,47 @@ static int oc_env_name_ok(const char *name)
     return 1;
 }
 
-const char *oc_env_get(const char *name)
+oc_str oc_env_get(oc_str name)
 {
-    if (!oc_env_name_ok(name))
+    const char *key = name.ptr ? name.ptr : "";
+    if (!oc_env_name_ok(key))
         return oc_str_new("", 0);
-    const char *value = getenv(name);
+    const char *value = getenv(key);
     if (!value)
         return oc_str_new("", 0);
     return oc_str_new(value, strlen(value));
 }
 
-bool oc_env_has(const char *name)
+bool oc_env_has(oc_str name)
 {
-    if (!oc_env_name_ok(name))
+    const char *key = name.ptr ? name.ptr : "";
+    if (!oc_env_name_ok(key))
         return 0;
-    return getenv(name) != NULL;
+    return getenv(key) != NULL;
 }
 
-bool oc_env_set(const char *name, const char *value)
+bool oc_env_set(oc_str name, oc_str value)
 {
-    if (!oc_env_name_ok(name) || !value)
+    const char *key = name.ptr ? name.ptr : "";
+    const char *val = value.ptr ? value.ptr : "";
+    if (!oc_env_name_ok(key))
         return 0;
 #if defined(_WIN32)
-    return _putenv_s(name, value) == 0;
+    return _putenv_s(key, val) == 0;
 #else
-    return setenv(name, value, 1) == 0;
+    return setenv(key, val, 1) == 0;
 #endif
 }
 
-bool oc_env_unset(const char *name)
+bool oc_env_unset(oc_str name)
 {
-    if (!oc_env_name_ok(name))
+    const char *key = name.ptr ? name.ptr : "";
+    if (!oc_env_name_ok(key))
         return 0;
 #if defined(_WIN32)
-    return _putenv_s(name, "") == 0;
+    return _putenv_s(key, "") == 0;
 #else
-    return unsetenv(name) == 0;
+    return unsetenv(key) == 0;
 #endif
 }
 
@@ -467,7 +472,7 @@ static void oc_env_append(char **buf, size_t *len, size_t *cap,
     *len += n;
 }
 
-const char *oc_env_all(void)
+oc_str oc_env_all(void)
 {
     char *buf = NULL;
     size_t len = 0;
@@ -496,7 +501,7 @@ const char *oc_env_all(void)
         oc_env_append(&buf, &len, &cap, "\n", 1);
     }
 #endif
-    const char *out = oc_str_new(buf ? buf : "", len);
+    oc_str out = oc_str_new(buf ? buf : "", len);
     free(buf);
     return out;
 }

@@ -633,7 +633,11 @@ Type expressions are:</p>
 </tr>
 <tr>
 <td class="tableblock halign-left valign-top"><p class="tableblock"><code>str</code></p></td>
-<td class="tableblock halign-left valign-top"><p class="tableblock">immutable UTF-8 string</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">immutable UTF-8 string carrying its byte length</p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>cstr</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">raw C string pointer (<code>const char*</code>) for FFI</p></td>
 </tr>
 <tr>
 <td class="tableblock halign-left valign-top"><p class="tableblock"><code>rune</code></p></td>
@@ -729,18 +733,31 @@ have type <code>bool</code>; there is no implicit conversion from integers.</p>
 no arithmetic operators.</p>
 </div>
 <div class="paragraph">
-<p><code>str</code> supports <code>` for concatenation, `==` and `!=`, lexicographic `&lt;`, `&lt;=`, `&gt;`, `&gt;=`, and
-printing. Strings are immutable; `</code> allocates a fresh traced string. <code>.len</code> is the number of
-UTF-8 bytes, <code>.ptr()</code> returns a <code>ptr(u8)</code> to the NUL-terminated bytes, <code>.rune_len()</code> returns the
-number of code points, and <code>.rune_at(i)</code> returns the <code>rune</code> at code-point index <code>i</code> with a
-bounds check. Strings do not support indexing or slicing.</p>
+<p><code>str</code> is a length-carrying immutable UTF-8 string: its runtime representation is a pointer and
+byte length, so <code>.len</code> is an O(1) read and comparisons do not scan for a terminator. <code>str</code>
+supports <code>` for concatenation, `==` and `!=`, lexicographic `&lt;`, `&lt;=`, `&gt;`, `&gt;=`, and printing.
+Strings are immutable; `</code> allocates a fresh traced string. The backing bytes are also kept
+NUL-terminated. <code>.ptr()</code> returns a <code>ptr(u8)</code> to the bytes, <code>.cstr()</code> returns a <code>cstr</code> pointing at
+the same NUL-terminated bytes, <code>.rune_len()</code> returns the number of code points, and <code>.rune_at(i)</code>
+returns the <code>rune</code> at code-point index <code>i</code> with a bounds check. Strings do not support indexing
+or slicing.</p>
+</div>
+<div class="paragraph">
+<p><code>cstr</code> is a raw, non-traced C string pointer used to make FFI boundaries unambiguous. A <code>str</code>
+coerces implicitly to <code>cstr</code> when passed to an extern function; <code>cstr.to_str()</code> copies the C
+string into a GC-managed <code>str</code> with a known length.</p>
 </div>
 <div class="listingblock">
 <div class="content">
-<pre class="highlight"><code class="language-ocelot" data-lang="ocelot">var text = "héllo"
-print(text.len)          # 6 bytes
+<pre class="highlight"><code class="language-ocelot" data-lang="ocelot">extern "C" fn puts(s cstr) i32 :: "puts"
+
+var text = "héllo"
+print(text.len)          # 6 bytes (O(1))
 print(text.rune_len())   # 5 code points
-print(text.rune_at(1))   # é</code></pre>
+print(text.rune_at(1))   # é
+puts(text)               # str decays to cstr
+var raw = text.cstr()
+assert raw.to_str() == text</code></pre>
 </div>
 </div>
 </div>
@@ -1672,12 +1689,13 @@ discarded. <code>print expr</code> is sugar for a print call.</p>
 <div class="sect2">
 <h3 id="6-1-functions"><a class="anchor" href="#6-1-functions"></a><a class="link" href="#6-1-functions">6.1. Functions</a></h3>
 <div class="paragraph">
-<p>A function declaration has an optional <code>pure</code> or <code>static</code> modifier, an optional <code>export</code>, the
-name, a value-parameter list, an optional return type, optional <code>where</code> clauses, and a body:</p>
+<p>A function declaration has optional <code>pure</code>, <code>static</code>, <code>inline</code>, and <code>export</code> modifiers, the name,
+a value-parameter list, an optional return type, optional <code>where</code> clauses, and a body. Modifiers
+may be combined in any order:</p>
 </div>
 <div class="listingblock">
 <div class="content">
-<pre class="highlight"><code>[export] [pure | static] fn Name[(Generics)](params) [Return] [where ...]:
+<pre class="highlight"><code>[export] [pure] [static] [inline] fn Name[(Generics)](params) [Return] [where ...]:
     body</code></pre>
 </div>
 </div>
@@ -1705,6 +1723,11 @@ and may also be called at run time; it is not automatically pure.</p>
 </li>
 <li>
 <p><code>export fn</code> is public to importing modules (<a href="#modules">7. Modules</a>).</p>
+</li>
+<li>
+<p><code>inline fn</code> requests backend inlining. On GCC/Clang the generated C function is emitted as
+<code>static inline <em>attribute</em>always_inline</code>; the modifier does not change semantics or
+purity.</p>
 </li>
 </ul>
 </div>
@@ -1872,11 +1895,16 @@ dependency for the driver.</p>
 </div>
 <div class="listingblock">
 <div class="content">
-<pre class="highlight"><code class="language-ocelot" data-lang="ocelot">extern "C" fn puts(s ptr(u8)) i32 :: "puts"
+<pre class="highlight"><code class="language-ocelot" data-lang="ocelot">extern "C" fn puts(s cstr) i32 :: "puts"
 extern "C" fn abs(x i32) i32 :: "abs"
-extern "C" fn snprintf(buf ptr(u8), n usize, fmt ptr(u8), ...) i32 :: "snprintf"
+extern "C" fn snprintf(buf ptr(u8), n usize, fmt cstr, ...) i32 :: "snprintf"
 extern from "m" fn cbrt(x f64) f64</code></pre>
 </div>
+</div>
+<div class="paragraph">
+<p>Use <code>cstr</code> for C string parameters and results. Ocelot <code>str</code> values are length-carrying structs
+(<code>{ptr, len}</code>), while <code>cstr</code> maps directly to C&#8217;s <code>const char*</code>; passing a <code>str</code> to a <code>cstr</code>
+parameter is an implicit zero-copy decay because strings remain NUL-terminated.</p>
 </div>
 <div class="paragraph">
 <p>A block form declares several externs at once:</p>
@@ -1884,7 +1912,7 @@ extern from "m" fn cbrt(x f64) f64</code></pre>
 <div class="listingblock">
 <div class="content">
 <pre class="highlight"><code class="language-ocelot" data-lang="ocelot">extern "C":
-    fn puts(s ptr(u8)) i32 :: "puts"
+    fn puts(s cstr) i32 :: "puts"
     fn putchar(c i32) i32 :: "putchar"</code></pre>
 </div>
 </div>
@@ -2828,7 +2856,9 @@ and slices whose element type determines scanning. <code>vec(f64)</code> data is
 while <code>vec(ref T)</code> data is.</p>
 </div>
 <div class="paragraph">
-<p><code>str</code> is a traced, NUL-terminated byte object with a true byte length. <code>vec(T)</code> and <code>[]T</code> are
+<p><code>str</code> values are two-word <code>{ptr, len}</code> values. The bytes are a traced, NUL-terminated byte
+object; the length travels with the value, so <code>.len</code> requires no scan. <code>cstr</code> is an untraced raw
+<code>const char*</code>. <code>vec(T)</code> and <code>[]T</code> are
 traced wrapper objects pointing at a traced backing store. <code>chan</code>, <code>atomic</code>, and <code>lock</code> also
 have runtime object headers and descriptors. Payload-carrying enums are represented as a tag and
 a union; payload-free enums are plain <code>int32_t</code> values.</p>
@@ -3372,7 +3402,8 @@ function&#8217;s mangled name.</p>
 </tbody>
 </table>
 <div class="paragraph">
-<p>The C type mapping is direct: <code>str</code> is <code>const char*</code>, <code>rune</code> is <code>uint32_t</code>, <code>ref T</code> and <code>ptr(T)</code>
+<p>The C type mapping is direct: <code>str</code> is <code>oc_str</code> (<code>struct { const char <strong>ptr; size_t len; }</code>),
+<code>cstr</code> is <code>const char</strong></code>, <code>rune</code> is <code>uint32_t</code>, <code>ref T</code> and <code>ptr(T)</code>
 are <code>T*</code>, <code>vec</code>/<code>slice</code>/<code>chan</code>/<code>atomic</code>/<code>lock</code>/<code>future</code> are runtime struct pointers, and a
 value-type declaration becomes a <code>struct</code> whose first field is a <code>uint64_t</code> GC header.</p>
 </div>

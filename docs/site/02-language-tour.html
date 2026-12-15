@@ -97,6 +97,15 @@ printf(&quot;{} is {}&quot;, &quot;x&quot;, 42)       # T... = (str, i32)</code>
         out = out + fmt.to_text(parts[i])
     return out</code></pre>
 <p><code>pure fn</code> is evaluated at compile time when its arguments are constant. <code>static fn</code> is always available to compile-time code.</p>
+<p>Functions may also be marked <code>inline</code>, which requests that the backend inline the function (<code>static inline __attribute__((always_inline))</code> on GCC/Clang). Modifiers compose in any order:</p>
+<pre><code>export inline fn clamp(x i32, lo i32, hi i32) i32:
+    if x &lt; lo:
+        return lo
+    if x &gt; hi:
+        return hi
+    return x
+
+pure inline fn double(x i32) i32 =&gt; x + x</code></pre>
 </main>
 </div>
 </body>

@@ -24,6 +24,7 @@ enum DescKind:
     Enum
     Elem
     Array
+    Str
 
 type Desc:
     kind DescKind
@@ -32,6 +33,7 @@ type Desc:
 
 type TypeTable:
     descs       vec(ref Desc)
+    str_id      i32
     struct_base i32
     enum_base   i32
 
@@ -62,6 +64,12 @@ export fn emit_c(
     line(ctx, "#include \"ocrt.h\"")
     line(ctx, "")
     line(ctx, "typedef void (*oc_fnptr)(void);")
+    line(ctx, "")
+    line(ctx, "#if defined(__GNUC__) || defined(__clang__)")
+    line(ctx, "#define OC_INLINE static inline __attribute__((always_inline))")
+    line(ctx, "#else")
+    line(ctx, "#define OC_INLINE static inline")
+    line(ctx, "#endif")
     line(ctx, "")
     line(ctx, "#if defined(_WIN32) && defined(__GNUC__)")
     line(ctx, "#define OC_ABI_STDCALL __attribute__((stdcall))")
@@ -106,7 +114,7 @@ fn find_desc(table ref TypeTable, kind DescKind, ty i32, n i32) i32:
     return -1
 
 fn build_table(p ref program.Program, m ref ir.IrModule) ref TypeTable:
-    var table = make TypeTable(vec(ref Desc)(0), 0, 0)
+    var table = make TypeTable(vec(ref Desc)(0), 0, 0, 0)
     table.descs.push(desc_new(DescKind.Dummy, -1, 0))
     table.descs.push(desc_new(DescKind.Vector, -1, 0))
     table.descs.push(desc_new(DescKind.Slice, -1, 0))
@@ -114,6 +122,8 @@ fn build_table(p ref program.Program, m ref ir.IrModule) ref TypeTable:
     table.descs.push(desc_new(DescKind.Atomic, -1, 0))
     table.descs.push(desc_new(DescKind.Lock, -1, 0))
     table.descs.push(desc_new(DescKind.Chan, -1, 0))
+    table.descs.push(desc_new(DescKind.Str, -1, 0))
+    table.str_id = table.descs.len as i32 - 1
     table.struct_base = table.descs.len as i32
     for i in range(p.structs.len):
         table.descs.push(desc_new(DescKind.Struct, i, 0))
@@ -378,6 +388,7 @@ fn emit_descriptors(ctx ref Context):
     line(ctx, "static const size_t oc_off_atomic[] = { offsetof(oc_atomic, value) };")
     line(ctx, "static const size_t oc_off_lock[] = { offsetof(oc_lock, value) };")
     line(ctx, "static const size_t oc_off_chan[] = { offsetof(oc_chan, data) };")
+    line(ctx, "static const size_t oc_off_str[] = { offsetof(oc_str, ptr) };")
     for i in range(p.structs.len):
         var s = p.structs[i]
         var offsets = vec(str)(0)
@@ -455,6 +466,8 @@ fn emit_descriptors(ctx ref Context):
             line(ctx, "  { sizeof(oc_lock), 0, OC_OFFSETS, 1, oc_off_lock, 0 },")
         elif d.kind == DescKind.Chan:
             line(ctx, "  { sizeof(oc_chan), 0, OC_OFFSETS, 1, oc_off_chan, 0 },")
+        elif d.kind == DescKind.Str:
+            line(ctx, "  { sizeof(oc_str), 0, OC_OFFSETS, 1, oc_off_str, 0 },")
         elif d.kind == DescKind.Struct:
             emit_struct_desc(ctx, d.ty)
         elif d.kind == DescKind.Enum:
@@ -528,7 +541,13 @@ fn emit_elem_desc(ctx ref Context, ty i32):
         or k == types.TyKind.Future:
         line(ctx, "  { 0, sizeof(void*), OC_PTRARRAY, 0, NULL, 0 },")
     elif k == types.TyKind.Str:
-        line(ctx, "  { 0, sizeof(const char*), OC_PTRARRAY, 0, NULL, 0 },")
+        line(
+            ctx,
+            "  { 0, sizeof(oc_str), OC_OBJARRAY, 0, NULL, "
+            + util.int_text(ctx.table.str_id as i64) + " },"
+        )
+    elif k == types.TyKind.CStr:
+        line(ctx, "  { 0, sizeof(const char*), OC_NOSCAN, 0, NULL, 0 },")
     elif k == types.TyKind.Struct:
         var sid = types.node(ctx.p.ts, ty).n
         var s = ctx.p.structs[sid]
@@ -655,7 +674,10 @@ fn emit_prototypes(ctx ref Context, m ref ir.IrModule):
                 + util.int_text(f.params[j] as i64)
         if params == "":
             params = "void"
-        line(ctx, "static " + c_type(ctx, f.ret) + " " + f.c_name + "(" + params + ");")
+        var qualifier = "static "
+        if f.is_inline:
+            qualifier = "OC_INLINE "
+        line(ctx, qualifier + c_type(ctx, f.ret) + " " + f.c_name + "(" + params + ");")
     line(ctx, "")
 
 fn emit_function(ctx ref Context, f ref ir.Function, func_id i32, profile bool):
@@ -667,7 +689,10 @@ fn emit_function(ctx ref Context, f ref ir.Function, func_id i32, profile bool):
             + util.int_text(f.params[i] as i64)
     if params == "":
         params = "void"
-    line(ctx, "static " + c_type(ctx, f.ret) + " " + f.c_name + "(" + params + ") {")
+    var qualifier = "static "
+    if f.is_inline:
+        qualifier = "OC_INLINE "
+    line(ctx, qualifier + c_type(ctx, f.ret) + " " + f.c_name + "(" + params + ") {")
     for i in range(f.next_value):
         var ty = f.value_tys[i]
         if ty == types.t_void(ctx.p.ts):
@@ -730,7 +755,8 @@ fn emit_function(ctx ref Context, f ref ir.Function, func_id i32, profile bool):
                     is_param = true
             if !is_param and types.kind(ctx.p.ts, ty) != types.TyKind.Array:
                 if types.kind(ctx.p.ts, ty) == types.TyKind.Struct
-                    or types.kind(ctx.p.ts, ty) == types.TyKind.Enum:
+                    or types.kind(ctx.p.ts, ty) == types.TyKind.Enum
+                    or types.kind(ctx.p.ts, ty) == types.TyKind.Str:
                     line(
                         ctx,
                         "  memset((void*)&v" + util.int_text(vid as i64)
@@ -894,12 +920,40 @@ fn emit_inst(ctx ref Context, f ref ir.Function, ins ref ir.Inst):
             + op + "v" + util.int_text(ins.a as i64) + ");"
         )
     elif ins.tag == ir.IrTag.Cast:
-        line(
-            ctx,
-            "  v" + util.int_text(ins.dst as i64) + " = (" + c_type(ctx, ins.to) + ")v"
-            + util.int_text(ins.a as i64) + ";"
-        )
+        var from_kind = types.kind(ctx.p.ts, ins.from)
+        var to_kind = types.kind(ctx.p.ts, ins.to)
+        if from_kind == types.TyKind.Str
+            and (to_kind == types.TyKind.CStr or to_kind == types.TyKind.Ptr
+                or to_kind == types.TyKind.Ref):
+            line(
+                ctx,
+                "  v" + util.int_text(ins.dst as i64) + " = (" + c_type(ctx, ins.to)
+                + ")(v" + util.int_text(ins.a as i64) + ".ptr ? v"
+                + util.int_text(ins.a as i64) + ".ptr : \"\");"
+            )
+        else:
+            line(
+                ctx,
+                "  v" + util.int_text(ins.dst as i64) + " = (" + c_type(ctx, ins.to)
+                + ")v" + util.int_text(ins.a as i64) + ";"
+            )
     elif ins.tag == ir.IrTag.Call:
+        if ins.target == typed.TargetKind.Runtime and ins.list.len == 1
+            and ins.target_name == "oc_str_len":
+            line(
+                ctx,
+                "  v" + util.int_text(ins.dst as i64) + " = (size_t)v"
+                + util.int_text(ins.list[0] as i64) + ".len;"
+            )
+            return
+        if ins.target == typed.TargetKind.Runtime and ins.list.len == 1
+            and ins.target_name == "oc_str_ptr":
+            line(
+                ctx,
+                "  v" + util.int_text(ins.dst as i64) + " = (uint8_t *)v"
+                + util.int_text(ins.list[0] as i64) + ".ptr;"
+            )
+            return
         var name = ins.target_name
         if ins.target == typed.TargetKind.Fn:
             name = p.funcs[ins.target_id].c_name
@@ -1553,6 +1607,8 @@ fn c_type(ctx ref Context, ty i32) str:
     if n.kind == types.TyKind.Bool:
         return "bool"
     if n.kind == types.TyKind.Str:
+        return "oc_str"
+    if n.kind == types.TyKind.CStr:
         return "const char*"
     if n.kind == types.TyKind.Rune:
         return "uint32_t"
@@ -1612,8 +1668,10 @@ fn declare_type(ctx ref Context, ty i32) str:
 fn root_type_id(ctx ref Context, ty i32) str:
     var p = ctx.p
     var n = types.node(p.ts, ty)
+    if n.kind == types.TyKind.Str:
+        return util.int_text(ctx.table.str_id as i64)
     if n.kind == types.TyKind.Ref or n.kind == types.TyKind.Vector
-        or n.kind == types.TyKind.Slice or n.kind == types.TyKind.Str
+        or n.kind == types.TyKind.Slice
         or n.kind == types.TyKind.Chan or n.kind == types.TyKind.Atomic
         or n.kind == types.TyKind.Lock:
         return "OC_ROOT_REF"
@@ -1677,7 +1735,10 @@ fn const_c(ctx ref Context, value ref consts.CVal, ty i32) str:
             return "true"
         return "false"
     if value.kind == consts.CValKind.Str:
-        return escape_string(value.sval)
+        if types.kind(p.ts, ty) == types.TyKind.CStr:
+            return escape_string(value.sval)
+        return "((oc_str){ " + escape_string(value.sval) + ", "
+            + util.uint_text(value.sval.len as u64) + " })"
     if value.kind == consts.CValKind.Rune:
         return "(" + c_type(ctx, ty) + ")" + util.int_text(value.ival)
     if value.kind == consts.CValKind.Unit:
@@ -1689,7 +1750,9 @@ fn const_c(ctx ref Context, value ref consts.CVal, ty i32) str:
             or n.kind == types.TyKind.Lock:
             return "NULL"
         if n.kind == types.TyKind.Str:
-            return "\"\""
+            return "((oc_str){ \"\", 0 })"
+        if n.kind == types.TyKind.CStr:
+            return "NULL"
         if n.kind == types.TyKind.Struct or n.kind == types.TyKind.Enum:
             return "(" + c_type(ctx, ty) + "){0}"
         if n.kind == types.TyKind.Bool:

@@ -262,7 +262,8 @@ Type expressions are:
 |===
 | form | meaning
 | `bool` | boolean
-| `str` | immutable UTF-8 string
+| `str` | immutable UTF-8 string carrying its byte length
+| `cstr` | raw C string pointer (`const char*`) for FFI
 | `rune` | Unicode scalar value
 | `i8`, `i16`, `i32`, `i64`, `isize` | signed integers
 | `u8`, `u16`, `u32`, `u64`, `usize` | unsigned integers
@@ -307,18 +308,30 @@ have type `bool`; there is no implicit conversion from integers.
 `rune` supports comparison and explicit conversion to and from integer types with `as`. It has
 no arithmetic operators.
 
-`str` supports `+` for concatenation, `==` and `!=`, lexicographic `<`, `<=`, `>`, `>=`, and
-printing. Strings are immutable; `+` allocates a fresh traced string. `.len` is the number of
-UTF-8 bytes, `.ptr()` returns a `ptr(u8)` to the NUL-terminated bytes, `.rune_len()` returns the
-number of code points, and `.rune_at(i)` returns the `rune` at code-point index `i` with a
-bounds check. Strings do not support indexing or slicing.
+`str` is a length-carrying immutable UTF-8 string: its runtime representation is a pointer and
+byte length, so `.len` is an O(1) read and comparisons do not scan for a terminator. `str`
+supports `+` for concatenation, `==` and `!=`, lexicographic `<`, `<=`, `>`, `>=`, and printing.
+Strings are immutable; `+` allocates a fresh traced string. The backing bytes are also kept
+NUL-terminated. `.ptr()` returns a `ptr(u8)` to the bytes, `.cstr()` returns a `cstr` pointing at
+the same NUL-terminated bytes, `.rune_len()` returns the number of code points, and `.rune_at(i)`
+returns the `rune` at code-point index `i` with a bounds check. Strings do not support indexing
+or slicing.
+
+`cstr` is a raw, non-traced C string pointer used to make FFI boundaries unambiguous. A `str`
+coerces implicitly to `cstr` when passed to an extern function; `cstr.to_str()` copies the C
+string into a GC-managed `str` with a known length.
 
 [source,ocelot]
 ----
+extern "C" fn puts(s cstr) i32 :: "puts"
+
 var text = "héllo"
-print(text.len)          # 6 bytes
+print(text.len)          # 6 bytes (O(1))
 print(text.rune_len())   # 5 code points
 print(text.rune_at(1))   # é
+puts(text)               # str decays to cstr
+var raw = text.cstr()
+assert raw.to_str() == text
 ----
 
 === 3.2. Value types and reference types
@@ -977,11 +990,12 @@ Declarations appear at module top level and, for statements, inside blocks.
 
 === 6.1. Functions
 
-A function declaration has an optional `pure` or `static` modifier, an optional `export`, the
-name, a value-parameter list, an optional return type, optional `where` clauses, and a body:
+A function declaration has optional `pure`, `static`, `inline`, and `export` modifiers, the name,
+a value-parameter list, an optional return type, optional `where` clauses, and a body. Modifiers
+may be combined in any order:
 
 ```
-[export] [pure | static] fn Name[(Generics)](params) [Return] [where ...]:
+[export] [pure] [static] [inline] fn Name[(Generics)](params) [Return] [where ...]:
     body
 ```
 
@@ -996,6 +1010,9 @@ name, a value-parameter list, an optional return type, optional `where` clauses,
 * `pure fn` is an enforced effect (<<effects>>). `static fn` is available to compile-time code
   and may also be called at run time; it is not automatically pure.
 * `export fn` is public to importing modules (<<modules>>).
+* `inline fn` requests backend inlining. On GCC/Clang the generated C function is emitted as
+  `static inline __attribute__((always_inline))`; the modifier does not change semantics or
+  purity.
 
 [source,ocelot]
 ----
@@ -1139,18 +1156,22 @@ dependency for the driver.
 
 [source,ocelot]
 ----
-extern "C" fn puts(s ptr(u8)) i32 :: "puts"
+extern "C" fn puts(s cstr) i32 :: "puts"
 extern "C" fn abs(x i32) i32 :: "abs"
-extern "C" fn snprintf(buf ptr(u8), n usize, fmt ptr(u8), ...) i32 :: "snprintf"
+extern "C" fn snprintf(buf ptr(u8), n usize, fmt cstr, ...) i32 :: "snprintf"
 extern from "m" fn cbrt(x f64) f64
 ----
+
+Use `cstr` for C string parameters and results. Ocelot `str` values are length-carrying structs
+(`{ptr, len}`), while `cstr` maps directly to C's `const char*`; passing a `str` to a `cstr`
+parameter is an implicit zero-copy decay because strings remain NUL-terminated.
 
 A block form declares several externs at once:
 
 [source,ocelot]
 ----
 extern "C":
-    fn puts(s ptr(u8)) i32 :: "puts"
+    fn puts(s cstr) i32 :: "puts"
     fn putchar(c i32) i32 :: "putchar"
 ----
 
@@ -1755,7 +1776,9 @@ objects contain no references and are never scanned. `PTRARRAY` and `OBJARRAY` d
 and slices whose element type determines scanning. `vec(f64)` data is therefore never traced,
 while `vec(ref T)` data is.
 
-`str` is a traced, NUL-terminated byte object with a true byte length. `vec(T)` and `[]T` are
+`str` values are two-word `{ptr, len}` values. The bytes are a traced, NUL-terminated byte
+object; the length travels with the value, so `.len` requires no scan. `cstr` is an untraced raw
+`const char*`. `vec(T)` and `[]T` are
 traced wrapper objects pointing at a traced backing store. `chan`, `atomic`, and `lock` also
 have runtime object headers and descriptors. Payload-carrying enums are represented as a tag and
 a union; payload-free enums are plain `int32_t` values.
@@ -2037,7 +2060,8 @@ The mangling scheme is:
 | the first `par for` in `main` | `hi__fn_main_par0`
 |===
 
-The C type mapping is direct: `str` is `const char*`, `rune` is `uint32_t`, `ref T` and `ptr(T)`
+The C type mapping is direct: `str` is `oc_str` (`struct { const char *ptr; size_t len; }`),
+`cstr` is `const char*`, `rune` is `uint32_t`, `ref T` and `ptr(T)`
 are `T*`, `vec`/`slice`/`chan`/`atomic`/`lock`/`future` are runtime struct pointers, and a
 value-type declaration becomes a `struct` whose first field is a `uint64_t` GC header.
 

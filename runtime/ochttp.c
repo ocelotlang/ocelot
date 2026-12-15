@@ -71,9 +71,13 @@ static struct curl_slist *oc_http_slist(const char *headers)
     return list;
 }
 
-intptr_t oc_http_request(const char *method, const char *url, const char *headers,
-                         const char *body, int64_t timeout_ms, int32_t follow)
+intptr_t oc_http_request(oc_str method_s, oc_str url_s, oc_str headers_s,
+                         oc_str body_s, int64_t timeout_ms, int32_t follow)
 {
+    const char *method = method_s.ptr ? method_s.ptr : "";
+    const char *url = url_s.ptr ? url_s.ptr : "";
+    const char *headers = headers_s.ptr ? headers_s.ptr : "";
+    const char *body = body_s.ptr ? body_s.ptr : "";
     static int global_ready;
     if (!global_ready) {
         if (curl_global_init(CURL_GLOBAL_DEFAULT) != CURLE_OK)
@@ -113,9 +117,9 @@ intptr_t oc_http_request(const char *method, const char *url, const char *header
         curl_easy_setopt(curl, CURLOPT_TIMEOUT_MS, (long)timeout_ms);
     if (strcmp(verb, "HEAD") == 0)
         curl_easy_setopt(curl, CURLOPT_NOBODY, 1L);
-    if (body && body[0]) {
+    if (body_s.ptr && body_s.len) {
         curl_easy_setopt(curl, CURLOPT_POSTFIELDS, body);
-        curl_easy_setopt(curl, CURLOPT_POSTFIELDSIZE, (long)strlen(body));
+        curl_easy_setopt(curl, CURLOPT_POSTFIELDSIZE, (long)body_s.len);
     }
 
     CURLcode result = curl_easy_perform(curl);
@@ -141,7 +145,7 @@ int32_t oc_http_status(intptr_t handle)
     return response ? response->status : 0;
 }
 
-const char *oc_http_body(intptr_t handle)
+oc_str oc_http_body(intptr_t handle)
 {
     oc_http_response *response = (oc_http_response *)handle;
     if (!response)
@@ -149,7 +153,7 @@ const char *oc_http_body(intptr_t handle)
     return oc_str_new(response->body, response->body_len);
 }
 
-const char *oc_http_error(intptr_t handle)
+oc_str oc_http_error(intptr_t handle)
 {
     oc_http_response *response = (oc_http_response *)handle;
     if (!response || !response->error)

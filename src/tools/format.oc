@@ -1093,7 +1093,8 @@ fn is_signature_opener(text str) bool:
     var words = string.split_whitespace(trimmed)
     for i in range(words.len):
         var word = words[i]
-        if word == "export" or word == "pure" or word == "static":
+        if word == "export" or word == "pure" or word == "static"
+            or word == "inline":
             continue
         if word == "fn":
             return true

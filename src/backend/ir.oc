@@ -128,6 +128,7 @@ export type Function:
     c_name     str
     params     vec(i32)
     ret        i32
+    is_inline  bool
     blocks     vec(ref Block)
     value_tys  vec(i32)
     next_value i32
@@ -220,6 +221,7 @@ export fn function_new(name str, c_name str, ret i32) ref Function:
         c_name,
         vec(i32)(0),
         ret,
+        false,
         vec(ref Block)(0),
         vec(i32)(0),
         0
@@ -1925,6 +1927,7 @@ fn lower_fsp_recv_arms(
 
 fn lower_function(l ref Lowerer, tf ref typed.TFunction) ref Function:
     var f = function_new(tf.name, tf.c_name, tf.ret)
+    f.is_inline = tf.is_inline
     var b = make Builder(
         l,
         f,
@@ -3644,6 +3647,8 @@ fn print_name(b ref Builder, ty i32) str:
     var k = node_kind(b, ty)
     if k == types.TyKind.Str:
         return "oc_print_str"
+    if k == types.TyKind.CStr:
+        return "oc_print_cstr"
     if k == types.TyKind.Bool:
         return "oc_print_bool"
     if k == types.TyKind.Rune:

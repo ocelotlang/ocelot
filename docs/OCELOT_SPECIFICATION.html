@@ -148,10 +148,10 @@ backend mangles to <code>module_usage__module_say</code> in C, so there
 is no runtime lookup.</li>
 </ul>
 <h3 id="12-strings-str">1.2 Strings: <code>str</code></h3>
-<p><code>str</code> is an immutable string. It is represented as a
-NUL-terminated C string, copied by pointer on assignment and never
-mutated in place; <code>+</code> allocates a fresh, GC-managed
-string.</p>
+<p><code>str</code> is an immutable string carrying both a byte pointer
+and its byte length (<code>{ptr, len}</code>), so <code>.len</code> is
+O(1); the backing bytes remain NUL-terminated for C compatibility.
+<code>cstr</code> is an explicit raw C string pointer for FFI.</p>
 <pre><code>var greeting str = &quot;hello &quot; + &quot;world&quot;   # concatenation
 print(greeting)                          # hello world
 print(greeting.len)                      # 11
@@ -400,7 +400,7 @@ references.</li>
 opened.</li>
 </ul>
 <p>Variadic externs are declared with <code>...</code>:</p>
-<pre><code>extern &quot;C&quot; fn snprintf(buf ptr(u8), n usize, fmt ptr(u8), ...) i32 :: &quot;snprintf&quot;
+<pre><code>extern &quot;C&quot; fn snprintf(buf ptr(u8), n usize, fmt cstr, ...) i32 :: &quot;snprintf&quot;
 
 fn main():
     var buf = vec(u8)(32)

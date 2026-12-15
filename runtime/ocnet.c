@@ -2,6 +2,8 @@
 #define _POSIX_C_SOURCE 200809L
 #endif
 
+#include "ocrt.h"
+
 #include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -175,24 +177,24 @@ static intptr_t oc_net_socket_for(int32_t type, int passive, const char *host,
     return handle;
 }
 
-intptr_t oc_net_tcp_listen(const char *host, int32_t port, int32_t backlog)
+intptr_t oc_net_tcp_listen(oc_str host, int32_t port, int32_t backlog)
 {
-    return oc_net_socket_for(SOCK_STREAM, 1, host, port, 1, backlog);
+    return oc_net_socket_for(SOCK_STREAM, 1, host.ptr, port, 1, backlog);
 }
 
-intptr_t oc_net_tcp_connect(const char *host, int32_t port)
+intptr_t oc_net_tcp_connect(oc_str host, int32_t port)
 {
-    return oc_net_socket_for(SOCK_STREAM, 0, host, port, 0, 0);
+    return oc_net_socket_for(SOCK_STREAM, 0, host.ptr, port, 0, 0);
 }
 
-intptr_t oc_net_udp_bind(const char *host, int32_t port)
+intptr_t oc_net_udp_bind(oc_str host, int32_t port)
 {
-    return oc_net_socket_for(SOCK_DGRAM, 1, host, port, 2, 0);
+    return oc_net_socket_for(SOCK_DGRAM, 1, host.ptr, port, 2, 0);
 }
 
-intptr_t oc_net_udp_connect(const char *host, int32_t port)
+intptr_t oc_net_udp_connect(oc_str host, int32_t port)
 {
-    return oc_net_socket_for(SOCK_DGRAM, 0, host, port, 0, 0);
+    return oc_net_socket_for(SOCK_DGRAM, 0, host.ptr, port, 0, 0);
 }
 
 intptr_t oc_net_accept(intptr_t handle)

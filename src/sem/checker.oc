@@ -436,8 +436,9 @@ fn inst_generics(ck ref Checker, t ref ast.TypeExpr) vec(str):
 
 fn walk_generics(ck ref Checker, t ref ast.TypeExpr, out vec(str)):
     if t.tag == ast.TypeTag.Name:
-        var known = t.name == "bool" or t.name == "str" or t.name == "rune"
-            or t.name == "void" or t.name == "vec" or t.name == "Future"
+        var known = t.name == "bool" or t.name == "str" or t.name == "cstr"
+            or t.name == "rune" or t.name == "void" or t.name == "vec"
+            or t.name == "Future"
             or t.name == "ptr" or t.name == "chan" or t.name == "atomic"
             or t.name == "lock" or t.name == "Self" or types.int_from_name(t.name) >= 0
             or types.float_from_name(t.name) >= 0
@@ -732,6 +733,8 @@ fn resolve_type_expr(ck ref Checker, te ref ast.TypeExpr, subst ref util.Map(i32
         return types.t_bool(ck.ts)
     if name == "str":
         return types.t_str(ck.ts)
+    if name == "cstr":
+        return types.t_cstr(ck.ts)
     if name == "rune":
         return types.t_rune(ck.ts)
     if name == "void":
@@ -1017,6 +1020,7 @@ fn instantiate_fn(
         typed.tstmt_vec(),
         def.is_pure,
         def.is_static,
+        def.is_inline,
         def.span,
         clean
     )
@@ -1375,6 +1379,10 @@ fn coerce(ctx ref FnCtx, expr ref typed.TExpr, expected i32, sp ast.Span) ref ty
                 e.variant = expr.variant
                 e.a = payload
                 return e
+    if na.kind == types.TyKind.Str and nw.kind == types.TyKind.CStr:
+        var ce = typed.texpr_base(typed.TExprTag.Cast, want, sp)
+        ce.a = expr
+        return ce
     if na.kind == types.TyKind.Str and nw.kind == types.TyKind.Ptr:
         var pi = types.node(ck.ts, nw.a)
         if pi.kind == types.TyKind.Void
@@ -3313,6 +3321,14 @@ fn check_method(
             out.target_name = "oc_str_ptr"
             out.list.push(base)
             return out
+        if name == "cstr":
+            if args.len != 0:
+                return error_expr(ck, "E0316", "`cstr` takes no arguments", sp)
+            var out = typed.texpr_base(typed.TExprTag.Call, types.t_cstr(ck.ts), sp)
+            out.target = typed.TargetKind.Runtime
+            out.target_name = "oc_str_cstr"
+            out.list.push(base)
+            return out
         if name == "rune_len":
             if args.len != 0:
                 return error_expr(ck, "E0316", "`rune_len` takes no arguments", sp)
@@ -3330,6 +3346,15 @@ fn check_method(
             out.target_name = "oc_str_rune_at"
             out.list.push(base)
             out.list.push(idx)
+            return out
+    if n.kind == types.TyKind.CStr:
+        if name == "to_str":
+            if args.len != 0:
+                return error_expr(ck, "E0316", "`to_str` takes no arguments", sp)
+            var out = typed.texpr_base(typed.TExprTag.Call, types.t_str(ck.ts), sp)
+            out.target = typed.TargetKind.Runtime
+            out.target_name = "oc_cstr_to_str"
+            out.list.push(base)
             return out
     if n.kind == types.TyKind.Slice and name == "len":
         if args.len != 0:
@@ -3671,6 +3696,8 @@ fn match_target(
             return n.kind == types.TyKind.Bool
         if name == "str":
             return n.kind == types.TyKind.Str
+        if name == "cstr":
+            return n.kind == types.TyKind.CStr
         if name == "rune":
             return n.kind == types.TyKind.Rune
         if name == "void":

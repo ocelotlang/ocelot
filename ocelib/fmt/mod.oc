@@ -4,7 +4,7 @@
 ## (C) Navid Momtahen - 2026
 
 ## Binds the external `snprintf` function.
-extern "C" fn snprintf(buf ptr(u8), n usize, fmt str, ...) i32 :: "snprintf"
+extern "C" fn snprintf(buf ptr(u8), n usize, fmt cstr, ...) i32 :: "snprintf"
 ## Binds the external `oc_fmt_i64` function.
 extern "C" fn oc_fmt_i64(v i64) str :: "oc_fmt_i64"
 ## Binds the external `oc_fmt_u64` function.

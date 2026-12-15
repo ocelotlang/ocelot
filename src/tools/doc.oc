@@ -46,7 +46,9 @@ type Counter:
     value i32
 
 type LineIndex:
-    starts vec(i32)
+    starts      vec(i32)
+    orig_lines  vec(i32)
+    orig_starts vec(i32)
 
 const STYLE = :embed("doc_style.css")
 const SEARCH_JS = :embed("doc_search.js")
@@ -164,6 +166,1520 @@ fn list_doc_files(input str) Result(vec(str), Err):
             return Err.Message("cannot read " + input)
     return Fine(sort_strings(out))
 
+type LineScan:
+    next       i32
+    ends_colon bool
+
+type BodyBlock:
+    end            i32
+    end_line       i32
+    first_line     i32
+    first_indent   i32
+    first_line_num i32
+    has_code       bool
+
+type Skeleton:
+    text  str
+    lines vec(i32)
+
+inline fn doc_word_at(p ptr(u8), at i32, end i32, word str) bool:
+    if at < 0 or at + word.len as i32 > end:
+        return false
+    var w = word.ptr()
+    for i in range(word.len as i32):
+        if p[at + i] != w[i]:
+            return false
+    var after = at + word.len as i32
+    if after < end and is_ident_continue_byte(p[after]):
+        return false
+    return true
+
+inline fn doc_word_from(p ptr(u8), at i32, end i32) i32:
+    var i = at
+    if i < end and is_ident_start_byte(p[i]):
+        i += 1
+        for i < end and is_ident_continue_byte(p[i]):
+            i += 1
+    return i
+
+inline fn classify_body_line(p ptr(u8), line_end i32, scan i32) i32:
+    if scan >= line_end or !is_ident_start_byte(p[scan]):
+        return 0
+    var i = scan
+    for true:
+        if i >= line_end or !is_ident_start_byte(p[i]):
+            return 0
+        var wend = doc_word_from(p, i, line_end)
+        if doc_word_at(p, i, wend, "test"):
+            return 2
+        if doc_word_at(p, i, wend, "fn"):
+            return 1
+        if doc_word_at(p, i, wend, "pure") or doc_word_at(p, i, wend, "static")
+            or doc_word_at(p, i, wend, "export")
+            or doc_word_at(p, i, wend, "inline"):
+            i = wend
+            for i < line_end and (p[i] == 32 or p[i] == 9):
+                i += 1
+        else:
+            return 0
+    return 0
+
+inline fn next_line_continues(p ptr(u8), length i32, at i32) bool:
+    var i = at
+    for i < length and (p[i] == 32 or p[i] == 9):
+        i += 1
+    if i >= length:
+        return false
+    var b = p[i]
+    if b == 46:
+        return true
+    if b == 43 or b == 45 or b == 42 or b == 47 or b == 37 or b == 38
+        or b == 124 or b == 94 or b == 60 or b == 62:
+        return true
+    if b == 61:
+        return i + 1 < length and p[i + 1] == 61
+    if b == 33:
+        return i + 1 < length and p[i + 1] == 61
+    if b == 97:
+        return doc_word_at(p, i, length, "and") or doc_word_at(p, i, length, "as")
+    if b == 111:
+        return doc_word_at(p, i, length, "or")
+    if b == 105:
+        return doc_word_at(p, i, length, "is")
+    return false
+
+fn scan_logical_line(p ptr(u8), length i32, start i32, st ref LineScan):
+    var i = start
+    var paren = 0
+    var last_colon = false
+    var last_op = false
+    for i < length:
+        var b = p[i]
+        if b == 32 or b == 9:
+            i += 1
+        elif b == 35:
+            for i < length and p[i] != 10 and p[i] != 13:
+                i += 1
+        elif b == 34 or b == 39:
+            var quote = b
+            i += 1
+            for i < length:
+                var c = p[i]
+                if c == 92:
+                    i += 2
+                elif c == quote:
+                    i += 1
+                    break
+                elif c == 10 or c == 13:
+                    break
+                else:
+                    i += 1
+            last_colon = false
+            last_op = false
+        elif b == 40:
+            paren += 1
+            last_colon = false
+            last_op = false
+            i += 1
+        elif b == 41:
+            if paren > 0:
+                paren -= 1
+            last_colon = false
+            last_op = false
+            i += 1
+        elif is_ident_start_byte(b):
+            var wend = doc_word_from(p, i, length)
+            last_colon = false
+            last_op = doc_word_at(p, i, wend, "and")
+                or doc_word_at(p, i, wend, "or")
+                or doc_word_at(p, i, wend, "as")
+                or doc_word_at(p, i, wend, "is")
+            i = wend
+        elif b >= 48 and b <= 57:
+            i += 1
+            for i < length and is_ident_continue_byte(p[i]):
+                i += 1
+            last_colon = false
+            last_op = false
+        elif b == 58:
+            last_colon = true
+            last_op = false
+            i += 1
+        elif b == 43 or b == 45 or b == 42 or b == 47 or b == 37:
+            var b1 = 0 as u8
+            if i + 1 < length:
+                b1 = p[i + 1]
+            if (b == 45 or b == 43) and b1 == 62:
+                last_op = false
+                i += 2
+            elif b1 == 61:
+                last_op = false
+                i += 2
+            else:
+                last_op = true
+                i += 1
+            last_colon = false
+        elif b == 61:
+            if i + 1 < length and p[i + 1] == 62:
+                last_op = false
+                i += 2
+            elif i + 1 < length and p[i + 1] == 61:
+                last_op = true
+                i += 2
+            else:
+                last_op = false
+                i += 1
+            last_colon = false
+        elif b == 33:
+            if i + 1 < length and p[i + 1] == 61:
+                last_op = true
+                i += 2
+            else:
+                last_op = false
+                i += 1
+            last_colon = false
+        elif b == 60 or b == 62:
+            if i + 1 < length and (p[i + 1] == 61 or p[i + 1] == b):
+                last_op = true
+                i += 2
+            else:
+                last_op = true
+                i += 1
+            last_colon = false
+        elif b == 38 or b == 124 or b == 94:
+            if i + 1 < length and p[i + 1] == b:
+                last_op = true
+                i += 2
+            else:
+                last_op = true
+                i += 1
+            last_colon = false
+        elif b == 10 or b == 13:
+            var next = i + 1
+            if b == 13 and next < length and p[next] == 10:
+                next += 1
+            if paren > 0:
+                i = next
+                continue
+            if next_line_continues(p, length, next) or last_op:
+                i = next
+                continue
+            st.next = next
+            st.ends_colon = last_colon
+            return
+        else:
+            last_colon = false
+            last_op = false
+            if b == 46 and i + 2 < length and p[i + 1] == 46 and p[i + 2] == 46:
+                i += 3
+            else:
+                i += 1
+    st.next = length
+    st.ends_colon = last_colon
+
+fn count_lines_between(p ptr(u8), start i32, end i32) i32:
+    var count = 1
+    var i = start
+    for i < end:
+        if p[i] == 10:
+            if i + 1 < end:
+                count += 1
+            i += 1
+        elif p[i] == 13:
+            if i + 1 < end and p[i + 1] == 10:
+                i += 2
+            else:
+                i += 1
+            if i < end:
+                count += 1
+        else:
+            i += 1
+    return count
+
+fn scan_body_block(
+    p             ptr(u8),
+    length        i32,
+    start         i32,
+    header_indent i32,
+    start_line    i32,
+    block         ref BodyBlock
+):
+    block.end = length
+    block.end_line = start_line
+    block.first_line = 0
+    block.first_indent = 0
+    block.first_line_num = 0
+    block.has_code = false
+    var q = start
+    var cur_line = start_line
+    for q < length:
+        var le = q
+        for le < length and p[le] != 10 and p[le] != 13:
+            le += 1
+        var nn = le
+        if nn < length:
+            if p[nn] == 13 and nn + 1 < length and p[nn + 1] == 10:
+                nn += 2
+            else:
+                nn += 1
+        var indent = 0
+        var sd = q
+        for sd < le and (p[sd] == 32 or p[sd] == 9):
+            if p[sd] == 9:
+                indent += 4
+            else:
+                indent += 1
+            sd += 1
+        if sd < le and p[sd] != 35:
+            if indent <= header_indent:
+                block.end = q
+                block.end_line = cur_line
+                return
+            if !block.has_code:
+                block.has_code = true
+                block.first_line = q
+                block.first_indent = sd - q
+                block.first_line_num = cur_line
+        q = nn
+        cur_line += 1
+    block.end = length
+    block.end_line = cur_line
+
+inline fn append_source_line(
+    out  vec(u8),
+    skel ref Skeleton,
+    p    ptr(u8),
+    start i32,
+    end i32,
+    line_num i32
+):
+    var i = start
+    for i < end:
+        if p[i] != 10 and p[i] != 13:
+            out.push(p[i])
+        i += 1
+    out.push(10)
+    skel.lines.push(line_num)
+
+fn append_source_range(
+    out        vec(u8),
+    skel       ref Skeleton,
+    p          ptr(u8),
+    length     i32,
+    start      i32,
+    end        i32,
+    start_line i32
+):
+    var q = start
+    var cur_line = start_line
+    for q < end:
+        var le = q
+        for le < end and p[le] != 10 and p[le] != 13:
+            le += 1
+        append_source_line(out, skel, p, q, le, cur_line)
+        var nn = le
+        if nn < end:
+            if p[nn] == 13 and nn + 1 < end and p[nn + 1] == 10:
+                nn += 2
+            else:
+                nn += 1
+        q = nn
+        cur_line += 1
+
+fn build_skeleton(text str) ref Skeleton:
+    var out = vec(u8)(text.len / 2 + 64)
+    out.clear()
+    var skel = make Skeleton("", vec(i32)(0))
+    var p = text.ptr()
+    var length = text.len as i32
+    var st = make LineScan(0, false)
+    var block = make BodyBlock(0, 0, 0, 0, 0, false)
+    var pos = 0
+    var orig_line = 1
+    for pos < length:
+        var line_end = pos
+        for line_end < length and p[line_end] != 10 and p[line_end] != 13:
+            line_end += 1
+        var next = line_end
+        if next < length:
+            if p[next] == 13 and next + 1 < length and p[next + 1] == 10:
+                next += 2
+            else:
+                next += 1
+        var indent = 0
+        var scan = pos
+        for scan < line_end and (p[scan] == 32 or p[scan] == 9):
+            if p[scan] == 9:
+                indent += 4
+            else:
+                indent += 1
+            scan += 1
+        if scan >= line_end or p[scan] == 35:
+            pos = next
+            orig_line += 1
+            continue
+        var kind = classify_body_line(p, line_end, scan)
+        if kind == 0:
+            append_source_line(out, skel, p, pos, line_end, orig_line)
+            pos = next
+            orig_line += 1
+            continue
+        scan_logical_line(p, length, pos, st)
+        var header_lines = count_lines_between(p, pos, st.next)
+        if kind == 2:
+            orig_line += header_lines
+            if st.ends_colon:
+                scan_body_block(p, length, st.next, indent, orig_line, block)
+                pos = block.end
+                orig_line = block.end_line
+            else:
+                pos = st.next
+            continue
+        append_source_range(out, skel, p, length, pos, st.next, orig_line)
+        orig_line += header_lines
+        if st.ends_colon:
+            scan_body_block(p, length, st.next, indent, orig_line, block)
+            if block.has_code:
+                var pad = indent + 4
+                for j in range(pad):
+                    out.push(32)
+                out.push(95)
+                out.push(10)
+                skel.lines.push(block.first_line_num)
+            pos = block.end
+            orig_line = block.end_line
+        else:
+            pos = st.next
+    skel.text = out.to_str()
+    return skel
+
+enum DocTokKind:
+    Eof
+    Newline
+    Indent
+    Dedent
+    Ident
+    Str
+    Int
+    Punct
+
+type DocLex:
+    src           str
+    p             ptr(u8)
+    length        i32
+    pos           i32
+    kind          DocTokKind
+    start         i32
+    end           i32
+    at_line_start bool
+    paren_depth   i32
+    indents       vec(i32)
+    pending_dedent i32
+
+type DocFast:
+    lx      ref DocLex
+    li      ref LineIndex
+    text    str
+    headers vec(ref HeaderInfo)
+    buf_a   vec(u8)
+    buf_b   vec(u8)
+    buf_c   vec(u8)
+    buf_d   vec(u8)
+
+fn doc_lex_new(src str) ref DocLex:
+    var lx = make DocLex(
+        src,
+        src.ptr(),
+        src.len as i32,
+        0,
+        DocTokKind.Eof,
+        0,
+        0,
+        true,
+        0,
+        vec(i32)(0),
+        0
+    )
+    lx.indents.push(0)
+    doc_lex_next(lx)
+    return lx
+
+fn doc_lex_next(lx ref DocLex):
+    if lx.pending_dedent > 0:
+        lx.pending_dedent -= 1
+        lx.kind = DocTokKind.Dedent
+        lx.start = lx.pos
+        lx.end = lx.pos
+        return
+    lx.kind = DocTokKind.Eof
+    lx.start = lx.pos
+    lx.end = lx.pos
+    var p = lx.p
+    var length = lx.length
+    if lx.at_line_start and lx.paren_depth == 0:
+        lx.at_line_start = false
+        var spaces = 0
+        var scan = lx.pos
+        for scan < length and (p[scan] == 32 or p[scan] == 9):
+            if p[scan] == 9:
+                spaces += 4
+            else:
+                spaces += 1
+            scan += 1
+        lx.pos = scan
+        var top = lx.indents[lx.indents.len - 1]
+        if spaces > top:
+            lx.indents.push(spaces)
+            lx.kind = DocTokKind.Indent
+            lx.start = lx.pos
+            lx.end = lx.pos
+            return
+        if spaces < top:
+            var drops = 0
+            for lx.indents.len > 1 and lx.indents[lx.indents.len - 1] > spaces:
+                lx.indents.pop()
+                drops += 1
+            if lx.indents[lx.indents.len - 1] != spaces:
+                lx.indents.push(spaces)
+            if drops > 0:
+                lx.pending_dedent = drops - 1
+                lx.kind = DocTokKind.Dedent
+                lx.start = lx.pos
+                lx.end = lx.pos
+                return
+    for true:
+        if lx.pos >= length:
+            return
+        var b = p[lx.pos]
+        if b == 32 or b == 9:
+            lx.pos += 1
+            continue
+        if b == 35:
+            for lx.pos < length and p[lx.pos] != 10 and p[lx.pos] != 13:
+                lx.pos += 1
+            continue
+        if b == 10 or b == 13:
+            var nl = lx.pos
+            lx.pos += 1
+            if b == 13 and lx.pos < length and p[lx.pos] == 10:
+                lx.pos += 1
+            if lx.paren_depth > 0:
+                continue
+            lx.kind = DocTokKind.Newline
+            lx.start = nl
+            lx.end = lx.pos
+            lx.at_line_start = true
+            return
+        if b == 34:
+            var start = lx.pos
+            lx.pos += 1
+            var content_start = lx.pos
+            var scan = lx.pos
+            for scan < length:
+                var c = p[scan]
+                if c == 92:
+                    scan += 2
+                elif c == 34:
+                    lx.pos = scan + 1
+                    lx.kind = DocTokKind.Str
+                    lx.start = content_start
+                    lx.end = scan
+                    return
+                elif c == 10 or c == 13:
+                    lx.pos = scan
+                    lx.kind = DocTokKind.Punct
+                    lx.start = start
+                    lx.end = scan
+                    return
+                else:
+                    scan += 1
+            lx.pos = length
+            lx.kind = DocTokKind.Str
+            lx.start = content_start
+            lx.end = length
+            return
+        if b == 39:
+            lx.start = lx.pos
+            lx.pos += 1
+            for lx.pos < length:
+                var c = p[lx.pos]
+                if c == 92:
+                    lx.pos += 2
+                elif c == 39:
+                    lx.pos += 1
+                    break
+                elif c == 10 or c == 13:
+                    break
+                else:
+                    lx.pos += 1
+            lx.kind = DocTokKind.Punct
+            lx.end = lx.pos
+            return
+        if is_ident_start_byte(b) or b == 95:
+            lx.start = lx.pos
+            lx.pos += 1
+            for lx.pos < length and is_ident_continue_byte(p[lx.pos]):
+                lx.pos += 1
+            lx.kind = DocTokKind.Ident
+            lx.end = lx.pos
+            return
+        if b >= 48 and b <= 57:
+            lx.start = lx.pos
+            lx.pos += 1
+            for lx.pos < length:
+                var c = p[lx.pos]
+                if (c >= 48 and c <= 57) or (c >= 65 and c <= 90)
+                    or (c >= 97 and c <= 122) or c == 95:
+                    lx.pos += 1
+                else:
+                    break
+            lx.kind = DocTokKind.Int
+            lx.end = lx.pos
+            return
+        if b == 46 and lx.pos + 2 < length and p[lx.pos + 1] == 46
+            and p[lx.pos + 2] == 46:
+            lx.start = lx.pos
+            lx.pos += 3
+            lx.kind = DocTokKind.Punct
+            lx.end = lx.pos
+            return
+        if b == 58 and lx.pos + 1 < length and p[lx.pos + 1] == 58:
+            lx.start = lx.pos
+            lx.pos += 2
+            lx.kind = DocTokKind.Punct
+            lx.end = lx.pos
+            return
+        if (b == 45 or b == 61) and lx.pos + 1 < length and p[lx.pos + 1] == 62:
+            lx.start = lx.pos
+            lx.pos += 2
+            lx.kind = DocTokKind.Punct
+            lx.end = lx.pos
+            return
+        if b == 40:
+            lx.paren_depth += 1
+        elif b == 41:
+            if lx.paren_depth > 0:
+                lx.paren_depth -= 1
+        lx.start = lx.pos
+        lx.pos += 1
+        lx.kind = DocTokKind.Punct
+        lx.end = lx.pos
+        return
+
+inline fn dt_word(lx ref DocLex, word str) bool:
+    if lx.kind != DocTokKind.Ident:
+        return false
+    var n = lx.end - lx.start
+    if n != word.len as i32:
+        return false
+    var p = lx.p
+    var w = word.ptr()
+    for i in range(n):
+        if p[lx.start + i] != w[i]:
+            return false
+    return true
+
+inline fn dt_char(lx ref DocLex, c u8) bool:
+    if lx.kind != DocTokKind.Punct:
+        return false
+    return lx.end - lx.start == 1 and lx.p[lx.start] == c
+
+inline fn dt_ellipsis(lx ref DocLex) bool:
+    if lx.kind != DocTokKind.Punct:
+        return false
+    return lx.end - lx.start == 3 and lx.p[lx.start] == 46
+        and lx.p[lx.start + 1] == 46 and lx.p[lx.start + 2] == 46
+
+inline fn dt_arrow(lx ref DocLex) bool:
+    if lx.kind != DocTokKind.Punct:
+        return false
+    if lx.end - lx.start != 2:
+        return false
+    var a = lx.p[lx.start]
+    var b = lx.p[lx.start + 1]
+    return (a == 45 or a == 61) and b == 62
+
+inline fn dt_double_colon(lx ref DocLex) bool:
+    if lx.kind != DocTokKind.Punct:
+        return false
+    return lx.end - lx.start == 2 and lx.p[lx.start] == 58
+        and lx.p[lx.start + 1] == 58
+
+inline fn dt_text(lx ref DocLex) str:
+    return util.str_sub(lx.src, lx.start, lx.end)
+
+inline fn dt_append(out vec(u8), lx ref DocLex):
+    var p = lx.p
+    for i in range(lx.start, lx.end):
+        out.push(p[i])
+
+inline fn dt_skip_newlines(lx ref DocLex):
+    for lx.kind == DocTokKind.Newline:
+        doc_lex_next(lx)
+
+fn dt_skip_line(lx ref DocLex) bool:
+    for true:
+        if lx.kind == DocTokKind.Eof:
+            return true
+        if lx.kind == DocTokKind.Newline:
+            doc_lex_next(lx)
+            return true
+        if lx.kind == DocTokKind.Dedent:
+            return false
+        doc_lex_next(lx)
+    return false
+
+inline fn dt_at_type_start(lx ref DocLex) bool:
+    if lx.kind == DocTokKind.Int:
+        return true
+    if lx.kind == DocTokKind.Punct:
+        return dt_char(lx, 91)
+    if lx.kind != DocTokKind.Ident:
+        return false
+    if dt_word(lx, "where") or dt_word(lx, "in") or dt_word(lx, "as")
+        or dt_word(lx, "is") or dt_word(lx, "and") or dt_word(lx, "or"):
+        return false
+    return true
+
+fn dt_type_into(lx ref DocLex, out vec(u8)) bool:
+    if lx.kind == DocTokKind.Punct and dt_char(lx, 91):
+        doc_lex_next(lx)
+        if !dt_char(lx, 93):
+            return false
+        doc_lex_next(lx)
+        util.push_text(out, "[]")
+        return dt_type_into(lx, out)
+    if lx.kind == DocTokKind.Int:
+        var start = lx.start
+        var end = lx.end
+        var p = lx.p
+        var value = 0 as i64
+        for i in range(start, end):
+            var b = p[i]
+            if b < 48 or b > 57:
+                return false
+            value = value * 10 + (b - 48) as i64
+        util.push_text(out, util.int_text(value))
+        doc_lex_next(lx)
+        return true
+    if lx.kind != DocTokKind.Ident:
+        return false
+    var tok_len = lx.end - lx.start
+    var first_byte = lx.p[lx.start]
+    if tok_len == 2 and first_byte == 102:
+        doc_lex_next(lx)
+        if !dt_char(lx, 40):
+            return false
+        doc_lex_next(lx)
+        util.push_text(out, "fn(")
+        var first = true
+        for !dt_char(lx, 41):
+            if lx.kind == DocTokKind.Eof:
+                return false
+            if !first:
+                util.push_text(out, ", ")
+            first = false
+            if !dt_type_into(lx, out):
+                return false
+            if dt_char(lx, 44):
+                doc_lex_next(lx)
+            elif !dt_char(lx, 41):
+                return false
+        doc_lex_next(lx)
+        out.push(41)
+        if dt_at_type_start(lx):
+            out.push(32)
+            if !dt_type_into(lx, out):
+                return false
+        return true
+    if tok_len == 3 and first_byte == 114:
+        doc_lex_next(lx)
+        util.push_text(out, "ref ")
+        return dt_type_into(lx, out)
+    if tok_len == 4 and (first_byte == 114 or first_byte == 115):
+        if dt_word(lx, "recv") or dt_word(lx, "send"):
+            return false
+    if tok_len == 1 and first_byte == 95:
+        doc_lex_next(lx)
+        out.push(95)
+        return true
+    dt_append(out, lx)
+    doc_lex_next(lx)
+    for dt_char(lx, 46):
+        doc_lex_next(lx)
+        if lx.kind != DocTokKind.Ident:
+            return false
+        out.push(46)
+        dt_append(out, lx)
+        doc_lex_next(lx)
+    if dt_char(lx, 40):
+        doc_lex_next(lx)
+        out.push(40)
+        var first_arg = true
+        for !dt_char(lx, 41):
+            if lx.kind == DocTokKind.Eof:
+                return false
+            if !first_arg:
+                util.push_text(out, ", ")
+            first_arg = false
+            if !dt_type_into(lx, out):
+                return false
+            if dt_char(lx, 44):
+                doc_lex_next(lx)
+            elif !dt_char(lx, 41):
+                return false
+        doc_lex_next(lx)
+        out.push(41)
+    return true
+
+fn dt_parse_where(lx ref DocLex) str:
+    var out = vec(u8)(0)
+    if !dt_word(lx, "where"):
+        return ""
+    doc_lex_next(lx)
+    var first = true
+    for true:
+        if lx.kind != DocTokKind.Ident:
+            return "<error>"
+        var param = dt_text(lx)
+        doc_lex_next(lx)
+        if dt_ellipsis(lx):
+            doc_lex_next(lx)
+        if !dt_char(lx, 58):
+            return "<error>"
+        doc_lex_next(lx)
+        var constraint = vec(u8)(0)
+        if dt_word(lx, "fn"):
+            if !dt_type_into(lx, constraint):
+                return "<error>"
+        else:
+            if lx.kind != DocTokKind.Ident:
+                return "<error>"
+            dt_append(constraint, lx)
+            doc_lex_next(lx)
+            for dt_char(lx, 46):
+                doc_lex_next(lx)
+                if lx.kind != DocTokKind.Ident:
+                    return "<error>"
+                constraint.push(46)
+                dt_append(constraint, lx)
+                doc_lex_next(lx)
+        if !first:
+            util.push_text(out, ", ")
+        first = false
+        util.push_text(out, param)
+        util.push_text(out, ": ")
+        util.push_text(out, constraint.to_str())
+        if dt_char(lx, 44):
+            doc_lex_next(lx)
+        else:
+            break
+    return out.to_str()
+
+fn dt_header_indent(lx ref DocLex, text str, li ref LineIndex, start_line i32) i32:
+    return line_index_indent(li, text, start_line)
+
+fn dt_push_header(fast ref DocFast, start_line i32, body_first i32):
+    var indent = line_index_indent(fast.li, fast.text, start_line)
+    fast.headers.push(make HeaderInfo(start_line, start_line, body_first, indent))
+
+inline fn dt_append_vec(out vec(u8), data vec(u8)):
+    for i in range(data.len):
+        out.push(data[i])
+
+inline fn dt_append_span(out vec(u8), lx ref DocLex, start i32, end i32):
+    var p = lx.p
+    for i in range(start, end):
+        out.push(p[i])
+
+fn dt_group_both(
+    lx         ref DocLex,
+    tyb        vec(u8),
+    params_out vec(u8),
+    gen_out    vec(u8)
+) i32:
+    if !dt_char(lx, 40):
+        return 0
+    doc_lex_next(lx)
+    var pending_s = vec(i32)(0)
+    var pending_e = vec(i32)(0)
+    var entry_index = 0
+    var pcount = 0
+    var standalone = false
+    for !dt_char(lx, 41):
+        if lx.kind == DocTokKind.Eof or lx.kind == DocTokKind.Newline:
+            return 0
+        if dt_ellipsis(lx):
+            doc_lex_next(lx)
+            standalone = true
+            break
+        if lx.kind != DocTokKind.Ident:
+            return 0
+        var ns = lx.start
+        var ne = lx.end
+        doc_lex_next(lx)
+        var varflag = false
+        var has_ty = false
+        if dt_ellipsis(lx):
+            doc_lex_next(lx)
+            varflag = true
+        else:
+            if !dt_char(lx, 44) and !dt_char(lx, 41)
+                and lx.kind != DocTokKind.Newline:
+                tyb.clear()
+                if !dt_type_into(lx, tyb):
+                    return 0
+                has_ty = true
+            if dt_ellipsis(lx):
+                doc_lex_next(lx)
+                varflag = true
+        if entry_index > 0:
+            util.push_text(gen_out, ", ")
+        dt_append_span(gen_out, lx, ns, ne)
+        if has_ty:
+            util.push_text(gen_out, ": ")
+            dt_append_vec(gen_out, tyb)
+        if varflag:
+            util.push_text(gen_out, " ...")
+        entry_index += 1
+        if has_ty:
+            for j in range(pending_s.len):
+                if pcount > 0:
+                    util.push_text(params_out, ", ")
+                dt_append_span(params_out, lx, pending_s[j], pending_e[j])
+                params_out.push(32)
+                dt_append_vec(params_out, tyb)
+                pcount += 1
+            pending_s.clear()
+            pending_e.clear()
+            if pcount > 0:
+                util.push_text(params_out, ", ")
+            dt_append_span(params_out, lx, ns, ne)
+            params_out.push(32)
+            dt_append_vec(params_out, tyb)
+            if varflag:
+                util.push_text(params_out, " ...")
+            pcount += 1
+        else:
+            pending_s.push(ns)
+            pending_e.push(ne)
+        if dt_char(lx, 44):
+            doc_lex_next(lx)
+        elif dt_char(lx, 41):
+            break
+        else:
+            return 0
+    if !dt_char(lx, 41):
+        return 0
+    doc_lex_next(lx)
+    var status = 1
+    if standalone:
+        status = status | 2
+    if pending_s.len > 0:
+        status = status | 4
+    return status
+
+fn dt_parse_fn(
+    fast ref DocFast,
+    exported bool,
+    is_pure bool,
+    is_static bool,
+    is_inline bool,
+    inherited_private bool,
+    out_items vec(ref DocItem)
+) bool:
+    var lx = fast.lx
+    var start_line = line_index_line(fast.li, lx.start)
+    doc_lex_next(lx)
+    if lx.kind != DocTokKind.Ident:
+        return false
+    var name = dt_text(lx)
+    doc_lex_next(lx)
+    var has_generics = false
+    var params_buf = fast.buf_a
+    var gen_buf = fast.buf_b
+    var ty_buf = fast.buf_c
+    var extra_buf = fast.buf_d
+    params_buf.clear()
+    gen_buf.clear()
+    if dt_char(lx, 40):
+        var status = dt_group_both(lx, ty_buf, params_buf, gen_buf)
+        if (status & 1) == 0:
+            return false
+        if dt_char(lx, 40):
+            has_generics = true
+            params_buf.clear()
+            extra_buf.clear()
+            var status2 = dt_group_both(lx, ty_buf, params_buf, extra_buf)
+            if (status2 & 1) == 0 or (status2 & 6) != 0:
+                return false
+        else:
+            if (status & 6) != 0:
+                return false
+    if dt_arrow(lx):
+        return false
+    var ret_buf = extra_buf
+    var has_ret = false
+    if !dt_char(lx, 58) and !dt_word(lx, "where")
+        and lx.kind != DocTokKind.Newline and lx.kind != DocTokKind.Eof
+        and lx.kind != DocTokKind.Dedent:
+        ret_buf.clear()
+        if !dt_type_into(lx, ret_buf):
+            return false
+        has_ret = true
+    var where_part = ""
+    if dt_word(lx, "where"):
+        where_part = dt_parse_where(lx)
+        if where_part == "<error>":
+            return false
+    var body_first = 0
+    if dt_char(lx, 58):
+        doc_lex_next(lx)
+        if lx.kind != DocTokKind.Newline:
+            return false
+        doc_lex_next(lx)
+        if lx.kind != DocTokKind.Indent:
+            return false
+        doc_lex_next(lx)
+        if lx.kind != DocTokKind.Dedent and lx.kind != DocTokKind.Newline
+            and lx.kind != DocTokKind.Eof:
+            body_first = line_index_line(fast.li, lx.start)
+        var depth = 1
+        for depth > 0:
+            if lx.kind == DocTokKind.Eof:
+                return false
+            if lx.kind == DocTokKind.Indent:
+                depth += 1
+            elif lx.kind == DocTokKind.Dedent:
+                depth -= 1
+            doc_lex_next(lx)
+    var sig = vec(u8)(96 + name.len + params_buf.len + gen_buf.len
+        + ret_buf.len + where_part.len)
+    sig.clear()
+    if exported:
+        util.push_text(sig, "export ")
+    if is_pure:
+        util.push_text(sig, "pure ")
+    if is_static:
+        util.push_text(sig, "static ")
+    if is_inline:
+        util.push_text(sig, "inline ")
+    util.push_text(sig, "fn ")
+    util.push_text(sig, name)
+    if has_generics:
+        sig.push(40)
+        dt_append_vec(sig, gen_buf)
+        sig.push(41)
+    sig.push(40)
+    dt_append_vec(sig, params_buf)
+    sig.push(41)
+    if has_ret:
+        sig.push(32)
+        dt_append_vec(sig, ret_buf)
+    if where_part != "":
+        util.push_text(sig, " where ")
+        util.push_text(sig, where_part)
+    var signature = sig.to_str()
+    dt_push_header(fast, start_line, body_first)
+    out_items.push(
+        make DocItem(
+            "function",
+            name,
+            signature,
+            vec(str)(0),
+            vec(str)(0),
+            vec(str)(0),
+            false,
+            vec(ref DocItem)(0),
+            !exported or inherited_private,
+            "",
+            start_line
+        )
+    )
+    return true
+
+fn dt_parse_methods(fast ref DocFast, out_items vec(ref DocItem), inherited_private bool) bool:
+    var lx = fast.lx
+    if !dt_char(lx, 58):
+        return false
+    doc_lex_next(lx)
+    if lx.kind != DocTokKind.Newline:
+        return false
+    doc_lex_next(lx)
+    if lx.kind != DocTokKind.Indent:
+        return false
+    doc_lex_next(lx)
+    for true:
+        dt_skip_newlines(lx)
+        if lx.kind == DocTokKind.Dedent:
+            doc_lex_next(lx)
+            return true
+        if lx.kind == DocTokKind.Eof:
+            return false
+        var is_pure = false
+        var is_static = false
+        var is_inline = false
+        for true:
+            if dt_word(lx, "pure"):
+                is_pure = true
+                doc_lex_next(lx)
+            elif dt_word(lx, "static"):
+                is_static = true
+                doc_lex_next(lx)
+            elif dt_word(lx, "inline"):
+                is_inline = true
+                doc_lex_next(lx)
+            else:
+                break
+        if !dt_word(lx, "fn"):
+            return false
+        if !dt_parse_fn(
+            fast,
+            false,
+            is_pure,
+            is_static,
+            is_inline,
+            inherited_private,
+            out_items
+        ):
+            return false
+
+fn dt_parse_struct(fast ref DocFast, exported bool, out_items vec(ref DocItem)) bool:
+    var lx = fast.lx
+    var start_line = line_index_line(fast.li, lx.start)
+    doc_lex_next(lx)
+    if lx.kind != DocTokKind.Ident:
+        return false
+    var name = dt_text(lx)
+    doc_lex_next(lx)
+    var generics_text = ""
+    if dt_char(lx, 40):
+        fast.buf_a.clear()
+        fast.buf_b.clear()
+        var gstatus = dt_group_both(lx, fast.buf_c, fast.buf_a, fast.buf_b)
+        if (gstatus & 1) == 0 or (gstatus & 2) != 0:
+            return false
+        var gb = vec(u8)(fast.buf_b.len + 2)
+        gb.clear()
+        gb.push(40)
+        dt_append_vec(gb, fast.buf_b)
+        gb.push(41)
+        generics_text = gb.to_str()
+    if !dt_char(lx, 58):
+        return false
+    doc_lex_next(lx)
+    if lx.kind != DocTokKind.Newline:
+        return false
+    doc_lex_next(lx)
+    if lx.kind != DocTokKind.Indent:
+        return false
+    doc_lex_next(lx)
+    var names = vec(str)(0)
+    var values = vec(str)(0)
+    var body_first = 0
+    for true:
+        dt_skip_newlines(lx)
+        if lx.kind == DocTokKind.Dedent:
+            doc_lex_next(lx)
+            break
+        if lx.kind == DocTokKind.Eof or lx.kind != DocTokKind.Ident:
+            return false
+        if body_first == 0:
+            body_first = line_index_line(fast.li, lx.start)
+        names.push(dt_text(lx))
+        doc_lex_next(lx)
+        var tb = vec(u8)(16)
+        tb.clear()
+        if !dt_type_into(lx, tb):
+            return false
+        values.push(tb.to_str())
+        if lx.kind == DocTokKind.Newline:
+            doc_lex_next(lx)
+        elif lx.kind != DocTokKind.Dedent:
+            return false
+    var signature = export_prefix(exported) + "type " + name + generics_text
+    var item = make DocItem(
+        "type",
+        name,
+        signature,
+        names,
+        values,
+        vec(str)(0),
+        false,
+        vec(ref DocItem)(0),
+        !exported,
+        "",
+        start_line
+    )
+    dt_push_header(fast, start_line, body_first)
+    out_items.push(item)
+    return true
+
+fn dt_parse_enum(fast ref DocFast, exported bool, out_items vec(ref DocItem)) bool:
+    var lx = fast.lx
+    var start_line = line_index_line(fast.li, lx.start)
+    doc_lex_next(lx)
+    if lx.kind != DocTokKind.Ident:
+        return false
+    var name = dt_text(lx)
+    doc_lex_next(lx)
+    var generics_text = ""
+    if dt_char(lx, 40):
+        fast.buf_a.clear()
+        fast.buf_b.clear()
+        var gstatus = dt_group_both(lx, fast.buf_c, fast.buf_a, fast.buf_b)
+        if (gstatus & 1) == 0 or (gstatus & 2) != 0:
+            return false
+        var gb = vec(u8)(fast.buf_b.len + 2)
+        gb.clear()
+        gb.push(40)
+        dt_append_vec(gb, fast.buf_b)
+        gb.push(41)
+        generics_text = gb.to_str()
+    if !dt_char(lx, 58):
+        return false
+    doc_lex_next(lx)
+    if lx.kind != DocTokKind.Newline:
+        return false
+    doc_lex_next(lx)
+    if lx.kind != DocTokKind.Indent:
+        return false
+    doc_lex_next(lx)
+    var names = vec(str)(0)
+    var values = vec(str)(0)
+    var body_first = 0
+    for true:
+        dt_skip_newlines(lx)
+        if lx.kind == DocTokKind.Dedent:
+            doc_lex_next(lx)
+            break
+        if lx.kind == DocTokKind.Eof or lx.kind != DocTokKind.Ident:
+            return false
+        if body_first == 0:
+            body_first = line_index_line(fast.li, lx.start)
+        var variant_name = dt_text(lx)
+        doc_lex_next(lx)
+        names.push(variant_name)
+        var value = variant_name
+        if dt_char(lx, 40):
+            doc_lex_next(lx)
+            var tb = vec(u8)(16)
+            tb.clear()
+            if !dt_type_into(lx, tb):
+                return false
+            if !dt_char(lx, 41):
+                return false
+            doc_lex_next(lx)
+            value = value + ": " + tb.to_str()
+        values.push(value)
+        if lx.kind == DocTokKind.Newline:
+            doc_lex_next(lx)
+        elif lx.kind != DocTokKind.Dedent:
+            return false
+    var signature = export_prefix(exported) + "enum " + name + generics_text
+    var item = make DocItem(
+        "enum",
+        name,
+        signature,
+        names,
+        values,
+        vec(str)(0),
+        false,
+        vec(ref DocItem)(0),
+        !exported,
+        "",
+        start_line
+    )
+    dt_push_header(fast, start_line, body_first)
+    out_items.push(item)
+    return true
+
+fn dt_parse_trait(fast ref DocFast, exported bool, out_items vec(ref DocItem)) bool:
+    var lx = fast.lx
+    var start_line = line_index_line(fast.li, lx.start)
+    doc_lex_next(lx)
+    if lx.kind != DocTokKind.Ident:
+        return false
+    var name = dt_text(lx)
+    doc_lex_next(lx)
+    var generics_text = ""
+    if dt_char(lx, 40):
+        fast.buf_a.clear()
+        fast.buf_b.clear()
+        var gstatus = dt_group_both(lx, fast.buf_c, fast.buf_a, fast.buf_b)
+        if (gstatus & 1) == 0 or (gstatus & 2) != 0:
+            return false
+        var gb = vec(u8)(fast.buf_b.len + 2)
+        gb.clear()
+        gb.push(40)
+        dt_append_vec(gb, fast.buf_b)
+        gb.push(41)
+        generics_text = gb.to_str()
+    var children = vec(ref DocItem)(0)
+    if !dt_parse_methods(fast, children, !exported):
+        return false
+    var body_first = 0
+    if children.len > 0:
+        body_first = children[0].start_line
+    var signature = export_prefix(exported) + "trait " + name + generics_text
+    dt_push_header(fast, start_line, body_first)
+    out_items.push(
+        make DocItem(
+            "trait",
+            name,
+            signature,
+            vec(str)(0),
+            vec(str)(0),
+            vec(str)(0),
+            false,
+            children,
+            !exported,
+            "",
+            start_line
+        )
+    )
+    return true
+
+fn dt_parse_inst(fast ref DocFast, out_items vec(ref DocItem)) bool:
+    var lx = fast.lx
+    var start_line = line_index_line(fast.li, lx.start)
+    doc_lex_next(lx)
+    if lx.kind != DocTokKind.Ident:
+        return false
+    var trait_name = dt_text(lx)
+    doc_lex_next(lx)
+    for dt_char(lx, 46):
+        doc_lex_next(lx)
+        if lx.kind != DocTokKind.Ident:
+            return false
+        trait_name = trait_name + "." + dt_text(lx)
+        doc_lex_next(lx)
+    if !dt_word(lx, "of"):
+        return false
+    doc_lex_next(lx)
+    var ty_buf = vec(u8)(16)
+    ty_buf.clear()
+    if !dt_type_into(lx, ty_buf):
+        return false
+    var ty_text = ty_buf.to_str()
+    var where_part = ""
+    if dt_word(lx, "where"):
+        where_part = dt_parse_where(lx)
+        if where_part == "<error>":
+            return false
+    var children = vec(ref DocItem)(0)
+    if !dt_parse_methods(fast, children, false):
+        return false
+    var body_first = 0
+    if children.len > 0:
+        body_first = children[0].start_line
+    var signature = "inst " + trait_name + " of " + ty_text
+    if where_part != "":
+        signature = signature + " where " + where_part
+    dt_push_header(fast, start_line, body_first)
+    out_items.push(
+        make DocItem(
+            "implementation",
+            trait_name + " for " + ty_text,
+            signature,
+            vec(str)(0),
+            vec(str)(0),
+            vec(str)(0),
+            false,
+            children,
+            false,
+            "",
+            start_line
+        )
+    )
+    return true
+
+fn dt_parse_const(fast ref DocFast, exported bool, out_items vec(ref DocItem)) bool:
+    var lx = fast.lx
+    var start_line = line_index_line(fast.li, lx.start)
+    doc_lex_next(lx)
+    if lx.kind != DocTokKind.Ident:
+        return false
+    var name = dt_text(lx)
+    doc_lex_next(lx)
+    if dt_char(lx, 58):
+        return false
+    var signature = export_prefix(exported) + "const " + name
+    if !dt_char(lx, 61) and lx.kind != DocTokKind.Newline:
+        var tb = vec(u8)(16)
+        tb.clear()
+        if !dt_type_into(lx, tb):
+            return false
+        signature = signature + " " + tb.to_str()
+    if dt_char(lx, 61):
+        doc_lex_next(lx)
+    if !dt_skip_line(lx):
+        return false
+    dt_push_header(fast, start_line, 0)
+    out_items.push(
+        make DocItem(
+            "constant",
+            name,
+            signature,
+            vec(str)(0),
+            vec(str)(0),
+            vec(str)(0),
+            false,
+            vec(ref DocItem)(0),
+            !exported,
+            "",
+            start_line
+        )
+    )
+    return true
+
+fn dt_parse_extern(fast ref DocFast, exported bool, out_items vec(ref DocItem)) bool:
+    var lx = fast.lx
+    var start_line = line_index_line(fast.li, lx.start)
+    doc_lex_next(lx)
+    var abi = "C"
+    if lx.kind == DocTokKind.Str:
+        abi = dt_text(lx)
+        doc_lex_next(lx)
+    if dt_word(lx, "from"):
+        doc_lex_next(lx)
+        if lx.kind != DocTokKind.Str:
+            return false
+        doc_lex_next(lx)
+    if dt_char(lx, 58):
+        return false
+    if !dt_word(lx, "fn"):
+        return false
+    doc_lex_next(lx)
+    if lx.kind != DocTokKind.Ident:
+        return false
+    var name = dt_text(lx)
+    doc_lex_next(lx)
+    var params_text = ""
+    if dt_char(lx, 40):
+        fast.buf_a.clear()
+        fast.buf_b.clear()
+        var pstatus = dt_group_both(lx, fast.buf_c, fast.buf_a, fast.buf_b)
+        if (pstatus & 1) == 0 or (pstatus & 4) != 0:
+            return false
+        if (pstatus & 2) != 0:
+            if fast.buf_a.len > 0:
+                util.push_text(fast.buf_a, ", ")
+            util.push_text(fast.buf_a, "...")
+        params_text = fast.buf_a.to_str()
+    var ret_text = ""
+    if lx.kind != DocTokKind.Newline and lx.kind != DocTokKind.Dedent
+        and lx.kind != DocTokKind.Eof and !dt_double_colon(lx)
+        and !dt_char(lx, 58):
+        var rb = vec(u8)(16)
+        rb.clear()
+        if !dt_type_into(lx, rb):
+            return false
+        ret_text = rb.to_str()
+    if !dt_skip_line(lx):
+        return false
+    var signature = export_prefix(exported) + "extern \"" + abi + "\" fn " + name
+        + "(" + params_text + ")"
+    if ret_text != "":
+        signature = signature + " " + ret_text
+    dt_push_header(fast, start_line, 0)
+    out_items.push(
+        make DocItem(
+            "external function",
+            name,
+            signature,
+            vec(str)(0),
+            vec(str)(0),
+            vec(str)(0),
+            false,
+            vec(ref DocItem)(0),
+            !exported,
+            "",
+            start_line
+        )
+    )
+    return true
+
+fn dt_parse_top(fast ref DocFast, out_items vec(ref DocItem)) bool:
+    var lx = fast.lx
+    dt_skip_newlines(lx)
+    if lx.kind == DocTokKind.Eof:
+        return true
+    if dt_word(lx, "use") or dt_word(lx, "import"):
+        return dt_skip_line(lx)
+    if dt_word(lx, "pro") or dt_word(lx, "group") or dt_word(lx, "test"):
+        return false
+    var exported = false
+    var is_pure = false
+    var is_static = false
+    var is_inline = false
+    for true:
+        if dt_word(lx, "export"):
+            exported = true
+            doc_lex_next(lx)
+        elif dt_word(lx, "pure"):
+            is_pure = true
+            doc_lex_next(lx)
+        elif dt_word(lx, "static"):
+            is_static = true
+            doc_lex_next(lx)
+        elif dt_word(lx, "inline"):
+            is_inline = true
+            doc_lex_next(lx)
+        else:
+            break
+    if dt_word(lx, "fn"):
+        return dt_parse_fn(
+            fast,
+            exported,
+            is_pure,
+            is_static,
+            is_inline,
+            false,
+            out_items
+        )
+    if is_pure or is_static or is_inline:
+        return false
+    if dt_word(lx, "type"):
+        return dt_parse_struct(fast, exported, out_items)
+    if dt_word(lx, "enum"):
+        return dt_parse_enum(fast, exported, out_items)
+    if dt_word(lx, "trait"):
+        return dt_parse_trait(fast, exported, out_items)
+    if dt_word(lx, "inst"):
+        return dt_parse_inst(fast, out_items)
+    if dt_word(lx, "const"):
+        return dt_parse_const(fast, exported, out_items)
+    if dt_word(lx, "extern"):
+        return dt_parse_extern(fast, exported, out_items)
+    return false
+
+fn doc_parse_fast(
+    skel ref Skeleton,
+    text str,
+    line_index ref LineIndex,
+    out_items vec(ref DocItem),
+    headers vec(ref HeaderInfo)
+) bool:
+    var lx = doc_lex_new(skel.text)
+    var fast = make DocFast(
+        lx,
+        line_index,
+        text,
+        headers,
+        vec(u8)(0),
+        vec(u8)(0),
+        vec(u8)(0),
+        vec(u8)(0)
+    )
+    for true:
+        if !dt_parse_top(fast, out_items):
+            return false
+        if lx.kind == DocTokKind.Eof:
+            break
+    assign_anchors(out_items, util.map_new(i32)())
+    return true
+
 fn collect_modules(input str) Result(vec(ref DocModule), Err):
     if !util.file_exists(input):
         return Err.Message("cannot read " + input + ": no such file or directory")
@@ -201,24 +1717,42 @@ fn collect_modules(input str) Result(vec(ref DocModule), Err):
             slug = base + "-" + util.int_text(suffix as i64)
             suffix += 1
         util.map_set(i32)(slugs, slug, 1)
-        var d = diag.diags_new()
-        var tokens = lexer.lex(0, text, d)
-        var module = parser.parse(0, tokens, d)
-        if diag.has_errors(d):
-            var paths = vec(str)(0)
-            paths.push(file)
-            var texts = vec(str)(0)
-            texts.push(text)
-            for item in range(d.items.len):
-                util.eprint(diag.render(d.items[item], paths, texts, true, false))
-            return Err.Message("cannot document " + file + ": parse errors")
-        var counter = make Counter(0)
+        var skel = build_skeleton(text)
+        var line_index = line_index_from_skeleton(skel, text)
         var headers = vec(ref HeaderInfo)(0)
-        var line_index = line_index_new(text)
-        var items = build_items(module.items, text, line_index, counter, headers)
+        var items = vec(ref DocItem)(0)
+        var fast_ok = doc_parse_fast(skel, text, line_index, items, headers)
+        if !fast_ok:
+            var d = diag.diags_new()
+            var tokens = lexer.lex(0, skel.text, d)
+            var module = parser.parse_doc(0, tokens, d)
+            line_index = line_index_from_skeleton(skel, text)
+            if diag.has_errors(d):
+                d = diag.diags_new()
+                tokens = lexer.lex(0, text, d)
+                module = parser.parse(0, tokens, d)
+                line_index = line_index_new(text)
+            if diag.has_errors(d):
+                var paths = vec(str)(0)
+                paths.push(file)
+                var texts = vec(str)(0)
+                texts.push(text)
+                for item in range(d.items.len):
+                    util.eprint(diag.render(d.items[item], paths, texts, true, false))
+                return Err.Message("cannot document " + file + ": parse errors")
+            headers = vec(ref HeaderInfo)(0)
+            items = vec(ref DocItem)(0)
+            var counter = make Counter(0)
+            items = build_items(module.items, text, line_index, counter, headers)
         var comments = extract_comments(text)
         var first_item_line = first_item_line(items)
-        var assigned = util.map_new(str)()
+        var line_total = line_index.orig_starts.len + 2
+        var doc_lines = vec(str)(line_total)
+        for j in range(line_total):
+            doc_lines.push("")
+        var doc_has = vec(bool)(line_total)
+        for j in range(line_total):
+            doc_has.push(false)
         var module_comments = vec(str)(0)
         for c in range(comments.len):
             var comment = comments[c]
@@ -232,17 +1766,17 @@ fn collect_modules(input str) Result(vec(ref DocModule), Err):
             var owner = body_owner(comment, headers)
             if owner < 0:
                 owner = leading_owner(comment, headers)
-            if owner >= 0:
-                var key = util.int_text(owner as i64)
-                var existing = util.map_get_or(str)(assigned, key, "")
-                if util.map_has(str)(assigned, key):
+            if owner >= 0 and owner < doc_lines.len:
+                var existing = doc_lines[owner]
+                if doc_has[owner]:
                     existing = existing + "\n"
-                util.map_set(str)(assigned, key, existing + join_lines(comment.lines))
+                doc_lines[owner] = existing + join_lines(comment.lines)
+                doc_has[owner] = true
             elif first_item_line == 0 or comment.start_line < first_item_line:
                 if module_comments.len > 0:
                     module_comments.push("")
                 append_lines(module_comments, comment.lines)
-        apply_docs(items, assigned)
+        apply_docs(items, doc_lines, doc_has)
         var description = vec(str)(0)
         var license = ""
         var copyright = ""
@@ -410,7 +1944,23 @@ fn line_index_new(text str) ref LineIndex:
     for i in range(text.len):
         if p[i] == 10:
             starts.push((i + 1) as i32)
-    return make LineIndex(starts)
+    return make LineIndex(starts, starts, starts)
+
+fn line_index_from_skeleton(sk ref Skeleton, original str) ref LineIndex:
+    var starts = vec(i32)(0)
+    starts.push(0)
+    var text = sk.text
+    var p = text.ptr()
+    for i in range(text.len):
+        if p[i] == 10:
+            starts.push((i + 1) as i32)
+    var orig_starts = vec(i32)(0)
+    orig_starts.push(0)
+    var op = original.ptr()
+    for i in range(original.len):
+        if op[i] == 10:
+            orig_starts.push((i + 1) as i32)
+    return make LineIndex(starts, sk.lines, orig_starts)
 
 fn line_index_line(lines ref LineIndex, offset i32) i32:
     if lines.starts.len == 0:
@@ -423,12 +1973,14 @@ fn line_index_line(lines ref LineIndex, offset i32) i32:
             lo = mid
         else:
             hi = mid
+    if lo < lines.orig_lines.len:
+        return lines.orig_lines[lo]
     return lo + 1
 
 fn line_index_indent(lines ref LineIndex, text str, line i32) i32:
-    if line <= 0 or line > lines.starts.len:
+    if line <= 0 or line > lines.orig_starts.len:
         return 0
-    var pos = lines.starts[line - 1]
+    var pos = lines.orig_starts[line - 1]
     var count = 0
     var p = text.ptr()
     for i in range(pos, text.len):
@@ -653,6 +2205,8 @@ fn function_item(
         signature = signature + "pure "
     if function.is_static:
         signature = signature + "static "
+    if function.is_inline:
+        signature = signature + "inline "
     signature = signature + "fn " + function.name + generics_text(function.generics)
     signature = signature + "(" + params_text(function.params, false) + ")"
     if function.ret.tag != ast.TypeTag.None:
@@ -699,7 +2253,7 @@ fn simple_item(
         start
     )
 
-fn leading_indent(text str) i32:
+inline fn leading_indent(text str) i32:
     var count = 0
     var p = text.ptr()
     for i in range(text.len):
@@ -732,7 +2286,7 @@ fn assign_anchors(items vec(ref DocItem), counts ref util.Map(i32)):
             item.anchor = base + "-" + util.int_text(count as i64)
         assign_anchors(item.children, counts)
 
-fn kind_initial(kind str) str:
+inline fn kind_initial(kind str) str:
     if kind == "function" or kind == "external function":
         return "fn"
     if kind == "type":
@@ -745,7 +2299,7 @@ fn kind_initial(kind str) str:
         return "inst"
     return "const"
 
-fn kind_label(kind str) str:
+inline fn kind_label(kind str) str:
     return kind
 
 fn first_item_line(items vec(ref DocItem)) i32:
@@ -815,7 +2369,7 @@ fn extract_comments(text str) vec(ref DocComment):
         dedent_doc(comments[i].lines)
     return comments
 
-fn is_doc_space(b u8) bool:
+inline fn is_doc_space(b u8) bool:
     return b == 32 or b == 9 or b == 10 or b == 13 or b == 11 or b == 12
 
 fn dedent_doc(lines vec(str)):
@@ -836,7 +2390,7 @@ fn dedent_doc(lines vec(str)):
         else:
             lines[i] = ""
 
-fn is_bullet(line str) bool:
+inline fn is_bullet(line str) bool:
     var trimmed = string.trim_start(line)
     return util.starts_with(trimmed, "- ") or trimmed == "-"
 
@@ -883,18 +2437,18 @@ fn append_lines(out vec(str), lines vec(str)):
 fn join_lines(lines vec(str)) str:
     return string.join(lines, "\n")
 
-fn apply_docs(items vec(ref DocItem), assigned ref util.Map(str)):
+fn apply_docs(items vec(ref DocItem), doc_lines vec(str), doc_has vec(bool)):
     for i in range(items.len):
         var item = items[i]
-        var key = util.int_text(item.start_line as i64)
-        if util.map_has(str)(assigned, key):
-            var value = util.map_get_or(str)(assigned, key, "")
+        var line = item.start_line
+        if line >= 0 and line < doc_lines.len and doc_has[line]:
+            var value = doc_lines[line]
             item.has_doc = true
             if value == "":
                 item.doc = vec(str)(0)
             else:
                 item.doc = string.split(value, "\n")
-        apply_docs(item.children, assigned)
+        apply_docs(item.children, doc_lines, doc_has)
 
 fn trim_blank_lines(lines vec(str)):
     for lines.len > 0 and string.trim(lines[lines.len - 1]) == "":
@@ -908,7 +2462,7 @@ fn trim_blank_lines(lines vec(str)):
         for j in range(keep.len):
             lines.push(keep[j])
 
-fn export_prefix(exported bool) str:
+inline fn export_prefix(exported bool) str:
     if exported:
         return "export "
     return ""
@@ -983,8 +2537,7 @@ fn write_file(path str, text str) Option(str):
         + common.error_suffix(common.write_error_detail(path))
     )
 
-fn render_doc_html(lines vec(str)) str:
-    var out = vec(u8)(0)
+fn append_doc_html(out vec(u8), lines vec(str)):
     var paragraph = vec(str)(0)
     var bullets = vec(str)(0)
     var code = vec(str)(0)
@@ -1010,25 +2563,27 @@ fn render_doc_html(lines vec(str)) str:
                 flush_doc(out, paragraph, bullets, code)
             paragraph.push(trimmed)
     flush_doc(out, paragraph, bullets, code)
-    return out.to_str()
 
 fn flush_doc(out vec(u8), paragraph vec(str), bullets vec(str), code vec(str)):
     if paragraph.len > 0:
         util.push_text(out, "<p>")
-        util.push_text(out, inline_html(string.join(paragraph, " ")))
+        for i in range(paragraph.len):
+            if i > 0:
+                out.push(32)
+            append_inline_html(out, paragraph[i])
         util.push_text(out, "</p>\n")
         paragraph.clear()
     if bullets.len > 0:
         util.push_text(out, "<ul>\n")
         for i in range(bullets.len):
             util.push_text(out, "<li>")
-            util.push_text(out, inline_html(bullets[i]))
+            append_inline_html(out, bullets[i])
             util.push_text(out, "</li>\n")
         util.push_text(out, "</ul>\n")
         bullets.clear()
     if code.len > 0:
         util.push_text(out, "<pre><code>")
-        util.push_text(out, highlight_code(string.join(code, "\n")))
+        append_highlight_html(out, string.join(code, "\n"))
         util.push_text(out, "</code></pre>\n")
         code.clear()
 
@@ -1061,41 +2616,56 @@ fn doc_escape_html(text str) str:
             out.push(b)
     return out.to_str()
 
-fn append_js_string(out vec(u8), text str):
+inline fn append_js_string(out vec(u8), text str):
     out.push(34)
     var length = text.len as i32
     var p = text.ptr()
+    var run = 0
     var i = 0
     for i < length:
         var b = p[i as usize]
+        var esc = ""
+        var skip = 0
         if b == 92:
-            util.push_text(out, "\\\\")
+            esc = "\\\\"
         elif b == 34:
-            util.push_text(out, "\\\"")
+            esc = "\\\""
         elif b == 10:
-            util.push_text(out, "\\n")
+            esc = "\\n"
         elif b == 13:
-            util.push_text(out, "\\r")
+            esc = "\\r"
         elif b == 9:
-            util.push_text(out, "\\t")
+            esc = "\\t"
         elif b == 8:
-            util.push_text(out, "\\b")
+            esc = "\\b"
         elif b == 12:
-            util.push_text(out, "\\f")
+            esc = "\\f"
         elif b == 226 and i + 2 < length and p[i as usize + 1] == 128
             and (p[i as usize + 2] == 168 or p[i as usize + 2] == 169):
             if p[i as usize + 2] == 168:
-                util.push_text(out, "\\u2028")
+                esc = "\\u2028"
             else:
-                util.push_text(out, "\\u2029")
-            i += 2
+                esc = "\\u2029"
+            skip = 2
         elif b < 32:
+            if i > run:
+                util.push_range(out, text, run, i)
             util.push_text(out, "\\u00")
             out.push(hex_lower(b / 16))
             out.push(hex_lower(b % 16))
+            i += 1
+            run = i
+            continue
+        if esc != "":
+            if i > run:
+                util.push_range(out, text, run, i)
+            util.push_text(out, esc)
+            i += skip + 1
+            run = i
         else:
-            out.push(b)
-        i += 1
+            i += 1
+    if run < length:
+        util.push_range(out, text, run, length)
     out.push(34)
 
 fn js_string(text str) str:
@@ -1105,18 +2675,18 @@ fn js_string(text str) str:
     append_js_string(out, text)
     return out.to_str()
 
-fn hex_lower(value u8) u8:
+inline fn hex_lower(value u8) u8:
     if value < 10:
         return 48 + value
     return 87 + value
 
-fn is_ident_start_byte(b u8) bool:
+inline fn is_ident_start_byte(b u8) bool:
     return (b >= 65 and b <= 90) or (b >= 97 and b <= 122) or b == 95 or b >= 128
 
-fn is_ident_continue_byte(b u8) bool:
+inline fn is_ident_continue_byte(b u8) bool:
     return is_ident_start_byte(b) or (b >= 48 and b <= 57)
 
-fn is_word_space(b u8) bool:
+inline fn is_word_space(b u8) bool:
     return b == 32 or b == 9 or b == 10 or b == 13 or b == 11 or b == 12
 
 fn next_non_space_byte(data str, start i32) i32:
@@ -1128,14 +2698,15 @@ fn next_non_space_byte(data str, start i32) i32:
         return -1
     return p[i as usize] as i32
 
-fn is_operator_byte(b u8) bool:
+inline fn is_operator_byte(b u8) bool:
     return b == 43 or b == 45 or b == 42 or b == 47 or b == 37 or b == 61
         or b == 33 or b == 60 or b == 62 or b == 38 or b == 124 or b == 94
         or b == 126 or b == 63 or b == 58 or b == 59 or b == 44 or b == 46
         or b == 40 or b == 41 or b == 91 or b == 93 or b == 123 or b == 125
 
 fn is_keyword_word(word str) bool:
-    if word == "fn" or word == "pure" or word == "static" or word == "const":
+    if word == "fn" or word == "pure" or word == "static" or word == "inline"
+        or word == "const":
         return true
     if word == "type" or word == "enum" or word == "trait" or word == "inst":
         return true
@@ -1252,6 +2823,8 @@ fn is_keyword_range(p ptr(u8), start i32, end i32) bool:
         if p[start + 0] == 97 and p[start + 1] == 108 and p[start + 2] == 108 and p[start + 3] == 111 and p[start + 4] == 99:
             return true
     elif n == 6:
+        if p[start + 0] == 105 and p[start + 1] == 110 and p[start + 2] == 108 and p[start + 3] == 105 and p[start + 4] == 110 and p[start + 5] == 101:
+            return true
         if p[start + 0] == 115 and p[start + 1] == 116 and p[start + 2] == 97 and p[start + 3] == 116 and p[start + 4] == 105 and p[start + 5] == 99:
             return true
         if p[start + 0] == 114 and p[start + 1] == 101 and p[start + 2] == 116 and p[start + 3] == 117 and p[start + 4] == 114 and p[start + 5] == 110:
@@ -1311,6 +2884,8 @@ fn is_type_name_range(p ptr(u8), start i32, end i32) bool:
         if p[start + 0] == 118 and p[start + 1] == 101 and p[start + 2] == 99:
             return true
     elif n == 4:
+        if p[start + 0] == 99 and p[start + 1] == 115 and p[start + 2] == 116 and p[start + 3] == 114:
+            return true
         if p[start + 0] == 105 and p[start + 1] == 49 and p[start + 2] == 50 and p[start + 3] == 56:
             return true
         if p[start + 0] == 117 and p[start + 1] == 49 and p[start + 2] == 50 and p[start + 3] == 56:
@@ -1336,33 +2911,40 @@ fn next_non_space_ptr(p ptr(u8), length i32, start i32) i32:
         return -1
     return p[i as usize] as i32
 
-fn push_escaped_range(out vec(u8), p ptr(u8), start i32, end i32):
+inline fn push_escaped_range(out vec(u8), text str, start i32, end i32):
+    var p = text.ptr()
+    var run = start
     for i in range(start, end):
-        var b = p[i as usize]
+        var b = p[i]
+        var esc = ""
         if b == 38:
-            util.push_text(out, "&amp;")
+            esc = "&amp;"
         elif b == 60:
-            util.push_text(out, "&lt;")
+            esc = "&lt;"
         elif b == 62:
-            util.push_text(out, "&gt;")
+            esc = "&gt;"
         elif b == 34:
-            util.push_text(out, "&quot;")
+            esc = "&quot;"
         elif b == 39:
-            util.push_text(out, "&#39;")
-        else:
-            out.push(b)
+            esc = "&#39;"
+        if esc != "":
+            if i > run:
+                util.push_range(out, text, run, i)
+            util.push_text(out, esc)
+            run = i + 1
+    if run < end:
+        util.push_range(out, text, run, end)
 
-fn push_token_range(out vec(u8), class str, p ptr(u8), start i32, end i32):
+inline fn push_token_range(out vec(u8), class str, text str, start i32, end i32):
     if class != "":
         util.push_text(out, "<span class=\"tok-")
         util.push_text(out, class)
         util.push_text(out, "\">")
-    push_escaped_range(out, p, start, end)
+    push_escaped_range(out, text, start, end)
     if class != "":
         util.push_text(out, "</span>")
 
-fn highlight_code(text str) str:
-    var out = vec(u8)(0)
+fn append_highlight_html(out vec(u8), text str):
     var p = text.ptr()
     var i = 0
     var after_fn = false
@@ -1373,7 +2955,7 @@ fn highlight_code(text str) str:
             var start = i
             for i < length and p[i as usize] != 10:
                 i += 1
-            push_token_range(out, "com", p, start, i)
+            push_token_range(out, "com", text, start, i)
             after_fn = false
         elif ch == 34 or ch == 39:
             var start = i
@@ -1391,7 +2973,7 @@ fn highlight_code(text str) str:
                     break
                 else:
                     i += 1
-            push_token_range(out, "str", p, start, i)
+            push_token_range(out, "str", text, start, i)
             after_fn = false
         elif ch >= 48 and ch <= 57:
             var start = i
@@ -1406,7 +2988,7 @@ fn highlight_code(text str) str:
                     i += 1
                 else:
                     break
-            push_token_range(out, "num", p, start, i)
+            push_token_range(out, "num", text, start, i)
             after_fn = false
         elif is_ident_start_byte(ch):
             var start = i
@@ -1432,7 +3014,7 @@ fn highlight_code(text str) str:
             else:
                 after_fn = false
                 class = ""
-            push_token_range(out, class, p, start, i)
+            push_token_range(out, class, text, start, i)
         elif is_word_space(ch):
             out.push(ch)
             i += 1
@@ -1441,12 +3023,10 @@ fn highlight_code(text str) str:
             i += 1
             for i < length and is_operator_byte(p[i as usize]):
                 i += 1
-            push_token_range(out, "op", p, start, i)
+            push_token_range(out, "op", text, start, i)
             after_fn = false
-    return out.to_str()
 
-fn inline_html(text str) str:
-    var out = vec(u8)(0)
+fn append_inline_html(out vec(u8), text str):
     var p = text.ptr()
     var length = text.len as i32
     var in_code = false
@@ -1472,7 +3052,6 @@ fn inline_html(text str) str:
             out.push(b)
     if in_code:
         util.push_text(out, "</code>")
-    return out.to_str()
 
 fn render_doc_markdown(lines vec(str)) str:
     var out = vec(u8)(0)
@@ -1525,8 +3104,7 @@ fn flush_md(out vec(u8), paragraph vec(str), bullets vec(str), code vec(str), ad
             util.push_text(out, "```\n" + string.join(code, "\n") + "\n```\n\n")
         code.clear()
 
-fn item_html(item ref DocItem) str:
-    var out = vec(u8)(0)
+fn append_item_html(out vec(u8), item ref DocItem):
     var class = "doc-item"
     if item.private:
         class = "doc-item private"
@@ -1547,11 +3125,11 @@ fn item_html(item ref DocItem) str:
     if item.private:
         util.push_text(out, "<span class=\"badge\">private</span>\n")
     util.push_text(out, "<pre class=\"signature\"><code>")
-    util.push_text(out, highlight_code(item.signature))
+    append_highlight_html(out, item.signature)
     util.push_text(out, "</code></pre>\n")
     if item.has_doc:
         util.push_text(out, "<div class=\"prose\">")
-        util.push_text(out, render_doc_html(item.doc))
+        append_doc_html(out, item.doc)
         util.push_text(out, "</div>\n")
     if item.detail_names.len > 0:
         util.push_text(out, "<ul class=\"members\">\n")
@@ -1563,9 +3141,8 @@ fn item_html(item ref DocItem) str:
             util.push_text(out, "</span></li>\n")
         util.push_text(out, "</ul>\n")
     for i in range(item.children.len):
-        util.push_text(out, item_html(item.children[i]))
+        append_item_html(out, item.children[i])
     util.push_text(out, "</section>\n")
-    return out.to_str()
 
 fn nav_items(items vec(ref DocItem)) str:
     var out = vec(u8)(0)
@@ -1607,6 +3184,7 @@ fn render_page(
     body    str
 ) str:
     var nav = vec(u8)(0)
+    util.reserve(nav, (1024 + modules.len * 128) as usize)
     util.push_text(nav, "<nav class=\"file-nav\">\n")
     for i in range(modules.len):
         var module = modules[i]
@@ -1654,37 +3232,52 @@ fn apply_page_tokens(
     note      str,
     search_js str
 ) str:
-    var out = vec(u8)(template.len)
-    out.clear()
+    var capacity = template.len + title.len + site.len + nav.len + body.len
+        + note.len + search_js.len + 32
+    var out = vec(u8)(0)
+    util.reserve(out, capacity)
     var p = template.ptr()
     var length = template.len as i32
     var i = 0
+    var chunk = 0
     for i < length:
         if p[i] == 64 and i + 1 < length and p[i + 1] == 64:
             if token_at(template, i, "@@TITLE@@"):
+                util.push_range(out, template, chunk, i)
                 util.push_text(out, title)
                 i += 9
+                chunk = i
             elif token_at(template, i, "@@SITE@@"):
+                util.push_range(out, template, chunk, i)
                 util.push_text(out, site)
                 i += 8
+                chunk = i
             elif token_at(template, i, "@@NAV@@"):
+                util.push_range(out, template, chunk, i)
                 util.push_text(out, nav)
                 i += 7
+                chunk = i
             elif token_at(template, i, "@@BODY@@"):
+                util.push_range(out, template, chunk, i)
                 util.push_text(out, body)
                 i += 8
+                chunk = i
             elif token_at(template, i, "@@NOTE@@"):
+                util.push_range(out, template, chunk, i)
                 util.push_text(out, note)
                 i += 8
+                chunk = i
             elif token_at(template, i, "@@SEARCH_JS@@"):
+                util.push_range(out, template, chunk, i)
                 util.push_text(out, search_js)
                 i += 13
+                chunk = i
             else:
-                out.push(p[i])
                 i += 1
         else:
-            out.push(p[i])
             i += 1
+    if chunk < length:
+        util.push_range(out, template, chunk, length)
     return out.to_str()
 
 fn write_index(output str, site str, modules vec(ref DocModule)) Option(str):
@@ -1716,6 +3309,7 @@ fn write_module(
     modules vec(ref DocModule)
 ) Option(str):
     var body = vec(u8)(0)
+    util.reserve(body, (16384 + module.items.len * 512) as usize)
     util.push_text(body, "<h1>")
     util.push_text(body, doc_escape_html(module.name))
     util.push_text(body, "</h1>\n")
@@ -1726,7 +3320,7 @@ fn write_module(
         util.push_text(body, "<header class=\"module-header\">\n")
         if module.description.len > 0:
             util.push_text(body, "<div class=\"module-doc prose\">")
-            util.push_text(body, render_doc_html(module.description))
+            append_doc_html(body, module.description)
             util.push_text(body, "</div>\n")
         if module.license != "" or module.copyright != "":
             util.push_text(body, "<div class=\"module-meta\">\n")
@@ -1742,7 +3336,7 @@ fn write_module(
         util.push_text(body, "</header>\n")
     util.push_text(body, "<div class=\"items\">\n")
     for i in range(module.items.len):
-        util.push_text(body, item_html(module.items[i]))
+        append_item_html(body, module.items[i])
     util.push_text(body, "</div>\n")
     var page = render_page(
         module.name + " — Ocelot docs", site, module, modules, body.to_str()
@@ -1807,6 +3401,7 @@ fn write_markdown_index(output str, modules vec(ref DocModule)) Option(str):
 
 fn write_search_index(output str, modules vec(ref DocModule)) Option(str):
     var text = vec(u8)(0)
+    util.reserve(text, (65536 + modules.len * 6144) as usize)
     util.push_text(text, "window.OCELOT_SEARCH = [\n")
     var first = true
     for i in range(modules.len):

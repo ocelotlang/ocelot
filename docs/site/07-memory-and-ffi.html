@@ -25,9 +25,14 @@
 <h1 id="memory-and-ffi">Memory and FFI</h1>
 <p>Ocelot uses a tracing garbage collector for <code>ref</code> values, vectors, slices, strings, channels, and other traced objects. There is no manual <code>free</code>.</p>
 <p><code>make T(...)</code> allocates a GC reference. <code>vec</code>, <code>make</code>, and string concatenation are traced automatically. <code>ptr(T)</code> is never traced.</p>
-<p>External C functions use <code>extern</code>:</p>
+<p>External C functions use <code>extern</code>. Parameters and returns that are C strings use the explicit <code>cstr</code> type (<code>const char*</code>), while Ocelot <code>str</code> values carry their length (<code>{ptr, len}</code>). Passing a <code>str</code> to a <code>cstr</code> parameter decays to its NUL-terminated pointer without copying:</p>
 <pre><code>extern &quot;C&quot; fn abs(x i32) i32 :: &quot;abs&quot;
-extern &quot;C&quot; fn snprintf(buf ptr(u8), n usize, fmt ptr(u8), ...) i32 :: &quot;snprintf&quot;</code></pre>
+extern &quot;C&quot; fn snprintf(buf ptr(u8), n usize, fmt cstr, ...) i32 :: &quot;snprintf&quot;
+
+fn main():
+    var buf = vec(u8)(32)
+    var n = snprintf(buf.ptr(), 32, &quot;value=%d&quot;, 42)
+    assert n &gt; 0</code></pre>
 <p>Uniform call syntax works on values and modules. A leading <code>:</code> marks a compiler builtin:</p>
 <pre><code>:immix.collect()
 var args = :io.argv()
