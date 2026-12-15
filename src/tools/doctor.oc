@@ -140,22 +140,18 @@ fn command_line_ex(program str, args vec(str)) str:
     var command = common.quote(program)
     for i in range(args.len):
         command = command + " " + common.quote(args[i])
-    match process.output(command + " 2>/dev/null"):
-        Fine(result):
-            if result.status != 0:
-                return ""
-            var line = first_line(result.text)
-            if line != "":
-                return line
-        Err(_):
-            return ""
-    match process.output(command + " 2>&1"):
-        Fine(result):
-            if result.status != 0:
-                return ""
-            return first_line(result.text)
-        Err(_):
-            return ""
+    var result = process.output(command + " 2>/dev/null") else:
+        return ""
+    if result.status != 0:
+        return ""
+    var line = first_line(result.text)
+    if line != "":
+        return line
+    var result = process.output(command + " 2>&1") else:
+        return ""
+    if result.status != 0:
+        return ""
+    return first_line(result.text)
 
 fn command_line(program str, args vec(str)) str:
     return command_line_ex(program, args)

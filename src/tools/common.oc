@@ -161,29 +161,23 @@ fn error_detail(text str) str:
     return trimmed
 
 export fn read_error_detail(path str) str:
-    match process.output("cat " + quote(path) + " 2>&1 1>/dev/null"):
-        Fine(value):
-            return error_detail(value.text)
-        Err(_):
-            return ""
+    var value = process.output("cat " + quote(path) + " 2>&1 1>/dev/null") else:
+        return ""
+    return error_detail(value.text)
 
 export fn write_error_detail(path str) str:
-    match process.output("sh -c " + quote(": >> " + quote(path)) + " 2>&1"):
-        Fine(value):
-            if value.status == 0:
-                return ""
-            return error_detail(value.text)
-        Err(_):
-            return ""
+    var value = process.output("sh -c " + quote(": >> " + quote(path)) + " 2>&1") else:
+        return ""
+    if value.status == 0:
+        return ""
+    return error_detail(value.text)
 
 export fn dir_error_detail(path str) str:
-    match process.output("ls -1A " + quote(path) + " 2>&1"):
-        Fine(value):
-            if value.status == 0:
-                return ""
-            return error_detail(value.text)
-        Err(_):
-            return ""
+    var value = process.output("ls -1A " + quote(path) + " 2>&1") else:
+        return ""
+    if value.status == 0:
+        return ""
+    return error_detail(value.text)
 
 export fn error_suffix(detail str) str:
     if detail == "":

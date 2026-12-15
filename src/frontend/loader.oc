@@ -579,29 +579,27 @@ fn check_qualified(l ref Loader, name str, sp ast.Span) bool:
         return true
     var alias = util.str_sub(name, 0, dot)
     var item = util.str_sub(name, dot + 1, name.len as i32)
-    match util.map_get(ref ImportInfo)(l.imports, alias):
-        None:
-            return true
-        Some(info):
-            if info.failed:
-                return false
-            if util.map_has(str)(info.exported, item):
-                return true
-            if util.map_has(i32)(info.all, item):
-                diag.error(
-                    l.d,
-                    "E0402",
-                    "`" + item + "` is private to module `" + alias + "`",
-                    sp
-                )
-            else:
-                diag.error(
-                    l.d,
-                    "E0402",
-                    "module `" + alias + "` has no item `" + item + "`",
-                    sp
-                )
-            return false
+    var info = util.map_get(ref ImportInfo)(l.imports, alias) else:
+        return true
+    if info.failed:
+        return false
+    if util.map_has(str)(info.exported, item):
+        return true
+    if util.map_has(i32)(info.all, item):
+        diag.error(
+            l.d,
+            "E0402",
+            "`" + item + "` is private to module `" + alias + "`",
+            sp
+        )
+    else:
+        diag.error(
+            l.d,
+            "E0402",
+            "module `" + alias + "` has no item `" + item + "`",
+            sp
+        )
+    return false
     return true
 
 fn trait_ref(l ref Loader, name str, sp ast.Span) str:
@@ -849,29 +847,27 @@ fn expr(l ref Loader, e ref ast.Expr):
                         e.a = ast.expr_var("gc", sp)
                         e.list = ast.expr_vec()
                         return
-                    match util.map_get(str)(info.exported, name):
-                        Some(qualified):
-                            e.a = ast.expr_var(qualified, e.a.span)
-                        None:
-                            if util.map_has(i32)(info.all, name):
-                                diag.error(
-                                    l.d,
-                                    "E0402",
-                                    "`" + name + "` is private to module `" + root + "`",
-                                    e.span
-                                )
-                            else:
-                                diag.error(
-                                    l.d,
-                                    "E0402",
-                                    "module `" + root + "` has no item `" + name + "`",
-                                    e.span
-                                )
-                            var sp2 = e.span
-                            e.tag = ast.ExprTag.Call
-                            e.a = ast.expr_var("gc", sp2)
-                            e.list = ast.expr_vec()
-                            return
+                    var qualified = util.map_get(str)(info.exported, name) else:
+                        if util.map_has(i32)(info.all, name):
+                            diag.error(
+                                l.d,
+                                "E0402",
+                                "`" + name + "` is private to module `" + root + "`",
+                                e.span
+                            )
+                        else:
+                            diag.error(
+                                l.d,
+                                "E0402",
+                                "module `" + root + "` has no item `" + name + "`",
+                                e.span
+                            )
+                        var sp2 = e.span
+                        e.tag = ast.ExprTag.Call
+                        e.a = ast.expr_var("gc", sp2)
+                        e.list = ast.expr_vec()
+                        return
+                    e.a = ast.expr_var(qualified, e.a.span)
                 None:
                     pass
     if e.tag == ast.ExprTag.Member and e.a.tag == ast.ExprTag.Var:
