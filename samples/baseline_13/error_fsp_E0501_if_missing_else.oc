@@ -1,0 +1,7 @@
+pro bad(flag bool):
+    state Start:
+        if flag:
+            stop
+
+fn main():
+    pass

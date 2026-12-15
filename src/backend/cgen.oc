@@ -72,6 +72,7 @@ export fn emit_c(
     line(ctx, "#endif")
     line(ctx, "")
     emit_types(ctx)
+    emit_eq_helpers(ctx)
     emit_descriptors(ctx)
     emit_externs(ctx)
     emit_prototypes(ctx, m)
@@ -259,6 +260,116 @@ fn direct_ty_deps(ctx ref Context, ty i32, out vec(i32)):
             add_unique(out, 1000000 + n.n)
     elif n.kind == types.TyKind.Array:
         direct_ty_deps(ctx, n.a, out)
+
+fn eq_helper_name(ctx ref Context, ty i32) str:
+    var n = types.node(ctx.p.ts, ty)
+    if n.kind == types.TyKind.Struct:
+        return "oc_eq_" + ctx.p.structs[n.n].c_name
+    if n.kind == types.TyKind.Enum:
+        return "oc_eq_" + ctx.p.enums[n.n].c_name
+    return ""
+
+fn eq_expr(ctx ref Context, ty i32, left str, right str) str:
+    var n = types.node(ctx.p.ts, ty)
+    if n.kind == types.TyKind.Str:
+        return "oc_str_eq(" + left + ", " + right + ")"
+    if n.kind == types.TyKind.Struct:
+        var s = ctx.p.structs[n.n]
+        var out = "true"
+        for i in range(s.fields.len):
+            var part = eq_expr(
+                ctx,
+                s.fields[i].ty,
+                left + "." + s.fields[i].name,
+                right + "." + s.fields[i].name
+            )
+            out = "(" + out + " && " + part + ")"
+        return out
+    if n.kind == types.TyKind.Enum:
+        var e = ctx.p.enums[n.n]
+        if enum_has_payload(e):
+            return "oc_eq_" + e.c_name + "(" + left + ", " + right + ")"
+        return "((" + left + ") == (" + right + "))"
+    if n.kind == types.TyKind.Ref or n.kind == types.TyKind.Ptr
+        or n.kind == types.TyKind.Vector or n.kind == types.TyKind.Slice
+        or n.kind == types.TyKind.Future or n.kind == types.TyKind.Chan
+        or n.kind == types.TyKind.Atomic or n.kind == types.TyKind.Lock:
+        return "((" + left + ") == (" + right + "))"
+    if n.kind == types.TyKind.Void or n.kind == types.TyKind.Never:
+        return "true"
+    return "((" + left + ") == (" + right + "))"
+
+fn emit_eq_helpers(ctx ref Context):
+    var any = false
+    for i in range(ctx.p.structs.len):
+        var s = ctx.p.structs[i]
+        line(
+            ctx,
+            "static bool oc_eq_" + s.c_name + "(" + s.c_name + " a, "
+            + s.c_name + " b);"
+        )
+        any = true
+    for i in range(ctx.p.enums.len):
+        var e = ctx.p.enums[i]
+        if enum_has_payload(e):
+            line(
+                ctx,
+                "static bool oc_eq_" + e.c_name + "(" + e.c_name + " a, "
+                + e.c_name + " b);"
+            )
+            any = true
+    if !any:
+        return
+    line(ctx, "")
+    for i in range(ctx.p.structs.len):
+        var s = ctx.p.structs[i]
+        line(
+            ctx,
+            "static bool oc_eq_" + s.c_name + "(" + s.c_name + " a, "
+            + s.c_name + " b) {"
+        )
+        var expr = "true"
+        for j in range(s.fields.len):
+            var part = eq_expr(
+                ctx,
+                s.fields[j].ty,
+                "a." + s.fields[j].name,
+                "b." + s.fields[j].name
+            )
+            expr = "(" + expr + " && " + part + ")"
+        line(ctx, "  return " + expr + ";")
+        line(ctx, "}")
+        line(ctx, "")
+    for i in range(ctx.p.enums.len):
+        var e = ctx.p.enums[i]
+        if !enum_has_payload(e):
+            continue
+        line(
+            ctx,
+            "static bool oc_eq_" + e.c_name + "(" + e.c_name + " a, "
+            + e.c_name + " b) {"
+        )
+        line(ctx, "  if (a.tag != b.tag) return false;")
+        line(ctx, "  switch (a.tag) {")
+        for j in range(e.variants.len):
+            var v = e.variants[j]
+            if v.payload < 0:
+                continue
+            var field = "value.v" + util.int_text(j as i64)
+            line(ctx, "    case " + util.int_text(v.tag as i64) + ":")
+            line(
+                ctx,
+                "      return " + eq_expr(
+                    ctx,
+                    v.payload,
+                    "a." + field,
+                    "b." + field
+                ) + ";"
+            )
+        line(ctx, "    default: return true;")
+        line(ctx, "  }")
+        line(ctx, "}")
+        line(ctx, "")
 
 fn emit_descriptors(ctx ref Context):
     var p = ctx.p
@@ -749,11 +860,28 @@ fn emit_inst(ctx ref Context, f ref ir.Function, ins ref ir.Inst):
                 + util.int_text(ins.b as i64) + ");"
             )
     elif ins.tag == ir.IrTag.Cmp:
-        line(
-            ctx,
-            "  v" + util.int_text(ins.dst as i64) + " = (v" + util.int_text(ins.a as i64)
-            + " " + bin_op(ins.op) + " v" + util.int_text(ins.b as i64) + ");"
-        )
+        var eq_helper = ""
+        if ins.op == ast.Op.Eq or ins.op == ast.Op.Ne:
+            var tn = types.node(ctx.p.ts, ins.ty)
+            if tn.kind == types.TyKind.Enum and enum_has_payload(ctx.p.enums[tn.n]):
+                eq_helper = "oc_eq_" + ctx.p.enums[tn.n].c_name
+            elif tn.kind == types.TyKind.Struct:
+                eq_helper = "oc_eq_" + ctx.p.structs[tn.n].c_name
+        if eq_helper != "":
+            var eq_call = eq_helper + "(v" + util.int_text(ins.a as i64) + ", v"
+                + util.int_text(ins.b as i64) + ")"
+            if ins.op == ast.Op.Ne:
+                eq_call = "!(" + eq_call + ")"
+            line(
+                ctx,
+                "  v" + util.int_text(ins.dst as i64) + " = " + eq_call + ";"
+            )
+        else:
+            line(
+                ctx,
+                "  v" + util.int_text(ins.dst as i64) + " = (v" + util.int_text(ins.a as i64)
+                + " " + bin_op(ins.op) + " v" + util.int_text(ins.b as i64) + ");"
+            )
     elif ins.tag == ir.IrTag.Un:
         var op = "!"
         if ins.unop == ast.UnOp.Neg:

@@ -1,0 +1,32 @@
+type Box(T):
+    value T
+
+fn identity(T)(value T) T:
+    return value
+
+fn apply(T, U)(value T, f fn(T) U) U:
+    return f(value)
+
+fn double(x i32) i32:
+    return x * 2
+
+fn add(a i32, b i32) i32:
+    return a + b
+
+fn fold_pair(T, F)(a T, b T, f F) T where F: fn(T, T) T:
+    return f(a, b)
+
+test "generic inference and function values":
+    assert identity(5) == 5
+    assert identity(str)("x") == "x"
+    assert identity(_)(7) == 7
+    assert apply(4, double) == 8
+    assert fold_pair(3, 4, add) == 7
+    var box = Box(i32)(9)
+    assert box.value == 9
+    var inferred = Box("hi")
+    assert inferred.value == "hi"
+    var f fn(i32) i32 = double
+    assert f(6) == 12
+    var g = apply(i32, i32)(5, f)
+    assert g == 10

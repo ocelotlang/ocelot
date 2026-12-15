@@ -1,0 +1,58 @@
+fn early_defers(n i32, order vec(i32)) i32:
+    defer:
+        order.push(1)
+    if n == 0:
+        return 10
+    defer:
+        order.push(2)
+    return 20
+
+fn loop_defers(order vec(i32)) i32:
+    var total = 0
+    for i in range(4):
+        defer:
+            order.push(i)
+        if i == 1:
+            continue
+        if i == 3:
+            break
+        total += i
+    return total
+
+test "defer order, returns, break and continue":
+    var order = vec(i32)(0)
+    assert early_defers(0, order) == 10
+    assert order.len == 1 and order[0] == 1
+    order.clear()
+    assert early_defers(1, order) == 20
+    assert order.len == 2
+    assert order[0] == 2 and order[1] == 1
+    order.clear()
+    assert loop_defers(order) == 2
+    assert order.len == 4
+    assert order[0] == 0
+    assert order[1] == 1
+    assert order[2] == 2
+    assert order[3] == 3
+
+    var n = 0
+    for n < 5:
+        n += 1
+    assert n == 5
+    var sum = 0
+    for i in range(10):
+        if i % 2 == 0:
+            continue
+        if i > 7:
+            break
+        sum += i
+    assert sum == 1 + 3 + 5 + 7
+
+    var lock = lock(i32)(5)
+    with lock as value:
+        value += 2
+    assert lock.get() == 7
+    assert lock.update(fn_add_one) == 8
+
+fn fn_add_one(x i32) i32:
+    return x + 1

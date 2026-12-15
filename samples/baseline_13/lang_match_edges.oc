@@ -1,0 +1,67 @@
+enum Inner:
+    One(i32)
+    Two
+
+type Entry:
+    n i32
+    label str
+
+enum Outer:
+    Wrap(Inner)
+    Pair(Entry)
+    Empty
+
+fn classify(value Outer) i32:
+    match value:
+        Wrap(One(n)):
+            return n
+        Wrap(Two):
+            return -1
+        Pair(entry):
+            return entry.n
+        Empty:
+            return 0
+
+test "match control flow and non-exhaustive fallthrough":
+    var touched = 0
+    match Outer.Empty:
+        Wrap(_):
+            touched = 1
+    assert touched == 0
+
+    var result = 0
+    match Outer.Wrap(Inner.One(9)):
+        Wrap(One(n)):
+            result = n
+        Wrap(Two):
+            result = -1
+        Pair(_):
+            result = 2
+        Empty:
+            result = 3
+    assert result == 9
+
+    assert classify(Outer.Wrap(Inner.One(7))) == 7
+    assert classify(Outer.Wrap(Inner.Two)) == -1
+    assert classify(Outer.Pair(Entry(4, "x"))) == 4
+    assert classify(Outer.Empty) == 0
+
+    var value Outer = Outer.Wrap(Inner.One(3))
+    if value is Wrap(One(n)):
+        assert n == 3
+    elif value is Empty:
+        assert false
+    else:
+        assert false
+
+    var nested = Some(Some(5))
+    if nested is Some(Some(v)):
+        assert v == 5
+    else:
+        assert false
+
+    var matched = false
+    match Outer.Empty:
+        _:
+            matched = true
+    assert matched

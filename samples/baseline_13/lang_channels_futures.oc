@@ -1,0 +1,49 @@
+fn square(x i32) i32:
+    return x * x
+
+fn noop():
+    pass
+
+fn branch_join(flag bool) i32:
+    var f = spawn square(6)
+    if flag:
+        return f.join()
+    else:
+        return f.join()
+
+test "channels, futures, and branch joins":
+    var f = spawn square(5)
+    assert f.join() == 25
+    assert branch_join(true) == 36
+    assert branch_join(false) == 36
+    spawn noop()
+
+    var c = chan(i32)(3)
+    c.send(10)
+    c.send(20)
+    assert c.len == 2
+    c.close()
+    var a = c.recv() else:
+        assert false
+        return
+    var b = c.recv() else:
+        assert false
+        return
+    assert a == 10 and b == 20
+    match c.recv():
+        Some(_):
+            assert false
+        None:
+            assert true
+
+    var alias = c
+    match alias.recv():
+        Some(_):
+            assert false
+        None:
+            assert true
+
+    var total = 0
+    par for i in range(100) reduce (+: total):
+        total += 1
+    assert total == 100

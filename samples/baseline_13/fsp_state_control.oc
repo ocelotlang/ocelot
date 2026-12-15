@@ -1,0 +1,78 @@
+enum Msg:
+    Num(i32)
+
+pro sender(out send chan(Msg)):
+    state Start:
+        go Walk(0)
+
+    state Walk(n i32):
+        if n < 3:
+            go Step(n)
+        elif n == 3:
+            go Done()
+        else:
+            go Done
+
+    state Step(n i32):
+        on out.send(Msg.Num(n)):
+            go Walk(n + 1)
+
+    state Done:
+        stop
+
+pro control(out send chan(Msg)):
+    state Start:
+        var opt = Some(2)
+        var value = opt else:
+            go Done
+        var tag = Msg.Num(value)
+        match tag:
+            Num(n):
+                go Loop(n)
+
+    state Loop(n i32):
+        if n == 0:
+            go Done
+        go Emit(n)
+
+    state Emit(n i32):
+        on out.send(Msg.Num(n)):
+            go Loop(n - 1)
+
+    state Done:
+        stop
+
+test "state control flow, go forms, and loops":
+    var out = chan(Msg)(1)
+    var f = spawn sender(out)
+    for expected in range(3):
+        var got = out.recv() else:
+            assert false
+        match got:
+            Num(value):
+                assert value == expected
+    match out.recv():
+        Some(_):
+            assert false
+        None:
+            pass
+    f.join()
+
+    var c = chan(Msg)(1)
+    var g = spawn control(c)
+    var first = c.recv() else:
+        assert false
+    match first:
+        Num(value):
+            assert value == 2
+    var second = c.recv() else:
+        assert false
+    match second:
+        Num(value):
+            assert value == 1
+    match c.recv():
+        Some(_):
+            assert false
+        None:
+            pass
+    g.join()

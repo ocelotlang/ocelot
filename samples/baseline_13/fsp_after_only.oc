@@ -1,0 +1,27 @@
+pro timer():
+    state Wait:
+        after 5:
+            stop
+
+pro timer_ms(ms i64):
+    state Wait:
+        after ms:
+            stop
+
+group timed():
+    run:
+        t = timer()
+        u = timer_ms(2)
+    check:
+        :fsp.deadlock_free()
+        :fsp.terminates()
+        :fsp.reachable(t.Wait)
+        :fsp.reachable(u.Wait)
+
+test "waiting state with only an after clause":
+    var f = spawn timed()
+    f.join()
+
+test "after accepts i64 expressions":
+    var f = spawn timer_ms(1)
+    f.join()

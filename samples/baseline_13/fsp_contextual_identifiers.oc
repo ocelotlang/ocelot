@@ -1,0 +1,115 @@
+type Box:
+    state i32
+    on str
+    after i32
+    closed bool
+    hold i32
+    ignore i32
+    go i32
+    stop i32
+    link i32
+    run i32
+    check i32
+    recv i32
+    send i32
+    pro i32
+    group i32
+
+fn state(x i32) i32:
+    return x + 1
+
+fn on(x i32) i32:
+    return x + 2
+
+fn after(x i32) i32:
+    return x + 3
+
+fn closed(x i32) i32:
+    return x + 4
+
+fn hold(x i32) i32:
+    return x + 5
+
+fn ignore(x i32) i32:
+    return x + 6
+
+fn go(x i32) i32:
+    return x + 7
+
+fn stop(x i32) i32:
+    return x + 8
+
+fn link(x i32) i32:
+    return x + 9
+
+fn run(x i32) i32:
+    return x + 10
+
+fn check(x i32) i32:
+    return x + 11
+
+fn recv(x i32) i32:
+    return x + 12
+
+fn send(x i32) i32:
+    return x + 13
+
+fn pro(x i32) i32:
+    return x + 14
+
+fn group(x i32) i32:
+    return x + 15
+
+test "contextual fsp words remain ordinary identifiers":
+    assert state(1) == 2
+    assert on(1) == 3
+    assert after(1) == 4
+    assert closed(1) == 5
+    assert hold(1) == 6
+    assert ignore(1) == 7
+    assert go(1) == 8
+    assert stop(1) == 9
+    assert link(1) == 10
+    assert run(1) == 11
+    assert check(1) == 12
+    assert recv(1) == 13
+    assert send(1) == 14
+    assert pro(1) == 15
+    assert group(1) == 16
+
+    var state = 10
+    var on = 20
+    var after = 30
+    var closed = true
+    var hold = 40
+    var ignore = 50
+    var go = 60
+    var stop = 70
+    var link = 80
+    var run = 90
+    var check = 100
+    var recv = 110
+    var send = 120
+    var pro = 130
+    var group = 140
+    assert state + on + after + hold + ignore == 150
+    assert go + stop + link + run + check == 400
+    assert recv + send + pro + group == 500
+    assert closed
+
+    var box = Box(1, "two", 3, true, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15)
+    assert box.state == 1
+    assert box.on == "two"
+    assert box.after == 3
+    assert box.closed
+    assert box.hold == 5
+    assert box.ignore == 6
+    assert box.go == 7
+    assert box.stop == 8
+    assert box.link == 9
+    assert box.run == 10
+    assert box.check == 11
+    assert box.recv == 12
+    assert box.send == 13
+    assert box.pro == 14
+    assert box.group == 15

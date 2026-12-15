@@ -1,0 +1,62 @@
+enum M:
+    Hi(i32)
+    Plain
+
+pro duplicate_closed(inp recv chan(M)):
+    state S:
+        on inp:
+            Hi(n):
+                stop
+            Plain:
+                stop
+            closed:
+                stop
+            closed:
+                stop
+
+pro duplicate_variant(inp recv chan(M)):
+    state S:
+        on inp:
+            Hi(n):
+                stop
+            Hi(n):
+                stop
+            Plain:
+                stop
+            closed:
+                stop
+
+pro missing_binding(inp recv chan(M)):
+    state S:
+        on inp:
+            Hi:
+                stop
+            Plain:
+                stop
+            closed:
+                stop
+
+pro extra_binding(inp recv chan(M)):
+    state S:
+        on inp:
+            Hi(n):
+                stop
+            Plain(x):
+                stop
+            closed:
+                stop
+
+pro unknown_variant(inp recv chan(M)):
+    state S:
+        on inp:
+            Hi(n):
+                stop
+            Plain:
+                stop
+            Nope:
+                stop
+            closed:
+                stop
+
+fn main():
+    pass

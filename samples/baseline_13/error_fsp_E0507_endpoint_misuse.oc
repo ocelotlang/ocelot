@@ -1,0 +1,34 @@
+enum M:
+    Hi
+
+pro in_go(inp recv chan(M)):
+    state Start:
+        go Wait(inp)
+
+    state Wait(x chan(M)):
+        on inp:
+            Hi:
+                stop
+            closed:
+                stop
+
+pro in_after(out send chan(M)):
+    state S:
+        after out.len():
+            stop
+
+pro send_on_recv(inp recv chan(M)):
+    state S:
+        on inp.send(M.Hi):
+            stop
+
+pro recv_on_send(out send chan(M)):
+    state S:
+        on out:
+            Hi:
+                stop
+            closed:
+                stop
+
+fn main():
+    pass

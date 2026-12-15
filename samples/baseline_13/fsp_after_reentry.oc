@@ -1,0 +1,44 @@
+enum Tick:
+    Beat
+
+pro ticker(out send chan(Tick), limit i32):
+    state Start:
+        go Wait(0)
+
+    state Wait(n i32):
+        after 1:
+            go Bump(n)
+
+    state Bump(n i32):
+        if n == limit:
+            go Done
+        go Emit(n)
+
+    state Emit(n i32):
+        on out.send(Tick.Beat):
+            go Wait(n + 1)
+
+    state Done:
+        stop
+
+pro sink(inp recv chan(Tick)):
+    state Listen:
+        on inp:
+            Beat:
+                go Listen
+            closed:
+                stop
+
+group g():
+    link:
+        c = chan(Tick)(1)
+    run:
+        t = ticker(c, 2)
+        s = sink(c)
+    check:
+        :fsp.deadlock_free()
+        :fsp.terminates()
+
+test "re-entering an after state resets its timer":
+    var f = spawn g()
+    f.join()

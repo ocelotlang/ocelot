@@ -1,0 +1,40 @@
+enum M:
+    N(i32)
+
+pro sender(out send chan(M)):
+    state Start:
+        go Send(0)
+
+    state Send(n i32):
+        if n == 4:
+            out.close()
+            stop
+        go Put(n)
+
+    state Put(n i32):
+        on out.send(M.N(n)):
+            go Send(n + 1)
+
+pro receiver(inp recv chan(M)):
+    state Wait:
+        on inp:
+            N(v):
+                go Wait
+            closed:
+                stop
+
+group pair():
+    link:
+        c = chan(M)(1)
+    run:
+        s = sender(c)
+        r = receiver(c)
+    check:
+        :fsp.deadlock_free()
+        :fsp.terminates()
+        :fsp.reachable(s.Put)
+        :fsp.reachable(r.Wait)
+
+test "capacity-1 links pass the model and runtime":
+    var f = spawn pair()
+    f.join()

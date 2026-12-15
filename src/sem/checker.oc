@@ -4087,20 +4087,30 @@ fn check_stmt(ctx ref FnCtx, s ref ast.Stmt, out vec(ref typed.TStmt)):
     elif s.tag == ast.StmtTag.If:
         var start_joined = intmap_clone(ctx.joined)
         var start_alias = intmap_clone(ctx.future_alias)
+        var start_send = intmap_clone(ctx.consumed_send)
+        var start_recv = intmap_clone(ctx.consumed_recv)
         var merged_joined = intmap_clone(start_joined)
         var merged_alias = intmap_clone(start_alias)
+        var merged_send = intmap_clone(start_send)
+        var merged_recv = intmap_clone(start_recv)
         var else_body = typed.tstmt_vec()
         if s.else_body.len > 0:
             ctx.joined = intmap_clone(start_joined)
             ctx.future_alias = intmap_clone(start_alias)
+            ctx.consumed_send = intmap_clone(start_send)
+            ctx.consumed_recv = intmap_clone(start_recv)
             else_body = check_block(ctx, s.else_body)
             intmap_union(merged_joined, ctx.joined)
             intmap_union(merged_alias, ctx.future_alias)
+            intmap_union(merged_send, ctx.consumed_send)
+            intmap_union(merged_recv, ctx.consumed_recv)
         var i = s.branches.len as i32 - 1
         for i >= 0:
             var br = s.branches[i]
             ctx.joined = intmap_clone(start_joined)
             ctx.future_alias = intmap_clone(start_alias)
+            ctx.consumed_send = intmap_clone(start_send)
+            ctx.consumed_recv = intmap_clone(start_recv)
             var cond = coerce(
                 ctx,
                 check_expr(ctx, br.cond),
@@ -4110,6 +4120,8 @@ fn check_stmt(ctx ref FnCtx, s ref ast.Stmt, out vec(ref typed.TStmt)):
             var then_body = check_block(ctx, br.body)
             intmap_union(merged_joined, ctx.joined)
             intmap_union(merged_alias, ctx.future_alias)
+            intmap_union(merged_send, ctx.consumed_send)
+            intmap_union(merged_recv, ctx.consumed_recv)
             var ts = typed.tstmt_base(typed.TStmtTag.If, s.span)
             ts.cond = cond
             ts.then_body = then_body
@@ -4120,6 +4132,8 @@ fn check_stmt(ctx ref FnCtx, s ref ast.Stmt, out vec(ref typed.TStmt)):
             i -= 1
         ctx.joined = merged_joined
         ctx.future_alias = merged_alias
+        ctx.consumed_send = merged_send
+        ctx.consumed_recv = merged_recv
         for i in range(else_body.len):
             out.push(else_body[i])
     elif s.tag == ast.StmtTag.While:
@@ -4458,7 +4472,11 @@ fn check_var_stmt(ctx ref FnCtx, s ref ast.Stmt, out vec(ref typed.TStmt)):
         if declared >= 0:
             unify(ck, declared, payload_ty, s.span)
             final_ty = resolve_ty(ck, declared)
+        var saved_send = intmap_clone(ctx.consumed_send)
+        var saved_recv = intmap_clone(ctx.consumed_recv)
         var else_checked = check_block(ctx, s.else_body)
+        ctx.consumed_send = saved_send
+        ctx.consumed_recv = saved_recv
         var vid = new_var(ck, s.name, final_ty)
         define(ctx, s.name, vid)
         value = coerce(ctx, value, types.t_enum(ck.ts, vn.n), s.span)
@@ -4622,13 +4640,21 @@ fn check_match_arm(
     start_joined  ref util.IntMap,
     start_alias   ref util.IntMap,
     merged_joined ref util.IntMap,
-    merged_alias  ref util.IntMap
+    merged_alias  ref util.IntMap,
+    start_send    ref util.IntMap,
+    start_recv    ref util.IntMap,
+    merged_send   ref util.IntMap,
+    merged_recv   ref util.IntMap
 ) vec(ref typed.TStmt):
     ctx.joined = intmap_clone(start_joined)
     ctx.future_alias = intmap_clone(start_alias)
+    ctx.consumed_send = intmap_clone(start_send)
+    ctx.consumed_recv = intmap_clone(start_recv)
     var body = check_stmts(ctx, stmts)
     intmap_union(merged_joined, ctx.joined)
     intmap_union(merged_alias, ctx.future_alias)
+    intmap_union(merged_send, ctx.consumed_send)
+    intmap_union(merged_recv, ctx.consumed_recv)
     return body
 
 fn check_match(ctx ref FnCtx, s ref ast.Stmt, out vec(ref typed.TStmt)):
@@ -4647,8 +4673,12 @@ fn check_match(ctx ref FnCtx, s ref ast.Stmt, out vec(ref typed.TStmt)):
         return
     var start_joined = intmap_clone(ctx.joined)
     var start_alias = intmap_clone(ctx.future_alias)
+    var start_send = intmap_clone(ctx.consumed_send)
+    var start_recv = intmap_clone(ctx.consumed_recv)
     var merged_joined = intmap_clone(start_joined)
     var merged_alias = intmap_clone(start_alias)
+    var merged_send = intmap_clone(start_send)
+    var merged_recv = intmap_clone(start_recv)
     var info = ck.p.enums[n.n]
     var group_names = vec(str)(0)
     var group_arms = vec(ref AstArmVec)(0)
@@ -4733,7 +4763,11 @@ fn check_match(ctx ref FnCtx, s ref ast.Stmt, out vec(ref typed.TStmt)):
                     start_joined,
                     start_alias,
                     merged_joined,
-                    merged_alias
+                    merged_alias,
+                    start_send,
+                    start_recv,
+                    merged_send,
+                    merged_recv,
                 )
                 pop_scope(ctx)
                 arms.push(typed.tarm_new(variant, bindings, body, arm.span))
@@ -4755,7 +4789,11 @@ fn check_match(ctx ref FnCtx, s ref ast.Stmt, out vec(ref typed.TStmt)):
                     start_joined,
                     start_alias,
                     merged_joined,
-                    merged_alias
+                    merged_alias,
+                    start_send,
+                    start_recv,
+                    merged_send,
+                    merged_recv,
                 )
                 arms.push(typed.tarm_new(variant, typed.tbinding_vec(), body, arm.span))
             continue
@@ -4816,7 +4854,11 @@ fn check_match(ctx ref FnCtx, s ref ast.Stmt, out vec(ref typed.TStmt)):
             start_joined,
             start_alias,
             merged_joined,
-            merged_alias
+            merged_alias,
+            start_send,
+            start_recv,
+            merged_send,
+            merged_recv,
         )
         pop_scope(ctx)
         var bindings = typed.tbinding_vec()
@@ -4829,11 +4871,17 @@ fn check_match(ctx ref FnCtx, s ref ast.Stmt, out vec(ref typed.TStmt)):
             start_joined,
             start_alias,
             merged_joined,
-            merged_alias
+            merged_alias,
+            start_send,
+            start_recv,
+            merged_send,
+            merged_recv,
         )
         arms.push(typed.tarm_new(-1, typed.tbinding_vec(), body, wildcard.span))
     ctx.joined = merged_joined
     ctx.future_alias = merged_alias
+    ctx.consumed_send = merged_send
+    ctx.consumed_recv = merged_recv
     var ts = typed.tstmt_base(typed.TStmtTag.Match, s.span)
     ts.value = value
     ts.ty = n.n
@@ -5467,7 +5515,89 @@ fn vec1_type(te ref ast.TypeExpr) vec(ref ast.TypeExpr):
     out.push(te)
     return out
 
+fn fsp_scan_endpoint_te(ck ref Checker, te ref ast.TypeExpr, allow bool):
+    if te == 0 as ref ast.TypeExpr or te.tag == ast.TypeTag.None:
+        return
+    if te.tag == ast.TypeTag.Endpoint:
+        if !allow:
+            diag.error(
+                ck.d,
+                "E0507",
+                "endpoint types are only valid on `pro` or `group` parameters",
+                te.span
+            )
+        fsp_scan_endpoint_te(ck, te.inner, false)
+        return
+    fsp_scan_endpoint_te(ck, te.inner, false)
+    fsp_scan_endpoint_te(ck, te.ret, false)
+    for i in range(te.args.len):
+        fsp_scan_endpoint_te(ck, te.args[i], false)
+    for i in range(te.params.len):
+        fsp_scan_endpoint_te(ck, te.params[i], false)
+
+fn fsp_scan_endpoint_expr_te(ck ref Checker, e ref ast.Expr):
+    if e == 0 as ref ast.Expr:
+        return
+    fsp_scan_endpoint_te(ck, e.ty, false)
+    fsp_scan_endpoint_expr_te(ck, e.a)
+    fsp_scan_endpoint_expr_te(ck, e.b)
+    fsp_scan_endpoint_expr_te(ck, e.c)
+    for i in range(e.list.len):
+        fsp_scan_endpoint_expr_te(ck, e.list[i])
+
+fn fsp_scan_endpoint_stmt_te(ck ref Checker, stmts vec(ref ast.Stmt)):
+    for i in range(stmts.len):
+        var s = stmts[i]
+        fsp_scan_endpoint_te(ck, s.ty, false)
+        fsp_scan_endpoint_expr_te(ck, s.value)
+        fsp_scan_endpoint_expr_te(ck, s.target)
+        fsp_scan_endpoint_expr_te(ck, s.cond)
+        fsp_scan_endpoint_expr_te(ck, s.iter)
+        for j in range(s.list.len):
+            fsp_scan_endpoint_expr_te(ck, s.list[j])
+        fsp_scan_endpoint_stmt_te(ck, s.body)
+        for j in range(s.branches.len):
+            fsp_scan_endpoint_expr_te(ck, s.branches[j].cond)
+            fsp_scan_endpoint_stmt_te(ck, s.branches[j].body)
+        fsp_scan_endpoint_stmt_te(ck, s.else_body)
+        for j in range(s.arms.len):
+            fsp_scan_endpoint_stmt_te(ck, s.arms[j].body)
+
+fn fsp_scan_endpoint_item_te(ck ref Checker, item ref ast.Item):
+    if item.tag == ast.ItemTag.Pro or item.tag == ast.ItemTag.Group:
+        return
+    for i in range(item.generics.len):
+        fsp_scan_endpoint_te(ck, item.generics[i].value_ty, false)
+    for i in range(item.params.len):
+        fsp_scan_endpoint_te(ck, item.params[i].ty, false)
+    for i in range(item.fields.len):
+        fsp_scan_endpoint_te(ck, item.fields[i].ty, false)
+    for i in range(item.variants.len):
+        fsp_scan_endpoint_te(ck, item.variants[i].payload, false)
+    fsp_scan_endpoint_te(ck, item.ret, false)
+    fsp_scan_endpoint_te(ck, item.ty, false)
+    fsp_scan_endpoint_expr_te(ck, item.value)
+    for i in range(item.methods.len):
+        fsp_scan_endpoint_item_te(ck, item.methods[i])
+    fsp_scan_endpoint_stmt_te(ck, item.body)
+    for i in range(item.branches.len):
+        var tb = item.branches[i].block
+        for j in range(tb.items.len):
+            fsp_scan_endpoint_item_te(ck, tb.items[j])
+        fsp_scan_endpoint_stmt_te(ck, tb.stmts)
+    if item.else_block != 0 as ref ast.TopBlock:
+        for j in range(item.else_block.items.len):
+            fsp_scan_endpoint_item_te(ck, item.else_block.items[j])
+        fsp_scan_endpoint_stmt_te(ck, item.else_block.stmts)
+    fsp_scan_endpoint_stmt_te(ck, item.else_stmts)
+
+fn fsp_check_endpoint_types(ck ref Checker, m ref ast.Module):
+    for i in range(m.items.len):
+        fsp_scan_endpoint_item_te(ck, m.items[i])
+    fsp_scan_endpoint_stmt_te(ck, m.stmts)
+
 fn fsp_prepare(ck ref Checker, m ref ast.Module):
+    fsp_check_endpoint_types(ck, m)
     var items = ast.item_vec()
     for i in range(m.items.len):
         var item = m.items[i]
@@ -5926,17 +6056,78 @@ fn fsp_block_terminates(ck ref Checker, stmts vec(ref ast.Stmt)) bool:
                 terminated = true
         elif s.tag == ast.StmtTag.Match:
             var all_terms = s.arms.len > 0
+            var has_wildcard = false
             for j in range(s.arms.len):
+                if s.arms[j].pattern.tag == ast.PatternTag.Wildcard:
+                    has_wildcard = true
                 if !fsp_block_terminates(ck, s.arms[j].body):
                     all_terms = false
-            if all_terms:
+            if all_terms and has_wildcard:
                 terminated = true
         elif s.tag == ast.StmtTag.Var and s.else_body.len > 0:
             fsp_block_terminates(ck, s.else_body)
     return terminated
 
-fn fsp_check_block_path(ck ref Checker, stmts vec(ref ast.Stmt), sp ast.Span):
-    if !fsp_block_terminates(ck, stmts):
+fn fsp_typed_check_block(ck ref Checker, stmts vec(ref typed.TStmt)) bool:
+    var terminated = false
+    for i in range(stmts.len):
+        var s = stmts[i]
+        if terminated:
+            diag.error(
+                ck.d,
+                "E0502",
+                "statement after a transition on the same path",
+                s.span
+            )
+            continue
+        if s.tag == typed.TStmtTag.Go or s.tag == typed.TStmtTag.Stop:
+            terminated = true
+        elif s.tag == typed.TStmtTag.If:
+            var then_ok = fsp_typed_check_block(ck, s.then_body)
+            var else_ok = false
+            if s.else_body.len > 0:
+                else_ok = fsp_typed_check_block(ck, s.else_body)
+            if s.else_body.len > 0 and then_ok and else_ok:
+                terminated = true
+        elif s.tag == typed.TStmtTag.Match:
+            var all_terms = s.arms.len > 0
+            var wildcard = false
+            var covered = vec(bool)(0)
+            if s.ty >= 0 and s.ty < ck.p.enums.len:
+                covered = vec(bool)(ck.p.enums[s.ty].variants.len)
+            for j in range(s.arms.len):
+                var arm = s.arms[j]
+                if arm.variant < 0:
+                    wildcard = true
+                elif arm.variant < covered.len:
+                    covered[arm.variant as usize] = true
+                if !fsp_typed_check_block(ck, arm.body):
+                    all_terms = false
+            var exhaustive = wildcard
+            if !wildcard and covered.len > 0:
+                exhaustive = true
+                for k in range(covered.len):
+                    if !covered[k]:
+                        exhaustive = false
+            if all_terms and exhaustive:
+                terminated = true
+        elif s.tag == typed.TStmtTag.Var:
+            if s.unwrap != 0 as ref typed.TUnwrap:
+                if !fsp_typed_check_block(ck, s.unwrap.else_body):
+                    diag.error(
+                        ck.d,
+                        "E0501",
+                        "path does not end in `go` or `stop`",
+                        s.span
+                    )
+    return terminated
+
+fn fsp_check_typed_block_path(
+    ck    ref Checker,
+    stmts vec(ref typed.TStmt),
+    sp    ast.Span
+):
+    if !fsp_typed_check_block(ck, stmts):
         diag.error(
             ck.d,
             "E0501",
@@ -6069,8 +6260,9 @@ fn fsp_check_pro(ck ref Checker, pro_idx i32):
         if !sd.is_waiting:
             fsp_scan_disallowed_stmts(ck, sd.body)
             fsp_scan_endpoint_stmts(ck, sd.body, ep_dir, util.map_new(i32)(), true)
-            fsp_check_block_path(ck, sd.body, sd.span)
+            fsp_block_terminates(ck, sd.body)
             var body = check_stmts(ctx, sd.body)
+            fsp_check_typed_block_path(ck, body, sd.span)
             ck.p.fsp_pros[pid].states[si].body = body
         else:
             var state_disp = fsp_copy_map(defaults)
@@ -6105,7 +6297,15 @@ fn fsp_check_pro(ck ref Checker, pro_idx i32):
                             util.map_new(i32)(),
                             false
                         )
-                        fsp_check_block_path(ck, cl.body, cl.span)
+                        fsp_block_terminates(ck, cl.body)
+                        fsp_scan_disallowed_expr(ck, cl.value)
+                        fsp_scan_endpoint_expr(
+                            ck,
+                            cl.value,
+                            ep_dir,
+                            util.map_new(i32)(),
+                            false
+                        )
                         var ms = coerce(
                             ctx,
                             check_expr(ctx, cl.value),
@@ -6113,6 +6313,7 @@ fn fsp_check_pro(ck ref Checker, pro_idx i32):
                             cl.value.span
                         )
                         var abody = check_stmts(ctx, cl.body)
+                        fsp_check_typed_block_path(ck, abody, cl.span)
                         wait.after = typed.fsp_after_new(ms, abody, cl.span)
                     continue
                 if util.map_has(i32)(ep_names, cl.channel) == false:
@@ -6174,6 +6375,7 @@ fn fsp_check_pro(ck ref Checker, pro_idx i32):
                             cl.span
                         )
                     util.map_set(i32)(used_clauses, cl.channel, 1)
+                    fsp_scan_disallowed_expr(ck, cl.value)
                     fsp_scan_endpoint_expr(
                         ck,
                         cl.value,
@@ -6188,7 +6390,7 @@ fn fsp_check_pro(ck ref Checker, pro_idx i32):
                         util.map_new(i32)(),
                         false
                     )
-                    fsp_check_block_path(ck, cl.body, cl.span)
+                    fsp_block_terminates(ck, cl.body)
                     var chan_ty = ck.p.fsp_pros[pid].params[pidx].ty
                     var elem = types.node(ck.ts, chan_ty).a
                     var val = coerce(
@@ -6198,6 +6400,7 @@ fn fsp_check_pro(ck ref Checker, pro_idx i32):
                         cl.value.span
                     )
                     var sbody = check_stmts(ctx, cl.body)
+                    fsp_check_typed_block_path(ck, sbody, cl.span)
                     wait.sends.push(
                         typed.fsp_send_new(pidx, val, sbody, cl.span)
                     )
@@ -6304,7 +6507,7 @@ fn fsp_check_recv_clause(
         var ar = cl.arms[ai]
         fsp_scan_disallowed_stmts(ck, ar.body)
         fsp_scan_endpoint_stmts(ck, ar.body, ep_dir, util.map_new(i32)(), false)
-        fsp_check_block_path(ck, ar.body, ar.span)
+        fsp_block_terminates(ck, ar.body)
         push_scope(ctx)
         var binding = -1
         var payload_ty = -1
@@ -6360,6 +6563,7 @@ fn fsp_check_recv_clause(
                     ar.span
                 )
         var body = check_stmts(ctx, ar.body)
+        fsp_check_typed_block_path(ck, body, ar.span)
         pop_scope(ctx)
         arms.push(
             typed.fsp_arm_new(
@@ -7068,6 +7272,7 @@ fn fsp_action_add_expr(
         fsp_action_add_expr(e.list[i], pro, acts)
 
 fn fsp_enum_paths(
+    ck    ref Checker,
     stmts vec(ref typed.TStmt),
     pro   ref typed.FspProInfo,
     start vec(ref FspPath)
@@ -7107,7 +7312,7 @@ fn fsp_enum_paths(
                 if s.unwrap != 0 as ref typed.TUnwrap:
                     var init = vec(ref FspPath)(0)
                     init.push(fsp_clone_path(path))
-                    var epaths = fsp_enum_paths(s.unwrap.else_body, pro, init)
+                    var epaths = fsp_enum_paths(ck, s.unwrap.else_body, pro, init)
                     for k in range(epaths.len):
                         next.push(epaths[k])
         elif s.tag == typed.TStmtTag.Assign:
@@ -7138,12 +7343,12 @@ fn fsp_enum_paths(
                 fsp_action_add_expr(s.cond, pro, path.actions)
                 var tinit = vec(ref FspPath)(0)
                 tinit.push(fsp_clone_path(path))
-                var tpaths = fsp_enum_paths(s.then_body, pro, tinit)
+                var tpaths = fsp_enum_paths(ck, s.then_body, pro, tinit)
                 for k in range(tpaths.len):
                     next.push(tpaths[k])
                 var einit = vec(ref FspPath)(0)
                 einit.push(fsp_clone_path(path))
-                var epaths = fsp_enum_paths(s.else_body, pro, einit)
+                var epaths = fsp_enum_paths(ck, s.else_body, pro, einit)
                 for k in range(epaths.len):
                     next.push(epaths[k])
         elif s.tag == typed.TStmtTag.Match:
@@ -7156,10 +7361,27 @@ fn fsp_enum_paths(
                 if s.arms.len == 0:
                     next.push(path)
                     continue
+                var wildcard = false
+                var covered = vec(bool)(0)
+                if s.ty >= 0 and s.ty < ck.p.enums.len:
+                    covered = vec(bool)(ck.p.enums[s.ty].variants.len)
+                for j in range(s.arms.len):
+                    if s.arms[j].variant < 0:
+                        wildcard = true
+                    elif s.arms[j].variant < covered.len:
+                        covered[s.arms[j].variant as usize] = true
+                var exhaustive = wildcard
+                if !wildcard and covered.len > 0:
+                    exhaustive = true
+                    for k in range(covered.len):
+                        if !covered[k]:
+                            exhaustive = false
+                if !exhaustive:
+                    next.push(fsp_clone_path(path))
                 for j in range(s.arms.len):
                     var ainit = vec(ref FspPath)(0)
                     ainit.push(fsp_clone_path(path))
-                    var apaths = fsp_enum_paths(s.arms[j].body, pro, ainit)
+                    var apaths = fsp_enum_paths(ck, s.arms[j].body, pro, ainit)
                     for k in range(apaths.len):
                         next.push(apaths[k])
         else:
@@ -7169,6 +7391,7 @@ fn fsp_enum_paths(
     return current
 
 fn fsp_state_paths(
+    ck  ref Checker,
     pro ref typed.FspProInfo,
     st  ref typed.FspStateInfo
 ) vec(ref FspPath):
@@ -7176,23 +7399,23 @@ fn fsp_state_paths(
     if st.is_waiting and st.wait != 0 as ref typed.FspWaitInfo:
         var wait = st.wait
         if wait.after != 0 as ref typed.FspAfterInfo:
-            var apaths = fsp_enum_paths(wait.after.body, pro, fsp_start_paths())
+            var apaths = fsp_enum_paths(ck, wait.after.body, pro, fsp_start_paths())
             for i in range(apaths.len):
                 out.push(apaths[i])
         for ri in range(wait.recvs.len):
             var rc = wait.recvs[ri]
             for ai in range(rc.arms.len):
-                var rpaths = fsp_enum_paths(rc.arms[ai].body, pro, fsp_start_paths())
+                var rpaths = fsp_enum_paths(ck, rc.arms[ai].body, pro, fsp_start_paths())
                 for k in range(rpaths.len):
                     out.push(rpaths[k])
         for ssi in range(wait.sends.len):
             var sc = wait.sends[ssi]
             var act = fsp_action_new(1, sc.param_index, sc.value, sc.span)
-            var spaths = fsp_enum_paths(sc.body, pro, fsp_start_paths())
+            var spaths = fsp_enum_paths(ck, sc.body, pro, fsp_start_paths())
             for k in range(spaths.len):
                 out.push(fsp_path_with_action(spaths[k], act))
     else:
-        var paths = fsp_enum_paths(st.body, pro, fsp_start_paths())
+        var paths = fsp_enum_paths(ck, st.body, pro, fsp_start_paths())
         for i in range(paths.len):
             out.push(paths[i])
     return out
@@ -7244,7 +7467,7 @@ fn fsp_check_pro_lifecycle(ck ref Checker, pid i32):
         return
     var paths_by_state = vec(vec(ref FspPath))(0)
     for si in range(nstates):
-        paths_by_state.push(fsp_state_paths(pro, pro.states[si]))
+        paths_by_state.push(fsp_state_paths(ck, pro, pro.states[si]))
     var reach = fsp_bool_vec_fill(nstates, false)
     var musts = vec(vec(bool))(0)
     var mays = vec(vec(bool))(0)
@@ -7606,6 +7829,7 @@ fn fsp_check_group_model(ck ref Checker, gi i32):
                 var wait = st.wait
                 if wait.after != 0 as ref typed.FspAfterInfo:
                     var paths = fsp_enum_paths(
+                        ck,
                         wait.after.body,
                         pro,
                         fsp_start_paths()
@@ -7646,6 +7870,7 @@ fn fsp_check_group_model(ck ref Checker, gi i32):
                                 )
                                 if ai >= 0:
                                     var vpaths = fsp_enum_paths(
+                                        ck,
                                         rc.arms[ai].body,
                                         pro,
                                         fsp_start_paths()
@@ -7672,6 +7897,7 @@ fn fsp_check_group_model(ck ref Checker, gi i32):
                         var cai = fsp_find_closed_arm(rc)
                         if cai >= 0:
                             var cpaths = fsp_enum_paths(
+                                ck,
                                 rc.arms[cai].body,
                                 pro,
                                 fsp_start_paths()
@@ -7709,6 +7935,7 @@ fn fsp_check_group_model(ck ref Checker, gi i32):
                                 nv.push(nb[li][k])
                             nb[li] = nv
                             var rpaths = fsp_enum_paths(
+                                ck,
                                 rc.arms[ai].body,
                                 pro,
                                 fsp_start_paths()
@@ -7736,6 +7963,7 @@ fn fsp_check_group_model(ck ref Checker, gi i32):
                         var cai = fsp_find_closed_arm(rc)
                         if cai >= 0:
                             var cpaths = fsp_enum_paths(
+                                ck,
                                 rc.arms[cai].body,
                                 pro,
                                 fsp_start_paths()
@@ -7842,6 +8070,7 @@ fn fsp_check_group_model(ck ref Checker, gi i32):
                         continue
                     var act = fsp_action_new(1, sc.param_index, sc.value, sc.span)
                     var body_paths = fsp_enum_paths(
+                        ck,
                         sc.body,
                         pro,
                         fsp_start_paths()
@@ -7872,7 +8101,7 @@ fn fsp_check_group_model(ck ref Checker, gi i32):
                     ):
                         moved = true
             else:
-                var paths = fsp_enum_paths(st.body, pro, fsp_start_paths())
+                var paths = fsp_enum_paths(ck, st.body, pro, fsp_start_paths())
                 if fsp_emit_paths(
                     ck,
                     nodes,

@@ -1,0 +1,9 @@
+pro bad():
+    state Start:
+        go Target(1, 2)
+
+    state Target(n i32):
+        stop
+
+fn main():
+    pass

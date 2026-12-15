@@ -1,0 +1,17 @@
+enum M:
+    Hi
+
+pro bad_params(inp recv chan(M), inp recv chan(M)):
+    state S:
+        on inp:
+            Hi:
+                stop
+            closed:
+                stop
+
+pro bad_state_params(out send chan(M)):
+    state S(x i32, x i32):
+        stop
+
+fn main():
+    pass

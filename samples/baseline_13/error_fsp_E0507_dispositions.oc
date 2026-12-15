@@ -1,0 +1,20 @@
+enum M:
+    Hi
+
+pro send_disposition(out send chan(M)):
+    hold out
+    state S:
+        on out.send(M.Hi):
+            stop
+
+pro unknown_disposition(inp recv chan(M)):
+    hold missing
+    state S:
+        on inp:
+            Hi:
+                stop
+            closed:
+                stop
+
+fn main():
+    pass

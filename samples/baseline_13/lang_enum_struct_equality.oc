@@ -1,0 +1,39 @@
+enum Color:
+    Red
+    Green
+    Blue
+
+type Pair:
+    x i32
+    y str
+
+enum Inner:
+    A
+    B(i32)
+
+enum Payload:
+    Num(i32)
+    Text(str)
+    Flag(bool)
+    Ratio(f64)
+    Nested(Inner)
+    Record(Pair)
+
+test "enum and struct equality":
+    assert Color.Red == Color.Red
+    assert Color.Red != Color.Blue
+    assert Payload.Num(4) == Payload.Num(4)
+    assert Payload.Num(4) != Payload.Num(5)
+    assert Payload.Text("a") == Payload.Text("a")
+    assert Payload.Text("a") != Payload.Text("b")
+    assert Payload.Flag(true) == Payload.Flag(true)
+    assert Payload.Flag(true) != Payload.Flag(false)
+    assert Payload.Ratio(1.5) == Payload.Ratio(1.5)
+    assert Payload.Nested(Inner.B(2)) == Payload.Nested(Inner.B(2))
+    assert Payload.Nested(Inner.B(2)) != Payload.Nested(Inner.B(3))
+    assert Payload.Nested(Inner.A) != Payload.Nested(Inner.B(0))
+    assert Payload.Record(Pair(1, "a")) == Payload.Record(Pair(1, "a"))
+    assert Payload.Record(Pair(1, "a")) != Payload.Record(Pair(1, "b"))
+    assert Pair(1, "a") == Pair(1, "a")
+    assert Pair(1, "a") != Pair(2, "a")
+    assert Payload.Num(1) != Payload.Text("1")

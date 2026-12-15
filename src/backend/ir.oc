@@ -1223,7 +1223,7 @@ fn hoist_loop_vectors(
             var block = f.blocks[blocks[bi] as usize]
             for ii in range(block.insts.len):
                 var ins = block.insts[ii]
-                if ins.tag == IrTag.Copy and ins.dst == vid:
+                if ins.dst == vid:
                     invariant = false
                     break
             if !invariant:

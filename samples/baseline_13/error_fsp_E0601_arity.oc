@@ -1,0 +1,10 @@
+pro p(n i32):
+    state S:
+        stop
+
+group g():
+    run:
+        x = p(1, 2)
+
+fn main():
+    pass

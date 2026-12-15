@@ -1,0 +1,23 @@
+enum M:
+    Hi
+
+pro sender(out send chan(M)):
+    state S:
+        on out.send(M.Hi):
+            stop
+
+pro receiver(inp recv chan(M)):
+    state S:
+        on inp:
+            Hi:
+                stop
+            closed:
+                stop
+
+fn main():
+    var c = chan(M)(1)
+    var alias = c
+    var a = spawn sender(c)
+    var b = spawn sender(alias)
+    a.join()
+    b.join()

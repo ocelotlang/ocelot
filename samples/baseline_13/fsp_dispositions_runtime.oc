@@ -1,0 +1,86 @@
+enum Item:
+    Value(i32)
+
+enum Gate:
+    Open
+
+pro keeper(input recv chan(Item), gate recv chan(Gate), out send chan(Item)):
+    ignore input
+    ignore gate
+
+    state WaitGate:
+        hold input
+        on gate:
+            Open:
+                go Drain
+            closed:
+                stop
+
+    state Drain:
+        on input:
+            Value(v):
+                go Emit(v)
+            closed:
+                stop
+
+    state Emit(v i32):
+        ignore input
+        on out.send(Item.Value(v)):
+            stop
+
+pro dropper(input recv chan(Item)):
+    state Wait:
+        ignore input
+        after 5:
+            stop
+
+pro hold_default(input recv chan(Item)):
+    hold input
+    state Wait:
+        after 5:
+            stop
+
+pro override_drop(input recv chan(Item)):
+    hold input
+    state Wait:
+        ignore input
+        after 5:
+            stop
+
+test "state dispositions override pro defaults":
+    var input = chan(Item)(2)
+    var gate = chan(Gate)(1)
+    var out = chan(Item)(1)
+    input.send(Item.Value(7))
+    gate.send(Gate.Open)
+    var kf = spawn keeper(input, gate, out)
+    var got = out.recv() else:
+        assert false
+    match got:
+        Value(v):
+            assert v == 7
+    assert input.len == 0
+    input.close()
+    kf.join()
+
+    var queued = chan(Item)(2)
+    queued.send(Item.Value(1))
+    assert queued.len == 1
+    var df = spawn dropper(queued)
+    df.join()
+    assert queued.len == 0
+    queued.close()
+
+    var preserved = chan(Item)(2)
+    preserved.send(Item.Value(2))
+    var hf = spawn hold_default(preserved)
+    hf.join()
+    assert preserved.len == 1
+    preserved.close()
+
+    var dropped = chan(Item)(2)
+    dropped.send(Item.Value(3))
+    var od = spawn override_drop(dropped)
+    od.join()
+    assert dropped.len == 0
+    dropped.close()

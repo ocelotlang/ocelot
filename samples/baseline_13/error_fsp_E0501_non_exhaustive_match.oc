@@ -1,0 +1,16 @@
+enum Mode:
+    A
+    B
+
+pro bad(out send chan(Mode)):
+    state Start:
+        go Decide
+
+    state Decide:
+        var mode = Mode.A
+        match mode:
+            A:
+                stop
+
+fn main():
+    pass

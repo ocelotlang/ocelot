@@ -1,0 +1,35 @@
+enum M:
+    Hi
+
+pro p(one send chan(M), two send chan(M), explicit send chan(M)):
+    state S:
+        explicit.close()
+        one.send(M.Hi)
+        stop
+
+test "stop closes remaining send endpoints":
+    var one = chan(M)(1)
+    var two = chan(M)(1)
+    var explicit = chan(M)(1)
+    var f = spawn p(one, two, explicit)
+    f.join()
+    match one.recv():
+        Some(Hi):
+            assert true
+        None:
+            assert false
+    match one.recv():
+        Some(_):
+            assert false
+        None:
+            assert true
+    match two.recv():
+        Some(_):
+            assert false
+        None:
+            assert true
+    match explicit.recv():
+        Some(_):
+            assert false
+        None:
+            assert true

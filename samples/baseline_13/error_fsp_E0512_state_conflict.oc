@@ -1,0 +1,15 @@
+enum M:
+    Hi
+
+pro bad(inp recv chan(M)):
+    state S:
+        hold inp
+        ignore inp
+        on inp:
+            Hi:
+                stop
+            closed:
+                stop
+
+fn main():
+    pass

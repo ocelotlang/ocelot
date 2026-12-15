@@ -1,0 +1,3016 @@
+## Column-oriented dataframes with typed series, filtering, sorting,
+## grouping, joins, and CSV/JSON interop.
+##
+## SPDX-License-Identifier: GPL-3.0-only
+## (C) Navid Momtahen - 2026
+
+use std/csv
+use std/json
+use std/string
+
+## Binds the external `oc_fmt_i64` function.
+extern "C" fn oc_fmt_i64(v i64) str :: "oc_fmt_i64"
+## Binds the external `oc_fmt_f64` function.
+extern "C" fn oc_fmt_f64(v f64) str :: "oc_fmt_f64"
+
+export enum DType:
+    ## Represents a column data type.
+    Null
+    Bool
+    Int
+    Float
+    Str
+
+export enum Value:
+    ## Represents one scalar cell value.
+    Null
+    Bool(bool)
+    Int(i64)
+    Float(f64)
+    Str(str)
+
+export type Series:
+    ## A named, homogeneous column of values.
+    name   str
+    dtype  DType
+    values vec(Value)
+
+export type DataFrame:
+    ## A collection of equal-length named series.
+    columns vec(Series)
+    height  usize
+
+export type Shape:
+    ## The number of rows and columns in a frame.
+    height usize
+    width  usize
+
+export type Field:
+    ## A column name paired with its dtype.
+    name  str
+    dtype DType
+
+export enum FilterOp:
+    ## Comparison used by `filter_op`.
+    Eq
+    Ne
+    Gt
+    Ge
+    Lt
+    Le
+
+export type SortSpec:
+    ## One sort key and direction.
+    column     str
+    descending bool
+
+export enum JoinHow:
+    ## How two frames are joined.
+    Inner
+    Left
+    Right
+    Outer
+
+export enum AggOp:
+    ## Reduction applied per group.
+    Len
+    Count
+    Sum
+    Mean
+    Min
+    Max
+    First
+    Last
+    NullCount
+    NUnique
+    Median
+
+export type Agg:
+    ## A grouped aggregation definition.
+    column str
+    op     AggOp
+    alias  str
+
+export type Group:
+    ## One group of row indices sharing a key.
+    key  vec(Value)
+    rows vec(usize)
+
+export type GroupBy:
+    ## Lazy grouping of a frame by one or more key columns.
+    keys   vec(str)
+    groups vec(Group)
+    source DataFrame
+
+export fn value_to_str(value Value) str:
+    ## Formats a scalar as text; nulls become `"null"`.
+    if value is Null:
+        return "null"
+    if value is Bool(flag):
+        if flag:
+            return "true"
+        return "false"
+    if value is Int(number):
+        return oc_fmt_i64(number)
+    if value is Float(number):
+        return oc_fmt_f64(number)
+    if value is Str(text):
+        return text
+    return ""
+
+fn csv_field(value Value) str:
+    ## Formats a scalar as a CSV field; nulls become empty.
+    if value is Null:
+        return ""
+    return value_to_str(value)
+
+export fn dtype_name(dtype DType) str:
+    ## Returns the lowercase name of a dtype.
+    if dtype is Null:
+        return "null"
+    if dtype is Bool:
+        return "bool"
+    if dtype is Int:
+        return "int"
+    if dtype is Float:
+        return "float"
+    return "str"
+
+export fn value_dtype(value Value) DType:
+    ## Returns the dtype of a scalar.
+    if value is Null:
+        return DType.Null
+    if value is Bool(_):
+        return DType.Bool
+    if value is Int(_):
+        return DType.Int
+    if value is Float(_):
+        return DType.Float
+    return DType.Str
+
+export fn value_is_null(value Value) bool:
+    ## Reports whether a scalar is null.
+    if value is Null:
+        return true
+    return false
+
+fn value_is_numeric(value Value) bool:
+    if value is Int(_):
+        return true
+    if value is Float(_):
+        return true
+    return false
+
+export fn value_equal(left Value, right Value) bool:
+    ## Compares two scalars, treating ints and floats numerically.
+    if left is Null:
+        if right is Null:
+            return true
+        return false
+    if right is Null:
+        return false
+    if left is Bool(a):
+        if right is Bool(b):
+            return a == b
+        return false
+    if left is Int(a):
+        if right is Int(b):
+            return a == b
+        if right is Float(b):
+            return (a as f64) == b
+        return false
+    if left is Float(a):
+        if right is Float(b):
+            return a == b
+        if right is Int(b):
+            return a == (b as f64)
+        return false
+    if left is Str(a):
+        if right is Str(b):
+            return a == b
+        return false
+    return false
+
+fn value_rank(value Value) i32:
+    if value is Null:
+        return 0
+    if value is Bool(_):
+        return 1
+    if value is Int(_):
+        return 2
+    if value is Float(_):
+        return 2
+    return 3
+
+export fn value_compare(left Value, right Value) i32:
+    ## Orders two scalars; nulls sort before all non-null values.
+    var lr = value_rank(left)
+    var rr = value_rank(right)
+    if lr != rr:
+        if lr < rr:
+            return -1
+        return 1
+    if lr == 0:
+        return 0
+    if lr == 1:
+        var a = false
+        var b = false
+        if left is Bool(x):
+            a = x
+        if right is Bool(y):
+            b = y
+        if a == b:
+            return 0
+        if !a:
+            return -1
+        return 1
+    if lr == 2:
+        if left is Int(a):
+            if right is Int(b):
+                if a < b:
+                    return -1
+                if a > b:
+                    return 1
+                return 0
+        var a = 0.0
+        var b = 0.0
+        if left is Int(x):
+            a = x as f64
+        elif left is Float(x):
+            a = x
+        if right is Int(y):
+            b = y as f64
+        elif right is Float(y):
+            b = y
+        if a < b:
+            return -1
+        if a > b:
+            return 1
+        return 0
+    var a = ""
+    var b = ""
+    if left is Str(x):
+        a = x
+    if right is Str(y):
+        b = y
+    if a < b:
+        return -1
+    if a > b:
+        return 1
+    return 0
+
+fn infer_dtype(values vec(Value)) DType:
+    var has_bool = false
+    var has_int = false
+    var has_float = false
+    var has_str = false
+    for i in range(values.len):
+        var value = values[i]
+        if value is Bool(_):
+            has_bool = true
+        elif value is Int(_):
+            has_int = true
+        elif value is Float(_):
+            has_float = true
+        elif value is Str(_):
+            has_str = true
+    if has_str:
+        return DType.Str
+    if has_float:
+        return DType.Float
+    if has_int:
+        return DType.Int
+    if has_bool:
+        return DType.Bool
+    return DType.Null
+
+fn coerce_for_series(value Value, dtype DType) Value:
+    if value is Null:
+        return Value.Null
+    if dtype is Str:
+        if value is Str(_):
+            return value
+        return Value.Str(value_to_str(value))
+    if dtype is Int:
+        if value is Int(_):
+            return value
+        if value is Float(x):
+            return Value.Int(x as i64)
+        if value is Bool(flag):
+            if flag:
+                return Value.Int(1)
+            return Value.Int(0)
+        return Value.Null
+    if dtype is Float:
+        if value is Float(_):
+            return value
+        if value is Int(x):
+            return Value.Float(x as f64)
+        if value is Bool(flag):
+            if flag:
+                return Value.Float(1.0)
+            return Value.Float(0.0)
+        return Value.Null
+    if dtype is Bool:
+        if value is Bool(_):
+            return value
+        if value is Int(x):
+            return Value.Bool(x != 0)
+        if value is Float(x):
+            return Value.Bool(x != 0.0)
+        return Value.Null
+    return Value.Null
+
+fn coerce_values(values vec(Value), dtype DType) vec(Value):
+    var out = vec(Value)(0)
+    for i in range(values.len):
+        out.push(coerce_for_series(values[i], dtype))
+    return out
+
+export fn series(name str, values vec(Value)) Series:
+    ## Builds a series and infers its dtype from the given values.
+    var dtype = infer_dtype(values)
+    return Series(name, dtype, coerce_values(values, dtype))
+export fn new_series(name str, values vec(Value)) Series:
+    ## Alias for `series`.
+    return series(name, values)
+
+export fn series_bool(name str, values vec(bool)) Series:
+    ## Builds a boolean series.
+    var out = vec(Value)(0)
+    for i in range(values.len):
+        out.push(Value.Bool(values[i]))
+    return Series(name, DType.Bool, out)
+
+export fn series_int(name str, values vec(i64)) Series:
+    ## Builds an integer series.
+    var out = vec(Value)(0)
+    for i in range(values.len):
+        out.push(Value.Int(values[i]))
+    return Series(name, DType.Int, out)
+
+export fn series_i64(name str, values vec(i64)) Series:
+    ## Alias for `series_int`.
+    return series_int(name, values)
+
+export fn series_float(name str, values vec(f64)) Series:
+    ## Builds a floating-point series.
+    var out = vec(Value)(0)
+    for i in range(values.len):
+        out.push(Value.Float(values[i]))
+    return Series(name, DType.Float, out)
+
+export fn series_f64(name str, values vec(f64)) Series:
+    ## Alias for `series_float`.
+    return series_float(name, values)
+
+export fn series_str(name str, values vec(str)) Series:
+    ## Builds a string series.
+    var out = vec(Value)(0)
+    for i in range(values.len):
+        out.push(Value.Str(values[i]))
+    return Series(name, DType.Str, out)
+
+export fn series_bool_opt(name str, values vec(Option(bool))) Series:
+    ## Builds a nullable boolean series.
+    var out = vec(Value)(0)
+    for i in range(values.len):
+        if values[i] is Some(item):
+            out.push(Value.Bool(item))
+        else:
+            out.push(Value.Null)
+    return Series(name, DType.Bool, out)
+
+export fn series_int_opt(name str, values vec(Option(i64))) Series:
+    ## Builds a nullable integer series.
+    var out = vec(Value)(0)
+    for i in range(values.len):
+        if values[i] is Some(item):
+            out.push(Value.Int(item))
+        else:
+            out.push(Value.Null)
+    return Series(name, DType.Int, out)
+
+export fn series_float_opt(name str, values vec(Option(f64))) Series:
+    ## Builds a nullable floating-point series.
+    var out = vec(Value)(0)
+    for i in range(values.len):
+        if values[i] is Some(item):
+            out.push(Value.Float(item))
+        else:
+            out.push(Value.Null)
+    return Series(name, DType.Float, out)
+
+export fn series_str_opt(name str, values vec(Option(str))) Series:
+    ## Builds a nullable string series.
+    var out = vec(Value)(0)
+    for i in range(values.len):
+        if values[i] is Some(item):
+            out.push(Value.Str(item))
+        else:
+            out.push(Value.Null)
+    return Series(name, DType.Str, out)
+
+export fn series_len(series Series) usize:
+    ## Returns the number of cells in a series.
+    return series.values.len
+
+export fn is_empty_series(series Series) bool:
+    ## Reports whether a series has no cells.
+    return series.values.len == 0
+
+export fn series_dtype(series Series) DType:
+    ## Returns a series dtype.
+    return series.dtype
+
+export fn series_name(series Series) str:
+    ## Returns a series name.
+    return series.name
+
+export fn series_to_vec(series Series) vec(Value):
+    ## Copies the scalar values of a series.
+    var out = vec(Value)(0)
+    for i in range(series.values.len):
+        out.push(series.values[i])
+    return out
+
+export fn series_at(series Series, index usize) Option(Value):
+    ## Returns the value at an index, if in bounds.
+    if index >= series.values.len:
+        return None
+    return Some(series.values[index])
+
+export fn series_head(series Series, n usize) Series:
+    ## Returns the first `n` values of a series.
+    var count = n
+    if count > series.values.len:
+        count = series.values.len
+    var out = vec(Value)(0)
+    for i in range(count):
+        out.push(series.values[i])
+    return Series(series.name, series.dtype, out)
+
+export fn series_tail(series Series, n usize) Series:
+    ## Returns the last `n` values of a series.
+    var start usize = 0
+    if n < series.values.len:
+        start = series.values.len - n
+    var out = vec(Value)(0)
+    for i in range(start, series.values.len):
+        out.push(series.values[i])
+    return Series(series.name, series.dtype, out)
+
+export fn series_slice(series Series, offset usize, length usize) Series:
+    ## Returns a slice of a series.
+    var out = vec(Value)(0)
+    if offset >= series.values.len:
+        return Series(series.name, series.dtype, out)
+    var end = offset + length
+    if end > series.values.len:
+        end = series.values.len
+    for i in range(offset, end):
+        out.push(series.values[i])
+    return Series(series.name, series.dtype, out)
+
+export fn series_reverse(series Series) Series:
+    ## Reverses the values of a series.
+    var out = vec(Value)(0)
+    var i = series.values.len
+    for:
+        if i == 0:
+            break
+        i -= 1
+        out.push(series.values[i])
+    return Series(series.name, series.dtype, out)
+
+export fn series_null_count(series Series) usize:
+    ## Returns the number of null values in a series.
+    var total usize = 0
+    for i in range(series.values.len):
+        if series.values[i] is Null:
+            total += 1
+    return total
+
+export fn series_non_null_count(series Series) usize:
+    ## Returns the number of non-null values in a series.
+    return series.values.len - series_null_count(series)
+
+export fn series_count(series Series) usize:
+    ## Alias for the non-null count.
+    return series_non_null_count(series)
+
+export fn is_null(series Series) Series:
+    ## Builds a boolean mask where nulls are true.
+    var out = vec(Value)(0)
+    for i in range(series.values.len):
+        if series.values[i] is Null:
+            out.push(Value.Bool(true))
+        else:
+            out.push(Value.Bool(false))
+    return Series(series.name, DType.Bool, out)
+
+export fn is_not_null(series Series) Series:
+    ## Builds a boolean mask where non-nulls are true.
+    var out = vec(Value)(0)
+    for i in range(series.values.len):
+        if series.values[i] is Null:
+            out.push(Value.Bool(false))
+        else:
+            out.push(Value.Bool(true))
+    return Series(series.name, DType.Bool, out)
+
+export fn is_null_mask(series Series) vec(bool):
+    ## Returns a boolean mask where nulls are true.
+    var out = vec(bool)(0)
+    for i in range(series.values.len):
+        if series.values[i] is Null:
+            out.push(true)
+        else:
+            out.push(false)
+    return out
+
+export fn drop_nulls_series(series Series) Series:
+    ## Removes null cells from a series.
+    var out = vec(Value)(0)
+    for i in range(series.values.len):
+        if !value_is_null(series.values[i]):
+            out.push(series.values[i])
+    return Series(series.name, series.dtype, out)
+
+export fn fill_null_series(series Series, replacement Value) Series:
+    ## Replaces null cells with a replacement value.
+    var dtype = series.dtype
+    var fill = replacement
+    if dtype is Null:
+        if !value_is_null(replacement):
+            dtype = value_dtype(replacement)
+    else:
+        fill = coerce_for_series(replacement, dtype)
+    var out = vec(Value)(0)
+    for i in range(series.values.len):
+        if series.values[i] is Null:
+            out.push(fill)
+        else:
+            out.push(series.values[i])
+    return Series(series.name, dtype, out)
+
+fn parse_bool_text(text str) Result(bool, Err):
+    var value = string.trim(text)
+    if string.equals_ignore_case(value, "true") or value == "1":
+        return Fine(true)
+    if string.equals_ignore_case(value, "false") or value == "0":
+        return Fine(false)
+    return Err.Message("cannot cast `" + text + "` to bool")
+
+fn cast_value(value Value, dtype DType) Result(Value, Err):
+    if value is Null:
+        return Fine(Value.Null)
+    if dtype is Null:
+        return Err.Message("cannot cast a non-null value to null")
+    if dtype is Str:
+        return Fine(Value.Str(value_to_str(value)))
+    if dtype is Bool:
+        if value is Bool(_):
+            return Fine(value)
+        if value is Int(number):
+            return Fine(Value.Bool(number != 0))
+        if value is Float(number):
+            return Fine(Value.Bool(number != 0.0))
+        if value is Str(text):
+            var parsed = parse_bool_text(text) else:
+                return Err.Message("cannot cast string to bool")
+            return Fine(Value.Bool(parsed))
+        return Err.Message("cannot cast to bool")
+    if dtype is Int:
+        if value is Int(_):
+            return Fine(value)
+        if value is Float(number):
+            return Fine(Value.Int(number as i64))
+        if value is Bool(flag):
+            if flag:
+                return Fine(Value.Int(1))
+            return Fine(Value.Int(0))
+        if value is Str(text):
+            var parsed = string.parse_i64(text) else:
+                return Err.Message("cannot cast string to int")
+            return Fine(Value.Int(parsed))
+        return Err.Message("cannot cast to int")
+    if dtype is Float:
+        if value is Float(_):
+            return Fine(value)
+        if value is Int(number):
+            return Fine(Value.Float(number as f64))
+        if value is Bool(flag):
+            if flag:
+                return Fine(Value.Float(1.0))
+            return Fine(Value.Float(0.0))
+        if value is Str(text):
+            var parsed = string.parse_f64(text) else:
+                return Err.Message("cannot cast string to float")
+            return Fine(Value.Float(parsed))
+        return Err.Message("cannot cast to float")
+    return Err.Message("unsupported dtype")
+
+export fn cast_series(series Series, dtype DType) Result(Series, Err):
+    ## Casts every value in a series to another dtype.
+    var out = vec(Value)(0)
+    for i in range(series.values.len):
+        var value = cast_value(series.values[i], dtype) else:
+            return Err.Message("cast failed for column `" + series.name + "`")
+        out.push(value)
+    return Fine(Series(series.name, dtype, out))
+
+export fn series_sort(series Series, descending bool) Series:
+    ## Returns a sorted series; nulls are placed last.
+    var indices = vec(usize)(0)
+    for i in range(series.values.len):
+        indices.push(i)
+    var sorted = merge_sort_value_indices(series.values, indices, descending)
+    var out = vec(Value)(0)
+    for i in range(sorted.len):
+        out.push(series.values[sorted[i]])
+    return Series(series.name, series.dtype, out)
+
+fn value_sort_less(left Value, right Value, descending bool) bool:
+    if value_is_null(left) and value_is_null(right):
+        return false
+    if value_is_null(left):
+        return false
+    if value_is_null(right):
+        return true
+    var cmp = value_compare(left, right)
+    if cmp == 0:
+        return false
+    if descending:
+        return cmp > 0
+    return cmp < 0
+
+fn merge_sort_value_indices(
+    values vec(Value),
+    items vec(usize),
+    descending bool
+) vec(usize):
+    if items.len < 2:
+        var single = vec(usize)(0)
+        for i in range(items.len):
+            single.push(items[i])
+        return single
+    var mid = items.len / 2
+    var left = vec(usize)(0)
+    var right = vec(usize)(0)
+    for i in range(mid):
+        left.push(items[i])
+    for i in range(mid, items.len):
+        right.push(items[i])
+    var left_sorted = merge_sort_value_indices(values, left, descending)
+    var right_sorted = merge_sort_value_indices(values, right, descending)
+    var out = vec(usize)(0)
+    var li usize = 0
+    var ri usize = 0
+    for li < left_sorted.len or ri < right_sorted.len:
+        if ri >= right_sorted.len:
+            out.push(left_sorted[li])
+            li += 1
+        elif li >= left_sorted.len:
+            out.push(right_sorted[ri])
+            ri += 1
+        elif value_sort_less(
+            values[right_sorted[ri]],
+            values[left_sorted[li]],
+            descending
+        ):
+            out.push(right_sorted[ri])
+            ri += 1
+        else:
+            out.push(left_sorted[li])
+            li += 1
+    return out
+
+export fn unique_series(series Series) Series:
+    ## Keeps the first occurrence of each distinct value.
+    var kept = vec(Value)(0)
+    for i in range(series.values.len):
+        var duplicate = false
+        for j in range(kept.len):
+            if value_equal(series.values[i], kept[j]):
+                duplicate = true
+                break
+        if !duplicate:
+            kept.push(series.values[i])
+    return Series(series.name, series.dtype, kept)
+
+export fn series_n_unique(series Series) usize:
+    ## Returns the number of distinct values.
+    return unique_series(series).values.len
+
+fn dtype_is_float(dtype DType) bool:
+    if dtype is Float:
+        return true
+    return false
+
+fn dtype_is_str(dtype DType) bool:
+    if dtype is Str:
+        return true
+    return false
+
+fn dtype_is_int(dtype DType) bool:
+    if dtype is Int:
+        return true
+    return false
+
+fn dtype_is_null(dtype DType) bool:
+    if dtype is Null:
+        return true
+    return false
+
+fn same_dtype(left DType, right DType) bool:
+    return dtype_name(left) == dtype_name(right)
+
+export fn sum(series Series) Value:
+    ## Sums numeric values in a series.
+    var use_float = dtype_is_float(series.dtype)
+    for i in range(series.values.len):
+        if series.values[i] is Float(_):
+            use_float = true
+    if use_float:
+        var total = 0.0
+        for i in range(series.values.len):
+            if series.values[i] is Float(number):
+                total += number
+            elif series.values[i] is Int(number):
+                total += number as f64
+        return Value.Float(total)
+    var total i64 = 0
+    for i in range(series.values.len):
+        if series.values[i] is Int(number):
+            total += number
+        elif series.values[i] is Bool(flag):
+            if flag:
+                total += 1
+    return Value.Int(total)
+
+export fn mean(series Series) Option(f64):
+    ## Computes the numeric mean, ignoring nulls.
+    var total = 0.0
+    var count usize = 0
+    for i in range(series.values.len):
+        if series.values[i] is Float(number):
+            total += number
+            count += 1
+        elif series.values[i] is Int(number):
+            total += number as f64
+            count += 1
+    if count == 0:
+        return None
+    return Some(total / (count as f64))
+
+export fn min(series Series) Option(Value):
+    ## Returns the minimum non-null value.
+    var found = false
+    var best = Value.Null
+    for i in range(series.values.len):
+        var value = series.values[i]
+        if value is Null:
+            continue
+        if !found or value_compare(value, best) < 0:
+            best = value
+            found = true
+    if !found:
+        return None
+    return Some(best)
+
+export fn max(series Series) Option(Value):
+    ## Returns the maximum non-null value.
+    var found = false
+    var best = Value.Null
+    for i in range(series.values.len):
+        var value = series.values[i]
+        if value is Null:
+            continue
+        if !found or value_compare(value, best) > 0:
+            best = value
+            found = true
+    if !found:
+        return None
+    return Some(best)
+
+export fn first(series Series) Option(Value):
+    ## Returns the first value, or nothing for an empty series.
+    if series.values.len == 0:
+        return None
+    return Some(series.values[0])
+
+export fn last(series Series) Option(Value):
+    ## Returns the last value, or nothing for an empty series.
+    if series.values.len == 0:
+        return None
+    return Some(series.values[series.values.len - 1])
+
+export fn median(series Series) Option(f64):
+    ## Computes the numeric median, ignoring nulls.
+    var numbers = vec(f64)(0)
+    for i in range(series.values.len):
+        if series.values[i] is Float(number):
+            numbers.push(number)
+        elif series.values[i] is Int(number):
+            numbers.push(number as f64)
+    if numbers.len == 0:
+        return None
+    var sorted = sort_f64_copy(numbers)
+    var mid = sorted.len / 2
+    if sorted.len % 2 == 1:
+        return Some(sorted[mid])
+    return Some((sorted[mid - 1] + sorted[mid]) / 2.0)
+
+fn sort_f64_copy(values vec(f64)) vec(f64):
+    if values.len < 2:
+        var single = vec(f64)(0)
+        for i in range(values.len):
+            single.push(values[i])
+        return single
+    var mid = values.len / 2
+    var left = vec(f64)(0)
+    var right = vec(f64)(0)
+    for i in range(mid):
+        left.push(values[i])
+    for i in range(mid, values.len):
+        right.push(values[i])
+    var a = sort_f64_copy(left)
+    var b = sort_f64_copy(right)
+    var out = vec(f64)(0)
+    var i usize = 0
+    var j usize = 0
+    for i < a.len or j < b.len:
+        if j >= b.len:
+            out.push(a[i])
+            i += 1
+        elif i >= a.len:
+            out.push(b[j])
+            j += 1
+        elif b[j] < a[i]:
+            out.push(b[j])
+            j += 1
+        else:
+            out.push(a[i])
+            i += 1
+    return out
+
+export fn empty() DataFrame:
+    ## Returns an empty frame with no columns.
+    return DataFrame(vec(Series)(0), 0)
+
+export fn from_columns(columns vec(Series)) Result(DataFrame, Err):
+    ## Builds a frame, validating unique names and equal lengths.
+    if columns.len == 0:
+        return Fine(empty())
+    var height = columns[0].values.len
+    for i in range(columns.len):
+        var name = columns[i].name
+        for j in range(i):
+            if columns[j].name == name:
+                return Err.Message("duplicate column name `" + name + "`")
+        if columns[i].values.len != height:
+            return Err.Message(
+                "column `" + name + "` has length "
+                + oc_fmt_i64(columns[i].values.len as i64)
+                + ", expected " + oc_fmt_i64(height as i64)
+            )
+    return Fine(DataFrame(columns, height))
+
+export fn new(columns vec(Series)) Result(DataFrame, Err):
+    ## Alias for `from_columns`.
+    return from_columns(columns)
+
+fn frame_from_trusted(columns vec(Series), height usize) DataFrame:
+    return DataFrame(columns, height)
+
+export fn from_rows(headers vec(str), rows vec(vec(Value))) Result(DataFrame, Err):
+    ## Builds a frame from a header row and row-major values.
+    for i in range(headers.len):
+        for j in range(i):
+            if headers[j] == headers[i]:
+                return Err.Message("duplicate column name `" + headers[i] + "`")
+    for r in range(rows.len):
+        if rows[r].len != headers.len:
+            return Err.Message(
+                "row " + oc_fmt_i64(r as i64) + " has "
+                + oc_fmt_i64(rows[r].len as i64) + " values, expected "
+                + oc_fmt_i64(headers.len as i64)
+            )
+    var columns = vec(Series)(0)
+    for c in range(headers.len):
+        var values = vec(Value)(0)
+        for r in range(rows.len):
+            values.push(rows[r][c])
+        columns.push(series(headers[c], values))
+    if columns.len == 0:
+        return Fine(empty())
+    return from_columns(columns)
+
+export fn to_rows(df DataFrame) vec(vec(Value)):
+    ## Returns all rows as vectors of values.
+    var out = vec(vec(Value))(0)
+    for r in range(df.height):
+        var row = vec(Value)(0)
+        for c in range(df.columns.len):
+            row.push(df.columns[c].values[r])
+        out.push(row)
+    return out
+
+export fn get_row(df DataFrame, index usize) Option(vec(Value)):
+    ## Returns one row, if in bounds.
+    if index >= df.height:
+        return None
+    var row = vec(Value)(0)
+    for c in range(df.columns.len):
+        row.push(df.columns[c].values[index])
+    return Some(row)
+
+export fn height(df DataFrame) usize:
+    ## Returns the number of rows.
+    return df.height
+
+export fn width(df DataFrame) usize:
+    ## Returns the number of columns.
+    return df.columns.len
+
+export fn shape(df DataFrame) Shape:
+    ## Returns the frame shape.
+    return Shape(df.height, df.columns.len)
+
+export fn is_empty(df DataFrame) bool:
+    ## Reports whether the frame has no columns or rows.
+    return df.columns.len == 0 or df.height == 0
+
+export fn column_names(df DataFrame) vec(str):
+    ## Returns column names in order.
+    var out = vec(str)(0)
+    for i in range(df.columns.len):
+        out.push(df.columns[i].name)
+    return out
+
+export fn dtypes(df DataFrame) vec(DType):
+    ## Returns column dtypes in order.
+    var out = vec(DType)(0)
+    for i in range(df.columns.len):
+        out.push(df.columns[i].dtype)
+    return out
+
+export fn schema(df DataFrame) vec(Field):
+    ## Returns column names and dtypes in order.
+    var out = vec(Field)(0)
+    for i in range(df.columns.len):
+        out.push(Field(df.columns[i].name, df.columns[i].dtype))
+    return out
+
+fn column_index(df DataFrame, name str) i32:
+    for i in range(df.columns.len):
+        if df.columns[i].name == name:
+            return i as i32
+    return -1
+
+export fn has_column(df DataFrame, name str) bool:
+    ## Reports whether a column exists.
+    return column_index(df, name) >= 0
+
+export fn get_column(df DataFrame, name str) Option(Series):
+    ## Returns a column by name.
+    var index = column_index(df, name)
+    if index < 0:
+        return None
+    return Some(df.columns[index as usize])
+
+export fn column(df DataFrame, name str) Option(Series):
+    ## Alias for `get_column`.
+    return get_column(df, name)
+
+export fn get_cell(df DataFrame, row usize, name str) Option(Value):
+    ## Returns one cell by row and column name.
+    if row >= df.height:
+        return None
+    var index = column_index(df, name)
+    if index < 0:
+        return None
+    return Some(df.columns[index as usize].values[row])
+
+fn take_rows_indices(
+    df DataFrame,
+    indices vec(usize)
+) Result(DataFrame, Err):
+    var columns = vec(Series)(0)
+    for c in range(df.columns.len):
+        var values = vec(Value)(0)
+        var src = df.columns[c]
+        for i in range(indices.len):
+            if indices[i] >= df.height:
+                return Err.Message("row index out of bounds")
+            values.push(src.values[indices[i]])
+        columns.push(Series(src.name, src.dtype, values))
+    return Fine(frame_from_trusted(columns, indices.len))
+
+export fn head(df DataFrame, n usize) DataFrame:
+    ## Returns the first `n` rows.
+    var count = n
+    if count > df.height:
+        count = df.height
+    var columns = vec(Series)(0)
+    for c in range(df.columns.len):
+        columns.push(series_head(df.columns[c], count))
+    return frame_from_trusted(columns, count)
+
+export fn tail(df DataFrame, n usize) DataFrame:
+    ## Returns the last `n` rows.
+    var start usize = 0
+    if n < df.height:
+        start = df.height - n
+    var count = df.height - start
+    var columns = vec(Series)(0)
+    for c in range(df.columns.len):
+        var src = df.columns[c]
+        var values = vec(Value)(0)
+        for r in range(start, df.height):
+            values.push(src.values[r])
+        columns.push(Series(src.name, src.dtype, values))
+    return frame_from_trusted(columns, count)
+
+export fn slice_rows(
+    df DataFrame,
+    offset usize,
+    length usize
+) DataFrame:
+    ## Returns `length` rows starting at `offset`.
+    var start = offset
+    if start > df.height:
+        start = df.height
+    var end = start + length
+    if end > df.height:
+        end = df.height
+    var count = end - start
+    var columns = vec(Series)(0)
+    for c in range(df.columns.len):
+        columns.push(series_slice(df.columns[c], start, count))
+    return frame_from_trusted(columns, count)
+
+export fn slice(df DataFrame, offset usize, length usize) DataFrame:
+    ## Alias for `slice_rows`.
+    return slice_rows(df, offset, length)
+
+export fn reverse_rows(df DataFrame) DataFrame:
+    ## Reverses the row order.
+    var columns = vec(Series)(0)
+    for c in range(df.columns.len):
+        columns.push(series_reverse(df.columns[c]))
+    return frame_from_trusted(columns, df.height)
+
+export fn select(df DataFrame, names vec(str)) Result(DataFrame, Err):
+    ## Selects columns in the requested order.
+    var columns = vec(Series)(0)
+    for i in range(names.len):
+        var index = column_index(df, names[i])
+        if index < 0:
+            return Err.Message("unknown column `" + names[i] + "`")
+        for j in range(i):
+            if names[j] == names[i]:
+                return Err.Message("duplicate column `" + names[i] + "`")
+        columns.push(df.columns[index as usize])
+    return Fine(frame_from_trusted(columns, df.height))
+
+export fn drop(df DataFrame, names vec(str)) Result(DataFrame, Err):
+    ## Drops the named columns.
+    for i in range(names.len):
+        if column_index(df, names[i]) < 0:
+            return Err.Message("unknown column `" + names[i] + "`")
+    var columns = vec(Series)(0)
+    for c in range(df.columns.len):
+        var removed = false
+        for i in range(names.len):
+            if df.columns[c].name == names[i]:
+                removed = true
+                break
+        if !removed:
+            columns.push(df.columns[c])
+    return Fine(frame_from_trusted(columns, df.height))
+
+export fn rename(df DataFrame, from str, to str) Result(DataFrame, Err):
+    ## Renames one column.
+    var index = column_index(df, from)
+    if index < 0:
+        return Err.Message("unknown column `" + from + "`")
+    if from == to:
+        return Fine(df)
+    if column_index(df, to) >= 0:
+        return Err.Message("column `" + to + "` already exists")
+    var columns = vec(Series)(0)
+    for c in range(df.columns.len):
+        var src = df.columns[c]
+        if c == index as usize:
+            columns.push(Series(to, src.dtype, src.values))
+        else:
+            columns.push(src)
+    return Fine(frame_from_trusted(columns, df.height))
+
+export fn with_column(df DataFrame, column Series) Result(DataFrame, Err):
+    ## Adds or replaces a column, keeping the frame shape valid.
+    var height = df.height
+    if df.columns.len == 0:
+        height = column.values.len
+    elif column.values.len != height:
+        return Err.Message(
+            "column `" + column.name + "` has length "
+            + oc_fmt_i64(column.values.len as i64) + ", expected "
+            + oc_fmt_i64(height as i64)
+        )
+    var index = column_index(df, column.name)
+    if index >= 0:
+        var columns = vec(Series)(0)
+        for c in range(df.columns.len):
+            if c == index as usize:
+                columns.push(column)
+            else:
+                columns.push(df.columns[c])
+        return Fine(frame_from_trusted(columns, height))
+    var columns = vec(Series)(0)
+    for c in range(df.columns.len):
+        columns.push(df.columns[c])
+    columns.push(column)
+    return Fine(frame_from_trusted(columns, height))
+
+export fn with_columns(df DataFrame, columns vec(Series)) Result(DataFrame, Err):
+    ## Adds or replaces several columns in order.
+    var current = df
+    for i in range(columns.len):
+        var next = with_column(current, columns[i]) else:
+            return Err.Message("could not add column `" + columns[i].name + "`")
+        current = next
+    return Fine(current)
+
+export fn hstack(df DataFrame, columns vec(Series)) Result(DataFrame, Err):
+    ## Adds columns horizontally, rejecting duplicate names.
+    for i in range(columns.len):
+        if has_column(df, columns[i].name):
+            return Err.Message("column `" + columns[i].name + "` already exists")
+    return with_columns(df, columns)
+
+fn merge_dtypes(left DType, right DType) Result(DType, Err):
+    if same_dtype(left, right):
+        return Fine(left)
+    if dtype_is_null(left):
+        return Fine(right)
+    if dtype_is_null(right):
+        return Fine(left)
+    if dtype_is_int(left) and dtype_is_float(right):
+        return Fine(DType.Float)
+    if dtype_is_float(left) and dtype_is_int(right):
+        return Fine(DType.Float)
+    return Err.Message("incompatible column dtypes")
+
+fn cast_value_for_dtype(value Value, dtype DType) Value:
+    if value is Null:
+        return Value.Null
+    if dtype is Float:
+        if value is Int(number):
+            return Value.Float(number as f64)
+        return value
+    return value
+
+export fn vstack(top DataFrame, bottom DataFrame) Result(DataFrame, Err):
+    ## Concatenates frames vertically; schemas must match in order.
+    if top.columns.len == 0:
+        return Fine(bottom)
+    if bottom.columns.len == 0:
+        return Fine(top)
+    if top.columns.len != bottom.columns.len:
+        return Err.Message("frames have different numbers of columns")
+    var columns = vec(Series)(0)
+    for c in range(top.columns.len):
+        var a = top.columns[c]
+        var b = bottom.columns[c]
+        if a.name != b.name:
+            return Err.Message(
+                "column `" + a.name + "` does not match `" + b.name + "`"
+            )
+        var dtype = merge_dtypes(a.dtype, b.dtype) else:
+            return Err.Message(
+                "column `" + a.name + "` has incompatible dtypes"
+            )
+        var values = vec(Value)(0)
+        for i in range(a.values.len):
+            values.push(cast_value_for_dtype(a.values[i], dtype))
+        for i in range(b.values.len):
+            values.push(cast_value_for_dtype(b.values[i], dtype))
+        columns.push(Series(a.name, dtype, values))
+    return Fine(frame_from_trusted(columns, top.height + bottom.height))
+
+export fn concat(frames vec(DataFrame)) Result(DataFrame, Err):
+    ## Stacks several frames vertically.
+    if frames.len == 0:
+        return Fine(empty())
+    var out = frames[0]
+    for i in range(1, frames.len):
+        var next = vstack(out, frames[i]) else:
+            return Err.Message("could not concatenate frames")
+        out = next
+    return Fine(out)
+
+export fn filter_mask(df DataFrame, mask vec(bool)) Result(DataFrame, Err):
+    ## Keeps rows whose mask entry is true.
+    if mask.len != df.height:
+        return Err.Message(
+            "mask length " + oc_fmt_i64(mask.len as i64) + " does not match "
+            + oc_fmt_i64(df.height as i64) + " rows"
+        )
+    var indices = vec(usize)(0)
+    for i in range(mask.len):
+        if mask[i]:
+            indices.push(i)
+    return take_rows_indices(df, indices)
+
+fn filter_matches(value Value, op FilterOp, rhs Value) bool:
+    if value_is_null(value) or value_is_null(rhs):
+        return false
+    var cmp = value_compare(value, rhs)
+    if op is Eq:
+        return value_equal(value, rhs)
+    if op is Ne:
+        return !value_equal(value, rhs)
+    if op is Gt:
+        return cmp > 0
+    if op is Ge:
+        return cmp >= 0
+    if op is Lt:
+        return cmp < 0
+    return cmp <= 0
+
+export fn filter_op(
+    df DataFrame,
+    column str,
+    op FilterOp,
+    value Value
+) Result(DataFrame, Err):
+    ## Keeps rows satisfying a comparison on one column.
+    var index = column_index(df, column)
+    if index < 0:
+        return Err.Message("unknown column `" + column + "`")
+    var indices = vec(usize)(0)
+    var src = df.columns[index as usize]
+    for i in range(df.height):
+        if filter_matches(src.values[i], op, value):
+            indices.push(i)
+    return take_rows_indices(df, indices)
+
+export fn filter(
+    df DataFrame,
+    column str,
+    op FilterOp,
+    value Value
+) Result(DataFrame, Err):
+    ## Alias for `filter_op`.
+    return filter_op(df, column, op, value)
+
+export fn filter_eq(df DataFrame, column str, value Value) Result(DataFrame, Err):
+    ## Keeps rows equal to a value.
+    return filter_op(df, column, FilterOp.Eq, value)
+
+export fn filter_ne(df DataFrame, column str, value Value) Result(DataFrame, Err):
+    ## Keeps rows not equal to a value.
+    return filter_op(df, column, FilterOp.Ne, value)
+
+export fn filter_gt(df DataFrame, column str, value Value) Result(DataFrame, Err):
+    ## Keeps rows greater than a value.
+    return filter_op(df, column, FilterOp.Gt, value)
+
+export fn filter_ge(df DataFrame, column str, value Value) Result(DataFrame, Err):
+    ## Keeps rows greater than or equal to a value.
+    return filter_op(df, column, FilterOp.Ge, value)
+
+export fn filter_lt(df DataFrame, column str, value Value) Result(DataFrame, Err):
+    ## Keeps rows less than a value.
+    return filter_op(df, column, FilterOp.Lt, value)
+
+export fn filter_le(df DataFrame, column str, value Value) Result(DataFrame, Err):
+    ## Keeps rows less than or equal to a value.
+    return filter_op(df, column, FilterOp.Le, value)
+
+export fn filter_fn(
+    df DataFrame,
+    column str,
+    pred fn(Value) bool
+) Result(DataFrame, Err):
+    ## Keeps rows where a predicate over one column is true.
+    var index = column_index(df, column)
+    if index < 0:
+        return Err.Message("unknown column `" + column + "`")
+    var indices = vec(usize)(0)
+    var src = df.columns[index as usize]
+    for i in range(df.height):
+        if pred(src.values[i]):
+            indices.push(i)
+    return take_rows_indices(df, indices)
+
+export fn filter_not_null(df DataFrame, column str) Result(DataFrame, Err):
+    ## Keeps rows where a column is not null.
+    var index = column_index(df, column)
+    if index < 0:
+        return Err.Message("unknown column `" + column + "`")
+    var indices = vec(usize)(0)
+    var src = df.columns[index as usize]
+    for i in range(df.height):
+        if !value_is_null(src.values[i]):
+            indices.push(i)
+    return take_rows_indices(df, indices)
+
+export fn filter_is_null(df DataFrame, column str) Result(DataFrame, Err):
+    ## Keeps rows where a column is null.
+    var index = column_index(df, column)
+    if index < 0:
+        return Err.Message("unknown column `" + column + "`")
+    var indices = vec(usize)(0)
+    var src = df.columns[index as usize]
+    for i in range(df.height):
+        if src.values[i] is Null:
+            indices.push(i)
+    return take_rows_indices(df, indices)
+
+export fn null_count(df DataFrame) usize:
+    ## Returns the total number of null cells.
+    var total usize = 0
+    for c in range(df.columns.len):
+        total += series_null_count(df.columns[c])
+    return total
+
+export fn null_count_column(df DataFrame, column str) Option(usize):
+    ## Returns the null count of one column.
+    var index = column_index(df, column)
+    if index < 0:
+        return None
+    return Some(series_null_count(df.columns[index as usize]))
+
+export fn drop_nulls(df DataFrame, subset vec(str)) Result(DataFrame, Err):
+    ## Drops rows with nulls in the subset (all columns when empty).
+    var checks = vec(usize)(0)
+    if subset.len == 0:
+        for c in range(df.columns.len):
+            checks.push(c)
+    else:
+        for i in range(subset.len):
+            var index = column_index(df, subset[i])
+            if index < 0:
+                return Err.Message("unknown column `" + subset[i] + "`")
+            checks.push(index as usize)
+    var indices = vec(usize)(0)
+    for r in range(df.height):
+        var ok = true
+        for i in range(checks.len):
+            if df.columns[checks[i]].values[r] is Null:
+                ok = false
+                break
+        if ok:
+            indices.push(r)
+    return take_rows_indices(df, indices)
+
+export fn fill_null(
+    df DataFrame,
+    column str,
+    value Value
+) Result(DataFrame, Err):
+    ## Replaces nulls in one column.
+    var index = column_index(df, column)
+    if index < 0:
+        return Err.Message("unknown column `" + column + "`")
+    var filled = fill_null_series(df.columns[index as usize], value)
+    return with_column(df, filled)
+
+export fn cast_column(
+    df DataFrame,
+    column str,
+    dtype DType
+) Result(DataFrame, Err):
+    ## Casts one column to a dtype.
+    var index = column_index(df, column)
+    if index < 0:
+        return Err.Message("unknown column `" + column + "`")
+    var casted = cast_series(df.columns[index as usize], dtype) else:
+        return Err.Message("could not cast column `" + column + "`")
+    return with_column(df, casted)
+
+export fn sort(
+    df DataFrame,
+    column str,
+    descending bool
+) Result(DataFrame, Err):
+    ## Sorts by one column; nulls sort last.
+    var specs = vec(SortSpec)(0)
+    specs.push(SortSpec(column, descending))
+    return sort_by(df, specs)
+
+fn row_less(
+    df DataFrame,
+    left usize,
+    right usize,
+    specs vec(SortSpec),
+    indexes vec(usize)
+) bool:
+    for k in range(specs.len):
+        var values = df.columns[indexes[k]].values
+        var a = values[left]
+        var b = values[right]
+        if value_is_null(a) and value_is_null(b):
+            continue
+        if value_is_null(a):
+            return false
+        if value_is_null(b):
+            return true
+        var cmp = value_compare(a, b)
+        if cmp == 0:
+            continue
+        if specs[k].descending:
+            return cmp > 0
+        return cmp < 0
+    return false
+
+fn merge_sort_rows(
+    df DataFrame,
+    items vec(usize),
+    specs vec(SortSpec),
+    indexes vec(usize)
+) vec(usize):
+    if items.len < 2:
+        var single = vec(usize)(0)
+        for i in range(items.len):
+            single.push(items[i])
+        return single
+    var mid = items.len / 2
+    var left = vec(usize)(0)
+    var right = vec(usize)(0)
+    for i in range(mid):
+        left.push(items[i])
+    for i in range(mid, items.len):
+        right.push(items[i])
+    var a = merge_sort_rows(df, left, specs, indexes)
+    var b = merge_sort_rows(df, right, specs, indexes)
+    var out = vec(usize)(0)
+    var i usize = 0
+    var j usize = 0
+    for i < a.len or j < b.len:
+        if j >= b.len:
+            out.push(a[i])
+            i += 1
+        elif i >= a.len:
+            out.push(b[j])
+            j += 1
+        elif row_less(df, b[j], a[i], specs, indexes):
+            out.push(b[j])
+            j += 1
+        else:
+            out.push(a[i])
+            i += 1
+    return out
+
+export fn sort_by(df DataFrame, specs vec(SortSpec)) Result(DataFrame, Err):
+    ## Sorts by several columns, preserving equal-row order.
+    if specs.len == 0:
+        return Err.Message("sort_by requires at least one sort column")
+    var indexes = vec(usize)(0)
+    for i in range(specs.len):
+        var index = column_index(df, specs[i].column)
+        if index < 0:
+            return Err.Message("unknown column `" + specs[i].column + "`")
+        indexes.push(index as usize)
+    var items = vec(usize)(0)
+    for i in range(df.height):
+        items.push(i)
+    var sorted = merge_sort_rows(df, items, specs, indexes)
+    return take_rows_indices(df, sorted)
+
+fn row_key_equal(
+    df DataFrame,
+    left usize,
+    right usize,
+    indexes vec(usize)
+) bool:
+    for k in range(indexes.len):
+        var values = df.columns[indexes[k]].values
+        if !value_equal(values[left], values[right]):
+            return false
+    return true
+
+export fn unique(df DataFrame, subset vec(str)) Result(DataFrame, Err):
+    ## Keeps the first row for each distinct key.
+    var indexes = vec(usize)(0)
+    if subset.len == 0:
+        for c in range(df.columns.len):
+            indexes.push(c)
+    else:
+        for i in range(subset.len):
+            var index = column_index(df, subset[i])
+            if index < 0:
+                return Err.Message("unknown column `" + subset[i] + "`")
+            indexes.push(index as usize)
+    var kept = vec(usize)(0)
+    for r in range(df.height):
+        var duplicate = false
+        for k in range(kept.len):
+            if row_key_equal(df, r, kept[k], indexes):
+                duplicate = true
+                break
+        if !duplicate:
+            kept.push(r)
+    return take_rows_indices(df, kept)
+
+export fn value_counts(df DataFrame, column str) Result(DataFrame, Err):
+    ## Counts occurrences of each distinct value in a column.
+    var index = column_index(df, column)
+    if index < 0:
+        return Err.Message("unknown column `" + column + "`")
+    var src = df.columns[index as usize]
+    var values = vec(Value)(0)
+    var counts = vec(i64)(0)
+    for r in range(df.height):
+        var found = -1
+        for k in range(values.len):
+            if value_equal(values[k], src.values[r]):
+                found = k
+                break
+        if found < 0:
+            values.push(src.values[r])
+            counts.push(1)
+        else:
+            counts[found] += 1
+    var out_cols = vec(Series)(0)
+    out_cols.push(Series(column, src.dtype, values))
+    out_cols.push(series_int("count", counts))
+    return Fine(frame_from_trusted(out_cols, values.len))
+
+fn binary_series(
+    left Series,
+    right Series,
+    kind i32,
+    out_name str
+) Result(Series, Err):
+    if left.values.len != right.values.len:
+        return Err.Message("series lengths do not match")
+    var has_str = dtype_is_str(left.dtype) or dtype_is_str(right.dtype)
+    var dtype = DType.Int
+    if has_str:
+        if kind != 0:
+            return Err.Message("string series only support addition")
+        dtype = DType.Str
+    elif kind == 3 or dtype_is_float(left.dtype) or dtype_is_float(right.dtype):
+        dtype = DType.Float
+    var out = vec(Value)(0)
+    for i in range(left.values.len):
+        var a = left.values[i]
+        var b = right.values[i]
+        if value_is_null(a) or value_is_null(b):
+            out.push(Value.Null)
+            continue
+        if has_str:
+            var sa = ""
+            var sb = ""
+            var a_ok = false
+            var b_ok = false
+            if a is Str(text):
+                sa = text
+                a_ok = true
+            if b is Str(text):
+                sb = text
+                b_ok = true
+            if !a_ok or !b_ok:
+                return Err.Message("string operation requires string values")
+            out.push(Value.Str(sa + sb))
+            continue
+        if !value_is_numeric(a) or !value_is_numeric(b):
+            return Err.Message("arithmetic requires numeric columns")
+        if dtype is Int:
+            var av i64 = 0
+            var bv i64 = 0
+            if a is Int(number):
+                av = number
+            if b is Int(number):
+                bv = number
+            if kind == 0:
+                out.push(Value.Int(av + bv))
+            elif kind == 1:
+                out.push(Value.Int(av - bv))
+            elif kind == 2:
+                out.push(Value.Int(av * bv))
+            elif kind == 3:
+                if bv == 0:
+                    return Err.Message("division by zero")
+                out.push(Value.Int(av / bv))
+            else:
+                if bv == 0:
+                    return Err.Message("division by zero")
+                out.push(Value.Int(av % bv))
+        else:
+            var av = 0.0
+            var bv = 0.0
+            if a is Float(number):
+                av = number
+            elif a is Int(number):
+                av = number as f64
+            if b is Float(number):
+                bv = number
+            elif b is Int(number):
+                bv = number as f64
+            if kind == 0:
+                out.push(Value.Float(av + bv))
+            elif kind == 1:
+                out.push(Value.Float(av - bv))
+            elif kind == 2:
+                out.push(Value.Float(av * bv))
+            elif kind == 3:
+                if bv == 0.0:
+                    return Err.Message("division by zero")
+                out.push(Value.Float(av / bv))
+            else:
+                return Err.Message("float remainder is not supported")
+    return Fine(Series(out_name, dtype, out))
+
+export fn add_series(left Series, right Series) Result(Series, Err):
+    ## Adds two numeric columns or concatenates two string columns.
+    return binary_series(left, right, 0, left.name)
+
+export fn sub_series(left Series, right Series) Result(Series, Err):
+    ## Subtracts two numeric columns.
+    return binary_series(left, right, 1, left.name)
+
+export fn mul_series(left Series, right Series) Result(Series, Err):
+    ## Multiplies two numeric columns.
+    return binary_series(left, right, 2, left.name)
+
+export fn div_series(left Series, right Series) Result(Series, Err):
+    ## Divides two numeric columns.
+    return binary_series(left, right, 3, left.name)
+
+export fn rem_series(left Series, right Series) Result(Series, Err):
+    ## Takes the integer remainder of two columns.
+    return binary_series(left, right, 4, left.name)
+
+fn scalar_series(like Series, value Value) Series:
+    var dtype = value_dtype(value)
+    if dtype is Null:
+        dtype = like.dtype
+    var values = vec(Value)(0)
+    for i in range(like.values.len):
+        values.push(coerce_for_series(value, dtype))
+    return Series(like.name, dtype, values)
+
+export fn add_scalar(column Series, value Value) Result(Series, Err):
+    ## Adds a scalar to every value in a column.
+    return binary_series(column, scalar_series(column, value), 0, column.name)
+
+export fn sub_scalar(column Series, value Value) Result(Series, Err):
+    ## Subtracts a scalar from every value in a column.
+    return binary_series(column, scalar_series(column, value), 1, column.name)
+
+export fn mul_scalar(column Series, value Value) Result(Series, Err):
+    ## Multiplies every value in a column by a scalar.
+    return binary_series(column, scalar_series(column, value), 2, column.name)
+
+export fn div_scalar(column Series, value Value) Result(Series, Err):
+    ## Divides every value in a column by a scalar.
+    return binary_series(column, scalar_series(column, value), 3, column.name)
+
+export fn rem_scalar(column Series, value Value) Result(Series, Err):
+    ## Takes the remainder of every value in a column by a scalar.
+    return binary_series(column, scalar_series(column, value), 4, column.name)
+
+export fn series_sum(column Series) Value:
+    ## Alias for `sum`.
+    return sum(column)
+
+export fn series_mean(column Series) Option(f64):
+    ## Alias for `mean`.
+    return mean(column)
+
+export fn series_min(column Series) Option(Value):
+    ## Alias for `min`.
+    return min(column)
+
+export fn series_max(column Series) Option(Value):
+    ## Alias for `max`.
+    return max(column)
+
+export fn series_median(column Series) Option(f64):
+    ## Alias for `median`.
+    return median(column)
+
+export fn series_first(column Series) Option(Value):
+    ## Alias for `first`.
+    return first(column)
+
+export fn series_last(column Series) Option(Value):
+    ## Alias for `last`.
+    return last(column)
+
+export fn series_unique(column Series) Series:
+    ## Alias for `unique_series`.
+    return unique_series(column)
+
+export fn series_value_counts(column Series) DataFrame:
+    ## Counts values in a series, returning a two-column frame.
+    var values = vec(Value)(0)
+    var counts = vec(i64)(0)
+    for i in range(column.values.len):
+        var found = -1
+        for k in range(values.len):
+            if value_equal(values[k], column.values[i]):
+                found = k
+                break
+        if found < 0:
+            values.push(column.values[i])
+            counts.push(1)
+        else:
+            counts[found] += 1
+    var cols = vec(Series)(0)
+    cols.push(Series(column.name, column.dtype, values))
+    cols.push(series_int("count", counts))
+    return frame_from_trusted(cols, values.len)
+
+fn aggregate_series_op(column Series, rows vec(usize), op AggOp) Value:
+    if op is Len:
+        return Value.Int(rows.len as i64)
+    var values = vec(Value)(0)
+    for i in range(rows.len):
+        values.push(column.values[rows[i]])
+    var subset = Series(column.name, column.dtype, values)
+    if op is Count:
+        return Value.Int(series_non_null_count(subset) as i64)
+    if op is Sum:
+        return sum(subset)
+    if op is Mean:
+        if mean(subset) is Some(found):
+            return Value.Float(found)
+        return Value.Null
+    if op is Min:
+        if min(subset) is Some(found):
+            return found
+        return Value.Null
+    if op is Max:
+        if max(subset) is Some(found):
+            return found
+        return Value.Null
+    if op is First:
+        if first(subset) is Some(found):
+            return found
+        return Value.Null
+    if op is Last:
+        if last(subset) is Some(found):
+            return found
+        return Value.Null
+    if op is NullCount:
+        return Value.Int(series_null_count(subset) as i64)
+    if op is NUnique:
+        return Value.Int(series_n_unique(subset) as i64)
+    if op is Median:
+        if median(subset) is Some(found):
+            return Value.Float(found)
+        return Value.Null
+    return Value.Null
+
+fn agg_result_dtype(column Series, op AggOp) DType:
+    if op is Len:
+        return DType.Int
+    if op is Count:
+        return DType.Int
+    if op is NullCount:
+        return DType.Int
+    if op is NUnique:
+        return DType.Int
+    if op is Mean:
+        return DType.Float
+    if op is Median:
+        return DType.Float
+    if op is Sum:
+        if dtype_is_float(column.dtype):
+            return DType.Float
+        return DType.Int
+    return column.dtype
+
+export fn agg_sum(column str, alias str) Agg:
+    ## Creates a sum aggregation.
+    return Agg(column, AggOp.Sum, alias)
+
+export fn agg_mean(column str, alias str) Agg:
+    ## Creates a mean aggregation.
+    return Agg(column, AggOp.Mean, alias)
+
+export fn agg_min(column str, alias str) Agg:
+    ## Creates a minimum aggregation.
+    return Agg(column, AggOp.Min, alias)
+
+export fn agg_max(column str, alias str) Agg:
+    ## Creates a maximum aggregation.
+    return Agg(column, AggOp.Max, alias)
+
+export fn agg_count(column str, alias str) Agg:
+    ## Creates a non-null count aggregation.
+    return Agg(column, AggOp.Count, alias)
+
+export fn agg_len(column str, alias str) Agg:
+    ## Creates a group length aggregation.
+    return Agg(column, AggOp.Len, alias)
+
+export fn agg_first(column str, alias str) Agg:
+    ## Creates a first-value aggregation.
+    return Agg(column, AggOp.First, alias)
+
+export fn agg_last(column str, alias str) Agg:
+    ## Creates a last-value aggregation.
+    return Agg(column, AggOp.Last, alias)
+
+export fn agg_null_count(column str, alias str) Agg:
+    ## Creates a null count aggregation.
+    return Agg(column, AggOp.NullCount, alias)
+
+export fn agg_n_unique(column str, alias str) Agg:
+    ## Creates a distinct count aggregation.
+    return Agg(column, AggOp.NUnique, alias)
+
+export fn agg_median(column str, alias str) Agg:
+    ## Creates a median aggregation.
+    return Agg(column, AggOp.Median, alias)
+
+fn group_key_equal(left vec(Value), right vec(Value)) bool:
+    if left.len != right.len:
+        return false
+    for i in range(left.len):
+        if !value_equal(left[i], right[i]):
+            return false
+    return true
+
+export fn group_by(df DataFrame, keys vec(str)) Result(GroupBy, Err):
+    ## Groups rows by one or more key columns.
+    if keys.len == 0:
+        return Err.Message("group_by requires at least one key column")
+    var indexes = vec(usize)(0)
+    for i in range(keys.len):
+        for j in range(i):
+            if keys[j] == keys[i]:
+                return Err.Message("duplicate group key `" + keys[i] + "`")
+        var index = column_index(df, keys[i])
+        if index < 0:
+            return Err.Message("unknown column `" + keys[i] + "`")
+        indexes.push(index as usize)
+    var groups = vec(Group)(0)
+    for r in range(df.height):
+        var key = vec(Value)(0)
+        for k in range(indexes.len):
+            key.push(df.columns[indexes[k]].values[r])
+        var found = -1
+        for g in range(groups.len):
+            if group_key_equal(groups[g].key, key):
+                found = g
+                break
+        if found >= 0:
+            groups[found as usize].rows.push(r)
+        else:
+            var rows = vec(usize)(0)
+            rows.push(r)
+            groups.push(Group(key, rows))
+    return Fine(GroupBy(keys, groups, df))
+
+export fn group_count(groups GroupBy) usize:
+    ## Returns the number of groups.
+    return groups.groups.len
+
+export fn agg(groups GroupBy, aggs vec(Agg)) Result(DataFrame, Err):
+    ## Applies aggregations to each group.
+    var columns = vec(Series)(0)
+    for k in range(groups.keys.len):
+        var index = column_index(groups.source, groups.keys[k])
+        if index < 0:
+            return Err.Message("unknown key column `" + groups.keys[k] + "`")
+        var src = groups.source.columns[index as usize]
+        var values = vec(Value)(0)
+        for g in range(groups.groups.len):
+            values.push(groups.groups[g].key[k])
+        columns.push(Series(src.name, src.dtype, values))
+    for a in range(aggs.len):
+        var spec = aggs[a]
+        var index = column_index(groups.source, spec.column)
+        if index < 0:
+            return Err.Message("unknown column `" + spec.column + "`")
+        var src = groups.source.columns[index as usize]
+        var values = vec(Value)(0)
+        for g in range(groups.groups.len):
+            values.push(
+                aggregate_series_op(src, groups.groups[g].rows, spec.op)
+            )
+        var out_name = spec.alias
+        if out_name == "":
+            out_name = spec.column
+        var dtype = agg_result_dtype(src, spec.op)
+        columns.push(Series(out_name, dtype, values))
+    return from_columns(columns)
+
+export fn aggregate(
+    df DataFrame,
+    keys vec(str),
+    aggs vec(Agg)
+) Result(DataFrame, Err):
+    ## Convenience wrapper combining `group_by` and `agg`.
+    var groups = group_by(df, keys) else:
+        return Err.Message("could not group frame")
+    return agg(groups, aggs)
+
+fn left_key_position(left_names vec(str), right_name str) i32:
+    for i in range(left_names.len):
+        if left_names[i] == right_name:
+            return i as i32
+    return -1
+
+fn append_suffix_name(name str, used vec(str)) str:
+    var candidate = name + "_right"
+    var guard = 2
+    for:
+        var clash = false
+        for i in range(used.len):
+            if used[i] == candidate:
+                clash = true
+                break
+        if !clash:
+            return candidate
+        candidate = name + "_right" + oc_fmt_i64(guard as i64)
+        guard += 1
+    return candidate
+
+fn join_keeps_left(how JoinHow) bool:
+    if how is Left:
+        return true
+    if how is Outer:
+        return true
+    return false
+
+fn join_keeps_right(how JoinHow) bool:
+    if how is Right:
+        return true
+    if how is Outer:
+        return true
+    return false
+
+fn join_row_matches(
+    left DataFrame,
+    right DataFrame,
+    left_row usize,
+    right_row usize,
+    left_idx vec(usize),
+    right_idx vec(usize)
+) bool:
+    for k in range(left_idx.len):
+        var lv = left.columns[left_idx[k]].values[left_row]
+        var rv = right.columns[right_idx[k]].values[right_row]
+        if !value_equal(lv, rv):
+            return false
+    return true
+
+export fn join_keys(
+    left DataFrame,
+    right DataFrame,
+    left_keys vec(str),
+    right_keys vec(str),
+    how JoinHow
+) Result(DataFrame, Err):
+    ## Joins two frames on explicit key columns.
+    if left_keys.len == 0 or left_keys.len != right_keys.len:
+        return Err.Message("join requires matching key lists")
+    var left_idx = vec(usize)(0)
+    var right_idx = vec(usize)(0)
+    var key_dtypes = vec(DType)(0)
+    for k in range(left_keys.len):
+        var li = column_index(left, left_keys[k])
+        if li < 0:
+            return Err.Message("unknown column `" + left_keys[k] + "`")
+        var ri = column_index(right, right_keys[k])
+        if ri < 0:
+            return Err.Message("unknown column `" + right_keys[k] + "`")
+        left_idx.push(li as usize)
+        right_idx.push(ri as usize)
+        var merged = merge_dtypes(
+            left.columns[li as usize].dtype,
+            right.columns[ri as usize].dtype
+        ) else:
+            return Err.Message("join key dtypes are incompatible")
+        key_dtypes.push(merged)
+    var out_names = vec(str)(0)
+    var out_left = vec(i32)(0)
+    var out_col = vec(usize)(0)
+    var out_dtype = vec(DType)(0)
+    var left_key_for = vec(i32)(0)
+    for c in range(left.columns.len):
+        var dtype = left.columns[c].dtype
+        var kp = -1
+        for k in range(left_keys.len):
+            if left_keys[k] == left.columns[c].name:
+                kp = k as i32
+                dtype = key_dtypes[k]
+        out_names.push(left.columns[c].name)
+        out_left.push(1)
+        out_col.push(c)
+        out_dtype.push(dtype)
+        left_key_for.push(kp)
+    for c in range(right.columns.len):
+        var skip = false
+        var kp = -1
+        for k in range(right_keys.len):
+            if right_keys[k] == right.columns[c].name:
+                kp = k as i32
+        if kp >= 0 and right_keys[kp as usize] == left_keys[kp as usize]:
+            skip = true
+        if skip:
+            continue
+        var name = right.columns[c].name
+        var used = out_names
+        if column_in_names(used, name):
+            name = append_suffix_name(name, used)
+        out_names.push(name)
+        out_left.push(0)
+        out_col.push(c)
+        out_dtype.push(right.columns[c].dtype)
+        left_key_for.push(-1)
+    var pairs_left = vec(i64)(0)
+    var pairs_right = vec(i64)(0)
+    var matched_right = vec(bool)(right.height)
+    for li in range(left.height):
+        var found = false
+        for ri in range(right.height):
+            if join_row_matches(left, right, li, ri, left_idx, right_idx):
+                pairs_left.push(li as i64)
+                pairs_right.push(ri as i64)
+                matched_right[ri] = true
+                found = true
+        if !found and join_keeps_left(how):
+            pairs_left.push(li as i64)
+            pairs_right.push(-1)
+    if join_keeps_right(how):
+        for ri in range(right.height):
+            if !matched_right[ri]:
+                pairs_left.push(-1)
+                pairs_right.push(ri as i64)
+    var columns = vec(Series)(0)
+    for o in range(out_names.len):
+        var values = vec(Value)(0)
+        if out_left[o] == 1:
+            var lc = out_col[o]
+            var src = left.columns[lc]
+            var kp = left_key_for[o]
+            for p in range(pairs_left.len):
+                var li = pairs_left[p]
+                var ri = pairs_right[p]
+                if li >= 0:
+                    values.push(
+                        cast_value_for_dtype(
+                            src.values[li as usize],
+                            out_dtype[o]
+                        )
+                    )
+                elif kp >= 0 and ri >= 0
+                    and left_keys[kp as usize] == right_keys[kp as usize]:
+                    values.push(
+                        cast_value_for_dtype(
+                            right.columns[right_idx[kp as usize]].values[ri as usize],
+                            out_dtype[o]
+                        )
+                    )
+                else:
+                    values.push(Value.Null)
+        else:
+            var rc = out_col[o]
+            var src = right.columns[rc]
+            for p in range(pairs_right.len):
+                var ri = pairs_right[p]
+                if ri >= 0:
+                    values.push(src.values[ri as usize])
+                else:
+                    values.push(Value.Null)
+        columns.push(Series(out_names[o], out_dtype[o], values))
+    return Fine(frame_from_trusted(columns, pairs_left.len))
+
+fn column_in_names(names vec(str), name str) bool:
+    for i in range(names.len):
+        if names[i] == name:
+            return true
+    return false
+
+export fn join(
+    left DataFrame,
+    right DataFrame,
+    on str,
+    how JoinHow
+) Result(DataFrame, Err):
+    ## Joins two frames on one identically named key column.
+    var left_keys = vec(str)(0)
+    left_keys.push(on)
+    var right_keys = vec(str)(0)
+    right_keys.push(on)
+    return join_keys(left, right, left_keys, right_keys, how)
+
+export fn join_on(
+    left DataFrame,
+    right DataFrame,
+    left_on str,
+    right_on str,
+    how JoinHow
+) Result(DataFrame, Err):
+    ## Joins two frames on differently named key columns.
+    var left_keys = vec(str)(0)
+    left_keys.push(left_on)
+    var right_keys = vec(str)(0)
+    right_keys.push(right_on)
+    return join_keys(left, right, left_keys, right_keys, how)
+
+fn parse_csv_field(text str) Value:
+    if text.len == 0:
+        return Value.Null
+    if string.equals_ignore_case(text, "true"):
+        return Value.Bool(true)
+    if string.equals_ignore_case(text, "false"):
+        return Value.Bool(false)
+    match string.parse_i64(text):
+        Fine(number):
+            return Value.Int(number)
+        Err(_):
+            pass
+    match string.parse_f64(text):
+        Fine(number):
+            return Value.Float(number)
+        Err(_):
+            pass
+    return Value.Str(text)
+
+export fn from_csv(text str) Result(DataFrame, Err):
+    ## Parses CSV text with a header row and inferred column dtypes.
+    var table = csv.parse_table(text) else:
+        return Err.Message("invalid csv input")
+    if table.headers.len == 0:
+        if table.rows.len == 0:
+            return Fine(empty())
+        return Err.Message("csv has no header row")
+    for r in range(table.rows.len):
+        if table.rows[r].len != table.headers.len:
+            return Err.Message(
+                "csv row " + oc_fmt_i64((r + 2) as i64) + " has "
+                + oc_fmt_i64(table.rows[r].len as i64) + " fields, expected "
+                + oc_fmt_i64(table.headers.len as i64)
+            )
+    var columns = vec(Series)(0)
+    for c in range(table.headers.len):
+        var values = vec(Value)(0)
+        for r in range(table.rows.len):
+            values.push(parse_csv_field(table.rows[r][c]))
+        columns.push(series(table.headers[c], values))
+    return from_columns(columns)
+
+export fn to_csv(df DataFrame) str:
+    ## Serializes a frame to CSV with a header row.
+    var rows = vec(vec(str))(0)
+    rows.push(column_names(df))
+    for r in range(df.height):
+        var fields = vec(str)(0)
+        for c in range(df.columns.len):
+            fields.push(csv_field(df.columns[c].values[r]))
+        rows.push(fields)
+    return csv.write(rows)
+
+export fn write_csv(df DataFrame) str:
+    ## Alias for `to_csv`.
+    return to_csv(df)
+
+fn value_to_json(value Value) json.Value:
+    if value is Null:
+        return json.Value.Null
+    if value is Bool(flag):
+        return json.Value.Bool(flag)
+    if value is Int(number):
+        return json.Value.Int(number)
+    if value is Float(number):
+        return json.Value.Float(number)
+    var text = ""
+    if value is Str(content):
+        text = content
+    return json.Value.Str(text)
+
+fn json_to_value(value json.Value) Value:
+    match value:
+        Null:
+            return Value.Null
+        Bool(flag):
+            return Value.Bool(flag)
+        Int(number):
+            return Value.Int(number)
+        Float(number):
+            return Value.Float(number)
+        Str(text):
+            return Value.Str(text)
+        _:
+            return Value.Str(json.stringify(value))
+
+export fn to_json(df DataFrame) str:
+    ## Serializes a frame as an array of JSON objects.
+    var items = vec(json.Value)(0)
+    for r in range(df.height):
+        var fields = vec(json.Field)(0)
+        for c in range(df.columns.len):
+            fields.push(
+                json.Field(
+                    df.columns[c].name,
+                    value_to_json(df.columns[c].values[r])
+                )
+            )
+        items.push(json.Value.Object(fields))
+    return json.stringify(json.Value.Array(items))
+
+export fn from_json(text str) Result(DataFrame, Err):
+    ## Parses an array of JSON objects into a frame.
+    var root = json.parse(text) else:
+        return Err.Message("invalid json input")
+    var objects = vec(vec(json.Field))(0)
+    var headers = vec(str)(0)
+    var ok = false
+    match root:
+        Array(items):
+            ok = true
+            for i in range(items.len):
+                match items[i]:
+                    Object(fields):
+                        objects.push(fields)
+                        for j in range(fields.len):
+                            var found = false
+                            for k in range(headers.len):
+                                if headers[k] == fields[j].key:
+                                    found = true
+                                    break
+                            if !found:
+                                headers.push(fields[j].key)
+                    _:
+                        return Err.Message("json array elements must be objects")
+        _:
+            return Err.Message("json input must be an array of objects")
+    if !ok or objects.len == 0:
+        return Fine(empty())
+    var columns = vec(Series)(0)
+    for c in range(headers.len):
+        var values = vec(Value)(0)
+        for r in range(objects.len):
+            var found = false
+            for j in range(objects[r].len):
+                if objects[r][j].key == headers[c]:
+                    values.push(json_to_value(objects[r][j].value))
+                    found = true
+                    break
+            if !found:
+                values.push(Value.Null)
+        columns.push(series(headers[c], values))
+    return from_columns(columns)
+
+fn t_unwrap_df(result Result(DataFrame, Err)) DataFrame:
+    var df = result else:
+        assert false
+        return empty()
+    return df
+
+fn t_unwrap_series(result Result(Series, Err)) Series:
+    var item = result else:
+        assert false
+        return series_int("bad", vec(i64)(0))
+    return item
+
+fn t_is_err_df(result Result(DataFrame, Err)):
+    match result:
+        Fine(_):
+            assert false
+        Err(_):
+            assert true
+
+fn t_is_err_series(result Result(Series, Err)):
+    match result:
+        Fine(_):
+            assert false
+        Err(_):
+            assert true
+
+fn t_is_err_group(result Result(GroupBy, Err)):
+    match result:
+        Fine(_):
+            assert false
+        Err(_):
+            assert true
+
+fn t_v(value Value, expected Value) bool:
+    return value_equal(value, expected)
+
+fn t_null(value Value) bool:
+    return value_is_null(value)
+
+fn t_some(value Option(Value), expected Value) bool:
+    if value is Some(actual):
+        return value_equal(actual, expected)
+    return false
+
+fn t_some_any(value Option(Value)) bool:
+    if value is Some(_):
+        return true
+    return false
+
+fn t_none(value Option(Value)) bool:
+    if value is None:
+        return true
+    return false
+
+fn t_some_f64(value Option(f64)) bool:
+    if value is Some(_):
+        return true
+    return false
+
+fn t_none_f64(value Option(f64)) bool:
+    if value is None:
+        return true
+    return false
+
+fn t_none_usize(value Option(usize)) bool:
+    if value is None:
+        return true
+    return false
+
+fn t_none_series(value Option(Series)) bool:
+    if value is None:
+        return true
+    return false
+
+fn t_none_row(value Option(vec(Value))) bool:
+    if value is None:
+        return true
+    return false
+
+fn t_series_value(series Series, index usize, expected Value) bool:
+    if index >= series.values.len:
+        return false
+    return value_equal(series.values[index], expected)
+
+fn t_cell(df DataFrame, row usize, column str, expected Value) bool:
+    var value = get_cell(df, row, column) else:
+        return false
+    return value_equal(value, expected)
+
+fn t_dtype(value DType, expected DType) bool:
+    return same_dtype(value, expected)
+
+test "series construction and nulls":
+    var a = series_int("a", vec(i64)[1, 2, 3])
+    assert a.name == "a"
+    assert t_dtype(series_dtype(a), DType.Int)
+    assert series_len(a) == 3
+    assert !is_empty_series(a)
+    assert is_empty_series(series_int("e", vec(i64)(0)))
+    assert t_dtype(value_dtype(Value.Null), DType.Null)
+    assert t_dtype(value_dtype(Value.Bool(true)), DType.Bool)
+    assert t_dtype(value_dtype(Value.Int(1)), DType.Int)
+    assert t_dtype(value_dtype(Value.Float(1.0)), DType.Float)
+    assert t_dtype(value_dtype(Value.Str("x")), DType.Str)
+    assert dtype_name(DType.Int) == "int"
+    assert dtype_name(DType.Str) == "str"
+    assert value_to_str(Value.Null) == "null"
+    assert value_to_str(Value.Bool(false)) == "false"
+    assert value_to_str(Value.Int(-7)) == "-7"
+    assert value_to_str(Value.Str("hi")) == "hi"
+    assert value_is_null(Value.Null)
+    assert !value_is_null(Value.Int(0))
+    assert value_equal(Value.Int(2), Value.Float(2.0))
+    assert !value_equal(Value.Str("2"), Value.Int(2))
+    assert value_compare(Value.Null, Value.Int(0)) < 0
+    assert value_compare(Value.Str("b"), Value.Str("a")) > 0
+    assert value_compare(Value.Bool(true), Value.Bool(false)) > 0
+
+    var inferred = series("mixed", vec(Value)[Value.Int(1), Value.Float(2.5), Value.Null])
+    assert t_dtype(series_dtype(inferred), DType.Float)
+    assert value_is_null(inferred.values[2])
+    var strings = series("strs", vec(Value)[Value.Str("a"), Value.Int(2)])
+    assert t_dtype(series_dtype(strings), DType.Str)
+    var bools = series_bool("b", vec(bool)[true, false])
+    assert t_dtype(series_dtype(bools), DType.Bool)
+    var floats = series_float("f", vec(f64)[1.5, 2.5])
+    assert t_dtype(series_dtype(floats), DType.Float)
+    var texts = series_str("s", vec(str)["x", "y"])
+    assert t_dtype(series_dtype(texts), DType.Str)
+    assert t_series_value(series_i64("i", vec(i64)[1]), 0, Value.Int(1))
+    assert t_series_value(series_f64("f2", vec(f64)[1.0]), 0, Value.Float(1.0))
+    assert new_series("n", vec(Value)[Value.Bool(true)]).name == "n"
+
+    var ob = vec(Option(bool))(0)
+    ob.push(Some(true))
+    ob.push(None)
+    assert series_null_count(series_bool_opt("ob", ob)) == 1
+    var oi = vec(Option(i64))(0)
+    oi.push(Some(4))
+    oi.push(None)
+    assert series_null_count(series_int_opt("oi", oi)) == 1
+    var of = vec(Option(f64))(0)
+    of.push(None)
+    of.push(Some(1.5))
+    assert series_null_count(series_float_opt("of", of)) == 1
+    var os = vec(Option(str))(0)
+    os.push(Some("a"))
+    os.push(None)
+    assert series_null_count(series_str_opt("os", os)) == 1
+
+    assert t_some(series_at(a, 1), Value.Int(2))
+    assert t_none(series_at(a, 9))
+    var got = series_to_vec(a)
+    assert got.len == 3 and t_v(got[2], Value.Int(3))
+    assert series_head(a, 2).values.len == 2
+    assert series_head(a, 99).values.len == 3
+    assert t_series_value(series_tail(a, 2), 0, Value.Int(2))
+    assert series_tail(a, 99).values.len == 3
+    assert t_series_value(series_slice(a, 1, 1), 0, Value.Int(2))
+    assert series_slice(a, 9, 2).values.len == 0
+    assert series_slice(a, 2, 99).values.len == 1
+    assert t_series_value(series_reverse(a), 0, Value.Int(3))
+
+    var nullable = series("n", vec(Value)[Value.Int(1), Value.Null, Value.Int(3)])
+    assert series_null_count(nullable) == 1
+    assert series_non_null_count(nullable) == 2
+    assert series_count(nullable) == 2
+    assert t_series_value(is_null(nullable), 1, Value.Bool(true))
+    assert t_series_value(is_not_null(nullable), 0, Value.Bool(true))
+    var mask = is_null_mask(nullable)
+    assert mask[1] and !mask[0]
+    assert drop_nulls_series(nullable).values.len == 2
+    assert t_series_value(fill_null_series(nullable, Value.Int(9)), 1, Value.Int(9))
+    var all_null = series("z", vec(Value)[Value.Null, Value.Null])
+    var filled = fill_null_series(all_null, Value.Str("x"))
+    assert t_dtype(series_dtype(filled), DType.Str)
+    assert t_series_value(filled, 0, Value.Str("x"))
+    assert t_series_value(fill_null_series(nullable, Value.Float(2.0)), 1, Value.Int(2))
+
+    var casted = t_unwrap_series(cast_series(series_bool("b", vec(bool)[true, false]), DType.Int))
+    assert t_series_value(casted, 0, Value.Int(1)) and t_series_value(casted, 1, Value.Int(0))
+    var casted = t_unwrap_series(cast_series(a, DType.Float))
+    assert t_series_value(casted, 0, Value.Float(1.0))
+    var casted = t_unwrap_series(cast_series(a, DType.Str))
+    assert t_series_value(casted, 0, Value.Str("1"))
+    var casted = t_unwrap_series(cast_series(series_str("s", vec(str)["42", "-1"]), DType.Int))
+    assert t_series_value(casted, 0, Value.Int(42)) and t_series_value(casted, 1, Value.Int(-1))
+    var casted = t_unwrap_series(cast_series(series_str("s", vec(str)["2.5"]), DType.Float))
+    assert t_series_value(casted, 0, Value.Float(2.5))
+    var casted = t_unwrap_series(cast_series(series_str("s", vec(str)["TRUE", "0"]), DType.Bool))
+    assert t_series_value(casted, 0, Value.Bool(true)) and t_series_value(casted, 1, Value.Bool(false))
+    var casted = t_unwrap_series(cast_series(series_int("i", vec(i64)[1, 0]), DType.Bool))
+    assert t_series_value(casted, 0, Value.Bool(true))
+    var casted = t_unwrap_series(cast_series(series_float("f", vec(f64)[2.9]), DType.Int))
+    assert t_series_value(casted, 0, Value.Int(2))
+    t_is_err_series(cast_series(series("n", vec(Value)[Value.Int(1)]), DType.Null))
+    t_is_err_series(cast_series(series_str("s", vec(str)["nope"]), DType.Int))
+    t_is_err_series(cast_series(series_str("s", vec(str)["nope"]), DType.Float))
+    t_is_err_series(cast_series(series_str("s", vec(str)["nope"]), DType.Bool))
+
+test "series ordering and reductions":
+    var s = series_int("x", vec(i64)[3, 1, 2, 1])
+    assert t_series_value(series_sort(s, false), 0, Value.Int(1))
+    assert t_series_value(series_sort(s, true), 0, Value.Int(3))
+    var with_null = series("x", vec(Value)[Value.Int(2), Value.Null, Value.Int(1)])
+    assert t_series_value(series_sort(with_null, false), 2, Value.Null)
+    assert t_series_value(series_sort(with_null, true), 2, Value.Null)
+    assert unique_series(s).values.len == 3
+    assert series_n_unique(s) == 3
+    assert t_v(sum(s), Value.Int(7))
+    var floats = series_float("f", vec(f64)[1.5, 2.5, 3.0])
+    assert t_v(sum(floats), Value.Float(7.0))
+    assert t_some_f64(mean(floats))
+    var m = mean(floats) else:
+        assert false
+        return
+    assert m == 7.0 / 3.0
+    assert t_none_f64(mean(series_int("e", vec(i64)(0))))
+    assert t_some(min(s), Value.Int(1))
+    assert t_some(max(s), Value.Int(3))
+    assert t_none(min(series_int("e", vec(i64)(0))))
+    assert t_none(max(series_int("e", vec(i64)(0))))
+    assert t_some(first(s), Value.Int(3))
+    assert t_some(last(s), Value.Int(1))
+    assert t_none(first(series_int("e", vec(i64)(0))))
+    assert t_none(last(series_int("e", vec(i64)(0))))
+    var med = median(series_int("m", vec(i64)[1, 2, 3])) else:
+        assert false
+        return
+    assert med == 2.0
+    var med = median(series_int("m", vec(i64)[1, 2, 3, 4])) else:
+        assert false
+        return
+    assert med == 2.5
+    assert t_none_f64(median(series_int("e", vec(i64)(0))))
+    assert t_v(sum(series("n", vec(Value)[Value.Null, Value.Int(2)])), Value.Int(2))
+    assert t_v(sum(series_bool("b", vec(bool)[true, true, false])), Value.Int(2))
+    assert t_v(series_sum(s), Value.Int(7))
+    assert t_some_f64(series_mean(floats))
+    assert t_some_any(series_min(s))
+    assert t_some_any(series_max(s))
+    assert t_some_f64(series_median(s))
+    assert t_some_any(series_first(s))
+    assert t_some_any(series_last(s))
+    assert series_unique(s).values.len == 3
+    var counts = series_value_counts(s)
+    assert counts.height == 3
+    assert t_cell(counts, 0, "count", Value.Int(1))
+    assert t_cell(counts, 1, "count", Value.Int(2))
+
+test "arith and scalar operations":
+    var a = series_int("a", vec(i64)[1, 2, 3])
+    var b = series_int("b", vec(i64)[10, 20, 30])
+    assert t_series_value(t_unwrap_series(add_series(a, b)), 2, Value.Int(33))
+    assert t_series_value(t_unwrap_series(sub_series(a, b)), 0, Value.Int(-9))
+    assert t_series_value(t_unwrap_series(mul_series(a, b)), 1, Value.Int(40))
+    assert t_series_value(t_unwrap_series(div_series(b, a)), 2, Value.Int(10))
+    var rem = t_unwrap_series(rem_series(series_int("r", vec(i64)[7, 8]), series_int("d", vec(i64)[3, 5])))
+    assert t_series_value(rem, 1, Value.Int(3))
+    var fa = series_float("fa", vec(f64)[1.5, 2.0])
+    var fb = series_int("fb", vec(i64)[2, 4])
+    var div = t_unwrap_series(div_series(fa, fb))
+    assert t_series_value(div, 0, Value.Float(0.75))
+    assert t_series_value(div, 1, Value.Float(0.5))
+    var mixed = t_unwrap_series(add_series(fa, fb))
+    assert t_dtype(series_dtype(mixed), DType.Float)
+    assert t_series_value(mixed, 1, Value.Float(6.0))
+    var sa = series_str("sa", vec(str)["a", "b"])
+    var sb = series_str("sb", vec(str)["x", "y"])
+    assert t_series_value(t_unwrap_series(add_series(sa, sb)), 1, Value.Str("by"))
+    var nulls = series("a", vec(Value)[Value.Int(1), Value.Null])
+    assert t_series_value(t_unwrap_series(add_series(nulls, series_int("c", vec(i64)[2, 3]))), 1, Value.Null)
+    assert t_series_value(t_unwrap_series(add_scalar(a, Value.Int(5))), 0, Value.Int(6))
+    assert t_series_value(t_unwrap_series(sub_scalar(a, Value.Int(1))), 0, Value.Int(0))
+    assert t_series_value(t_unwrap_series(mul_scalar(a, Value.Int(2))), 2, Value.Int(6))
+    assert t_series_value(t_unwrap_series(div_scalar(a, Value.Float(2.0))), 0, Value.Float(0.5))
+    assert t_series_value(t_unwrap_series(rem_scalar(a, Value.Int(2))), 0, Value.Int(1))
+    assert t_series_value(t_unwrap_series(add_scalar(nulls, Value.Int(1))), 1, Value.Null)
+    t_is_err_series(add_series(a, series_int("c", vec(i64)[1])))
+    t_is_err_series(div_series(a, series_int("z", vec(i64)[0, 1, 1])))
+    t_is_err_series(div_series(fa, series_float("z", vec(f64)[0.0, 1.0])))
+    t_is_err_series(sub_series(sa, sb))
+    t_is_err_series(add_series(a, sa))
+    t_is_err_series(rem_series(fa, fb))
+
+test "frame construction and selection":
+    var df = t_unwrap_df(
+        from_columns(
+            vec(Series)[
+                series_int("id", vec(i64)[1, 2, 3]),
+                series_str("name", vec(str)["a", "b", "c"])
+            ]
+        )
+    )
+    assert height(df) == 3
+    assert width(df) == 2
+    var sh = shape(df)
+    assert sh.height == 3 and sh.width == 2
+    assert !is_empty(df)
+    assert is_empty(empty())
+    assert column_names(df)[1] == "name"
+    assert t_dtype(dtypes(df)[0], DType.Int)
+    var sc = schema(df)
+    assert sc[0].name == "id" and t_dtype(sc[0].dtype, DType.Int)
+    assert has_column(df, "name") and !has_column(df, "missing")
+    var col = column(df, "id") else:
+        assert false
+        return
+    assert t_series_value(col, 1, Value.Int(2))
+    assert t_none_series(get_column(df, "missing"))
+    assert t_none_series(column(df, "missing"))
+    assert t_cell(df, 1, "name", Value.Str("b"))
+    assert t_none(get_cell(df, 9, "name"))
+    assert t_none(get_cell(df, 0, "missing"))
+    var rows = to_rows(df)
+    assert rows.len == 3 and rows[2].len == 2
+    var row = get_row(df, 1) else:
+        assert false
+        return
+    assert t_v(row[0], Value.Int(2))
+    assert t_none_row(get_row(df, 9))
+
+    var made = t_unwrap_df(
+        from_rows(
+            vec(str)["k", "v"],
+            vec(vec(Value))[
+                vec(Value)[Value.Int(1), Value.Str("x")],
+                vec(Value)[Value.Int(2), Value.Null]
+            ]
+        )
+    )
+    assert height(made) == 2
+    assert series_null_count(made.columns[1]) == 1
+    t_is_err_df(from_rows(vec(str)["a"], vec(vec(Value))[vec(Value)[Value.Int(1), Value.Int(2)]]))
+    t_is_err_df(from_rows(vec(str)["a", "a"], vec(vec(Value))[vec(Value)[Value.Int(1), Value.Int(2)]]))
+    t_is_err_df(from_columns(vec(Series)[series_int("a", vec(i64)[1]), series_int("a", vec(i64)[2])]))
+    t_is_err_df(from_columns(vec(Series)[series_int("a", vec(i64)[1]), series_int("b", vec(i64)[1, 2])]))
+    var empty_headers = t_unwrap_df(from_rows(vec(str)(0), vec(vec(Value))(0)))
+    assert width(empty_headers) == 0 and height(empty_headers) == 0
+    assert t_unwrap_df(from_columns(vec(Series)(0))).height == 0
+    assert t_unwrap_df(new(vec(Series)[series_int("one", vec(i64)[5])])).height == 1
+
+    var picked = t_unwrap_df(select(df, vec(str)["name", "id"]))
+    assert column_names(picked)[0] == "name"
+    t_is_err_df(select(df, vec(str)["missing"]))
+    t_is_err_df(select(df, vec(str)["id", "id"]))
+    var dropped = t_unwrap_df(drop(df, vec(str)["name"]))
+    assert width(dropped) == 1 and column_names(dropped)[0] == "id"
+    t_is_err_df(drop(df, vec(str)["missing"]))
+    var renamed = t_unwrap_df(rename(df, "name", "label"))
+    assert has_column(renamed, "label") and !has_column(renamed, "name")
+    var same = t_unwrap_df(rename(df, "name", "name"))
+    assert has_column(same, "name")
+    t_is_err_df(rename(df, "missing", "x"))
+    t_is_err_df(rename(df, "name", "id"))
+    var replaced = t_unwrap_df(with_column(df, series_str("name", vec(str)["x", "y", "z"])))
+    assert width(replaced) == 2 and t_cell(replaced, 0, "name", Value.Str("x"))
+    var added = t_unwrap_df(with_column(df, series_bool("flag", vec(bool)[true, false, true])))
+    assert width(added) == 3
+    t_is_err_df(with_column(df, series_bool("bad", vec(bool)[true])))
+    var empty_col = t_unwrap_df(with_column(empty(), series_int("a", vec(i64)[1, 2])))
+    assert height(empty_col) == 2 and width(empty_col) == 1
+    var multi = t_unwrap_df(with_columns(empty(), vec(Series)[series_int("a", vec(i64)[1]), series_int("b", vec(i64)[2])]))
+    assert width(multi) == 2
+    var hstacked = t_unwrap_df(hstack(df, vec(Series)[series_bool("ok", vec(bool)[true, false, true])]))
+    assert width(hstacked) == 3
+    t_is_err_df(hstack(df, vec(Series)[series_int("id", vec(i64)[1, 2, 3])]))
+
+    var top = t_unwrap_df(from_columns(vec(Series)[series_int("a", vec(i64)[1, 2])]))
+    var bottom = t_unwrap_df(from_columns(vec(Series)[series_float("a", vec(f64)[3.5])]))
+    var stacked = t_unwrap_df(vstack(top, bottom))
+    assert height(stacked) == 3 and t_dtype(series_dtype(stacked.columns[0]), DType.Float)
+    var top_null = t_unwrap_df(from_columns(vec(Series)[series("a", vec(Value)[Value.Null])]))
+    assert t_dtype(series_dtype(t_unwrap_df(vstack(top_null, top)).columns[0]), DType.Int)
+    assert t_unwrap_df(vstack(empty(), top)).height == 2
+    assert t_unwrap_df(vstack(top, empty())).height == 2
+    t_is_err_df(vstack(top, t_unwrap_df(from_columns(vec(Series)[series_int("b", vec(i64)[1])]))))
+    t_is_err_df(vstack(top, t_unwrap_df(from_columns(vec(Series)[series_str("a", vec(str)["x"])]))))
+    var concatenated = t_unwrap_df(concat(vec(DataFrame)[top, top]))
+    assert height(concatenated) == 4
+    assert t_unwrap_df(concat(vec(DataFrame)(0))).height == 0
+
+    assert head(df, 2).height == 2
+    assert head(df, 99).height == 3
+    assert tail(df, 2).height == 2
+    assert t_cell(tail(df, 2), 1, "id", Value.Int(3))
+    assert tail(df, 99).height == 3
+    assert slice_rows(df, 1, 1).height == 1
+    assert slice(df, 2, 99).height == 1
+    assert slice(df, 99, 2).height == 0
+    assert t_cell(reverse_rows(df), 0, "id", Value.Int(3))
+
+    var nullable = t_unwrap_df(from_columns(vec(Series)[
+        series("a", vec(Value)[Value.Int(1), Value.Null, Value.Int(3)]),
+        series("b", vec(Value)[Value.Str("x"), Value.Str("y"), Value.Null])
+    ]))
+    assert null_count(nullable) == 2
+    var nc = null_count_column(nullable, "a") else:
+        assert false
+        return
+    assert nc == 1
+    assert t_none_usize(null_count_column(nullable, "missing"))
+    assert t_unwrap_df(drop_nulls(nullable, vec(str)(0))).height == 1
+    assert t_unwrap_df(drop_nulls(nullable, vec(str)["b"])).height == 2
+    t_is_err_df(drop_nulls(nullable, vec(str)["missing"]))
+    var filled = t_unwrap_df(fill_null(nullable, "a", Value.Int(9)))
+    assert t_cell(filled, 1, "a", Value.Int(9))
+    t_is_err_df(fill_null(nullable, "missing", Value.Int(1)))
+    var casted = t_unwrap_df(cast_column(df, "id", DType.Str))
+    assert t_cell(casted, 0, "id", Value.Str("1"))
+    t_is_err_df(cast_column(df, "missing", DType.Str))
+    var casted = t_unwrap_df(cast_column(made, "v", DType.Str))
+    assert t_cell(casted, 1, "v", Value.Null)
+
+fn t_filter_even(value Value) bool:
+    if value is Int(number):
+        return number % 2 == 0
+    return false
+
+test "frame filtering":
+    var df = t_unwrap_df(from_columns(vec(Series)[
+        series_int("id", vec(i64)[1, 2, 3, 4]),
+        series_str("group", vec(str)["a", "b", "a", "c"])
+    ]))
+    var mask = vec(bool)[true, false, true, false]
+    assert t_unwrap_df(filter_mask(df, mask)).height == 2
+    t_is_err_df(filter_mask(df, vec(bool)[true]))
+    assert t_unwrap_df(filter_eq(df, "group", Value.Str("a"))).height == 2
+    assert t_unwrap_df(filter_ne(df, "group", Value.Str("a"))).height == 2
+    assert t_unwrap_df(filter_gt(df, "id", Value.Int(2))).height == 2
+    assert t_unwrap_df(filter_ge(df, "id", Value.Int(2))).height == 3
+    assert t_unwrap_df(filter_lt(df, "id", Value.Int(2))).height == 1
+    assert t_unwrap_df(filter_le(df, "id", Value.Int(2))).height == 2
+    assert t_unwrap_df(filter_op(df, "id", FilterOp.Eq, Value.Int(3))).height == 1
+    assert t_unwrap_df(filter(df, "id", FilterOp.Ne, Value.Int(3))).height == 3
+    t_is_err_df(filter_op(df, "missing", FilterOp.Eq, Value.Int(1)))
+    var nullable = t_unwrap_df(from_columns(vec(Series)[
+        series("x", vec(Value)[Value.Int(1), Value.Null, Value.Int(3)])
+    ]))
+    assert t_unwrap_df(filter_eq(nullable, "x", Value.Int(1))).height == 1
+    assert t_unwrap_df(filter_eq(nullable, "x", Value.Null)).height == 0
+    assert t_unwrap_df(filter_not_null(nullable, "x")).height == 2
+    assert t_unwrap_df(filter_is_null(nullable, "x")).height == 1
+    t_is_err_df(filter_not_null(nullable, "missing"))
+    t_is_err_df(filter_is_null(nullable, "missing"))
+    var pred = t_unwrap_df(filter_fn(df, "id", t_filter_even))
+    assert pred.height == 2
+    t_is_err_df(filter_fn(df, "missing", t_filter_even))
+
+test "frame sorting and uniqueness":
+    var df = t_unwrap_df(from_columns(vec(Series)[
+        series_int("id", vec(i64)[3, 1, 2, 1]),
+        series_str("tag", vec(str)["c", "a", "b", "b"])
+    ]))
+    var sorted = t_unwrap_df(sort(df, "id", false))
+    assert t_cell(sorted, 0, "id", Value.Int(1))
+    assert t_cell(sorted, 0, "tag", Value.Str("a"))
+    assert t_cell(sorted, 1, "tag", Value.Str("b"))
+    var desc = t_unwrap_df(sort(df, "id", true))
+    assert t_cell(desc, 0, "id", Value.Int(3))
+    var specs = vec(SortSpec)(0)
+    specs.push(SortSpec("id", false))
+    specs.push(SortSpec("tag", true))
+    var multi = t_unwrap_df(sort_by(df, specs))
+    assert t_cell(multi, 0, "tag", Value.Str("b"))
+    assert t_cell(multi, 1, "tag", Value.Str("a"))
+    assert t_cell(multi, 2, "tag", Value.Str("b"))
+    t_is_err_df(sort(df, "missing", false))
+    t_is_err_df(sort_by(df, vec(SortSpec)(0)))
+    var nullable = t_unwrap_df(from_columns(vec(Series)[series("x", vec(Value)[Value.Int(2), Value.Null, Value.Int(1)])]))
+    assert t_cell(t_unwrap_df(sort(nullable, "x", false)), 2, "x", Value.Null)
+    assert t_cell(t_unwrap_df(sort(nullable, "x", true)), 2, "x", Value.Null)
+
+    assert t_unwrap_df(unique(df, vec(str)(0))).height == 4
+    assert t_unwrap_df(unique(df, vec(str)["id"])).height == 3
+    assert t_unwrap_df(unique(df, vec(str)["tag"])).height == 3
+    var dup = t_unwrap_df(vstack(df, df))
+    assert t_unwrap_df(unique(dup, vec(str)(0))).height == 4
+    assert t_unwrap_df(unique(dup, vec(str)["tag"])).height == 3
+    t_is_err_df(unique(df, vec(str)["missing"]))
+    var counts = t_unwrap_df(value_counts(df, "tag"))
+    assert counts.height == 3
+    assert t_cell(counts, 0, "count", Value.Int(1))
+    t_is_err_df(value_counts(df, "missing"))
+
+test "grouping and aggregation":
+    var df = t_unwrap_df(from_columns(vec(Series)[
+        series_str("dept", vec(str)["eng", "sales", "eng", "sales", "eng"]),
+        series_str("city", vec(str)["ny", "ny", "sf", "ny", "ny"]),
+        series_int("salary", vec(i64)[100, 80, 120, 90, 110]),
+        series("bonus", vec(Value)[Value.Int(10), Value.Null, Value.Float(5.5), Value.Int(4), Value.Int(6)])
+    ]))
+    var gb = group_by(df, vec(str)["dept"]) else:
+        assert false
+        return
+    assert group_count(gb) == 2
+    var aggs = vec(Agg)(0)
+    aggs.push(agg_sum("salary", "total"))
+    aggs.push(agg_mean("salary", "avg"))
+    aggs.push(agg_min("salary", "low"))
+    aggs.push(agg_max("salary", "high"))
+    aggs.push(agg_count("bonus", "bonus_count"))
+    aggs.push(agg_len("salary", "rows"))
+    aggs.push(agg_first("city", "first_city"))
+    aggs.push(agg_last("city", "last_city"))
+    aggs.push(agg_null_count("bonus", "nulls"))
+    aggs.push(agg_n_unique("bonus", "distinct"))
+    aggs.push(agg_median("salary", "median"))
+    var result = agg(gb, aggs) else:
+        assert false
+        return
+    assert result.height == 2
+    assert t_cell(result, 0, "dept", Value.Str("eng"))
+    assert t_cell(result, 0, "total", Value.Int(330))
+    assert t_cell(result, 0, "avg", Value.Float(110.0))
+    assert t_cell(result, 0, "low", Value.Int(100))
+    assert t_cell(result, 0, "high", Value.Int(120))
+    assert t_cell(result, 0, "bonus_count", Value.Int(3))
+    assert t_cell(result, 0, "rows", Value.Int(3))
+    assert t_cell(result, 0, "first_city", Value.Str("ny"))
+    assert t_cell(result, 0, "last_city", Value.Str("ny"))
+    assert t_cell(result, 0, "nulls", Value.Int(0))
+    assert t_cell(result, 0, "distinct", Value.Int(3))
+    assert t_cell(result, 0, "median", Value.Float(110.0))
+    assert t_cell(result, 1, "bonus_count", Value.Int(1))
+    assert t_cell(result, 1, "nulls", Value.Int(1))
+    var direct = aggregate(df, vec(str)["dept"], vec(Agg)[agg_sum("salary", "")]) else:
+        assert false
+        return
+    assert has_column(direct, "salary") and width(direct) == 2
+    var multi = aggregate(df, vec(str)["dept", "city"], vec(Agg)[agg_sum("salary", "total")]) else:
+        assert false
+        return
+    assert multi.height == 3
+    t_is_err_group(group_by(df, vec(str)(0)))
+    t_is_err_group(group_by(df, vec(str)["missing"]))
+    t_is_err_group(group_by(df, vec(str)["dept", "dept"]))
+    t_is_err_df(aggregate(df, vec(str)["dept"], vec(Agg)[Agg("missing", AggOp.Sum, "x")]))
+    t_is_err_df(aggregate(df, vec(str)["dept"], vec(Agg)[agg_sum("salary", "x"), agg_mean("salary", "x")]))
+    var all_null = t_unwrap_df(from_columns(vec(Series)[
+        series_str("k", vec(str)["a", "a"]),
+        series("v", vec(Value)[Value.Null, Value.Null])
+    ]))
+    var nullagg = aggregate(all_null, vec(str)["k"], vec(Agg)[
+        agg_sum("v", "s"), agg_mean("v", "m"), agg_min("v", "lo"), agg_max("v", "hi")
+    ]) else:
+        assert false
+        return
+    assert t_cell(nullagg, 0, "s", Value.Int(0))
+    assert t_cell(nullagg, 0, "m", Value.Null)
+    assert t_cell(nullagg, 0, "lo", Value.Null)
+    assert t_cell(nullagg, 0, "hi", Value.Null)
+
+test "joins":
+    var left = t_unwrap_df(from_columns(vec(Series)[
+        series_int("id", vec(i64)[1, 2, 3]),
+        series_str("name", vec(str)["a", "b", "c"]),
+        series_int("value", vec(i64)[10, 20, 30])
+    ]))
+    var right = t_unwrap_df(from_columns(vec(Series)[
+        series_int("id", vec(i64)[2, 3, 4]),
+        series_str("name", vec(str)["B", "C", "D"]),
+        series_int("value", vec(i64)[200, 300, 400])
+    ]))
+    var inner = join(left, right, "id", JoinHow.Inner) else:
+        assert false
+        return
+    assert inner.height == 2
+    assert has_column(inner, "name") and has_column(inner, "name_right")
+    assert has_column(inner, "value_right")
+    assert t_cell(inner, 0, "id", Value.Int(2))
+    assert t_cell(inner, 0, "name_right", Value.Str("B"))
+    var left_join = join(left, right, "id", JoinHow.Left) else:
+        assert false
+        return
+    assert left_join.height == 3
+    assert t_cell(left_join, 0, "name_right", Value.Null)
+    var right_join = join(left, right, "id", JoinHow.Right) else:
+        assert false
+        return
+    assert right_join.height == 3
+    assert t_cell(right_join, 2, "id", Value.Int(4))
+    assert t_cell(right_join, 2, "name", Value.Null)
+    var outer = join(left, right, "id", JoinHow.Outer) else:
+        assert false
+        return
+    assert outer.height == 4
+    assert t_cell(outer, 3, "id", Value.Int(4))
+
+    var other = t_unwrap_df(from_columns(vec(Series)[
+        series_int("key", vec(i64)[2, 5]),
+        series_str("extra", vec(str)["x", "y"])
+    ]))
+    var different = join_on(left, other, "id", "key", JoinHow.Inner) else:
+        assert false
+        return
+    assert different.height == 1
+    assert has_column(different, "key")
+    var unmatched = join_on(left, other, "id", "key", JoinHow.Outer) else:
+        assert false
+        return
+    assert unmatched.height == 4
+    assert t_cell(unmatched, 3, "key", Value.Int(5))
+    assert t_cell(unmatched, 3, "id", Value.Null)
+
+    var keys_left = t_unwrap_df(from_columns(vec(Series)[
+        series_int("a", vec(i64)[1, 1]),
+        series_str("b", vec(str)["x", "y"]),
+        series_int("l", vec(i64)[7, 8])
+    ]))
+    var keys_right = t_unwrap_df(from_columns(vec(Series)[
+        series_int("a", vec(i64)[1, 1]),
+        series_str("b", vec(str)["x", "z"]),
+        series_int("r", vec(i64)[9, 10])
+    ]))
+    var multi_keys_l = vec(str)["a", "b"]
+    var multi_keys_r = vec(str)["a", "b"]
+    var multi_join = join_keys(keys_left, keys_right, multi_keys_l, multi_keys_r, JoinHow.Inner) else:
+        assert false
+        return
+    assert multi_join.height == 1 and t_cell(multi_join, 0, "r", Value.Int(9))
+    t_is_err_df(join(left, right, "missing", JoinHow.Inner))
+    t_is_err_df(join_keys(left, right, vec(str)(0), vec(str)(0), JoinHow.Inner))
+    t_is_err_df(join(left, t_unwrap_df(from_columns(vec(Series)[series_str("id", vec(str)["2"])])), "id", JoinHow.Inner))
+    var float_key = t_unwrap_df(from_columns(vec(Series)[
+        series_float("id", vec(f64)[1.0, 2.0]),
+        series_str("tag", vec(str)["f1", "f2"])
+    ]))
+    var int_key = t_unwrap_df(from_columns(vec(Series)[
+        series_int("id", vec(i64)[2, 3]),
+        series_int("count", vec(i64)[20, 30])
+    ]))
+    var promoted = join(int_key, float_key, "id", JoinHow.Inner) else:
+        assert false
+        return
+    assert promoted.height == 1
+    assert t_dtype(series_dtype(promoted.columns[0]), DType.Float)
+    assert t_cell(promoted, 0, "id", Value.Float(2.0))
+
+test "csv interop":
+    var df = t_unwrap_df(from_columns(vec(Series)[
+        series_int("id", vec(i64)[1, 2, 3]),
+        series_str("text", vec(str)["hello", "a,b", "quote\"x"]),
+        series_bool("ok", vec(bool)[true, false, true]),
+        series("score", vec(Value)[Value.Float(1.5), Value.Null, Value.Float(3.25)])
+    ]))
+    var text = to_csv(df)
+    assert write_csv(df) == text
+    var parsed = from_csv(text) else:
+        assert false
+        return
+    assert parsed.height == 3 and width(parsed) == 4
+    assert t_dtype(series_dtype(parsed.columns[0]), DType.Int)
+    assert t_dtype(series_dtype(parsed.columns[1]), DType.Str)
+    assert t_dtype(series_dtype(parsed.columns[2]), DType.Bool)
+    assert t_dtype(series_dtype(parsed.columns[3]), DType.Float)
+    assert t_cell(parsed, 0, "text", Value.Str("hello"))
+    assert t_cell(parsed, 1, "text", Value.Str("a,b"))
+    assert t_cell(parsed, 2, "text", Value.Str("quote\"x"))
+    assert t_cell(parsed, 1, "score", Value.Null)
+    assert t_cell(parsed, 2, "score", Value.Float(3.25))
+    var empty_csv = from_csv("") else:
+        assert false
+        return
+    assert empty_csv.height == 0 and width(empty_csv) == 0
+    var simple = from_csv("a,b\n1,2\n3,\n") else:
+        assert false
+        return
+    assert simple.height == 2
+    assert t_cell(simple, 1, "b", Value.Null)
+    t_is_err_df(from_csv("a,b\n1,2,3\n"))
+    var headers_only = from_csv("a,b\n") else:
+        assert false
+        return
+    assert headers_only.height == 0 and width(headers_only) == 2
+    var strings = from_csv("a,b\nx,y\n") else:
+        assert false
+        return
+    assert t_cell(strings, 0, "a", Value.Str("x"))
+    t_is_err_df(from_csv("\"unterminated"))
+
+fn t_agg_all_ops() vec(Agg):
+    var out = vec(Agg)(0)
+    out.push(Agg("v", AggOp.Len, "len"))
+    out.push(Agg("v", AggOp.Count, "count"))
+    out.push(Agg("v", AggOp.Sum, "sum"))
+    out.push(Agg("v", AggOp.Mean, "mean"))
+    out.push(Agg("v", AggOp.Min, "min"))
+    out.push(Agg("v", AggOp.Max, "max"))
+    out.push(Agg("v", AggOp.First, "first"))
+    out.push(Agg("v", AggOp.Last, "last"))
+    out.push(Agg("v", AggOp.NullCount, "nulls"))
+    out.push(Agg("v", AggOp.NUnique, "unique"))
+    out.push(Agg("v", AggOp.Median, "median"))
+    return out
+
+test "json interop and remaining aggregates":
+    var df = t_unwrap_df(from_columns(vec(Series)[
+        series_int("id", vec(i64)[1, 2]),
+        series_str("name", vec(str)["a", "b"]),
+        series("score", vec(Value)[Value.Float(1.5), Value.Null]),
+        series_bool("ok", vec(bool)[true, false])
+    ]))
+    var text = to_json(df)
+    var parsed = from_json(text) else:
+        assert false
+        return
+    assert parsed.height == 2 and width(parsed) == 4
+    assert t_cell(parsed, 0, "id", Value.Int(1))
+    assert t_cell(parsed, 0, "name", Value.Str("a"))
+    assert t_cell(parsed, 0, "score", Value.Float(1.5))
+    assert t_cell(parsed, 1, "score", Value.Null)
+    assert t_cell(parsed, 1, "ok", Value.Bool(false))
+    var objects = from_json("[{\"a\":1,\"b\":\"x\"},{\"a\":2,\"c\":true}]") else:
+        assert false
+        return
+    assert width(objects) == 3 and has_column(objects, "c")
+    assert t_cell(objects, 0, "c", Value.Null)
+    assert t_cell(objects, 1, "a", Value.Int(2))
+    var empty_objects = from_json("[]") else:
+        assert false
+        return
+    assert width(empty_objects) == 0
+    var nested = from_json("[{\"v\":[1,2]}]") else:
+        assert false
+        return
+    assert t_cell(nested, 0, "v", Value.Str("[1,2]"))
+    t_is_err_df(from_json("{\"a\":1}"))
+    t_is_err_df(from_json("[1, 2]"))
+    t_is_err_df(from_json("not json"))
+    assert to_json(empty()) == "[]"
+
+    var one = t_unwrap_df(from_columns(vec(Series)[
+        series_str("k", vec(str)["a"]),
+        series("v", vec(Value)[Value.Null])
+    ]))
+    var all = aggregate(one, vec(str)["k"], t_agg_all_ops()) else:
+        assert false
+        return
+    assert t_cell(all, 0, "len", Value.Int(1))
+    assert t_cell(all, 0, "count", Value.Int(0))
+    assert t_cell(all, 0, "sum", Value.Int(0))
+    assert t_cell(all, 0, "mean", Value.Null)
+    assert t_cell(all, 0, "min", Value.Null)
+    assert t_cell(all, 0, "max", Value.Null)
+    assert t_cell(all, 0, "first", Value.Null)
+    assert t_cell(all, 0, "last", Value.Null)
+    assert t_cell(all, 0, "nulls", Value.Int(1))
+    assert t_cell(all, 0, "unique", Value.Int(1))
+    assert t_cell(all, 0, "median", Value.Null)

@@ -1,0 +1,51 @@
+enum M:
+    A
+    B
+    C
+
+pro picker(out send chan(M)):
+    state Start:
+        var m = M.C
+        match m:
+            A:
+                go S1
+            B:
+                go S2
+        go S3
+
+    state S1:
+        out.send(M.A)
+        stop
+    state S2:
+        out.send(M.B)
+        stop
+    state S3:
+        out.send(M.C)
+        stop
+
+pro sink(inp recv chan(M)):
+    state Wait:
+        on inp:
+            A:
+                stop
+            B:
+                stop
+            C:
+                stop
+            closed:
+                stop
+
+group g():
+    link:
+        c = chan(M)(1)
+    run:
+        p = picker(c)
+        s = sink(c)
+    check:
+        :fsp.deadlock_free()
+        :fsp.terminates()
+        :fsp.reachable(p.S3)
+
+test "non-exhaustive match falls through in the model":
+    var f = spawn g()
+    f.join()

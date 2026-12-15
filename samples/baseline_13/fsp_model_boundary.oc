@@ -1,0 +1,45 @@
+enum M:
+    Ping
+
+pro echo(inp recv chan(M), out send chan(M)):
+    state Wait:
+        on inp:
+            Ping:
+                go Forward
+            closed:
+                stop
+
+    state Forward:
+        hold inp
+        on out.send(M.Ping):
+            go Wait
+
+    state Unused:
+        stop
+
+group wrap(inp recv chan(M), out send chan(M)):
+    run:
+        w = echo(inp, out)
+    check:
+        :fsp.deadlock_free()
+        :fsp.terminates()
+        :fsp.reachable(w.Forward)
+        :fsp.never(w.Unused)
+
+test "boundary endpoints participate in the model":
+    var inp = chan(M)(1)
+    var out = chan(M)(1)
+    var f = spawn wrap(inp, out)
+    inp.send(M.Ping)
+    match out.recv():
+        Some(Ping):
+            assert true
+        None:
+            assert false
+    inp.close()
+    match out.recv():
+        Some(_):
+            assert false
+        None:
+            pass
+    f.join()

@@ -1,0 +1,64 @@
+enum Msg:
+    Num(i32)
+    Flag(bool)
+    Empty
+
+enum Reply:
+    GotNum(i32)
+    GotFlag(bool)
+    GotEmpty
+
+pro responder(inp recv chan(Msg), out send chan(Reply)):
+    hold inp
+
+    state Wait:
+        on inp:
+            Num(n):
+                go Send(Reply.GotNum(n))
+            Flag(_):
+                go Send(Reply.GotFlag(true))
+            Empty:
+                go Send(Reply.GotEmpty)
+            closed:
+                stop
+
+    state Send(reply Reply):
+        hold inp
+        on out.send(reply):
+            go Wait
+
+test "recv arms bind payloads and ignore with underscore":
+    var inp = chan(Msg)(3)
+    var out = chan(Reply)(3)
+    var f = spawn responder(inp, out)
+    inp.send(Msg.Num(5))
+    inp.send(Msg.Flag(false))
+    inp.send(Msg.Empty)
+    inp.close()
+    var a = out.recv() else:
+        assert false
+    match a:
+        GotNum(n):
+            assert n == 5
+        _:
+            assert false
+    var b = out.recv() else:
+        assert false
+    match b:
+        GotFlag(flag):
+            assert flag
+        _:
+            assert false
+    var c = out.recv() else:
+        assert false
+    match c:
+        GotEmpty:
+            assert true
+        _:
+            assert false
+    match out.recv():
+        Some(_):
+            assert false
+        None:
+            pass
+    f.join()

@@ -1,0 +1,41 @@
+enum M:
+    Hi
+
+enum N:
+    Bye
+
+pro sender_m(out send chan(M)):
+    state S:
+        on out.send(M.Hi):
+            stop
+
+pro receiver_n(inp recv chan(N)):
+    state S:
+        on inp:
+            Bye:
+                stop
+            closed:
+                stop
+
+group cap_zero():
+    link:
+        c = chan(M)(0)
+    run:
+        s = sender_m(c)
+
+group type_mismatch():
+    link:
+        c = chan(M)(1)
+    run:
+        s = sender_m(c)
+        r = receiver_n(c)
+
+group duplicate_name():
+    link:
+        c = chan(M)(1)
+        c = chan(M)(1)
+    run:
+        s = sender_m(c)
+
+fn main():
+    pass

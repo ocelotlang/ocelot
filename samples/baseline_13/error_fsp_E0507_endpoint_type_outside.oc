@@ -1,0 +1,8 @@
+enum M:
+    Hi
+
+fn bad(ch recv chan(M)):
+    pass
+
+fn main():
+    pass

@@ -1,0 +1,33 @@
+pure fn fib(n i32) i32:
+    if n < 2:
+        return n
+    return fib(n - 1) + fib(n - 2)
+
+const N = 10
+const F = fib(N)
+
+static assert F == 55
+static if 10 == 10:
+    const CHOSEN = 1
+else:
+    const CHOSEN = 2
+
+const:
+    A = 3
+    B = 4
+
+const COMPUTED = comptime A * B
+
+static for i in range(3):
+    static assert i < 3
+
+test "compile-time folding and static statements":
+    assert F == 55
+    assert CHOSEN == 1
+    assert A + B == 7
+    assert COMPUTED == 12
+    var computed = comptime A * B
+    assert computed == 12
+    assert fib(8) == 21
+    var x = static 2 + 3
+    assert x == 5

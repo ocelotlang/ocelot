@@ -1,0 +1,28 @@
+enum M:
+    Hi
+
+pro p(inp recv chan(M)):
+    state S:
+        on inp:
+            Hi:
+                stop
+            closed:
+                stop
+
+group unused(bound recv chan(M)):
+    run:
+        x = p(bound)
+
+group twice(bound recv chan(M)):
+    link:
+        c = chan(M)(1)
+    run:
+        x = p(bound)
+        y = p(bound)
+
+group wrong_dir(bound send chan(M)):
+    run:
+        x = p(bound)
+
+fn main():
+    pass

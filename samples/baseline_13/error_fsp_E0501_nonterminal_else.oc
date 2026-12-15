@@ -1,0 +1,9 @@
+pro p():
+    state S:
+        var x = Some(1)
+        var v = x else:
+            pass
+        stop
+
+fn main():
+    pass

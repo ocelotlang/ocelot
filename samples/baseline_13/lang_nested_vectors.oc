@@ -1,0 +1,50 @@
+fn row_lengths(rows vec(vec(i32))) vec(i32):
+    var out = vec(i32)(0)
+    for i in range(rows.len):
+        out.push(rows[i].len as i32)
+    return out
+
+fn total_nested(rows vec(vec(i32))) i32:
+    var total = 0
+    for i in range(rows.len):
+        for j in range(rows[i].len):
+            total += rows[i][j]
+    return total
+
+test "nested vector lengths and indexing":
+    var grid = vec(vec(i32))(0)
+    for i in range(3):
+        var row = vec(i32)(0)
+        for j in range(4):
+            row.push(i * 10 + j)
+        grid.push(row)
+    assert row_lengths(grid).len == 3
+    assert row_lengths(grid)[2] == 4
+    assert total_nested(grid) == 138
+    grid[1][2] = 99
+    assert grid[1][2] == 99
+    assert grid[0].len == 4
+    var literal = vec(vec(str))[
+        vec(str)["a", "b"],
+        vec(str)["c"]
+    ]
+    assert literal.len == 2
+    assert literal[0].len == 2
+    assert literal[1].len == 1
+    assert literal[1][0] == "c"
+
+    var row = vec(i32)[1, 2, 3]
+    var view = row.slice()
+    view[1] = 7
+    assert row[1] == 7
+    var copied = vec(i32)(0)
+    for i in range(row.len):
+        copied.push(row[i])
+    copied[0] = 42
+    assert row[0] == 1
+    assert row.len == 3
+    var nested = vec(vec(i32))[
+        vec(i32)[1],
+        vec(i32)[2, 3]
+    ]
+    assert nested[0].len == 1 and nested[1].len == 2

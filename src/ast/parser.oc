@@ -640,11 +640,14 @@ fn parse_struct(p ref Parser, exported bool) ref ast.Item:
         skip_newlines(p)
         if at(p, lexer.TokenKind.Dedent) or at(p, lexer.TokenKind.Eof):
             break
+        var before = p.pos
         var fstart = span(p)
         var fname = expect_ident(p, "field name").text
         var fty = parse_type_expr(p)
         fields.push(ast.field_new(fname, fty, fstart))
         end_line(p)
+        if p.pos == before:
+            bump(p)
     eat(p, lexer.TokenKind.Dedent)
     var item = ast.item_base(ast.ItemTag.Struct, start)
     item.name = name
@@ -668,6 +671,7 @@ fn parse_enum(p ref Parser, exported bool) ref ast.Item:
         skip_newlines(p)
         if at(p, lexer.TokenKind.Dedent) or at(p, lexer.TokenKind.Eof):
             break
+        var before = p.pos
         var vstart = span(p)
         var vname = expect_ident(p, "variant name").text
         var payload = ast.type_none()
@@ -676,6 +680,8 @@ fn parse_enum(p ref Parser, exported bool) ref ast.Item:
             expect(p, lexer.TokenKind.RParen, "`)`")
         variants.push(ast.variant_new(vname, payload, vstart))
         end_line(p)
+        if p.pos == before:
+            bump(p)
     eat(p, lexer.TokenKind.Dedent)
     var item = ast.item_base(ast.ItemTag.Enum, start)
     item.name = name
@@ -699,6 +705,7 @@ fn parse_trait(p ref Parser, exported bool) ref ast.Item:
         skip_newlines(p)
         if at(p, lexer.TokenKind.Dedent) or at(p, lexer.TokenKind.Eof):
             break
+        var before = p.pos
         var mstart = span(p)
         var is_pure = eat(p, lexer.TokenKind.KwPure)
         var is_static = eat(p, lexer.TokenKind.KwStatic)
@@ -708,6 +715,8 @@ fn parse_trait(p ref Parser, exported bool) ref ast.Item:
                 methods.push(f)
         else:
             skip_statement(p)
+        if p.pos == before:
+            bump(p)
     eat(p, lexer.TokenKind.Dedent)
     var item = ast.item_base(ast.ItemTag.Trait, start)
     item.name = name
@@ -738,6 +747,7 @@ fn parse_inst(p ref Parser) ref ast.Item:
         skip_newlines(p)
         if at(p, lexer.TokenKind.Dedent) or at(p, lexer.TokenKind.Eof):
             break
+        var before = p.pos
         var mstart = span(p)
         var is_pure = eat(p, lexer.TokenKind.KwPure)
         var is_static = eat(p, lexer.TokenKind.KwStatic)
@@ -747,6 +757,8 @@ fn parse_inst(p ref Parser) ref ast.Item:
                 methods.push(f)
         else:
             skip_statement(p)
+        if p.pos == before:
+            bump(p)
     eat(p, lexer.TokenKind.Dedent)
     var item = ast.item_base(ast.ItemTag.Inst, start)
     item.name = trait_name
@@ -1174,6 +1186,12 @@ fn parse_link_block(p ref Parser) vec(ref ast.LinkDecl):
         var cap i64 = 0
         if at(p, lexer.TokenKind.Int):
             cap = bump(p).ival
+        elif at(p, lexer.TokenKind.Minus):
+            bump(p)
+            if at(p, lexer.TokenKind.Int):
+                cap = 0 - bump(p).ival
+            else:
+                error_here(p, "link capacity must be an integer literal")
         else:
             error_here(p, "link capacity must be an integer literal")
         expect(p, lexer.TokenKind.RParen, "`)`")

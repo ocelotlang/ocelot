@@ -1,0 +1,38 @@
+test "string and rune edge cases":
+    var text = "a\nb\t\r\\\"\'\0\x41"
+    assert text.len == 10
+    assert text.ptr()[0] == 97
+    assert text.ptr()[1] == 10
+    assert text.ptr()[8] == 0
+    assert text.ptr()[9] == 65
+    var long = l"first"
+               ""
+               " third\nline"
+    assert long == "first\n\n third\nline"
+    var unicode = "héllo"
+    assert unicode.len == 6
+    assert unicode.rune_len() == 5
+    assert unicode.rune_at(1) == 'é'
+    assert 'é' as u32 == 233
+    var rune = '\u{2603}'
+    assert rune as u32 == 9731
+    assert "a" < "b"
+    assert "abc" >= "abc"
+    assert "abc" != "abd"
+
+    assert 0xFF == 255
+    assert 0b1010_0101 == 165
+    assert 1_000_000 == 1000000
+    assert -5 / 2 == -2
+    assert -5 % 2 == -1
+    assert (1 << 4) == 16
+    assert (255 >> 4) == 15
+    assert (0xF0 & 0x3C) == 0x30
+    assert (0xF0 | 0x0F) == 0xFF
+    assert (0xFF ^ 0x0F) == 0xF0
+    var big i64 = 4000000000
+    assert big * 2 == 8000000000
+    var narrow = 300
+    assert (narrow as u8) == 44
+    assert (2.9 as i32) == 2
+    assert (-2.9 as i32) == -2

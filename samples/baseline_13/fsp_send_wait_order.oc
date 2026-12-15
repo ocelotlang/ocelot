@@ -1,0 +1,82 @@
+enum Msg:
+    First
+    Second
+
+pro sender(first_out send chan(Msg), second_out send chan(Msg)):
+    state Start:
+        go One
+
+    state One:
+        on first_out.send(Msg.First):
+            go Two
+
+    state Two:
+        on second_out.send(Msg.Second):
+            stop
+
+pro chooser(x recv chan(Msg), y recv chan(Msg), out send chan(Msg)):
+    ignore x
+    ignore y
+
+    state Wait:
+        on x:
+            First:
+                go FromX
+            Second:
+                go FromX
+            closed:
+                stop
+        on y:
+            First:
+                go FromY
+            Second:
+                go FromY
+            closed:
+                stop
+
+    state FromX:
+        ignore x
+        ignore y
+        on out.send(Msg.First):
+            stop
+
+    state FromY:
+        ignore x
+        ignore y
+        on out.send(Msg.Second):
+            stop
+
+test "multiple on send clauses and send wait":
+    var a = chan(Msg)(1)
+    var b = chan(Msg)(1)
+    var sender_f = spawn sender(a, b)
+    var fa = a.recv() else:
+        assert false
+    var fb = b.recv() else:
+        assert false
+    match fa:
+        First:
+            assert true
+        Second:
+            assert false
+    match fb:
+        Second:
+            assert true
+        First:
+            assert false
+    sender_f.join()
+
+    var x = chan(Msg)(1)
+    var y = chan(Msg)(1)
+    var out = chan(Msg)(1)
+    y.send(Msg.Second)
+    var choose_f = spawn chooser(x, y, out)
+    var result = out.recv() else:
+        assert false
+    match result:
+        Second:
+            assert true
+        First:
+            assert false
+    x.close()
+    choose_f.join()

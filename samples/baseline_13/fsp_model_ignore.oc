@@ -1,0 +1,38 @@
+enum Data:
+    Ping
+
+enum Gate:
+    Stop
+
+pro sender(out send chan(Data), gate send chan(Gate)):
+    state SendData:
+        on out.send(Data.Ping):
+            go Tell
+
+    state Tell:
+        on gate.send(Gate.Stop):
+            stop
+
+pro receiver(inp recv chan(Data), gate recv chan(Gate)):
+    state Wait:
+        ignore inp
+        on gate:
+            Stop:
+                stop
+            closed:
+                stop
+
+group g():
+    link:
+        data = chan(Data)(1)
+        gate = chan(Gate)(1)
+    run:
+        s = sender(data, gate)
+        r = receiver(data, gate)
+    check:
+        :fsp.deadlock_free()
+        :fsp.terminates()
+
+test "ignore is a silent internal transition in the model":
+    var f = spawn g()
+    f.join()

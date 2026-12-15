@@ -1,0 +1,12 @@
+pro p():
+    state S:
+        stop
+
+group g():
+    link:
+        c = chan(i32)(-1)
+    run:
+        x = p()
+
+fn main():
+    pass

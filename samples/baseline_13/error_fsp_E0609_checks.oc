@@ -1,0 +1,34 @@
+pro p():
+    state S:
+        stop
+
+group inner():
+    run:
+        q = p()
+
+group bad_group_instance():
+    run:
+        g = inner()
+    check:
+        :fsp.reachable(g.S)
+
+group bad_arg_count():
+    run:
+        x = p()
+    check:
+        :fsp.deadlock_free(1)
+
+group bad_shape():
+    run:
+        x = p()
+    check:
+        :fsp.reachable(x)
+
+group bad_instance():
+    run:
+        x = p()
+    check:
+        :fsp.never(missing.S)
+
+fn main():
+    pass

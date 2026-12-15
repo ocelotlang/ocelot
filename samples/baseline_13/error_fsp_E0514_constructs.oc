@@ -1,0 +1,37 @@
+enum M:
+    Hi
+
+pro spawn_bad(out send chan(M)):
+    state S:
+        spawn noop()
+        stop
+
+fn noop():
+    pass
+
+pro return_bad(inp recv chan(M)):
+    state S:
+        on inp:
+            Hi:
+                return
+            closed:
+                stop
+
+pro call_bad(out send chan(M)):
+    state S:
+        other()
+        stop
+
+pro other():
+    state S:
+        stop
+
+pro while_bad():
+    state S:
+        var flag = true
+        for flag:
+            flag = false
+        stop
+
+fn main():
+    pass

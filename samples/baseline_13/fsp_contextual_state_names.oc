@@ -1,0 +1,26 @@
+enum M:
+    Hi
+
+pro p(send_state send chan(M), on str, after i32, closed bool, hold i32, ignore i32, go i32, stop i32, link i32, run i32, check i32, recv i32, send i32, pro i32, group i32):
+    state state:
+        go hold(1)
+
+    state hold(x i32):
+        go run(x)
+
+    state run(x i32):
+        on send_state.send(M.Hi):
+            go check
+
+    state check:
+        stop
+
+test "contextual words as state and parameter names":
+    var c = chan(M)(1)
+    var f = spawn p(c, "on", 1, true, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12)
+    var got = c.recv() else:
+        assert false
+    match got:
+        Hi:
+            assert true
+    f.join()
