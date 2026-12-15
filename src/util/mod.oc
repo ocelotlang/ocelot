@@ -122,8 +122,17 @@ export fn str_bytes(text str) vec(u8):
 export fn bytes_str(data vec(u8)) str:
     return data.to_str()
 
-extern "C" fn oc_vec_append_bytes(out vec(u8), text str, n usize) void :: "oc_vec_append_bytes"
-extern "C" fn oc_vec_append_range(out vec(u8), text str, start usize, end usize) void :: "oc_vec_append_range"
+extern "C" fn oc_vec_append_bytes(
+    out vec(u8),
+    text str,
+    n usize
+) void :: "oc_vec_append_bytes"
+extern "C" fn oc_vec_append_range(
+    out vec(u8),
+    text str,
+    start usize,
+    end usize
+) void :: "oc_vec_append_range"
 extern "C" fn oc_vec_reserve(out vec(u8), cap usize) void :: "oc_vec_reserve"
 
 export inline fn push_text(out vec(u8), text str):

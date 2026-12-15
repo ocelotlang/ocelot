@@ -561,73 +561,109 @@ fn ident_kind_at(p ptr(u8), start i32, end i32) TokenKind:
         if p[start + 0] == 110 and p[start + 1] == 111 and p[start + 2] == 116:
             return TokenKind.KwNot
     elif n == 4:
-        if p[start + 0] == 112 and p[start + 1] == 117 and p[start + 2] == 114 and p[start + 3] == 101:
+        if p[start + 0] == 112 and p[start + 1] == 117 and p[start + 2] == 114
+            and p[start + 3] == 101:
             return TokenKind.KwPure
-        if p[start + 0] == 116 and p[start + 1] == 121 and p[start + 2] == 112 and p[start + 3] == 101:
+        if p[start + 0] == 116 and p[start + 1] == 121 and p[start + 2] == 112
+            and p[start + 3] == 101:
             return TokenKind.KwType
-        if p[start + 0] == 101 and p[start + 1] == 110 and p[start + 2] == 117 and p[start + 3] == 109:
+        if p[start + 0] == 101 and p[start + 1] == 110 and p[start + 2] == 117
+            and p[start + 3] == 109:
             return TokenKind.KwEnum
-        if p[start + 0] == 105 and p[start + 1] == 110 and p[start + 2] == 115 and p[start + 3] == 116:
+        if p[start + 0] == 105 and p[start + 1] == 110 and p[start + 2] == 115
+            and p[start + 3] == 116:
             return TokenKind.KwInst
-        if p[start + 0] == 101 and p[start + 1] == 108 and p[start + 2] == 105 and p[start + 3] == 102:
+        if p[start + 0] == 101 and p[start + 1] == 108 and p[start + 2] == 105
+            and p[start + 3] == 102:
             return TokenKind.KwElif
-        if p[start + 0] == 101 and p[start + 1] == 108 and p[start + 2] == 115 and p[start + 3] == 101:
+        if p[start + 0] == 101 and p[start + 1] == 108 and p[start + 2] == 115
+            and p[start + 3] == 101:
             return TokenKind.KwElse
-        if p[start + 0] == 119 and p[start + 1] == 105 and p[start + 2] == 116 and p[start + 3] == 104:
+        if p[start + 0] == 119 and p[start + 1] == 105 and p[start + 2] == 116
+            and p[start + 3] == 104:
             return TokenKind.KwWith
-        if p[start + 0] == 116 and p[start + 1] == 97 and p[start + 2] == 115 and p[start + 3] == 107:
+        if p[start + 0] == 116 and p[start + 1] == 97 and p[start + 2] == 115
+            and p[start + 3] == 107:
             return TokenKind.KwTask
-        if p[start + 0] == 83 and p[start + 1] == 101 and p[start + 2] == 108 and p[start + 3] == 102:
+        if p[start + 0] == 83 and p[start + 1] == 101 and p[start + 2] == 108
+            and p[start + 3] == 102:
             return TokenKind.KwSelf
-        if p[start + 0] == 112 and p[start + 1] == 97 and p[start + 2] == 115 and p[start + 3] == 115:
+        if p[start + 0] == 112 and p[start + 1] == 97 and p[start + 2] == 115
+            and p[start + 3] == 115:
             return TokenKind.KwPass
-        if p[start + 0] == 116 and p[start + 1] == 101 and p[start + 2] == 115 and p[start + 3] == 116:
+        if p[start + 0] == 116 and p[start + 1] == 101 and p[start + 2] == 115
+            and p[start + 3] == 116:
             return TokenKind.KwTest
-        if p[start + 0] == 116 and p[start + 1] == 114 and p[start + 2] == 117 and p[start + 3] == 101:
+        if p[start + 0] == 116 and p[start + 1] == 114 and p[start + 2] == 117
+            and p[start + 3] == 101:
             return TokenKind.KwTrue
-        if p[start + 0] == 109 and p[start + 1] == 97 and p[start + 2] == 107 and p[start + 3] == 101:
+        if p[start + 0] == 109 and p[start + 1] == 97 and p[start + 2] == 107
+            and p[start + 3] == 101:
             return TokenKind.KwMake
     elif n == 5:
-        if p[start + 0] == 99 and p[start + 1] == 111 and p[start + 2] == 110 and p[start + 3] == 115 and p[start + 4] == 116:
+        if p[start + 0] == 99 and p[start + 1] == 111 and p[start + 2] == 110
+            and p[start + 3] == 115 and p[start + 4] == 116:
             return TokenKind.KwConst
-        if p[start + 0] == 116 and p[start + 1] == 114 and p[start + 2] == 97 and p[start + 3] == 105 and p[start + 4] == 116:
+        if p[start + 0] == 116 and p[start + 1] == 114 and p[start + 2] == 97
+            and p[start + 3] == 105 and p[start + 4] == 116:
             return TokenKind.KwTrait
-        if p[start + 0] == 109 and p[start + 1] == 97 and p[start + 2] == 116 and p[start + 3] == 99 and p[start + 4] == 104:
+        if p[start + 0] == 109 and p[start + 1] == 97 and p[start + 2] == 116
+            and p[start + 3] == 99 and p[start + 4] == 104:
             return TokenKind.KwMatch
-        if p[start + 0] == 100 and p[start + 1] == 101 and p[start + 2] == 102 and p[start + 3] == 101 and p[start + 4] == 114:
+        if p[start + 0] == 100 and p[start + 1] == 101 and p[start + 2] == 102
+            and p[start + 3] == 101 and p[start + 4] == 114:
             return TokenKind.KwDefer
-        if p[start + 0] == 115 and p[start + 1] == 112 and p[start + 2] == 97 and p[start + 3] == 119 and p[start + 4] == 110:
+        if p[start + 0] == 115 and p[start + 1] == 112 and p[start + 2] == 97
+            and p[start + 3] == 119 and p[start + 4] == 110:
             return TokenKind.KwSpawn
-        if p[start + 0] == 119 and p[start + 1] == 104 and p[start + 2] == 101 and p[start + 3] == 114 and p[start + 4] == 101:
+        if p[start + 0] == 119 and p[start + 1] == 104 and p[start + 2] == 101
+            and p[start + 3] == 114 and p[start + 4] == 101:
             return TokenKind.KwWhere
-        if p[start + 0] == 98 and p[start + 1] == 114 and p[start + 2] == 101 and p[start + 3] == 97 and p[start + 4] == 107:
+        if p[start + 0] == 98 and p[start + 1] == 114 and p[start + 2] == 101
+            and p[start + 3] == 97 and p[start + 4] == 107:
             return TokenKind.KwBreak
-        if p[start + 0] == 102 and p[start + 1] == 97 and p[start + 2] == 108 and p[start + 3] == 115 and p[start + 4] == 101:
+        if p[start + 0] == 102 and p[start + 1] == 97 and p[start + 2] == 108
+            and p[start + 3] == 115 and p[start + 4] == 101:
             return TokenKind.KwFalse
-        if p[start + 0] == 97 and p[start + 1] == 108 and p[start + 2] == 108 and p[start + 3] == 111 and p[start + 4] == 99:
+        if p[start + 0] == 97 and p[start + 1] == 108 and p[start + 2] == 108
+            and p[start + 3] == 111 and p[start + 4] == 99:
             return TokenKind.KwAlloc
     elif n == 6:
-        if p[start + 0] == 115 and p[start + 1] == 116 and p[start + 2] == 97 and p[start + 3] == 116 and p[start + 4] == 105 and p[start + 5] == 99:
+        if p[start + 0] == 115 and p[start + 1] == 116 and p[start + 2] == 97
+            and p[start + 3] == 116 and p[start + 4] == 105 and p[start + 5] == 99:
             return TokenKind.KwStatic
-        if p[start + 0] == 114 and p[start + 1] == 101 and p[start + 2] == 116 and p[start + 3] == 117 and p[start + 4] == 114 and p[start + 5] == 110:
+        if p[start + 0] == 114 and p[start + 1] == 101 and p[start + 2] == 116
+            and p[start + 3] == 117 and p[start + 4] == 114 and p[start + 5] == 110:
             return TokenKind.KwReturn
-        if p[start + 0] == 114 and p[start + 1] == 101 and p[start + 2] == 100 and p[start + 3] == 117 and p[start + 4] == 99 and p[start + 5] == 101:
+        if p[start + 0] == 114 and p[start + 1] == 101 and p[start + 2] == 100
+            and p[start + 3] == 117 and p[start + 4] == 99 and p[start + 5] == 101:
             return TokenKind.KwReduce
-        if p[start + 0] == 97 and p[start + 1] == 115 and p[start + 2] == 115 and p[start + 3] == 101 and p[start + 4] == 114 and p[start + 5] == 116:
+        if p[start + 0] == 97 and p[start + 1] == 115 and p[start + 2] == 115
+            and p[start + 3] == 101 and p[start + 4] == 114 and p[start + 5] == 116:
             return TokenKind.KwAssert
-        if p[start + 0] == 101 and p[start + 1] == 120 and p[start + 2] == 112 and p[start + 3] == 111 and p[start + 4] == 114 and p[start + 5] == 116:
+        if p[start + 0] == 101 and p[start + 1] == 120 and p[start + 2] == 112
+            and p[start + 3] == 111 and p[start + 4] == 114 and p[start + 5] == 116:
             return TokenKind.KwExport
-        if p[start + 0] == 105 and p[start + 1] == 109 and p[start + 2] == 112 and p[start + 3] == 111 and p[start + 4] == 114 and p[start + 5] == 116:
+        if p[start + 0] == 105 and p[start + 1] == 109 and p[start + 2] == 112
+            and p[start + 3] == 111 and p[start + 4] == 114 and p[start + 5] == 116:
             return TokenKind.KwImport
-        if p[start + 0] == 101 and p[start + 1] == 120 and p[start + 2] == 116 and p[start + 3] == 101 and p[start + 4] == 114 and p[start + 5] == 110:
+        if p[start + 0] == 101 and p[start + 1] == 120 and p[start + 2] == 116
+            and p[start + 3] == 101 and p[start + 4] == 114 and p[start + 5] == 110:
             return TokenKind.KwExtern
     elif n == 8:
-        if p[start + 0] == 99 and p[start + 1] == 111 and p[start + 2] == 110 and p[start + 3] == 116 and p[start + 4] == 105 and p[start + 5] == 110 and p[start + 6] == 117 and p[start + 7] == 101:
+        if p[start + 0] == 99 and p[start + 1] == 111 and p[start + 2] == 110
+            and p[start + 3] == 116 and p[start + 4] == 105 and p[start + 5] == 110
+            and p[start + 6] == 117 and p[start + 7] == 101:
             return TokenKind.KwContinue
-        if p[start + 0] == 99 and p[start + 1] == 111 and p[start + 2] == 109 and p[start + 3] == 112 and p[start + 4] == 116 and p[start + 5] == 105 and p[start + 6] == 109 and p[start + 7] == 101:
+        if p[start + 0] == 99 and p[start + 1] == 111 and p[start + 2] == 109
+            and p[start + 3] == 112 and p[start + 4] == 116 and p[start + 5] == 105
+            and p[start + 6] == 109 and p[start + 7] == 101:
             return TokenKind.KwComptime
     elif n == 12:
-        if p[start + 0] == 97 and p[start + 1] == 108 and p[start + 2] == 108 and p[start + 3] == 111 and p[start + 4] == 99 and p[start + 5] == 95 and p[start + 6] == 117 and p[start + 7] == 110 and p[start + 8] == 105 and p[start + 9] == 110 and p[start + 10] == 105 and p[start + 11] == 116:
+        if p[start + 0] == 97 and p[start + 1] == 108 and p[start + 2] == 108
+            and p[start + 3] == 111 and p[start + 4] == 99 and p[start + 5] == 95
+            and p[start + 6] == 117 and p[start + 7] == 110 and p[start + 8] == 105
+            and p[start + 9] == 110 and p[start + 10] == 105 and p[start + 11] == 116:
             return TokenKind.KwAllocUninit
     return TokenKind.Ident
 

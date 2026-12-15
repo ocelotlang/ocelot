@@ -29,7 +29,11 @@ export fn parse(file i32, tokens vec(ref lexer.Token), d ref diag.Diags) ref ast
     var p = make Parser(file, tokens, 0, d, false, false, cur)
     return parse_module(p)
 
-export fn parse_doc(file i32, tokens vec(ref lexer.Token), d ref diag.Diags) ref ast.Module:
+export fn parse_doc(
+    file   i32,
+    tokens vec(ref lexer.Token),
+    d      ref diag.Diags
+) ref ast.Module:
     var cur = lexer.TokenKind.Eof
     if tokens.len > 0:
         cur = tokens[0].kind

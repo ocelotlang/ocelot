@@ -446,11 +446,11 @@ fn scan_body_block(
     block.end_line = cur_line
 
 inline fn append_source_line(
-    out  vec(u8),
-    skel ref Skeleton,
-    p    ptr(u8),
-    start i32,
-    end i32,
+    out      vec(u8),
+    skel     ref Skeleton,
+    p        ptr(u8),
+    start    i32,
+    end      i32,
     line_num i32
 ):
     var i = start
@@ -564,16 +564,16 @@ enum DocTokKind:
     Punct
 
 type DocLex:
-    src           str
-    p             ptr(u8)
-    length        i32
-    pos           i32
-    kind          DocTokKind
-    start         i32
-    end           i32
-    at_line_start bool
-    paren_depth   i32
-    indents       vec(i32)
+    src            str
+    p              ptr(u8)
+    length         i32
+    pos            i32
+    kind           DocTokKind
+    start          i32
+    end            i32
+    at_line_start  bool
+    paren_depth    i32
+    indents        vec(i32)
     pending_dedent i32
 
 type DocFast:
@@ -1080,13 +1080,13 @@ fn dt_group_both(
     return status
 
 fn dt_parse_fn(
-    fast ref DocFast,
-    exported bool,
-    is_pure bool,
-    is_static bool,
-    is_inline bool,
+    fast              ref DocFast,
+    exported          bool,
+    is_pure           bool,
+    is_static         bool,
+    is_inline         bool,
     inherited_private bool,
-    out_items vec(ref DocItem)
+    out_items         vec(ref DocItem)
 ) bool:
     var lx = fast.lx
     var start_line = line_index_line(fast.li, lx.start)
@@ -1198,7 +1198,11 @@ fn dt_parse_fn(
     )
     return true
 
-fn dt_parse_methods(fast ref DocFast, out_items vec(ref DocItem), inherited_private bool) bool:
+fn dt_parse_methods(
+    fast              ref DocFast,
+    out_items         vec(ref DocItem),
+    inherited_private bool
+) bool:
     var lx = fast.lx
     if !dt_char(lx, 58):
         return false
@@ -1655,11 +1659,11 @@ fn dt_parse_top(fast ref DocFast, out_items vec(ref DocItem)) bool:
     return false
 
 fn doc_parse_fast(
-    skel ref Skeleton,
-    text str,
+    skel       ref Skeleton,
+    text       str,
     line_index ref LineIndex,
-    out_items vec(ref DocItem),
-    headers vec(ref HeaderInfo)
+    out_items  vec(ref DocItem),
+    headers    vec(ref HeaderInfo)
 ) bool:
     var lx = doc_lex_new(skel.text)
     var fast = make DocFast(
@@ -2779,73 +2783,109 @@ fn is_keyword_range(p ptr(u8), start i32, end i32) bool:
         if p[start + 0] == 110 and p[start + 1] == 111 and p[start + 2] == 116:
             return true
     elif n == 4:
-        if p[start + 0] == 112 and p[start + 1] == 117 and p[start + 2] == 114 and p[start + 3] == 101:
+        if p[start + 0] == 112 and p[start + 1] == 117 and p[start + 2] == 114
+            and p[start + 3] == 101:
             return true
-        if p[start + 0] == 116 and p[start + 1] == 121 and p[start + 2] == 112 and p[start + 3] == 101:
+        if p[start + 0] == 116 and p[start + 1] == 121 and p[start + 2] == 112
+            and p[start + 3] == 101:
             return true
-        if p[start + 0] == 101 and p[start + 1] == 110 and p[start + 2] == 117 and p[start + 3] == 109:
+        if p[start + 0] == 101 and p[start + 1] == 110 and p[start + 2] == 117
+            and p[start + 3] == 109:
             return true
-        if p[start + 0] == 105 and p[start + 1] == 110 and p[start + 2] == 115 and p[start + 3] == 116:
+        if p[start + 0] == 105 and p[start + 1] == 110 and p[start + 2] == 115
+            and p[start + 3] == 116:
             return true
-        if p[start + 0] == 101 and p[start + 1] == 108 and p[start + 2] == 105 and p[start + 3] == 102:
+        if p[start + 0] == 101 and p[start + 1] == 108 and p[start + 2] == 105
+            and p[start + 3] == 102:
             return true
-        if p[start + 0] == 101 and p[start + 1] == 108 and p[start + 2] == 115 and p[start + 3] == 101:
+        if p[start + 0] == 101 and p[start + 1] == 108 and p[start + 2] == 115
+            and p[start + 3] == 101:
             return true
-        if p[start + 0] == 119 and p[start + 1] == 105 and p[start + 2] == 116 and p[start + 3] == 104:
+        if p[start + 0] == 119 and p[start + 1] == 105 and p[start + 2] == 116
+            and p[start + 3] == 104:
             return true
-        if p[start + 0] == 116 and p[start + 1] == 97 and p[start + 2] == 115 and p[start + 3] == 107:
+        if p[start + 0] == 116 and p[start + 1] == 97 and p[start + 2] == 115
+            and p[start + 3] == 107:
             return true
-        if p[start + 0] == 83 and p[start + 1] == 101 and p[start + 2] == 108 and p[start + 3] == 102:
+        if p[start + 0] == 83 and p[start + 1] == 101 and p[start + 2] == 108
+            and p[start + 3] == 102:
             return true
-        if p[start + 0] == 112 and p[start + 1] == 97 and p[start + 2] == 115 and p[start + 3] == 115:
+        if p[start + 0] == 112 and p[start + 1] == 97 and p[start + 2] == 115
+            and p[start + 3] == 115:
             return true
-        if p[start + 0] == 116 and p[start + 1] == 101 and p[start + 2] == 115 and p[start + 3] == 116:
+        if p[start + 0] == 116 and p[start + 1] == 101 and p[start + 2] == 115
+            and p[start + 3] == 116:
             return true
-        if p[start + 0] == 116 and p[start + 1] == 114 and p[start + 2] == 117 and p[start + 3] == 101:
+        if p[start + 0] == 116 and p[start + 1] == 114 and p[start + 2] == 117
+            and p[start + 3] == 101:
             return true
-        if p[start + 0] == 109 and p[start + 1] == 97 and p[start + 2] == 107 and p[start + 3] == 101:
+        if p[start + 0] == 109 and p[start + 1] == 97 and p[start + 2] == 107
+            and p[start + 3] == 101:
             return true
     elif n == 5:
-        if p[start + 0] == 99 and p[start + 1] == 111 and p[start + 2] == 110 and p[start + 3] == 115 and p[start + 4] == 116:
+        if p[start + 0] == 99 and p[start + 1] == 111 and p[start + 2] == 110
+            and p[start + 3] == 115 and p[start + 4] == 116:
             return true
-        if p[start + 0] == 116 and p[start + 1] == 114 and p[start + 2] == 97 and p[start + 3] == 105 and p[start + 4] == 116:
+        if p[start + 0] == 116 and p[start + 1] == 114 and p[start + 2] == 97
+            and p[start + 3] == 105 and p[start + 4] == 116:
             return true
-        if p[start + 0] == 109 and p[start + 1] == 97 and p[start + 2] == 116 and p[start + 3] == 99 and p[start + 4] == 104:
+        if p[start + 0] == 109 and p[start + 1] == 97 and p[start + 2] == 116
+            and p[start + 3] == 99 and p[start + 4] == 104:
             return true
-        if p[start + 0] == 115 and p[start + 1] == 112 and p[start + 2] == 97 and p[start + 3] == 119 and p[start + 4] == 110:
+        if p[start + 0] == 115 and p[start + 1] == 112 and p[start + 2] == 97
+            and p[start + 3] == 119 and p[start + 4] == 110:
             return true
-        if p[start + 0] == 119 and p[start + 1] == 104 and p[start + 2] == 101 and p[start + 3] == 114 and p[start + 4] == 101:
+        if p[start + 0] == 119 and p[start + 1] == 104 and p[start + 2] == 101
+            and p[start + 3] == 114 and p[start + 4] == 101:
             return true
-        if p[start + 0] == 98 and p[start + 1] == 114 and p[start + 2] == 101 and p[start + 3] == 97 and p[start + 4] == 107:
+        if p[start + 0] == 98 and p[start + 1] == 114 and p[start + 2] == 101
+            and p[start + 3] == 97 and p[start + 4] == 107:
             return true
-        if p[start + 0] == 102 and p[start + 1] == 97 and p[start + 2] == 108 and p[start + 3] == 115 and p[start + 4] == 101:
+        if p[start + 0] == 102 and p[start + 1] == 97 and p[start + 2] == 108
+            and p[start + 3] == 115 and p[start + 4] == 101:
             return true
-        if p[start + 0] == 97 and p[start + 1] == 108 and p[start + 2] == 108 and p[start + 3] == 111 and p[start + 4] == 99:
+        if p[start + 0] == 97 and p[start + 1] == 108 and p[start + 2] == 108
+            and p[start + 3] == 111 and p[start + 4] == 99:
             return true
     elif n == 6:
-        if p[start + 0] == 105 and p[start + 1] == 110 and p[start + 2] == 108 and p[start + 3] == 105 and p[start + 4] == 110 and p[start + 5] == 101:
+        if p[start + 0] == 105 and p[start + 1] == 110 and p[start + 2] == 108
+            and p[start + 3] == 105 and p[start + 4] == 110 and p[start + 5] == 101:
             return true
-        if p[start + 0] == 115 and p[start + 1] == 116 and p[start + 2] == 97 and p[start + 3] == 116 and p[start + 4] == 105 and p[start + 5] == 99:
+        if p[start + 0] == 115 and p[start + 1] == 116 and p[start + 2] == 97
+            and p[start + 3] == 116 and p[start + 4] == 105 and p[start + 5] == 99:
             return true
-        if p[start + 0] == 114 and p[start + 1] == 101 and p[start + 2] == 116 and p[start + 3] == 117 and p[start + 4] == 114 and p[start + 5] == 110:
+        if p[start + 0] == 114 and p[start + 1] == 101 and p[start + 2] == 116
+            and p[start + 3] == 117 and p[start + 4] == 114 and p[start + 5] == 110:
             return true
-        if p[start + 0] == 114 and p[start + 1] == 101 and p[start + 2] == 100 and p[start + 3] == 117 and p[start + 4] == 99 and p[start + 5] == 101:
+        if p[start + 0] == 114 and p[start + 1] == 101 and p[start + 2] == 100
+            and p[start + 3] == 117 and p[start + 4] == 99 and p[start + 5] == 101:
             return true
-        if p[start + 0] == 97 and p[start + 1] == 115 and p[start + 2] == 115 and p[start + 3] == 101 and p[start + 4] == 114 and p[start + 5] == 116:
+        if p[start + 0] == 97 and p[start + 1] == 115 and p[start + 2] == 115
+            and p[start + 3] == 101 and p[start + 4] == 114 and p[start + 5] == 116:
             return true
-        if p[start + 0] == 101 and p[start + 1] == 120 and p[start + 2] == 112 and p[start + 3] == 111 and p[start + 4] == 114 and p[start + 5] == 116:
+        if p[start + 0] == 101 and p[start + 1] == 120 and p[start + 2] == 112
+            and p[start + 3] == 111 and p[start + 4] == 114 and p[start + 5] == 116:
             return true
-        if p[start + 0] == 105 and p[start + 1] == 109 and p[start + 2] == 112 and p[start + 3] == 111 and p[start + 4] == 114 and p[start + 5] == 116:
+        if p[start + 0] == 105 and p[start + 1] == 109 and p[start + 2] == 112
+            and p[start + 3] == 111 and p[start + 4] == 114 and p[start + 5] == 116:
             return true
-        if p[start + 0] == 101 and p[start + 1] == 120 and p[start + 2] == 116 and p[start + 3] == 101 and p[start + 4] == 114 and p[start + 5] == 110:
+        if p[start + 0] == 101 and p[start + 1] == 120 and p[start + 2] == 116
+            and p[start + 3] == 101 and p[start + 4] == 114 and p[start + 5] == 110:
             return true
     elif n == 8:
-        if p[start + 0] == 99 and p[start + 1] == 111 and p[start + 2] == 110 and p[start + 3] == 116 and p[start + 4] == 105 and p[start + 5] == 110 and p[start + 6] == 117 and p[start + 7] == 101:
+        if p[start + 0] == 99 and p[start + 1] == 111 and p[start + 2] == 110
+            and p[start + 3] == 116 and p[start + 4] == 105 and p[start + 5] == 110
+            and p[start + 6] == 117 and p[start + 7] == 101:
             return true
-        if p[start + 0] == 99 and p[start + 1] == 111 and p[start + 2] == 109 and p[start + 3] == 112 and p[start + 4] == 116 and p[start + 5] == 105 and p[start + 6] == 109 and p[start + 7] == 101:
+        if p[start + 0] == 99 and p[start + 1] == 111 and p[start + 2] == 109
+            and p[start + 3] == 112 and p[start + 4] == 116 and p[start + 5] == 105
+            and p[start + 6] == 109 and p[start + 7] == 101:
             return true
     elif n == 12:
-        if p[start + 0] == 97 and p[start + 1] == 108 and p[start + 2] == 108 and p[start + 3] == 111 and p[start + 4] == 99 and p[start + 5] == 95 and p[start + 6] == 117 and p[start + 7] == 110 and p[start + 8] == 105 and p[start + 9] == 110 and p[start + 10] == 105 and p[start + 11] == 116:
+        if p[start + 0] == 97 and p[start + 1] == 108 and p[start + 2] == 108
+            and p[start + 3] == 111 and p[start + 4] == 99 and p[start + 5] == 95
+            and p[start + 6] == 117 and p[start + 7] == 110 and p[start + 8] == 105
+            and p[start + 9] == 110 and p[start + 10] == 105 and p[start + 11] == 116:
             return true
     return false
 
@@ -2884,22 +2924,30 @@ fn is_type_name_range(p ptr(u8), start i32, end i32) bool:
         if p[start + 0] == 118 and p[start + 1] == 101 and p[start + 2] == 99:
             return true
     elif n == 4:
-        if p[start + 0] == 99 and p[start + 1] == 115 and p[start + 2] == 116 and p[start + 3] == 114:
+        if p[start + 0] == 99 and p[start + 1] == 115 and p[start + 2] == 116
+            and p[start + 3] == 114:
             return true
-        if p[start + 0] == 105 and p[start + 1] == 49 and p[start + 2] == 50 and p[start + 3] == 56:
+        if p[start + 0] == 105 and p[start + 1] == 49 and p[start + 2] == 50
+            and p[start + 3] == 56:
             return true
-        if p[start + 0] == 117 and p[start + 1] == 49 and p[start + 2] == 50 and p[start + 3] == 56:
+        if p[start + 0] == 117 and p[start + 1] == 49 and p[start + 2] == 50
+            and p[start + 3] == 56:
             return true
-        if p[start + 0] == 98 and p[start + 1] == 111 and p[start + 2] == 111 and p[start + 3] == 108:
+        if p[start + 0] == 98 and p[start + 1] == 111 and p[start + 2] == 111
+            and p[start + 3] == 108:
             return true
-        if p[start + 0] == 114 and p[start + 1] == 117 and p[start + 2] == 110 and p[start + 3] == 101:
+        if p[start + 0] == 114 and p[start + 1] == 117 and p[start + 2] == 110
+            and p[start + 3] == 101:
             return true
-        if p[start + 0] == 117 and p[start + 1] == 110 and p[start + 2] == 105 and p[start + 3] == 116:
+        if p[start + 0] == 117 and p[start + 1] == 110 and p[start + 2] == 105
+            and p[start + 3] == 116:
             return true
     elif n == 5:
-        if p[start + 0] == 105 and p[start + 1] == 115 and p[start + 2] == 105 and p[start + 3] == 122 and p[start + 4] == 101:
+        if p[start + 0] == 105 and p[start + 1] == 115 and p[start + 2] == 105
+            and p[start + 3] == 122 and p[start + 4] == 101:
             return true
-        if p[start + 0] == 117 and p[start + 1] == 115 and p[start + 2] == 105 and p[start + 3] == 122 and p[start + 4] == 101:
+        if p[start + 0] == 117 and p[start + 1] == 115 and p[start + 2] == 105
+            and p[start + 3] == 122 and p[start + 4] == 101:
             return true
     return false
 

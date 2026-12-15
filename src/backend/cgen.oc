@@ -905,7 +905,8 @@ fn emit_inst(ctx ref Context, f ref ir.Function, ins ref ir.Inst):
         else:
             line(
                 ctx,
-                "  v" + util.int_text(ins.dst as i64) + " = (v" + util.int_text(ins.a as i64)
+                "  v" + util.int_text(ins.dst as i64) + " = (v"
+                + util.int_text(ins.a as i64)
                 + " " + bin_op(ins.op) + " v" + util.int_text(ins.b as i64) + ");"
             )
     elif ins.tag == ir.IrTag.Un:
