@@ -362,11 +362,8 @@ test "websocket echo":
     var server = spawn serve_once(listener)
     var client = connect("127.0.0.1", port, "/echo", vec(str)(0)) else:
         assert false
-    match send_text(client, "hello"):
-        Fine(_):
-            pass
-        Err(_):
-            assert false
+    if send_text(client, "hello") is Err(_):
+        assert false
     var message = recv(client) else:
         assert false
     if message is Text(text):

@@ -2193,19 +2193,18 @@ fn value_to_json(value Value) json.Value:
     return json.Value.Str(text)
 
 fn json_to_value(value json.Value) Value:
-    match value:
-        Null:
-            return Value.Null
-        Bool(flag):
-            return Value.Bool(flag)
-        Int(number):
-            return Value.Int(number)
-        Float(number):
-            return Value.Float(number)
-        Str(text):
-            return Value.Str(text)
-        _:
-            return Value.Str(json.stringify(value))
+    if value is Null:
+        return Value.Null
+    elif value is Bool(flag):
+        return Value.Bool(flag)
+    elif value is Int(number):
+        return Value.Int(number)
+    elif value is Float(number):
+        return Value.Float(number)
+    elif value is Str(text):
+        return Value.Str(text)
+    else:
+        return Value.Str(json.stringify(value))
 
 export fn to_json(df DataFrame) str:
     ## Serializes a frame as an array of JSON objects.
@@ -2229,25 +2228,23 @@ export fn from_json(text str) Result(DataFrame, Err):
     var objects = vec(vec(json.Field))(0)
     var headers = vec(str)(0)
     var ok = false
-    match root:
-        Array(items):
-            ok = true
-            for i in range(items.len):
-                match items[i]:
-                    Object(fields):
-                        objects.push(fields)
-                        for j in range(fields.len):
-                            var found = false
-                            for k in range(headers.len):
-                                if headers[k] == fields[j].key:
-                                    found = true
-                                    break
-                            if !found:
-                                headers.push(fields[j].key)
-                    _:
-                        return Err.Message("json array elements must be objects")
-        _:
-            return Err.Message("json input must be an array of objects")
+    if root is Array(items):
+        ok = true
+        for i in range(items.len):
+            if items[i] is Object(fields):
+                objects.push(fields)
+                for j in range(fields.len):
+                    var found = false
+                    for k in range(headers.len):
+                        if headers[k] == fields[j].key:
+                            found = true
+                            break
+                    if !found:
+                        headers.push(fields[j].key)
+            else:
+                return Err.Message("json array elements must be objects")
+    else:
+        return Err.Message("json input must be an array of objects")
     if !ok or objects.len == 0:
         return Fine(empty())
     var columns = vec(Series)(0)
@@ -2278,25 +2275,22 @@ fn t_unwrap_series(result Result(Series, Err)) Series:
     return item
 
 fn t_is_err_df(result Result(DataFrame, Err)):
-    match result:
-        Fine(_):
-            assert false
-        Err(_):
-            assert true
+    if result is Fine(_):
+        assert false
+    elif result is Err(_):
+        assert true
 
 fn t_is_err_series(result Result(Series, Err)):
-    match result:
-        Fine(_):
-            assert false
-        Err(_):
-            assert true
+    if result is Fine(_):
+        assert false
+    elif result is Err(_):
+        assert true
 
 fn t_is_err_group(result Result(GroupBy, Err)):
-    match result:
-        Fine(_):
-            assert false
-        Err(_):
-            assert true
+    if result is Fine(_):
+        assert false
+    elif result is Err(_):
+        assert true
 
 fn t_v(value Value, expected Value) bool:
     return value_equal(value, expected)
