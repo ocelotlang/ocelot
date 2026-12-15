@@ -5538,12 +5538,14 @@ fn fsp_scan_endpoint_te(ck ref Checker, te ref ast.TypeExpr, allow bool):
 fn fsp_scan_endpoint_expr_te(ck ref Checker, e ref ast.Expr):
     if e == 0 as ref ast.Expr:
         return
-    fsp_scan_endpoint_te(ck, e.ty, false)
+    if e.ty != 0 as ref ast.TypeExpr:
+        fsp_scan_endpoint_te(ck, e.ty, false)
     fsp_scan_endpoint_expr_te(ck, e.a)
     fsp_scan_endpoint_expr_te(ck, e.b)
     fsp_scan_endpoint_expr_te(ck, e.c)
-    for i in range(e.list.len):
-        fsp_scan_endpoint_expr_te(ck, e.list[i])
+    if e.list != 0 as vec(ref ast.Expr):
+        for i in range(e.list.len):
+            fsp_scan_endpoint_expr_te(ck, e.list[i])
 
 fn fsp_scan_endpoint_stmt_te(ck ref Checker, stmts vec(ref ast.Stmt)):
     for i in range(stmts.len):
@@ -5776,8 +5778,9 @@ fn fsp_scan_direct_expr(ck ref Checker, e ref ast.Expr, allowed_fsp_call bool):
     fsp_scan_direct_expr(ck, e.a, false)
     fsp_scan_direct_expr(ck, e.b, false)
     fsp_scan_direct_expr(ck, e.c, false)
-    for i in range(e.list.len):
-        fsp_scan_direct_expr(ck, e.list[i], false)
+    if e.list != 0 as vec(ref ast.Expr):
+        for i in range(e.list.len):
+            fsp_scan_direct_expr(ck, e.list[i], false)
 
 fn fsp_empty_subst() ref util.Map(i32):
     return util.map_new(i32)()
@@ -5889,8 +5892,9 @@ fn fsp_scan_disallowed_expr(ck ref Checker, e ref ast.Expr):
     fsp_scan_disallowed_expr(ck, e.a)
     fsp_scan_disallowed_expr(ck, e.b)
     fsp_scan_disallowed_expr(ck, e.c)
-    for i in range(e.list.len):
-        fsp_scan_disallowed_expr(ck, e.list[i])
+    if e.list != 0 as vec(ref ast.Expr):
+        for i in range(e.list.len):
+            fsp_scan_disallowed_expr(ck, e.list[i])
 
 fn fsp_scan_disallowed_stmts(ck ref Checker, stmts vec(ref ast.Stmt)):
     for i in range(stmts.len):
@@ -5979,8 +5983,9 @@ fn fsp_scan_endpoint_expr(
     fsp_scan_endpoint_expr(ck, e.a, ep_dir, closed, in_step)
     fsp_scan_endpoint_expr(ck, e.b, ep_dir, closed, in_step)
     fsp_scan_endpoint_expr(ck, e.c, ep_dir, closed, in_step)
-    for i in range(e.list.len):
-        fsp_scan_endpoint_expr(ck, e.list[i], ep_dir, closed, in_step)
+    if e.list != 0 as vec(ref ast.Expr):
+        for i in range(e.list.len):
+            fsp_scan_endpoint_expr(ck, e.list[i], ep_dir, closed, in_step)
 
 fn fsp_scan_endpoint_stmts(
     ck      ref Checker,

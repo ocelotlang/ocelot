@@ -11,6 +11,7 @@ export type Parser:
     pos               i32
     d                 ref diag.Diags
     allow_transitions bool
+    cur_kind          lexer.TokenKind
 
 export type NameSpan:
     name str
@@ -21,7 +22,10 @@ export type ExprList:
     span   ast.Span
 
 export fn parse(file i32, tokens vec(ref lexer.Token), d ref diag.Diags) ref ast.Module:
-    var p = make Parser(file, tokens, 0, d, false)
+    var cur = lexer.TokenKind.Eof
+    if tokens.len > 0:
+        cur = tokens[0].kind
+    var p = make Parser(file, tokens, 0, d, false, cur)
     return parse_module(p)
 
 fn token_text_at(p ref Parser, n i32) str:
@@ -37,10 +41,7 @@ fn at_word_at(p ref Parser, n i32, word str) bool:
     return peek_at(p, n) == lexer.TokenKind.Ident and token_text_at(p, n) == word
 
 fn peek_kind(p ref Parser) lexer.TokenKind:
-    var i = p.pos
-    if i >= p.tokens.len:
-        i = p.tokens.len - 1
-    return p.tokens[i].kind
+    return p.cur_kind
 
 fn peek_tok(p ref Parser) ref lexer.Token:
     var i = p.pos
@@ -68,10 +69,11 @@ fn bump(p ref Parser) ref lexer.Token:
     var t = p.tokens[i]
     if p.pos < p.tokens.len - 1:
         p.pos += 1
+    p.cur_kind = p.tokens[p.pos].kind
     return t
 
 fn at(p ref Parser, k lexer.TokenKind) bool:
-    return peek_kind(p) == k
+    return p.cur_kind == k
 
 fn eat(p ref Parser, k lexer.TokenKind) bool:
     if at(p, k):

@@ -750,36 +750,60 @@ fn extract_comments(text str) vec(ref DocComment):
     var comments = vec(ref DocComment)(0)
     var current = make DocComment(vec(str)(0), 0, 0, 0)
     var open = false
-    var lines = string.split(text, "\n")
-    for index in range(lines.len):
-        var raw = lines[index]
-        if raw.len > 0 and raw.ptr()[raw.len - 1] == 13:
-            raw = util.str_sub(raw, 0, raw.len as i32 - 1)
-        var indent = leading_indent(raw)
-        var trimmed = string.trim_start(raw)
-        if util.starts_with(trimmed, "##"):
-            var rest = util.str_sub(trimmed, 2, trimmed.len as i32)
-            if util.starts_with(rest, " "):
-                rest = util.str_sub(rest, 1, rest.len as i32)
+    var p = text.ptr()
+    var length = text.len as i32
+    var index = 0
+    var line_start = 0
+    for line_start <= length:
+        var line_end = line_start
+        for line_end < length and p[line_end] != 10:
+            line_end += 1
+        var raw_end = line_end
+        if raw_end > line_start and p[raw_end - 1] == 13:
+            raw_end -= 1
+        var indent = 0
+        for i in range(line_start, raw_end):
+            if p[i] == 32 or p[i] == 9:
+                indent += 1
+            else:
+                break
+        var trimmed = line_start
+        for trimmed < raw_end and is_doc_space(p[trimmed]):
+            trimmed += 1
+        if trimmed + 1 < raw_end and p[trimmed] == 35 and p[trimmed + 1] == 35:
+            var rest_start = trimmed + 2
+            if rest_start < raw_end and p[rest_start] == 32:
+                rest_start += 1
+            var rest_end = raw_end
+            for rest_end > rest_start and is_doc_space(p[rest_end - 1]):
+                rest_end -= 1
             var line = index + 1
+            var content = util.str_sub(text, rest_start, rest_end)
             if open and current.end_line + 1 == line:
-                current.lines.push(string.trim_end(rest))
+                current.lines.push(content)
                 current.end_line = line
             else:
                 if open:
                     comments.push(current)
                 current = make DocComment(vec(str)(0), line, line, indent)
-                current.lines.push(string.trim_end(rest))
+                current.lines.push(content)
                 open = true
-        elif string.trim(trimmed) != "":
+        elif trimmed < raw_end:
             if open:
                 comments.push(current)
                 open = false
+        if line_end >= length:
+            break
+        line_start = line_end + 1
+        index += 1
     if open:
         comments.push(current)
     for i in range(comments.len):
         dedent_doc(comments[i].lines)
     return comments
+
+fn is_doc_space(b u8) bool:
+    return b == 32 or b == 9 or b == 10 or b == 13 or b == 11 or b == 12
 
 fn dedent_doc(lines vec(str)):
     var indent = -1
@@ -977,26 +1001,38 @@ fn render_doc_html(lines vec(str)) str:
 
 fn flush_doc(out vec(u8), paragraph vec(str), bullets vec(str), code vec(str)):
     if paragraph.len > 0:
-        util.push_text(out, "<p>" + inline_html(string.join(paragraph, " ")) + "</p>\n")
+        util.push_text(out, "<p>")
+        util.push_text(out, inline_html(string.join(paragraph, " ")))
+        util.push_text(out, "</p>\n")
         paragraph.clear()
     if bullets.len > 0:
         util.push_text(out, "<ul>\n")
         for i in range(bullets.len):
-            util.push_text(out, "<li>" + inline_html(bullets[i]) + "</li>\n")
+            util.push_text(out, "<li>")
+            util.push_text(out, inline_html(bullets[i]))
+            util.push_text(out, "</li>\n")
         util.push_text(out, "</ul>\n")
         bullets.clear()
     if code.len > 0:
-        util.push_text(
-            out,
-            "<pre><code>" + highlight_code(string.join(code, "\n"))
-            + "</code></pre>\n"
-        )
+        util.push_text(out, "<pre><code>")
+        util.push_text(out, highlight_code(string.join(code, "\n")))
+        util.push_text(out, "</code></pre>\n")
         code.clear()
 
 fn doc_escape_html(text str) str:
-    var out = vec(u8)(0)
     var p = text.ptr()
-    for i in range(text.len):
+    var length = text.len as i32
+    var needs_escape = false
+    for i in range(length):
+        var b = p[i]
+        if b == 38 or b == 60 or b == 62 or b == 34 or b == 39:
+            needs_escape = true
+            break
+    if !needs_escape:
+        return text
+    var out = vec(u8)(length)
+    out.clear()
+    for i in range(length):
         var b = p[i]
         if b == 38:
             util.push_text(out, "&amp;")
@@ -1012,12 +1048,12 @@ fn doc_escape_html(text str) str:
             out.push(b)
     return out.to_str()
 
-fn js_string(text str) str:
-    var out = vec(u8)(0)
+fn append_js_string(out vec(u8), text str):
     out.push(34)
+    var length = text.len as i32
     var p = text.ptr()
     var i = 0
-    for i < text.len as i32:
+    for i < length:
         var b = p[i as usize]
         if b == 92:
             util.push_text(out, "\\\\")
@@ -1033,7 +1069,7 @@ fn js_string(text str) str:
             util.push_text(out, "\\b")
         elif b == 12:
             util.push_text(out, "\\f")
-        elif b == 226 and i + 2 < text.len as i32 and p[i as usize + 1] == 128
+        elif b == 226 and i + 2 < length and p[i as usize + 1] == 128
             and (p[i as usize + 2] == 168 or p[i as usize + 2] == 169):
             if p[i as usize + 2] == 168:
                 util.push_text(out, "\\u2028")
@@ -1048,6 +1084,12 @@ fn js_string(text str) str:
             out.push(b)
         i += 1
     out.push(34)
+
+fn js_string(text str) str:
+    var length = text.len as i32
+    var out = vec(u8)((length + 2) as usize)
+    out.clear()
+    append_js_string(out, text)
     return out.to_str()
 
 fn hex_lower(value u8) u8:
@@ -1122,13 +1164,189 @@ fn is_type_name_word(word str) bool:
         return true
     return false
 
-fn push_token(out vec(u8), class str, text str):
-    if class == "":
-        util.push_text(out, doc_escape_html(text))
-        return
-    util.push_text(out, "<span class=\"tok-" + class + "\">")
-    util.push_text(out, doc_escape_html(text))
-    util.push_text(out, "</span>")
+fn is_keyword_range(p ptr(u8), start i32, end i32) bool:
+    var n = end - start
+    if n == 2:
+        if p[start + 0] == 102 and p[start + 1] == 110:
+            return true
+        if p[start + 0] == 105 and p[start + 1] == 102:
+            return true
+        if p[start + 0] == 105 and p[start + 1] == 110:
+            return true
+        if p[start + 0] == 97 and p[start + 1] == 115:
+            return true
+        if p[start + 0] == 111 and p[start + 1] == 114:
+            return true
+        if p[start + 0] == 105 and p[start + 1] == 115:
+            return true
+    elif n == 3:
+        if p[start + 0] == 102 and p[start + 1] == 111 and p[start + 2] == 114:
+            return true
+        if p[start + 0] == 112 and p[start + 1] == 97 and p[start + 2] == 114:
+            return true
+        if p[start + 0] == 114 and p[start + 1] == 101 and p[start + 2] == 102:
+            return true
+        if p[start + 0] == 118 and p[start + 1] == 97 and p[start + 2] == 114:
+            return true
+        if p[start + 0] == 117 and p[start + 1] == 115 and p[start + 2] == 101:
+            return true
+        if p[start + 0] == 97 and p[start + 1] == 110 and p[start + 2] == 100:
+            return true
+        if p[start + 0] == 110 and p[start + 1] == 111 and p[start + 2] == 116:
+            return true
+    elif n == 4:
+        if p[start + 0] == 112 and p[start + 1] == 117 and p[start + 2] == 114 and p[start + 3] == 101:
+            return true
+        if p[start + 0] == 116 and p[start + 1] == 121 and p[start + 2] == 112 and p[start + 3] == 101:
+            return true
+        if p[start + 0] == 101 and p[start + 1] == 110 and p[start + 2] == 117 and p[start + 3] == 109:
+            return true
+        if p[start + 0] == 105 and p[start + 1] == 110 and p[start + 2] == 115 and p[start + 3] == 116:
+            return true
+        if p[start + 0] == 101 and p[start + 1] == 108 and p[start + 2] == 105 and p[start + 3] == 102:
+            return true
+        if p[start + 0] == 101 and p[start + 1] == 108 and p[start + 2] == 115 and p[start + 3] == 101:
+            return true
+        if p[start + 0] == 119 and p[start + 1] == 105 and p[start + 2] == 116 and p[start + 3] == 104:
+            return true
+        if p[start + 0] == 116 and p[start + 1] == 97 and p[start + 2] == 115 and p[start + 3] == 107:
+            return true
+        if p[start + 0] == 83 and p[start + 1] == 101 and p[start + 2] == 108 and p[start + 3] == 102:
+            return true
+        if p[start + 0] == 112 and p[start + 1] == 97 and p[start + 2] == 115 and p[start + 3] == 115:
+            return true
+        if p[start + 0] == 116 and p[start + 1] == 101 and p[start + 2] == 115 and p[start + 3] == 116:
+            return true
+        if p[start + 0] == 116 and p[start + 1] == 114 and p[start + 2] == 117 and p[start + 3] == 101:
+            return true
+        if p[start + 0] == 109 and p[start + 1] == 97 and p[start + 2] == 107 and p[start + 3] == 101:
+            return true
+    elif n == 5:
+        if p[start + 0] == 99 and p[start + 1] == 111 and p[start + 2] == 110 and p[start + 3] == 115 and p[start + 4] == 116:
+            return true
+        if p[start + 0] == 116 and p[start + 1] == 114 and p[start + 2] == 97 and p[start + 3] == 105 and p[start + 4] == 116:
+            return true
+        if p[start + 0] == 109 and p[start + 1] == 97 and p[start + 2] == 116 and p[start + 3] == 99 and p[start + 4] == 104:
+            return true
+        if p[start + 0] == 115 and p[start + 1] == 112 and p[start + 2] == 97 and p[start + 3] == 119 and p[start + 4] == 110:
+            return true
+        if p[start + 0] == 119 and p[start + 1] == 104 and p[start + 2] == 101 and p[start + 3] == 114 and p[start + 4] == 101:
+            return true
+        if p[start + 0] == 98 and p[start + 1] == 114 and p[start + 2] == 101 and p[start + 3] == 97 and p[start + 4] == 107:
+            return true
+        if p[start + 0] == 102 and p[start + 1] == 97 and p[start + 2] == 108 and p[start + 3] == 115 and p[start + 4] == 101:
+            return true
+        if p[start + 0] == 97 and p[start + 1] == 108 and p[start + 2] == 108 and p[start + 3] == 111 and p[start + 4] == 99:
+            return true
+    elif n == 6:
+        if p[start + 0] == 115 and p[start + 1] == 116 and p[start + 2] == 97 and p[start + 3] == 116 and p[start + 4] == 105 and p[start + 5] == 99:
+            return true
+        if p[start + 0] == 114 and p[start + 1] == 101 and p[start + 2] == 116 and p[start + 3] == 117 and p[start + 4] == 114 and p[start + 5] == 110:
+            return true
+        if p[start + 0] == 114 and p[start + 1] == 101 and p[start + 2] == 100 and p[start + 3] == 117 and p[start + 4] == 99 and p[start + 5] == 101:
+            return true
+        if p[start + 0] == 97 and p[start + 1] == 115 and p[start + 2] == 115 and p[start + 3] == 101 and p[start + 4] == 114 and p[start + 5] == 116:
+            return true
+        if p[start + 0] == 101 and p[start + 1] == 120 and p[start + 2] == 112 and p[start + 3] == 111 and p[start + 4] == 114 and p[start + 5] == 116:
+            return true
+        if p[start + 0] == 105 and p[start + 1] == 109 and p[start + 2] == 112 and p[start + 3] == 111 and p[start + 4] == 114 and p[start + 5] == 116:
+            return true
+        if p[start + 0] == 101 and p[start + 1] == 120 and p[start + 2] == 116 and p[start + 3] == 101 and p[start + 4] == 114 and p[start + 5] == 110:
+            return true
+    elif n == 8:
+        if p[start + 0] == 99 and p[start + 1] == 111 and p[start + 2] == 110 and p[start + 3] == 116 and p[start + 4] == 105 and p[start + 5] == 110 and p[start + 6] == 117 and p[start + 7] == 101:
+            return true
+        if p[start + 0] == 99 and p[start + 1] == 111 and p[start + 2] == 109 and p[start + 3] == 112 and p[start + 4] == 116 and p[start + 5] == 105 and p[start + 6] == 109 and p[start + 7] == 101:
+            return true
+    elif n == 12:
+        if p[start + 0] == 97 and p[start + 1] == 108 and p[start + 2] == 108 and p[start + 3] == 111 and p[start + 4] == 99 and p[start + 5] == 95 and p[start + 6] == 117 and p[start + 7] == 110 and p[start + 8] == 105 and p[start + 9] == 110 and p[start + 10] == 105 and p[start + 11] == 116:
+            return true
+    return false
+
+fn is_type_name_range(p ptr(u8), start i32, end i32) bool:
+    var n = end - start
+    if n > 0:
+        var first = p[start]
+        if first >= 65 and first <= 90:
+            return true
+    if n == 2:
+        if p[start + 0] == 105 and p[start + 1] == 56:
+            return true
+        if p[start + 0] == 117 and p[start + 1] == 56:
+            return true
+    elif n == 3:
+        if p[start + 0] == 105 and p[start + 1] == 49 and p[start + 2] == 54:
+            return true
+        if p[start + 0] == 105 and p[start + 1] == 51 and p[start + 2] == 50:
+            return true
+        if p[start + 0] == 105 and p[start + 1] == 54 and p[start + 2] == 52:
+            return true
+        if p[start + 0] == 117 and p[start + 1] == 49 and p[start + 2] == 54:
+            return true
+        if p[start + 0] == 117 and p[start + 1] == 51 and p[start + 2] == 50:
+            return true
+        if p[start + 0] == 117 and p[start + 1] == 54 and p[start + 2] == 52:
+            return true
+        if p[start + 0] == 102 and p[start + 1] == 51 and p[start + 2] == 50:
+            return true
+        if p[start + 0] == 102 and p[start + 1] == 54 and p[start + 2] == 52:
+            return true
+        if p[start + 0] == 115 and p[start + 1] == 116 and p[start + 2] == 114:
+            return true
+        if p[start + 0] == 112 and p[start + 1] == 116 and p[start + 2] == 114:
+            return true
+        if p[start + 0] == 118 and p[start + 1] == 101 and p[start + 2] == 99:
+            return true
+    elif n == 4:
+        if p[start + 0] == 105 and p[start + 1] == 49 and p[start + 2] == 50 and p[start + 3] == 56:
+            return true
+        if p[start + 0] == 117 and p[start + 1] == 49 and p[start + 2] == 50 and p[start + 3] == 56:
+            return true
+        if p[start + 0] == 98 and p[start + 1] == 111 and p[start + 2] == 111 and p[start + 3] == 108:
+            return true
+        if p[start + 0] == 114 and p[start + 1] == 117 and p[start + 2] == 110 and p[start + 3] == 101:
+            return true
+        if p[start + 0] == 117 and p[start + 1] == 110 and p[start + 2] == 105 and p[start + 3] == 116:
+            return true
+    elif n == 5:
+        if p[start + 0] == 105 and p[start + 1] == 115 and p[start + 2] == 105 and p[start + 3] == 122 and p[start + 4] == 101:
+            return true
+        if p[start + 0] == 117 and p[start + 1] == 115 and p[start + 2] == 105 and p[start + 3] == 122 and p[start + 4] == 101:
+            return true
+    return false
+
+fn next_non_space_ptr(p ptr(u8), length i32, start i32) i32:
+    var i = start
+    for i < length and is_word_space(p[i as usize]):
+        i += 1
+    if i >= length:
+        return -1
+    return p[i as usize] as i32
+
+fn push_escaped_range(out vec(u8), p ptr(u8), start i32, end i32):
+    for i in range(start, end):
+        var b = p[i as usize]
+        if b == 38:
+            util.push_text(out, "&amp;")
+        elif b == 60:
+            util.push_text(out, "&lt;")
+        elif b == 62:
+            util.push_text(out, "&gt;")
+        elif b == 34:
+            util.push_text(out, "&quot;")
+        elif b == 39:
+            util.push_text(out, "&#39;")
+        else:
+            out.push(b)
+
+fn push_token_range(out vec(u8), class str, p ptr(u8), start i32, end i32):
+    if class != "":
+        util.push_text(out, "<span class=\"tok-")
+        util.push_text(out, class)
+        util.push_text(out, "\">")
+    push_escaped_range(out, p, start, end)
+    if class != "":
+        util.push_text(out, "</span>")
 
 fn highlight_code(text str) str:
     var out = vec(u8)(0)
@@ -1142,7 +1360,7 @@ fn highlight_code(text str) str:
             var start = i
             for i < length and p[i as usize] != 10:
                 i += 1
-            push_token(out, "com", util.str_sub(text, start, i))
+            push_token_range(out, "com", p, start, i)
             after_fn = false
         elif ch == 34 or ch == 39:
             var start = i
@@ -1160,7 +1378,7 @@ fn highlight_code(text str) str:
                     break
                 else:
                     i += 1
-            push_token(out, "str", util.str_sub(text, start, i))
+            push_token_range(out, "str", p, start, i)
             after_fn = false
         elif ch >= 48 and ch <= 57:
             var start = i
@@ -1175,17 +1393,16 @@ fn highlight_code(text str) str:
                     i += 1
                 else:
                     break
-            push_token(out, "num", util.str_sub(text, start, i))
+            push_token_range(out, "num", p, start, i)
             after_fn = false
         elif is_ident_start_byte(ch):
             var start = i
             i += 1
             for i < length and is_ident_continue_byte(p[i as usize]):
                 i += 1
-            var word = util.str_sub(text, start, i)
             var class = ""
-            if is_keyword_word(word):
-                if word == "fn":
+            if is_keyword_range(p, start, i):
+                if i - start == 2 and p[start] == 102 and p[start + 1] == 110:
                     after_fn = true
                 else:
                     after_fn = false
@@ -1193,16 +1410,16 @@ fn highlight_code(text str) str:
             elif after_fn:
                 after_fn = false
                 class = "fn"
-            elif is_type_name_word(word):
+            elif is_type_name_range(p, start, i):
                 after_fn = false
                 class = "type"
-            elif next_non_space_byte(text, i) == 40:
+            elif next_non_space_ptr(p, length, i) == 40:
                 after_fn = false
                 class = "fn"
             else:
                 after_fn = false
                 class = ""
-            push_token(out, class, word)
+            push_token_range(out, class, p, start, i)
         elif is_word_space(ch):
             out.push(ch)
             i += 1
@@ -1211,20 +1428,37 @@ fn highlight_code(text str) str:
             i += 1
             for i < length and is_operator_byte(p[i as usize]):
                 i += 1
-            push_token(out, "op", util.str_sub(text, start, i))
+            push_token_range(out, "op", p, start, i)
             after_fn = false
     return out.to_str()
 
 fn inline_html(text str) str:
-    var parts = string.split(text, "`")
     var out = vec(u8)(0)
+    var p = text.ptr()
+    var length = text.len as i32
     var in_code = false
-    for i in range(parts.len):
-        if in_code:
-            util.push_text(out, "<code>" + doc_escape_html(parts[i]) + "</code>")
+    for i in range(length):
+        var b = p[i]
+        if b == 96:
+            if in_code:
+                util.push_text(out, "</code>")
+            else:
+                util.push_text(out, "<code>")
+            in_code = !in_code
+        elif b == 38:
+            util.push_text(out, "&amp;")
+        elif b == 60:
+            util.push_text(out, "&lt;")
+        elif b == 62:
+            util.push_text(out, "&gt;")
+        elif b == 34:
+            util.push_text(out, "&quot;")
+        elif b == 39:
+            util.push_text(out, "&#39;")
         else:
-            util.push_text(out, doc_escape_html(parts[i]))
-        in_code = !in_code
+            out.push(b)
+    if in_code:
+        util.push_text(out, "</code>")
     return out.to_str()
 
 fn render_doc_markdown(lines vec(str)) str:
@@ -1283,39 +1517,37 @@ fn item_html(item ref DocItem) str:
     var class = "doc-item"
     if item.private:
         class = "doc-item private"
-    util.push_text(
-        out,
-        "<section class=\"" + class + "\" id=\"" + doc_escape_html(item.anchor)
-        + "\" data-name=\"" + doc_escape_html(item.name) + "\" data-kind=\""
-        + kind_label(item.kind) + "\">\n"
-    )
-    util.push_text(
-        out,
-        "<h2><span class=\"kind\">" + kind_label(item.kind) + "</span> "
-        + doc_escape_html(item.name) + "</h2>\n"
-    )
+    util.push_text(out, "<section class=\"")
+    util.push_text(out, class)
+    util.push_text(out, "\" id=\"")
+    util.push_text(out, doc_escape_html(item.anchor))
+    util.push_text(out, "\" data-name=\"")
+    util.push_text(out, doc_escape_html(item.name))
+    util.push_text(out, "\" data-kind=\"")
+    util.push_text(out, kind_label(item.kind))
+    util.push_text(out, "\">\n")
+    util.push_text(out, "<h2><span class=\"kind\">")
+    util.push_text(out, kind_label(item.kind))
+    util.push_text(out, "</span> ")
+    util.push_text(out, doc_escape_html(item.name))
+    util.push_text(out, "</h2>\n")
     if item.private:
         util.push_text(out, "<span class=\"badge\">private</span>\n")
-    util.push_text(
-        out,
-        "<pre class=\"signature\"><code>" + highlight_code(item.signature)
-        + "</code></pre>\n"
-    )
+    util.push_text(out, "<pre class=\"signature\"><code>")
+    util.push_text(out, highlight_code(item.signature))
+    util.push_text(out, "</code></pre>\n")
     if item.has_doc:
-        util.push_text(
-            out,
-            "<div class=\"prose\">" + render_doc_html(item.doc) + "</div>\n"
-        )
+        util.push_text(out, "<div class=\"prose\">")
+        util.push_text(out, render_doc_html(item.doc))
+        util.push_text(out, "</div>\n")
     if item.detail_names.len > 0:
         util.push_text(out, "<ul class=\"members\">\n")
         for i in range(item.detail_names.len):
-            util.push_text(
-                out,
-                "<li><code class=\"member-name\">"
-                + doc_escape_html(item.detail_names[i])
-                + "</code><span class=\"member-type\">"
-                + doc_escape_html(item.detail_values[i]) + "</span></li>\n"
-            )
+            util.push_text(out, "<li><code class=\"member-name\">")
+            util.push_text(out, doc_escape_html(item.detail_names[i]))
+            util.push_text(out, "</code><span class=\"member-type\">")
+            util.push_text(out, doc_escape_html(item.detail_values[i]))
+            util.push_text(out, "</span></li>\n")
         util.push_text(out, "</ul>\n")
     for i in range(item.children.len):
         util.push_text(out, item_html(item.children[i]))
@@ -1329,25 +1561,29 @@ fn nav_items(items vec(ref DocItem)) str:
         var class = ""
         if item.private:
             class = "private"
-        util.push_text(
-            out,
-            "<a class=\"item-link " + class + "\" href=\"#"
-            + doc_escape_html(item.anchor)
-            + "\"><span class=\"nav-kind\">" + kind_initial(item.kind) + "</span>"
-            + doc_escape_html(item.name) + "</a>\n"
-        )
+        util.push_text(out, "<a class=\"item-link ")
+        util.push_text(out, class)
+        util.push_text(out, "\" href=\"#")
+        util.push_text(out, doc_escape_html(item.anchor))
+        util.push_text(out, "\"><span class=\"nav-kind\">")
+        util.push_text(out, kind_initial(item.kind))
+        util.push_text(out, "</span>")
+        util.push_text(out, doc_escape_html(item.name))
+        util.push_text(out, "</a>\n")
         for j in range(item.children.len):
             var child = item.children[j]
             var cclass = ""
             if child.private:
                 cclass = "private"
-            util.push_text(
-                out,
-                "<a class=\"item-link child " + cclass + "\" href=\"#"
-                + doc_escape_html(child.anchor)
-                + "\"><span class=\"nav-kind\">" + kind_initial(child.kind) + "</span>"
-                + doc_escape_html(child.name) + "</a>\n"
-            )
+            util.push_text(out, "<a class=\"item-link child ")
+            util.push_text(out, cclass)
+            util.push_text(out, "\" href=\"#")
+            util.push_text(out, doc_escape_html(child.anchor))
+            util.push_text(out, "\"><span class=\"nav-kind\">")
+            util.push_text(out, kind_initial(child.kind))
+            util.push_text(out, "</span>")
+            util.push_text(out, doc_escape_html(child.name))
+            util.push_text(out, "</a>\n")
     return out.to_str()
 
 fn render_page(
@@ -1364,11 +1600,13 @@ fn render_page(
         var active = ""
         if current != 0 as ref DocModule and module.slug == current.slug:
             active = "active"
-        util.push_text(
-            nav,
-            "<a class=\"" + active + "\" href=\"" + module.slug + ".html\">"
-            + doc_escape_html(module.name) + "</a>\n"
-        )
+        util.push_text(nav, "<a class=\"")
+        util.push_text(nav, active)
+        util.push_text(nav, "\" href=\"")
+        util.push_text(nav, module.slug)
+        util.push_text(nav, ".html\">")
+        util.push_text(nav, doc_escape_html(module.name))
+        util.push_text(nav, "</a>\n")
     util.push_text(nav, "</nav>\n")
     if current != 0 as ref DocModule:
         var items_nav = nav_items(current.items)
@@ -1403,28 +1641,34 @@ fn apply_page_tokens(
     note      str,
     search_js str
 ) str:
-    var out = vec(u8)(0)
+    var out = vec(u8)(template.len)
+    out.clear()
     var p = template.ptr()
+    var length = template.len as i32
     var i = 0
-    for i < template.len as i32:
-        if token_at(template, i, "@@TITLE@@"):
-            util.push_text(out, title)
-            i += 9
-        elif token_at(template, i, "@@SITE@@"):
-            util.push_text(out, site)
-            i += 8
-        elif token_at(template, i, "@@NAV@@"):
-            util.push_text(out, nav)
-            i += 7
-        elif token_at(template, i, "@@BODY@@"):
-            util.push_text(out, body)
-            i += 8
-        elif token_at(template, i, "@@NOTE@@"):
-            util.push_text(out, note)
-            i += 8
-        elif token_at(template, i, "@@SEARCH_JS@@"):
-            util.push_text(out, search_js)
-            i += 13
+    for i < length:
+        if p[i] == 64 and i + 1 < length and p[i + 1] == 64:
+            if token_at(template, i, "@@TITLE@@"):
+                util.push_text(out, title)
+                i += 9
+            elif token_at(template, i, "@@SITE@@"):
+                util.push_text(out, site)
+                i += 8
+            elif token_at(template, i, "@@NAV@@"):
+                util.push_text(out, nav)
+                i += 7
+            elif token_at(template, i, "@@BODY@@"):
+                util.push_text(out, body)
+                i += 8
+            elif token_at(template, i, "@@NOTE@@"):
+                util.push_text(out, note)
+                i += 8
+            elif token_at(template, i, "@@SEARCH_JS@@"):
+                util.push_text(out, search_js)
+                i += 13
+            else:
+                out.push(p[i])
+                i += 1
         else:
             out.push(p[i])
             i += 1
@@ -1435,12 +1679,13 @@ fn write_index(output str, site str, modules vec(ref DocModule)) Option(str):
     util.push_text(body, "<ul class=\"module-list\">\n")
     for i in range(modules.len):
         var module = modules[i]
-        util.push_text(
-            body,
-            "<li><a href=\"" + module.slug + ".html\"><strong>"
-            + doc_escape_html(module.name) + "</strong></a><span class=\"path\">"
-            + doc_escape_html(module.display_path) + "</span></li>\n"
-        )
+        util.push_text(body, "<li><a href=\"")
+        util.push_text(body, module.slug)
+        util.push_text(body, ".html\"><strong>")
+        util.push_text(body, doc_escape_html(module.name))
+        util.push_text(body, "</strong></a><span class=\"path\">")
+        util.push_text(body, doc_escape_html(module.display_path))
+        util.push_text(body, "</span></li>\n")
     util.push_text(body, "</ul>\n")
     var page = render_page(
         "Ocelot documentation",
@@ -1458,24 +1703,28 @@ fn write_module(
     modules vec(ref DocModule)
 ) Option(str):
     var body = vec(u8)(0)
-    util.push_text(body, "<h1>" + doc_escape_html(module.name) + "</h1>\n")
-    util.push_text(
-        body,
-        "<p class=\"source-path\">" + doc_escape_html(module.display_path) + "</p>\n"
-    )
+    util.push_text(body, "<h1>")
+    util.push_text(body, doc_escape_html(module.name))
+    util.push_text(body, "</h1>\n")
+    util.push_text(body, "<p class=\"source-path\">")
+    util.push_text(body, doc_escape_html(module.display_path))
+    util.push_text(body, "</p>\n")
     if module.description.len > 0 or module.license != "" or module.copyright != "":
         util.push_text(body, "<header class=\"module-header\">\n")
         if module.description.len > 0:
-            util.push_text(body, "<div class=\"module-doc prose\">"
-                + render_doc_html(module.description) + "</div>\n")
+            util.push_text(body, "<div class=\"module-doc prose\">")
+            util.push_text(body, render_doc_html(module.description))
+            util.push_text(body, "</div>\n")
         if module.license != "" or module.copyright != "":
             util.push_text(body, "<div class=\"module-meta\">\n")
             if module.license != "":
-                util.push_text(body, "<span class=\"module-license\">"
-                    + doc_escape_html(module.license) + "</span>\n")
+                util.push_text(body, "<span class=\"module-license\">")
+                util.push_text(body, doc_escape_html(module.license))
+                util.push_text(body, "</span>\n")
             if module.copyright != "":
-                util.push_text(body, "<span class=\"module-copyright\">"
-                    + doc_escape_html(module.copyright) + "</span>\n")
+                util.push_text(body, "<span class=\"module-copyright\">")
+                util.push_text(body, doc_escape_html(module.copyright))
+                util.push_text(body, "</span>\n")
             util.push_text(body, "</div>\n")
         util.push_text(body, "</header>\n")
     util.push_text(body, "<div class=\"items\">\n")
@@ -1568,17 +1817,23 @@ fn append_search_entries(
         if !first:
             util.push_text(text, ",\n")
         first = false
-        util.push_text(
-            text,
-            "  {\"name\":" + js_string(item.name)
-            + ",\"kind\":" + js_string(kind_label(item.kind))
-            + ",\"short\":" + js_string(kind_initial(item.kind))
-            + ",\"module\":" + js_string(module.name)
-            + ",\"slug\":" + js_string(module.slug)
-            + ",\"anchor\":" + js_string(item.anchor)
-            + ",\"signature\":" + js_string(item.signature)
-            + ",\"private\":" + bool_json(item.private) + "}"
-        )
+        util.push_text(text, "  {\"name\":")
+        append_js_string(text, item.name)
+        util.push_text(text, ",\"kind\":")
+        append_js_string(text, kind_label(item.kind))
+        util.push_text(text, ",\"short\":")
+        append_js_string(text, kind_initial(item.kind))
+        util.push_text(text, ",\"module\":")
+        append_js_string(text, module.name)
+        util.push_text(text, ",\"slug\":")
+        append_js_string(text, module.slug)
+        util.push_text(text, ",\"anchor\":")
+        append_js_string(text, item.anchor)
+        util.push_text(text, ",\"signature\":")
+        append_js_string(text, item.signature)
+        util.push_text(text, ",\"private\":")
+        util.push_text(text, bool_json(item.private))
+        util.push_text(text, "}")
         append_search_entries(text, module, item.children, first)
 
 fn bool_json(value bool) str:

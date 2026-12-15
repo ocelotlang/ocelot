@@ -193,13 +193,17 @@ export fn substring(text str, start usize, end usize) str:
     ## Returns `substring`.
     var from = start
     var to = end
-    if from > text.len:
-        from = text.len
-    if to > text.len:
-        to = text.len
+    var length = text.len
+    if from > length:
+        from = length
+    if to > length:
+        to = length
     if to < from:
         to = from
-    var out = vec(u8)(0)
+    if from == 0 and to == length:
+        return text
+    var out = vec(u8)(to - from)
+    out.clear()
     var data = text.ptr()
     for i in range(from, to):
         out.push(data[i])

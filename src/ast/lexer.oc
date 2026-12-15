@@ -151,6 +151,8 @@ fn wide_low(w ref Wide) u64:
 
 export type Lexer:
     src           str
+    data          ptr(u8)
+    length        i32
     file          i32
     pos           i32
     tokens        vec(ref Token)
@@ -158,9 +160,22 @@ export type Lexer:
     at_line_start bool
     paren_depth   i32
     d             ref diag.Diags
+    interned      vec(str)
 
 export fn lex(file i32, text str, d ref diag.Diags) vec(ref Token):
-    var l = make Lexer(text, file, 0, vec(ref Token)(0), vec(i32)(0), true, 0, d)
+    var l = make Lexer(
+        text,
+        text.ptr(),
+        text.len as i32,
+        file,
+        0,
+        vec(ref Token)(0),
+        vec(i32)(0),
+        true,
+        0,
+        d,
+        vec(str)(1024)
+    )
     l.indents.push(0)
     run(l)
     return l.tokens
@@ -179,18 +194,18 @@ fn last_is(l ref Lexer, kind TokenKind) bool:
     return l.tokens[l.tokens.len - 1].kind == kind
 
 fn peek(l ref Lexer) u8:
-    if l.pos >= l.src.len as i32:
+    if l.pos >= l.length:
         return 0
-    return l.src.ptr()[l.pos]
+    return l.data[l.pos]
 
 fn peek_at(l ref Lexer, n i32) u8:
     var at = l.pos + n
-    if at >= l.src.len as i32:
+    if at >= l.length:
         return 0
-    return l.src.ptr()[at]
+    return l.data[at]
 
 fn run(l ref Lexer):
-    for l.pos < l.src.len as i32:
+    for l.pos < l.length:
         if l.at_line_start and l.paren_depth == 0:
             if !handle_line_start(l):
                 break
@@ -199,7 +214,7 @@ fn run(l ref Lexer):
         if b == 32 or b == 9:
             l.pos += 1
         elif b == 35:
-            for l.pos < l.src.len as i32 and peek(l) != 10:
+            for l.pos < l.length and peek(l) != 10:
                 l.pos += 1
         elif b == 10 or b == 13:
             handle_newline(l)
@@ -211,7 +226,8 @@ fn run(l ref Lexer):
             long_string(l)
         elif b >= 48 and b <= 57:
             number(l)
-        elif util.is_alpha(b) or b >= 128:
+        elif (b >= 65 and b <= 90) or (b >= 97 and b <= 122) or b == 95
+            or b >= 128:
             ident(l)
         else:
             punct(l)
@@ -227,7 +243,7 @@ fn handle_line_start(l ref Lexer) bool:
     l.at_line_start = false
     var start = l.pos
     var spaces = 0
-    for l.pos < l.src.len as i32:
+    for l.pos < l.length:
         var b = peek(l)
         if b == 32:
             l.pos += 1
@@ -243,7 +259,7 @@ fn handle_line_start(l ref Lexer) bool:
             spaces += 4
         else:
             break
-    if l.pos >= l.src.len as i32:
+    if l.pos >= l.length:
         return false
     var b = peek(l)
     if b == 10 or b == 13:
@@ -251,9 +267,9 @@ fn handle_line_start(l ref Lexer) bool:
         l.at_line_start = true
         return true
     if b == 35:
-        for l.pos < l.src.len as i32 and peek(l) != 10:
+        for l.pos < l.length and peek(l) != 10:
             l.pos += 1
-        if l.pos < l.src.len as i32:
+        if l.pos < l.length:
             handle_newline(l)
         l.at_line_start = true
         return true
@@ -292,19 +308,19 @@ fn handle_newline(l ref Lexer):
 
 fn continues_with_dot(l ref Lexer) bool:
     var i = l.pos
-    for i < l.src.len as i32 and (l.src.ptr()[i] == 32 or l.src.ptr()[i] == 9):
+    for i < l.length and (l.data[i] == 32 or l.data[i] == 9):
         i += 1
-    if i >= l.src.len as i32:
+    if i >= l.length:
         return false
-    return l.src.ptr()[i] == 46
+    return l.data[i] == 46
 
 fn continues_with_operator(l ref Lexer) bool:
     var i = l.pos
-    for i < l.src.len as i32 and (l.src.ptr()[i] == 32 or l.src.ptr()[i] == 9):
+    for i < l.length and (l.data[i] == 32 or l.data[i] == 9):
         i += 1
-    if i >= l.src.len as i32:
+    if i >= l.length:
         return false
-    var first = l.src.ptr()[i]
+    var first = l.data[i]
     if first == 43 or first == 45 or first == 42 or first == 47 or first == 37
         or first == 38 or first == 124 or first == 94 or first == 60 or first == 62:
         return true
@@ -321,20 +337,20 @@ fn continues_with_operator(l ref Lexer) bool:
     return false
 
 fn peek_rel(l ref Lexer, at i32) u8:
-    if at >= l.src.len as i32:
+    if at >= l.length:
         return 0
-    return l.src.ptr()[at]
+    return l.data[at]
 
 fn word_at(l ref Lexer, at i32, word str) bool:
     var end = at + word.len as i32
-    if end > l.src.len as i32:
+    if end > l.length:
         return false
-    var p = l.src.ptr()
+    var p = l.data
     var w = word.ptr()
     for j in range(word.len as i32):
         if p[at + j] != w[j]:
             return false
-    if end < l.src.len as i32:
+    if end < l.length:
         var b = p[end]
         if util.is_alnum(b):
             return false
@@ -468,114 +484,268 @@ fn parse_float(text str) f64:
 
 fn ident(l ref Lexer):
     var start = l.pos
-    var buf = vec(u8)(0)
-    for l.pos < l.src.len as i32:
-        var b = peek(l)
-        if util.is_alnum(b) or b >= 128:
-            buf.push(b)
+    var p = l.data
+    var h u64 = 1469598103934665603
+    for l.pos < l.length:
+        var b = p[l.pos]
+        if (b >= 65 and b <= 90) or (b >= 97 and b <= 122)
+            or (b >= 48 and b <= 57) or b == 95 or b >= 128:
+            h = (h ^ (b as u64)) * 1099511628211
             l.pos += 1
         else:
             break
-    var text = buf.to_str()
-    push_tok(l, ident_kind(text), start, text, 0, 0.0)
+    var kind = ident_kind_at(p, start, l.pos)
+    var text = ""
+    if kind == TokenKind.Ident:
+        text = intern_ident(l, start, l.pos, h)
+    else:
+        text = keyword_text(kind)
+    push_tok(l, kind, start, text, 0, 0.0)
 
-fn ident_kind(text str) TokenKind:
-    if text == "fn":
-        return TokenKind.KwFn
-    if text == "pure":
-        return TokenKind.KwPure
-    if text == "static":
-        return TokenKind.KwStatic
-    if text == "const":
-        return TokenKind.KwConst
-    if text == "type":
-        return TokenKind.KwType
-    if text == "enum":
-        return TokenKind.KwEnum
-    if text == "trait":
-        return TokenKind.KwTrait
-    if text == "inst":
-        return TokenKind.KwInst
-    if text == "return":
-        return TokenKind.KwReturn
-    if text == "if":
-        return TokenKind.KwIf
-    if text == "elif":
-        return TokenKind.KwElif
-    if text == "else":
-        return TokenKind.KwElse
-    if text == "for":
-        return TokenKind.KwFor
-    if text == "in":
-        return TokenKind.KwIn
-    if text == "match":
-        return TokenKind.KwMatch
-    if text == "par":
-        return TokenKind.KwPar
-    if text == "with":
-        return TokenKind.KwWith
-    if text == "defer":
-        return TokenKind.KwDefer
-    if text == "spawn":
-        return TokenKind.KwSpawn
-    if text == "task":
-        return TokenKind.KwTask
-    if text == "reduce":
-        return TokenKind.KwReduce
-    if text == "as":
-        return TokenKind.KwAs
-    if text == "where":
-        return TokenKind.KwWhere
-    if text == "Self":
-        return TokenKind.KwSelf
-    if text == "ref":
-        return TokenKind.KwRef
-    if text == "var":
-        return TokenKind.KwVar
-    if text == "break":
-        return TokenKind.KwBreak
-    if text == "continue":
-        return TokenKind.KwContinue
-    if text == "pass":
-        return TokenKind.KwPass
-    if text == "assert":
-        return TokenKind.KwAssert
-    if text == "test":
-        return TokenKind.KwTest
-    if text == "use":
-        return TokenKind.KwUse
-    if text == "export":
-        return TokenKind.KwExport
-    if text == "import":
-        return TokenKind.KwImport
-    if text == "extern":
-        return TokenKind.KwExtern
-    if text == "true":
-        return TokenKind.KwTrue
-    if text == "false":
-        return TokenKind.KwFalse
-    if text == "and":
-        return TokenKind.KwAnd
-    if text == "or":
-        return TokenKind.KwOr
-    if text == "not":
-        return TokenKind.KwNot
-    if text == "make":
-        return TokenKind.KwMake
-    if text == "alloc":
-        return TokenKind.KwAlloc
-    if text == "alloc_uninit":
-        return TokenKind.KwAllocUninit
-    if text == "is":
-        return TokenKind.KwIs
-    if text == "comptime":
-        return TokenKind.KwComptime
-    if text == "_":
-        return TokenKind.Underscore
+fn intern_ident(l ref Lexer, start i32, end i32, h u64) str:
+    var slots = l.interned
+    var cap = 1024
+    var idx = (h & 1023) as i32
+    var length = end - start
+    var p = l.data
+    for probe in range(cap):
+        var candidate = slots[idx]
+        var clen = candidate.len as i32
+        if clen == 0:
+            var text = util.str_sub(l.src, start, end)
+            slots[idx] = text
+            return text
+        if clen == length:
+            var q = candidate.ptr()
+            var same = true
+            for j in range(length):
+                if q[j] != p[start + j]:
+                    same = false
+                    break
+            if same:
+                return candidate
+        idx = (idx + 1) & 1023
+    return util.str_sub(l.src, start, end)
+
+fn ident_kind_at(p ptr(u8), start i32, end i32) TokenKind:
+    var n = end - start
+    if n == 1:
+        if p[start + 0] == 95:
+            return TokenKind.Underscore
+    elif n == 2:
+        if p[start + 0] == 102 and p[start + 1] == 110:
+            return TokenKind.KwFn
+        if p[start + 0] == 105 and p[start + 1] == 102:
+            return TokenKind.KwIf
+        if p[start + 0] == 105 and p[start + 1] == 110:
+            return TokenKind.KwIn
+        if p[start + 0] == 97 and p[start + 1] == 115:
+            return TokenKind.KwAs
+        if p[start + 0] == 111 and p[start + 1] == 114:
+            return TokenKind.KwOr
+        if p[start + 0] == 105 and p[start + 1] == 115:
+            return TokenKind.KwIs
+    elif n == 3:
+        if p[start + 0] == 102 and p[start + 1] == 111 and p[start + 2] == 114:
+            return TokenKind.KwFor
+        if p[start + 0] == 112 and p[start + 1] == 97 and p[start + 2] == 114:
+            return TokenKind.KwPar
+        if p[start + 0] == 114 and p[start + 1] == 101 and p[start + 2] == 102:
+            return TokenKind.KwRef
+        if p[start + 0] == 118 and p[start + 1] == 97 and p[start + 2] == 114:
+            return TokenKind.KwVar
+        if p[start + 0] == 117 and p[start + 1] == 115 and p[start + 2] == 101:
+            return TokenKind.KwUse
+        if p[start + 0] == 97 and p[start + 1] == 110 and p[start + 2] == 100:
+            return TokenKind.KwAnd
+        if p[start + 0] == 110 and p[start + 1] == 111 and p[start + 2] == 116:
+            return TokenKind.KwNot
+    elif n == 4:
+        if p[start + 0] == 112 and p[start + 1] == 117 and p[start + 2] == 114 and p[start + 3] == 101:
+            return TokenKind.KwPure
+        if p[start + 0] == 116 and p[start + 1] == 121 and p[start + 2] == 112 and p[start + 3] == 101:
+            return TokenKind.KwType
+        if p[start + 0] == 101 and p[start + 1] == 110 and p[start + 2] == 117 and p[start + 3] == 109:
+            return TokenKind.KwEnum
+        if p[start + 0] == 105 and p[start + 1] == 110 and p[start + 2] == 115 and p[start + 3] == 116:
+            return TokenKind.KwInst
+        if p[start + 0] == 101 and p[start + 1] == 108 and p[start + 2] == 105 and p[start + 3] == 102:
+            return TokenKind.KwElif
+        if p[start + 0] == 101 and p[start + 1] == 108 and p[start + 2] == 115 and p[start + 3] == 101:
+            return TokenKind.KwElse
+        if p[start + 0] == 119 and p[start + 1] == 105 and p[start + 2] == 116 and p[start + 3] == 104:
+            return TokenKind.KwWith
+        if p[start + 0] == 116 and p[start + 1] == 97 and p[start + 2] == 115 and p[start + 3] == 107:
+            return TokenKind.KwTask
+        if p[start + 0] == 83 and p[start + 1] == 101 and p[start + 2] == 108 and p[start + 3] == 102:
+            return TokenKind.KwSelf
+        if p[start + 0] == 112 and p[start + 1] == 97 and p[start + 2] == 115 and p[start + 3] == 115:
+            return TokenKind.KwPass
+        if p[start + 0] == 116 and p[start + 1] == 101 and p[start + 2] == 115 and p[start + 3] == 116:
+            return TokenKind.KwTest
+        if p[start + 0] == 116 and p[start + 1] == 114 and p[start + 2] == 117 and p[start + 3] == 101:
+            return TokenKind.KwTrue
+        if p[start + 0] == 109 and p[start + 1] == 97 and p[start + 2] == 107 and p[start + 3] == 101:
+            return TokenKind.KwMake
+    elif n == 5:
+        if p[start + 0] == 99 and p[start + 1] == 111 and p[start + 2] == 110 and p[start + 3] == 115 and p[start + 4] == 116:
+            return TokenKind.KwConst
+        if p[start + 0] == 116 and p[start + 1] == 114 and p[start + 2] == 97 and p[start + 3] == 105 and p[start + 4] == 116:
+            return TokenKind.KwTrait
+        if p[start + 0] == 109 and p[start + 1] == 97 and p[start + 2] == 116 and p[start + 3] == 99 and p[start + 4] == 104:
+            return TokenKind.KwMatch
+        if p[start + 0] == 100 and p[start + 1] == 101 and p[start + 2] == 102 and p[start + 3] == 101 and p[start + 4] == 114:
+            return TokenKind.KwDefer
+        if p[start + 0] == 115 and p[start + 1] == 112 and p[start + 2] == 97 and p[start + 3] == 119 and p[start + 4] == 110:
+            return TokenKind.KwSpawn
+        if p[start + 0] == 119 and p[start + 1] == 104 and p[start + 2] == 101 and p[start + 3] == 114 and p[start + 4] == 101:
+            return TokenKind.KwWhere
+        if p[start + 0] == 98 and p[start + 1] == 114 and p[start + 2] == 101 and p[start + 3] == 97 and p[start + 4] == 107:
+            return TokenKind.KwBreak
+        if p[start + 0] == 102 and p[start + 1] == 97 and p[start + 2] == 108 and p[start + 3] == 115 and p[start + 4] == 101:
+            return TokenKind.KwFalse
+        if p[start + 0] == 97 and p[start + 1] == 108 and p[start + 2] == 108 and p[start + 3] == 111 and p[start + 4] == 99:
+            return TokenKind.KwAlloc
+    elif n == 6:
+        if p[start + 0] == 115 and p[start + 1] == 116 and p[start + 2] == 97 and p[start + 3] == 116 and p[start + 4] == 105 and p[start + 5] == 99:
+            return TokenKind.KwStatic
+        if p[start + 0] == 114 and p[start + 1] == 101 and p[start + 2] == 116 and p[start + 3] == 117 and p[start + 4] == 114 and p[start + 5] == 110:
+            return TokenKind.KwReturn
+        if p[start + 0] == 114 and p[start + 1] == 101 and p[start + 2] == 100 and p[start + 3] == 117 and p[start + 4] == 99 and p[start + 5] == 101:
+            return TokenKind.KwReduce
+        if p[start + 0] == 97 and p[start + 1] == 115 and p[start + 2] == 115 and p[start + 3] == 101 and p[start + 4] == 114 and p[start + 5] == 116:
+            return TokenKind.KwAssert
+        if p[start + 0] == 101 and p[start + 1] == 120 and p[start + 2] == 112 and p[start + 3] == 111 and p[start + 4] == 114 and p[start + 5] == 116:
+            return TokenKind.KwExport
+        if p[start + 0] == 105 and p[start + 1] == 109 and p[start + 2] == 112 and p[start + 3] == 111 and p[start + 4] == 114 and p[start + 5] == 116:
+            return TokenKind.KwImport
+        if p[start + 0] == 101 and p[start + 1] == 120 and p[start + 2] == 116 and p[start + 3] == 101 and p[start + 4] == 114 and p[start + 5] == 110:
+            return TokenKind.KwExtern
+    elif n == 8:
+        if p[start + 0] == 99 and p[start + 1] == 111 and p[start + 2] == 110 and p[start + 3] == 116 and p[start + 4] == 105 and p[start + 5] == 110 and p[start + 6] == 117 and p[start + 7] == 101:
+            return TokenKind.KwContinue
+        if p[start + 0] == 99 and p[start + 1] == 111 and p[start + 2] == 109 and p[start + 3] == 112 and p[start + 4] == 116 and p[start + 5] == 105 and p[start + 6] == 109 and p[start + 7] == 101:
+            return TokenKind.KwComptime
+    elif n == 12:
+        if p[start + 0] == 97 and p[start + 1] == 108 and p[start + 2] == 108 and p[start + 3] == 111 and p[start + 4] == 99 and p[start + 5] == 95 and p[start + 6] == 117 and p[start + 7] == 110 and p[start + 8] == 105 and p[start + 9] == 110 and p[start + 10] == 105 and p[start + 11] == 116:
+            return TokenKind.KwAllocUninit
     return TokenKind.Ident
+
+fn keyword_text(kind TokenKind) str:
+    if kind == TokenKind.KwFn:
+        return "fn"
+    elif kind == TokenKind.KwPure:
+        return "pure"
+    elif kind == TokenKind.KwStatic:
+        return "static"
+    elif kind == TokenKind.KwConst:
+        return "const"
+    elif kind == TokenKind.KwType:
+        return "type"
+    elif kind == TokenKind.KwEnum:
+        return "enum"
+    elif kind == TokenKind.KwTrait:
+        return "trait"
+    elif kind == TokenKind.KwInst:
+        return "inst"
+    elif kind == TokenKind.KwReturn:
+        return "return"
+    elif kind == TokenKind.KwIf:
+        return "if"
+    elif kind == TokenKind.KwElif:
+        return "elif"
+    elif kind == TokenKind.KwElse:
+        return "else"
+    elif kind == TokenKind.KwFor:
+        return "for"
+    elif kind == TokenKind.KwIn:
+        return "in"
+    elif kind == TokenKind.KwMatch:
+        return "match"
+    elif kind == TokenKind.KwPar:
+        return "par"
+    elif kind == TokenKind.KwWith:
+        return "with"
+    elif kind == TokenKind.KwDefer:
+        return "defer"
+    elif kind == TokenKind.KwSpawn:
+        return "spawn"
+    elif kind == TokenKind.KwTask:
+        return "task"
+    elif kind == TokenKind.KwReduce:
+        return "reduce"
+    elif kind == TokenKind.KwAs:
+        return "as"
+    elif kind == TokenKind.KwWhere:
+        return "where"
+    elif kind == TokenKind.KwSelf:
+        return "Self"
+    elif kind == TokenKind.KwRef:
+        return "ref"
+    elif kind == TokenKind.KwVar:
+        return "var"
+    elif kind == TokenKind.KwBreak:
+        return "break"
+    elif kind == TokenKind.KwContinue:
+        return "continue"
+    elif kind == TokenKind.KwPass:
+        return "pass"
+    elif kind == TokenKind.KwAssert:
+        return "assert"
+    elif kind == TokenKind.KwTest:
+        return "test"
+    elif kind == TokenKind.KwUse:
+        return "use"
+    elif kind == TokenKind.KwExport:
+        return "export"
+    elif kind == TokenKind.KwImport:
+        return "import"
+    elif kind == TokenKind.KwExtern:
+        return "extern"
+    elif kind == TokenKind.KwTrue:
+        return "true"
+    elif kind == TokenKind.KwFalse:
+        return "false"
+    elif kind == TokenKind.KwAnd:
+        return "and"
+    elif kind == TokenKind.KwOr:
+        return "or"
+    elif kind == TokenKind.KwNot:
+        return "not"
+    elif kind == TokenKind.KwMake:
+        return "make"
+    elif kind == TokenKind.KwAlloc:
+        return "alloc"
+    elif kind == TokenKind.KwAllocUninit:
+        return "alloc_uninit"
+    elif kind == TokenKind.KwIs:
+        return "is"
+    elif kind == TokenKind.KwComptime:
+        return "comptime"
+    elif kind == TokenKind.Underscore:
+        return "_"
+    return ""
 
 fn string(l ref Lexer):
     var start = l.pos
+    var p = l.data
+    var scan = l.pos + 1
+    for scan < l.length:
+        var b = p[scan]
+        if b == 34:
+            l.pos = scan + 1
+            push_tok(
+                l,
+                TokenKind.Str,
+                start,
+                util.str_sub(l.src, start + 1, scan),
+                0,
+                0.0
+            )
+            return
+        if b == 10 or b == 13 or b == 92:
+            break
+        scan += 1
     var out = vec(u8)(0)
     if !string_body(l, out, start):
         diag.error(
@@ -588,7 +758,7 @@ fn string(l ref Lexer):
 
 fn string_body(l ref Lexer, out vec(u8), start i32) bool:
     l.pos += 1
-    for l.pos < l.src.len as i32:
+    for l.pos < l.length:
         var b = peek(l)
         if b == 34:
             l.pos += 1
@@ -597,7 +767,7 @@ fn string_body(l ref Lexer, out vec(u8), start i32) bool:
             break
         if b == 92:
             l.pos += 1
-            if l.pos >= l.src.len as i32:
+            if l.pos >= l.length:
                 break
             var esc = peek(l)
             l.pos += 1
@@ -642,7 +812,7 @@ fn long_string(l ref Lexer):
         push_tok(l, TokenKind.Str, start, out.to_str(), 0, 0.0)
         return
     for true:
-        if l.pos >= l.src.len as i32:
+        if l.pos >= l.length:
             break
         var b = peek(l)
         if b != 10 and b != 13:
@@ -655,10 +825,10 @@ fn long_string(l ref Lexer):
         else:
             l.pos += 1
         var scan = l.pos
-        for scan < l.src.len as i32
-            and (l.src.ptr()[scan] == 32 or l.src.ptr()[scan] == 9):
+        for scan < l.length
+            and (l.data[scan] == 32 or l.data[scan] == 9):
             scan += 1
-        if scan < l.src.len as i32 and l.src.ptr()[scan] == 34:
+        if scan < l.length and l.data[scan] == 34:
             var segment_start = scan
             l.pos = scan
             out.push(10)
@@ -679,7 +849,7 @@ fn char_literal(l ref Lexer):
     var start = l.pos
     l.pos += 1
     var value i64 = 0
-    if l.pos < l.src.len as i32:
+    if l.pos < l.length:
         var b = peek(l)
         if b == 92:
             l.pos += 1
@@ -717,7 +887,7 @@ fn char_literal(l ref Lexer):
     push_tok(l, TokenKind.Rune, start, "", value, 0.0)
 
 fn decode_rune(l ref Lexer, at i32) i64:
-    var p = l.src.ptr()
+    var p = l.data
     var b = p[at]
     if b < 128:
         return (b as i64) * 1000000 + 1
@@ -744,12 +914,12 @@ fn decode_rune(l ref Lexer, at i32) i64:
             ast.Span(l.file, at, at + 1)
         )
         return 1
-    if at + need > l.src.len as i32:
+    if at + need > l.length:
         diag.error(
             l.d,
             "E0006",
             "invalid UTF-8 in rune literal",
-            ast.Span(l.file, at, l.src.len as i32)
+            ast.Span(l.file, at, l.length)
         )
         return 1
     var i = 1

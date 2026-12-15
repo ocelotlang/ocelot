@@ -122,10 +122,10 @@ export fn str_bytes(text str) vec(u8):
 export fn bytes_str(data vec(u8)) str:
     return data.to_str()
 
+extern "C" fn oc_vec_append_bytes(out vec(u8), text str, n usize) void :: "oc_vec_append_bytes"
+
 export fn push_text(out vec(u8), text str):
-    var p = text.ptr()
-    for i in range(text.len):
-        out.push(p[i])
+    oc_vec_append_bytes(out, text, text.len)
 
 export fn concat3(a str, b str, c str) str:
     return a + b + c
@@ -170,16 +170,20 @@ export fn str_index(text str, needle str) i32:
     return -1
 
 export fn str_sub(text str, start i32, end i32) str:
+    var length = text.len as i32
     if start < 0:
         start = 0
-    if end > text.len as i32:
-        end = text.len as i32
+    if end > length:
+        end = length
     if start >= end:
         return ""
-    var out = vec(u8)(0)
+    if start == 0 and end == length:
+        return text
+    var out = vec(u8)((end - start) as usize)
+    out.clear()
     var p = text.ptr()
-    for i in range(start as usize, end as usize):
-        out.push(p[i])
+    for i in range(start, end):
+        out.push(p[i as usize])
     return out.to_str()
 
 export fn str_split(text str, sep u8) vec(str):

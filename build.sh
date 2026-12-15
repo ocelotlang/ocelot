@@ -28,7 +28,7 @@ if [ ! -x "$SEED" ]; then
 	exit 2
 fi
 
-(cd "$here" && "$SEED" build -o:"$here/ocelot$EXE" -diag:short -color:never)
+(cd "$here" && "$SEED" build -o:"$here/ocelot$EXE" -profile:release -diag:short -color:never)
 
 echo "built $here/ocelot$EXE"
 echo "the C runtime is embedded in the binary."
