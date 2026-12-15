@@ -1,4 +1,3 @@
 ## Compiler version identity shared by every self-hosted tool.
-
 export fn version() str:
     return :build.version()

@@ -1294,10 +1294,10 @@ fn dt_parse_methods(
             return false
 
 fn dt_parse_struct(
-    fast ref DocFast,
+    fast        ref DocFast,
     annotations str,
-    exported bool,
-    out_items vec(ref DocItem)
+    exported    bool,
+    out_items   vec(ref DocItem)
 ) bool:
     var lx = fast.lx
     var start_line = line_index_line(fast.li, lx.start)
@@ -1370,10 +1370,10 @@ fn dt_parse_struct(
     return true
 
 fn dt_parse_enum(
-    fast ref DocFast,
+    fast        ref DocFast,
     annotations str,
-    exported bool,
-    out_items vec(ref DocItem)
+    exported    bool,
+    out_items   vec(ref DocItem)
 ) bool:
     var lx = fast.lx
     var start_line = line_index_line(fast.li, lx.start)
@@ -1454,10 +1454,10 @@ fn dt_parse_enum(
     return true
 
 fn dt_parse_trait(
-    fast ref DocFast,
+    fast        ref DocFast,
     annotations str,
-    exported bool,
-    out_items vec(ref DocItem)
+    exported    bool,
+    out_items   vec(ref DocItem)
 ) bool:
     var lx = fast.lx
     var start_line = line_index_line(fast.li, lx.start)
@@ -1485,7 +1485,8 @@ fn dt_parse_trait(
     var body_first = 0
     if children.len > 0:
         body_first = children[0].start_line
-    var signature = annotations + export_prefix(exported) + "trait " + name + generics_text
+    var signature = annotations + export_prefix(exported) + "trait " + name
+        + generics_text
     dt_push_header(fast, start_line, body_first)
     out_items.push(
         make DocItem(
@@ -1559,10 +1560,10 @@ fn dt_parse_inst(fast ref DocFast, out_items vec(ref DocItem)) bool:
     return true
 
 fn dt_parse_const(
-    fast ref DocFast,
+    fast        ref DocFast,
     annotations str,
-    exported bool,
-    out_items vec(ref DocItem)
+    exported    bool,
+    out_items   vec(ref DocItem)
 ) bool:
     var lx = fast.lx
     var start_line = line_index_line(fast.li, lx.start)
@@ -1603,10 +1604,10 @@ fn dt_parse_const(
     return true
 
 fn dt_parse_extern(
-    fast ref DocFast,
+    fast        ref DocFast,
     annotations str,
-    exported bool,
-    out_items vec(ref DocItem)
+    exported    bool,
+    out_items   vec(ref DocItem)
 ) bool:
     var lx = fast.lx
     var start_line = line_index_line(fast.li, lx.start)

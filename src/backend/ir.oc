@@ -124,15 +124,15 @@ export type Block:
     term  ref Term
 
 export type Function:
-    name       str
-    c_name     str
-    params     vec(i32)
-    ret        i32
-    is_inline  bool
+    name        str
+    c_name      str
+    params      vec(i32)
+    ret         i32
+    is_inline   bool
     is_noinline bool
-    blocks     vec(ref Block)
-    value_tys  vec(i32)
-    next_value i32
+    blocks      vec(ref Block)
+    value_tys   vec(i32)
+    next_value  i32
 
 export type IrModule:
     funcs vec(ref Function)
