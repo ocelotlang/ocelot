@@ -817,12 +817,16 @@ fn dt_skip_newlines(lx ref DocLex):
     for lx.kind == DocTokKind.Newline:
         doc_lex_next(lx)
 
-fn dt_skip_annotation_group(lx ref DocLex) bool:
+fn dt_parse_annotation_group(lx ref DocLex, names vec(str)) bool:
     if !dt_char(lx, 91):
         return false
     doc_lex_next(lx)
     for lx.kind != DocTokKind.Eof and !dt_char(lx, 93):
         if lx.kind == DocTokKind.Newline or lx.kind == DocTokKind.Dedent:
+            return false
+        if lx.kind == DocTokKind.Ident:
+            names.push(dt_text(lx))
+        elif !dt_char(lx, 44):
             return false
         doc_lex_next(lx)
     if !dt_char(lx, 93):
@@ -832,13 +836,26 @@ fn dt_skip_annotation_group(lx ref DocLex) bool:
         doc_lex_next(lx)
     return true
 
-fn dt_skip_annotations(lx ref DocLex):
+fn dt_parse_annotations(lx ref DocLex) str:
+    var names = vec(str)(0)
     for true:
         dt_skip_newlines(lx)
         if !dt_char(lx, 91):
             break
-        if !dt_skip_annotation_group(lx):
+        if !dt_parse_annotation_group(lx, names):
             break
+    if names.len == 0:
+        return ""
+    var i = 1
+    for i < names.len:
+        var current = names[i]
+        var j = i - 1
+        for j >= 0 and names[j] > current:
+            names[j + 1] = names[j]
+            j -= 1
+        names[j + 1] = current
+        i += 1
+    return "[" + string.join(names, ", ") + "] "
 
 fn dt_skip_line(lx ref DocLex) bool:
     for true:
@@ -1104,6 +1121,7 @@ fn dt_group_both(
 
 fn dt_parse_fn(
     fast              ref DocFast,
+    annotations       str,
     exported          bool,
     is_pure           bool,
     is_static         bool,
@@ -1179,6 +1197,8 @@ fn dt_parse_fn(
     var sig = vec(u8)(96 + name.len + params_buf.len + gen_buf.len
         + ret_buf.len + where_part.len)
     sig.clear()
+    if annotations != "":
+        util.push_text(sig, annotations)
     if exported:
         util.push_text(sig, "export ")
     if is_pure:
@@ -1243,7 +1263,7 @@ fn dt_parse_methods(
             return true
         if lx.kind == DocTokKind.Eof:
             return false
-        dt_skip_annotations(lx)
+        var annotations = dt_parse_annotations(lx)
         var is_pure = false
         var is_static = false
         var is_inline = false
@@ -1263,6 +1283,7 @@ fn dt_parse_methods(
             return false
         if !dt_parse_fn(
             fast,
+            annotations,
             false,
             is_pure,
             is_static,
@@ -1272,7 +1293,12 @@ fn dt_parse_methods(
         ):
             return false
 
-fn dt_parse_struct(fast ref DocFast, exported bool, out_items vec(ref DocItem)) bool:
+fn dt_parse_struct(
+    fast ref DocFast,
+    annotations str,
+    exported bool,
+    out_items vec(ref DocItem)
+) bool:
     var lx = fast.lx
     var start_line = line_index_line(fast.li, lx.start)
     doc_lex_next(lx)
@@ -1325,7 +1351,7 @@ fn dt_parse_struct(fast ref DocFast, exported bool, out_items vec(ref DocItem)) 
             doc_lex_next(lx)
         elif lx.kind != DocTokKind.Dedent:
             return false
-    var signature = export_prefix(exported) + "type " + name + generics_text
+    var signature = annotations + export_prefix(exported) + "type " + name + generics_text
     var item = make DocItem(
         "type",
         name,
@@ -1343,7 +1369,12 @@ fn dt_parse_struct(fast ref DocFast, exported bool, out_items vec(ref DocItem)) 
     out_items.push(item)
     return true
 
-fn dt_parse_enum(fast ref DocFast, exported bool, out_items vec(ref DocItem)) bool:
+fn dt_parse_enum(
+    fast ref DocFast,
+    annotations str,
+    exported bool,
+    out_items vec(ref DocItem)
+) bool:
     var lx = fast.lx
     var start_line = line_index_line(fast.li, lx.start)
     doc_lex_next(lx)
@@ -1404,7 +1435,7 @@ fn dt_parse_enum(fast ref DocFast, exported bool, out_items vec(ref DocItem)) bo
             doc_lex_next(lx)
         elif lx.kind != DocTokKind.Dedent:
             return false
-    var signature = export_prefix(exported) + "enum " + name + generics_text
+    var signature = annotations + export_prefix(exported) + "enum " + name + generics_text
     var item = make DocItem(
         "enum",
         name,
@@ -1422,7 +1453,12 @@ fn dt_parse_enum(fast ref DocFast, exported bool, out_items vec(ref DocItem)) bo
     out_items.push(item)
     return true
 
-fn dt_parse_trait(fast ref DocFast, exported bool, out_items vec(ref DocItem)) bool:
+fn dt_parse_trait(
+    fast ref DocFast,
+    annotations str,
+    exported bool,
+    out_items vec(ref DocItem)
+) bool:
     var lx = fast.lx
     var start_line = line_index_line(fast.li, lx.start)
     doc_lex_next(lx)
@@ -1449,7 +1485,7 @@ fn dt_parse_trait(fast ref DocFast, exported bool, out_items vec(ref DocItem)) b
     var body_first = 0
     if children.len > 0:
         body_first = children[0].start_line
-    var signature = export_prefix(exported) + "trait " + name + generics_text
+    var signature = annotations + export_prefix(exported) + "trait " + name + generics_text
     dt_push_header(fast, start_line, body_first)
     out_items.push(
         make DocItem(
@@ -1522,7 +1558,12 @@ fn dt_parse_inst(fast ref DocFast, out_items vec(ref DocItem)) bool:
     )
     return true
 
-fn dt_parse_const(fast ref DocFast, exported bool, out_items vec(ref DocItem)) bool:
+fn dt_parse_const(
+    fast ref DocFast,
+    annotations str,
+    exported bool,
+    out_items vec(ref DocItem)
+) bool:
     var lx = fast.lx
     var start_line = line_index_line(fast.li, lx.start)
     doc_lex_next(lx)
@@ -1532,7 +1573,7 @@ fn dt_parse_const(fast ref DocFast, exported bool, out_items vec(ref DocItem)) b
     doc_lex_next(lx)
     if dt_char(lx, 58):
         return false
-    var signature = export_prefix(exported) + "const " + name
+    var signature = annotations + export_prefix(exported) + "const " + name
     if !dt_char(lx, 61) and lx.kind != DocTokKind.Newline:
         var tb = vec(u8)(16)
         tb.clear()
@@ -1561,7 +1602,12 @@ fn dt_parse_const(fast ref DocFast, exported bool, out_items vec(ref DocItem)) b
     )
     return true
 
-fn dt_parse_extern(fast ref DocFast, exported bool, out_items vec(ref DocItem)) bool:
+fn dt_parse_extern(
+    fast ref DocFast,
+    annotations str,
+    exported bool,
+    out_items vec(ref DocItem)
+) bool:
     var lx = fast.lx
     var start_line = line_index_line(fast.li, lx.start)
     doc_lex_next(lx)
@@ -1633,7 +1679,7 @@ fn dt_parse_top(fast ref DocFast, out_items vec(ref DocItem)) bool:
     dt_skip_newlines(lx)
     if lx.kind == DocTokKind.Eof:
         return true
-    dt_skip_annotations(lx)
+    var annotations = dt_parse_annotations(lx)
     if lx.kind == DocTokKind.Eof:
         return true
     if dt_word(lx, "use") or dt_word(lx, "import"):
@@ -1662,6 +1708,7 @@ fn dt_parse_top(fast ref DocFast, out_items vec(ref DocItem)) bool:
     if dt_word(lx, "fn"):
         return dt_parse_fn(
             fast,
+            annotations,
             exported,
             is_pure,
             is_static,
@@ -1672,17 +1719,17 @@ fn dt_parse_top(fast ref DocFast, out_items vec(ref DocItem)) bool:
     if is_pure or is_static or is_inline:
         return false
     if dt_word(lx, "type"):
-        return dt_parse_struct(fast, exported, out_items)
+        return dt_parse_struct(fast, annotations, exported, out_items)
     if dt_word(lx, "enum"):
-        return dt_parse_enum(fast, exported, out_items)
+        return dt_parse_enum(fast, annotations, exported, out_items)
     if dt_word(lx, "trait"):
-        return dt_parse_trait(fast, exported, out_items)
+        return dt_parse_trait(fast, annotations, exported, out_items)
     if dt_word(lx, "inst"):
         return dt_parse_inst(fast, out_items)
     if dt_word(lx, "const"):
-        return dt_parse_const(fast, exported, out_items)
+        return dt_parse_const(fast, annotations, exported, out_items)
     if dt_word(lx, "extern"):
-        return dt_parse_extern(fast, exported, out_items)
+        return dt_parse_extern(fast, annotations, exported, out_items)
     return false
 
 fn doc_parse_fast(
@@ -2039,8 +2086,8 @@ fn build_items(
             for f in range(item.fields.len):
                 names.push(item.fields[f].name)
                 values.push(type_text(item.fields[f].ty))
-            var signature = export_prefix(item.is_exported) + "type " + item.name
-                + generics_text(item.generics)
+            var signature = annotations_prefix(item) + export_prefix(item.is_exported)
+                + "type " + item.name + generics_text(item.generics)
             var start = line_index_line(line_index, item.span.start)
             var body_first = 0
             if item.fields.len > 0:
@@ -2067,8 +2114,8 @@ fn build_items(
                 if variant.payload.tag != ast.TypeTag.None:
                     value = value + ": " + type_text(variant.payload)
                 values.push(value)
-            var signature = export_prefix(item.is_exported) + "enum " + item.name
-                + generics_text(item.generics)
+            var signature = annotations_prefix(item) + export_prefix(item.is_exported)
+                + "enum " + item.name + generics_text(item.generics)
             var start = line_index_line(line_index, item.span.start)
             var body_first = 0
             if item.variants.len > 0:
@@ -2098,8 +2145,8 @@ fn build_items(
                         headers
                     )
                 )
-            var signature = export_prefix(item.is_exported) + "trait " + item.name
-                + generics_text(item.generics)
+            var signature = annotations_prefix(item) + export_prefix(item.is_exported)
+                + "trait " + item.name + generics_text(item.generics)
             var start = line_index_line(line_index, item.span.start)
             var body_first = 0
             if item.methods.len > 0:
@@ -2171,9 +2218,9 @@ fn build_items(
             push_header(headers, doc_item_id(doc_item), start, 0, text, line_index)
             out.push(doc_item)
         elif item.tag == ast.ItemTag.Extern:
-            var signature = export_prefix(item.is_exported) + "extern \"" + item.abi
-                + "\" fn " + item.name + "(" + params_text(item.params, item.variadic)
-                + ")"
+            var signature = annotations_prefix(item) + export_prefix(item.is_exported)
+                + "extern \"" + item.abi + "\" fn " + item.name + "("
+                + params_text(item.params, item.variadic) + ")"
             if item.ret.tag != ast.TypeTag.None:
                 signature = signature + " " + type_text(item.ret)
             var start = line_index_line(line_index, item.span.start)
@@ -2216,6 +2263,27 @@ fn build_items(
 fn doc_item_id(item ref DocItem) i32:
     return item.start_line
 
+fn annotations_prefix(item ref ast.Item) str:
+    var names = vec(str)(0)
+    if item.is_deprecated:
+        names.push("deprecated")
+    if item.is_inline:
+        names.push("inline")
+    if item.is_noinline:
+        names.push("noinline")
+    if names.len == 0:
+        return ""
+    var i = 1
+    for i < names.len:
+        var current = names[i]
+        var j = i - 1
+        for j >= 0 and names[j] > current:
+            names[j + 1] = names[j]
+            j -= 1
+        names[j + 1] = current
+        i += 1
+    return "[" + string.join(names, ", ") + "] "
+
 fn function_item(
     function          ref ast.Item,
     inherited_private bool,
@@ -2229,15 +2297,13 @@ fn function_item(
     var body_first = 0
     if function.body.len > 0:
         body_first = line_index_line(line_index, function.body[0].span.start)
-    var signature = ""
+    var signature = annotations_prefix(function)
     if function.is_exported:
         signature = signature + "export "
     if function.is_pure:
         signature = signature + "pure "
     if function.is_static:
         signature = signature + "static "
-    if function.is_inline:
-        signature = signature + "inline "
     signature = signature + "fn " + function.name + generics_text(function.generics)
     signature = signature + "(" + params_text(function.params, false) + ")"
     if function.ret.tag != ast.TypeTag.None:
@@ -3019,6 +3085,35 @@ fn push_token_range(out vec(u8), class str, text str, start i32, end i32):
     if class != "":
         util.push_text(out, "</span>")
 
+fn annotation_html_end(p ptr(u8), length i32, start i32) i32:
+    if start < 0 or start >= length or p[start] != 91:
+        return -1
+    var i = start + 1
+    var names = 0
+    var expect_name = true
+    for i < length:
+        var b = p[i]
+        if b == 93:
+            if names > 0:
+                return i + 1
+            return -1
+        if b == 44:
+            expect_name = true
+            i += 1
+            continue
+        if b == 32 or b == 9:
+            i += 1
+            continue
+        if expect_name and is_ident_start_byte(b):
+            names += 1
+            i += 1
+            for i < length and is_ident_continue_byte(p[i]):
+                i += 1
+            expect_name = false
+            continue
+        return -1
+    return -1
+
 fn append_highlight_html(out vec(u8), text str):
     var p = text.ptr()
     var i = 0
@@ -3026,6 +3121,12 @@ fn append_highlight_html(out vec(u8), text str):
     var length = text.len as i32
     for i < length:
         var ch = p[i as usize]
+        if i == 0 and ch == 91:
+            var end = annotation_html_end(p, length, i)
+            if end > 0:
+                push_token_range(out, "ann", text, i, end)
+                i = end
+                continue
         if ch == 35:
             var start = i
             for i < length and p[i as usize] != 10:
