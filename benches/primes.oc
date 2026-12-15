@@ -1,13 +1,12 @@
-fn main():
-    var count = 0
-    for n in range(2, 100_000):
-        var prime = true
-        for d in range(2, n):
-            if d * d > n:
-                break
-            if n % d == 0:
-                prime = false
-                break
-        if prime:
-            count += 1
-    print(count)
+var count = 0
+for n in range(2, 100_000):
+    var prime = true
+    for d in range(2, n):
+        if d * d > n:
+            break
+        if n % d == 0:
+            prime = false
+            break
+    if prime:
+        count += 1
+print(count)
