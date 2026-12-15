@@ -23,7 +23,7 @@ cd ocelot
 ./fw/install_canary.sh
 ```
 
-This is useful for obtaining an Ocelot compiler on all non-GitHub-Actions-supported POSIX platforms. On Windows use the GitHub releases binary or compile from the bootstrap "ocelot_win.c".
+This is useful for obtaining an Ocelot compiler on all non-GitHub-Actions-supported POSIX platforms (notably Apple Silicon, whose compute is notoriously limited everywhere). On Windows use the GitHub releases binary or compile from the bootstrap "ocelot_win.c".
 
 ## Example
 
