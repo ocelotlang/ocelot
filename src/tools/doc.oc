@@ -81,6 +81,12 @@ export fn command(input str, markdown bool) i32:
         return 2
 
 export fn generate(input str, markdown bool) Result(str, Err):
+    var output = output_dir_for(input)
+    var problem = check_output(output)
+    if problem is Some(message):
+        return Err.Message(message)
+    elif problem is None:
+        pass
     var modules = vec(ref DocModule)(0)
     match collect_modules(input):
         Fine(value):
@@ -88,8 +94,7 @@ export fn generate(input str, markdown bool) Result(str, Err):
         Err(e):
             if e is Message(message):
                 return Err.Message(message)
-    var output = output_dir_for(input)
-    var problem = prepare_output(output)
+    problem = prepare_output(output)
     if problem is Some(message):
         return Err.Message(message)
     elif problem is None:
@@ -343,7 +348,7 @@ fn output_dir_for(input str) str:
         return directory
     return util.join_path(parent, directory)
 
-fn prepare_output(output str) Option(str):
+fn check_output(output str) Option(str):
     if util.file_exists(output):
         if !common.is_dir(output):
             return Some(
@@ -359,7 +364,15 @@ fn prepare_output(output str) Option(str):
                 if e is Message(message):
                     return Some(message)
                 return Some("cannot read " + output)
-    else:
+    return None
+
+fn prepare_output(output str) Option(str):
+    var problem = check_output(output)
+    if problem is Some(message):
+        return Some(message)
+    elif problem is None:
+        pass
+    if !util.file_exists(output):
         if !util.make_dir(output):
             return Some("cannot create " + output)
     return None
