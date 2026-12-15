@@ -691,6 +691,75 @@ fn is_annotation_only_line(toks vec(ref Tok), tokens vec(i32)) bool:
         i = end + 1
     return groups > 0
 
+fn annotation_span_end(
+    lines vec(ref LineInfo),
+    toks  vec(ref Tok),
+    start i32
+) i32:
+    var depth = 0
+    var names = 0
+    var expect_name = true
+    var j = start
+    for j < lines.len:
+        var line = lines[j]
+        if line.comment_only:
+            j += 1
+            continue
+        for k in range(line.tokens.len):
+            var kind = toks[line.tokens[k]].kind
+            if depth == 0:
+                if j == start and k == 0 and kind == lexer.TokenKind.LBracket:
+                    depth = 1
+                    continue
+                return -1
+            if kind == lexer.TokenKind.LBracket:
+                return -1
+            if kind == lexer.TokenKind.RBracket:
+                if names == 0 or expect_name:
+                    return -1
+                if k != line.tokens.len - 1:
+                    return -1
+                return j
+            if expect_name:
+                if kind != lexer.TokenKind.Ident:
+                    return -1
+                expect_name = false
+                names += 1
+            else:
+                if kind != lexer.TokenKind.Comma:
+                    return -1
+                expect_name = true
+        j += 1
+    return -1
+
+fn annotation_line_flags(
+    lines vec(ref LineInfo),
+    toks  vec(ref Tok)
+) vec(bool):
+    var flags = vec(bool)(0)
+    for i in range(lines.len):
+        flags.push(false)
+    var index = 0
+    for index < lines.len:
+        var line = lines[index]
+        if line.blank or line.comment_only or line.tokens.len == 0:
+            index += 1
+            continue
+        if is_annotation_only_line(toks, line.tokens):
+            flags[index] = true
+            index += 1
+            continue
+        if !line.continuation
+            and toks[line.tokens[0]].kind == lexer.TokenKind.LBracket:
+            var end = annotation_span_end(lines, toks, index)
+            if end > index:
+                for k in range(index, end + 1):
+                    flags[k] = true
+                index = end + 1
+                continue
+        index += 1
+    return flags
+
 fn render_line(line ref LineInfo, toks vec(ref Tok)):
     var path_mode = false
     if line.tokens.len > 0:
@@ -788,6 +857,7 @@ fn space_between(toks vec(ref Tok), prev_index i32, cur_index i32) bool:
 
 fn emit_lines(lines vec(ref LineInfo), toks vec(ref Tok)) vec(ref OutLine):
     var out = vec(ref OutLine)(0)
+    var annotations = annotation_line_flags(lines, toks)
     for index in range(lines.len):
         var line = lines[index]
         if line.blank:
@@ -822,7 +892,7 @@ fn emit_lines(lines vec(ref LineInfo), toks vec(ref Tok)) vec(ref OutLine):
                 text = text + line.comment
             var opens = i == last and line.opens_block
             var is_function = i == 0 and line.is_function
-            var is_annotation = i == 0 and is_annotation_only_line(toks, line.tokens)
+            var is_annotation = annotations[index]
             out.push(
                 make OutLine(
                     text,
