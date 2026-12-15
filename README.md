@@ -13,6 +13,18 @@ The compiler is written entirely in Ocelot itself, and the C files are all gener
 - [Site](https://ocelot-lang.cc)
 - [Guide](https://www.ocelot-lang.cc/site/index.html)
 
+## Installing from source
+
+Installing from source code can be done trivially:
+
+```
+git clone https://github.com/ocelotlang/ocelot.git
+cd ocelot
+./fw/install_canary.sh
+```
+
+This is useful for obtaining an Ocelot compiler on all non-GitHub-Actions-supported POSIX platforms. On Windows use the GitHub releases binary or compile from the bootstrap "ocelot_win.c".
+
 ## Example
 
 An example program:
