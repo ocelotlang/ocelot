@@ -981,6 +981,7 @@ fn build(
             var tcc_code = util.run_command(tcmd)
             if tcc_code == 0:
                 vstage(opts, "tcc", "end", elapsed(tcc_start))
+                vstage(opts, "output", "end", output)
                 var run_code = 0
                 if opts.cmd == "run" or opts.cmd == "jit" or opts.cmd == "test"
                     or opts.cmd == "prof":
@@ -1051,6 +1052,7 @@ fn build(
     if code != 0:
         util.eprint("ocelot2: C compilation failed")
         return 1
+    vstage(opts, "output", "end", output)
     var run_code = 0
     if opts.cmd == "run" or opts.cmd == "jit" or opts.cmd == "test"
         or opts.cmd == "prof":
