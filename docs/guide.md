@@ -820,4 +820,4 @@ test "addition":
     assert 1 + 1 == 2
 ```
 
-`ocelot test file.oc` runs every test in the file. `assert` is checked at runtime; `static assert` is checked at compile time.
+`ocelot test file.oc` runs every test in the file. `assert` is checked at runtime; `static assert` is checked at compile time. When testing a directory, `-parallel` runs test files concurrently using one worker per CPU, and `-parallel:N` uses `N` workers.

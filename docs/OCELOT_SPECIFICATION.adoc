@@ -1205,7 +1205,8 @@ test "strings":
 
 The test command injects a runner that calls each test through the runtime and prints
 `[ OK ]` or `[FAIL]` per test. `assert` is checked at run time; `static assert` is checked at
-compile time.
+compile time. When given a directory, `ocelot test dir -parallel[:n]` runs test files in
+parallel with `n` workers, defaulting to the CPU count when `n` is omitted.
 
 === 6.9. Export and visibility
 
@@ -2016,6 +2017,7 @@ All flags use a single dash. Flags that take a value use a colon, for example `-
 | `-target:os/arch` | set the compile-time target facts and choose a PAL for the OS
 | `-src-target:os.arch` | emit a self-contained C source bundle for the target instead of building an executable
 | `-threads:backend` | force a PAL backend (`linux` or `none`)
+| `-parallel[:n]` | run test files in parallel with `n` workers (default: CPU count)
 | `-profile:name` | build profile: `dev` (default) or `release`
 | `-opt[:0-3]` | C optimization level; default `0`, bare `-opt` means `2`
 | `-native` | add `-march=native` to the C compiler

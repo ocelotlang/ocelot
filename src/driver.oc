@@ -27,6 +27,11 @@ use std/string
 extern "C" fn oc_stdio_write(text str) bool :: "oc_stdio_write"
 extern "C" fn isatty(fd i32) i32 :: "isatty"
 extern "C" fn oc_time_monotonic_ns() i64 :: "oc_time_monotonic_ns"
+extern "C" fn oc_time_sleep_ms(ms i64) void :: "oc_time_sleep_ms"
+extern "C" fn oc_process_spawn(command str) isize :: "oc_process_spawn"
+extern "C" fn oc_process_try_wait(pid isize, status ptr(i32)) i32 :: "oc_process_try_wait"
+extern "C" fn oc_process_this_process() str :: "oc_process_this_process"
+extern "C" fn oc_pal_ncpu() u32 :: "oc_pal_ncpu"
 extern "C" fn getrlimit(resource i32, rlim ptr(void)) i32 :: "getrlimit"
 extern "C" fn setrlimit(resource i32, rlim ptr(void)) i32 :: "setrlimit"
 
@@ -48,55 +53,58 @@ const:
     SOURCE_PRELUDE     = :embed("../runtime/oc_sp.c")
 
 type Options:
-    cmd            str
-    file           str
-    output         str
-    cc             str
-    keep           bool
-    run_tests      bool
-    emit_ir        bool
-    emit_c         bool
-    src_target     bool
-    target_os      str
-    target_arch    str
-    diag_format    str
-    color          str
-    ascii          bool
-    werror         bool
-    deterministic  bool
-    gc_verify      bool
-    threads        str
-    native         bool
-    opt            i32
-    profile_name   str
-    write          bool
-    fix            bool
-    markdown       bool
-    version        bool
-    verbose        i32
-    explain        str
-    err            str
-    cc_set         bool
-    profile_set    bool
-    opt_set        bool
-    libs           vec(str)
-    rev            str
-    tag            str
-    vcs            str
-    external       bool
-    init_name      str
-    init_version   str
-    init_type      str
-    init_license   str
-    init_authors   vec(str)
-    init_entry     str
-    ocelot_pin     str
-    ocelot_min_pin str
-    prof           bool
-    errtrace       bool
-    project        ref package.Project
-    program_args   vec(str)
-    test_batch     bool
+    cmd              str
+    file             str
+    output           str
+    cc               str
+    keep             bool
+    run_tests        bool
+    emit_ir          bool
+    emit_c           bool
+    src_target       bool
+    target_os        str
+    target_arch      str
+    diag_format      str
+    color            str
+    ascii            bool
+    werror           bool
+    deterministic    bool
+    gc_verify        bool
+    threads          str
+    native           bool
+    opt              i32
+    profile_name     str
+    write            bool
+    fix              bool
+    markdown         bool
+    version          bool
+    verbose          i32
+    explain          str
+    err              str
+    cc_set           bool
+    profile_set      bool
+    opt_set          bool
+    libs             vec(str)
+    rev              str
+    tag              str
+    vcs              str
+    external         bool
+    init_name        str
+    init_version     str
+    init_type        str
+    init_license     str
+    init_authors     vec(str)
+    init_entry       str
+    ocelot_pin       str
+    ocelot_min_pin   str
+    prof             bool
+    errtrace         bool
+    project          ref package.Project
+    program_args     vec(str)
+    test_batch       bool
+    parallel         bool
+    parallel_workers i32
+    target_set       bool
 
 fn ensure_stack():
     static if target.os == "darwin" or target.os == "macos" or target.os == "linux":
@@ -443,6 +451,9 @@ fn run_test_directory(opts ref Options) i32:
     if test_files.len == 0:
         print_test_note(opts, "no tests found in " + opts.file)
         return 0
+    var workers = test_worker_count(opts, test_files.len as i32)
+    if opts.parallel and workers > 1:
+        return run_test_directory_parallel(opts, test_files, workers)
     var directory = opts.file
     var failed = false
     opts.test_batch = true
@@ -458,6 +469,154 @@ fn run_test_directory(opts ref Options) i32:
     opts.test_batch = false
     opts.file = directory
     opts.project = 0 as ref package.Project
+    if failed:
+        print_test_note(opts, "some tests failed")
+        return 1
+    print_test_note(opts, "all tests passed")
+    return 0
+
+fn test_worker_count(opts ref Options, total i32) i32:
+    if !opts.parallel:
+        return 1
+    var workers = opts.parallel_workers
+    if workers <= 0:
+        var ncpu = oc_pal_ncpu() as i32
+        if ncpu < 1:
+            ncpu = 1
+        workers = ncpu
+    if workers > total:
+        workers = total
+    if workers < 1:
+        workers = 1
+    return workers
+
+fn test_child_command(opts ref Options, file str) str:
+    var cmd = quote(oc_process_this_process())
+        + " test " + quote(file) + " -test-batch"
+    cmd = cmd + " -diag:" + quote(opts.diag_format)
+    if color_enabled(opts):
+        cmd = cmd + " -color:always"
+    else:
+        cmd = cmd + " -color:never"
+    if opts.ascii:
+        cmd = cmd + " -ascii"
+    if opts.werror:
+        cmd = cmd + " -werror"
+    if opts.deterministic:
+        cmd = cmd + " -deterministic"
+    if opts.gc_verify:
+        cmd = cmd + " -gc-verify"
+    if opts.prof:
+        cmd = cmd + " -prof"
+    if opts.errtrace:
+        cmd = cmd + " -errtrace"
+    if opts.keep:
+        cmd = cmd + " -keep"
+    if opts.native:
+        cmd = cmd + " -native"
+    if opts.cc_set:
+        cmd = cmd + " -cc:" + quote(opts.cc)
+    if opts.target_set:
+        cmd = cmd + " -target:" + quote(opts.target_os + "/" + opts.target_arch)
+    if opts.threads != "":
+        cmd = cmd + " -threads:" + quote(opts.threads)
+    if opts.profile_set:
+        cmd = cmd + " -profile:" + quote(opts.profile_name)
+    if opts.opt_set:
+        cmd = cmd + " -opt:" + util.int_text(opts.opt as i64)
+    for i in range(opts.libs.len):
+        cmd = cmd + " -l:" + quote(opts.libs[i])
+    if opts.verbose >= 2:
+        cmd = cmd + " -vvv"
+    elif opts.verbose == 1:
+        cmd = cmd + " -vv"
+    if opts.src_target:
+        cmd = cmd + " -src-target:"
+            + quote(opts.target_os + "." + opts.target_arch)
+    return cmd
+
+fn print_test_log(path str):
+    match util.read_text(path):
+        Some(text):
+            if text != "":
+                write_out(text)
+                if text.ptr()[text.len - 1] != 10:
+                    write_out("\n")
+        None:
+            pass
+
+fn run_test_directory_parallel(
+    opts       ref Options,
+    test_files vec(str),
+    workers    i32
+) i32:
+    var log_dir = make_temp_build_dir()
+    if log_dir == "":
+        util.eprint("ocelot: cannot create temporary test directory")
+        return 1
+    var total = test_files.len as i32
+    var logs = vec(str)(0)
+    for i in range(test_files.len):
+        logs.push(
+            util.join_path(
+                log_dir,
+                "test-" + util.int_text(i as i64) + ".log"
+            )
+        )
+    var active_pids = vec(isize)(0)
+    var active_index = vec(i32)(0)
+    var next = 0
+    var done = 0
+    var failed = false
+    for done < total:
+        for next < total and active_pids.len as i32 < workers:
+            var file = test_files[next]
+            print_test_note(opts, "running tests for " + file + "...")
+            common.flush()
+            var cmd = test_child_command(opts, file)
+                + " >" + quote(logs[next]) + " 2>&1"
+            var pid = oc_process_spawn(cmd)
+            if pid < 0:
+                util.eprint(
+                    "ocelot: cannot start test process for " + file
+                )
+                failed = true
+                done += 1
+            else:
+                active_pids.push(pid)
+                active_index.push(next)
+            next += 1
+        if active_pids.len > 0:
+            var progressed = false
+            var j = 0
+            for j < active_pids.len as i32:
+                var status = vec(i32)(0)
+                status.push(0)
+                var result = oc_process_try_wait(
+                    active_pids[j],
+                    status.ptr()
+                )
+                if result != 0:
+                    var code = status[0]
+                    if result < 0:
+                        code = 1
+                    var idx = active_index[j]
+                    print_test_log(logs[idx])
+                    common.flush()
+                    if code != 0:
+                        failed = true
+                    var last = active_pids.len as i32 - 1
+                    active_pids[j] = active_pids[last]
+                    active_index[j] = active_index[last]
+                    active_pids.pop()
+                    active_index.pop()
+                    done += 1
+                    progressed = true
+                else:
+                    j += 1
+            if !progressed:
+                oc_time_sleep_ms(5)
+    util.remove_dir_all(log_dir)
     if failed:
         print_test_note(opts, "some tests failed")
         return 1
@@ -601,6 +760,9 @@ fn parse_args(args vec(str)) ref Options:
         false,
         0 as ref package.Project,
         vec(str)(0),
+        false,
+        false,
+        0,
         false
     )
     var i = 1
@@ -697,6 +859,30 @@ fn parse_args(args vec(str)) ref Options:
             if !has_colon or value == "":
                 return flag_value_error(o, "-threads")
             o.threads = value
+        elif name == "-test-batch" and !has_colon:
+            o.test_batch = true
+        elif name == "-parallel":
+            o.parallel = true
+            if has_colon:
+                if value == "":
+                    return flag_value_error(o, "-parallel")
+                var workers = 0
+                var vp = value.ptr()
+                for j in range(value.len):
+                    var c = vp[j]
+                    if c < 48 or c > 57:
+                        o.err = "`-parallel` worker count must be a positive integer"
+                        return o
+                    workers = workers * 10 + (c - 48) as i32
+                    if workers > 1000000:
+                        o.err = "`-parallel` worker count must be a positive integer"
+                        return o
+                if workers <= 0:
+                    o.err = "`-parallel` worker count must be a positive integer"
+                    return o
+                o.parallel_workers = workers
+            else:
+                o.parallel_workers = 0
         elif name == "-native" and !has_colon:
             o.native = true
         elif name == "-opt":
@@ -805,6 +991,7 @@ fn parse_args(args vec(str)) ref Options:
     return o
 
 fn parse_target_into(o ref Options, spec str):
+    o.target_set = true
     var sep = util.str_index(spec, ".")
     if sep < 0:
         sep = util.str_index(spec, "/")
@@ -1948,6 +2135,7 @@ fn usage():
         + "     -target:os/arch the target os/architecture\n"
         + "     -src-target:t   cross-compile via C source for target os.arch\n"
         + "     -threads:b/e    the threading backend\n"
+        + "     -parallel:n     run test files in parallel (default: CPU count)\n"
         + "     -deterministic  static chunking and ordered combination\n"
         + "     -gc-verify      enable gc verification\n"
         + "     -prof           instrument functions for profiling\n"
