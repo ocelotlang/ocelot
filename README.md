@@ -80,6 +80,43 @@ fn main():
 
 `spawn` returns a future and `join` waits for it. Channels are typed and bounded, so `send` blocks when the queue is full and the pipeline applies backpressure naturally.
 
+## FSP Modelling
+
+A group wires hidden channels between `pro` state machines. At compile time Ocelot model-checks the composition for deadlocks, sends to stopped receivers, and broken `:fsp.terminates()` or `:fsp.reachable()` properties.
+
+```
+enum Msg:
+    Done
+
+pro sender(out send chan(Msg)):
+    state Start:
+        on out.send(Msg.Done):
+            stop
+
+pro receiver(inp recv chan(Msg)):
+    state Wait:
+        on inp:
+            Done:
+                stop
+            closed:
+                stop
+
+group system():
+    link:
+        wire = chan(Msg)(1)
+    run:
+        tx = sender(wire)
+        rx = receiver(wire)
+    check:
+        :fsp.deadlock_free()
+        :fsp.terminates()
+        :fsp.reachable(rx.Wait)
+
+fn main():
+    var f = spawn system()
+    f.join()
+```
+
 ---
 
 Ocelot is licensed under GPL-3.0-only.
