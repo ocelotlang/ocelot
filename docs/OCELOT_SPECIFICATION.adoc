@@ -990,12 +990,14 @@ Declarations appear at module top level and, for statements, inside blocks.
 
 === 6.1. Functions
 
-A function declaration has optional `pure`, `static`, `inline`, and `export` modifiers, the name,
-a value-parameter list, an optional return type, optional `where` clauses, and a body. Modifiers
-may be combined in any order:
+A function declaration has optional `pure`, `static`, and `export` modifiers, optional
+annotations, the name, a value-parameter list, an optional return type, optional `where` clauses,
+and a body. Modifiers may be combined in any order; annotations are written in brackets before
+the declaration:
 
 ```
-[export] [pure] [static] [inline] fn Name[(Generics)](params) [Return] [where ...]:
+[deprecated, inline]
+[export] [pure] [static] fn Name[(Generics)](params) [Return] [where ...]:
     body
 ```
 
@@ -1010,9 +1012,13 @@ may be combined in any order:
 * `pure fn` is an enforced effect (<<effects>>). `static fn` is available to compile-time code
   and may also be called at run time; it is not automatically pure.
 * `export fn` is public to importing modules (<<modules>>).
-* `inline fn` requests backend inlining. On GCC/Clang the generated C function is emitted as
-  `static inline __attribute__((always_inline))`; the modifier does not change semantics or
+* `[inline]` requests backend inlining. On GCC/Clang the generated C function is emitted as
+  `static inline __attribute__((always_inline))`; the annotation does not change semantics or
   purity.
+* `[noinline]` prevents the optimizer from inlining the function, including the compiler's own
+  IR inliner and the C compiler (via `__attribute__((noinline))`).
+* `[deprecated]` may annotate functions and types. Using a deprecated function or type emits a
+  warning pointing at the use; `[inline]` and `[noinline]` cannot be combined.
 
 [source,ocelot]
 ----
@@ -1064,6 +1070,9 @@ type Pair(A, B):
 Fields are laid out in declaration order and initialised positionally by `Type(...)`; a
 mismatched field count is `E0319`. There are no methods attached to a type; behavior comes from
 traits (<<traits>>) and free functions. There is no `type X = ...` alias form.
+
+A type or enum may be marked `[deprecated]`; referencing that type (including constructing it)
+emits a warning at the reference.
 
 [[enums]]
 === 6.4. Enums
@@ -2277,8 +2286,9 @@ This is a compact summary of the accepted surface grammar; it is not a parser sp
 [source,text]
 ----
 module        := { item | statement }
-item          := use | const | const_block | type_decl | enum_decl | trait_decl
-               | inst_decl | extern_decl | fn_decl | test_decl | static_if
+item          := { annotation } (use | const | const_block | type_decl | enum_decl
+               | trait_decl | inst_decl | extern_decl | fn_decl | test_decl | static_if)
+annotation    := "[" ident { "," ident } [","] "]"
 use           := ("use" | "import") (path | string)
 const         := ["export"] "const" ident [type] "=" expr
 const_block   := ["export"] "const" ":" INDENT { ident [type] "=" expr } DEDENT
@@ -2288,7 +2298,7 @@ trait_decl    := ["export"] "trait" ident [generic_params] ":" INDENT { method_d
 inst_decl     := "inst" qualified_ident "of" type [where] ":" INDENT { method_decl } DEDENT
 extern_decl   := "extern" [string] ["from" string]
                  ("fn" ... | ":" INDENT { "fn" ... } DEDENT)
-fn_decl       := ["export"] ["pure" | "static"] "fn" ident [generic_params]
+fn_decl       := { annotation } ["export"] ["pure" | "static"] "fn" ident [generic_params]
                  "(" params ")" [type] [where] (":" block | ("=>" | "->") expr)
 test_decl     := "test" (string | ident) ":" block
 statement     := var_decl | var_block | assignment | return | if_stmt | for_stmt

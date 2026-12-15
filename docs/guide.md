@@ -173,17 +173,27 @@ fn concat(T...)(parts T...) str where T...: Format:
 
 `pure fn` is evaluated at compile time when its arguments are constant. `static fn` is always available to compile-time code.
 
-Functions may also be marked `inline`, which requests that the backend inline the function (`static inline __attribute__((always_inline))` on GCC/Clang). Modifiers compose in any order:
+Functions may be annotated with `[inline]` to request backend inlining (`static inline __attribute__((always_inline))` on GCC/Clang), or `[noinline]` to prevent the optimizer from inlining the function. The `[deprecated]` annotation may be applied to functions and types; using a deprecated function or type emits a compiler warning. Annotations go on their own line before the declaration and compose with modifiers:
 
 ```
-export inline fn clamp(x i32, lo i32, hi i32) i32:
+[inline]
+export fn clamp(x i32, lo i32, hi i32) i32:
     if x < lo:
         return lo
     if x > hi:
         return hi
     return x
 
-pure inline fn double(x i32) i32 => x + x
+[deprecated, inline]
+pure fn double(x i32) i32 => x + x
+```
+
+When several annotations are listed together, the formatter sorts them alphabetically, for example `[deprecated, inline]`.
+
+```
+[deprecated]
+type Legacy:
+    value i32
 ```
 
 # Types and data

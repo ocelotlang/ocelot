@@ -138,12 +138,13 @@ type LineInfo:
     is_function    bool
 
 type OutLine:
-    text         str
-    blank        bool
-    comment_only bool
-    depth        i32
-    opens_block  bool
-    is_function  bool
+    text          str
+    blank         bool
+    comment_only  bool
+    depth         i32
+    opens_block   bool
+    is_function   bool
+    is_annotation bool
 
 type DepthEntry:
     width i32
@@ -304,7 +305,7 @@ export fn format_source(text str) str:
     return result.to_str()
 
 fn out_blank() ref OutLine:
-    return make OutLine("", true, false, 0, false, false)
+    return make OutLine("", true, false, 0, false, false, false)
 
 fn is_atom_end(kind lexer.TokenKind) bool:
     return kind == lexer.TokenKind.Int or kind == lexer.TokenKind.Float
@@ -578,7 +579,117 @@ fn render_lines(lines vec(ref LineInfo), toks vec(ref Tok)):
         var line = lines[i]
         if line.blank or line.comment_only:
             continue
+        if annotation_sorts_for_line(lines, i, toks):
+            sort_line_annotations(line.tokens, toks)
         render_line(line, toks)
+
+fn annotation_group_end(toks vec(ref Tok), tokens vec(i32), start i32) i32:
+    if start < 0 or start >= tokens.len:
+        return -1
+    if toks[tokens[start]].kind != lexer.TokenKind.LBracket:
+        return -1
+    var i = start + 1
+    var expect_name = true
+    var names = 0
+    for i < tokens.len:
+        var kind = toks[tokens[i]].kind
+        if kind == lexer.TokenKind.RBracket:
+            if names == 0 or expect_name and names == 0:
+                return -1
+            return i
+        if expect_name:
+            if kind != lexer.TokenKind.Ident:
+                return -1
+            expect_name = false
+            names += 1
+        else:
+            if kind != lexer.TokenKind.Comma:
+                return -1
+            expect_name = true
+        i += 1
+    return -1
+
+fn is_decl_start_kind(kind lexer.TokenKind) bool:
+    return kind == lexer.TokenKind.KwFn or kind == lexer.TokenKind.KwPure
+        or kind == lexer.TokenKind.KwStatic or kind == lexer.TokenKind.KwExport
+        or kind == lexer.TokenKind.KwType or kind == lexer.TokenKind.KwEnum
+        or kind == lexer.TokenKind.KwTrait or kind == lexer.TokenKind.KwConst
+        or kind == lexer.TokenKind.KwTest or kind == lexer.TokenKind.KwInst
+        or kind == lexer.TokenKind.KwExtern or kind == lexer.TokenKind.KwImport
+        or kind == lexer.TokenKind.KwUse
+
+fn annotation_sorts_for_line(lines vec(ref LineInfo), index i32, toks vec(ref Tok)) bool:
+    if index < 0 or index >= lines.len:
+        return false
+    var tokens = lines[index].tokens
+    if tokens.len == 0:
+        return false
+    var i = 0
+    var groups = 0
+    for i < tokens.len:
+        if toks[tokens[i]].kind != lexer.TokenKind.LBracket:
+            break
+        var end = annotation_group_end(toks, tokens, i)
+        if end < 0:
+            break
+        groups += 1
+        i = end + 1
+    if groups == 0:
+        return false
+    if i < tokens.len:
+        return is_decl_start_kind(toks[tokens[i]].kind)
+    var j = index + 1
+    for j < lines.len and (lines[j].blank or lines[j].comment_only):
+        j += 1
+    if j >= lines.len or lines[j].tokens.len == 0:
+        return false
+    var kind = toks[lines[j].tokens[0]].kind
+    if kind == lexer.TokenKind.LBracket:
+        return true
+    return is_decl_start_kind(kind)
+
+fn sort_line_annotations(tokens vec(i32), toks vec(ref Tok)):
+    var start = 0
+    for start < tokens.len:
+        if toks[tokens[start]].kind != lexer.TokenKind.LBracket:
+            break
+        var end = annotation_group_end(toks, tokens, start)
+        if end < 0:
+            break
+        var ids = vec(i32)(0)
+        for i in range(start + 1, end):
+            if toks[tokens[i]].kind == lexer.TokenKind.Ident:
+                ids.push(tokens[i])
+        var i = 1
+        for i < ids.len:
+            var current = ids[i]
+            var j = i - 1
+            for j >= 0 and toks[ids[j]].text > toks[current].text:
+                ids[j + 1] = ids[j]
+                j -= 1
+            ids[j + 1] = current
+            i += 1
+        var next = 0
+        for i in range(start + 1, end):
+            if toks[tokens[i]].kind == lexer.TokenKind.Ident:
+                tokens[i] = ids[next]
+                next += 1
+        start = end + 1
+
+fn is_annotation_only_line(toks vec(ref Tok), tokens vec(i32)) bool:
+    if tokens.len == 0:
+        return false
+    var i = 0
+    var groups = 0
+    for i < tokens.len:
+        if toks[tokens[i]].kind != lexer.TokenKind.LBracket:
+            return false
+        var end = annotation_group_end(toks, tokens, i)
+        if end < 0:
+            return false
+        groups += 1
+        i = end + 1
+    return groups > 0
 
 fn render_line(line ref LineInfo, toks vec(ref Tok)):
     var path_mode = false
@@ -689,7 +800,9 @@ fn emit_lines(lines vec(ref LineInfo), toks vec(ref Tok)) vec(ref OutLine):
             indent = line.output_indent
         if line.comment_only:
             var text = util.repeat(" ", indent) + line.comment
-            out.push(make OutLine(text, false, true, line.depth, false, false))
+            out.push(
+                make OutLine(text, false, true, line.depth, false, false, false)
+            )
             continue
         var comment_width = 0
         if line.has_comment:
@@ -709,7 +822,18 @@ fn emit_lines(lines vec(ref LineInfo), toks vec(ref Tok)) vec(ref OutLine):
                 text = text + line.comment
             var opens = i == last and line.opens_block
             var is_function = i == 0 and line.is_function
-            out.push(make OutLine(text, false, false, line.depth, opens, is_function))
+            var is_annotation = i == 0 and is_annotation_only_line(toks, line.tokens)
+            out.push(
+                make OutLine(
+                    text,
+                    false,
+                    false,
+                    line.depth,
+                    opens,
+                    is_function,
+                    is_annotation
+                )
+            )
     for out.len > 0 and out[out.len - 1].blank:
         out.pop()
     return out
@@ -1094,7 +1218,8 @@ fn is_signature_opener(text str) bool:
     for i in range(words.len):
         var word = words[i]
         if word == "export" or word == "pure" or word == "static"
-            or word == "inline":
+            or word == "inline" or util.starts_with(word, "[")
+            or util.ends_with(word, "]"):
             continue
         if word == "fn":
             return true
@@ -1184,22 +1309,20 @@ fn separate_functions(out vec(ref OutLine)) vec(ref OutLine):
         if !line.is_function:
             result.push(line)
             continue
+        for result.len > 0 and result[result.len - 1].blank:
+            result.pop()
         var anchor = result.len
-        for anchor > 0 and result[anchor - 1].comment_only
-            and result[anchor - 1].depth == line.depth:
+        for anchor > 0 and result[anchor - 1].depth == line.depth
+            and (result[anchor - 1].comment_only or result[anchor - 1].is_annotation):
             anchor -= 1
         var comments = vec(ref OutLine)(0)
         for k in range(anchor, result.len):
             comments.push(result[k])
         for result.len > anchor:
             result.pop()
-        var blanks = 0
         for result.len > 0 and result[result.len - 1].blank:
             result.pop()
-            blanks += 1
-        if result.len == 0:
-            blanks = 0
-        else:
+        if result.len > 0:
             var previous = result[result.len - 1]
             var first_in_block = previous.depth + 1 == line.depth and previous.opens_block
             if !first_in_block:
@@ -1212,17 +1335,27 @@ fn separate_functions(out vec(ref OutLine)) vec(ref OutLine):
 fn block_kind_of(toks vec(ref Tok), tokens vec(i32), bulk_marker bool) BlockKind:
     if tokens.len == 0:
         return BlockKind.Other
-    var first = toks[tokens[0]]
+    var start = 0
+    for start < tokens.len:
+        if toks[tokens[start]].kind != lexer.TokenKind.LBracket:
+            break
+        var end = annotation_group_end(toks, tokens, start)
+        if end < 0:
+            break
+        start = end + 1
+    if start >= tokens.len:
+        return BlockKind.Other
+    var first = toks[tokens[start]]
     if bulk_marker:
-        var marker = 0
+        var marker = start
         if first.kind == lexer.TokenKind.KwExport:
-            marker = 1
-        if toks[tokens[marker]].kind == lexer.TokenKind.KwConst:
+            marker = start + 1
+        if marker < tokens.len and toks[tokens[marker]].kind == lexer.TokenKind.KwConst:
             return BlockKind.BulkConst
         return BlockKind.BulkVar
-    var index = 0
+    var index = start
     if first.kind == lexer.TokenKind.KwExport:
-        index = 1
+        index = start + 1
     if index < tokens.len and toks[tokens[index]].kind == lexer.TokenKind.KwType:
         return BlockKind.TypeBlock
     return BlockKind.Other
@@ -1230,12 +1363,32 @@ fn block_kind_of(toks vec(ref Tok), tokens vec(i32), bulk_marker bool) BlockKind
 fn is_function_line(toks vec(ref Tok), tokens vec(i32)) bool:
     if tokens.len == 0:
         return false
-    var kind = toks[tokens[0]].kind
+    var i = 0
+    for i < tokens.len:
+        if toks[tokens[i]].kind != lexer.TokenKind.LBracket:
+            break
+        var end = annotation_group_end(toks, tokens, i)
+        if end < 0:
+            break
+        i = end + 1
+    if i >= tokens.len:
+        return false
+    var kind = toks[tokens[i]].kind
     if kind == lexer.TokenKind.KwFn:
         return true
     if kind == lexer.TokenKind.KwPure or kind == lexer.TokenKind.KwStatic
         or kind == lexer.TokenKind.KwExport:
-        return tokens.len > 1 and toks[tokens[1]].kind == lexer.TokenKind.KwFn
+        var j = i + 1
+        for j < tokens.len:
+            var k = toks[tokens[j]].kind
+            if k == lexer.TokenKind.KwPure or k == lexer.TokenKind.KwStatic
+                or k == lexer.TokenKind.KwExport:
+                j += 1
+            elif k == lexer.TokenKind.KwFn:
+                return true
+            else:
+                return false
+        return false
     return false
 
 fn find_comment(line str) i32:

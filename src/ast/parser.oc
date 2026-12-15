@@ -22,6 +22,12 @@ export type ExprList:
     values vec(ref ast.Expr)
     span   ast.Span
 
+type Annotations:
+    any        bool
+    deprecated bool
+    has_inline bool
+    noinline   bool
+
 export fn parse(file i32, tokens vec(ref lexer.Token), d ref diag.Diags) ref ast.Module:
     var cur = lexer.TokenKind.Eof
     if tokens.len > 0:
@@ -334,10 +340,16 @@ fn parse_top_entry(p ref Parser, items vec(ref ast.Item), stmts vec(ref ast.Stmt
         if stmt != 0 as ref ast.Stmt:
             stmts.push(stmt)
 
-fn at_inline_word(p ref Parser) bool:
-    return at_word(p, "inline")
-
 fn parse_item(p ref Parser) ref ast.Item:
+    var anns = make Annotations(false, false, false, false)
+    if at(p, lexer.TokenKind.LBracket):
+        anns = parse_annotations(p)
+    var item = parse_item_core(p)
+    if item != 0 as ref ast.Item and anns.any:
+        apply_annotations(p, item, anns)
+    return item
+
+fn parse_item_core(p ref Parser) ref ast.Item:
     var start = span(p)
     var k = peek_kind(p)
     if k == lexer.TokenKind.KwConst:
@@ -375,12 +387,10 @@ fn parse_item(p ref Parser) ref ast.Item:
             if items.len > 0:
                 return items[0]
     if k == lexer.TokenKind.KwFn or k == lexer.TokenKind.KwPure
-        or k == lexer.TokenKind.KwStatic or k == lexer.TokenKind.KwExport
-        or at_inline_word(p):
+        or k == lexer.TokenKind.KwStatic or k == lexer.TokenKind.KwExport:
         var exported = false
         var is_pure = false
         var is_static = false
-        var is_inline = false
         for true:
             if at(p, lexer.TokenKind.KwExport) and !exported:
                 bump(p)
@@ -393,20 +403,15 @@ fn parse_item(p ref Parser) ref ast.Item:
                     return parse_top_if(p)
                 bump(p)
                 is_static = true
-            elif at_inline_word(p):
-                bump(p)
-                is_inline = true
             else:
                 break
         if at(p, lexer.TokenKind.KwFn):
-            return parse_fn(p, is_pure, is_static, is_inline, exported, start)
+            return parse_fn(p, is_pure, is_static, exported, start)
         if exported:
             error_here(
                 p,
                 "expected `const`, `fn`, `type`, `enum`, `trait` or `extern` after `export`"
             )
-        elif at_inline_word(p) or is_inline:
-            error_here(p, "expected `fn` after `inline`")
         elif is_pure:
             error_here(p, "expected `fn` after `pure`")
         else:
@@ -742,23 +747,24 @@ fn parse_trait(p ref Parser, exported bool) ref ast.Item:
         if at(p, lexer.TokenKind.Dedent) or at(p, lexer.TokenKind.Eof):
             break
         var before = p.pos
+        var anns = make Annotations(false, false, false, false)
+        if at(p, lexer.TokenKind.LBracket):
+            anns = parse_annotations(p)
         var mstart = span(p)
         var is_pure = false
         var is_static = false
-        var is_inline = false
         for true:
             if eat(p, lexer.TokenKind.KwPure):
                 is_pure = true
             elif eat(p, lexer.TokenKind.KwStatic):
                 is_static = true
-            elif at_inline_word(p):
-                bump(p)
-                is_inline = true
             else:
                 break
         if at(p, lexer.TokenKind.KwFn):
-            var f = parse_fn(p, is_pure, is_static, is_inline, false, mstart)
+            var f = parse_fn(p, is_pure, is_static, false, mstart)
             if f != 0 as ref ast.Item:
+                if anns.any:
+                    apply_annotations(p, f, anns)
                 methods.push(f)
         else:
             skip_statement(p)
@@ -795,23 +801,24 @@ fn parse_inst(p ref Parser) ref ast.Item:
         if at(p, lexer.TokenKind.Dedent) or at(p, lexer.TokenKind.Eof):
             break
         var before = p.pos
+        var anns = make Annotations(false, false, false, false)
+        if at(p, lexer.TokenKind.LBracket):
+            anns = parse_annotations(p)
         var mstart = span(p)
         var is_pure = false
         var is_static = false
-        var is_inline = false
         for true:
             if eat(p, lexer.TokenKind.KwPure):
                 is_pure = true
             elif eat(p, lexer.TokenKind.KwStatic):
                 is_static = true
-            elif at_inline_word(p):
-                bump(p)
-                is_inline = true
             else:
                 break
         if at(p, lexer.TokenKind.KwFn):
-            var f = parse_fn(p, is_pure, is_static, is_inline, false, mstart)
+            var f = parse_fn(p, is_pure, is_static, false, mstart)
             if f != 0 as ref ast.Item:
+                if anns.any:
+                    apply_annotations(p, f, anns)
                 methods.push(f)
         else:
             skip_statement(p)
@@ -830,7 +837,6 @@ fn parse_fn(
     p         ref Parser,
     is_pure   bool,
     is_static bool,
-    is_inline bool,
     exported  bool,
     start     ast.Span
 ) ref ast.Item:
@@ -880,7 +886,6 @@ fn parse_fn(
     item.has_body = has_body
     item.is_pure = is_pure
     item.is_static = is_static
-    item.is_inline = is_inline
     item.is_exported = exported
     return item
 
@@ -2408,8 +2413,121 @@ fn parse_alloc(p ref Parser) ref ast.Expr:
         ast.span_merge(start, span(p))
     )
 
+fn parse_annotations(p ref Parser) ref Annotations:
+    var anns = make Annotations(false, false, false, false)
+    for at(p, lexer.TokenKind.LBracket):
+        bump(p)
+        var expect_name = true
+        for true:
+            if at(p, lexer.TokenKind.RBracket):
+                if expect_name and anns.any:
+                    break
+                error_here(p, "expected an annotation name")
+                break
+            if !at(p, lexer.TokenKind.Ident):
+                error_here(p, "expected an annotation name")
+                skip_annotation(p)
+                break
+            var tok = bump(p)
+            var name = tok.text
+            anns.any = true
+            if name == "deprecated":
+                if anns.deprecated:
+                    annotation_error(p, tok, "duplicate annotation `deprecated`")
+                anns.deprecated = true
+            elif name == "inline":
+                if anns.has_inline:
+                    annotation_error(p, tok, "duplicate annotation `inline`")
+                anns.has_inline = true
+            elif name == "noinline":
+                if anns.noinline:
+                    annotation_error(p, tok, "duplicate annotation `noinline`")
+                anns.noinline = true
+            else:
+                annotation_error(p, tok, "unknown annotation `" + name + "`")
+            if eat(p, lexer.TokenKind.Comma):
+                expect_name = true
+                continue
+            if at(p, lexer.TokenKind.RBracket):
+                break
+            error_here(p, "expected `,` or `]` in annotation list")
+            skip_annotation(p)
+            break
+        eat(p, lexer.TokenKind.RBracket)
+        skip_newlines(p)
+    return anns
+
+fn skip_annotation(p ref Parser):
+    for !at(p, lexer.TokenKind.RBracket) and !at(p, lexer.TokenKind.Newline)
+        and !at(p, lexer.TokenKind.Eof):
+        bump(p)
+
+fn annotation_error(p ref Parser, tok ref lexer.Token, message str):
+    diag.error(p.d, "E0102", message, ast.Span(p.file, tok.start, tok.end))
+
+fn apply_annotations(p ref Parser, item ref ast.Item, anns ref Annotations):
+    if anns.has_inline and anns.noinline:
+        error_at(p, item.span, "annotations `inline` and `noinline` cannot be combined")
+    if anns.has_inline:
+        if item.tag == ast.ItemTag.Fn or item.tag == ast.ItemTag.Extern:
+            item.is_inline = true
+        else:
+            error_at(
+                p,
+                item.span,
+                "annotation `inline` can only be applied to functions"
+            )
+    if anns.noinline:
+        if item.tag == ast.ItemTag.Fn or item.tag == ast.ItemTag.Extern:
+            item.is_noinline = true
+        else:
+            error_at(
+                p,
+                item.span,
+                "annotation `noinline` can only be applied to functions"
+            )
+    if anns.deprecated:
+        var allowed = item.tag == ast.ItemTag.Fn or item.tag == ast.ItemTag.Struct
+            or item.tag == ast.ItemTag.Enum or item.tag == ast.ItemTag.Trait
+            or item.tag == ast.ItemTag.Extern
+        if allowed:
+            item.is_deprecated = true
+        else:
+            error_at(
+                p,
+                item.span,
+                "annotation `deprecated` can only be applied to functions and types"
+            )
+
+fn error_at(p ref Parser, sp ast.Span, message str):
+    diag.error(p.d, "E0102", message, sp)
+
 fn starts_item(p ref Parser) bool:
-    var kind = peek_kind(p)
+    var i = 0
+    for true:
+        if peek_at(p, i) != lexer.TokenKind.LBracket:
+            break
+        i += 1
+        if peek_at(p, i) != lexer.TokenKind.Ident:
+            return false
+        i += 1
+        for true:
+            var k = peek_at(p, i)
+            if k == lexer.TokenKind.RBracket:
+                i += 1
+                break
+            if k != lexer.TokenKind.Comma:
+                return false
+            i += 1
+            if peek_at(p, i) == lexer.TokenKind.RBracket:
+                i += 1
+                break
+            if peek_at(p, i) != lexer.TokenKind.Ident:
+                return false
+            i += 1
+        for peek_at(p, i) == lexer.TokenKind.Newline:
+            i += 1
+    var kind = peek_at(p, i)
     if kind == lexer.TokenKind.KwConst or kind == lexer.TokenKind.KwTest
         or kind == lexer.TokenKind.KwType or kind == lexer.TokenKind.KwEnum
         or kind == lexer.TokenKind.KwTrait or kind == lexer.TokenKind.KwInst
@@ -2417,15 +2535,12 @@ fn starts_item(p ref Parser) bool:
         or kind == lexer.TokenKind.KwExport or kind == lexer.TokenKind.KwExtern
         or kind == lexer.TokenKind.KwFn:
         return true
-    if kind == lexer.TokenKind.KwPure or kind == lexer.TokenKind.KwStatic
-        or at_inline_word(p):
-        var i = 1
-        for:
+    if kind == lexer.TokenKind.KwPure or kind == lexer.TokenKind.KwStatic:
+        i += 1
+        for true:
             var k = peek_at(p, i)
             if k == lexer.TokenKind.KwPure or k == lexer.TokenKind.KwStatic
                 or k == lexer.TokenKind.KwExport:
-                i += 1
-            elif k == lexer.TokenKind.Ident and token_text_at(p, i) == "inline":
                 i += 1
             elif k == lexer.TokenKind.KwFn:
                 return true

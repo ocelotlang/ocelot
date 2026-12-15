@@ -16,10 +16,12 @@ test "strings":
 
 extern "C" fn strlen(s cstr) usize :: "strlen"
 
-pure inline fn twice(x i32) i32:
+[inline]
+pure fn twice(x i32) i32:
     return x + x
 
-export inline fn thrice(x i32) i32:
+[inline]
+export fn thrice(x i32) i32:
     return x + x + x
 
 test "length strings, cstr, and inline":

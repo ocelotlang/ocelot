@@ -259,8 +259,19 @@ fn fn_node(function ref ast.Item, color bool) ref Node:
         prefix = prefix + keyword(color, "pure") + " "
     if function.is_static:
         prefix = prefix + keyword(color, "static") + " "
+    var annotations = ""
+    if function.is_deprecated:
+        annotations = annotations + "deprecated"
     if function.is_inline:
-        prefix = prefix + keyword(color, "inline") + " "
+        if annotations != "":
+            annotations = annotations + ", "
+        annotations = annotations + "inline"
+    if function.is_noinline:
+        if annotations != "":
+            annotations = annotations + ", "
+        annotations = annotations + "noinline"
+    if annotations != "":
+        prefix = "[" + annotations + "] " + prefix
     var node = branch(
         prefix + keyword(color, "fn") + " " + name_text(color, function.name),
         node_vec()

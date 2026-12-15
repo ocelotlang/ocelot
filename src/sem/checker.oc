@@ -99,6 +99,7 @@ export type Checker:
     fsp_pro_checked     vec(bool)
     group_fn_ids        vec(i32)
     fsp_group_checked   vec(bool)
+    deprecated_seen     vec(str)
 
 fn checker_new(
     d         ref diag.Diags,
@@ -165,7 +166,8 @@ fn checker_new(
         vec(i32)(0),
         vec(bool)(0),
         vec(i32)(0),
-        vec(bool)(0)
+        vec(bool)(0),
+        vec(str)(0)
     )
 
 fn scope_new() ref Scope:
@@ -176,6 +178,24 @@ fn scope_vec() vec(ref Scope):
 
 fn inst_vec() vec(ref InstMethod):
     return vec(ref InstMethod)(0)
+
+fn warn_deprecated(ck ref Checker, kind str, name str, sp ast.Span):
+    if sp.file < 0:
+        return
+    var key = util.int_text(sp.file as i64) + ":" + util.int_text(sp.start as i64)
+        + ":" + util.int_text(sp.end as i64)
+    if contains_str(ck.deprecated_seen, key):
+        return
+    ck.deprecated_seen.push(key)
+    diag.warning(ck.d, "W0300", kind + " `" + name + "` is deprecated", sp)
+
+fn warn_deprecated_fn(ck ref Checker, def ref ast.Item, sp ast.Span):
+    if def.is_deprecated:
+        warn_deprecated(ck, "function", def.name, sp)
+
+fn warn_deprecated_type(ck ref Checker, def ref ast.Item, sp ast.Span):
+    if def.is_deprecated:
+        warn_deprecated(ck, "type", def.name, sp)
 
 export fn check(
     m         ref ast.Module,
@@ -771,12 +791,14 @@ fn resolve_type_expr(ck ref Checker, te ref ast.TypeExpr, subst ref util.Map(i32
         return types.t_void(ck.ts)
     if util.map_has(i32)(ck.struct_names, name):
         var idx = util.map_get_or(i32)(ck.struct_names, name, 0)
+        warn_deprecated_type(ck, ck.struct_defs[idx], te.span)
         var args = vec(i32)(0)
         for i in range(te.args.len):
             args.push(resolve_type_expr(ck, te.args[i], subst))
         return instantiate_struct(ck, idx, args)
     if util.map_has(i32)(ck.enum_names, name):
         var idx = util.map_get_or(i32)(ck.enum_names, name, 0)
+        warn_deprecated_type(ck, ck.enum_defs[idx], te.span)
         var args = vec(i32)(0)
         for i in range(te.args.len):
             args.push(resolve_type_expr(ck, te.args[i], subst))
@@ -1021,6 +1043,7 @@ fn instantiate_fn(
         def.is_pure,
         def.is_static,
         def.is_inline,
+        def.is_noinline,
         def.span,
         clean
     )
@@ -1901,6 +1924,7 @@ fn check_fn_value(ctx ref FnCtx, name str, sp ast.Span) ref typed.TExpr:
             "generic function `" + name + "` cannot be used as a value",
             sp
         )
+    warn_deprecated_fn(ck, ck.fn_defs[def_idx], sp)
     var id = instantiate_fn(ck, def_idx, vec(i32)(0), vec(str)(0), vec(i32)(0))
     if id < 0:
         return error_expr(ck, "E0311", "could not instantiate `" + name + "`", sp)
@@ -1998,10 +2022,12 @@ fn check_enum_variant(
     def_idx      i32,
     variant_name str,
     args         vec(ref ast.Expr),
-    sp           ast.Span
+    sp           ast.Span,
+    warn_sp      ast.Span
 ) ref typed.TExpr:
     var ck = ctx.ck
     var def = ck.enum_defs[def_idx]
+    warn_deprecated_type(ck, def, warn_sp)
     var targs = vec(i32)(0)
     for i in range(def.generics.len):
         targs.push(fresh_infer(ck))
@@ -2159,11 +2185,19 @@ fn check_make(
             var def_idx = util.map_get_or(i32)(ck.struct_names, ty_te.name, 0)
             var def = ck.struct_defs[def_idx]
             if def.generics.len == 0:
-                return construct_struct(ctx, def_idx, vec(i32)(0), args, sp, true)
+                return construct_struct(
+                    ctx,
+                    def_idx,
+                    vec(i32)(0),
+                    args,
+                    sp,
+                    ty_te.span,
+                    true
+                )
             var targs = vec(i32)(0)
             for i in range(ty_te.args.len):
                 targs.push(resolve_type_expr(ck, ty_te.args[i], ctx.subst))
-            return construct_struct(ctx, def_idx, targs, args, sp, true)
+            return construct_struct(ctx, def_idx, targs, args, sp, ty_te.span, true)
     var ty = resolve_type_expr(ck, ty_te, ctx.subst)
     var n = types.node(ck.ts, ty)
     if n.kind == types.TyKind.Struct:
@@ -2215,10 +2249,12 @@ fn construct_struct(
     explicit vec(i32),
     args     vec(ref ast.Expr),
     sp       ast.Span,
+    warn_sp  ast.Span,
     is_new   bool
 ) ref typed.TExpr:
     var ck = ctx.ck
     var def = ck.struct_defs[def_idx]
+    warn_deprecated_type(ck, def, warn_sp)
     if explicit.len > 0 and explicit.len != def.generics.len:
         diag.error(
             ck.d,
@@ -2291,7 +2327,14 @@ fn check_call(ctx ref FnCtx, call ref ast.Expr, sp ast.Span) ref typed.TExpr:
         if callee.a.tag == ast.ExprTag.Var
             and util.map_has(i32)(ck.enum_names, callee.a.text):
             var def_idx = util.map_get_or(i32)(ck.enum_names, callee.a.text, 0)
-            return check_enum_variant(ctx, def_idx, callee.text, args, sp)
+            return check_enum_variant(
+                ctx,
+                def_idx,
+                callee.text,
+                args,
+                sp,
+                callee.a.span
+            )
         var base = check_expr(ctx, callee.a)
         return check_method(ctx, base, callee.text, args, sp)
     if callee.tag == ast.ExprTag.Call and callee.a.tag == ast.ExprTag.Var:
@@ -2338,12 +2381,21 @@ fn check_call(ctx ref FnCtx, call ref ast.Expr, sp ast.Span) ref typed.TExpr:
                     true,
                     0 as ref typed.TExpr,
                     args,
-                    sp
+                    sp,
+                    callee.a.span
                 )
         if util.map_has(i32)(ck.struct_names, name):
             var sidx = util.map_get_or(i32)(ck.struct_names, name, 0)
             if ck.struct_defs[sidx].generics.len > 0:
-                return construct_struct(ctx, sidx, tys, args, sp, false)
+                return construct_struct(
+                    ctx,
+                    sidx,
+                    tys,
+                    args,
+                    sp,
+                    callee.a.span,
+                    false
+                )
     if callee.tag == ast.ExprTag.Var:
         var name = callee.text
         if util.str_index(name, ":") == 0:
@@ -2405,14 +2457,23 @@ fn check_call(ctx ref FnCtx, call ref ast.Expr, sp ast.Span) ref typed.TExpr:
                 false,
                 0 as ref typed.TExpr,
                 args,
-                sp
+                sp,
+                callee.span
             )
             if is_fsp_callee(ck, name) and !ctx.in_fsp_group:
                 fsp_handle_call_args(ctx, name, args, sp)
             return call_result
         if util.map_has(i32)(ck.struct_names, name):
             var sidx = util.map_get_or(i32)(ck.struct_names, name, 0)
-            return construct_struct(ctx, sidx, vec(i32)(0), args, sp, false)
+            return construct_struct(
+                ctx,
+                sidx,
+                vec(i32)(0),
+                args,
+                sp,
+                callee.span,
+                false
+            )
         var ext = util.map_get_or(i32)(ck.extern_names, name, -1)
         if ext >= 0:
             return check_extern_call(ctx, ext, args, sp)
@@ -2446,7 +2507,7 @@ fn check_err_message(ctx ref FnCtx, args vec(ref ast.Expr), sp ast.Span) ref typ
         return error_expr(ck, "E0321", "invalid `Err.Message` constructor", sp)
     if args.len != 1:
         return error_expr(ck, "E0321", "invalid `Err.Message` constructor", sp)
-    var payload = check_enum_variant(ctx, err_idx, "Message", args, sp)
+    var payload = check_enum_variant(ctx, err_idx, "Message", args, sp, sp)
     var res_idx = util.map_get_or(i32)(ck.enum_names, "Result", -1)
     if res_idx < 0:
         return error_expr(ck, "E0328", "`Result` is not available", sp)
@@ -3041,6 +3102,7 @@ fn check_member(
         and util.map_has(i32)(ck.enum_names, base_ast.text):
         var def_idx = util.map_get_or(i32)(ck.enum_names, base_ast.text, 0)
         var def = ck.enum_defs[def_idx]
+        warn_deprecated_type(ck, def, base_ast.span)
         if def.generics.len != 0:
             return error_expr(
                 ck,
@@ -3782,6 +3844,7 @@ fn instantiate_inst_call(
 ) ref typed.TExpr:
     var ck = ctx.ck
     var def = im.item
+    warn_deprecated_fn(ck, def, sp)
     if def.params.len != args.len + 1:
         return error_expr(
             ck,
@@ -3880,7 +3943,16 @@ fn check_ufcs(
                 break
     if def_idx < 0:
         return 0 as ref typed.TExpr
-    return instantiate_call(ctx, def_idx, vec(i32)(0), false, base, args, sp)
+    return instantiate_call(
+        ctx,
+        def_idx,
+        vec(i32)(0),
+        false,
+        base,
+        args,
+        sp,
+        sp
+    )
 
 fn pick_fn(ck ref Checker, name str, argc i32) i32:
     for i in range(ck.fn_name_keys.len):
@@ -3909,12 +3981,14 @@ fn instantiate_call(
     has_explicit bool,
     base         ref typed.TExpr,
     args         vec(ref ast.Expr),
-    sp           ast.Span
+    sp           ast.Span,
+    warn_sp      ast.Span
 ) ref typed.TExpr:
     var ck = ctx.ck
     if def_idx < 0:
         return error_expr(ck, "E0202", "unknown function", sp)
     var def = ck.fn_defs[def_idx]
+    warn_deprecated_fn(ck, def, warn_sp)
     var variadic = false
     var fixed = def.params.len
     if def.params.len > 0 and def.params[def.params.len - 1].variadic:

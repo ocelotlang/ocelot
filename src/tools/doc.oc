@@ -182,7 +182,7 @@ type Skeleton:
     text  str
     lines vec(i32)
 
-inline fn doc_word_at(p ptr(u8), at i32, end i32, word str) bool:
+fn doc_word_at(p ptr(u8), at i32, end i32, word str) bool:
     if at < 0 or at + word.len as i32 > end:
         return false
     var w = word.ptr()
@@ -194,7 +194,7 @@ inline fn doc_word_at(p ptr(u8), at i32, end i32, word str) bool:
         return false
     return true
 
-inline fn doc_word_from(p ptr(u8), at i32, end i32) i32:
+fn doc_word_from(p ptr(u8), at i32, end i32) i32:
     var i = at
     if i < end and is_ident_start_byte(p[i]):
         i += 1
@@ -202,7 +202,7 @@ inline fn doc_word_from(p ptr(u8), at i32, end i32) i32:
             i += 1
     return i
 
-inline fn classify_body_line(p ptr(u8), line_end i32, scan i32) i32:
+fn classify_body_line(p ptr(u8), line_end i32, scan i32) i32:
     if scan >= line_end or !is_ident_start_byte(p[scan]):
         return 0
     var i = scan
@@ -224,7 +224,7 @@ inline fn classify_body_line(p ptr(u8), line_end i32, scan i32) i32:
             return 0
     return 0
 
-inline fn next_line_continues(p ptr(u8), length i32, at i32) bool:
+fn next_line_continues(p ptr(u8), length i32, at i32) bool:
     var i = at
     for i < length and (p[i] == 32 or p[i] == 9):
         i += 1
@@ -445,7 +445,7 @@ fn scan_body_block(
     block.end = length
     block.end_line = cur_line
 
-inline fn append_source_line(
+fn append_source_line(
     out      vec(u8),
     skel     ref Skeleton,
     p        ptr(u8),
@@ -766,7 +766,7 @@ fn doc_lex_next(lx ref DocLex):
         lx.end = lx.pos
         return
 
-inline fn dt_word(lx ref DocLex, word str) bool:
+fn dt_word(lx ref DocLex, word str) bool:
     if lx.kind != DocTokKind.Ident:
         return false
     var n = lx.end - lx.start
@@ -779,18 +779,18 @@ inline fn dt_word(lx ref DocLex, word str) bool:
             return false
     return true
 
-inline fn dt_char(lx ref DocLex, c u8) bool:
+fn dt_char(lx ref DocLex, c u8) bool:
     if lx.kind != DocTokKind.Punct:
         return false
     return lx.end - lx.start == 1 and lx.p[lx.start] == c
 
-inline fn dt_ellipsis(lx ref DocLex) bool:
+fn dt_ellipsis(lx ref DocLex) bool:
     if lx.kind != DocTokKind.Punct:
         return false
     return lx.end - lx.start == 3 and lx.p[lx.start] == 46
         and lx.p[lx.start + 1] == 46 and lx.p[lx.start + 2] == 46
 
-inline fn dt_arrow(lx ref DocLex) bool:
+fn dt_arrow(lx ref DocLex) bool:
     if lx.kind != DocTokKind.Punct:
         return false
     if lx.end - lx.start != 2:
@@ -799,23 +799,46 @@ inline fn dt_arrow(lx ref DocLex) bool:
     var b = lx.p[lx.start + 1]
     return (a == 45 or a == 61) and b == 62
 
-inline fn dt_double_colon(lx ref DocLex) bool:
+fn dt_double_colon(lx ref DocLex) bool:
     if lx.kind != DocTokKind.Punct:
         return false
     return lx.end - lx.start == 2 and lx.p[lx.start] == 58
         and lx.p[lx.start + 1] == 58
 
-inline fn dt_text(lx ref DocLex) str:
+fn dt_text(lx ref DocLex) str:
     return util.str_sub(lx.src, lx.start, lx.end)
 
-inline fn dt_append(out vec(u8), lx ref DocLex):
+fn dt_append(out vec(u8), lx ref DocLex):
     var p = lx.p
     for i in range(lx.start, lx.end):
         out.push(p[i])
 
-inline fn dt_skip_newlines(lx ref DocLex):
+fn dt_skip_newlines(lx ref DocLex):
     for lx.kind == DocTokKind.Newline:
         doc_lex_next(lx)
+
+fn dt_skip_annotation_group(lx ref DocLex) bool:
+    if !dt_char(lx, 91):
+        return false
+    doc_lex_next(lx)
+    for lx.kind != DocTokKind.Eof and !dt_char(lx, 93):
+        if lx.kind == DocTokKind.Newline or lx.kind == DocTokKind.Dedent:
+            return false
+        doc_lex_next(lx)
+    if !dt_char(lx, 93):
+        return false
+    doc_lex_next(lx)
+    if lx.kind == DocTokKind.Newline:
+        doc_lex_next(lx)
+    return true
+
+fn dt_skip_annotations(lx ref DocLex):
+    for true:
+        dt_skip_newlines(lx)
+        if !dt_char(lx, 91):
+            break
+        if !dt_skip_annotation_group(lx):
+            break
 
 fn dt_skip_line(lx ref DocLex) bool:
     for true:
@@ -829,7 +852,7 @@ fn dt_skip_line(lx ref DocLex) bool:
         doc_lex_next(lx)
     return false
 
-inline fn dt_at_type_start(lx ref DocLex) bool:
+fn dt_at_type_start(lx ref DocLex) bool:
     if lx.kind == DocTokKind.Int:
         return true
     if lx.kind == DocTokKind.Punct:
@@ -983,11 +1006,11 @@ fn dt_push_header(fast ref DocFast, start_line i32, body_first i32):
     var indent = line_index_indent(fast.li, fast.text, start_line)
     fast.headers.push(make HeaderInfo(start_line, start_line, body_first, indent))
 
-inline fn dt_append_vec(out vec(u8), data vec(u8)):
+fn dt_append_vec(out vec(u8), data vec(u8)):
     for i in range(data.len):
         out.push(data[i])
 
-inline fn dt_append_span(out vec(u8), lx ref DocLex, start i32, end i32):
+fn dt_append_span(out vec(u8), lx ref DocLex, start i32, end i32):
     var p = lx.p
     for i in range(start, end):
         out.push(p[i])
@@ -1220,6 +1243,7 @@ fn dt_parse_methods(
             return true
         if lx.kind == DocTokKind.Eof:
             return false
+        dt_skip_annotations(lx)
         var is_pure = false
         var is_static = false
         var is_inline = false
@@ -1607,6 +1631,9 @@ fn dt_parse_extern(fast ref DocFast, exported bool, out_items vec(ref DocItem)) 
 fn dt_parse_top(fast ref DocFast, out_items vec(ref DocItem)) bool:
     var lx = fast.lx
     dt_skip_newlines(lx)
+    if lx.kind == DocTokKind.Eof:
+        return true
+    dt_skip_annotations(lx)
     if lx.kind == DocTokKind.Eof:
         return true
     if dt_word(lx, "use") or dt_word(lx, "import"):
@@ -2257,7 +2284,7 @@ fn simple_item(
         start
     )
 
-inline fn leading_indent(text str) i32:
+fn leading_indent(text str) i32:
     var count = 0
     var p = text.ptr()
     for i in range(text.len):
@@ -2290,7 +2317,7 @@ fn assign_anchors(items vec(ref DocItem), counts ref util.Map(i32)):
             item.anchor = base + "-" + util.int_text(count as i64)
         assign_anchors(item.children, counts)
 
-inline fn kind_initial(kind str) str:
+fn kind_initial(kind str) str:
     if kind == "function" or kind == "external function":
         return "fn"
     if kind == "type":
@@ -2303,7 +2330,7 @@ inline fn kind_initial(kind str) str:
         return "inst"
     return "const"
 
-inline fn kind_label(kind str) str:
+fn kind_label(kind str) str:
     return kind
 
 fn first_item_line(items vec(ref DocItem)) i32:
@@ -2373,7 +2400,7 @@ fn extract_comments(text str) vec(ref DocComment):
         dedent_doc(comments[i].lines)
     return comments
 
-inline fn is_doc_space(b u8) bool:
+fn is_doc_space(b u8) bool:
     return b == 32 or b == 9 or b == 10 or b == 13 or b == 11 or b == 12
 
 fn dedent_doc(lines vec(str)):
@@ -2394,7 +2421,7 @@ fn dedent_doc(lines vec(str)):
         else:
             lines[i] = ""
 
-inline fn is_bullet(line str) bool:
+fn is_bullet(line str) bool:
     var trimmed = string.trim_start(line)
     return util.starts_with(trimmed, "- ") or trimmed == "-"
 
@@ -2466,7 +2493,7 @@ fn trim_blank_lines(lines vec(str)):
         for j in range(keep.len):
             lines.push(keep[j])
 
-inline fn export_prefix(exported bool) str:
+fn export_prefix(exported bool) str:
     if exported:
         return "export "
     return ""
@@ -2620,7 +2647,7 @@ fn doc_escape_html(text str) str:
             out.push(b)
     return out.to_str()
 
-inline fn append_js_string(out vec(u8), text str):
+fn append_js_string(out vec(u8), text str):
     out.push(34)
     var length = text.len as i32
     var p = text.ptr()
@@ -2679,18 +2706,18 @@ fn js_string(text str) str:
     append_js_string(out, text)
     return out.to_str()
 
-inline fn hex_lower(value u8) u8:
+fn hex_lower(value u8) u8:
     if value < 10:
         return 48 + value
     return 87 + value
 
-inline fn is_ident_start_byte(b u8) bool:
+fn is_ident_start_byte(b u8) bool:
     return (b >= 65 and b <= 90) or (b >= 97 and b <= 122) or b == 95 or b >= 128
 
-inline fn is_ident_continue_byte(b u8) bool:
+fn is_ident_continue_byte(b u8) bool:
     return is_ident_start_byte(b) or (b >= 48 and b <= 57)
 
-inline fn is_word_space(b u8) bool:
+fn is_word_space(b u8) bool:
     return b == 32 or b == 9 or b == 10 or b == 13 or b == 11 or b == 12
 
 fn next_non_space_byte(data str, start i32) i32:
@@ -2702,7 +2729,7 @@ fn next_non_space_byte(data str, start i32) i32:
         return -1
     return p[i as usize] as i32
 
-inline fn is_operator_byte(b u8) bool:
+fn is_operator_byte(b u8) bool:
     return b == 43 or b == 45 or b == 42 or b == 47 or b == 37 or b == 61
         or b == 33 or b == 60 or b == 62 or b == 38 or b == 124 or b == 94
         or b == 126 or b == 63 or b == 58 or b == 59 or b == 44 or b == 46
@@ -2959,7 +2986,7 @@ fn next_non_space_ptr(p ptr(u8), length i32, start i32) i32:
         return -1
     return p[i as usize] as i32
 
-inline fn push_escaped_range(out vec(u8), text str, start i32, end i32):
+fn push_escaped_range(out vec(u8), text str, start i32, end i32):
     var p = text.ptr()
     var run = start
     for i in range(start, end):
@@ -2983,7 +3010,7 @@ inline fn push_escaped_range(out vec(u8), text str, start i32, end i32):
     if run < end:
         util.push_range(out, text, run, end)
 
-inline fn push_token_range(out vec(u8), class str, text str, start i32, end i32):
+fn push_token_range(out vec(u8), class str, text str, start i32, end i32):
     if class != "":
         util.push_text(out, "<span class=\"tok-")
         util.push_text(out, class)

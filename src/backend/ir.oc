@@ -129,6 +129,7 @@ export type Function:
     params     vec(i32)
     ret        i32
     is_inline  bool
+    is_noinline bool
     blocks     vec(ref Block)
     value_tys  vec(i32)
     next_value i32
@@ -221,6 +222,7 @@ export fn function_new(name str, c_name str, ret i32) ref Function:
         c_name,
         vec(i32)(0),
         ret,
+        false,
         false,
         vec(ref Block)(0),
         vec(i32)(0),
@@ -986,6 +988,8 @@ fn clone_inst_remap(ins ref Inst, remap vec(i32), caller ref Function) ref Inst:
 
 fn inlinable_callee(f ref Function, target_id i32, caller_id i32) bool:
     if target_id < 0 or target_id == caller_id:
+        return false
+    if f.is_noinline:
         return false
     if f.blocks.len != 1:
         return false
@@ -1928,6 +1932,7 @@ fn lower_fsp_recv_arms(
 fn lower_function(l ref Lowerer, tf ref typed.TFunction) ref Function:
     var f = function_new(tf.name, tf.c_name, tf.ret)
     f.is_inline = tf.is_inline
+    f.is_noinline = tf.is_noinline
     var b = make Builder(
         l,
         f,

@@ -278,6 +278,8 @@ export type Item:
     is_pure          bool
     is_static        bool
     is_inline        bool
+    is_noinline      bool
+    is_deprecated    bool
     is_exported      bool
     ty               ref TypeExpr
     value            ref Expr
@@ -642,6 +644,8 @@ export fn item_base(tag ItemTag, span Span) ref Item:
         vec(ref WhereClause)(0),
         type_none(),
         vec(ref Stmt)(0),
+        false,
+        false,
         false,
         false,
         false,

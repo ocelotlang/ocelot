@@ -135,10 +135,10 @@ extern "C" fn oc_vec_append_range(
 ) void :: "oc_vec_append_range"
 extern "C" fn oc_vec_reserve(out vec(u8), cap usize) void :: "oc_vec_reserve"
 
-export inline fn push_text(out vec(u8), text str):
+export fn push_text(out vec(u8), text str):
     oc_vec_append_bytes(out, text, text.len)
 
-export inline fn push_range(out vec(u8), text str, start i32, end i32):
+export fn push_range(out vec(u8), text str, start i32, end i32):
     if end > start:
         oc_vec_append_range(out, text, start as usize, end as usize)
 

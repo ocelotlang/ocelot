@@ -67,8 +67,13 @@ export fn emit_c(
     line(ctx, "")
     line(ctx, "#if defined(__GNUC__) || defined(__clang__)")
     line(ctx, "#define OC_INLINE static inline __attribute__((always_inline))")
+    line(ctx, "#define OC_NOINLINE __attribute__((noinline))")
+    line(ctx, "#elif defined(_MSC_VER)")
+    line(ctx, "#define OC_INLINE static inline")
+    line(ctx, "#define OC_NOINLINE __declspec(noinline)")
     line(ctx, "#else")
     line(ctx, "#define OC_INLINE static inline")
+    line(ctx, "#define OC_NOINLINE")
     line(ctx, "#endif")
     line(ctx, "")
     line(ctx, "#if defined(_WIN32) && defined(__GNUC__)")
@@ -677,6 +682,8 @@ fn emit_prototypes(ctx ref Context, m ref ir.IrModule):
         var qualifier = "static "
         if f.is_inline:
             qualifier = "OC_INLINE "
+        elif f.is_noinline:
+            qualifier = "OC_NOINLINE static "
         line(ctx, qualifier + c_type(ctx, f.ret) + " " + f.c_name + "(" + params + ");")
     line(ctx, "")
 
@@ -692,6 +699,8 @@ fn emit_function(ctx ref Context, f ref ir.Function, func_id i32, profile bool):
     var qualifier = "static "
     if f.is_inline:
         qualifier = "OC_INLINE "
+    elif f.is_noinline:
+        qualifier = "OC_NOINLINE static "
     line(ctx, qualifier + c_type(ctx, f.ret) + " " + f.c_name + "(" + params + ") {")
     for i in range(f.next_value):
         var ty = f.value_tys[i]
