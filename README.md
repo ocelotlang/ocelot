@@ -17,7 +17,7 @@ The compiler is written entirely in Ocelot itself, and the C files are all gener
 
 Installing from source code can be done trivially:
 
-```
+```sh
 git clone https://github.com/ocelotlang/ocelot.git
 cd ocelot
 ./fw/install_canary.sh
@@ -29,7 +29,7 @@ This is useful for obtaining an Ocelot compiler on all non-GitHub-Actions-suppor
 
 An example program:
 
-```
+```mojo
 fn main():
     var xs = vec(f64)(100_000)
 
@@ -48,7 +48,7 @@ fn main():
 
 Workers pull from a bounded channel, and a closed channel turns `recv()` into `None`:
 
-```
+```mojo
 fn worker(jobs chan(i32), results chan(i32)):
     for:
         var job = jobs.recv() else:
@@ -84,7 +84,7 @@ fn main():
 
 A group wires hidden channels between `pro` state machines. At compile time Ocelot model-checks the composition for deadlocks, sends to stopped receivers, and broken `:fsp.terminates()` or `:fsp.reachable()` properties.
 
-```
+```mojo
 enum Msg:
     Done
 
