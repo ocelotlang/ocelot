@@ -1292,6 +1292,10 @@ struct main__mod_driver_fn_Options {
   bool errtrace;
   main__mod_package_fn_Project* project;
   oc_vec* program_args;
+  bool test_batch;
+  bool parallel;
+  int32_t parallel_workers;
+  bool target_set;
 };
 struct main__mod_package_fn_Project {
   uint64_t __oc_header;
@@ -7607,7 +7611,7 @@ static bool oc_eq_main__fn_Result__bool__infer516(main__fn_Result__bool__infer51
 static bool oc_eq_main__fn_Result__vec_str__infer517(main__fn_Result__vec_str__infer517 a, main__fn_Result__vec_str__infer517 b);
 
 static bool oc_eq_main__mod_driver_fn_Options(main__mod_driver_fn_Options a, main__mod_driver_fn_Options b) {
-  return ((((((((((((((((((((((((((((((((((((((((((((((((true && oc_str_eq(a.cmd, b.cmd)) && oc_str_eq(a.file, b.file)) && oc_str_eq(a.output, b.output)) && oc_str_eq(a.cc, b.cc)) && ((a.keep) == (b.keep))) && ((a.run_tests) == (b.run_tests))) && ((a.emit_ir) == (b.emit_ir))) && ((a.emit_c) == (b.emit_c))) && ((a.src_target) == (b.src_target))) && oc_str_eq(a.target_os, b.target_os)) && oc_str_eq(a.target_arch, b.target_arch)) && oc_str_eq(a.diag_format, b.diag_format)) && oc_str_eq(a.color, b.color)) && ((a.ascii) == (b.ascii))) && ((a.werror) == (b.werror))) && ((a.deterministic) == (b.deterministic))) && ((a.gc_verify) == (b.gc_verify))) && oc_str_eq(a.threads, b.threads)) && ((a.native) == (b.native))) && ((a.opt) == (b.opt))) && oc_str_eq(a.profile_name, b.profile_name)) && ((a.write) == (b.write))) && ((a.fix) == (b.fix))) && ((a.markdown) == (b.markdown))) && ((a.version) == (b.version))) && ((a.verbose) == (b.verbose))) && oc_str_eq(a.explain, b.explain)) && oc_str_eq(a.err, b.err)) && ((a.cc_set) == (b.cc_set))) && ((a.profile_set) == (b.profile_set))) && ((a.opt_set) == (b.opt_set))) && ((a.libs) == (b.libs))) && oc_str_eq(a.rev, b.rev)) && oc_str_eq(a.tag, b.tag)) && oc_str_eq(a.vcs, b.vcs)) && ((a.external) == (b.external))) && oc_str_eq(a.init_name, b.init_name)) && oc_str_eq(a.init_version, b.init_version)) && oc_str_eq(a.init_type, b.init_type)) && oc_str_eq(a.init_license, b.init_license)) && ((a.init_authors) == (b.init_authors))) && oc_str_eq(a.init_entry, b.init_entry)) && oc_str_eq(a.ocelot_pin, b.ocelot_pin)) && oc_str_eq(a.ocelot_min_pin, b.ocelot_min_pin)) && ((a.prof) == (b.prof))) && ((a.errtrace) == (b.errtrace))) && ((a.project) == (b.project))) && ((a.program_args) == (b.program_args)));
+  return ((((((((((((((((((((((((((((((((((((((((((((((((((((true && oc_str_eq(a.cmd, b.cmd)) && oc_str_eq(a.file, b.file)) && oc_str_eq(a.output, b.output)) && oc_str_eq(a.cc, b.cc)) && ((a.keep) == (b.keep))) && ((a.run_tests) == (b.run_tests))) && ((a.emit_ir) == (b.emit_ir))) && ((a.emit_c) == (b.emit_c))) && ((a.src_target) == (b.src_target))) && oc_str_eq(a.target_os, b.target_os)) && oc_str_eq(a.target_arch, b.target_arch)) && oc_str_eq(a.diag_format, b.diag_format)) && oc_str_eq(a.color, b.color)) && ((a.ascii) == (b.ascii))) && ((a.werror) == (b.werror))) && ((a.deterministic) == (b.deterministic))) && ((a.gc_verify) == (b.gc_verify))) && oc_str_eq(a.threads, b.threads)) && ((a.native) == (b.native))) && ((a.opt) == (b.opt))) && oc_str_eq(a.profile_name, b.profile_name)) && ((a.write) == (b.write))) && ((a.fix) == (b.fix))) && ((a.markdown) == (b.markdown))) && ((a.version) == (b.version))) && ((a.verbose) == (b.verbose))) && oc_str_eq(a.explain, b.explain)) && oc_str_eq(a.err, b.err)) && ((a.cc_set) == (b.cc_set))) && ((a.profile_set) == (b.profile_set))) && ((a.opt_set) == (b.opt_set))) && ((a.libs) == (b.libs))) && oc_str_eq(a.rev, b.rev)) && oc_str_eq(a.tag, b.tag)) && oc_str_eq(a.vcs, b.vcs)) && ((a.external) == (b.external))) && oc_str_eq(a.init_name, b.init_name)) && oc_str_eq(a.init_version, b.init_version)) && oc_str_eq(a.init_type, b.init_type)) && oc_str_eq(a.init_license, b.init_license)) && ((a.init_authors) == (b.init_authors))) && oc_str_eq(a.init_entry, b.init_entry)) && oc_str_eq(a.ocelot_pin, b.ocelot_pin)) && oc_str_eq(a.ocelot_min_pin, b.ocelot_min_pin)) && ((a.prof) == (b.prof))) && ((a.errtrace) == (b.errtrace))) && ((a.project) == (b.project))) && ((a.program_args) == (b.program_args))) && ((a.test_batch) == (b.test_batch))) && ((a.parallel) == (b.parallel))) && ((a.parallel_workers) == (b.parallel_workers))) && ((a.target_set) == (b.target_set)));
 }
 
 static bool oc_eq_main__mod_package_fn_Project(main__mod_package_fn_Project a, main__mod_package_fn_Project b) {
@@ -15877,14 +15881,11 @@ const oc_type oc_types[] = {
   { sizeof(main__fn_Result__infer515__main__fn_Err), 0, OC_OFFSETS, 1, oc_off_e577, 0 },
   { sizeof(main__fn_Result__bool__infer516), 0, OC_NOSCAN, 0, NULL, 0 },
   { sizeof(main__fn_Result__vec_str__infer517), 0, OC_OFFSETS, 1, oc_off_e579, 0 },
-  { 0, sizeof(void*), OC_PTRARRAY, 0, NULL, 0 },
-  { 0, sizeof(void*), OC_PTRARRAY, 0, NULL, 0 },
-  { 0, sizeof(void*), OC_PTRARRAY, 0, NULL, 0 },
-  { 0, sizeof(void*), OC_PTRARRAY, 0, NULL, 0 },
-  { 0, sizeof(int32_t), OC_NOSCAN, 0, NULL, 0 },
   { 0, sizeof(uint64_t), OC_NOSCAN, 0, NULL, 0 },
   { 0, sizeof(oc_str), OC_OBJARRAY, 0, NULL, 7 },
   { 0, sizeof(uint8_t), OC_NOSCAN, 0, NULL, 0 },
+  { 0, sizeof(int32_t), OC_NOSCAN, 0, NULL, 0 },
+  { 0, sizeof(void*), OC_PTRARRAY, 0, NULL, 0 },
   { 0, sizeof(void*), OC_PTRARRAY, 0, NULL, 0 },
   { 0, sizeof(void*), OC_PTRARRAY, 0, NULL, 0 },
   { 0, sizeof(void*), OC_PTRARRAY, 0, NULL, 0 },
@@ -15957,6 +15958,9 @@ const oc_type oc_types[] = {
   { 0, sizeof(void*), OC_PTRARRAY, 0, NULL, 0 },
   { 0, sizeof(void*), OC_PTRARRAY, 0, NULL, 0 },
   { 0, sizeof(void*), OC_PTRARRAY, 0, NULL, 0 },
+  { 0, sizeof(void*), OC_PTRARRAY, 0, NULL, 0 },
+  { 0, sizeof(void*), OC_PTRARRAY, 0, NULL, 0 },
+  { 0, sizeof(void*), OC_PTRARRAY, 0, NULL, 0 },
   { 0, sizeof(main__mod_ast_fn_Span), OC_NOSCAN, 0, NULL, 0 },
   { 0, sizeof(void*), OC_PTRARRAY, 0, NULL, 0 },
   { 0, sizeof(void*), OC_PTRARRAY, 0, NULL, 0 },
@@ -15987,6 +15991,7 @@ const oc_type oc_types[] = {
   { 0, sizeof(void*), OC_PTRARRAY, 0, NULL, 0 },
   { 0, sizeof(void*), OC_PTRARRAY, 0, NULL, 0 },
   { 0, sizeof(void*), OC_PTRARRAY, 0, NULL, 0 },
+  { 0, sizeof(intptr_t), OC_NOSCAN, 0, NULL, 0 },
   { 0, sizeof(void*), OC_PTRARRAY, 0, NULL, 0 },
   { 0, sizeof(void*), OC_PTRARRAY, 0, NULL, 0 },
   { 0, sizeof(void*), OC_PTRARRAY, 0, NULL, 0 },
@@ -15995,7 +16000,7 @@ const oc_type oc_types[] = {
   { 0, sizeof(void*), OC_PTRARRAY, 0, NULL, 0 },
   { 0, sizeof(void*), OC_PTRARRAY, 0, NULL, 0 },
 };
-const size_t oc_types_len = 916;
+const size_t oc_types_len = 917;
 
 extern oc_str oc_fs_read(oc_str a0);
 extern bool oc_fs_write(oc_str a0, oc_str a1);
@@ -16057,6 +16062,11 @@ extern oc_str oc_fmt_i64(int64_t a0);
 extern oc_str oc_fmt_f64(double a0);
 extern bool oc_stdio_write(oc_str a0);
 extern int64_t oc_time_monotonic_ns(void);
+extern void oc_time_sleep_ms(int64_t a0);
+extern intptr_t oc_process_spawn(oc_str a0);
+extern int32_t oc_process_try_wait(intptr_t a0, int32_t* a1);
+extern oc_str oc_process_this_process(void);
+extern uint32_t oc_pal_ncpu(void);
 
 static int32_t main__fn_main(void);
 static int32_t main__mod_driver_fn_run(void);
@@ -17429,6 +17439,9 @@ static oc_str main__mod_format_fn_adjust_after(oc_str a0, int32_t a1, oc_str a2)
 static void main__mod_format_fn_align_fields(oc_vec* a0);
 static bool main__mod_format_fn_is_field_group_line(main__mod_format_fn_LineInfo* a0);
 static oc_vec* main__mod_format_fn_emit_lines(oc_vec* a0, oc_vec* a1);
+static oc_vec* main__mod_format_fn_annotation_line_flags(oc_vec* a0, oc_vec* a1);
+static bool main__mod_format_fn_is_annotation_only_line(oc_vec* a0, oc_vec* a1);
+static int32_t main__mod_format_fn_annotation_span_end(oc_vec* a0, oc_vec* a1, int32_t a2);
 static main__mod_format_fn_OutLine* main__mod_format_fn_out_blank(void);
 static oc_vec* main__mod_format_fn_wrap_line_tokens(oc_vec* a0, oc_vec* a1, int32_t a2);
 static oc_vec* main__mod_format_fn_single(oc_str a0);
@@ -17445,7 +17458,6 @@ static void main__mod_format_fn_flush_chunk(oc_vec* a0, oc_vec* a1, oc_vec* a2, 
 static main__mod_format_fn_Pair* main__mod_format_fn_choose_delimiter_pair(oc_vec* a0, oc_vec* a1);
 static oc_vec* main__mod_format_fn_comma_ranges(oc_vec* a0, oc_vec* a1);
 static oc_vec* main__mod_format_fn_layout_delimited(oc_vec* a0, oc_vec* a1, int32_t a2, int32_t a3, int32_t a4, int32_t a5, bool a6);
-static bool main__mod_format_fn_is_annotation_only_line(oc_vec* a0, oc_vec* a1);
 static void main__mod_format_fn_align_signature_parameters(oc_vec* a0);
 static bool main__mod_format_fn_is_signature_opener(oc_str a0);
 static main__mod_format_fn_Pair* main__mod_format_fn_parameter_name(oc_str a0);
@@ -17604,6 +17616,18 @@ static uint8_t main__mod_doc_fn_hex_lower(uint8_t a0);
 static oc_str main__mod_doc_fn_bool_json(bool a0);
 static bool main__mod_doc_fn_has_entries(oc_vec* a0);
 static main__fn_Option__str main__mod_doc_fn_write_markdown_index(oc_str a0, oc_vec* a1);
+static int32_t main__mod_driver_fn_run_test_directory(main__mod_driver_fn_Options* a0);
+static bool main__mod_driver_fn_file_has_tests(oc_str a0);
+static void main__mod_driver_fn_print_test_note(main__mod_driver_fn_Options* a0, oc_str a1);
+static int32_t main__mod_driver_fn_test_worker_count(main__mod_driver_fn_Options* a0, int32_t a1);
+static int32_t main__mod_driver_fn_run_test_directory_parallel(main__mod_driver_fn_Options* a0, oc_vec* a1, int32_t a2);
+static oc_str main__mod_driver_fn_make_temp_build_dir(void);
+static oc_str main__mod_driver_fn_test_child_command(main__mod_driver_fn_Options* a0, oc_str a1);
+static oc_str main__mod_driver_fn_quote(oc_str a0);
+static void main__mod_driver_fn_print_test_log(oc_str a0);
+static bool main__mod_util_fn_remove_dir_all(oc_str a0);
+static bool main__mod_fs_fn_remove_dir_all(oc_str a0);
+static int32_t main__mod_driver_fn_run_pipeline(main__mod_driver_fn_Options* a0);
 static bool main__mod_driver_fn_is_supported(oc_str a0);
 static main__fn_Result__bool__main__fn_Err main__mod_package_fn_ensure_project_dependencies(main__mod_package_fn_Project* a0);
 static oc_str main__mod_package_fn_entry_path(main__mod_package_fn_Project* a0);
@@ -17807,7 +17831,6 @@ static bool main__mod_driver_fn_bundle_text_at(oc_str a0, uintptr_t a1, oc_str a
 static bool main__mod_driver_fn_uses_runtime(main__mod_program_fn_Program* a0, oc_str a1);
 static bool main__mod_driver_fn_write_source(main__mod_driver_fn_Options* a0, oc_str a1);
 static int32_t main__mod_driver_fn_build(main__mod_driver_fn_Options* a0, oc_str a1, main__mod_manifest_fn_BuildSettings* a2, main__mod_program_fn_Program* a3);
-static oc_str main__mod_driver_fn_make_temp_build_dir(void);
 static oc_vec* main__mod_driver_fn_runtime_files(void);
 static oc_str main__mod_driver_fn_runtime_text(oc_str a0);
 static main__fn_Result__vec_str__main__fn_Err main__mod_package_fn_external_link_args(main__mod_package_fn_Project* a0, oc_str a1, oc_str a2, oc_str a3, main__mod_manifest_fn_BuildSettings* a4);
@@ -17839,10 +17862,7 @@ static main__fn_Result__str__main__fn_Err main__mod_package_fn_compiler_for(oc_s
 static oc_vec* main__mod_driver_fn_external_dep_flags(main__mod_program_fn_Program* a0, oc_str a1, bool a2, bool a3);
 static bool main__mod_driver_fn_lib_has(oc_vec* a0, oc_str a1);
 static oc_str main__mod_driver_fn_find_tcc(void);
-static oc_str main__mod_driver_fn_quote(oc_str a0);
 static int32_t main__mod_driver_fn_run_output(oc_str a0, oc_vec* a1);
-static bool main__mod_util_fn_remove_dir_all(oc_str a0);
-static bool main__mod_fs_fn_remove_dir_all(oc_str a0);
 static oc_vec* main__mod_driver_fn_runtime_objects(main__mod_driver_fn_Options* a0, main__mod_manifest_fn_BuildSettings* a1, oc_str a2, oc_str a3, oc_str a4, oc_vec* a5, bool a6, bool a7, bool a8);
 static uint64_t main__mod_driver_fn_hash_text(uint64_t a0, oc_str a1);
 static uint64_t main__mod_driver_fn_hash_flag(uint64_t a0, bool a1);
@@ -18091,553 +18111,73 @@ static int32_t main__mod_driver_fn_run(void) {
   bool v232;
   bool* v233;
   int32_t v234;
-  bool v235;
-  bool* v236;
-  bool v237;
-  oc_str* v238;
+  oc_str v235;
+  oc_str* v236;
+  oc_str v237;
+  bool v238;
   oc_str v239;
-  oc_str v240;
-  oc_str* v241;
+  oc_str* v240;
+  oc_str v241;
   bool v242;
   bool v243;
-  oc_str v244;
-  oc_str v245;
-  oc_str* v246;
-  oc_str v247;
-  oc_str v248;
-  oc_str v249;
-  int v250;
+  bool v244;
+  bool v245;
+  oc_str v246;
+  oc_str* v247;
+  bool v248;
+  bool v249;
+  int32_t v250;
   int32_t v251;
-  bool v252;
-  oc_str v253;
-  oc_str* v254;
+  oc_str v252;
+  int v253;
+  int v254;
   oc_str v255;
-  bool v256;
-  bool v257;
-  oc_str v258;
-  oc_str* v259;
-  oc_str v260;
-  bool v261;
-  bool v262;
-  bool v263;
+  oc_str v256;
+  int v257;
+  main__mod_package_fn_InitRequest* v258;
+  int v259;
+  main__mod_package_fn_AddRequest* v260;
+  int v261;
+  int v262;
+  int v263;
   oc_str v264;
-  oc_str v265;
-  oc_str* v266;
+  int v265;
+  int v266;
   oc_str v267;
-  bool v268;
-  main__mod_package_fn_Lookup* v269;
-  main__mod_package_fn_Lookup* v270;
-  oc_str v271;
-  oc_str* v272;
+  int v268;
+  int32_t v269;
+  int v270;
+  int v271;
+  int v272;
   oc_str v273;
-  bool v274;
-  bool v275;
+  int v274;
+  int v275;
   oc_str v276;
-  oc_str v277;
-  oc_str* v278;
-  oc_str v279;
-  int v280;
-  int32_t v281;
-  main__mod_package_fn_Project* v282;
-  main__mod_package_fn_Project** v283;
-  main__mod_package_fn_Project* v284;
+  int v277;
+  int v278;
+  bool v279;
+  oc_vec* v280;
+  int v281;
+  bool v282;
+  bool v283;
+  int v284;
   bool v285;
-  main__mod_package_fn_Project* v286;
-  main__mod_package_fn_Project** v287;
-  main__mod_manifest_fn_Manifest* v288;
-  main__mod_manifest_fn_Manifest** v289;
-  main__fn_Result__bool__main__fn_Err v290;
-  int32_t v291;
-  int32_t v292;
+  bool v286;
+  bool v287;
+  bool v288;
+  bool v289;
+  int v290;
+  bool v291;
+  bool v292;
   bool v293;
   bool v294;
-  int32_t v295;
-  int32_t v296;
+  bool v295;
+  int v296;
   bool v297;
-  main__fn_Err v298;
-  int32_t v299;
-  int32_t v300;
+  bool v298;
+  int v299;
+  bool v300;
   bool v301;
-  oc_str v302;
-  oc_str v303;
-  oc_str v304;
-  int v305;
-  int32_t v306;
-  main__fn_Result__bool__main__fn_Err v307;
-  int32_t v308;
-  int32_t v309;
-  bool v310;
-  bool v311;
-  int32_t v312;
-  int32_t v313;
-  bool v314;
-  main__fn_Err v315;
-  int32_t v316;
-  int32_t v317;
-  bool v318;
-  oc_str v319;
-  oc_str v320;
-  oc_str v321;
-  int v322;
-  int32_t v323;
-  main__mod_package_fn_Lookup* v324;
-  oc_str v325;
-  oc_str* v326;
-  oc_str v327;
-  bool v328;
-  bool v329;
-  oc_str v330;
-  oc_str v331;
-  oc_str* v332;
-  oc_str v333;
-  int v334;
-  int32_t v335;
-  main__mod_package_fn_Project** v336;
-  main__mod_package_fn_Project* v337;
-  main__mod_package_fn_Project** v338;
-  oc_str v339;
-  oc_str* v340;
-  oc_str v341;
-  bool v342;
-  oc_str* v343;
-  main__mod_package_fn_Project* v344;
-  main__mod_package_fn_Project** v345;
-  oc_str v346;
-  oc_str v347;
-  oc_str* v348;
-  oc_str v349;
-  bool v350;
-  oc_str v351;
-  main__mod_package_fn_Project* v352;
-  main__mod_package_fn_Project** v353;
-  oc_str v354;
-  oc_str* v355;
-  oc_str v356;
-  oc_str v357;
-  oc_str v358;
-  int v359;
-  int32_t v360;
-  oc_str v361;
-  oc_str* v362;
-  oc_str v363;
-  bool v364;
-  int v365;
-  oc_str v366;
-  int v367;
-  int32_t v368;
-  oc_str v369;
-  oc_str* v370;
-  oc_str v371;
-  bool v372;
-  oc_str v373;
-  oc_str* v374;
-  oc_str v375;
-  bool v376;
-  bool v377;
-  bool v378;
-  main__mod_package_fn_Project* v379;
-  main__mod_package_fn_Project** v380;
-  main__mod_package_fn_Project* v381;
-  bool v382;
-  bool v383;
-  bool v384;
-  main__mod_package_fn_Project* v385;
-  main__mod_package_fn_Project** v386;
-  main__mod_manifest_fn_Manifest* v387;
-  main__mod_manifest_fn_Manifest** v388;
-  oc_str v389;
-  oc_str* v390;
-  oc_str v391;
-  oc_str* v392;
-  main__mod_package_fn_Project* v393;
-  main__mod_package_fn_Project** v394;
-  oc_str v395;
-  oc_str* v396;
-  oc_str v397;
-  oc_str v398;
-  oc_str* v399;
-  oc_str v400;
-  oc_str* v401;
-  oc_str v402;
-  oc_str* v403;
-  oc_str v404;
-  main__mod_manifest_fn_Manifest* v405;
-  main__mod_manifest_fn_Manifest* v406;
-  main__mod_package_fn_Project* v407;
-  main__mod_package_fn_Project** v408;
-  main__mod_package_fn_Project* v409;
-  bool v410;
-  main__mod_package_fn_Project* v411;
-  main__mod_package_fn_Project** v412;
-  main__mod_manifest_fn_Manifest* v413;
-  main__mod_manifest_fn_Manifest** v414;
-  oc_str v415;
-  oc_str* v416;
-  oc_str v417;
-  oc_str* v418;
-  bool v419;
-  bool* v420;
-  int32_t v421;
-  int32_t* v422;
-  bool v423;
-  bool* v424;
-  bool v425;
-  bool* v426;
-  bool v427;
-  bool* v428;
-  main__fn_Result__ref_main__mod_manifest_fn_BuildSettings__main__fn_Err v429;
-  main__mod_manifest_fn_BuildSettings* v430;
-  main__mod_manifest_fn_BuildSettings* v431;
-  int32_t v432;
-  int32_t v433;
-  bool v434;
-  main__mod_manifest_fn_BuildSettings* v435;
-  int32_t v436;
-  int32_t v437;
-  bool v438;
-  main__fn_Err v439;
-  int32_t v440;
-  int32_t v441;
-  bool v442;
-  oc_str v443;
-  oc_str v444;
-  oc_str v445;
-  int v446;
-  int32_t v447;
-  int32_t v448;
-  int32_t* v449;
-  int32_t v450;
-  bool v451;
-  bool v452;
-  bool* v453;
-  bool v454;
-  bool v455;
-  bool v456;
-  oc_str v457;
-  oc_str* v458;
-  oc_str v459;
-  bool v460;
-  bool v461;
-  bool v462;
-  oc_str v463;
-  oc_str* v464;
-  bool v465;
-  bool v466;
-  bool v467;
-  oc_str v468;
-  oc_str* v469;
-  bool v470;
-  bool v471;
-  bool v472;
-  bool* v473;
-  bool v474;
-  oc_vec* v475;
-  oc_vec** v476;
-  oc_str v477;
-  int v478;
-  oc_vec* v479;
-  main__mod_package_fn_Project* v480;
-  main__mod_package_fn_Project** v481;
-  main__mod_package_fn_Project* v482;
-  bool v483;
-  main__mod_package_fn_Project* v484;
-  main__mod_package_fn_Project** v485;
-  oc_vec* v486;
-  int64_t v487;
-  oc_str v488;
-  oc_str v489;
-  oc_str v490;
-  oc_str* v491;
-  int v492;
-  oc_str v493;
-  oc_str* v494;
-  oc_str v495;
-  oc_str* v496;
-  oc_str v497;
-  oc_str* v498;
-  main__mod_loader_fn_Loaded* v499;
-  oc_str v500;
-  oc_str v501;
-  oc_vec* v502;
-  oc_vec** v503;
-  uintptr_t v504;
-  int64_t v505;
-  oc_str v506;
-  oc_str v507;
-  oc_str v508;
-  oc_str v509;
-  int v510;
-  oc_vec* v511;
-  oc_vec** v512;
-  uintptr_t v513;
-  uintptr_t v514;
-  bool v515;
-  oc_vec* v516;
-  oc_vec** v517;
-  uintptr_t v518;
-  uintptr_t v519;
-  bool v520;
-  oc_vec* v521;
-  oc_vec** v522;
-  oc_vec* v523;
-  oc_vec** v524;
-  oc_str v525;
-  oc_str* v526;
-  bool v527;
-  bool* v528;
-  bool v529;
-  int v530;
-  bool v531;
-  bool v532;
-  bool* v533;
-  bool v534;
-  bool v535;
-  bool v536;
-  bool v537;
-  bool v538;
-  int32_t v539;
-  oc_str v540;
-  oc_str v541;
-  oc_str* v542;
-  oc_str v543;
-  int32_t v544;
-  int32_t v545;
-  bool v546;
-  int32_t v547;
-  oc_str v548;
-  oc_str v549;
-  bool v550;
-  oc_str v551;
-  main__mod_build_fn_BuildEnv* v552;
-  main__mod_build_fn_BuildEnv* v553;
-  main__mod_package_fn_Project* v554;
-  main__mod_package_fn_Project** v555;
-  main__mod_package_fn_Project* v556;
-  bool v557;
-  main__mod_package_fn_Project* v558;
-  main__mod_package_fn_Project** v559;
-  main__mod_manifest_fn_Manifest* v560;
-  main__mod_manifest_fn_Manifest** v561;
-  main__mod_package_fn_Project* v562;
-  main__mod_package_fn_Project** v563;
-  oc_str v564;
-  oc_str* v565;
-  oc_str v566;
-  oc_str* v567;
-  oc_str v568;
-  oc_str* v569;
-  main__mod_build_fn_BuildEnv* v570;
-  int64_t v571;
-  oc_str v572;
-  oc_str v573;
-  oc_str v574;
-  int v575;
-  main__mod_ast_fn_Module* v576;
-  main__mod_ast_fn_Module** v577;
-  oc_str v578;
-  oc_str* v579;
-  oc_str v580;
-  oc_str* v581;
-  oc_vec* v582;
-  oc_vec** v583;
-  bool v584;
-  bool* v585;
-  bool v586;
-  main__mod_program_fn_Program* v587;
-  oc_str v588;
-  oc_str v589;
-  oc_vec* v590;
-  oc_vec** v591;
-  uintptr_t v592;
-  int64_t v593;
-  oc_str v594;
-  oc_str v595;
-  oc_str v596;
-  oc_str v597;
-  int v598;
-  oc_vec* v599;
-  oc_vec** v600;
-  uintptr_t v601;
-  uintptr_t v602;
-  bool v603;
-  oc_vec* v604;
-  oc_vec** v605;
-  oc_vec* v606;
-  oc_vec** v607;
-  oc_str v608;
-  oc_str* v609;
-  bool v610;
-  bool* v611;
-  bool v612;
-  int v613;
-  bool v614;
-  bool v615;
-  bool* v616;
-  bool v617;
-  bool v618;
-  bool v619;
-  bool v620;
-  bool v621;
-  int32_t v622;
-  main__mod_ast_fn_Module** v623;
-  main__mod_ast_fn_Module* v624;
-  int64_t v625;
-  oc_str v626;
-  oc_str v627;
-  oc_str v628;
-  int v629;
-  main__mod_ir_fn_IrModule* v630;
-  uintptr_t v631;
-  oc_vec* v632;
-  oc_vec** v633;
-  uintptr_t v634;
-  uintptr_t v635;
-  uintptr_t v636;
-  bool v637;
-  oc_vec* v638;
-  oc_vec** v639;
-  main__mod_typed_fn_TFunction* v640;
-  oc_vec** v641;
-  oc_vec* v642;
-  oc_vec** v643;
-  main__mod_typed_fn_TFunction* v644;
-  oc_vec** v645;
-  oc_vec* v646;
-  oc_vec** v647;
-  main__mod_typed_fn_TFunction* v648;
-  oc_vec** v649;
-  uintptr_t v650;
-  oc_vec* v651;
-  uintptr_t v652;
-  oc_str v653;
-  oc_str v654;
-  oc_vec* v655;
-  oc_vec** v656;
-  uintptr_t v657;
-  int64_t v658;
-  oc_str v659;
-  oc_str v660;
-  oc_str v661;
-  oc_str v662;
-  int v663;
-  bool v664;
-  bool* v665;
-  main__mod_types_fn_TypeStore* v666;
-  main__mod_types_fn_TypeStore** v667;
-  oc_str v668;
-  int v669;
-  int32_t v670;
-  oc_vec* v671;
-  oc_vec** v672;
-  oc_vec* v673;
-  oc_vec** v674;
-  bool v675;
-  bool* v676;
-  oc_str v677;
-  bool v678;
-  bool* v679;
-  oc_str v680;
-  bool v681;
-  bool v682;
-  int32_t v683;
-  int32_t v684;
-  bool v685;
-  bool* v686;
-  bool v687;
-  bool v688;
-  int32_t v689;
-  int32_t v690;
-  int32_t v691;
-  oc_str v692;
-  int v693;
-  int v694;
-  oc_str v695;
-  oc_str v696;
-  int v697;
-  main__mod_package_fn_InitRequest* v698;
-  int v699;
-  main__mod_package_fn_AddRequest* v700;
-  int v701;
-  int v702;
-  int v703;
-  oc_str v704;
-  int v705;
-  int v706;
-  oc_str v707;
-  int v708;
-  int32_t v709;
-  int v710;
-  int v711;
-  int v712;
-  oc_str v713;
-  int v714;
-  int v715;
-  oc_str v716;
-  int v717;
-  int v718;
-  int v719;
-  int v720;
-  int v721;
-  int v722;
-  int v723;
-  int v724;
-  oc_str v725;
-  int v726;
-  int v727;
-  oc_str v728;
-  oc_str v729;
-  oc_str v730;
-  oc_str v731;
-  int v732;
-  oc_str v733;
-  oc_str v734;
-  uintptr_t v735;
-  oc_vec* v736;
-  uintptr_t v737;
-  oc_vec* v738;
-  main__mod_diag_fn_Diags* v739;
-  oc_str v740;
-  oc_str v741;
-  oc_str v742;
-  uintptr_t v743;
-  oc_vec* v744;
-  uintptr_t v745;
-  oc_vec* v746;
-  oc_str v747;
-  bool v748;
-  oc_vec* v749;
-  int v750;
-  bool v751;
-  bool v752;
-  int v753;
-  bool v754;
-  bool v755;
-  bool v756;
-  bool v757;
-  bool v758;
-  int v759;
-  bool v760;
-  bool v761;
-  bool v762;
-  bool v763;
-  bool v764;
-  int v765;
-  bool v766;
-  bool v767;
-  int v768;
-  bool v769;
-  bool v770;
-  bool v771;
-  oc_str v772;
-  bool v773;
-  bool v774;
-  bool v775;
-  bool v776;
-  bool v777;
-  int v778;
-  bool v779;
-  bool v780;
-  bool v781;
   v6 = 0;
   memset((void*)&v7, 0, sizeof(v7));
   v8 = 0;
@@ -18789,318 +18329,25 @@ static int32_t main__mod_driver_fn_run(void) {
   memset((void*)&v230, 0, sizeof(v230));
   v231 = 0;
   v233 = 0;
+  memset((void*)&v235, 0, sizeof(v235));
   v236 = 0;
-  v238 = 0;
+  memset((void*)&v237, 0, sizeof(v237));
   memset((void*)&v239, 0, sizeof(v239));
-  memset((void*)&v240, 0, sizeof(v240));
-  v241 = 0;
-  memset((void*)&v244, 0, sizeof(v244));
-  memset((void*)&v245, 0, sizeof(v245));
-  v246 = 0;
-  memset((void*)&v247, 0, sizeof(v247));
-  memset((void*)&v248, 0, sizeof(v248));
-  memset((void*)&v249, 0, sizeof(v249));
-  memset((void*)&v253, 0, sizeof(v253));
-  v254 = 0;
+  v240 = 0;
+  memset((void*)&v241, 0, sizeof(v241));
+  memset((void*)&v246, 0, sizeof(v246));
+  v247 = 0;
+  memset((void*)&v252, 0, sizeof(v252));
   memset((void*)&v255, 0, sizeof(v255));
-  memset((void*)&v258, 0, sizeof(v258));
-  v259 = 0;
-  memset((void*)&v260, 0, sizeof(v260));
+  memset((void*)&v256, 0, sizeof(v256));
+  v258 = 0;
+  v260 = 0;
   memset((void*)&v264, 0, sizeof(v264));
-  memset((void*)&v265, 0, sizeof(v265));
-  v266 = 0;
   memset((void*)&v267, 0, sizeof(v267));
-  v269 = 0;
-  v270 = 0;
-  memset((void*)&v271, 0, sizeof(v271));
-  v272 = 0;
   memset((void*)&v273, 0, sizeof(v273));
   memset((void*)&v276, 0, sizeof(v276));
-  memset((void*)&v277, 0, sizeof(v277));
-  v278 = 0;
-  memset((void*)&v279, 0, sizeof(v279));
-  v282 = 0;
-  v283 = 0;
-  v284 = 0;
-  v286 = 0;
-  v287 = 0;
-  v288 = 0;
-  v289 = 0;
-  memset((void*)&v290, 0, sizeof(v290));
-  memset((void*)&v298, 0, sizeof(v298));
-  memset((void*)&v302, 0, sizeof(v302));
-  memset((void*)&v303, 0, sizeof(v303));
-  memset((void*)&v304, 0, sizeof(v304));
-  memset((void*)&v307, 0, sizeof(v307));
-  memset((void*)&v315, 0, sizeof(v315));
-  memset((void*)&v319, 0, sizeof(v319));
-  memset((void*)&v320, 0, sizeof(v320));
-  memset((void*)&v321, 0, sizeof(v321));
-  v324 = 0;
-  memset((void*)&v325, 0, sizeof(v325));
-  v326 = 0;
-  memset((void*)&v327, 0, sizeof(v327));
-  memset((void*)&v330, 0, sizeof(v330));
-  memset((void*)&v331, 0, sizeof(v331));
-  v332 = 0;
-  memset((void*)&v333, 0, sizeof(v333));
-  v336 = 0;
-  v337 = 0;
-  v338 = 0;
-  memset((void*)&v339, 0, sizeof(v339));
-  v340 = 0;
-  memset((void*)&v341, 0, sizeof(v341));
-  v343 = 0;
-  v344 = 0;
-  v345 = 0;
-  memset((void*)&v346, 0, sizeof(v346));
-  memset((void*)&v347, 0, sizeof(v347));
-  v348 = 0;
-  memset((void*)&v349, 0, sizeof(v349));
-  memset((void*)&v351, 0, sizeof(v351));
-  v352 = 0;
-  v353 = 0;
-  memset((void*)&v354, 0, sizeof(v354));
-  v355 = 0;
-  memset((void*)&v356, 0, sizeof(v356));
-  memset((void*)&v357, 0, sizeof(v357));
-  memset((void*)&v358, 0, sizeof(v358));
-  memset((void*)&v361, 0, sizeof(v361));
-  v362 = 0;
-  memset((void*)&v363, 0, sizeof(v363));
-  memset((void*)&v366, 0, sizeof(v366));
-  memset((void*)&v369, 0, sizeof(v369));
-  v370 = 0;
-  memset((void*)&v371, 0, sizeof(v371));
-  memset((void*)&v373, 0, sizeof(v373));
-  v374 = 0;
-  memset((void*)&v375, 0, sizeof(v375));
-  v379 = 0;
-  v380 = 0;
-  v381 = 0;
-  v385 = 0;
-  v386 = 0;
-  v387 = 0;
-  v388 = 0;
-  memset((void*)&v389, 0, sizeof(v389));
-  v390 = 0;
-  memset((void*)&v391, 0, sizeof(v391));
-  v392 = 0;
-  v393 = 0;
-  v394 = 0;
-  memset((void*)&v395, 0, sizeof(v395));
-  v396 = 0;
-  memset((void*)&v397, 0, sizeof(v397));
-  memset((void*)&v398, 0, sizeof(v398));
-  v399 = 0;
-  memset((void*)&v400, 0, sizeof(v400));
-  v401 = 0;
-  memset((void*)&v402, 0, sizeof(v402));
-  v403 = 0;
-  memset((void*)&v404, 0, sizeof(v404));
-  v405 = 0;
-  v406 = 0;
-  v407 = 0;
-  v408 = 0;
-  v409 = 0;
-  v411 = 0;
-  v412 = 0;
-  v413 = 0;
-  v414 = 0;
-  memset((void*)&v415, 0, sizeof(v415));
-  v416 = 0;
-  memset((void*)&v417, 0, sizeof(v417));
-  v418 = 0;
-  v420 = 0;
-  v422 = 0;
-  v424 = 0;
-  v426 = 0;
-  v428 = 0;
-  memset((void*)&v429, 0, sizeof(v429));
-  v430 = 0;
-  v431 = 0;
-  v435 = 0;
-  memset((void*)&v439, 0, sizeof(v439));
-  memset((void*)&v443, 0, sizeof(v443));
-  memset((void*)&v444, 0, sizeof(v444));
-  memset((void*)&v445, 0, sizeof(v445));
-  v449 = 0;
-  v453 = 0;
-  memset((void*)&v457, 0, sizeof(v457));
-  v458 = 0;
-  memset((void*)&v459, 0, sizeof(v459));
-  memset((void*)&v463, 0, sizeof(v463));
-  v464 = 0;
-  memset((void*)&v468, 0, sizeof(v468));
-  v469 = 0;
-  v473 = 0;
-  v475 = 0;
-  v476 = 0;
-  memset((void*)&v477, 0, sizeof(v477));
-  v479 = 0;
-  v480 = 0;
-  v481 = 0;
-  v482 = 0;
-  v484 = 0;
-  v485 = 0;
-  v486 = 0;
-  memset((void*)&v488, 0, sizeof(v488));
-  memset((void*)&v489, 0, sizeof(v489));
-  memset((void*)&v490, 0, sizeof(v490));
-  v491 = 0;
-  memset((void*)&v493, 0, sizeof(v493));
-  v494 = 0;
-  memset((void*)&v495, 0, sizeof(v495));
-  v496 = 0;
-  memset((void*)&v497, 0, sizeof(v497));
-  v498 = 0;
-  v499 = 0;
-  memset((void*)&v500, 0, sizeof(v500));
-  memset((void*)&v501, 0, sizeof(v501));
-  v502 = 0;
-  v503 = 0;
-  memset((void*)&v506, 0, sizeof(v506));
-  memset((void*)&v507, 0, sizeof(v507));
-  memset((void*)&v508, 0, sizeof(v508));
-  memset((void*)&v509, 0, sizeof(v509));
-  v511 = 0;
-  v512 = 0;
-  v516 = 0;
-  v517 = 0;
-  v521 = 0;
-  v522 = 0;
-  v523 = 0;
-  v524 = 0;
-  memset((void*)&v525, 0, sizeof(v525));
-  v526 = 0;
-  v528 = 0;
-  v533 = 0;
-  memset((void*)&v540, 0, sizeof(v540));
-  memset((void*)&v541, 0, sizeof(v541));
-  v542 = 0;
-  memset((void*)&v543, 0, sizeof(v543));
-  memset((void*)&v548, 0, sizeof(v548));
-  memset((void*)&v549, 0, sizeof(v549));
-  memset((void*)&v551, 0, sizeof(v551));
-  v552 = 0;
-  v553 = 0;
-  v554 = 0;
-  v555 = 0;
-  v556 = 0;
-  v558 = 0;
-  v559 = 0;
-  v560 = 0;
-  v561 = 0;
-  v562 = 0;
-  v563 = 0;
-  memset((void*)&v564, 0, sizeof(v564));
-  v565 = 0;
-  memset((void*)&v566, 0, sizeof(v566));
-  v567 = 0;
-  memset((void*)&v568, 0, sizeof(v568));
-  v569 = 0;
-  v570 = 0;
-  memset((void*)&v572, 0, sizeof(v572));
-  memset((void*)&v573, 0, sizeof(v573));
-  memset((void*)&v574, 0, sizeof(v574));
-  v576 = 0;
-  v577 = 0;
-  memset((void*)&v578, 0, sizeof(v578));
-  v579 = 0;
-  memset((void*)&v580, 0, sizeof(v580));
-  v581 = 0;
-  v582 = 0;
-  v583 = 0;
-  v585 = 0;
-  v587 = 0;
-  memset((void*)&v588, 0, sizeof(v588));
-  memset((void*)&v589, 0, sizeof(v589));
-  v590 = 0;
-  v591 = 0;
-  memset((void*)&v594, 0, sizeof(v594));
-  memset((void*)&v595, 0, sizeof(v595));
-  memset((void*)&v596, 0, sizeof(v596));
-  memset((void*)&v597, 0, sizeof(v597));
-  v599 = 0;
-  v600 = 0;
-  v604 = 0;
-  v605 = 0;
-  v606 = 0;
-  v607 = 0;
-  memset((void*)&v608, 0, sizeof(v608));
-  v609 = 0;
-  v611 = 0;
-  v616 = 0;
-  v623 = 0;
-  v624 = 0;
-  memset((void*)&v626, 0, sizeof(v626));
-  memset((void*)&v627, 0, sizeof(v627));
-  memset((void*)&v628, 0, sizeof(v628));
-  v630 = 0;
-  v632 = 0;
-  v633 = 0;
-  v638 = 0;
-  v639 = 0;
-  v640 = 0;
-  v641 = 0;
-  v642 = 0;
-  v643 = 0;
-  v644 = 0;
-  v645 = 0;
-  v646 = 0;
-  v647 = 0;
-  v648 = 0;
-  v649 = 0;
-  v651 = 0;
-  memset((void*)&v653, 0, sizeof(v653));
-  memset((void*)&v654, 0, sizeof(v654));
-  v655 = 0;
-  v656 = 0;
-  memset((void*)&v659, 0, sizeof(v659));
-  memset((void*)&v660, 0, sizeof(v660));
-  memset((void*)&v661, 0, sizeof(v661));
-  memset((void*)&v662, 0, sizeof(v662));
-  v665 = 0;
-  v666 = 0;
-  v667 = 0;
-  memset((void*)&v668, 0, sizeof(v668));
-  v671 = 0;
-  v672 = 0;
-  v673 = 0;
-  v674 = 0;
-  v676 = 0;
-  memset((void*)&v677, 0, sizeof(v677));
-  v679 = 0;
-  memset((void*)&v680, 0, sizeof(v680));
-  v686 = 0;
-  memset((void*)&v692, 0, sizeof(v692));
-  memset((void*)&v695, 0, sizeof(v695));
-  memset((void*)&v696, 0, sizeof(v696));
-  v698 = 0;
-  v700 = 0;
-  memset((void*)&v704, 0, sizeof(v704));
-  memset((void*)&v707, 0, sizeof(v707));
-  memset((void*)&v713, 0, sizeof(v713));
-  memset((void*)&v716, 0, sizeof(v716));
-  memset((void*)&v725, 0, sizeof(v725));
-  memset((void*)&v728, 0, sizeof(v728));
-  memset((void*)&v729, 0, sizeof(v729));
-  memset((void*)&v730, 0, sizeof(v730));
-  memset((void*)&v731, 0, sizeof(v731));
-  memset((void*)&v733, 0, sizeof(v733));
-  memset((void*)&v734, 0, sizeof(v734));
-  v736 = 0;
-  v738 = 0;
-  v739 = 0;
-  memset((void*)&v740, 0, sizeof(v740));
-  memset((void*)&v741, 0, sizeof(v741));
-  memset((void*)&v742, 0, sizeof(v742));
-  v744 = 0;
-  v746 = 0;
-  memset((void*)&v747, 0, sizeof(v747));
-  v749 = 0;
-  memset((void*)&v772, 0, sizeof(v772));
-  oc_root_entry __oc_roots[462] = {
+  v280 = 0;
+  oc_root_entry __oc_roots[169] = {
     { (void*)&v6, OC_ROOT_REF },
     { (void*)&v7, 7 },
     { (void*)&v8, OC_ROOT_REF },
@@ -19252,323 +18499,30 @@ static int32_t main__mod_driver_fn_run(void) {
     { (void*)&v230, 7 },
     { (void*)&v231, OC_ROOT_REF },
     { (void*)&v233, OC_ROOT_REF },
+    { (void*)&v235, 7 },
     { (void*)&v236, OC_ROOT_REF },
-    { (void*)&v238, OC_ROOT_REF },
+    { (void*)&v237, 7 },
     { (void*)&v239, 7 },
-    { (void*)&v240, 7 },
-    { (void*)&v241, OC_ROOT_REF },
-    { (void*)&v244, 7 },
-    { (void*)&v245, 7 },
-    { (void*)&v246, OC_ROOT_REF },
-    { (void*)&v247, 7 },
-    { (void*)&v248, 7 },
-    { (void*)&v249, 7 },
-    { (void*)&v253, 7 },
-    { (void*)&v254, OC_ROOT_REF },
+    { (void*)&v240, OC_ROOT_REF },
+    { (void*)&v241, 7 },
+    { (void*)&v246, 7 },
+    { (void*)&v247, OC_ROOT_REF },
+    { (void*)&v252, 7 },
     { (void*)&v255, 7 },
-    { (void*)&v258, 7 },
-    { (void*)&v259, OC_ROOT_REF },
-    { (void*)&v260, 7 },
+    { (void*)&v256, 7 },
+    { (void*)&v258, OC_ROOT_REF },
+    { (void*)&v260, OC_ROOT_REF },
     { (void*)&v264, 7 },
-    { (void*)&v265, 7 },
-    { (void*)&v266, OC_ROOT_REF },
     { (void*)&v267, 7 },
-    { (void*)&v269, OC_ROOT_REF },
-    { (void*)&v270, OC_ROOT_REF },
-    { (void*)&v271, 7 },
-    { (void*)&v272, OC_ROOT_REF },
     { (void*)&v273, 7 },
     { (void*)&v276, 7 },
-    { (void*)&v277, 7 },
-    { (void*)&v278, OC_ROOT_REF },
-    { (void*)&v279, 7 },
-    { (void*)&v282, OC_ROOT_REF },
-    { (void*)&v283, OC_ROOT_REF },
-    { (void*)&v284, OC_ROOT_REF },
-    { (void*)&v286, OC_ROOT_REF },
-    { (void*)&v287, OC_ROOT_REF },
-    { (void*)&v288, OC_ROOT_REF },
-    { (void*)&v289, OC_ROOT_REF },
-    { (void*)&v290, 223 },
-    { (void*)&v298, 219 },
-    { (void*)&v302, 7 },
-    { (void*)&v303, 7 },
-    { (void*)&v304, 7 },
-    { (void*)&v307, 223 },
-    { (void*)&v315, 219 },
-    { (void*)&v319, 7 },
-    { (void*)&v320, 7 },
-    { (void*)&v321, 7 },
-    { (void*)&v324, OC_ROOT_REF },
-    { (void*)&v325, 7 },
-    { (void*)&v326, OC_ROOT_REF },
-    { (void*)&v327, 7 },
-    { (void*)&v330, 7 },
-    { (void*)&v331, 7 },
-    { (void*)&v332, OC_ROOT_REF },
-    { (void*)&v333, 7 },
-    { (void*)&v336, OC_ROOT_REF },
-    { (void*)&v337, OC_ROOT_REF },
-    { (void*)&v338, OC_ROOT_REF },
-    { (void*)&v339, 7 },
-    { (void*)&v340, OC_ROOT_REF },
-    { (void*)&v341, 7 },
-    { (void*)&v343, OC_ROOT_REF },
-    { (void*)&v344, OC_ROOT_REF },
-    { (void*)&v345, OC_ROOT_REF },
-    { (void*)&v346, 7 },
-    { (void*)&v347, 7 },
-    { (void*)&v348, OC_ROOT_REF },
-    { (void*)&v349, 7 },
-    { (void*)&v351, 7 },
-    { (void*)&v352, OC_ROOT_REF },
-    { (void*)&v353, OC_ROOT_REF },
-    { (void*)&v354, 7 },
-    { (void*)&v355, OC_ROOT_REF },
-    { (void*)&v356, 7 },
-    { (void*)&v357, 7 },
-    { (void*)&v358, 7 },
-    { (void*)&v361, 7 },
-    { (void*)&v362, OC_ROOT_REF },
-    { (void*)&v363, 7 },
-    { (void*)&v366, 7 },
-    { (void*)&v369, 7 },
-    { (void*)&v370, OC_ROOT_REF },
-    { (void*)&v371, 7 },
-    { (void*)&v373, 7 },
-    { (void*)&v374, OC_ROOT_REF },
-    { (void*)&v375, 7 },
-    { (void*)&v379, OC_ROOT_REF },
-    { (void*)&v380, OC_ROOT_REF },
-    { (void*)&v381, OC_ROOT_REF },
-    { (void*)&v385, OC_ROOT_REF },
-    { (void*)&v386, OC_ROOT_REF },
-    { (void*)&v387, OC_ROOT_REF },
-    { (void*)&v388, OC_ROOT_REF },
-    { (void*)&v389, 7 },
-    { (void*)&v390, OC_ROOT_REF },
-    { (void*)&v391, 7 },
-    { (void*)&v392, OC_ROOT_REF },
-    { (void*)&v393, OC_ROOT_REF },
-    { (void*)&v394, OC_ROOT_REF },
-    { (void*)&v395, 7 },
-    { (void*)&v396, OC_ROOT_REF },
-    { (void*)&v397, 7 },
-    { (void*)&v398, 7 },
-    { (void*)&v399, OC_ROOT_REF },
-    { (void*)&v400, 7 },
-    { (void*)&v401, OC_ROOT_REF },
-    { (void*)&v402, 7 },
-    { (void*)&v403, OC_ROOT_REF },
-    { (void*)&v404, 7 },
-    { (void*)&v405, OC_ROOT_REF },
-    { (void*)&v406, OC_ROOT_REF },
-    { (void*)&v407, OC_ROOT_REF },
-    { (void*)&v408, OC_ROOT_REF },
-    { (void*)&v409, OC_ROOT_REF },
-    { (void*)&v411, OC_ROOT_REF },
-    { (void*)&v412, OC_ROOT_REF },
-    { (void*)&v413, OC_ROOT_REF },
-    { (void*)&v414, OC_ROOT_REF },
-    { (void*)&v415, 7 },
-    { (void*)&v416, OC_ROOT_REF },
-    { (void*)&v417, 7 },
-    { (void*)&v418, OC_ROOT_REF },
-    { (void*)&v420, OC_ROOT_REF },
-    { (void*)&v422, OC_ROOT_REF },
-    { (void*)&v424, OC_ROOT_REF },
-    { (void*)&v426, OC_ROOT_REF },
-    { (void*)&v428, OC_ROOT_REF },
-    { (void*)&v429, 746 },
-    { (void*)&v430, OC_ROOT_REF },
-    { (void*)&v431, OC_ROOT_REF },
-    { (void*)&v435, OC_ROOT_REF },
-    { (void*)&v439, 219 },
-    { (void*)&v443, 7 },
-    { (void*)&v444, 7 },
-    { (void*)&v445, 7 },
-    { (void*)&v449, OC_ROOT_REF },
-    { (void*)&v453, OC_ROOT_REF },
-    { (void*)&v457, 7 },
-    { (void*)&v458, OC_ROOT_REF },
-    { (void*)&v459, 7 },
-    { (void*)&v463, 7 },
-    { (void*)&v464, OC_ROOT_REF },
-    { (void*)&v468, 7 },
-    { (void*)&v469, OC_ROOT_REF },
-    { (void*)&v473, OC_ROOT_REF },
-    { (void*)&v475, OC_ROOT_REF },
-    { (void*)&v476, OC_ROOT_REF },
-    { (void*)&v477, 7 },
-    { (void*)&v479, OC_ROOT_REF },
-    { (void*)&v480, OC_ROOT_REF },
-    { (void*)&v481, OC_ROOT_REF },
-    { (void*)&v482, OC_ROOT_REF },
-    { (void*)&v484, OC_ROOT_REF },
-    { (void*)&v485, OC_ROOT_REF },
-    { (void*)&v486, OC_ROOT_REF },
-    { (void*)&v488, 7 },
-    { (void*)&v489, 7 },
-    { (void*)&v490, 7 },
-    { (void*)&v491, OC_ROOT_REF },
-    { (void*)&v493, 7 },
-    { (void*)&v494, OC_ROOT_REF },
-    { (void*)&v495, 7 },
-    { (void*)&v496, OC_ROOT_REF },
-    { (void*)&v497, 7 },
-    { (void*)&v498, OC_ROOT_REF },
-    { (void*)&v499, OC_ROOT_REF },
-    { (void*)&v500, 7 },
-    { (void*)&v501, 7 },
-    { (void*)&v502, OC_ROOT_REF },
-    { (void*)&v503, OC_ROOT_REF },
-    { (void*)&v506, 7 },
-    { (void*)&v507, 7 },
-    { (void*)&v508, 7 },
-    { (void*)&v509, 7 },
-    { (void*)&v511, OC_ROOT_REF },
-    { (void*)&v512, OC_ROOT_REF },
-    { (void*)&v516, OC_ROOT_REF },
-    { (void*)&v517, OC_ROOT_REF },
-    { (void*)&v521, OC_ROOT_REF },
-    { (void*)&v522, OC_ROOT_REF },
-    { (void*)&v523, OC_ROOT_REF },
-    { (void*)&v524, OC_ROOT_REF },
-    { (void*)&v525, 7 },
-    { (void*)&v526, OC_ROOT_REF },
-    { (void*)&v528, OC_ROOT_REF },
-    { (void*)&v533, OC_ROOT_REF },
-    { (void*)&v540, 7 },
-    { (void*)&v541, 7 },
-    { (void*)&v542, OC_ROOT_REF },
-    { (void*)&v543, 7 },
-    { (void*)&v548, 7 },
-    { (void*)&v549, 7 },
-    { (void*)&v551, 7 },
-    { (void*)&v552, OC_ROOT_REF },
-    { (void*)&v553, OC_ROOT_REF },
-    { (void*)&v554, OC_ROOT_REF },
-    { (void*)&v555, OC_ROOT_REF },
-    { (void*)&v556, OC_ROOT_REF },
-    { (void*)&v558, OC_ROOT_REF },
-    { (void*)&v559, OC_ROOT_REF },
-    { (void*)&v560, OC_ROOT_REF },
-    { (void*)&v561, OC_ROOT_REF },
-    { (void*)&v562, OC_ROOT_REF },
-    { (void*)&v563, OC_ROOT_REF },
-    { (void*)&v564, 7 },
-    { (void*)&v565, OC_ROOT_REF },
-    { (void*)&v566, 7 },
-    { (void*)&v567, OC_ROOT_REF },
-    { (void*)&v568, 7 },
-    { (void*)&v569, OC_ROOT_REF },
-    { (void*)&v570, OC_ROOT_REF },
-    { (void*)&v572, 7 },
-    { (void*)&v573, 7 },
-    { (void*)&v574, 7 },
-    { (void*)&v576, OC_ROOT_REF },
-    { (void*)&v577, OC_ROOT_REF },
-    { (void*)&v578, 7 },
-    { (void*)&v579, OC_ROOT_REF },
-    { (void*)&v580, 7 },
-    { (void*)&v581, OC_ROOT_REF },
-    { (void*)&v582, OC_ROOT_REF },
-    { (void*)&v583, OC_ROOT_REF },
-    { (void*)&v585, OC_ROOT_REF },
-    { (void*)&v587, OC_ROOT_REF },
-    { (void*)&v588, 7 },
-    { (void*)&v589, 7 },
-    { (void*)&v590, OC_ROOT_REF },
-    { (void*)&v591, OC_ROOT_REF },
-    { (void*)&v594, 7 },
-    { (void*)&v595, 7 },
-    { (void*)&v596, 7 },
-    { (void*)&v597, 7 },
-    { (void*)&v599, OC_ROOT_REF },
-    { (void*)&v600, OC_ROOT_REF },
-    { (void*)&v604, OC_ROOT_REF },
-    { (void*)&v605, OC_ROOT_REF },
-    { (void*)&v606, OC_ROOT_REF },
-    { (void*)&v607, OC_ROOT_REF },
-    { (void*)&v608, 7 },
-    { (void*)&v609, OC_ROOT_REF },
-    { (void*)&v611, OC_ROOT_REF },
-    { (void*)&v616, OC_ROOT_REF },
-    { (void*)&v623, OC_ROOT_REF },
-    { (void*)&v624, OC_ROOT_REF },
-    { (void*)&v626, 7 },
-    { (void*)&v627, 7 },
-    { (void*)&v628, 7 },
-    { (void*)&v630, OC_ROOT_REF },
-    { (void*)&v632, OC_ROOT_REF },
-    { (void*)&v633, OC_ROOT_REF },
-    { (void*)&v638, OC_ROOT_REF },
-    { (void*)&v639, OC_ROOT_REF },
-    { (void*)&v640, OC_ROOT_REF },
-    { (void*)&v641, OC_ROOT_REF },
-    { (void*)&v642, OC_ROOT_REF },
-    { (void*)&v643, OC_ROOT_REF },
-    { (void*)&v644, OC_ROOT_REF },
-    { (void*)&v645, OC_ROOT_REF },
-    { (void*)&v646, OC_ROOT_REF },
-    { (void*)&v647, OC_ROOT_REF },
-    { (void*)&v648, OC_ROOT_REF },
-    { (void*)&v649, OC_ROOT_REF },
-    { (void*)&v651, OC_ROOT_REF },
-    { (void*)&v653, 7 },
-    { (void*)&v654, 7 },
-    { (void*)&v655, OC_ROOT_REF },
-    { (void*)&v656, OC_ROOT_REF },
-    { (void*)&v659, 7 },
-    { (void*)&v660, 7 },
-    { (void*)&v661, 7 },
-    { (void*)&v662, 7 },
-    { (void*)&v665, OC_ROOT_REF },
-    { (void*)&v666, OC_ROOT_REF },
-    { (void*)&v667, OC_ROOT_REF },
-    { (void*)&v668, 7 },
-    { (void*)&v671, OC_ROOT_REF },
-    { (void*)&v672, OC_ROOT_REF },
-    { (void*)&v673, OC_ROOT_REF },
-    { (void*)&v674, OC_ROOT_REF },
-    { (void*)&v676, OC_ROOT_REF },
-    { (void*)&v677, 7 },
-    { (void*)&v679, OC_ROOT_REF },
-    { (void*)&v680, 7 },
-    { (void*)&v686, OC_ROOT_REF },
-    { (void*)&v692, 7 },
-    { (void*)&v695, 7 },
-    { (void*)&v696, 7 },
-    { (void*)&v698, OC_ROOT_REF },
-    { (void*)&v700, OC_ROOT_REF },
-    { (void*)&v704, 7 },
-    { (void*)&v707, 7 },
-    { (void*)&v713, 7 },
-    { (void*)&v716, 7 },
-    { (void*)&v725, 7 },
-    { (void*)&v728, 7 },
-    { (void*)&v729, 7 },
-    { (void*)&v730, 7 },
-    { (void*)&v731, 7 },
-    { (void*)&v733, 7 },
-    { (void*)&v734, 7 },
-    { (void*)&v736, OC_ROOT_REF },
-    { (void*)&v738, OC_ROOT_REF },
-    { (void*)&v739, OC_ROOT_REF },
-    { (void*)&v740, 7 },
-    { (void*)&v741, 7 },
-    { (void*)&v742, 7 },
-    { (void*)&v744, OC_ROOT_REF },
-    { (void*)&v746, OC_ROOT_REF },
-    { (void*)&v747, 7 },
-    { (void*)&v749, OC_ROOT_REF },
-    { (void*)&v772, 7 },
+    { (void*)&v280, OC_ROOT_REF },
   };
   oc_root_frame __oc_rf;
-  oc_root_push(&__oc_rf, __oc_roots, 462);
+  oc_root_push(&__oc_rf, __oc_roots, 169);
   (void)main__mod_driver_fn_ensure_stack();
-  v749 = oc_io_argv(805);
-  v1 = v749->len;
+  v280 = oc_io_argv(800);
+  v1 = v280->len;
   v2 = (uintptr_t)1;
   v3 = (v1 <= v2);
   if (v3) {
@@ -19577,13 +18531,13 @@ static int32_t main__mod_driver_fn_run(void) {
     goto b3;
   }
 b1:;
-  v692 = ((oc_str){ "usage: ocelot [command] [flags] [file.oc]\n\n commands:\n     jit             compile quickly and run the ocelot program (default)\n     run             compile and run the ocelot program\n     build           build the program into an executable\n     test            compile and run all `test` blocks\n     prof            compile, run and profile every function\n     emit-c          emit the generated code for the program\n     emit-ir         emit the generated IR code for the program\n     ast             show the parsed syntax tree of the program\n     explain         explain a given error message, or list every error code\n     fmt             format a source file, a directory in place, or stdin with `-`\n     lint            report non-critical lint findings as JSON\n     doc             write HTML documentation for a file or directory\n     ref             write the Ocelot language reference to the current directory\n     lsp             run the language server over stdin/stdout\n     doctor          show detailed environment and toolchain information\n     init [dir]      create ocelot.toml and a starter source file\n     add <url>       add a dependency, or `add ext <url>` for a C/C++/Obj-C package\n     remove <name>   remove a dependency by its base name\n     restore         restore every dependency from its VCS\n     upgrade <name>  re-resolve a dependency and update ocelot.lock\n\n package flags:\n     -rev:<rev>      pin a dependency to a revision, branch, or commit\n     -tag:<tag>      pin a dependency to a tag\n     -vcs:<name>     VCS for an add: git, hg, svn, or veins\n     -profile:name   build profile: dev or release (dev by default)\n     -opt[:0-3]      optimization level; default 0, bare `-opt` means 2\n     -native         add -march=native to the C compiler\n     -name:name      package name for `init`\n     -version:ver    package version for `init`\n     -type:kind      package type for `init`: binary or library\n     -license:spdx   package license for `init`\n     -author:text    package author for `init` (repeatable)\n     -entry:path     entry source file for `init`\n     -ocelot:ver     exact Ocelot version pin for `init`\n     -ocelot-min:ver minimum Ocelot version for `init`\n\n flags:\n     -o:file         the output file; `-o -` also writes to stdout\n     -cc:compiler    the compiler to use for the generated code\n     -l:library      link an extra system library (for example `-l:curl`)\n     -target:os/arch the target os/architecture\n     -src-target:t   cross-compile via C source for target os.arch\n     -threads:b/e    the threading backend\n     -deterministic  static chunking and ordered combination\n     -gc-verify      enable gc verification\n     -prof           instrument functions for profiling\n     -diag:fmt       format of the diagnostics\n     -ascii          force non-unicode, ascii output of diagnostics\n     -color:mode     enable color or not\n     -errtrace       show error traces or not\n     -werror         promote warnings to errors\n     -keep           keep the generated code\n     -w              write fmt output back to the source file\n     -fix            apply lint fixes in place\n     -md             also write Markdown documentation\n     -v              show the Ocelot version and git commit\n     -vv, -vvv       show compiler stage progress\n        ", 3322 });
-  v751 = oc_stdio_ewriteln(v692);
+  v252 = ((oc_str){ "usage: ocelot [command] [flags] [file.oc]\n\n commands:\n     jit             compile quickly and run the ocelot program (default)\n     run             compile and run the ocelot program\n     build           build the program into an executable\n     test            compile and run all `test` blocks\n     prof            compile, run and profile every function\n     emit-c          emit the generated code for the program\n     emit-ir         emit the generated IR code for the program\n     ast             show the parsed syntax tree of the program\n     explain         explain a given error message, or list every error code\n     fmt             format a source file, a directory in place, or stdin with `-`\n     lint            report non-critical lint findings as JSON\n     doc             write HTML documentation for a file or directory\n     ref             write the Ocelot language reference to the current directory\n     lsp             run the language server over stdin/stdout\n     doctor          show detailed environment and toolchain information\n     init [dir]      create ocelot.toml and a starter source file\n     add <url>       add a dependency, or `add ext <url>` for a C/C++/Obj-C package\n     remove <name>   remove a dependency by its base name\n     restore         restore every dependency from its VCS\n     upgrade <name>  re-resolve a dependency and update ocelot.lock\n\n package flags:\n     -rev:<rev>      pin a dependency to a revision, branch, or commit\n     -tag:<tag>      pin a dependency to a tag\n     -vcs:<name>     VCS for an add: git, hg, svn, or veins\n     -profile:name   build profile: dev or release (dev by default)\n     -opt[:0-3]      optimization level; default 0, bare `-opt` means 2\n     -native         add -march=native to the C compiler\n     -name:name      package name for `init`\n     -version:ver    package version for `init`\n     -type:kind      package type for `init`: binary or library\n     -license:spdx   package license for `init`\n     -author:text    package author for `init` (repeatable)\n     -entry:path     entry source file for `init`\n     -ocelot:ver     exact Ocelot version pin for `init`\n     -ocelot-min:ver minimum Ocelot version for `init`\n\n flags:\n     -o:file         the output file; `-o -` also writes to stdout\n     -cc:compiler    the compiler to use for the generated code\n     -l:library      link an extra system library (for example `-l:curl`)\n     -target:os/arch the target os/architecture\n     -src-target:t   cross-compile via C source for target os.arch\n     -threads:b/e    the threading backend\n     -parallel:n     run test files in parallel (default: CPU count)\n     -deterministic  static chunking and ordered combination\n     -gc-verify      enable gc verification\n     -prof           instrument functions for profiling\n     -diag:fmt       format of the diagnostics\n     -ascii          force non-unicode, ascii output of diagnostics\n     -color:mode     enable color or not\n     -errtrace       show error traces or not\n     -werror         promote warnings to errors\n     -keep           keep the generated code\n     -w              write fmt output back to the source file\n     -fix            apply lint fixes in place\n     -md             also write Markdown documentation\n     -v              show the Ocelot version and git commit\n     -vv, -vvv       show compiler stage progress\n        ", 3391 });
+  v282 = oc_stdio_ewriteln(v252);
   v5 = (int32_t)0;
   oc_root_pop(&__oc_rf);
   return v5;
 b3:;
-  v6 = main__mod_driver_fn_parse_args(v749);
+  v6 = main__mod_driver_fn_parse_args(v280);
   v8 = &((main__mod_driver_fn_Options*)v6)->err;
   v7 = *(oc_str*)v8;
   v9 = ((oc_str){ "", 0 });
@@ -19599,7 +18553,7 @@ b4:;
   v14 = &((main__mod_driver_fn_Options*)v6)->err;
   v13 = *(oc_str*)v14;
   v15 = oc_str_concat(v12, v13);
-  v752 = oc_stdio_ewriteln(v15);
+  v283 = oc_stdio_ewriteln(v15);
   v17 = (int32_t)2;
   oc_root_pop(&__oc_rf);
   return v17;
@@ -19612,10 +18566,10 @@ b6:;
     goto b9;
   }
 b7:;
-  v20 = ((oc_str){ "a0bec0c", 7 });
+  v20 = ((oc_str){ "61f40b5", 7 });
   v21 = ((oc_str){ "ocelot ", 7 });
-  v695 = ((oc_str){ "0.1.2", 5 });
-  v22 = oc_str_concat(v21, v695);
+  v255 = ((oc_str){ "0.1.2", 5 });
+  v22 = oc_str_concat(v21, v255);
   v23 = ((oc_str){ " (", 2 });
   v24 = oc_str_concat(v22, v23);
   v25 = oc_str_concat(v24, v20);
@@ -19636,8 +18590,8 @@ b9:;
     goto b12;
   }
 b10:;
-  v696 = ((oc_str){ "usage: ocelot [command] [flags] [file.oc]\n\n commands:\n     jit             compile quickly and run the ocelot program (default)\n     run             compile and run the ocelot program\n     build           build the program into an executable\n     test            compile and run all `test` blocks\n     prof            compile, run and profile every function\n     emit-c          emit the generated code for the program\n     emit-ir         emit the generated IR code for the program\n     ast             show the parsed syntax tree of the program\n     explain         explain a given error message, or list every error code\n     fmt             format a source file, a directory in place, or stdin with `-`\n     lint            report non-critical lint findings as JSON\n     doc             write HTML documentation for a file or directory\n     ref             write the Ocelot language reference to the current directory\n     lsp             run the language server over stdin/stdout\n     doctor          show detailed environment and toolchain information\n     init [dir]      create ocelot.toml and a starter source file\n     add <url>       add a dependency, or `add ext <url>` for a C/C++/Obj-C package\n     remove <name>   remove a dependency by its base name\n     restore         restore every dependency from its VCS\n     upgrade <name>  re-resolve a dependency and update ocelot.lock\n\n package flags:\n     -rev:<rev>      pin a dependency to a revision, branch, or commit\n     -tag:<tag>      pin a dependency to a tag\n     -vcs:<name>     VCS for an add: git, hg, svn, or veins\n     -profile:name   build profile: dev or release (dev by default)\n     -opt[:0-3]      optimization level; default 0, bare `-opt` means 2\n     -native         add -march=native to the C compiler\n     -name:name      package name for `init`\n     -version:ver    package version for `init`\n     -type:kind      package type for `init`: binary or library\n     -license:spdx   package license for `init`\n     -author:text    package author for `init` (repeatable)\n     -entry:path     entry source file for `init`\n     -ocelot:ver     exact Ocelot version pin for `init`\n     -ocelot-min:ver minimum Ocelot version for `init`\n\n flags:\n     -o:file         the output file; `-o -` also writes to stdout\n     -cc:compiler    the compiler to use for the generated code\n     -l:library      link an extra system library (for example `-l:curl`)\n     -target:os/arch the target os/architecture\n     -src-target:t   cross-compile via C source for target os.arch\n     -threads:b/e    the threading backend\n     -deterministic  static chunking and ordered combination\n     -gc-verify      enable gc verification\n     -prof           instrument functions for profiling\n     -diag:fmt       format of the diagnostics\n     -ascii          force non-unicode, ascii output of diagnostics\n     -color:mode     enable color or not\n     -errtrace       show error traces or not\n     -werror         promote warnings to errors\n     -keep           keep the generated code\n     -w              write fmt output back to the source file\n     -fix            apply lint fixes in place\n     -md             also write Markdown documentation\n     -v              show the Ocelot version and git commit\n     -vv, -vvv       show compiler stage progress\n        ", 3322 });
-  v754 = oc_stdio_ewriteln(v696);
+  v256 = ((oc_str){ "usage: ocelot [command] [flags] [file.oc]\n\n commands:\n     jit             compile quickly and run the ocelot program (default)\n     run             compile and run the ocelot program\n     build           build the program into an executable\n     test            compile and run all `test` blocks\n     prof            compile, run and profile every function\n     emit-c          emit the generated code for the program\n     emit-ir         emit the generated IR code for the program\n     ast             show the parsed syntax tree of the program\n     explain         explain a given error message, or list every error code\n     fmt             format a source file, a directory in place, or stdin with `-`\n     lint            report non-critical lint findings as JSON\n     doc             write HTML documentation for a file or directory\n     ref             write the Ocelot language reference to the current directory\n     lsp             run the language server over stdin/stdout\n     doctor          show detailed environment and toolchain information\n     init [dir]      create ocelot.toml and a starter source file\n     add <url>       add a dependency, or `add ext <url>` for a C/C++/Obj-C package\n     remove <name>   remove a dependency by its base name\n     restore         restore every dependency from its VCS\n     upgrade <name>  re-resolve a dependency and update ocelot.lock\n\n package flags:\n     -rev:<rev>      pin a dependency to a revision, branch, or commit\n     -tag:<tag>      pin a dependency to a tag\n     -vcs:<name>     VCS for an add: git, hg, svn, or veins\n     -profile:name   build profile: dev or release (dev by default)\n     -opt[:0-3]      optimization level; default 0, bare `-opt` means 2\n     -native         add -march=native to the C compiler\n     -name:name      package name for `init`\n     -version:ver    package version for `init`\n     -type:kind      package type for `init`: binary or library\n     -license:spdx   package license for `init`\n     -author:text    package author for `init` (repeatable)\n     -entry:path     entry source file for `init`\n     -ocelot:ver     exact Ocelot version pin for `init`\n     -ocelot-min:ver minimum Ocelot version for `init`\n\n flags:\n     -o:file         the output file; `-o -` also writes to stdout\n     -cc:compiler    the compiler to use for the generated code\n     -l:library      link an extra system library (for example `-l:curl`)\n     -target:os/arch the target os/architecture\n     -src-target:t   cross-compile via C source for target os.arch\n     -threads:b/e    the threading backend\n     -parallel:n     run test files in parallel (default: CPU count)\n     -deterministic  static chunking and ordered combination\n     -gc-verify      enable gc verification\n     -prof           instrument functions for profiling\n     -diag:fmt       format of the diagnostics\n     -ascii          force non-unicode, ascii output of diagnostics\n     -color:mode     enable color or not\n     -errtrace       show error traces or not\n     -werror         promote warnings to errors\n     -keep           keep the generated code\n     -w              write fmt output back to the source file\n     -fix            apply lint fixes in place\n     -md             also write Markdown documentation\n     -v              show the Ocelot version and git commit\n     -vv, -vvv       show compiler stage progress\n        ", 3391 });
+  v285 = oc_stdio_ewriteln(v256);
   v35 = (int32_t)0;
   oc_root_pop(&__oc_rf);
   return v35;
@@ -19670,17 +18624,17 @@ b13:;
   v54 = *(oc_str*)v55;
   v57 = &((main__mod_driver_fn_Options*)v6)->ocelot_min_pin;
   v56 = *(oc_str*)v57;
-  v698 = (main__mod_package_fn_InitRequest*)oc_alloc(24);
-  v698->dir = v40;
-  v698->name = v42;
-  v698->version = v44;
-  v698->kind = v46;
-  v698->license = v48;
-  v698->authors = v50;
-  v698->entry = v52;
-  v698->ocelot = v54;
-  v698->ocelot_min = v56;
-  v58 = main__mod_package_fn_init(v698);
+  v258 = (main__mod_package_fn_InitRequest*)oc_alloc(24);
+  v258->dir = v40;
+  v258->name = v42;
+  v258->version = v44;
+  v258->kind = v46;
+  v258->license = v48;
+  v258->authors = v50;
+  v258->entry = v52;
+  v258->ocelot = v54;
+  v258->ocelot_min = v56;
+  v58 = main__mod_package_fn_init(v258);
   v59 = main__mod_driver_fn_package_result(v58);
   oc_root_pop(&__oc_rf);
   return v59;
@@ -19716,7 +18670,7 @@ b18:;
   }
 b19:;
   v68 = ((oc_str){ "ocelot: `add` needs a URL", 25 });
-  v755 = oc_stdio_ewriteln(v68);
+  v286 = oc_stdio_ewriteln(v68);
   v70 = (int32_t)2;
   oc_root_pop(&__oc_rf);
   return v70;
@@ -19731,13 +18685,13 @@ b21:;
   v77 = *(oc_str*)v78;
   v80 = &((main__mod_driver_fn_Options*)v6)->vcs;
   v79 = *(oc_str*)v80;
-  v700 = (main__mod_package_fn_AddRequest*)oc_alloc(30);
-  v700->url = v71;
-  v700->external = v73;
-  v700->rev = v75;
-  v700->tag = v77;
-  v700->vcs = v79;
-  v81 = main__mod_package_fn_add(v700);
+  v260 = (main__mod_package_fn_AddRequest*)oc_alloc(30);
+  v260->url = v71;
+  v260->external = v73;
+  v260->rev = v75;
+  v260->tag = v77;
+  v260->vcs = v79;
+  v81 = main__mod_package_fn_add(v260);
   v82 = main__mod_driver_fn_package_result(v81);
   oc_root_pop(&__oc_rf);
   return v82;
@@ -19763,7 +18717,7 @@ b24:;
   }
 b25:;
   v91 = ((oc_str){ "ocelot: `remove` needs a dependency name", 40 });
-  v756 = oc_stdio_ewriteln(v91);
+  v287 = oc_stdio_ewriteln(v91);
   v93 = (int32_t)2;
   oc_root_pop(&__oc_rf);
   return v93;
@@ -19797,7 +18751,7 @@ b30:;
   }
 b31:;
   v107 = ((oc_str){ "ocelot: `restore` does not take an input file", 45 });
-  v757 = oc_stdio_ewriteln(v107);
+  v288 = oc_stdio_ewriteln(v107);
   v109 = (int32_t)2;
   oc_root_pop(&__oc_rf);
   return v109;
@@ -19828,7 +18782,7 @@ b36:;
   }
 b37:;
   v120 = ((oc_str){ "ocelot: `upgrade` needs a dependency name", 41 });
-  v758 = oc_stdio_ewriteln(v120);
+  v289 = oc_stdio_ewriteln(v120);
   v122 = (int32_t)2;
   oc_root_pop(&__oc_rf);
   return v122;
@@ -19860,10 +18814,10 @@ b42:;
     goto b48;
   }
 b43:;
-  v704 = ((oc_str){ "usage: ocelot [command] [flags] [file.oc]\n\n commands:\n     jit             compile quickly and run the ocelot program (default)\n     run             compile and run the ocelot program\n     build           build the program into an executable\n     test            compile and run all `test` blocks\n     prof            compile, run and profile every function\n     emit-c          emit the generated code for the program\n     emit-ir         emit the generated IR code for the program\n     ast             show the parsed syntax tree of the program\n     explain         explain a given error message, or list every error code\n     fmt             format a source file, a directory in place, or stdin with `-`\n     lint            report non-critical lint findings as JSON\n     doc             write HTML documentation for a file or directory\n     ref             write the Ocelot language reference to the current directory\n     lsp             run the language server over stdin/stdout\n     doctor          show detailed environment and toolchain information\n     init [dir]      create ocelot.toml and a starter source file\n     add <url>       add a dependency, or `add ext <url>` for a C/C++/Obj-C package\n     remove <name>   remove a dependency by its base name\n     restore         restore every dependency from its VCS\n     upgrade <name>  re-resolve a dependency and update ocelot.lock\n\n package flags:\n     -rev:<rev>      pin a dependency to a revision, branch, or commit\n     -tag:<tag>      pin a dependency to a tag\n     -vcs:<name>     VCS for an add: git, hg, svn, or veins\n     -profile:name   build profile: dev or release (dev by default)\n     -opt[:0-3]      optimization level; default 0, bare `-opt` means 2\n     -native         add -march=native to the C compiler\n     -name:name      package name for `init`\n     -version:ver    package version for `init`\n     -type:kind      package type for `init`: binary or library\n     -license:spdx   package license for `init`\n     -author:text    package author for `init` (repeatable)\n     -entry:path     entry source file for `init`\n     -ocelot:ver     exact Ocelot version pin for `init`\n     -ocelot-min:ver minimum Ocelot version for `init`\n\n flags:\n     -o:file         the output file; `-o -` also writes to stdout\n     -cc:compiler    the compiler to use for the generated code\n     -l:library      link an extra system library (for example `-l:curl`)\n     -target:os/arch the target os/architecture\n     -src-target:t   cross-compile via C source for target os.arch\n     -threads:b/e    the threading backend\n     -deterministic  static chunking and ordered combination\n     -gc-verify      enable gc verification\n     -prof           instrument functions for profiling\n     -diag:fmt       format of the diagnostics\n     -ascii          force non-unicode, ascii output of diagnostics\n     -color:mode     enable color or not\n     -errtrace       show error traces or not\n     -werror         promote warnings to errors\n     -keep           keep the generated code\n     -w              write fmt output back to the source file\n     -fix            apply lint fixes in place\n     -md             also write Markdown documentation\n     -v              show the Ocelot version and git commit\n     -vv, -vvv       show compiler stage progress\n        ", 3322 });
-  v760 = oc_stdio_ewriteln(v704);
+  v264 = ((oc_str){ "usage: ocelot [command] [flags] [file.oc]\n\n commands:\n     jit             compile quickly and run the ocelot program (default)\n     run             compile and run the ocelot program\n     build           build the program into an executable\n     test            compile and run all `test` blocks\n     prof            compile, run and profile every function\n     emit-c          emit the generated code for the program\n     emit-ir         emit the generated IR code for the program\n     ast             show the parsed syntax tree of the program\n     explain         explain a given error message, or list every error code\n     fmt             format a source file, a directory in place, or stdin with `-`\n     lint            report non-critical lint findings as JSON\n     doc             write HTML documentation for a file or directory\n     ref             write the Ocelot language reference to the current directory\n     lsp             run the language server over stdin/stdout\n     doctor          show detailed environment and toolchain information\n     init [dir]      create ocelot.toml and a starter source file\n     add <url>       add a dependency, or `add ext <url>` for a C/C++/Obj-C package\n     remove <name>   remove a dependency by its base name\n     restore         restore every dependency from its VCS\n     upgrade <name>  re-resolve a dependency and update ocelot.lock\n\n package flags:\n     -rev:<rev>      pin a dependency to a revision, branch, or commit\n     -tag:<tag>      pin a dependency to a tag\n     -vcs:<name>     VCS for an add: git, hg, svn, or veins\n     -profile:name   build profile: dev or release (dev by default)\n     -opt[:0-3]      optimization level; default 0, bare `-opt` means 2\n     -native         add -march=native to the C compiler\n     -name:name      package name for `init`\n     -version:ver    package version for `init`\n     -type:kind      package type for `init`: binary or library\n     -license:spdx   package license for `init`\n     -author:text    package author for `init` (repeatable)\n     -entry:path     entry source file for `init`\n     -ocelot:ver     exact Ocelot version pin for `init`\n     -ocelot-min:ver minimum Ocelot version for `init`\n\n flags:\n     -o:file         the output file; `-o -` also writes to stdout\n     -cc:compiler    the compiler to use for the generated code\n     -l:library      link an extra system library (for example `-l:curl`)\n     -target:os/arch the target os/architecture\n     -src-target:t   cross-compile via C source for target os.arch\n     -threads:b/e    the threading backend\n     -parallel:n     run test files in parallel (default: CPU count)\n     -deterministic  static chunking and ordered combination\n     -gc-verify      enable gc verification\n     -prof           instrument functions for profiling\n     -diag:fmt       format of the diagnostics\n     -ascii          force non-unicode, ascii output of diagnostics\n     -color:mode     enable color or not\n     -errtrace       show error traces or not\n     -werror         promote warnings to errors\n     -keep           keep the generated code\n     -w              write fmt output back to the source file\n     -fix            apply lint fixes in place\n     -md             also write Markdown documentation\n     -v              show the Ocelot version and git commit\n     -vv, -vvv       show compiler stage progress\n        ", 3391 });
+  v291 = oc_stdio_ewriteln(v264);
   v136 = ((oc_str){ "ocelot: no input file", 21 });
-  v761 = oc_stdio_ewriteln(v136);
+  v292 = oc_stdio_ewriteln(v136);
   v138 = (int32_t)2;
   oc_root_pop(&__oc_rf);
   return v138;
@@ -19874,11 +18828,11 @@ b45:;
 b46:;
   v145 = &((main__mod_driver_fn_Options*)v6)->explain;
   v144 = *(oc_str*)v145;
-  v707 = main__mod_driver_fn_error_report(v144);
-  (void)oc_print_str(v707);
-  v709 = (int32_t)0;
+  v267 = main__mod_driver_fn_error_report(v144);
+  (void)oc_print_str(v267);
+  v269 = (int32_t)0;
   oc_root_pop(&__oc_rf);
-  return v709;
+  return v269;
 b48:;
   v147 = &((main__mod_driver_fn_Options*)v6)->cmd;
   v146 = *(oc_str*)v147;
@@ -19912,7 +18866,7 @@ b51:;
   }
 b52:;
   v155 = ((oc_str){ "ocelot: `doctor` does not take an input file", 44 });
-  v762 = oc_stdio_ewriteln(v155);
+  v293 = oc_stdio_ewriteln(v155);
   v157 = (int32_t)2;
   oc_root_pop(&__oc_rf);
   return v157;
@@ -19943,7 +18897,7 @@ b57:;
   }
 b58:;
   v168 = ((oc_str){ "ocelot: `ref` does not take an input file", 41 });
-  v763 = oc_stdio_ewriteln(v168);
+  v294 = oc_stdio_ewriteln(v168);
   v170 = (int32_t)2;
   oc_root_pop(&__oc_rf);
   return v170;
@@ -19974,7 +18928,7 @@ b63:;
   }
 b64:;
   v181 = ((oc_str){ "ocelot: `lsp` does not take an input file", 41 });
-  v764 = oc_stdio_ewriteln(v181);
+  v295 = oc_stdio_ewriteln(v181);
   v183 = (int32_t)2;
   oc_root_pop(&__oc_rf);
   return v183;
@@ -20003,10 +18957,10 @@ b69:;
     goto b75;
   }
 b70:;
-  v713 = ((oc_str){ "usage: ocelot [command] [flags] [file.oc]\n\n commands:\n     jit             compile quickly and run the ocelot program (default)\n     run             compile and run the ocelot program\n     build           build the program into an executable\n     test            compile and run all `test` blocks\n     prof            compile, run and profile every function\n     emit-c          emit the generated code for the program\n     emit-ir         emit the generated IR code for the program\n     ast             show the parsed syntax tree of the program\n     explain         explain a given error message, or list every error code\n     fmt             format a source file, a directory in place, or stdin with `-`\n     lint            report non-critical lint findings as JSON\n     doc             write HTML documentation for a file or directory\n     ref             write the Ocelot language reference to the current directory\n     lsp             run the language server over stdin/stdout\n     doctor          show detailed environment and toolchain information\n     init [dir]      create ocelot.toml and a starter source file\n     add <url>       add a dependency, or `add ext <url>` for a C/C++/Obj-C package\n     remove <name>   remove a dependency by its base name\n     restore         restore every dependency from its VCS\n     upgrade <name>  re-resolve a dependency and update ocelot.lock\n\n package flags:\n     -rev:<rev>      pin a dependency to a revision, branch, or commit\n     -tag:<tag>      pin a dependency to a tag\n     -vcs:<name>     VCS for an add: git, hg, svn, or veins\n     -profile:name   build profile: dev or release (dev by default)\n     -opt[:0-3]      optimization level; default 0, bare `-opt` means 2\n     -native         add -march=native to the C compiler\n     -name:name      package name for `init`\n     -version:ver    package version for `init`\n     -type:kind      package type for `init`: binary or library\n     -license:spdx   package license for `init`\n     -author:text    package author for `init` (repeatable)\n     -entry:path     entry source file for `init`\n     -ocelot:ver     exact Ocelot version pin for `init`\n     -ocelot-min:ver minimum Ocelot version for `init`\n\n flags:\n     -o:file         the output file; `-o -` also writes to stdout\n     -cc:compiler    the compiler to use for the generated code\n     -l:library      link an extra system library (for example `-l:curl`)\n     -target:os/arch the target os/architecture\n     -src-target:t   cross-compile via C source for target os.arch\n     -threads:b/e    the threading backend\n     -deterministic  static chunking and ordered combination\n     -gc-verify      enable gc verification\n     -prof           instrument functions for profiling\n     -diag:fmt       format of the diagnostics\n     -ascii          force non-unicode, ascii output of diagnostics\n     -color:mode     enable color or not\n     -errtrace       show error traces or not\n     -werror         promote warnings to errors\n     -keep           keep the generated code\n     -w              write fmt output back to the source file\n     -fix            apply lint fixes in place\n     -md             also write Markdown documentation\n     -v              show the Ocelot version and git commit\n     -vv, -vvv       show compiler stage progress\n        ", 3322 });
-  v766 = oc_stdio_ewriteln(v713);
+  v273 = ((oc_str){ "usage: ocelot [command] [flags] [file.oc]\n\n commands:\n     jit             compile quickly and run the ocelot program (default)\n     run             compile and run the ocelot program\n     build           build the program into an executable\n     test            compile and run all `test` blocks\n     prof            compile, run and profile every function\n     emit-c          emit the generated code for the program\n     emit-ir         emit the generated IR code for the program\n     ast             show the parsed syntax tree of the program\n     explain         explain a given error message, or list every error code\n     fmt             format a source file, a directory in place, or stdin with `-`\n     lint            report non-critical lint findings as JSON\n     doc             write HTML documentation for a file or directory\n     ref             write the Ocelot language reference to the current directory\n     lsp             run the language server over stdin/stdout\n     doctor          show detailed environment and toolchain information\n     init [dir]      create ocelot.toml and a starter source file\n     add <url>       add a dependency, or `add ext <url>` for a C/C++/Obj-C package\n     remove <name>   remove a dependency by its base name\n     restore         restore every dependency from its VCS\n     upgrade <name>  re-resolve a dependency and update ocelot.lock\n\n package flags:\n     -rev:<rev>      pin a dependency to a revision, branch, or commit\n     -tag:<tag>      pin a dependency to a tag\n     -vcs:<name>     VCS for an add: git, hg, svn, or veins\n     -profile:name   build profile: dev or release (dev by default)\n     -opt[:0-3]      optimization level; default 0, bare `-opt` means 2\n     -native         add -march=native to the C compiler\n     -name:name      package name for `init`\n     -version:ver    package version for `init`\n     -type:kind      package type for `init`: binary or library\n     -license:spdx   package license for `init`\n     -author:text    package author for `init` (repeatable)\n     -entry:path     entry source file for `init`\n     -ocelot:ver     exact Ocelot version pin for `init`\n     -ocelot-min:ver minimum Ocelot version for `init`\n\n flags:\n     -o:file         the output file; `-o -` also writes to stdout\n     -cc:compiler    the compiler to use for the generated code\n     -l:library      link an extra system library (for example `-l:curl`)\n     -target:os/arch the target os/architecture\n     -src-target:t   cross-compile via C source for target os.arch\n     -threads:b/e    the threading backend\n     -parallel:n     run test files in parallel (default: CPU count)\n     -deterministic  static chunking and ordered combination\n     -gc-verify      enable gc verification\n     -prof           instrument functions for profiling\n     -diag:fmt       format of the diagnostics\n     -ascii          force non-unicode, ascii output of diagnostics\n     -color:mode     enable color or not\n     -errtrace       show error traces or not\n     -werror         promote warnings to errors\n     -keep           keep the generated code\n     -w              write fmt output back to the source file\n     -fix            apply lint fixes in place\n     -md             also write Markdown documentation\n     -v              show the Ocelot version and git commit\n     -vv, -vvv       show compiler stage progress\n        ", 3391 });
+  v297 = oc_stdio_ewriteln(v273);
   v194 = ((oc_str){ "ocelot: no input file", 21 });
-  v767 = oc_stdio_ewriteln(v194);
+  v298 = oc_stdio_ewriteln(v194);
   v196 = (int32_t)2;
   oc_root_pop(&__oc_rf);
   return v196;
@@ -20054,19 +19008,20 @@ b76:;
     goto b81;
   }
 b78:;
-  v236 = &((main__mod_driver_fn_Options*)v6)->profile_set;
-  v235 = *(bool*)v236;
-  v237 = (bool)(!v235);
-  if (v237) {
+  v236 = &((main__mod_driver_fn_Options*)v6)->cmd;
+  v235 = *(oc_str*)v236;
+  v237 = ((oc_str){ "test", 4 });
+  v238 = oc_str_eq(v235, v237);
+  if (v238) {
     goto b82;
   } else {
-    goto b84;
+    goto b83;
   }
 b79:;
-  v716 = ((oc_str){ "usage: ocelot [command] [flags] [file.oc]\n\n commands:\n     jit             compile quickly and run the ocelot program (default)\n     run             compile and run the ocelot program\n     build           build the program into an executable\n     test            compile and run all `test` blocks\n     prof            compile, run and profile every function\n     emit-c          emit the generated code for the program\n     emit-ir         emit the generated IR code for the program\n     ast             show the parsed syntax tree of the program\n     explain         explain a given error message, or list every error code\n     fmt             format a source file, a directory in place, or stdin with `-`\n     lint            report non-critical lint findings as JSON\n     doc             write HTML documentation for a file or directory\n     ref             write the Ocelot language reference to the current directory\n     lsp             run the language server over stdin/stdout\n     doctor          show detailed environment and toolchain information\n     init [dir]      create ocelot.toml and a starter source file\n     add <url>       add a dependency, or `add ext <url>` for a C/C++/Obj-C package\n     remove <name>   remove a dependency by its base name\n     restore         restore every dependency from its VCS\n     upgrade <name>  re-resolve a dependency and update ocelot.lock\n\n package flags:\n     -rev:<rev>      pin a dependency to a revision, branch, or commit\n     -tag:<tag>      pin a dependency to a tag\n     -vcs:<name>     VCS for an add: git, hg, svn, or veins\n     -profile:name   build profile: dev or release (dev by default)\n     -opt[:0-3]      optimization level; default 0, bare `-opt` means 2\n     -native         add -march=native to the C compiler\n     -name:name      package name for `init`\n     -version:ver    package version for `init`\n     -type:kind      package type for `init`: binary or library\n     -license:spdx   package license for `init`\n     -author:text    package author for `init` (repeatable)\n     -entry:path     entry source file for `init`\n     -ocelot:ver     exact Ocelot version pin for `init`\n     -ocelot-min:ver minimum Ocelot version for `init`\n\n flags:\n     -o:file         the output file; `-o -` also writes to stdout\n     -cc:compiler    the compiler to use for the generated code\n     -l:library      link an extra system library (for example `-l:curl`)\n     -target:os/arch the target os/architecture\n     -src-target:t   cross-compile via C source for target os.arch\n     -threads:b/e    the threading backend\n     -deterministic  static chunking and ordered combination\n     -gc-verify      enable gc verification\n     -prof           instrument functions for profiling\n     -diag:fmt       format of the diagnostics\n     -ascii          force non-unicode, ascii output of diagnostics\n     -color:mode     enable color or not\n     -errtrace       show error traces or not\n     -werror         promote warnings to errors\n     -keep           keep the generated code\n     -w              write fmt output back to the source file\n     -fix            apply lint fixes in place\n     -md             also write Markdown documentation\n     -v              show the Ocelot version and git commit\n     -vv, -vvv       show compiler stage progress\n        ", 3322 });
-  v769 = oc_stdio_ewriteln(v716);
+  v276 = ((oc_str){ "usage: ocelot [command] [flags] [file.oc]\n\n commands:\n     jit             compile quickly and run the ocelot program (default)\n     run             compile and run the ocelot program\n     build           build the program into an executable\n     test            compile and run all `test` blocks\n     prof            compile, run and profile every function\n     emit-c          emit the generated code for the program\n     emit-ir         emit the generated IR code for the program\n     ast             show the parsed syntax tree of the program\n     explain         explain a given error message, or list every error code\n     fmt             format a source file, a directory in place, or stdin with `-`\n     lint            report non-critical lint findings as JSON\n     doc             write HTML documentation for a file or directory\n     ref             write the Ocelot language reference to the current directory\n     lsp             run the language server over stdin/stdout\n     doctor          show detailed environment and toolchain information\n     init [dir]      create ocelot.toml and a starter source file\n     add <url>       add a dependency, or `add ext <url>` for a C/C++/Obj-C package\n     remove <name>   remove a dependency by its base name\n     restore         restore every dependency from its VCS\n     upgrade <name>  re-resolve a dependency and update ocelot.lock\n\n package flags:\n     -rev:<rev>      pin a dependency to a revision, branch, or commit\n     -tag:<tag>      pin a dependency to a tag\n     -vcs:<name>     VCS for an add: git, hg, svn, or veins\n     -profile:name   build profile: dev or release (dev by default)\n     -opt[:0-3]      optimization level; default 0, bare `-opt` means 2\n     -native         add -march=native to the C compiler\n     -name:name      package name for `init`\n     -version:ver    package version for `init`\n     -type:kind      package type for `init`: binary or library\n     -license:spdx   package license for `init`\n     -author:text    package author for `init` (repeatable)\n     -entry:path     entry source file for `init`\n     -ocelot:ver     exact Ocelot version pin for `init`\n     -ocelot-min:ver minimum Ocelot version for `init`\n\n flags:\n     -o:file         the output file; `-o -` also writes to stdout\n     -cc:compiler    the compiler to use for the generated code\n     -l:library      link an extra system library (for example `-l:curl`)\n     -target:os/arch the target os/architecture\n     -src-target:t   cross-compile via C source for target os.arch\n     -threads:b/e    the threading backend\n     -parallel:n     run test files in parallel (default: CPU count)\n     -deterministic  static chunking and ordered combination\n     -gc-verify      enable gc verification\n     -prof           instrument functions for profiling\n     -diag:fmt       format of the diagnostics\n     -ascii          force non-unicode, ascii output of diagnostics\n     -color:mode     enable color or not\n     -errtrace       show error traces or not\n     -werror         promote warnings to errors\n     -keep           keep the generated code\n     -w              write fmt output back to the source file\n     -fix            apply lint fixes in place\n     -md             also write Markdown documentation\n     -v              show the Ocelot version and git commit\n     -vv, -vvv       show compiler stage progress\n        ", 3391 });
+  v300 = oc_stdio_ewriteln(v276);
   v227 = ((oc_str){ "ocelot: no input file", 21 });
-  v770 = oc_stdio_ewriteln(v227);
+  v301 = oc_stdio_ewriteln(v227);
   v229 = (int32_t)2;
   oc_root_pop(&__oc_rf);
   return v229;
@@ -20079,919 +19034,47 @@ b81:;
   oc_root_pop(&__oc_rf);
   return v234;
 b82:;
-  v238 = &((main__mod_driver_fn_Options*)v6)->profile_name;
-  v239 = ((oc_str){ "dev", 3 });
-  *(oc_str*)v238 = v239;
+  v240 = &((main__mod_driver_fn_Options*)v6)->file;
+  v239 = *(oc_str*)v240;
+  v241 = ((oc_str){ "", 0 });
+  v242 = oc_str_eq(v239, v241);
+  v243 = (bool)(!v242);
+  v245 = v243;
+  goto b84;
+b83:;
+  v244 = false;
+  v245 = v244;
   goto b84;
 b84:;
-  v241 = &((main__mod_driver_fn_Options*)v6)->cmd;
-  v240 = *(oc_str*)v241;
-  v242 = main__mod_driver_fn_is_supported(v240);
-  v243 = (bool)(!v242);
-  if (v243) {
+  if (v245) {
     goto b85;
   } else {
-    goto b87;
+    goto b86;
   }
 b85:;
-  v244 = ((oc_str){ "ocelot: unsupported command `", 29 });
-  v246 = &((main__mod_driver_fn_Options*)v6)->cmd;
-  v245 = *(oc_str*)v246;
-  v247 = oc_str_concat(v244, v245);
-  v248 = ((oc_str){ "`", 1 });
-  v249 = oc_str_concat(v247, v248);
-  v771 = oc_stdio_ewriteln(v249);
-  v251 = (int32_t)2;
-  oc_root_pop(&__oc_rf);
-  return v251;
+  v247 = &((main__mod_driver_fn_Options*)v6)->file;
+  v246 = *(oc_str*)v247;
+  v279 = oc_fs_is_dir(v246);
+  v249 = v279;
+  goto b87;
+b86:;
+  v248 = false;
+  v249 = v248;
+  goto b87;
 b87:;
-  v254 = &((main__mod_driver_fn_Options*)v6)->cmd;
-  v253 = *(oc_str*)v254;
-  v255 = ((oc_str){ "build", 5 });
-  v256 = oc_str_eq(v253, v255);
-  v257 = (bool)(!v256);
-  if (v257) {
-    goto b89;
-  } else {
+  if (v249) {
     goto b88;
+  } else {
+    goto b90;
   }
 b88:;
-  v259 = &((main__mod_driver_fn_Options*)v6)->file;
-  v258 = *(oc_str*)v259;
-  v260 = ((oc_str){ "", 0 });
-  v261 = oc_str_eq(v258, v260);
-  v263 = v261;
-  goto b90;
-b89:;
-  v262 = true;
-  v263 = v262;
-  goto b90;
+  v250 = main__mod_driver_fn_run_test_directory(v6);
+  oc_root_pop(&__oc_rf);
+  return v250;
 b90:;
-  v252 = v263;
-  if (v252) {
-    goto b91;
-  } else {
-    goto b93;
-  }
-b91:;
-  v266 = &((main__mod_driver_fn_Options*)v6)->file;
-  v265 = *(oc_str*)v266;
-  v264 = v265;
-  v267 = ((oc_str){ "", 0 });
-  v268 = oc_str_eq(v264, v267);
-  if (v268) {
-    goto b94;
-  } else {
-    goto b96;
-  }
-b93:;
-  v362 = &((main__mod_driver_fn_Options*)v6)->file;
-  v361 = *(oc_str*)v362;
-  v363 = ((oc_str){ "", 0 });
-  v364 = oc_str_eq(v361, v363);
-  if (v364) {
-    goto b128;
-  } else {
-    goto b130;
-  }
-b94:;
-  v772 = oc_fs_cwd();
-  v264 = v772;
-  goto b96;
-b96:;
-  v270 = main__mod_package_fn_discover(v264);
-  v269 = v270;
-  v272 = &((main__mod_package_fn_Lookup*)v269)->err;
-  v271 = *(oc_str*)v272;
-  v273 = ((oc_str){ "", 0 });
-  v274 = oc_str_eq(v271, v273);
-  v275 = (bool)(!v274);
-  if (v275) {
-    goto b97;
-  } else {
-    goto b99;
-  }
-b97:;
-  v276 = ((oc_str){ "ocelot: ", 8 });
-  v278 = &((main__mod_package_fn_Lookup*)v269)->err;
-  v277 = *(oc_str*)v278;
-  v279 = oc_str_concat(v276, v277);
-  v773 = oc_stdio_ewriteln(v279);
-  v281 = (int32_t)2;
+  v251 = main__mod_driver_fn_run_pipeline(v6);
   oc_root_pop(&__oc_rf);
-  return v281;
-b99:;
-  v283 = &((main__mod_package_fn_Lookup*)v269)->project;
-  v282 = *(main__mod_package_fn_Project**)v283;
-  v284 = (main__mod_package_fn_Project*)0;
-  v285 = (v282 != v284);
-  if (v285) {
-    goto b100;
-  } else {
-    goto b93;
-  }
-b100:;
-  v287 = &((main__mod_package_fn_Lookup*)v269)->project;
-  v286 = *(main__mod_package_fn_Project**)v287;
-  v289 = &((main__mod_package_fn_Project*)v286)->manifest;
-  v288 = *(main__mod_manifest_fn_Manifest**)v289;
-  v290 = main__mod_manifest_fn_check_version(v288);
-  v291 = v290.tag;
-  v292 = (int32_t)0;
-  v293 = (v291 == v292);
-  if (v293) {
-    goto b104;
-  } else {
-    goto b105;
-  }
-b103:;
-  v307 = main__mod_package_fn_ensure_project_dependencies(v286);
-  v308 = v307.tag;
-  v309 = (int32_t)0;
-  v310 = (v308 == v309);
-  if (v310) {
-    goto b112;
-  } else {
-    goto b113;
-  }
-b104:;
-  v294 = v290.value.v0;
-  goto b103;
-b105:;
-  v295 = v290.tag;
-  v296 = (int32_t)1;
-  v297 = (v295 == v296);
-  if (v297) {
-    goto b106;
-  } else {
-    goto b103;
-  }
-b106:;
-  v298 = v290.value.v1;
-  v299 = v298.tag;
-  v300 = (int32_t)0;
-  v301 = (v299 == v300);
-  if (v301) {
-    goto b109;
-  } else {
-    goto b103;
-  }
-b109:;
-  v302 = v298.value.v0;
-  v303 = ((oc_str){ "ocelot: ", 8 });
-  v304 = oc_str_concat(v303, v302);
-  v774 = oc_stdio_ewriteln(v304);
-  v306 = (int32_t)2;
-  oc_root_pop(&__oc_rf);
-  return v306;
-b111:;
-  v324 = main__mod_package_fn_discover(v264);
-  v269 = v324;
-  v326 = &((main__mod_package_fn_Lookup*)v269)->err;
-  v325 = *(oc_str*)v326;
-  v327 = ((oc_str){ "", 0 });
-  v328 = oc_str_eq(v325, v327);
-  v329 = (bool)(!v328);
-  if (v329) {
-    goto b119;
-  } else {
-    goto b121;
-  }
-b112:;
-  v311 = v307.value.v0;
-  goto b111;
-b113:;
-  v312 = v307.tag;
-  v313 = (int32_t)1;
-  v314 = (v312 == v313);
-  if (v314) {
-    goto b114;
-  } else {
-    goto b111;
-  }
-b114:;
-  v315 = v307.value.v1;
-  v316 = v315.tag;
-  v317 = (int32_t)0;
-  v318 = (v316 == v317);
-  if (v318) {
-    goto b117;
-  } else {
-    goto b111;
-  }
-b117:;
-  v319 = v315.value.v0;
-  v320 = ((oc_str){ "ocelot: ", 8 });
-  v321 = oc_str_concat(v320, v319);
-  v775 = oc_stdio_ewriteln(v321);
-  v323 = (int32_t)2;
-  oc_root_pop(&__oc_rf);
-  return v323;
-b119:;
-  v330 = ((oc_str){ "ocelot: ", 8 });
-  v332 = &((main__mod_package_fn_Lookup*)v269)->err;
-  v331 = *(oc_str*)v332;
-  v333 = oc_str_concat(v330, v331);
-  v776 = oc_stdio_ewriteln(v333);
-  v335 = (int32_t)2;
-  oc_root_pop(&__oc_rf);
-  return v335;
-b121:;
-  v336 = &((main__mod_driver_fn_Options*)v6)->project;
-  v338 = &((main__mod_package_fn_Lookup*)v269)->project;
-  v337 = *(main__mod_package_fn_Project**)v338;
-  *(main__mod_package_fn_Project**)v336 = v337;
-  v340 = &((main__mod_driver_fn_Options*)v6)->file;
-  v339 = *(oc_str*)v340;
-  v341 = ((oc_str){ "", 0 });
-  v342 = oc_str_eq(v339, v341);
-  if (v342) {
-    goto b122;
-  } else {
-    goto b93;
-  }
-b122:;
-  v343 = &((main__mod_driver_fn_Options*)v6)->file;
-  v345 = &((main__mod_driver_fn_Options*)v6)->project;
-  v344 = *(main__mod_package_fn_Project**)v345;
-  v346 = main__mod_package_fn_entry_path(v344);
-  *(oc_str*)v343 = v346;
-  v348 = &((main__mod_driver_fn_Options*)v6)->file;
-  v347 = *(oc_str*)v348;
-  v349 = ((oc_str){ "", 0 });
-  v350 = oc_str_eq(v347, v349);
-  if (v350) {
-    goto b125;
-  } else {
-    goto b93;
-  }
-b125:;
-  v351 = ((oc_str){ "ocelot: no entry file found in ", 31 });
-  v353 = &((main__mod_driver_fn_Options*)v6)->project;
-  v352 = *(main__mod_package_fn_Project**)v353;
-  v355 = &((main__mod_package_fn_Project*)v352)->root;
-  v354 = *(oc_str*)v355;
-  v356 = oc_str_concat(v351, v354);
-  v357 = ((oc_str){ "; set `[package] entry` or create src/main.oc", 45 });
-  v358 = oc_str_concat(v356, v357);
-  v777 = oc_stdio_ewriteln(v358);
-  v360 = (int32_t)2;
-  oc_root_pop(&__oc_rf);
-  return v360;
-b128:;
-  v725 = ((oc_str){ "usage: ocelot [command] [flags] [file.oc]\n\n commands:\n     jit             compile quickly and run the ocelot program (default)\n     run             compile and run the ocelot program\n     build           build the program into an executable\n     test            compile and run all `test` blocks\n     prof            compile, run and profile every function\n     emit-c          emit the generated code for the program\n     emit-ir         emit the generated IR code for the program\n     ast             show the parsed syntax tree of the program\n     explain         explain a given error message, or list every error code\n     fmt             format a source file, a directory in place, or stdin with `-`\n     lint            report non-critical lint findings as JSON\n     doc             write HTML documentation for a file or directory\n     ref             write the Ocelot language reference to the current directory\n     lsp             run the language server over stdin/stdout\n     doctor          show detailed environment and toolchain information\n     init [dir]      create ocelot.toml and a starter source file\n     add <url>       add a dependency, or `add ext <url>` for a C/C++/Obj-C package\n     remove <name>   remove a dependency by its base name\n     restore         restore every dependency from its VCS\n     upgrade <name>  re-resolve a dependency and update ocelot.lock\n\n package flags:\n     -rev:<rev>      pin a dependency to a revision, branch, or commit\n     -tag:<tag>      pin a dependency to a tag\n     -vcs:<name>     VCS for an add: git, hg, svn, or veins\n     -profile:name   build profile: dev or release (dev by default)\n     -opt[:0-3]      optimization level; default 0, bare `-opt` means 2\n     -native         add -march=native to the C compiler\n     -name:name      package name for `init`\n     -version:ver    package version for `init`\n     -type:kind      package type for `init`: binary or library\n     -license:spdx   package license for `init`\n     -author:text    package author for `init` (repeatable)\n     -entry:path     entry source file for `init`\n     -ocelot:ver     exact Ocelot version pin for `init`\n     -ocelot-min:ver minimum Ocelot version for `init`\n\n flags:\n     -o:file         the output file; `-o -` also writes to stdout\n     -cc:compiler    the compiler to use for the generated code\n     -l:library      link an extra system library (for example `-l:curl`)\n     -target:os/arch the target os/architecture\n     -src-target:t   cross-compile via C source for target os.arch\n     -threads:b/e    the threading backend\n     -deterministic  static chunking and ordered combination\n     -gc-verify      enable gc verification\n     -prof           instrument functions for profiling\n     -diag:fmt       format of the diagnostics\n     -ascii          force non-unicode, ascii output of diagnostics\n     -color:mode     enable color or not\n     -errtrace       show error traces or not\n     -werror         promote warnings to errors\n     -keep           keep the generated code\n     -w              write fmt output back to the source file\n     -fix            apply lint fixes in place\n     -md             also write Markdown documentation\n     -v              show the Ocelot version and git commit\n     -vv, -vvv       show compiler stage progress\n        ", 3322 });
-  v779 = oc_stdio_ewriteln(v725);
-  v366 = ((oc_str){ "ocelot: no input file", 21 });
-  v780 = oc_stdio_ewriteln(v366);
-  v368 = (int32_t)2;
-  oc_root_pop(&__oc_rf);
-  return v368;
-b130:;
-  v370 = &((main__mod_driver_fn_Options*)v6)->cmd;
-  v369 = *(oc_str*)v370;
-  v371 = ((oc_str){ "build", 5 });
-  v372 = oc_str_eq(v369, v371);
-  if (v372) {
-    goto b131;
-  } else {
-    goto b132;
-  }
-b131:;
-  v374 = &((main__mod_driver_fn_Options*)v6)->output;
-  v373 = *(oc_str*)v374;
-  v375 = ((oc_str){ "", 0 });
-  v376 = oc_str_eq(v373, v375);
-  v378 = v376;
-  goto b133;
-b132:;
-  v377 = false;
-  v378 = v377;
-  goto b133;
-b133:;
-  if (v378) {
-    goto b134;
-  } else {
-    goto b135;
-  }
-b134:;
-  v380 = &((main__mod_driver_fn_Options*)v6)->project;
-  v379 = *(main__mod_package_fn_Project**)v380;
-  v381 = (main__mod_package_fn_Project*)0;
-  v382 = (v379 != v381);
-  v384 = v382;
-  goto b136;
-b135:;
-  v383 = false;
-  v384 = v383;
-  goto b136;
-b136:;
-  if (v384) {
-    goto b137;
-  } else {
-    goto b139;
-  }
-b137:;
-  v386 = &((main__mod_driver_fn_Options*)v6)->project;
-  v385 = *(main__mod_package_fn_Project**)v386;
-  v388 = &((main__mod_package_fn_Project*)v385)->manifest;
-  v387 = *(main__mod_manifest_fn_Manifest**)v388;
-  v390 = &((main__mod_driver_fn_Options*)v6)->target_os;
-  v389 = *(oc_str*)v390;
-  v391 = main__mod_manifest_fn_executable_name(v387, v389);
-  v392 = &((main__mod_driver_fn_Options*)v6)->output;
-  v394 = &((main__mod_driver_fn_Options*)v6)->project;
-  v393 = *(main__mod_package_fn_Project**)v394;
-  v396 = &((main__mod_package_fn_Project*)v393)->root;
-  v395 = *(oc_str*)v396;
-  v397 = ((oc_str){ "target", 6 });
-  v728 = main__mod_path_fn_join(v395, v397);
-  v399 = &((main__mod_driver_fn_Options*)v6)->profile_name;
-  v398 = *(oc_str*)v399;
-  v729 = main__mod_path_fn_join(v728, v398);
-  v401 = &((main__mod_driver_fn_Options*)v6)->target_os;
-  v400 = *(oc_str*)v401;
-  v403 = &((main__mod_driver_fn_Options*)v6)->target_arch;
-  v402 = *(oc_str*)v403;
-  v404 = main__mod_package_fn_target_dir_name(v400, v402);
-  v730 = main__mod_path_fn_join(v404, v391);
-  v731 = main__mod_path_fn_join(v729, v730);
-  *(oc_str*)v392 = v731;
-  goto b139;
-b139:;
-  v406 = (main__mod_manifest_fn_Manifest*)0;
-  v405 = v406;
-  v408 = &((main__mod_driver_fn_Options*)v6)->project;
-  v407 = *(main__mod_package_fn_Project**)v408;
-  v409 = (main__mod_package_fn_Project*)0;
-  v410 = (v407 != v409);
-  if (v410) {
-    goto b140;
-  } else {
-    goto b142;
-  }
-b140:;
-  v412 = &((main__mod_driver_fn_Options*)v6)->project;
-  v411 = *(main__mod_package_fn_Project**)v412;
-  v414 = &((main__mod_package_fn_Project*)v411)->manifest;
-  v413 = *(main__mod_manifest_fn_Manifest**)v414;
-  v405 = v413;
-  goto b142;
-b142:;
-  v416 = &((main__mod_driver_fn_Options*)v6)->profile_name;
-  v415 = *(oc_str*)v416;
-  v418 = &((main__mod_driver_fn_Options*)v6)->cc;
-  v417 = *(oc_str*)v418;
-  v420 = &((main__mod_driver_fn_Options*)v6)->cc_set;
-  v419 = *(bool*)v420;
-  v422 = &((main__mod_driver_fn_Options*)v6)->opt;
-  v421 = *(int32_t*)v422;
-  v424 = &((main__mod_driver_fn_Options*)v6)->opt_set;
-  v423 = *(bool*)v424;
-  v426 = &((main__mod_driver_fn_Options*)v6)->native;
-  v425 = *(bool*)v426;
-  v428 = &((main__mod_driver_fn_Options*)v6)->profile_set;
-  v427 = *(bool*)v428;
-  v429 = main__mod_manifest_fn_resolve_build_settings(v405, v415, v417, v419, v421, v423, v425, v427);
-  v431 = (main__mod_manifest_fn_BuildSettings*)0;
-  v430 = v431;
-  v432 = v429.tag;
-  v433 = (int32_t)0;
-  v434 = (v432 == v433);
-  if (v434) {
-    goto b144;
-  } else {
-    goto b145;
-  }
-b143:;
-  v449 = &((main__mod_manifest_fn_BuildSettings*)v430)->opt;
-  v448 = *(int32_t*)v449;
-  v450 = (int32_t)3;
-  v451 = (v448 >= v450);
-  if (v451) {
-    goto b152;
-  } else {
-    goto b153;
-  }
-b144:;
-  v435 = v429.value.v0;
-  v430 = v435;
-  goto b143;
-b145:;
-  v436 = v429.tag;
-  v437 = (int32_t)1;
-  v438 = (v436 == v437);
-  if (v438) {
-    goto b147;
-  } else {
-    goto b143;
-  }
-b147:;
-  v439 = v429.value.v1;
-  v440 = v439.tag;
-  v441 = (int32_t)0;
-  v442 = (v440 == v441);
-  if (v442) {
-    goto b150;
-  } else {
-    goto b143;
-  }
-b150:;
-  v443 = v439.value.v0;
-  v444 = ((oc_str){ "ocelot: ", 8 });
-  v445 = oc_str_concat(v444, v443);
-  v781 = oc_stdio_ewriteln(v445);
-  v447 = (int32_t)2;
-  oc_root_pop(&__oc_rf);
-  return v447;
-b152:;
-  v453 = &((main__mod_manifest_fn_BuildSettings*)v430)->native;
-  v452 = *(bool*)v453;
-  v454 = (bool)(!v452);
-  v456 = v454;
-  goto b154;
-b153:;
-  v455 = false;
-  v456 = v455;
-  goto b154;
-b154:;
-  if (v456) {
-    goto b155;
-  } else {
-    goto b156;
-  }
-b155:;
-  v458 = &((main__mod_manifest_fn_BuildSettings*)v430)->cc;
-  v457 = *(oc_str*)v458;
-  v459 = ((oc_str){ "gcc", 3 });
-  v460 = oc_str_eq(v457, v459);
-  v462 = v460;
-  goto b157;
-b156:;
-  v461 = false;
-  v462 = v461;
-  goto b157;
-b157:;
-  if (v462) {
-    goto b158;
-  } else {
-    goto b159;
-  }
-b158:;
-  v464 = &((main__mod_driver_fn_Options*)v6)->target_os;
-  v463 = *(oc_str*)v464;
-  v733 = ((oc_str){ "darwin", 6 });
-  v465 = oc_str_eq(v463, v733);
-  v467 = v465;
-  goto b160;
-b159:;
-  v466 = false;
-  v467 = v466;
-  goto b160;
-b160:;
-  if (v467) {
-    goto b161;
-  } else {
-    goto b162;
-  }
-b161:;
-  v469 = &((main__mod_driver_fn_Options*)v6)->target_arch;
-  v468 = *(oc_str*)v469;
-  v734 = ((oc_str){ "arm64", 5 });
-  v470 = oc_str_eq(v468, v734);
-  v472 = v470;
-  goto b163;
-b162:;
-  v471 = false;
-  v472 = v471;
-  goto b163;
-b163:;
-  if (v472) {
-    goto b164;
-  } else {
-    goto b166;
-  }
-b164:;
-  v473 = &((main__mod_manifest_fn_BuildSettings*)v430)->native;
-  v474 = true;
-  *(bool*)v473 = v474;
-  v476 = &((main__mod_manifest_fn_BuildSettings*)v430)->cflags;
-  v475 = *(oc_vec**)v476;
-  v477 = ((oc_str){ "-march=native", 13 });
-  if (v475->len == v475->cap) oc_vec_push(v475, (const void *)&v477, sizeof(oc_str)); else ((oc_str*)((char*)v475->data + OC_HEADER_SIZE))[v475->len++] = v477;
-  goto b166;
-b166:;
-  v735 = (uintptr_t)0;
-  v736 = oc_vec_new(sizeof(main__mod_loader_fn_DepRoot*), 799, v735);
-  v479 = v736;
-  v481 = &((main__mod_driver_fn_Options*)v6)->project;
-  v480 = *(main__mod_package_fn_Project**)v481;
-  v482 = (main__mod_package_fn_Project*)0;
-  v483 = (v480 != v482);
-  if (v483) {
-    goto b167;
-  } else {
-    goto b169;
-  }
-b167:;
-  v485 = &((main__mod_driver_fn_Options*)v6)->project;
-  v484 = *(main__mod_package_fn_Project**)v485;
-  v486 = main__mod_package_fn_dep_roots(v484);
-  v479 = v486;
-  goto b169;
-b169:;
-  v737 = (uintptr_t)0;
-  v738 = oc_vec_new(sizeof(main__mod_diag_fn_Diagnostic*), 800, v737);
-  v739 = (main__mod_diag_fn_Diags*)oc_alloc(42);
-  v739->items = v738;
-  v487 = oc_time_monotonic_ns();
-  v488 = ((oc_str){ "load", 4 });
-  v489 = ((oc_str){ "begin", 5 });
-  v491 = &((main__mod_driver_fn_Options*)v6)->file;
-  v490 = *(oc_str*)v491;
-  (void)main__mod_driver_fn_vstage(v6, v488, v489, v490);
-  v494 = &((main__mod_driver_fn_Options*)v6)->file;
-  v493 = *(oc_str*)v494;
-  v496 = &((main__mod_driver_fn_Options*)v6)->target_os;
-  v495 = *(oc_str*)v496;
-  v498 = &((main__mod_driver_fn_Options*)v6)->target_arch;
-  v497 = *(oc_str*)v498;
-  v499 = main__mod_loader_fn_load(v493, v739, v495, v497, v479);
-  v500 = ((oc_str){ "load", 4 });
-  v501 = ((oc_str){ "end", 3 });
-  v503 = &((main__mod_loader_fn_Loaded*)v499)->paths;
-  v502 = *(oc_vec**)v503;
-  v504 = v502->len;
-  v505 = (int64_t)v504;
-  v740 = main__mod_util_fn_format_i64(v505);
-  v506 = ((oc_str){ " file(s), ", 10 });
-  v507 = oc_str_concat(v740, v506);
-  v508 = main__mod_driver_fn_elapsed(v487);
-  v509 = oc_str_concat(v507, v508);
-  (void)main__mod_driver_fn_vstage(v6, v500, v501, v509);
-  v512 = &((main__mod_loader_fn_Loaded*)v499)->paths;
-  v511 = *(oc_vec**)v512;
-  v513 = v511->len;
-  v514 = (uintptr_t)0;
-  v515 = (v513 == v514);
-  if (v515) {
-    goto b170;
-  } else {
-    goto b172;
-  }
-b170:;
-  v517 = &((main__mod_diag_fn_Diags*)v739)->items;
-  v516 = *(oc_vec**)v517;
-  v518 = v516->len;
-  v519 = (uintptr_t)0;
-  v520 = (v518 > v519);
-  if (v520) {
-    goto b173;
-  } else {
-    goto b175;
-  }
-b172:;
-  v542 = &((main__mod_driver_fn_Options*)v6)->file;
-  v541 = *(oc_str*)v542;
-  v741 = main__mod_path_fn_basename(v541);
-  v540 = v741;
-  v543 = ((oc_str){ ".", 1 });
-  v544 = main__mod_util_fn_str_index(v540, v543);
-  v545 = (int32_t)0;
-  v546 = (v544 >= v545);
-  if (v546) {
-    goto b185;
-  } else {
-    goto b187;
-  }
-b173:;
-  v522 = &((main__mod_loader_fn_Loaded*)v499)->paths;
-  v521 = *(oc_vec**)v522;
-  v524 = &((main__mod_loader_fn_Loaded*)v499)->texts;
-  v523 = *(oc_vec**)v524;
-  v526 = &((main__mod_driver_fn_Options*)v6)->diag_format;
-  v525 = *(oc_str*)v526;
-  v528 = &((main__mod_driver_fn_Options*)v6)->ascii;
-  v527 = *(bool*)v528;
-  v529 = main__mod_driver_fn_color_enabled(v6);
-  (void)main__mod_diag_fn_print_diagnostics(v739, v521, v523, v525, v527, v529);
-  goto b175;
-b175:;
-  v531 = main__mod_diag_fn_has_errors(v739);
-  if (v531) {
-    goto b177;
-  } else {
-    goto b176;
-  }
-b176:;
-  v533 = &((main__mod_driver_fn_Options*)v6)->werror;
-  v532 = *(bool*)v533;
-  if (v532) {
-    goto b178;
-  } else {
-    goto b179;
-  }
-b177:;
-  v537 = true;
-  v538 = v537;
-  goto b181;
-b178:;
-  v534 = main__mod_diag_fn_has_warnings(v739);
-  v536 = v534;
-  goto b180;
-b179:;
-  v535 = false;
-  v536 = v535;
-  goto b180;
-b180:;
-  v538 = v536;
-  goto b181;
-b181:;
-  if (v538) {
-    goto b182;
-  } else {
-    goto b172;
-  }
-b182:;
-  v539 = (int32_t)1;
-  oc_root_pop(&__oc_rf);
-  return v539;
-b185:;
-  v547 = (int32_t)0;
-  v548 = main__mod_util_fn_str_sub(v540, v547, v544);
-  v540 = v548;
-  goto b187;
-b187:;
-  v549 = ((oc_str){ "", 0 });
-  v550 = oc_str_eq(v540, v549);
-  if (v550) {
-    goto b188;
-  } else {
-    goto b190;
-  }
-b188:;
-  v551 = ((oc_str){ "program", 7 });
-  v540 = v551;
-  goto b190;
-b190:;
-  v553 = (main__mod_build_fn_BuildEnv*)0;
-  v552 = v553;
-  v555 = &((main__mod_driver_fn_Options*)v6)->project;
-  v554 = *(main__mod_package_fn_Project**)v555;
-  v556 = (main__mod_package_fn_Project*)0;
-  v557 = (v554 != v556);
-  if (v557) {
-    goto b191;
-  } else {
-    goto b193;
-  }
-b191:;
-  v559 = &((main__mod_driver_fn_Options*)v6)->project;
-  v558 = *(main__mod_package_fn_Project**)v559;
-  v561 = &((main__mod_package_fn_Project*)v558)->manifest;
-  v560 = *(main__mod_manifest_fn_Manifest**)v561;
-  v563 = &((main__mod_driver_fn_Options*)v6)->project;
-  v562 = *(main__mod_package_fn_Project**)v563;
-  v565 = &((main__mod_package_fn_Project*)v562)->root;
-  v564 = *(oc_str*)v565;
-  v567 = &((main__mod_driver_fn_Options*)v6)->target_os;
-  v566 = *(oc_str*)v567;
-  v569 = &((main__mod_driver_fn_Options*)v6)->target_arch;
-  v568 = *(oc_str*)v569;
-  v570 = main__mod_build_fn_env_new(v560, v564, v566, v568);
-  v552 = v570;
-  goto b193;
-b193:;
-  v571 = oc_time_monotonic_ns();
-  v572 = ((oc_str){ "check", 5 });
-  v573 = ((oc_str){ "begin", 5 });
-  v574 = ((oc_str){ "", 0 });
-  (void)main__mod_driver_fn_vstage(v6, v572, v573, v574);
-  v577 = &((main__mod_loader_fn_Loaded*)v499)->module;
-  v576 = *(main__mod_ast_fn_Module**)v577;
-  v579 = &((main__mod_driver_fn_Options*)v6)->target_os;
-  v578 = *(oc_str*)v579;
-  v581 = &((main__mod_driver_fn_Options*)v6)->target_arch;
-  v580 = *(oc_str*)v581;
-  v583 = &((main__mod_loader_fn_Loaded*)v499)->paths;
-  v582 = *(oc_vec**)v583;
-  v585 = &((main__mod_driver_fn_Options*)v6)->run_tests;
-  v584 = *(bool*)v585;
-  v586 = main__mod_driver_fn_color_enabled(v6);
-  v587 = main__mod_checker_fn_check(v576, v540, v578, v580, v582, v739, v584, v586, v552);
-  v588 = ((oc_str){ "check", 5 });
-  v589 = ((oc_str){ "end", 3 });
-  v591 = &((main__mod_diag_fn_Diags*)v739)->items;
-  v590 = *(oc_vec**)v591;
-  v592 = v590->len;
-  v593 = (int64_t)v592;
-  v742 = main__mod_util_fn_format_i64(v593);
-  v594 = ((oc_str){ " diagnostic(s), ", 16 });
-  v595 = oc_str_concat(v742, v594);
-  v596 = main__mod_driver_fn_elapsed(v571);
-  v597 = oc_str_concat(v595, v596);
-  (void)main__mod_driver_fn_vstage(v6, v588, v589, v597);
-  v600 = &((main__mod_diag_fn_Diags*)v739)->items;
-  v599 = *(oc_vec**)v600;
-  v601 = v599->len;
-  v602 = (uintptr_t)0;
-  v603 = (v601 > v602);
-  if (v603) {
-    goto b194;
-  } else {
-    goto b196;
-  }
-b194:;
-  v605 = &((main__mod_loader_fn_Loaded*)v499)->paths;
-  v604 = *(oc_vec**)v605;
-  v607 = &((main__mod_loader_fn_Loaded*)v499)->texts;
-  v606 = *(oc_vec**)v607;
-  v609 = &((main__mod_driver_fn_Options*)v6)->diag_format;
-  v608 = *(oc_str*)v609;
-  v611 = &((main__mod_driver_fn_Options*)v6)->ascii;
-  v610 = *(bool*)v611;
-  v612 = main__mod_driver_fn_color_enabled(v6);
-  (void)main__mod_diag_fn_print_diagnostics(v739, v604, v606, v608, v610, v612);
-  goto b196;
-b196:;
-  v614 = main__mod_diag_fn_has_errors(v739);
-  if (v614) {
-    goto b198;
-  } else {
-    goto b197;
-  }
-b197:;
-  v616 = &((main__mod_driver_fn_Options*)v6)->werror;
-  v615 = *(bool*)v616;
-  if (v615) {
-    goto b199;
-  } else {
-    goto b200;
-  }
-b198:;
-  v620 = true;
-  v621 = v620;
-  goto b202;
-b199:;
-  v617 = main__mod_diag_fn_has_warnings(v739);
-  v619 = v617;
-  goto b201;
-b200:;
-  v618 = false;
-  v619 = v618;
-  goto b201;
-b201:;
-  v621 = v619;
-  goto b202;
-b202:;
-  if (v621) {
-    goto b203;
-  } else {
-    goto b205;
-  }
-b203:;
-  v622 = (int32_t)1;
-  oc_root_pop(&__oc_rf);
-  return v622;
-b205:;
-  v623 = &((main__mod_loader_fn_Loaded*)v499)->module;
-  v624 = (main__mod_ast_fn_Module*)0;
-  *(main__mod_ast_fn_Module**)v623 = v624;
-  v625 = oc_time_monotonic_ns();
-  v626 = ((oc_str){ "lower", 5 });
-  v627 = ((oc_str){ "begin", 5 });
-  v628 = ((oc_str){ "", 0 });
-  (void)main__mod_driver_fn_vstage(v6, v626, v627, v628);
-  v630 = main__mod_ir_fn_lower_program(v587);
-  v631 = (uintptr_t)0;
-  v633 = &((main__mod_program_fn_Program*)v587)->funcs;
-  v632 = *(oc_vec**)v633;
-  v634 = v632->len;
-  v635 = v631;
-  goto b206;
-b206:;
-  v636 = (uintptr_t)1;
-  v637 = (v635 < v634);
-  if (v637) {
-    goto b207;
-  } else {
-    goto b209;
-  }
-b207:;
-  v639 = &((main__mod_program_fn_Program*)v587)->funcs;
-  v638 = *(oc_vec**)v639;
-  if (v635 >= v638->len) oc_bounds_fail();
-  v640 = ((main__mod_typed_fn_TFunction**)((char*)v638->data + OC_HEADER_SIZE))[v635];
-  v641 = &((main__mod_typed_fn_TFunction*)v640)->body;
-  v743 = (uintptr_t)0;
-  v744 = oc_vec_new(sizeof(main__mod_typed_fn_TStmt*), 801, v743);
-  *(oc_vec**)v641 = v744;
-  v643 = &((main__mod_program_fn_Program*)v587)->funcs;
-  v642 = *(oc_vec**)v643;
-  if (v635 >= v642->len) oc_bounds_fail();
-  v644 = ((main__mod_typed_fn_TFunction**)((char*)v642->data + OC_HEADER_SIZE))[v635];
-  v645 = &((main__mod_typed_fn_TFunction*)v644)->params;
-  v745 = (uintptr_t)0;
-  v746 = oc_vec_new(sizeof(main__mod_typed_fn_TParam*), 802, v745);
-  *(oc_vec**)v645 = v746;
-  v647 = &((main__mod_program_fn_Program*)v587)->funcs;
-  v646 = *(oc_vec**)v647;
-  if (v635 >= v646->len) oc_bounds_fail();
-  v648 = ((main__mod_typed_fn_TFunction**)((char*)v646->data + OC_HEADER_SIZE))[v635];
-  v649 = &((main__mod_typed_fn_TFunction*)v648)->generic_args;
-  v650 = (uintptr_t)0;
-  v651 = oc_vec_new(sizeof(int32_t), 803, v650);
-  *(oc_vec**)v649 = v651;
-  v652 = (uintptr_t)(v635 + v636);
-  v635 = v652;
-  goto b206;
-b209:;
-  v653 = ((oc_str){ "lower", 5 });
-  v654 = ((oc_str){ "end", 3 });
-  v656 = &((main__mod_ir_fn_IrModule*)v630)->funcs;
-  v655 = *(oc_vec**)v656;
-  v657 = v655->len;
-  v658 = (int64_t)v657;
-  v747 = main__mod_util_fn_format_i64(v658);
-  v659 = ((oc_str){ " function(s), ", 14 });
-  v660 = oc_str_concat(v747, v659);
-  v661 = main__mod_driver_fn_elapsed(v625);
-  v662 = oc_str_concat(v660, v661);
-  (void)main__mod_driver_fn_vstage(v6, v653, v654, v662);
-  v665 = &((main__mod_driver_fn_Options*)v6)->emit_ir;
-  v664 = *(bool*)v665;
-  if (v664) {
-    goto b210;
-  } else {
-    goto b212;
-  }
-b210:;
-  v667 = &((main__mod_program_fn_Program*)v587)->ts;
-  v666 = *(main__mod_types_fn_TypeStore**)v667;
-  v668 = main__mod_ir_fn_dump(v630, v666);
-  v748 = oc_stdio_write(v668);
-  v670 = (int32_t)0;
-  oc_root_pop(&__oc_rf);
-  return v670;
-b212:;
-  v672 = &((main__mod_loader_fn_Loaded*)v499)->paths;
-  v671 = *(oc_vec**)v672;
-  v674 = &((main__mod_loader_fn_Loaded*)v499)->texts;
-  v673 = *(oc_vec**)v674;
-  v676 = &((main__mod_driver_fn_Options*)v6)->prof;
-  v675 = *(bool*)v676;
-  v677 = main__mod_cgen_fn_emit_c(v587, v630, v671, v673, v675);
-  v679 = &((main__mod_driver_fn_Options*)v6)->src_target;
-  v678 = *(bool*)v679;
-  if (v678) {
-    goto b213;
-  } else {
-    goto b215;
-  }
-b213:;
-  v680 = main__mod_driver_fn_emit_source_bundle(v6, v587, v677);
-  v681 = main__mod_driver_fn_write_source(v6, v680);
-  v682 = (bool)(!v681);
-  if (v682) {
-    goto b216;
-  } else {
-    goto b218;
-  }
-b215:;
-  v686 = &((main__mod_driver_fn_Options*)v6)->emit_c;
-  v685 = *(bool*)v686;
-  if (v685) {
-    goto b219;
-  } else {
-    goto b221;
-  }
-b216:;
-  v683 = (int32_t)1;
-  oc_root_pop(&__oc_rf);
-  return v683;
-b218:;
-  v684 = (int32_t)0;
-  oc_root_pop(&__oc_rf);
-  return v684;
-b219:;
-  v687 = main__mod_driver_fn_write_source(v6, v677);
-  v688 = (bool)(!v687);
-  if (v688) {
-    goto b222;
-  } else {
-    goto b224;
-  }
-b221:;
-  v691 = main__mod_driver_fn_build(v6, v677, v430, v587);
-  oc_root_pop(&__oc_rf);
-  return v691;
-b222:;
-  v689 = (int32_t)1;
-  oc_root_pop(&__oc_rf);
-  return v689;
-b224:;
-  v690 = (int32_t)0;
-  oc_root_pop(&__oc_rf);
-  return v690;
+  return v251;
 }
 
 static void main__mod_driver_fn_ensure_stack(void) {
@@ -21049,7 +19132,7 @@ static void main__mod_driver_fn_ensure_stack(void) {
   oc_root_frame __oc_rf;
   oc_root_push(&__oc_rf, __oc_roots, 1);
   v0 = (uintptr_t)2;
-  v1 = (uint64_t*)oc_mem_alloc(804, v0, sizeof(uint64_t), 1);
+  v1 = (uint64_t*)oc_mem_alloc(799, v0, sizeof(uint64_t), 1);
   v2 = (uintptr_t)0;
   v3 = oc_buf_ptr(v1, v2, sizeof(uint64_t));
   v4 = (uint64_t)0ull;
@@ -21155,7 +19238,7 @@ static oc_vec* main__mod_util_fn_cli_args(void) {
   };
   oc_root_frame __oc_rf;
   oc_root_push(&__oc_rf, __oc_roots, 1);
-  v0 = oc_io_argv(805);
+  v0 = oc_io_argv(800);
   oc_root_pop(&__oc_rf);
   return v0;
 }
@@ -21168,7 +19251,7 @@ static oc_vec* main__mod_env_fn_args(void) {
   };
   oc_root_frame __oc_rf;
   oc_root_push(&__oc_rf, __oc_roots, 1);
-  v0 = oc_io_argv(805);
+  v0 = oc_io_argv(800);
   oc_root_pop(&__oc_rf);
   return v0;
 }
@@ -21184,7 +19267,7 @@ static void main__mod_driver_fn_usage(void) {
   };
   oc_root_frame __oc_rf;
   oc_root_push(&__oc_rf, __oc_roots, 1);
-  v0 = ((oc_str){ "usage: ocelot [command] [flags] [file.oc]\n\n commands:\n     jit             compile quickly and run the ocelot program (default)\n     run             compile and run the ocelot program\n     build           build the program into an executable\n     test            compile and run all `test` blocks\n     prof            compile, run and profile every function\n     emit-c          emit the generated code for the program\n     emit-ir         emit the generated IR code for the program\n     ast             show the parsed syntax tree of the program\n     explain         explain a given error message, or list every error code\n     fmt             format a source file, a directory in place, or stdin with `-`\n     lint            report non-critical lint findings as JSON\n     doc             write HTML documentation for a file or directory\n     ref             write the Ocelot language reference to the current directory\n     lsp             run the language server over stdin/stdout\n     doctor          show detailed environment and toolchain information\n     init [dir]      create ocelot.toml and a starter source file\n     add <url>       add a dependency, or `add ext <url>` for a C/C++/Obj-C package\n     remove <name>   remove a dependency by its base name\n     restore         restore every dependency from its VCS\n     upgrade <name>  re-resolve a dependency and update ocelot.lock\n\n package flags:\n     -rev:<rev>      pin a dependency to a revision, branch, or commit\n     -tag:<tag>      pin a dependency to a tag\n     -vcs:<name>     VCS for an add: git, hg, svn, or veins\n     -profile:name   build profile: dev or release (dev by default)\n     -opt[:0-3]      optimization level; default 0, bare `-opt` means 2\n     -native         add -march=native to the C compiler\n     -name:name      package name for `init`\n     -version:ver    package version for `init`\n     -type:kind      package type for `init`: binary or library\n     -license:spdx   package license for `init`\n     -author:text    package author for `init` (repeatable)\n     -entry:path     entry source file for `init`\n     -ocelot:ver     exact Ocelot version pin for `init`\n     -ocelot-min:ver minimum Ocelot version for `init`\n\n flags:\n     -o:file         the output file; `-o -` also writes to stdout\n     -cc:compiler    the compiler to use for the generated code\n     -l:library      link an extra system library (for example `-l:curl`)\n     -target:os/arch the target os/architecture\n     -src-target:t   cross-compile via C source for target os.arch\n     -threads:b/e    the threading backend\n     -deterministic  static chunking and ordered combination\n     -gc-verify      enable gc verification\n     -prof           instrument functions for profiling\n     -diag:fmt       format of the diagnostics\n     -ascii          force non-unicode, ascii output of diagnostics\n     -color:mode     enable color or not\n     -errtrace       show error traces or not\n     -werror         promote warnings to errors\n     -keep           keep the generated code\n     -w              write fmt output back to the source file\n     -fix            apply lint fixes in place\n     -md             also write Markdown documentation\n     -v              show the Ocelot version and git commit\n     -vv, -vvv       show compiler stage progress\n        ", 3322 });
+  v0 = ((oc_str){ "usage: ocelot [command] [flags] [file.oc]\n\n commands:\n     jit             compile quickly and run the ocelot program (default)\n     run             compile and run the ocelot program\n     build           build the program into an executable\n     test            compile and run all `test` blocks\n     prof            compile, run and profile every function\n     emit-c          emit the generated code for the program\n     emit-ir         emit the generated IR code for the program\n     ast             show the parsed syntax tree of the program\n     explain         explain a given error message, or list every error code\n     fmt             format a source file, a directory in place, or stdin with `-`\n     lint            report non-critical lint findings as JSON\n     doc             write HTML documentation for a file or directory\n     ref             write the Ocelot language reference to the current directory\n     lsp             run the language server over stdin/stdout\n     doctor          show detailed environment and toolchain information\n     init [dir]      create ocelot.toml and a starter source file\n     add <url>       add a dependency, or `add ext <url>` for a C/C++/Obj-C package\n     remove <name>   remove a dependency by its base name\n     restore         restore every dependency from its VCS\n     upgrade <name>  re-resolve a dependency and update ocelot.lock\n\n package flags:\n     -rev:<rev>      pin a dependency to a revision, branch, or commit\n     -tag:<tag>      pin a dependency to a tag\n     -vcs:<name>     VCS for an add: git, hg, svn, or veins\n     -profile:name   build profile: dev or release (dev by default)\n     -opt[:0-3]      optimization level; default 0, bare `-opt` means 2\n     -native         add -march=native to the C compiler\n     -name:name      package name for `init`\n     -version:ver    package version for `init`\n     -type:kind      package type for `init`: binary or library\n     -license:spdx   package license for `init`\n     -author:text    package author for `init` (repeatable)\n     -entry:path     entry source file for `init`\n     -ocelot:ver     exact Ocelot version pin for `init`\n     -ocelot-min:ver minimum Ocelot version for `init`\n\n flags:\n     -o:file         the output file; `-o -` also writes to stdout\n     -cc:compiler    the compiler to use for the generated code\n     -l:library      link an extra system library (for example `-l:curl`)\n     -target:os/arch the target os/architecture\n     -src-target:t   cross-compile via C source for target os.arch\n     -threads:b/e    the threading backend\n     -parallel:n     run test files in parallel (default: CPU count)\n     -deterministic  static chunking and ordered combination\n     -gc-verify      enable gc verification\n     -prof           instrument functions for profiling\n     -diag:fmt       format of the diagnostics\n     -ascii          force non-unicode, ascii output of diagnostics\n     -color:mode     enable color or not\n     -errtrace       show error traces or not\n     -werror         promote warnings to errors\n     -keep           keep the generated code\n     -w              write fmt output back to the source file\n     -fix            apply lint fixes in place\n     -md             also write Markdown documentation\n     -v              show the Ocelot version and git commit\n     -vv, -vvv       show compiler stage progress\n        ", 3391 });
   v3 = oc_stdio_ewriteln(v0);
   oc_root_pop(&__oc_rf);
   return;
@@ -21270,543 +19353,598 @@ static main__mod_driver_fn_Options* main__mod_driver_fn_parse_args(oc_vec* a0) {
   main__mod_package_fn_Project* v47;
   uintptr_t v48;
   oc_vec* v49;
-  main__mod_driver_fn_Options* v50;
-  int32_t v51;
+  bool v50;
+  bool v51;
   int32_t v52;
-  uintptr_t v53;
-  uintptr_t v54;
-  bool v55;
-  uintptr_t v56;
-  oc_str v57;
-  oc_str v58;
+  bool v53;
+  main__mod_driver_fn_Options* v54;
+  int32_t v55;
+  int32_t v56;
+  uintptr_t v57;
+  uintptr_t v58;
   bool v59;
-  oc_str v60;
-  bool v61;
-  bool v62;
+  uintptr_t v60;
+  oc_str v61;
+  oc_str v62;
   bool v63;
   oc_str v64;
   bool v65;
   bool v66;
   bool v67;
-  oc_str* v68;
-  oc_str v69;
+  oc_str v68;
+  bool v69;
   bool v70;
-  oc_str* v71;
-  int32_t v72;
-  int32_t v73;
-  oc_str v74;
+  bool v71;
+  oc_str* v72;
+  oc_str v73;
+  bool v74;
   oc_str* v75;
-  oc_str v76;
-  bool v77;
-  uintptr_t v78;
-  uintptr_t v79;
-  bool v80;
+  int32_t v76;
+  int32_t v77;
+  oc_str v78;
+  oc_str* v79;
+  oc_str v80;
   bool v81;
-  bool v82;
+  uintptr_t v82;
   uintptr_t v83;
-  oc_str v84;
-  oc_str v85;
+  bool v84;
+  bool v85;
   bool v86;
-  bool v87;
-  bool v88;
-  bool* v89;
+  uintptr_t v87;
+  oc_str v88;
+  oc_str v89;
   bool v90;
-  int32_t v91;
-  int32_t v92;
-  oc_str v93;
-  oc_str* v94;
-  oc_str v95;
-  bool v96;
-  bool* v97;
-  bool v98;
+  bool v91;
+  bool v92;
+  bool* v93;
+  bool v94;
+  int32_t v95;
+  int32_t v96;
+  oc_str v97;
+  oc_str* v98;
   oc_str v99;
-  oc_str* v100;
-  oc_str v101;
+  bool v100;
+  bool* v101;
   bool v102;
-  bool* v103;
-  bool v104;
+  oc_str v103;
+  oc_str* v104;
   oc_str v105;
-  oc_str* v106;
-  oc_str v107;
+  bool v106;
+  bool* v107;
   bool v108;
-  bool* v109;
-  bool v110;
+  oc_str v109;
+  oc_str* v110;
   oc_str v111;
-  oc_str* v112;
-  oc_str v113;
+  bool v112;
+  bool* v113;
   bool v114;
-  bool* v115;
-  bool v116;
-  bool v117;
+  oc_str v115;
+  oc_str* v116;
+  oc_str v117;
   bool v118;
-  uintptr_t v119;
-  uintptr_t v120;
+  bool* v119;
+  bool v120;
   bool v121;
-  uintptr_t v122;
-  oc_str v123;
-  oc_vec* v124;
-  oc_vec** v125;
-  int v126;
-  int32_t v127;
-  int32_t v128;
-  oc_str v129;
-  oc_str* v130;
-  oc_str v131;
-  bool v132;
+  bool v122;
+  uintptr_t v123;
+  uintptr_t v124;
+  bool v125;
+  uintptr_t v126;
+  oc_str v127;
+  oc_vec* v128;
+  oc_vec** v129;
+  int v130;
+  int32_t v131;
+  int32_t v132;
   oc_str v133;
-  bool v134;
-  bool v135;
+  oc_str* v134;
+  oc_str v135;
   bool v136;
-  bool v137;
-  int32_t v138;
-  int32_t v139;
-  oc_str v140;
-  oc_str* v141;
-  oc_str v142;
-  bool v143;
+  oc_str v137;
+  bool v138;
+  bool v139;
+  bool v140;
+  bool v141;
+  int32_t v142;
+  int32_t v143;
   oc_str v144;
   oc_str* v145;
   oc_str v146;
   bool v147;
-  bool v148;
-  bool v149;
-  bool v150;
-  oc_str v151;
+  oc_str v148;
+  oc_str* v149;
+  oc_str v150;
+  bool v151;
   bool v152;
   bool v153;
   bool v154;
-  bool v155;
+  oc_str v155;
   bool v156;
-  oc_vec* v157;
-  oc_vec** v158;
-  int v159;
-  int32_t v160;
-  int32_t v161;
-  oc_str v162;
-  oc_str v163;
-  oc_str v164;
-  bool v165;
-  bool v166;
+  bool v157;
+  bool v158;
+  bool v159;
+  bool v160;
+  oc_vec* v161;
+  oc_vec** v162;
+  int v163;
+  int32_t v164;
+  int32_t v165;
+  oc_str v166;
   oc_str v167;
-  int32_t v168;
-  oc_str v169;
+  oc_str v168;
+  bool v169;
   bool v170;
-  int32_t v171;
-  bool v172;
-  bool v173;
+  oc_str v171;
+  int32_t v172;
+  oc_str v173;
   bool v174;
   int32_t v175;
-  oc_str v176;
-  int32_t v177;
-  int32_t v178;
-  uintptr_t v179;
-  int32_t v180;
-  oc_str v181;
-  bool v182;
-  oc_str v183;
-  bool v184;
+  bool v176;
+  bool v177;
+  bool v178;
+  int32_t v179;
+  oc_str v180;
+  int32_t v181;
+  int32_t v182;
+  uintptr_t v183;
+  int32_t v184;
   oc_str v185;
   bool v186;
   oc_str v187;
-  main__mod_driver_fn_Options* v188;
-  oc_str* v189;
-  int32_t v190;
-  int32_t v191;
-  uintptr_t v192;
-  uintptr_t v193;
-  bool v194;
-  oc_str v195;
-  main__mod_driver_fn_Options* v196;
-  int32_t v197;
-  int32_t v198;
-  oc_str* v199;
-  uintptr_t v200;
-  oc_str v201;
-  oc_str v202;
-  bool v203;
-  bool v204;
+  bool v188;
+  oc_str v189;
+  bool v190;
+  oc_str v191;
+  main__mod_driver_fn_Options* v192;
+  oc_str* v193;
+  int32_t v194;
+  int32_t v195;
+  uintptr_t v196;
+  uintptr_t v197;
+  bool v198;
+  oc_str v199;
+  main__mod_driver_fn_Options* v200;
+  int32_t v201;
+  int32_t v202;
+  oc_str* v203;
+  uintptr_t v204;
   oc_str v205;
-  bool v206;
+  oc_str v206;
   bool v207;
   bool v208;
   oc_str v209;
-  main__mod_driver_fn_Options* v210;
-  oc_str* v211;
-  bool* v212;
-  bool v213;
-  oc_str v214;
-  bool v215;
-  bool v216;
+  bool v210;
+  bool v211;
+  bool v212;
+  oc_str v213;
+  main__mod_driver_fn_Options* v214;
+  oc_str* v215;
+  bool* v216;
   bool v217;
-  bool v218;
-  bool* v219;
+  oc_str v218;
+  bool v219;
   bool v220;
-  oc_str v221;
+  bool v221;
   bool v222;
-  bool v223;
-  oc_str v224;
-  bool v225;
+  bool* v223;
+  bool v224;
+  oc_str v225;
   bool v226;
   bool v227;
   oc_str v228;
-  main__mod_driver_fn_Options* v229;
-  int v230;
-  oc_str v231;
-  bool v232;
-  bool v233;
-  oc_str v234;
-  bool v235;
+  bool v229;
+  bool v230;
+  bool v231;
+  oc_str v232;
+  main__mod_driver_fn_Options* v233;
+  int v234;
+  oc_str v235;
   bool v236;
   bool v237;
   oc_str v238;
-  main__mod_driver_fn_Options* v239;
-  int v240;
-  bool* v241;
-  bool v242;
-  oc_str v243;
-  bool v244;
-  bool v245;
-  oc_str v246;
-  bool v247;
+  bool v239;
+  bool v240;
+  bool v241;
+  oc_str v242;
+  main__mod_driver_fn_Options* v243;
+  int v244;
+  bool* v245;
+  bool v246;
+  oc_str v247;
   bool v248;
   bool v249;
   oc_str v250;
-  main__mod_driver_fn_Options* v251;
-  oc_str* v252;
-  oc_str v253;
-  bool v254;
-  bool v255;
-  oc_str v256;
-  bool v257;
+  bool v251;
+  bool v252;
+  bool v253;
+  oc_str v254;
+  main__mod_driver_fn_Options* v255;
+  oc_str* v256;
+  oc_str v257;
   bool v258;
   bool v259;
   oc_str v260;
-  main__mod_driver_fn_Options* v261;
-  oc_str* v262;
-  oc_str v263;
-  bool v264;
-  bool v265;
-  bool v266;
-  bool v267;
-  bool* v268;
+  bool v261;
+  bool v262;
+  bool v263;
+  oc_str v264;
+  main__mod_driver_fn_Options* v265;
+  oc_str* v266;
+  oc_str v267;
+  bool v268;
   bool v269;
-  oc_str v270;
+  bool v270;
   bool v271;
-  bool v272;
+  bool* v272;
   bool v273;
-  bool v274;
-  bool* v275;
+  oc_str v274;
+  bool v275;
   bool v276;
-  oc_str v277;
+  bool v277;
   bool v278;
-  bool v279;
+  bool* v279;
   bool v280;
-  bool v281;
-  bool* v282;
+  oc_str v281;
+  bool v282;
   bool v283;
-  oc_str v284;
+  bool v284;
   bool v285;
-  bool v286;
+  bool* v286;
   bool v287;
-  bool v288;
-  bool* v289;
+  oc_str v288;
+  bool v289;
   bool v290;
-  oc_str v291;
+  bool v291;
   bool v292;
-  bool v293;
+  bool* v293;
   bool v294;
-  bool v295;
-  bool* v296;
+  oc_str v295;
+  bool v296;
   bool v297;
-  oc_str v298;
+  bool v298;
   bool v299;
-  bool v300;
+  bool* v300;
   bool v301;
-  bool v302;
-  bool* v303;
+  oc_str v302;
+  bool v303;
   bool v304;
-  oc_str v305;
+  bool v305;
   bool v306;
-  bool v307;
-  oc_str v308;
-  bool v309;
+  bool* v307;
+  bool v308;
+  oc_str v309;
   bool v310;
   bool v311;
   oc_str v312;
-  main__mod_driver_fn_Options* v313;
-  oc_str* v314;
-  oc_str v315;
-  bool v316;
-  bool v317;
-  bool v318;
-  bool v319;
-  bool* v320;
+  bool v313;
+  bool v314;
+  bool v315;
+  oc_str v316;
+  main__mod_driver_fn_Options* v317;
+  oc_str* v318;
+  oc_str v319;
+  bool v320;
   bool v321;
-  oc_str v322;
+  bool v322;
   bool v323;
-  int32_t* v324;
-  int32_t v325;
-  bool* v326;
+  bool* v324;
+  bool v325;
+  oc_str v326;
   bool v327;
-  uintptr_t v328;
-  uintptr_t v329;
-  bool v330;
-  oc_str* v331;
+  bool* v328;
+  bool v329;
+  oc_str v330;
+  bool v331;
   oc_str v332;
-  uint8_t* v333;
-  uintptr_t v334;
-  uint8_t* v335;
-  uint8_t v336;
-  uint8_t v337;
-  bool v338;
-  uint8_t v339;
-  bool v340;
+  main__mod_driver_fn_Options* v333;
+  int32_t v334;
+  int32_t v335;
+  uint8_t* v336;
+  uintptr_t v337;
+  uintptr_t v338;
+  uintptr_t v339;
+  uintptr_t v340;
   bool v341;
-  bool v342;
-  oc_str* v343;
-  oc_str v344;
-  int32_t* v345;
+  uint8_t* v342;
+  uint8_t v343;
+  uint8_t v344;
+  bool v345;
   uint8_t v346;
-  uint8_t v347;
-  int32_t v348;
-  int32_t v349;
-  int32_t* v350;
-  int32_t v351;
-  bool v352;
-  oc_str* v353;
-  oc_str v354;
-  oc_str v355;
-  bool v356;
-  bool v357;
-  oc_str v358;
+  bool v347;
+  bool v348;
+  bool v349;
+  oc_str* v350;
+  oc_str v351;
+  int32_t v352;
+  int32_t v353;
+  uint8_t v354;
+  uint8_t v355;
+  int32_t v356;
+  int32_t v357;
+  int32_t v358;
   bool v359;
-  bool v360;
-  bool v361;
-  oc_str v362;
-  main__mod_driver_fn_Options* v363;
-  oc_vec* v364;
-  oc_vec** v365;
-  int v366;
-  oc_str v367;
-  bool v368;
-  bool v369;
+  oc_str* v360;
+  oc_str v361;
+  uintptr_t v362;
+  int32_t v363;
+  bool v364;
+  oc_str* v365;
+  oc_str v366;
+  int32_t* v367;
+  int32_t* v368;
+  int32_t v369;
   oc_str v370;
   bool v371;
   bool v372;
   bool v373;
-  oc_str v374;
-  main__mod_driver_fn_Options* v375;
-  oc_str* v376;
-  bool* v377;
+  bool v374;
+  bool* v375;
+  bool v376;
+  oc_str v377;
   bool v378;
-  oc_str v379;
-  bool v380;
-  bool v381;
+  int32_t* v379;
+  int32_t v380;
+  bool* v381;
   bool v382;
-  bool v383;
-  bool* v384;
+  uintptr_t v383;
+  uintptr_t v384;
   bool v385;
-  oc_str v386;
-  bool v387;
-  bool v388;
-  bool v389;
-  bool v390;
-  bool* v391;
-  bool v392;
-  oc_str v393;
-  bool v394;
+  oc_str* v386;
+  oc_str v387;
+  uint8_t* v388;
+  uintptr_t v389;
+  uint8_t* v390;
+  uint8_t v391;
+  uint8_t v392;
+  bool v393;
+  uint8_t v394;
   bool v395;
   bool v396;
   bool v397;
-  bool* v398;
-  bool v399;
-  oc_str v400;
-  bool v401;
-  oc_str v402;
-  oc_str* v403;
-  oc_str v404;
-  bool v405;
-  oc_str v406;
-  oc_str* v407;
-  oc_str v408;
-  bool v409;
-  bool v410;
-  oc_str* v411;
-  oc_str v412;
-  oc_str* v413;
-  oc_str v414;
-  oc_str v415;
+  oc_str* v398;
+  oc_str v399;
+  int32_t* v400;
+  uint8_t v401;
+  uint8_t v402;
+  int32_t v403;
+  int32_t v404;
+  int32_t* v405;
+  int32_t v406;
+  bool v407;
+  oc_str* v408;
+  oc_str v409;
+  oc_str v410;
+  bool v411;
+  bool v412;
+  oc_str v413;
+  bool v414;
+  bool v415;
   bool v416;
-  bool v417;
-  bool v418;
-  bool v419;
-  bool* v420;
-  bool v421;
+  oc_str v417;
+  main__mod_driver_fn_Options* v418;
+  oc_vec* v419;
+  oc_vec** v420;
+  int v421;
   oc_str v422;
   bool v423;
-  oc_str v424;
-  bool v425;
-  oc_str v426;
-  main__mod_driver_fn_Options* v427;
-  oc_str* v428;
-  bool* v429;
-  bool v430;
-  oc_str v431;
-  bool v432;
+  bool v424;
+  oc_str v425;
+  bool v426;
+  bool v427;
+  bool v428;
+  oc_str v429;
+  main__mod_driver_fn_Options* v430;
+  oc_str* v431;
+  bool* v432;
   bool v433;
   oc_str v434;
   bool v435;
   bool v436;
   bool v437;
-  oc_str v438;
-  main__mod_driver_fn_Options* v439;
-  oc_str* v440;
+  bool v438;
+  bool* v439;
+  bool v440;
   oc_str v441;
   bool v442;
   bool v443;
-  oc_str v444;
+  bool v444;
   bool v445;
-  bool v446;
+  bool* v446;
   bool v447;
   oc_str v448;
-  main__mod_driver_fn_Options* v449;
-  oc_str* v450;
-  oc_str v451;
+  bool v449;
+  bool v450;
+  bool v451;
   bool v452;
-  bool v453;
-  oc_str v454;
-  bool v455;
+  bool* v453;
+  bool v454;
+  oc_str v455;
   bool v456;
-  bool v457;
-  oc_str v458;
-  main__mod_driver_fn_Options* v459;
-  oc_str* v460;
+  oc_str v457;
+  oc_str* v458;
+  oc_str v459;
+  bool v460;
   oc_str v461;
-  bool v462;
-  bool v463;
-  oc_str v464;
+  oc_str* v462;
+  oc_str v463;
+  bool v464;
   bool v465;
-  bool v466;
-  bool v467;
-  oc_str v468;
-  main__mod_driver_fn_Options* v469;
-  oc_str* v470;
-  oc_str v471;
+  oc_str* v466;
+  oc_str v467;
+  oc_str* v468;
+  oc_str v469;
+  oc_str v470;
+  bool v471;
   bool v472;
   bool v473;
-  oc_str v474;
-  bool v475;
+  bool v474;
+  bool* v475;
   bool v476;
-  bool v477;
-  oc_str v478;
-  main__mod_driver_fn_Options* v479;
-  oc_str* v480;
+  oc_str v477;
+  bool v478;
+  oc_str v479;
+  bool v480;
   oc_str v481;
-  bool v482;
-  bool v483;
-  oc_str v484;
+  main__mod_driver_fn_Options* v482;
+  oc_str* v483;
+  bool* v484;
   bool v485;
-  bool v486;
+  oc_str v486;
   bool v487;
-  oc_str v488;
-  main__mod_driver_fn_Options* v489;
-  oc_str* v490;
-  oc_str v491;
+  bool v488;
+  oc_str v489;
+  bool v490;
+  bool v491;
   bool v492;
-  bool v493;
-  oc_str v494;
-  bool v495;
-  bool v496;
+  oc_str v493;
+  main__mod_driver_fn_Options* v494;
+  oc_str* v495;
+  oc_str v496;
   bool v497;
-  oc_str v498;
-  main__mod_driver_fn_Options* v499;
-  oc_vec* v500;
-  oc_vec** v501;
-  int v502;
+  bool v498;
+  oc_str v499;
+  bool v500;
+  bool v501;
+  bool v502;
   oc_str v503;
-  bool v504;
-  bool v505;
+  main__mod_driver_fn_Options* v504;
+  oc_str* v505;
   oc_str v506;
   bool v507;
   bool v508;
-  bool v509;
-  oc_str v510;
-  main__mod_driver_fn_Options* v511;
-  oc_str* v512;
+  oc_str v509;
+  bool v510;
+  bool v511;
+  bool v512;
   oc_str v513;
-  bool v514;
-  bool v515;
+  main__mod_driver_fn_Options* v514;
+  oc_str* v515;
   oc_str v516;
   bool v517;
   bool v518;
-  bool v519;
-  oc_str v520;
-  main__mod_driver_fn_Options* v521;
-  oc_str* v522;
+  oc_str v519;
+  bool v520;
+  bool v521;
+  bool v522;
   oc_str v523;
-  bool v524;
-  bool v525;
+  main__mod_driver_fn_Options* v524;
+  oc_str* v525;
   oc_str v526;
   bool v527;
   bool v528;
-  bool v529;
-  oc_str v530;
-  main__mod_driver_fn_Options* v531;
-  oc_str* v532;
+  oc_str v529;
+  bool v530;
+  bool v531;
+  bool v532;
   oc_str v533;
-  bool v534;
-  bool v535;
-  bool v536;
+  main__mod_driver_fn_Options* v534;
+  oc_str* v535;
+  oc_str v536;
   bool v537;
-  int32_t v538;
-  int32_t* v539;
-  int32_t v540;
+  bool v538;
+  oc_str v539;
+  bool v540;
   bool v541;
-  int32_t* v542;
-  int32_t v543;
-  oc_str v544;
-  bool v545;
-  bool v546;
+  bool v542;
+  oc_str v543;
+  main__mod_driver_fn_Options* v544;
+  oc_str* v545;
+  oc_str v546;
   bool v547;
   bool v548;
-  int32_t v549;
-  int32_t* v550;
-  int32_t v551;
+  oc_str v549;
+  bool v550;
+  bool v551;
   bool v552;
-  int32_t* v553;
-  int32_t v554;
-  oc_str v555;
-  bool v556;
-  oc_str* v557;
+  oc_str v553;
+  main__mod_driver_fn_Options* v554;
+  oc_vec* v555;
+  oc_vec** v556;
+  int v557;
   oc_str v558;
-  oc_str v559;
-  oc_str v560;
+  bool v559;
+  bool v560;
   oc_str v561;
-  oc_str v562;
-  oc_str* v563;
-  oc_str v564;
-  bool v565;
-  oc_str v566;
+  bool v562;
+  bool v563;
+  bool v564;
+  oc_str v565;
+  main__mod_driver_fn_Options* v566;
   oc_str* v567;
   oc_str v568;
   bool v569;
   bool v570;
-  bool v571;
-  oc_str* v572;
-  oc_str v573;
-  oc_str* v574;
+  oc_str v571;
+  bool v572;
+  bool v573;
+  bool v574;
   oc_str v575;
-  bool v576;
+  main__mod_driver_fn_Options* v576;
   oc_str* v577;
-  oc_str* v578;
-  oc_str v579;
-  oc_str v580;
+  oc_str v578;
+  bool v579;
+  bool v580;
   oc_str v581;
-  oc_str v582;
-  int32_t v583;
-  int32_t v584;
+  bool v582;
+  bool v583;
+  bool v584;
   oc_str v585;
-  oc_str v586;
+  main__mod_driver_fn_Options* v586;
+  oc_str* v587;
+  oc_str v588;
+  bool v589;
+  bool v590;
+  bool v591;
+  bool v592;
+  int32_t v593;
+  int32_t* v594;
+  int32_t v595;
+  bool v596;
+  int32_t* v597;
+  int32_t v598;
+  oc_str v599;
+  bool v600;
+  bool v601;
+  bool v602;
+  bool v603;
+  int32_t v604;
+  int32_t* v605;
+  int32_t v606;
+  bool v607;
+  int32_t* v608;
+  int32_t v609;
+  oc_str v610;
+  bool v611;
+  oc_str* v612;
+  oc_str v613;
+  oc_str v614;
+  oc_str v615;
+  oc_str v616;
+  oc_str v617;
+  oc_str* v618;
+  oc_str v619;
+  bool v620;
+  oc_str v621;
+  oc_str* v622;
+  oc_str v623;
+  bool v624;
+  bool v625;
+  bool v626;
+  oc_str* v627;
+  oc_str v628;
+  oc_str* v629;
+  oc_str v630;
+  bool v631;
+  oc_str* v632;
+  oc_str* v633;
+  oc_str v634;
+  oc_str v635;
+  oc_str v636;
+  oc_str v637;
+  int32_t v638;
+  int32_t v639;
+  oc_str v640;
+  oc_str v641;
   memset((void*)&v1, 0, sizeof(v1));
   memset((void*)&v2, 0, sizeof(v2));
   memset((void*)&v3, 0, sizeof(v3));
@@ -21831,244 +19969,259 @@ static main__mod_driver_fn_Options* main__mod_driver_fn_parse_args(oc_vec* a0) {
   memset((void*)&v44, 0, sizeof(v44));
   v47 = 0;
   v49 = 0;
-  v50 = 0;
-  memset((void*)&v57, 0, sizeof(v57));
-  memset((void*)&v58, 0, sizeof(v58));
-  memset((void*)&v60, 0, sizeof(v60));
+  v54 = 0;
+  memset((void*)&v61, 0, sizeof(v61));
+  memset((void*)&v62, 0, sizeof(v62));
   memset((void*)&v64, 0, sizeof(v64));
-  v68 = 0;
-  memset((void*)&v69, 0, sizeof(v69));
-  v71 = 0;
-  memset((void*)&v74, 0, sizeof(v74));
+  memset((void*)&v68, 0, sizeof(v68));
+  v72 = 0;
+  memset((void*)&v73, 0, sizeof(v73));
   v75 = 0;
-  memset((void*)&v76, 0, sizeof(v76));
-  memset((void*)&v84, 0, sizeof(v84));
-  memset((void*)&v85, 0, sizeof(v85));
-  v89 = 0;
-  memset((void*)&v93, 0, sizeof(v93));
-  v94 = 0;
-  memset((void*)&v95, 0, sizeof(v95));
-  v97 = 0;
+  memset((void*)&v78, 0, sizeof(v78));
+  v79 = 0;
+  memset((void*)&v80, 0, sizeof(v80));
+  memset((void*)&v88, 0, sizeof(v88));
+  memset((void*)&v89, 0, sizeof(v89));
+  v93 = 0;
+  memset((void*)&v97, 0, sizeof(v97));
+  v98 = 0;
   memset((void*)&v99, 0, sizeof(v99));
-  v100 = 0;
-  memset((void*)&v101, 0, sizeof(v101));
-  v103 = 0;
+  v101 = 0;
+  memset((void*)&v103, 0, sizeof(v103));
+  v104 = 0;
   memset((void*)&v105, 0, sizeof(v105));
-  v106 = 0;
-  memset((void*)&v107, 0, sizeof(v107));
-  v109 = 0;
+  v107 = 0;
+  memset((void*)&v109, 0, sizeof(v109));
+  v110 = 0;
   memset((void*)&v111, 0, sizeof(v111));
-  v112 = 0;
-  memset((void*)&v113, 0, sizeof(v113));
-  v115 = 0;
-  memset((void*)&v123, 0, sizeof(v123));
-  v124 = 0;
-  v125 = 0;
-  memset((void*)&v129, 0, sizeof(v129));
-  v130 = 0;
-  memset((void*)&v131, 0, sizeof(v131));
+  v113 = 0;
+  memset((void*)&v115, 0, sizeof(v115));
+  v116 = 0;
+  memset((void*)&v117, 0, sizeof(v117));
+  v119 = 0;
+  memset((void*)&v127, 0, sizeof(v127));
+  v128 = 0;
+  v129 = 0;
   memset((void*)&v133, 0, sizeof(v133));
-  memset((void*)&v140, 0, sizeof(v140));
-  v141 = 0;
-  memset((void*)&v142, 0, sizeof(v142));
+  v134 = 0;
+  memset((void*)&v135, 0, sizeof(v135));
+  memset((void*)&v137, 0, sizeof(v137));
   memset((void*)&v144, 0, sizeof(v144));
   v145 = 0;
   memset((void*)&v146, 0, sizeof(v146));
-  memset((void*)&v151, 0, sizeof(v151));
-  v157 = 0;
-  v158 = 0;
-  memset((void*)&v162, 0, sizeof(v162));
-  memset((void*)&v163, 0, sizeof(v163));
-  memset((void*)&v164, 0, sizeof(v164));
+  memset((void*)&v148, 0, sizeof(v148));
+  v149 = 0;
+  memset((void*)&v150, 0, sizeof(v150));
+  memset((void*)&v155, 0, sizeof(v155));
+  v161 = 0;
+  v162 = 0;
+  memset((void*)&v166, 0, sizeof(v166));
   memset((void*)&v167, 0, sizeof(v167));
-  memset((void*)&v169, 0, sizeof(v169));
-  memset((void*)&v176, 0, sizeof(v176));
-  memset((void*)&v181, 0, sizeof(v181));
-  memset((void*)&v183, 0, sizeof(v183));
+  memset((void*)&v168, 0, sizeof(v168));
+  memset((void*)&v171, 0, sizeof(v171));
+  memset((void*)&v173, 0, sizeof(v173));
+  memset((void*)&v180, 0, sizeof(v180));
   memset((void*)&v185, 0, sizeof(v185));
   memset((void*)&v187, 0, sizeof(v187));
-  v188 = 0;
-  v189 = 0;
-  memset((void*)&v195, 0, sizeof(v195));
-  v196 = 0;
-  v199 = 0;
-  memset((void*)&v201, 0, sizeof(v201));
-  memset((void*)&v202, 0, sizeof(v202));
+  memset((void*)&v189, 0, sizeof(v189));
+  memset((void*)&v191, 0, sizeof(v191));
+  v192 = 0;
+  v193 = 0;
+  memset((void*)&v199, 0, sizeof(v199));
+  v200 = 0;
+  v203 = 0;
   memset((void*)&v205, 0, sizeof(v205));
+  memset((void*)&v206, 0, sizeof(v206));
   memset((void*)&v209, 0, sizeof(v209));
-  v210 = 0;
-  v211 = 0;
-  v212 = 0;
-  memset((void*)&v214, 0, sizeof(v214));
-  v219 = 0;
-  memset((void*)&v221, 0, sizeof(v221));
-  memset((void*)&v224, 0, sizeof(v224));
+  memset((void*)&v213, 0, sizeof(v213));
+  v214 = 0;
+  v215 = 0;
+  v216 = 0;
+  memset((void*)&v218, 0, sizeof(v218));
+  v223 = 0;
+  memset((void*)&v225, 0, sizeof(v225));
   memset((void*)&v228, 0, sizeof(v228));
-  v229 = 0;
-  memset((void*)&v231, 0, sizeof(v231));
-  memset((void*)&v234, 0, sizeof(v234));
+  memset((void*)&v232, 0, sizeof(v232));
+  v233 = 0;
+  memset((void*)&v235, 0, sizeof(v235));
   memset((void*)&v238, 0, sizeof(v238));
-  v239 = 0;
-  v241 = 0;
-  memset((void*)&v243, 0, sizeof(v243));
-  memset((void*)&v246, 0, sizeof(v246));
+  memset((void*)&v242, 0, sizeof(v242));
+  v243 = 0;
+  v245 = 0;
+  memset((void*)&v247, 0, sizeof(v247));
   memset((void*)&v250, 0, sizeof(v250));
-  v251 = 0;
-  v252 = 0;
-  memset((void*)&v253, 0, sizeof(v253));
-  memset((void*)&v256, 0, sizeof(v256));
+  memset((void*)&v254, 0, sizeof(v254));
+  v255 = 0;
+  v256 = 0;
+  memset((void*)&v257, 0, sizeof(v257));
   memset((void*)&v260, 0, sizeof(v260));
-  v261 = 0;
-  v262 = 0;
-  memset((void*)&v263, 0, sizeof(v263));
-  v268 = 0;
-  memset((void*)&v270, 0, sizeof(v270));
-  v275 = 0;
-  memset((void*)&v277, 0, sizeof(v277));
-  v282 = 0;
-  memset((void*)&v284, 0, sizeof(v284));
-  v289 = 0;
-  memset((void*)&v291, 0, sizeof(v291));
-  v296 = 0;
-  memset((void*)&v298, 0, sizeof(v298));
-  v303 = 0;
-  memset((void*)&v305, 0, sizeof(v305));
-  memset((void*)&v308, 0, sizeof(v308));
+  memset((void*)&v264, 0, sizeof(v264));
+  v265 = 0;
+  v266 = 0;
+  memset((void*)&v267, 0, sizeof(v267));
+  v272 = 0;
+  memset((void*)&v274, 0, sizeof(v274));
+  v279 = 0;
+  memset((void*)&v281, 0, sizeof(v281));
+  v286 = 0;
+  memset((void*)&v288, 0, sizeof(v288));
+  v293 = 0;
+  memset((void*)&v295, 0, sizeof(v295));
+  v300 = 0;
+  memset((void*)&v302, 0, sizeof(v302));
+  v307 = 0;
+  memset((void*)&v309, 0, sizeof(v309));
   memset((void*)&v312, 0, sizeof(v312));
-  v313 = 0;
-  v314 = 0;
-  memset((void*)&v315, 0, sizeof(v315));
-  v320 = 0;
-  memset((void*)&v322, 0, sizeof(v322));
+  memset((void*)&v316, 0, sizeof(v316));
+  v317 = 0;
+  v318 = 0;
+  memset((void*)&v319, 0, sizeof(v319));
   v324 = 0;
-  v326 = 0;
-  v331 = 0;
+  memset((void*)&v326, 0, sizeof(v326));
+  v328 = 0;
+  memset((void*)&v330, 0, sizeof(v330));
   memset((void*)&v332, 0, sizeof(v332));
-  v343 = 0;
-  memset((void*)&v344, 0, sizeof(v344));
-  v345 = 0;
+  v333 = 0;
   v350 = 0;
-  v353 = 0;
-  memset((void*)&v354, 0, sizeof(v354));
-  memset((void*)&v355, 0, sizeof(v355));
-  memset((void*)&v358, 0, sizeof(v358));
-  memset((void*)&v362, 0, sizeof(v362));
-  v363 = 0;
-  v364 = 0;
+  memset((void*)&v351, 0, sizeof(v351));
+  v360 = 0;
+  memset((void*)&v361, 0, sizeof(v361));
   v365 = 0;
-  memset((void*)&v367, 0, sizeof(v367));
+  memset((void*)&v366, 0, sizeof(v366));
+  v367 = 0;
+  v368 = 0;
   memset((void*)&v370, 0, sizeof(v370));
-  memset((void*)&v374, 0, sizeof(v374));
   v375 = 0;
-  v376 = 0;
-  v377 = 0;
-  memset((void*)&v379, 0, sizeof(v379));
-  v384 = 0;
-  memset((void*)&v386, 0, sizeof(v386));
-  v391 = 0;
-  memset((void*)&v393, 0, sizeof(v393));
+  memset((void*)&v377, 0, sizeof(v377));
+  v379 = 0;
+  v381 = 0;
+  v386 = 0;
+  memset((void*)&v387, 0, sizeof(v387));
   v398 = 0;
-  memset((void*)&v400, 0, sizeof(v400));
-  memset((void*)&v402, 0, sizeof(v402));
-  v403 = 0;
-  memset((void*)&v404, 0, sizeof(v404));
-  memset((void*)&v406, 0, sizeof(v406));
-  v407 = 0;
-  memset((void*)&v408, 0, sizeof(v408));
-  v411 = 0;
-  memset((void*)&v412, 0, sizeof(v412));
-  v413 = 0;
-  memset((void*)&v414, 0, sizeof(v414));
-  memset((void*)&v415, 0, sizeof(v415));
+  memset((void*)&v399, 0, sizeof(v399));
+  v400 = 0;
+  v405 = 0;
+  v408 = 0;
+  memset((void*)&v409, 0, sizeof(v409));
+  memset((void*)&v410, 0, sizeof(v410));
+  memset((void*)&v413, 0, sizeof(v413));
+  memset((void*)&v417, 0, sizeof(v417));
+  v418 = 0;
+  v419 = 0;
   v420 = 0;
   memset((void*)&v422, 0, sizeof(v422));
-  memset((void*)&v424, 0, sizeof(v424));
-  memset((void*)&v426, 0, sizeof(v426));
-  v427 = 0;
-  v428 = 0;
-  v429 = 0;
-  memset((void*)&v431, 0, sizeof(v431));
+  memset((void*)&v425, 0, sizeof(v425));
+  memset((void*)&v429, 0, sizeof(v429));
+  v430 = 0;
+  v431 = 0;
+  v432 = 0;
   memset((void*)&v434, 0, sizeof(v434));
-  memset((void*)&v438, 0, sizeof(v438));
   v439 = 0;
-  v440 = 0;
   memset((void*)&v441, 0, sizeof(v441));
-  memset((void*)&v444, 0, sizeof(v444));
+  v446 = 0;
   memset((void*)&v448, 0, sizeof(v448));
-  v449 = 0;
-  v450 = 0;
-  memset((void*)&v451, 0, sizeof(v451));
-  memset((void*)&v454, 0, sizeof(v454));
-  memset((void*)&v458, 0, sizeof(v458));
-  v459 = 0;
-  v460 = 0;
+  v453 = 0;
+  memset((void*)&v455, 0, sizeof(v455));
+  memset((void*)&v457, 0, sizeof(v457));
+  v458 = 0;
+  memset((void*)&v459, 0, sizeof(v459));
   memset((void*)&v461, 0, sizeof(v461));
-  memset((void*)&v464, 0, sizeof(v464));
-  memset((void*)&v468, 0, sizeof(v468));
-  v469 = 0;
-  v470 = 0;
-  memset((void*)&v471, 0, sizeof(v471));
-  memset((void*)&v474, 0, sizeof(v474));
-  memset((void*)&v478, 0, sizeof(v478));
-  v479 = 0;
-  v480 = 0;
+  v462 = 0;
+  memset((void*)&v463, 0, sizeof(v463));
+  v466 = 0;
+  memset((void*)&v467, 0, sizeof(v467));
+  v468 = 0;
+  memset((void*)&v469, 0, sizeof(v469));
+  memset((void*)&v470, 0, sizeof(v470));
+  v475 = 0;
+  memset((void*)&v477, 0, sizeof(v477));
+  memset((void*)&v479, 0, sizeof(v479));
   memset((void*)&v481, 0, sizeof(v481));
-  memset((void*)&v484, 0, sizeof(v484));
-  memset((void*)&v488, 0, sizeof(v488));
-  v489 = 0;
-  v490 = 0;
-  memset((void*)&v491, 0, sizeof(v491));
-  memset((void*)&v494, 0, sizeof(v494));
-  memset((void*)&v498, 0, sizeof(v498));
-  v499 = 0;
-  v500 = 0;
-  v501 = 0;
+  v482 = 0;
+  v483 = 0;
+  v484 = 0;
+  memset((void*)&v486, 0, sizeof(v486));
+  memset((void*)&v489, 0, sizeof(v489));
+  memset((void*)&v493, 0, sizeof(v493));
+  v494 = 0;
+  v495 = 0;
+  memset((void*)&v496, 0, sizeof(v496));
+  memset((void*)&v499, 0, sizeof(v499));
   memset((void*)&v503, 0, sizeof(v503));
+  v504 = 0;
+  v505 = 0;
   memset((void*)&v506, 0, sizeof(v506));
-  memset((void*)&v510, 0, sizeof(v510));
-  v511 = 0;
-  v512 = 0;
+  memset((void*)&v509, 0, sizeof(v509));
   memset((void*)&v513, 0, sizeof(v513));
+  v514 = 0;
+  v515 = 0;
   memset((void*)&v516, 0, sizeof(v516));
-  memset((void*)&v520, 0, sizeof(v520));
-  v521 = 0;
-  v522 = 0;
+  memset((void*)&v519, 0, sizeof(v519));
   memset((void*)&v523, 0, sizeof(v523));
+  v524 = 0;
+  v525 = 0;
   memset((void*)&v526, 0, sizeof(v526));
-  memset((void*)&v530, 0, sizeof(v530));
-  v531 = 0;
-  v532 = 0;
+  memset((void*)&v529, 0, sizeof(v529));
   memset((void*)&v533, 0, sizeof(v533));
-  v539 = 0;
-  v542 = 0;
-  memset((void*)&v544, 0, sizeof(v544));
-  v550 = 0;
-  v553 = 0;
-  memset((void*)&v555, 0, sizeof(v555));
-  v557 = 0;
+  v534 = 0;
+  v535 = 0;
+  memset((void*)&v536, 0, sizeof(v536));
+  memset((void*)&v539, 0, sizeof(v539));
+  memset((void*)&v543, 0, sizeof(v543));
+  v544 = 0;
+  v545 = 0;
+  memset((void*)&v546, 0, sizeof(v546));
+  memset((void*)&v549, 0, sizeof(v549));
+  memset((void*)&v553, 0, sizeof(v553));
+  v554 = 0;
+  v555 = 0;
+  v556 = 0;
   memset((void*)&v558, 0, sizeof(v558));
-  memset((void*)&v559, 0, sizeof(v559));
-  memset((void*)&v560, 0, sizeof(v560));
   memset((void*)&v561, 0, sizeof(v561));
-  memset((void*)&v562, 0, sizeof(v562));
-  v563 = 0;
-  memset((void*)&v564, 0, sizeof(v564));
-  memset((void*)&v566, 0, sizeof(v566));
+  memset((void*)&v565, 0, sizeof(v565));
+  v566 = 0;
   v567 = 0;
   memset((void*)&v568, 0, sizeof(v568));
-  v572 = 0;
-  memset((void*)&v573, 0, sizeof(v573));
-  v574 = 0;
+  memset((void*)&v571, 0, sizeof(v571));
   memset((void*)&v575, 0, sizeof(v575));
+  v576 = 0;
   v577 = 0;
-  v578 = 0;
-  memset((void*)&v579, 0, sizeof(v579));
-  memset((void*)&v580, 0, sizeof(v580));
+  memset((void*)&v578, 0, sizeof(v578));
   memset((void*)&v581, 0, sizeof(v581));
-  memset((void*)&v582, 0, sizeof(v582));
   memset((void*)&v585, 0, sizeof(v585));
-  memset((void*)&v586, 0, sizeof(v586));
-  oc_root_entry __oc_roots[262] = {
+  v586 = 0;
+  v587 = 0;
+  memset((void*)&v588, 0, sizeof(v588));
+  v594 = 0;
+  v597 = 0;
+  memset((void*)&v599, 0, sizeof(v599));
+  v605 = 0;
+  v608 = 0;
+  memset((void*)&v610, 0, sizeof(v610));
+  v612 = 0;
+  memset((void*)&v613, 0, sizeof(v613));
+  memset((void*)&v614, 0, sizeof(v614));
+  memset((void*)&v615, 0, sizeof(v615));
+  memset((void*)&v616, 0, sizeof(v616));
+  memset((void*)&v617, 0, sizeof(v617));
+  v618 = 0;
+  memset((void*)&v619, 0, sizeof(v619));
+  memset((void*)&v621, 0, sizeof(v621));
+  v622 = 0;
+  memset((void*)&v623, 0, sizeof(v623));
+  v627 = 0;
+  memset((void*)&v628, 0, sizeof(v628));
+  v629 = 0;
+  memset((void*)&v630, 0, sizeof(v630));
+  v632 = 0;
+  v633 = 0;
+  memset((void*)&v634, 0, sizeof(v634));
+  memset((void*)&v635, 0, sizeof(v635));
+  memset((void*)&v636, 0, sizeof(v636));
+  memset((void*)&v637, 0, sizeof(v637));
+  memset((void*)&v640, 0, sizeof(v640));
+  memset((void*)&v641, 0, sizeof(v641));
+  oc_root_entry __oc_roots[277] = {
     { (void*)&v0, OC_ROOT_REF },
     { (void*)&v1, 7 },
     { (void*)&v2, 7 },
@@ -22094,246 +20247,261 @@ static main__mod_driver_fn_Options* main__mod_driver_fn_parse_args(oc_vec* a0) {
     { (void*)&v44, 7 },
     { (void*)&v47, OC_ROOT_REF },
     { (void*)&v49, OC_ROOT_REF },
-    { (void*)&v50, OC_ROOT_REF },
-    { (void*)&v57, 7 },
-    { (void*)&v58, 7 },
-    { (void*)&v60, 7 },
+    { (void*)&v54, OC_ROOT_REF },
+    { (void*)&v61, 7 },
+    { (void*)&v62, 7 },
     { (void*)&v64, 7 },
-    { (void*)&v68, OC_ROOT_REF },
-    { (void*)&v69, 7 },
-    { (void*)&v71, OC_ROOT_REF },
-    { (void*)&v74, 7 },
+    { (void*)&v68, 7 },
+    { (void*)&v72, OC_ROOT_REF },
+    { (void*)&v73, 7 },
     { (void*)&v75, OC_ROOT_REF },
-    { (void*)&v76, 7 },
-    { (void*)&v84, 7 },
-    { (void*)&v85, 7 },
-    { (void*)&v89, OC_ROOT_REF },
-    { (void*)&v93, 7 },
-    { (void*)&v94, OC_ROOT_REF },
-    { (void*)&v95, 7 },
-    { (void*)&v97, OC_ROOT_REF },
+    { (void*)&v78, 7 },
+    { (void*)&v79, OC_ROOT_REF },
+    { (void*)&v80, 7 },
+    { (void*)&v88, 7 },
+    { (void*)&v89, 7 },
+    { (void*)&v93, OC_ROOT_REF },
+    { (void*)&v97, 7 },
+    { (void*)&v98, OC_ROOT_REF },
     { (void*)&v99, 7 },
-    { (void*)&v100, OC_ROOT_REF },
-    { (void*)&v101, 7 },
-    { (void*)&v103, OC_ROOT_REF },
+    { (void*)&v101, OC_ROOT_REF },
+    { (void*)&v103, 7 },
+    { (void*)&v104, OC_ROOT_REF },
     { (void*)&v105, 7 },
-    { (void*)&v106, OC_ROOT_REF },
-    { (void*)&v107, 7 },
-    { (void*)&v109, OC_ROOT_REF },
+    { (void*)&v107, OC_ROOT_REF },
+    { (void*)&v109, 7 },
+    { (void*)&v110, OC_ROOT_REF },
     { (void*)&v111, 7 },
-    { (void*)&v112, OC_ROOT_REF },
-    { (void*)&v113, 7 },
-    { (void*)&v115, OC_ROOT_REF },
-    { (void*)&v123, 7 },
-    { (void*)&v124, OC_ROOT_REF },
-    { (void*)&v125, OC_ROOT_REF },
-    { (void*)&v129, 7 },
-    { (void*)&v130, OC_ROOT_REF },
-    { (void*)&v131, 7 },
+    { (void*)&v113, OC_ROOT_REF },
+    { (void*)&v115, 7 },
+    { (void*)&v116, OC_ROOT_REF },
+    { (void*)&v117, 7 },
+    { (void*)&v119, OC_ROOT_REF },
+    { (void*)&v127, 7 },
+    { (void*)&v128, OC_ROOT_REF },
+    { (void*)&v129, OC_ROOT_REF },
     { (void*)&v133, 7 },
-    { (void*)&v140, 7 },
-    { (void*)&v141, OC_ROOT_REF },
-    { (void*)&v142, 7 },
+    { (void*)&v134, OC_ROOT_REF },
+    { (void*)&v135, 7 },
+    { (void*)&v137, 7 },
     { (void*)&v144, 7 },
     { (void*)&v145, OC_ROOT_REF },
     { (void*)&v146, 7 },
-    { (void*)&v151, 7 },
-    { (void*)&v157, OC_ROOT_REF },
-    { (void*)&v158, OC_ROOT_REF },
-    { (void*)&v162, 7 },
-    { (void*)&v163, 7 },
-    { (void*)&v164, 7 },
+    { (void*)&v148, 7 },
+    { (void*)&v149, OC_ROOT_REF },
+    { (void*)&v150, 7 },
+    { (void*)&v155, 7 },
+    { (void*)&v161, OC_ROOT_REF },
+    { (void*)&v162, OC_ROOT_REF },
+    { (void*)&v166, 7 },
     { (void*)&v167, 7 },
-    { (void*)&v169, 7 },
-    { (void*)&v176, 7 },
-    { (void*)&v181, 7 },
-    { (void*)&v183, 7 },
+    { (void*)&v168, 7 },
+    { (void*)&v171, 7 },
+    { (void*)&v173, 7 },
+    { (void*)&v180, 7 },
     { (void*)&v185, 7 },
     { (void*)&v187, 7 },
-    { (void*)&v188, OC_ROOT_REF },
-    { (void*)&v189, OC_ROOT_REF },
-    { (void*)&v195, 7 },
-    { (void*)&v196, OC_ROOT_REF },
-    { (void*)&v199, OC_ROOT_REF },
-    { (void*)&v201, 7 },
-    { (void*)&v202, 7 },
+    { (void*)&v189, 7 },
+    { (void*)&v191, 7 },
+    { (void*)&v192, OC_ROOT_REF },
+    { (void*)&v193, OC_ROOT_REF },
+    { (void*)&v199, 7 },
+    { (void*)&v200, OC_ROOT_REF },
+    { (void*)&v203, OC_ROOT_REF },
     { (void*)&v205, 7 },
+    { (void*)&v206, 7 },
     { (void*)&v209, 7 },
-    { (void*)&v210, OC_ROOT_REF },
-    { (void*)&v211, OC_ROOT_REF },
-    { (void*)&v212, OC_ROOT_REF },
-    { (void*)&v214, 7 },
-    { (void*)&v219, OC_ROOT_REF },
-    { (void*)&v221, 7 },
-    { (void*)&v224, 7 },
+    { (void*)&v213, 7 },
+    { (void*)&v214, OC_ROOT_REF },
+    { (void*)&v215, OC_ROOT_REF },
+    { (void*)&v216, OC_ROOT_REF },
+    { (void*)&v218, 7 },
+    { (void*)&v223, OC_ROOT_REF },
+    { (void*)&v225, 7 },
     { (void*)&v228, 7 },
-    { (void*)&v229, OC_ROOT_REF },
-    { (void*)&v231, 7 },
-    { (void*)&v234, 7 },
+    { (void*)&v232, 7 },
+    { (void*)&v233, OC_ROOT_REF },
+    { (void*)&v235, 7 },
     { (void*)&v238, 7 },
-    { (void*)&v239, OC_ROOT_REF },
-    { (void*)&v241, OC_ROOT_REF },
-    { (void*)&v243, 7 },
-    { (void*)&v246, 7 },
+    { (void*)&v242, 7 },
+    { (void*)&v243, OC_ROOT_REF },
+    { (void*)&v245, OC_ROOT_REF },
+    { (void*)&v247, 7 },
     { (void*)&v250, 7 },
-    { (void*)&v251, OC_ROOT_REF },
-    { (void*)&v252, OC_ROOT_REF },
-    { (void*)&v253, 7 },
-    { (void*)&v256, 7 },
+    { (void*)&v254, 7 },
+    { (void*)&v255, OC_ROOT_REF },
+    { (void*)&v256, OC_ROOT_REF },
+    { (void*)&v257, 7 },
     { (void*)&v260, 7 },
-    { (void*)&v261, OC_ROOT_REF },
-    { (void*)&v262, OC_ROOT_REF },
-    { (void*)&v263, 7 },
-    { (void*)&v268, OC_ROOT_REF },
-    { (void*)&v270, 7 },
-    { (void*)&v275, OC_ROOT_REF },
-    { (void*)&v277, 7 },
-    { (void*)&v282, OC_ROOT_REF },
-    { (void*)&v284, 7 },
-    { (void*)&v289, OC_ROOT_REF },
-    { (void*)&v291, 7 },
-    { (void*)&v296, OC_ROOT_REF },
-    { (void*)&v298, 7 },
-    { (void*)&v303, OC_ROOT_REF },
-    { (void*)&v305, 7 },
-    { (void*)&v308, 7 },
+    { (void*)&v264, 7 },
+    { (void*)&v265, OC_ROOT_REF },
+    { (void*)&v266, OC_ROOT_REF },
+    { (void*)&v267, 7 },
+    { (void*)&v272, OC_ROOT_REF },
+    { (void*)&v274, 7 },
+    { (void*)&v279, OC_ROOT_REF },
+    { (void*)&v281, 7 },
+    { (void*)&v286, OC_ROOT_REF },
+    { (void*)&v288, 7 },
+    { (void*)&v293, OC_ROOT_REF },
+    { (void*)&v295, 7 },
+    { (void*)&v300, OC_ROOT_REF },
+    { (void*)&v302, 7 },
+    { (void*)&v307, OC_ROOT_REF },
+    { (void*)&v309, 7 },
     { (void*)&v312, 7 },
-    { (void*)&v313, OC_ROOT_REF },
-    { (void*)&v314, OC_ROOT_REF },
-    { (void*)&v315, 7 },
-    { (void*)&v320, OC_ROOT_REF },
-    { (void*)&v322, 7 },
+    { (void*)&v316, 7 },
+    { (void*)&v317, OC_ROOT_REF },
+    { (void*)&v318, OC_ROOT_REF },
+    { (void*)&v319, 7 },
     { (void*)&v324, OC_ROOT_REF },
-    { (void*)&v326, OC_ROOT_REF },
-    { (void*)&v331, OC_ROOT_REF },
+    { (void*)&v326, 7 },
+    { (void*)&v328, OC_ROOT_REF },
+    { (void*)&v330, 7 },
     { (void*)&v332, 7 },
-    { (void*)&v343, OC_ROOT_REF },
-    { (void*)&v344, 7 },
-    { (void*)&v345, OC_ROOT_REF },
+    { (void*)&v333, OC_ROOT_REF },
     { (void*)&v350, OC_ROOT_REF },
-    { (void*)&v353, OC_ROOT_REF },
-    { (void*)&v354, 7 },
-    { (void*)&v355, 7 },
-    { (void*)&v358, 7 },
-    { (void*)&v362, 7 },
-    { (void*)&v363, OC_ROOT_REF },
-    { (void*)&v364, OC_ROOT_REF },
+    { (void*)&v351, 7 },
+    { (void*)&v360, OC_ROOT_REF },
+    { (void*)&v361, 7 },
     { (void*)&v365, OC_ROOT_REF },
-    { (void*)&v367, 7 },
+    { (void*)&v366, 7 },
+    { (void*)&v367, OC_ROOT_REF },
+    { (void*)&v368, OC_ROOT_REF },
     { (void*)&v370, 7 },
-    { (void*)&v374, 7 },
     { (void*)&v375, OC_ROOT_REF },
-    { (void*)&v376, OC_ROOT_REF },
-    { (void*)&v377, OC_ROOT_REF },
-    { (void*)&v379, 7 },
-    { (void*)&v384, OC_ROOT_REF },
-    { (void*)&v386, 7 },
-    { (void*)&v391, OC_ROOT_REF },
-    { (void*)&v393, 7 },
+    { (void*)&v377, 7 },
+    { (void*)&v379, OC_ROOT_REF },
+    { (void*)&v381, OC_ROOT_REF },
+    { (void*)&v386, OC_ROOT_REF },
+    { (void*)&v387, 7 },
     { (void*)&v398, OC_ROOT_REF },
-    { (void*)&v400, 7 },
-    { (void*)&v402, 7 },
-    { (void*)&v403, OC_ROOT_REF },
-    { (void*)&v404, 7 },
-    { (void*)&v406, 7 },
-    { (void*)&v407, OC_ROOT_REF },
-    { (void*)&v408, 7 },
-    { (void*)&v411, OC_ROOT_REF },
-    { (void*)&v412, 7 },
-    { (void*)&v413, OC_ROOT_REF },
-    { (void*)&v414, 7 },
-    { (void*)&v415, 7 },
+    { (void*)&v399, 7 },
+    { (void*)&v400, OC_ROOT_REF },
+    { (void*)&v405, OC_ROOT_REF },
+    { (void*)&v408, OC_ROOT_REF },
+    { (void*)&v409, 7 },
+    { (void*)&v410, 7 },
+    { (void*)&v413, 7 },
+    { (void*)&v417, 7 },
+    { (void*)&v418, OC_ROOT_REF },
+    { (void*)&v419, OC_ROOT_REF },
     { (void*)&v420, OC_ROOT_REF },
     { (void*)&v422, 7 },
-    { (void*)&v424, 7 },
-    { (void*)&v426, 7 },
-    { (void*)&v427, OC_ROOT_REF },
-    { (void*)&v428, OC_ROOT_REF },
-    { (void*)&v429, OC_ROOT_REF },
-    { (void*)&v431, 7 },
+    { (void*)&v425, 7 },
+    { (void*)&v429, 7 },
+    { (void*)&v430, OC_ROOT_REF },
+    { (void*)&v431, OC_ROOT_REF },
+    { (void*)&v432, OC_ROOT_REF },
     { (void*)&v434, 7 },
-    { (void*)&v438, 7 },
     { (void*)&v439, OC_ROOT_REF },
-    { (void*)&v440, OC_ROOT_REF },
     { (void*)&v441, 7 },
-    { (void*)&v444, 7 },
+    { (void*)&v446, OC_ROOT_REF },
     { (void*)&v448, 7 },
-    { (void*)&v449, OC_ROOT_REF },
-    { (void*)&v450, OC_ROOT_REF },
-    { (void*)&v451, 7 },
-    { (void*)&v454, 7 },
-    { (void*)&v458, 7 },
-    { (void*)&v459, OC_ROOT_REF },
-    { (void*)&v460, OC_ROOT_REF },
+    { (void*)&v453, OC_ROOT_REF },
+    { (void*)&v455, 7 },
+    { (void*)&v457, 7 },
+    { (void*)&v458, OC_ROOT_REF },
+    { (void*)&v459, 7 },
     { (void*)&v461, 7 },
-    { (void*)&v464, 7 },
-    { (void*)&v468, 7 },
-    { (void*)&v469, OC_ROOT_REF },
-    { (void*)&v470, OC_ROOT_REF },
-    { (void*)&v471, 7 },
-    { (void*)&v474, 7 },
-    { (void*)&v478, 7 },
-    { (void*)&v479, OC_ROOT_REF },
-    { (void*)&v480, OC_ROOT_REF },
+    { (void*)&v462, OC_ROOT_REF },
+    { (void*)&v463, 7 },
+    { (void*)&v466, OC_ROOT_REF },
+    { (void*)&v467, 7 },
+    { (void*)&v468, OC_ROOT_REF },
+    { (void*)&v469, 7 },
+    { (void*)&v470, 7 },
+    { (void*)&v475, OC_ROOT_REF },
+    { (void*)&v477, 7 },
+    { (void*)&v479, 7 },
     { (void*)&v481, 7 },
-    { (void*)&v484, 7 },
-    { (void*)&v488, 7 },
-    { (void*)&v489, OC_ROOT_REF },
-    { (void*)&v490, OC_ROOT_REF },
-    { (void*)&v491, 7 },
-    { (void*)&v494, 7 },
-    { (void*)&v498, 7 },
-    { (void*)&v499, OC_ROOT_REF },
-    { (void*)&v500, OC_ROOT_REF },
-    { (void*)&v501, OC_ROOT_REF },
+    { (void*)&v482, OC_ROOT_REF },
+    { (void*)&v483, OC_ROOT_REF },
+    { (void*)&v484, OC_ROOT_REF },
+    { (void*)&v486, 7 },
+    { (void*)&v489, 7 },
+    { (void*)&v493, 7 },
+    { (void*)&v494, OC_ROOT_REF },
+    { (void*)&v495, OC_ROOT_REF },
+    { (void*)&v496, 7 },
+    { (void*)&v499, 7 },
     { (void*)&v503, 7 },
+    { (void*)&v504, OC_ROOT_REF },
+    { (void*)&v505, OC_ROOT_REF },
     { (void*)&v506, 7 },
-    { (void*)&v510, 7 },
-    { (void*)&v511, OC_ROOT_REF },
-    { (void*)&v512, OC_ROOT_REF },
+    { (void*)&v509, 7 },
     { (void*)&v513, 7 },
+    { (void*)&v514, OC_ROOT_REF },
+    { (void*)&v515, OC_ROOT_REF },
     { (void*)&v516, 7 },
-    { (void*)&v520, 7 },
-    { (void*)&v521, OC_ROOT_REF },
-    { (void*)&v522, OC_ROOT_REF },
+    { (void*)&v519, 7 },
     { (void*)&v523, 7 },
+    { (void*)&v524, OC_ROOT_REF },
+    { (void*)&v525, OC_ROOT_REF },
     { (void*)&v526, 7 },
-    { (void*)&v530, 7 },
-    { (void*)&v531, OC_ROOT_REF },
-    { (void*)&v532, OC_ROOT_REF },
+    { (void*)&v529, 7 },
     { (void*)&v533, 7 },
-    { (void*)&v539, OC_ROOT_REF },
-    { (void*)&v542, OC_ROOT_REF },
-    { (void*)&v544, 7 },
-    { (void*)&v550, OC_ROOT_REF },
-    { (void*)&v553, OC_ROOT_REF },
-    { (void*)&v555, 7 },
-    { (void*)&v557, OC_ROOT_REF },
+    { (void*)&v534, OC_ROOT_REF },
+    { (void*)&v535, OC_ROOT_REF },
+    { (void*)&v536, 7 },
+    { (void*)&v539, 7 },
+    { (void*)&v543, 7 },
+    { (void*)&v544, OC_ROOT_REF },
+    { (void*)&v545, OC_ROOT_REF },
+    { (void*)&v546, 7 },
+    { (void*)&v549, 7 },
+    { (void*)&v553, 7 },
+    { (void*)&v554, OC_ROOT_REF },
+    { (void*)&v555, OC_ROOT_REF },
+    { (void*)&v556, OC_ROOT_REF },
     { (void*)&v558, 7 },
-    { (void*)&v559, 7 },
-    { (void*)&v560, 7 },
     { (void*)&v561, 7 },
-    { (void*)&v562, 7 },
-    { (void*)&v563, OC_ROOT_REF },
-    { (void*)&v564, 7 },
-    { (void*)&v566, 7 },
+    { (void*)&v565, 7 },
+    { (void*)&v566, OC_ROOT_REF },
     { (void*)&v567, OC_ROOT_REF },
     { (void*)&v568, 7 },
-    { (void*)&v572, OC_ROOT_REF },
-    { (void*)&v573, 7 },
-    { (void*)&v574, OC_ROOT_REF },
+    { (void*)&v571, 7 },
     { (void*)&v575, 7 },
+    { (void*)&v576, OC_ROOT_REF },
     { (void*)&v577, OC_ROOT_REF },
-    { (void*)&v578, OC_ROOT_REF },
-    { (void*)&v579, 7 },
-    { (void*)&v580, 7 },
+    { (void*)&v578, 7 },
     { (void*)&v581, 7 },
-    { (void*)&v582, 7 },
     { (void*)&v585, 7 },
-    { (void*)&v586, 7 },
+    { (void*)&v586, OC_ROOT_REF },
+    { (void*)&v587, OC_ROOT_REF },
+    { (void*)&v588, 7 },
+    { (void*)&v594, OC_ROOT_REF },
+    { (void*)&v597, OC_ROOT_REF },
+    { (void*)&v599, 7 },
+    { (void*)&v605, OC_ROOT_REF },
+    { (void*)&v608, OC_ROOT_REF },
+    { (void*)&v610, 7 },
+    { (void*)&v612, OC_ROOT_REF },
+    { (void*)&v613, 7 },
+    { (void*)&v614, 7 },
+    { (void*)&v615, 7 },
+    { (void*)&v616, 7 },
+    { (void*)&v617, 7 },
+    { (void*)&v618, OC_ROOT_REF },
+    { (void*)&v619, 7 },
+    { (void*)&v621, 7 },
+    { (void*)&v622, OC_ROOT_REF },
+    { (void*)&v623, 7 },
+    { (void*)&v627, OC_ROOT_REF },
+    { (void*)&v628, 7 },
+    { (void*)&v629, OC_ROOT_REF },
+    { (void*)&v630, 7 },
+    { (void*)&v632, OC_ROOT_REF },
+    { (void*)&v633, OC_ROOT_REF },
+    { (void*)&v634, 7 },
+    { (void*)&v635, 7 },
+    { (void*)&v636, 7 },
+    { (void*)&v637, 7 },
+    { (void*)&v640, 7 },
+    { (void*)&v641, 7 },
   };
   oc_root_frame __oc_rf;
-  oc_root_push(&__oc_rf, __oc_roots, 262);
+  oc_root_push(&__oc_rf, __oc_roots, 277);
   v0 = a0;
   v1 = ((oc_str){ "jit", 3 });
   v2 = ((oc_str){ "", 0 });
@@ -22344,8 +20512,8 @@ static main__mod_driver_fn_Options* main__mod_driver_fn_parse_args(oc_vec* a0) {
   v7 = false;
   v8 = false;
   v9 = false;
-  v585 = ((oc_str){ "darwin", 6 });
-  v586 = ((oc_str){ "arm64", 5 });
+  v640 = ((oc_str){ "darwin", 6 });
+  v641 = ((oc_str){ "arm64", 5 });
   v10 = ((oc_str){ "pretty", 6 });
   v11 = ((oc_str){ "auto", 4 });
   v12 = false;
@@ -22367,7 +20535,7 @@ static main__mod_driver_fn_Options* main__mod_driver_fn_parse_args(oc_vec* a0) {
   v28 = false;
   v29 = false;
   v30 = (uintptr_t)0;
-  v31 = oc_vec_new(sizeof(oc_str), 805, v30);
+  v31 = oc_vec_new(sizeof(oc_str), 800, v30);
   v32 = ((oc_str){ "", 0 });
   v33 = ((oc_str){ "", 0 });
   v34 = ((oc_str){ "", 0 });
@@ -22377,7 +20545,7 @@ static main__mod_driver_fn_Options* main__mod_driver_fn_parse_args(oc_vec* a0) {
   v38 = ((oc_str){ "", 0 });
   v39 = ((oc_str){ "", 0 });
   v40 = (uintptr_t)0;
-  v41 = oc_vec_new(sizeof(oc_str), 805, v40);
+  v41 = oc_vec_new(sizeof(oc_str), 800, v40);
   v42 = ((oc_str){ "", 0 });
   v43 = ((oc_str){ "", 0 });
   v44 = ((oc_str){ "", 0 });
@@ -22385,1808 +20553,1968 @@ static main__mod_driver_fn_Options* main__mod_driver_fn_parse_args(oc_vec* a0) {
   v46 = false;
   v47 = (main__mod_package_fn_Project*)0;
   v48 = (uintptr_t)0;
-  v49 = oc_vec_new(sizeof(oc_str), 805, v48);
-  v50 = (main__mod_driver_fn_Options*)oc_alloc(8);
-  v50->cmd = v1;
-  v50->file = v2;
-  v50->output = v3;
-  v50->cc = v4;
-  v50->keep = v5;
-  v50->run_tests = v6;
-  v50->emit_ir = v7;
-  v50->emit_c = v8;
-  v50->src_target = v9;
-  v50->target_os = v585;
-  v50->target_arch = v586;
-  v50->diag_format = v10;
-  v50->color = v11;
-  v50->ascii = v12;
-  v50->werror = v13;
-  v50->deterministic = v14;
-  v50->gc_verify = v15;
-  v50->threads = v16;
-  v50->native = v17;
-  v50->opt = v18;
-  v50->profile_name = v19;
-  v50->write = v20;
-  v50->fix = v21;
-  v50->markdown = v22;
-  v50->version = v23;
-  v50->verbose = v24;
-  v50->explain = v25;
-  v50->err = v26;
-  v50->cc_set = v27;
-  v50->profile_set = v28;
-  v50->opt_set = v29;
-  v50->libs = v31;
-  v50->rev = v32;
-  v50->tag = v33;
-  v50->vcs = v34;
-  v50->external = v35;
-  v50->init_name = v36;
-  v50->init_version = v37;
-  v50->init_type = v38;
-  v50->init_license = v39;
-  v50->init_authors = v41;
-  v50->init_entry = v42;
-  v50->ocelot_pin = v43;
-  v50->ocelot_min_pin = v44;
-  v50->prof = v45;
-  v50->errtrace = v46;
-  v50->project = v47;
-  v50->program_args = v49;
-  v52 = (int32_t)1;
-  v51 = v52;
-  v53 = (uintptr_t)v51;
-  v54 = v0->len;
-  v55 = (v53 < v54);
-  if (v55) {
+  v49 = oc_vec_new(sizeof(oc_str), 800, v48);
+  v50 = false;
+  v51 = false;
+  v52 = (int32_t)0;
+  v53 = false;
+  v54 = (main__mod_driver_fn_Options*)oc_alloc(8);
+  v54->cmd = v1;
+  v54->file = v2;
+  v54->output = v3;
+  v54->cc = v4;
+  v54->keep = v5;
+  v54->run_tests = v6;
+  v54->emit_ir = v7;
+  v54->emit_c = v8;
+  v54->src_target = v9;
+  v54->target_os = v640;
+  v54->target_arch = v641;
+  v54->diag_format = v10;
+  v54->color = v11;
+  v54->ascii = v12;
+  v54->werror = v13;
+  v54->deterministic = v14;
+  v54->gc_verify = v15;
+  v54->threads = v16;
+  v54->native = v17;
+  v54->opt = v18;
+  v54->profile_name = v19;
+  v54->write = v20;
+  v54->fix = v21;
+  v54->markdown = v22;
+  v54->version = v23;
+  v54->verbose = v24;
+  v54->explain = v25;
+  v54->err = v26;
+  v54->cc_set = v27;
+  v54->profile_set = v28;
+  v54->opt_set = v29;
+  v54->libs = v31;
+  v54->rev = v32;
+  v54->tag = v33;
+  v54->vcs = v34;
+  v54->external = v35;
+  v54->init_name = v36;
+  v54->init_version = v37;
+  v54->init_type = v38;
+  v54->init_license = v39;
+  v54->init_authors = v41;
+  v54->init_entry = v42;
+  v54->ocelot_pin = v43;
+  v54->ocelot_min_pin = v44;
+  v54->prof = v45;
+  v54->errtrace = v46;
+  v54->project = v47;
+  v54->program_args = v49;
+  v54->test_batch = v50;
+  v54->parallel = v51;
+  v54->parallel_workers = v52;
+  v54->target_set = v53;
+  v56 = (int32_t)1;
+  v55 = v56;
+  v57 = (uintptr_t)v55;
+  v58 = v0->len;
+  v59 = (v57 < v58);
+  if (v59) {
     goto b1;
   } else {
     goto b3;
   }
 b1:;
-  v56 = (uintptr_t)v51;
-  if (v56 >= v0->len) oc_bounds_fail();
-  v57 = ((oc_str*)((char*)v0->data + OC_HEADER_SIZE))[v56];
-  v58 = ((oc_str){ "help", 4 });
-  v59 = oc_str_eq(v57, v58);
-  if (v59) {
+  v60 = (uintptr_t)v55;
+  if (v60 >= v0->len) oc_bounds_fail();
+  v61 = ((oc_str*)((char*)v0->data + OC_HEADER_SIZE))[v60];
+  v62 = ((oc_str){ "help", 4 });
+  v63 = oc_str_eq(v61, v62);
+  if (v63) {
     goto b5;
   } else {
     goto b4;
   }
 b3:;
-  v75 = &((main__mod_driver_fn_Options*)v50)->cmd;
-  v74 = *(oc_str*)v75;
-  v76 = ((oc_str){ "add", 3 });
-  v77 = oc_str_eq(v74, v76);
-  if (v77) {
+  v79 = &((main__mod_driver_fn_Options*)v54)->cmd;
+  v78 = *(oc_str*)v79;
+  v80 = ((oc_str){ "add", 3 });
+  v81 = oc_str_eq(v78, v80);
+  if (v81) {
     goto b16;
   } else {
     goto b17;
   }
 b4:;
-  v60 = ((oc_str){ "-h", 2 });
-  v61 = oc_str_eq(v57, v60);
-  v63 = v61;
+  v64 = ((oc_str){ "-h", 2 });
+  v65 = oc_str_eq(v61, v64);
+  v67 = v65;
   goto b6;
 b5:;
-  v62 = true;
-  v63 = v62;
+  v66 = true;
+  v67 = v66;
   goto b6;
 b6:;
-  if (v63) {
+  if (v67) {
     goto b8;
   } else {
     goto b7;
   }
 b7:;
-  v64 = ((oc_str){ "-help", 5 });
-  v65 = oc_str_eq(v57, v64);
-  v67 = v65;
+  v68 = ((oc_str){ "-help", 5 });
+  v69 = oc_str_eq(v61, v68);
+  v71 = v69;
   goto b9;
 b8:;
-  v66 = true;
-  v67 = v66;
+  v70 = true;
+  v71 = v70;
   goto b9;
 b9:;
-  if (v67) {
+  if (v71) {
     goto b10;
   } else {
     goto b12;
   }
 b10:;
-  v68 = &((main__mod_driver_fn_Options*)v50)->cmd;
-  v69 = ((oc_str){ "help", 4 });
-  *(oc_str*)v68 = v69;
+  v72 = &((main__mod_driver_fn_Options*)v54)->cmd;
+  v73 = ((oc_str){ "help", 4 });
+  *(oc_str*)v72 = v73;
   oc_root_pop(&__oc_rf);
-  return v50;
+  return v54;
 b12:;
-  v70 = main__mod_driver_fn_is_command(v57);
-  if (v70) {
+  v74 = main__mod_driver_fn_is_command(v61);
+  if (v74) {
     goto b13;
   } else {
     goto b3;
   }
 b13:;
-  v71 = &((main__mod_driver_fn_Options*)v50)->cmd;
-  *(oc_str*)v71 = v57;
-  v72 = (int32_t)1;
-  v73 = (int32_t)(v51 + v72);
-  v51 = v73;
+  v75 = &((main__mod_driver_fn_Options*)v54)->cmd;
+  *(oc_str*)v75 = v61;
+  v76 = (int32_t)1;
+  v77 = (int32_t)(v55 + v76);
+  v55 = v77;
   goto b3;
 b16:;
-  v78 = (uintptr_t)v51;
-  v79 = v0->len;
-  v80 = (v78 < v79);
-  v82 = v80;
+  v82 = (uintptr_t)v55;
+  v83 = v0->len;
+  v84 = (v82 < v83);
+  v86 = v84;
   goto b18;
 b17:;
-  v81 = false;
-  v82 = v81;
+  v85 = false;
+  v86 = v85;
   goto b18;
 b18:;
-  if (v82) {
+  if (v86) {
     goto b19;
   } else {
     goto b20;
   }
 b19:;
-  v83 = (uintptr_t)v51;
-  if (v83 >= v0->len) oc_bounds_fail();
-  v84 = ((oc_str*)((char*)v0->data + OC_HEADER_SIZE))[v83];
-  v85 = ((oc_str){ "ext", 3 });
-  v86 = oc_str_eq(v84, v85);
-  v88 = v86;
+  v87 = (uintptr_t)v55;
+  if (v87 >= v0->len) oc_bounds_fail();
+  v88 = ((oc_str*)((char*)v0->data + OC_HEADER_SIZE))[v87];
+  v89 = ((oc_str){ "ext", 3 });
+  v90 = oc_str_eq(v88, v89);
+  v92 = v90;
   goto b21;
 b20:;
-  v87 = false;
-  v88 = v87;
+  v91 = false;
+  v92 = v91;
   goto b21;
 b21:;
-  if (v88) {
+  if (v92) {
     goto b22;
   } else {
     goto b24;
   }
 b22:;
-  v89 = &((main__mod_driver_fn_Options*)v50)->external;
-  v90 = true;
-  *(bool*)v89 = v90;
-  v91 = (int32_t)1;
-  v92 = (int32_t)(v51 + v91);
-  v51 = v92;
+  v93 = &((main__mod_driver_fn_Options*)v54)->external;
+  v94 = true;
+  *(bool*)v93 = v94;
+  v95 = (int32_t)1;
+  v96 = (int32_t)(v55 + v95);
+  v55 = v96;
   goto b24;
 b24:;
-  v94 = &((main__mod_driver_fn_Options*)v50)->cmd;
-  v93 = *(oc_str*)v94;
-  v95 = ((oc_str){ "test", 4 });
-  v96 = oc_str_eq(v93, v95);
-  if (v96) {
+  v98 = &((main__mod_driver_fn_Options*)v54)->cmd;
+  v97 = *(oc_str*)v98;
+  v99 = ((oc_str){ "test", 4 });
+  v100 = oc_str_eq(v97, v99);
+  if (v100) {
     goto b25;
   } else {
     goto b27;
   }
 b25:;
-  v97 = &((main__mod_driver_fn_Options*)v50)->run_tests;
-  v98 = true;
-  *(bool*)v97 = v98;
+  v101 = &((main__mod_driver_fn_Options*)v54)->run_tests;
+  v102 = true;
+  *(bool*)v101 = v102;
   goto b27;
 b27:;
-  v100 = &((main__mod_driver_fn_Options*)v50)->cmd;
-  v99 = *(oc_str*)v100;
-  v101 = ((oc_str){ "emit-c", 6 });
-  v102 = oc_str_eq(v99, v101);
-  if (v102) {
+  v104 = &((main__mod_driver_fn_Options*)v54)->cmd;
+  v103 = *(oc_str*)v104;
+  v105 = ((oc_str){ "emit-c", 6 });
+  v106 = oc_str_eq(v103, v105);
+  if (v106) {
     goto b28;
   } else {
     goto b30;
   }
 b28:;
-  v103 = &((main__mod_driver_fn_Options*)v50)->emit_c;
-  v104 = true;
-  *(bool*)v103 = v104;
+  v107 = &((main__mod_driver_fn_Options*)v54)->emit_c;
+  v108 = true;
+  *(bool*)v107 = v108;
   goto b30;
 b30:;
-  v106 = &((main__mod_driver_fn_Options*)v50)->cmd;
-  v105 = *(oc_str*)v106;
-  v107 = ((oc_str){ "emit-ir", 7 });
-  v108 = oc_str_eq(v105, v107);
-  if (v108) {
+  v110 = &((main__mod_driver_fn_Options*)v54)->cmd;
+  v109 = *(oc_str*)v110;
+  v111 = ((oc_str){ "emit-ir", 7 });
+  v112 = oc_str_eq(v109, v111);
+  if (v112) {
     goto b31;
   } else {
     goto b33;
   }
 b31:;
-  v109 = &((main__mod_driver_fn_Options*)v50)->emit_ir;
-  v110 = true;
-  *(bool*)v109 = v110;
+  v113 = &((main__mod_driver_fn_Options*)v54)->emit_ir;
+  v114 = true;
+  *(bool*)v113 = v114;
   goto b33;
 b33:;
-  v112 = &((main__mod_driver_fn_Options*)v50)->cmd;
-  v111 = *(oc_str*)v112;
-  v113 = ((oc_str){ "prof", 4 });
-  v114 = oc_str_eq(v111, v113);
-  if (v114) {
+  v116 = &((main__mod_driver_fn_Options*)v54)->cmd;
+  v115 = *(oc_str*)v116;
+  v117 = ((oc_str){ "prof", 4 });
+  v118 = oc_str_eq(v115, v117);
+  if (v118) {
     goto b34;
   } else {
     goto b36;
   }
 b34:;
-  v115 = &((main__mod_driver_fn_Options*)v50)->prof;
-  v116 = true;
-  *(bool*)v115 = v116;
+  v119 = &((main__mod_driver_fn_Options*)v54)->prof;
+  v120 = true;
+  *(bool*)v119 = v120;
   goto b36;
 b36:;
-  v118 = false;
-  v117 = v118;
+  v122 = false;
+  v121 = v122;
   goto b37;
 b37:;
-  v119 = (uintptr_t)v51;
-  v120 = v0->len;
-  v121 = (v119 < v120);
-  if (v121) {
+  v123 = (uintptr_t)v55;
+  v124 = v0->len;
+  v125 = (v123 < v124);
+  if (v125) {
     goto b38;
   } else {
     goto b39;
   }
 b38:;
-  v122 = (uintptr_t)v51;
-  if (v122 >= v0->len) oc_bounds_fail();
-  v123 = ((oc_str*)((char*)v0->data + OC_HEADER_SIZE))[v122];
-  if (v117) {
+  v126 = (uintptr_t)v55;
+  if (v126 >= v0->len) oc_bounds_fail();
+  v127 = ((oc_str*)((char*)v0->data + OC_HEADER_SIZE))[v126];
+  if (v121) {
     goto b40;
   } else {
     goto b42;
   }
 b39:;
   oc_root_pop(&__oc_rf);
-  return v50;
+  return v54;
 b40:;
-  v125 = &((main__mod_driver_fn_Options*)v50)->program_args;
-  v124 = *(oc_vec**)v125;
-  if (v124->len == v124->cap) oc_vec_push(v124, (const void *)&v123, sizeof(oc_str)); else ((oc_str*)((char*)v124->data + OC_HEADER_SIZE))[v124->len++] = v123;
-  v127 = (int32_t)1;
-  v128 = (int32_t)(v51 + v127);
-  v51 = v128;
+  v129 = &((main__mod_driver_fn_Options*)v54)->program_args;
+  v128 = *(oc_vec**)v129;
+  if (v128->len == v128->cap) oc_vec_push(v128, (const void *)&v127, sizeof(oc_str)); else ((oc_str*)((char*)v128->data + OC_HEADER_SIZE))[v128->len++] = v127;
+  v131 = (int32_t)1;
+  v132 = (int32_t)(v55 + v131);
+  v55 = v132;
   goto b37;
 b42:;
-  v130 = &((main__mod_driver_fn_Options*)v50)->cmd;
-  v129 = *(oc_str*)v130;
-  v131 = ((oc_str){ "prof", 4 });
-  v132 = oc_str_eq(v129, v131);
-  if (v132) {
+  v134 = &((main__mod_driver_fn_Options*)v54)->cmd;
+  v133 = *(oc_str*)v134;
+  v135 = ((oc_str){ "prof", 4 });
+  v136 = oc_str_eq(v133, v135);
+  if (v136) {
     goto b43;
   } else {
     goto b44;
   }
 b43:;
-  v133 = ((oc_str){ "--", 2 });
-  v134 = oc_str_eq(v123, v133);
-  v136 = v134;
+  v137 = ((oc_str){ "--", 2 });
+  v138 = oc_str_eq(v127, v137);
+  v140 = v138;
   goto b45;
 b44:;
-  v135 = false;
-  v136 = v135;
+  v139 = false;
+  v140 = v139;
   goto b45;
 b45:;
-  if (v136) {
+  if (v140) {
     goto b46;
   } else {
     goto b48;
   }
 b46:;
-  v137 = true;
-  v117 = v137;
-  v138 = (int32_t)1;
-  v139 = (int32_t)(v51 + v138);
-  v51 = v139;
+  v141 = true;
+  v121 = v141;
+  v142 = (int32_t)1;
+  v143 = (int32_t)(v55 + v142);
+  v55 = v143;
   goto b37;
 b48:;
-  v141 = &((main__mod_driver_fn_Options*)v50)->cmd;
-  v140 = *(oc_str*)v141;
-  v142 = ((oc_str){ "prof", 4 });
-  v143 = oc_str_eq(v140, v142);
-  if (v143) {
+  v145 = &((main__mod_driver_fn_Options*)v54)->cmd;
+  v144 = *(oc_str*)v145;
+  v146 = ((oc_str){ "prof", 4 });
+  v147 = oc_str_eq(v144, v146);
+  if (v147) {
     goto b49;
   } else {
     goto b50;
   }
 b49:;
-  v145 = &((main__mod_driver_fn_Options*)v50)->file;
-  v144 = *(oc_str*)v145;
-  v146 = ((oc_str){ "", 0 });
-  v147 = oc_str_eq(v144, v146);
-  v148 = (bool)(!v147);
-  v150 = v148;
+  v149 = &((main__mod_driver_fn_Options*)v54)->file;
+  v148 = *(oc_str*)v149;
+  v150 = ((oc_str){ "", 0 });
+  v151 = oc_str_eq(v148, v150);
+  v152 = (bool)(!v151);
+  v154 = v152;
   goto b51;
 b50:;
-  v149 = false;
-  v150 = v149;
+  v153 = false;
+  v154 = v153;
   goto b51;
 b51:;
-  if (v150) {
+  if (v154) {
     goto b52;
   } else {
     goto b53;
   }
 b52:;
-  v151 = ((oc_str){ "-", 1 });
-  v152 = main__mod_util_fn_starts_with(v123, v151);
-  v153 = (bool)(!v152);
-  v155 = v153;
+  v155 = ((oc_str){ "-", 1 });
+  v156 = main__mod_util_fn_starts_with(v127, v155);
+  v157 = (bool)(!v156);
+  v159 = v157;
   goto b54;
 b53:;
-  v154 = false;
-  v155 = v154;
+  v158 = false;
+  v159 = v158;
   goto b54;
 b54:;
-  if (v155) {
+  if (v159) {
     goto b55;
   } else {
     goto b57;
   }
 b55:;
-  v156 = true;
-  v117 = v156;
-  v158 = &((main__mod_driver_fn_Options*)v50)->program_args;
-  v157 = *(oc_vec**)v158;
-  if (v157->len == v157->cap) oc_vec_push(v157, (const void *)&v123, sizeof(oc_str)); else ((oc_str*)((char*)v157->data + OC_HEADER_SIZE))[v157->len++] = v123;
-  v160 = (int32_t)1;
-  v161 = (int32_t)(v51 + v160);
-  v51 = v161;
+  v160 = true;
+  v121 = v160;
+  v162 = &((main__mod_driver_fn_Options*)v54)->program_args;
+  v161 = *(oc_vec**)v162;
+  if (v161->len == v161->cap) oc_vec_push(v161, (const void *)&v127, sizeof(oc_str)); else ((oc_str*)((char*)v161->data + OC_HEADER_SIZE))[v161->len++] = v127;
+  v164 = (int32_t)1;
+  v165 = (int32_t)(v55 + v164);
+  v55 = v165;
   goto b37;
 b57:;
-  v162 = v123;
-  v164 = ((oc_str){ "", 0 });
-  v163 = v164;
-  v166 = false;
-  v165 = v166;
-  v167 = ((oc_str){ ":", 1 });
-  v168 = main__mod_util_fn_str_index(v123, v167);
-  v169 = ((oc_str){ "-", 1 });
-  v170 = main__mod_util_fn_starts_with(v123, v169);
-  if (v170) {
+  v166 = v127;
+  v168 = ((oc_str){ "", 0 });
+  v167 = v168;
+  v170 = false;
+  v169 = v170;
+  v171 = ((oc_str){ ":", 1 });
+  v172 = main__mod_util_fn_str_index(v127, v171);
+  v173 = ((oc_str){ "-", 1 });
+  v174 = main__mod_util_fn_starts_with(v127, v173);
+  if (v174) {
     goto b58;
   } else {
     goto b59;
   }
 b58:;
-  v171 = (int32_t)0;
-  v172 = (v168 > v171);
-  v174 = v172;
+  v175 = (int32_t)0;
+  v176 = (v172 > v175);
+  v178 = v176;
   goto b60;
 b59:;
-  v173 = false;
-  v174 = v173;
+  v177 = false;
+  v178 = v177;
   goto b60;
 b60:;
-  if (v174) {
+  if (v178) {
     goto b61;
   } else {
     goto b63;
   }
 b61:;
-  v175 = (int32_t)0;
-  v176 = main__mod_util_fn_str_sub(v123, v175, v168);
-  v162 = v176;
-  v177 = (int32_t)1;
-  v178 = (int32_t)(v168 + v177);
-  v179 = (size_t)v123.len;
-  v180 = (int32_t)v179;
-  v181 = main__mod_util_fn_str_sub(v123, v178, v180);
-  v163 = v181;
-  v182 = true;
-  v165 = v182;
+  v179 = (int32_t)0;
+  v180 = main__mod_util_fn_str_sub(v127, v179, v172);
+  v166 = v180;
+  v181 = (int32_t)1;
+  v182 = (int32_t)(v172 + v181);
+  v183 = (size_t)v127.len;
+  v184 = (int32_t)v183;
+  v185 = main__mod_util_fn_str_sub(v127, v182, v184);
+  v167 = v185;
+  v186 = true;
+  v169 = v186;
   goto b63;
 b63:;
-  v183 = ((oc_str){ "-o", 2 });
-  v184 = oc_str_eq(v162, v183);
-  if (v184) {
+  v187 = ((oc_str){ "-o", 2 });
+  v188 = oc_str_eq(v166, v187);
+  if (v188) {
     goto b64;
   } else {
     goto b65;
   }
 b64:;
-  if (v165) {
+  if (v169) {
     goto b67;
   } else {
     goto b68;
   }
 b65:;
-  v202 = ((oc_str){ "-cc", 3 });
-  v203 = oc_str_eq(v162, v202);
-  if (v203) {
+  v206 = ((oc_str){ "-cc", 3 });
+  v207 = oc_str_eq(v166, v206);
+  if (v207) {
     goto b76;
   } else {
     goto b77;
   }
 b66:;
-  v583 = (int32_t)1;
-  v584 = (int32_t)(v51 + v583);
-  v51 = v584;
+  v638 = (int32_t)1;
+  v639 = (int32_t)(v55 + v638);
+  v55 = v639;
   goto b37;
 b67:;
-  v185 = ((oc_str){ "", 0 });
-  v186 = oc_str_eq(v163, v185);
-  if (v186) {
+  v189 = ((oc_str){ "", 0 });
+  v190 = oc_str_eq(v167, v189);
+  if (v190) {
     goto b70;
   } else {
     goto b72;
   }
 b68:;
-  v190 = (int32_t)1;
-  v191 = (int32_t)(v51 + v190);
-  v192 = (uintptr_t)v191;
-  v193 = v0->len;
-  v194 = (v192 >= v193);
-  if (v194) {
+  v194 = (int32_t)1;
+  v195 = (int32_t)(v55 + v194);
+  v196 = (uintptr_t)v195;
+  v197 = v0->len;
+  v198 = (v196 >= v197);
+  if (v198) {
     goto b73;
   } else {
     goto b75;
   }
 b70:;
-  v187 = ((oc_str){ "-o", 2 });
-  v188 = main__mod_driver_fn_flag_value_error(v50, v187);
+  v191 = ((oc_str){ "-o", 2 });
+  v192 = main__mod_driver_fn_flag_value_error(v54, v191);
   oc_root_pop(&__oc_rf);
-  return v188;
+  return v192;
 b72:;
-  v189 = &((main__mod_driver_fn_Options*)v50)->output;
-  *(oc_str*)v189 = v163;
+  v193 = &((main__mod_driver_fn_Options*)v54)->output;
+  *(oc_str*)v193 = v167;
   goto b66;
 b73:;
-  v195 = ((oc_str){ "-o", 2 });
-  v196 = main__mod_driver_fn_flag_value_error(v50, v195);
+  v199 = ((oc_str){ "-o", 2 });
+  v200 = main__mod_driver_fn_flag_value_error(v54, v199);
   oc_root_pop(&__oc_rf);
-  return v196;
+  return v200;
 b75:;
-  v197 = (int32_t)1;
-  v198 = (int32_t)(v51 + v197);
-  v51 = v198;
-  v199 = &((main__mod_driver_fn_Options*)v50)->output;
-  v200 = (uintptr_t)v51;
-  if (v200 >= v0->len) oc_bounds_fail();
-  v201 = ((oc_str*)((char*)v0->data + OC_HEADER_SIZE))[v200];
-  *(oc_str*)v199 = v201;
+  v201 = (int32_t)1;
+  v202 = (int32_t)(v55 + v201);
+  v55 = v202;
+  v203 = &((main__mod_driver_fn_Options*)v54)->output;
+  v204 = (uintptr_t)v55;
+  if (v204 >= v0->len) oc_bounds_fail();
+  v205 = ((oc_str*)((char*)v0->data + OC_HEADER_SIZE))[v204];
+  *(oc_str*)v203 = v205;
   goto b66;
 b76:;
-  v204 = (bool)(!v165);
-  if (v204) {
+  v208 = (bool)(!v169);
+  if (v208) {
     goto b80;
   } else {
     goto b79;
   }
 b77:;
-  v214 = ((oc_str){ "-keep", 5 });
-  v215 = oc_str_eq(v162, v214);
-  if (v215) {
+  v218 = ((oc_str){ "-keep", 5 });
+  v219 = oc_str_eq(v166, v218);
+  if (v219) {
     goto b85;
   } else {
     goto b86;
   }
 b79:;
-  v205 = ((oc_str){ "", 0 });
-  v206 = oc_str_eq(v163, v205);
-  v208 = v206;
+  v209 = ((oc_str){ "", 0 });
+  v210 = oc_str_eq(v167, v209);
+  v212 = v210;
   goto b81;
 b80:;
-  v207 = true;
-  v208 = v207;
+  v211 = true;
+  v212 = v211;
   goto b81;
 b81:;
-  if (v208) {
+  if (v212) {
     goto b82;
   } else {
     goto b84;
   }
 b82:;
-  v209 = ((oc_str){ "-cc", 3 });
-  v210 = main__mod_driver_fn_flag_value_error(v50, v209);
+  v213 = ((oc_str){ "-cc", 3 });
+  v214 = main__mod_driver_fn_flag_value_error(v54, v213);
   oc_root_pop(&__oc_rf);
-  return v210;
+  return v214;
 b84:;
-  v211 = &((main__mod_driver_fn_Options*)v50)->cc;
-  *(oc_str*)v211 = v163;
-  v212 = &((main__mod_driver_fn_Options*)v50)->cc_set;
-  v213 = true;
-  *(bool*)v212 = v213;
+  v215 = &((main__mod_driver_fn_Options*)v54)->cc;
+  *(oc_str*)v215 = v167;
+  v216 = &((main__mod_driver_fn_Options*)v54)->cc_set;
+  v217 = true;
+  *(bool*)v216 = v217;
   goto b66;
 b85:;
-  v216 = (bool)(!v165);
-  v218 = v216;
+  v220 = (bool)(!v169);
+  v222 = v220;
   goto b87;
 b86:;
-  v217 = false;
-  v218 = v217;
+  v221 = false;
+  v222 = v221;
   goto b87;
 b87:;
-  if (v218) {
+  if (v222) {
     goto b88;
   } else {
     goto b89;
   }
 b88:;
-  v219 = &((main__mod_driver_fn_Options*)v50)->keep;
-  v220 = true;
-  *(bool*)v219 = v220;
+  v223 = &((main__mod_driver_fn_Options*)v54)->keep;
+  v224 = true;
+  *(bool*)v223 = v224;
   goto b66;
 b89:;
-  v221 = ((oc_str){ "-target", 7 });
-  v222 = oc_str_eq(v162, v221);
-  if (v222) {
+  v225 = ((oc_str){ "-target", 7 });
+  v226 = oc_str_eq(v166, v225);
+  if (v226) {
     goto b91;
   } else {
     goto b92;
   }
 b91:;
-  v223 = (bool)(!v165);
-  if (v223) {
+  v227 = (bool)(!v169);
+  if (v227) {
     goto b95;
   } else {
     goto b94;
   }
 b92:;
-  v231 = ((oc_str){ "-src-target", 11 });
-  v232 = oc_str_eq(v162, v231);
-  if (v232) {
+  v235 = ((oc_str){ "-src-target", 11 });
+  v236 = oc_str_eq(v166, v235);
+  if (v236) {
     goto b100;
   } else {
     goto b101;
   }
 b94:;
-  v224 = ((oc_str){ "", 0 });
-  v225 = oc_str_eq(v163, v224);
-  v227 = v225;
+  v228 = ((oc_str){ "", 0 });
+  v229 = oc_str_eq(v167, v228);
+  v231 = v229;
   goto b96;
 b95:;
-  v226 = true;
-  v227 = v226;
+  v230 = true;
+  v231 = v230;
   goto b96;
 b96:;
-  if (v227) {
+  if (v231) {
     goto b97;
   } else {
     goto b99;
   }
 b97:;
-  v228 = ((oc_str){ "-target", 7 });
-  v229 = main__mod_driver_fn_flag_value_error(v50, v228);
+  v232 = ((oc_str){ "-target", 7 });
+  v233 = main__mod_driver_fn_flag_value_error(v54, v232);
   oc_root_pop(&__oc_rf);
-  return v229;
+  return v233;
 b99:;
-  (void)main__mod_driver_fn_parse_target_into(v50, v163);
+  (void)main__mod_driver_fn_parse_target_into(v54, v167);
   goto b66;
 b100:;
-  v233 = (bool)(!v165);
-  if (v233) {
+  v237 = (bool)(!v169);
+  if (v237) {
     goto b104;
   } else {
     goto b103;
   }
 b101:;
-  v243 = ((oc_str){ "-diag", 5 });
-  v244 = oc_str_eq(v162, v243);
-  if (v244) {
+  v247 = ((oc_str){ "-diag", 5 });
+  v248 = oc_str_eq(v166, v247);
+  if (v248) {
     goto b109;
   } else {
     goto b110;
   }
 b103:;
-  v234 = ((oc_str){ "", 0 });
-  v235 = oc_str_eq(v163, v234);
-  v237 = v235;
+  v238 = ((oc_str){ "", 0 });
+  v239 = oc_str_eq(v167, v238);
+  v241 = v239;
   goto b105;
 b104:;
-  v236 = true;
-  v237 = v236;
+  v240 = true;
+  v241 = v240;
   goto b105;
 b105:;
-  if (v237) {
+  if (v241) {
     goto b106;
   } else {
     goto b108;
   }
 b106:;
-  v238 = ((oc_str){ "-src-target", 11 });
-  v239 = main__mod_driver_fn_flag_value_error(v50, v238);
+  v242 = ((oc_str){ "-src-target", 11 });
+  v243 = main__mod_driver_fn_flag_value_error(v54, v242);
   oc_root_pop(&__oc_rf);
-  return v239;
+  return v243;
 b108:;
-  (void)main__mod_driver_fn_parse_target_into(v50, v163);
-  v241 = &((main__mod_driver_fn_Options*)v50)->src_target;
-  v242 = true;
-  *(bool*)v241 = v242;
+  (void)main__mod_driver_fn_parse_target_into(v54, v167);
+  v245 = &((main__mod_driver_fn_Options*)v54)->src_target;
+  v246 = true;
+  *(bool*)v245 = v246;
   goto b66;
 b109:;
-  v245 = (bool)(!v165);
-  if (v245) {
+  v249 = (bool)(!v169);
+  if (v249) {
     goto b113;
   } else {
     goto b112;
   }
 b110:;
-  v253 = ((oc_str){ "-color", 6 });
-  v254 = oc_str_eq(v162, v253);
-  if (v254) {
+  v257 = ((oc_str){ "-color", 6 });
+  v258 = oc_str_eq(v166, v257);
+  if (v258) {
     goto b118;
   } else {
     goto b119;
   }
 b112:;
-  v246 = ((oc_str){ "", 0 });
-  v247 = oc_str_eq(v163, v246);
-  v249 = v247;
+  v250 = ((oc_str){ "", 0 });
+  v251 = oc_str_eq(v167, v250);
+  v253 = v251;
   goto b114;
 b113:;
-  v248 = true;
-  v249 = v248;
+  v252 = true;
+  v253 = v252;
   goto b114;
 b114:;
-  if (v249) {
+  if (v253) {
     goto b115;
   } else {
     goto b117;
   }
 b115:;
-  v250 = ((oc_str){ "-diag", 5 });
-  v251 = main__mod_driver_fn_flag_value_error(v50, v250);
+  v254 = ((oc_str){ "-diag", 5 });
+  v255 = main__mod_driver_fn_flag_value_error(v54, v254);
   oc_root_pop(&__oc_rf);
-  return v251;
+  return v255;
 b117:;
-  v252 = &((main__mod_driver_fn_Options*)v50)->diag_format;
-  *(oc_str*)v252 = v163;
+  v256 = &((main__mod_driver_fn_Options*)v54)->diag_format;
+  *(oc_str*)v256 = v167;
   goto b66;
 b118:;
-  v255 = (bool)(!v165);
-  if (v255) {
+  v259 = (bool)(!v169);
+  if (v259) {
     goto b122;
   } else {
     goto b121;
   }
 b119:;
-  v263 = ((oc_str){ "-ascii", 6 });
-  v264 = oc_str_eq(v162, v263);
-  if (v264) {
+  v267 = ((oc_str){ "-ascii", 6 });
+  v268 = oc_str_eq(v166, v267);
+  if (v268) {
     goto b127;
   } else {
     goto b128;
   }
 b121:;
-  v256 = ((oc_str){ "", 0 });
-  v257 = oc_str_eq(v163, v256);
-  v259 = v257;
+  v260 = ((oc_str){ "", 0 });
+  v261 = oc_str_eq(v167, v260);
+  v263 = v261;
   goto b123;
 b122:;
-  v258 = true;
-  v259 = v258;
+  v262 = true;
+  v263 = v262;
   goto b123;
 b123:;
-  if (v259) {
+  if (v263) {
     goto b124;
   } else {
     goto b126;
   }
 b124:;
-  v260 = ((oc_str){ "-color", 6 });
-  v261 = main__mod_driver_fn_flag_value_error(v50, v260);
+  v264 = ((oc_str){ "-color", 6 });
+  v265 = main__mod_driver_fn_flag_value_error(v54, v264);
   oc_root_pop(&__oc_rf);
-  return v261;
+  return v265;
 b126:;
-  v262 = &((main__mod_driver_fn_Options*)v50)->color;
-  *(oc_str*)v262 = v163;
+  v266 = &((main__mod_driver_fn_Options*)v54)->color;
+  *(oc_str*)v266 = v167;
   goto b66;
 b127:;
-  v265 = (bool)(!v165);
-  v267 = v265;
+  v269 = (bool)(!v169);
+  v271 = v269;
   goto b129;
 b128:;
-  v266 = false;
-  v267 = v266;
+  v270 = false;
+  v271 = v270;
   goto b129;
 b129:;
-  if (v267) {
+  if (v271) {
     goto b130;
   } else {
     goto b131;
   }
 b130:;
-  v268 = &((main__mod_driver_fn_Options*)v50)->ascii;
-  v269 = true;
-  *(bool*)v268 = v269;
+  v272 = &((main__mod_driver_fn_Options*)v54)->ascii;
+  v273 = true;
+  *(bool*)v272 = v273;
   goto b66;
 b131:;
-  v270 = ((oc_str){ "-werror", 7 });
-  v271 = oc_str_eq(v162, v270);
-  if (v271) {
+  v274 = ((oc_str){ "-werror", 7 });
+  v275 = oc_str_eq(v166, v274);
+  if (v275) {
     goto b133;
   } else {
     goto b134;
   }
 b133:;
-  v272 = (bool)(!v165);
-  v274 = v272;
+  v276 = (bool)(!v169);
+  v278 = v276;
   goto b135;
 b134:;
-  v273 = false;
-  v274 = v273;
+  v277 = false;
+  v278 = v277;
   goto b135;
 b135:;
-  if (v274) {
+  if (v278) {
     goto b136;
   } else {
     goto b137;
   }
 b136:;
-  v275 = &((main__mod_driver_fn_Options*)v50)->werror;
-  v276 = true;
-  *(bool*)v275 = v276;
+  v279 = &((main__mod_driver_fn_Options*)v54)->werror;
+  v280 = true;
+  *(bool*)v279 = v280;
   goto b66;
 b137:;
-  v277 = ((oc_str){ "-deterministic", 14 });
-  v278 = oc_str_eq(v162, v277);
-  if (v278) {
+  v281 = ((oc_str){ "-deterministic", 14 });
+  v282 = oc_str_eq(v166, v281);
+  if (v282) {
     goto b139;
   } else {
     goto b140;
   }
 b139:;
-  v279 = (bool)(!v165);
-  v281 = v279;
+  v283 = (bool)(!v169);
+  v285 = v283;
   goto b141;
 b140:;
-  v280 = false;
-  v281 = v280;
+  v284 = false;
+  v285 = v284;
   goto b141;
 b141:;
-  if (v281) {
+  if (v285) {
     goto b142;
   } else {
     goto b143;
   }
 b142:;
-  v282 = &((main__mod_driver_fn_Options*)v50)->deterministic;
-  v283 = true;
-  *(bool*)v282 = v283;
+  v286 = &((main__mod_driver_fn_Options*)v54)->deterministic;
+  v287 = true;
+  *(bool*)v286 = v287;
   goto b66;
 b143:;
-  v284 = ((oc_str){ "-gc-verify", 10 });
-  v285 = oc_str_eq(v162, v284);
-  if (v285) {
+  v288 = ((oc_str){ "-gc-verify", 10 });
+  v289 = oc_str_eq(v166, v288);
+  if (v289) {
     goto b145;
   } else {
     goto b146;
   }
 b145:;
-  v286 = (bool)(!v165);
-  v288 = v286;
+  v290 = (bool)(!v169);
+  v292 = v290;
   goto b147;
 b146:;
-  v287 = false;
-  v288 = v287;
+  v291 = false;
+  v292 = v291;
   goto b147;
 b147:;
-  if (v288) {
+  if (v292) {
     goto b148;
   } else {
     goto b149;
   }
 b148:;
-  v289 = &((main__mod_driver_fn_Options*)v50)->gc_verify;
-  v290 = true;
-  *(bool*)v289 = v290;
+  v293 = &((main__mod_driver_fn_Options*)v54)->gc_verify;
+  v294 = true;
+  *(bool*)v293 = v294;
   goto b66;
 b149:;
-  v291 = ((oc_str){ "-prof", 5 });
-  v292 = oc_str_eq(v162, v291);
-  if (v292) {
+  v295 = ((oc_str){ "-prof", 5 });
+  v296 = oc_str_eq(v166, v295);
+  if (v296) {
     goto b151;
   } else {
     goto b152;
   }
 b151:;
-  v293 = (bool)(!v165);
-  v295 = v293;
+  v297 = (bool)(!v169);
+  v299 = v297;
   goto b153;
 b152:;
-  v294 = false;
-  v295 = v294;
+  v298 = false;
+  v299 = v298;
   goto b153;
 b153:;
-  if (v295) {
+  if (v299) {
     goto b154;
   } else {
     goto b155;
   }
 b154:;
-  v296 = &((main__mod_driver_fn_Options*)v50)->prof;
-  v297 = true;
-  *(bool*)v296 = v297;
+  v300 = &((main__mod_driver_fn_Options*)v54)->prof;
+  v301 = true;
+  *(bool*)v300 = v301;
   goto b66;
 b155:;
-  v298 = ((oc_str){ "-errtrace", 9 });
-  v299 = oc_str_eq(v162, v298);
-  if (v299) {
+  v302 = ((oc_str){ "-errtrace", 9 });
+  v303 = oc_str_eq(v166, v302);
+  if (v303) {
     goto b157;
   } else {
     goto b158;
   }
 b157:;
-  v300 = (bool)(!v165);
-  v302 = v300;
+  v304 = (bool)(!v169);
+  v306 = v304;
   goto b159;
 b158:;
-  v301 = false;
-  v302 = v301;
+  v305 = false;
+  v306 = v305;
   goto b159;
 b159:;
-  if (v302) {
+  if (v306) {
     goto b160;
   } else {
     goto b161;
   }
 b160:;
-  v303 = &((main__mod_driver_fn_Options*)v50)->errtrace;
-  v304 = true;
-  *(bool*)v303 = v304;
+  v307 = &((main__mod_driver_fn_Options*)v54)->errtrace;
+  v308 = true;
+  *(bool*)v307 = v308;
   goto b66;
 b161:;
-  v305 = ((oc_str){ "-threads", 8 });
-  v306 = oc_str_eq(v162, v305);
-  if (v306) {
+  v309 = ((oc_str){ "-threads", 8 });
+  v310 = oc_str_eq(v166, v309);
+  if (v310) {
     goto b163;
   } else {
     goto b164;
   }
 b163:;
-  v307 = (bool)(!v165);
-  if (v307) {
+  v311 = (bool)(!v169);
+  if (v311) {
     goto b167;
   } else {
     goto b166;
   }
 b164:;
-  v315 = ((oc_str){ "-native", 7 });
-  v316 = oc_str_eq(v162, v315);
-  if (v316) {
+  v319 = ((oc_str){ "-test-batch", 11 });
+  v320 = oc_str_eq(v166, v319);
+  if (v320) {
     goto b172;
   } else {
     goto b173;
   }
 b166:;
-  v308 = ((oc_str){ "", 0 });
-  v309 = oc_str_eq(v163, v308);
-  v311 = v309;
+  v312 = ((oc_str){ "", 0 });
+  v313 = oc_str_eq(v167, v312);
+  v315 = v313;
   goto b168;
 b167:;
-  v310 = true;
-  v311 = v310;
+  v314 = true;
+  v315 = v314;
   goto b168;
 b168:;
-  if (v311) {
+  if (v315) {
     goto b169;
   } else {
     goto b171;
   }
 b169:;
-  v312 = ((oc_str){ "-threads", 8 });
-  v313 = main__mod_driver_fn_flag_value_error(v50, v312);
+  v316 = ((oc_str){ "-threads", 8 });
+  v317 = main__mod_driver_fn_flag_value_error(v54, v316);
   oc_root_pop(&__oc_rf);
-  return v313;
+  return v317;
 b171:;
-  v314 = &((main__mod_driver_fn_Options*)v50)->threads;
-  *(oc_str*)v314 = v163;
+  v318 = &((main__mod_driver_fn_Options*)v54)->threads;
+  *(oc_str*)v318 = v167;
   goto b66;
 b172:;
-  v317 = (bool)(!v165);
-  v319 = v317;
+  v321 = (bool)(!v169);
+  v323 = v321;
   goto b174;
 b173:;
-  v318 = false;
-  v319 = v318;
+  v322 = false;
+  v323 = v322;
   goto b174;
 b174:;
-  if (v319) {
+  if (v323) {
     goto b175;
   } else {
     goto b176;
   }
 b175:;
-  v320 = &((main__mod_driver_fn_Options*)v50)->native;
-  v321 = true;
-  *(bool*)v320 = v321;
+  v324 = &((main__mod_driver_fn_Options*)v54)->test_batch;
+  v325 = true;
+  *(bool*)v324 = v325;
   goto b66;
 b176:;
-  v322 = ((oc_str){ "-opt", 4 });
-  v323 = oc_str_eq(v162, v322);
-  if (v323) {
+  v326 = ((oc_str){ "-parallel", 9 });
+  v327 = oc_str_eq(v166, v326);
+  if (v327) {
     goto b178;
   } else {
     goto b179;
   }
 b178:;
-  v324 = &((main__mod_driver_fn_Options*)v50)->opt;
-  v325 = (int32_t)2;
-  *(int32_t*)v324 = v325;
-  v326 = &((main__mod_driver_fn_Options*)v50)->opt_set;
-  v327 = true;
-  *(bool*)v326 = v327;
-  if (v165) {
+  v328 = &((main__mod_driver_fn_Options*)v54)->parallel;
+  v329 = true;
+  *(bool*)v328 = v329;
+  if (v169) {
     goto b181;
   } else {
-    goto b66;
+    goto b182;
   }
 b179:;
-  v355 = ((oc_str){ "-l", 2 });
-  v356 = oc_str_eq(v162, v355);
-  if (v356) {
-    goto b196;
+  v370 = ((oc_str){ "-native", 7 });
+  v371 = oc_str_eq(v166, v370);
+  if (v371) {
+    goto b203;
   } else {
-    goto b197;
+    goto b204;
   }
 b181:;
-  v328 = (size_t)v163.len;
-  v329 = (uintptr_t)1;
-  v330 = (v328 != v329);
-  if (v330) {
+  v330 = ((oc_str){ "", 0 });
+  v331 = oc_str_eq(v167, v330);
+  if (v331) {
     goto b184;
   } else {
     goto b186;
   }
+b182:;
+  v368 = &((main__mod_driver_fn_Options*)v54)->parallel_workers;
+  v369 = (int32_t)0;
+  *(int32_t*)v368 = v369;
+  goto b66;
 b184:;
-  v331 = &((main__mod_driver_fn_Options*)v50)->err;
-  v332 = ((oc_str){ "`-opt` level must be between 0 and 3", 36 });
-  *(oc_str*)v331 = v332;
+  v332 = ((oc_str){ "-parallel", 9 });
+  v333 = main__mod_driver_fn_flag_value_error(v54, v332);
   oc_root_pop(&__oc_rf);
-  return v50;
+  return v333;
 b186:;
-  v333 = (uint8_t *)v163.ptr;
-  v334 = (uintptr_t)0;
-  v335 = &((uint8_t*)v333)[v334];
-  v336 = *(uint8_t*)v335;
-  v337 = (uint8_t)48u;
-  v338 = (v336 < v337);
-  if (v338) {
+  v335 = (int32_t)0;
+  v334 = v335;
+  v336 = (uint8_t *)v167.ptr;
+  v337 = (uintptr_t)0;
+  v338 = (size_t)v167.len;
+  v339 = v337;
+  goto b187;
+b187:;
+  v340 = (uintptr_t)1;
+  v341 = (v339 < v338);
+  if (v341) {
     goto b188;
   } else {
-    goto b187;
-  }
-b187:;
-  v339 = (uint8_t)57u;
-  v340 = (v336 > v339);
-  v342 = v340;
-  goto b189;
-b188:;
-  v341 = true;
-  v342 = v341;
-  goto b189;
-b189:;
-  if (v342) {
     goto b190;
-  } else {
-    goto b192;
   }
+b188:;
+  v342 = &((uint8_t*)v336)[v339];
+  v343 = *(uint8_t*)v342;
+  v344 = (uint8_t)48u;
+  v345 = (v343 < v344);
+  if (v345) {
+    goto b192;
+  } else {
+    goto b191;
+  }
+b189:;
+  v362 = (uintptr_t)(v339 + v340);
+  v339 = v362;
+  goto b187;
 b190:;
-  v343 = &((main__mod_driver_fn_Options*)v50)->err;
-  v344 = ((oc_str){ "`-opt` level must be between 0 and 3", 36 });
-  *(oc_str*)v343 = v344;
-  oc_root_pop(&__oc_rf);
-  return v50;
+  v363 = (int32_t)0;
+  v364 = (v334 <= v363);
+  if (v364) {
+    goto b200;
+  } else {
+    goto b202;
+  }
+b191:;
+  v346 = (uint8_t)57u;
+  v347 = (v343 > v346);
+  v349 = v347;
+  goto b193;
 b192:;
-  v345 = &((main__mod_driver_fn_Options*)v50)->opt;
-  v346 = (uint8_t)48u;
-  v347 = (uint8_t)(v336 - v346);
-  v348 = (int32_t)v347;
-  *(int32_t*)v345 = v348;
-  v350 = &((main__mod_driver_fn_Options*)v50)->opt;
-  v349 = *(int32_t*)v350;
-  v351 = (int32_t)3;
-  v352 = (v349 > v351);
-  if (v352) {
-    goto b193;
+  v348 = true;
+  v349 = v348;
+  goto b193;
+b193:;
+  if (v349) {
+    goto b194;
+  } else {
+    goto b196;
+  }
+b194:;
+  v350 = &((main__mod_driver_fn_Options*)v54)->err;
+  v351 = ((oc_str){ "`-parallel` worker count must be a positive integer", 51 });
+  *(oc_str*)v350 = v351;
+  oc_root_pop(&__oc_rf);
+  return v54;
+b196:;
+  v352 = (int32_t)10;
+  v353 = (int32_t)(v334 * v352);
+  v354 = (uint8_t)48u;
+  v355 = (uint8_t)(v343 - v354);
+  v356 = (int32_t)v355;
+  v357 = (int32_t)(v353 + v356);
+  v334 = v357;
+  v358 = (int32_t)1000000;
+  v359 = (v334 > v358);
+  if (v359) {
+    goto b197;
+  } else {
+    goto b189;
+  }
+b197:;
+  v360 = &((main__mod_driver_fn_Options*)v54)->err;
+  v361 = ((oc_str){ "`-parallel` worker count must be a positive integer", 51 });
+  *(oc_str*)v360 = v361;
+  oc_root_pop(&__oc_rf);
+  return v54;
+b200:;
+  v365 = &((main__mod_driver_fn_Options*)v54)->err;
+  v366 = ((oc_str){ "`-parallel` worker count must be a positive integer", 51 });
+  *(oc_str*)v365 = v366;
+  oc_root_pop(&__oc_rf);
+  return v54;
+b202:;
+  v367 = &((main__mod_driver_fn_Options*)v54)->parallel_workers;
+  *(int32_t*)v367 = v334;
+  goto b66;
+b203:;
+  v372 = (bool)(!v169);
+  v374 = v372;
+  goto b205;
+b204:;
+  v373 = false;
+  v374 = v373;
+  goto b205;
+b205:;
+  if (v374) {
+    goto b206;
+  } else {
+    goto b207;
+  }
+b206:;
+  v375 = &((main__mod_driver_fn_Options*)v54)->native;
+  v376 = true;
+  *(bool*)v375 = v376;
+  goto b66;
+b207:;
+  v377 = ((oc_str){ "-opt", 4 });
+  v378 = oc_str_eq(v166, v377);
+  if (v378) {
+    goto b209;
+  } else {
+    goto b210;
+  }
+b209:;
+  v379 = &((main__mod_driver_fn_Options*)v54)->opt;
+  v380 = (int32_t)2;
+  *(int32_t*)v379 = v380;
+  v381 = &((main__mod_driver_fn_Options*)v54)->opt_set;
+  v382 = true;
+  *(bool*)v381 = v382;
+  if (v169) {
+    goto b212;
   } else {
     goto b66;
   }
-b193:;
-  v353 = &((main__mod_driver_fn_Options*)v50)->err;
-  v354 = ((oc_str){ "`-opt` level must be between 0 and 3", 36 });
-  *(oc_str*)v353 = v354;
-  oc_root_pop(&__oc_rf);
-  return v50;
-b196:;
-  v357 = (bool)(!v165);
-  if (v357) {
-    goto b200;
-  } else {
-    goto b199;
-  }
-b197:;
-  v367 = ((oc_str){ "-profile", 8 });
-  v368 = oc_str_eq(v162, v367);
-  if (v368) {
-    goto b205;
-  } else {
-    goto b206;
-  }
-b199:;
-  v358 = ((oc_str){ "", 0 });
-  v359 = oc_str_eq(v163, v358);
-  v361 = v359;
-  goto b201;
-b200:;
-  v360 = true;
-  v361 = v360;
-  goto b201;
-b201:;
-  if (v361) {
-    goto b202;
-  } else {
-    goto b204;
-  }
-b202:;
-  v362 = ((oc_str){ "-l", 2 });
-  v363 = main__mod_driver_fn_flag_value_error(v50, v362);
-  oc_root_pop(&__oc_rf);
-  return v363;
-b204:;
-  v365 = &((main__mod_driver_fn_Options*)v50)->libs;
-  v364 = *(oc_vec**)v365;
-  if (v364->len == v364->cap) oc_vec_push(v364, (const void *)&v163, sizeof(oc_str)); else ((oc_str*)((char*)v364->data + OC_HEADER_SIZE))[v364->len++] = v163;
-  goto b66;
-b205:;
-  v369 = (bool)(!v165);
-  if (v369) {
-    goto b209;
-  } else {
-    goto b208;
-  }
-b206:;
-  v379 = ((oc_str){ "-w", 2 });
-  v380 = oc_str_eq(v162, v379);
-  if (v380) {
-    goto b214;
-  } else {
-    goto b215;
-  }
-b208:;
-  v370 = ((oc_str){ "", 0 });
-  v371 = oc_str_eq(v163, v370);
-  v373 = v371;
-  goto b210;
-b209:;
-  v372 = true;
-  v373 = v372;
-  goto b210;
 b210:;
-  if (v373) {
-    goto b211;
+  v410 = ((oc_str){ "-l", 2 });
+  v411 = oc_str_eq(v166, v410);
+  if (v411) {
+    goto b227;
   } else {
-    goto b213;
+    goto b228;
   }
-b211:;
-  v374 = ((oc_str){ "-profile", 8 });
-  v375 = main__mod_driver_fn_flag_value_error(v50, v374);
-  oc_root_pop(&__oc_rf);
-  return v375;
-b213:;
-  v376 = &((main__mod_driver_fn_Options*)v50)->profile_name;
-  *(oc_str*)v376 = v163;
-  v377 = &((main__mod_driver_fn_Options*)v50)->profile_set;
-  v378 = true;
-  *(bool*)v377 = v378;
-  goto b66;
-b214:;
-  v381 = (bool)(!v165);
-  v383 = v381;
-  goto b216;
-b215:;
-  v382 = false;
-  v383 = v382;
-  goto b216;
-b216:;
-  if (v383) {
+b212:;
+  v383 = (size_t)v167.len;
+  v384 = (uintptr_t)1;
+  v385 = (v383 != v384);
+  if (v385) {
+    goto b215;
+  } else {
     goto b217;
+  }
+b215:;
+  v386 = &((main__mod_driver_fn_Options*)v54)->err;
+  v387 = ((oc_str){ "`-opt` level must be between 0 and 3", 36 });
+  *(oc_str*)v386 = v387;
+  oc_root_pop(&__oc_rf);
+  return v54;
+b217:;
+  v388 = (uint8_t *)v167.ptr;
+  v389 = (uintptr_t)0;
+  v390 = &((uint8_t*)v388)[v389];
+  v391 = *(uint8_t*)v390;
+  v392 = (uint8_t)48u;
+  v393 = (v391 < v392);
+  if (v393) {
+    goto b219;
   } else {
     goto b218;
   }
-b217:;
-  v384 = &((main__mod_driver_fn_Options*)v50)->write;
-  v385 = true;
-  *(bool*)v384 = v385;
-  goto b66;
 b218:;
-  v386 = ((oc_str){ "-fix", 4 });
-  v387 = oc_str_eq(v162, v386);
-  if (v387) {
-    goto b220;
-  } else {
-    goto b221;
-  }
-b220:;
-  v388 = (bool)(!v165);
-  v390 = v388;
-  goto b222;
-b221:;
-  v389 = false;
-  v390 = v389;
-  goto b222;
-b222:;
-  if (v390) {
-    goto b223;
-  } else {
-    goto b224;
-  }
-b223:;
-  v391 = &((main__mod_driver_fn_Options*)v50)->fix;
-  v392 = true;
-  *(bool*)v391 = v392;
-  goto b66;
-b224:;
-  v393 = ((oc_str){ "-md", 3 });
-  v394 = oc_str_eq(v162, v393);
-  if (v394) {
-    goto b226;
-  } else {
-    goto b227;
-  }
-b226:;
-  v395 = (bool)(!v165);
+  v394 = (uint8_t)57u;
+  v395 = (v391 > v394);
   v397 = v395;
-  goto b228;
-b227:;
-  v396 = false;
+  goto b220;
+b219:;
+  v396 = true;
   v397 = v396;
-  goto b228;
-b228:;
+  goto b220;
+b220:;
   if (v397) {
-    goto b229;
+    goto b221;
   } else {
-    goto b230;
+    goto b223;
   }
-b229:;
-  v398 = &((main__mod_driver_fn_Options*)v50)->markdown;
-  v399 = true;
-  *(bool*)v398 = v399;
-  goto b66;
-b230:;
-  v400 = ((oc_str){ "-", 1 });
-  v401 = oc_str_eq(v123, v400);
-  if (v401) {
-    goto b232;
-  } else {
-    goto b233;
-  }
-b232:;
-  v403 = &((main__mod_driver_fn_Options*)v50)->cmd;
-  v402 = *(oc_str*)v403;
-  v404 = ((oc_str){ "fmt", 3 });
-  v405 = oc_str_eq(v402, v404);
-  if (v405) {
-    goto b235;
+b221:;
+  v398 = &((main__mod_driver_fn_Options*)v54)->err;
+  v399 = ((oc_str){ "`-opt` level must be between 0 and 3", 36 });
+  *(oc_str*)v398 = v399;
+  oc_root_pop(&__oc_rf);
+  return v54;
+b223:;
+  v400 = &((main__mod_driver_fn_Options*)v54)->opt;
+  v401 = (uint8_t)48u;
+  v402 = (uint8_t)(v391 - v401);
+  v403 = (int32_t)v402;
+  *(int32_t*)v400 = v403;
+  v405 = &((main__mod_driver_fn_Options*)v54)->opt;
+  v404 = *(int32_t*)v405;
+  v406 = (int32_t)3;
+  v407 = (v404 > v406);
+  if (v407) {
+    goto b224;
   } else {
     goto b66;
   }
-b233:;
-  v415 = ((oc_str){ "-v", 2 });
-  v416 = oc_str_eq(v162, v415);
-  if (v416) {
-    goto b241;
-  } else {
-    goto b242;
-  }
-b235:;
-  v407 = &((main__mod_driver_fn_Options*)v50)->file;
-  v406 = *(oc_str*)v407;
-  v408 = ((oc_str){ "", 0 });
-  v409 = oc_str_eq(v406, v408);
-  v410 = (bool)(!v409);
-  if (v410) {
-    goto b238;
-  } else {
-    goto b240;
-  }
-b238:;
-  v411 = &((main__mod_driver_fn_Options*)v50)->err;
-  v412 = ((oc_str){ "unexpected argument `-`", 23 });
-  *(oc_str*)v411 = v412;
+b224:;
+  v408 = &((main__mod_driver_fn_Options*)v54)->err;
+  v409 = ((oc_str){ "`-opt` level must be between 0 and 3", 36 });
+  *(oc_str*)v408 = v409;
   oc_root_pop(&__oc_rf);
-  return v50;
-b240:;
-  v413 = &((main__mod_driver_fn_Options*)v50)->file;
-  v414 = ((oc_str){ "-", 1 });
-  *(oc_str*)v413 = v414;
-  goto b66;
-b241:;
-  v417 = (bool)(!v165);
-  v419 = v417;
-  goto b243;
-b242:;
-  v418 = false;
-  v419 = v418;
-  goto b243;
-b243:;
-  if (v419) {
-    goto b244;
+  return v54;
+b227:;
+  v412 = (bool)(!v169);
+  if (v412) {
+    goto b231;
   } else {
-    goto b245;
+    goto b230;
   }
+b228:;
+  v422 = ((oc_str){ "-profile", 8 });
+  v423 = oc_str_eq(v166, v422);
+  if (v423) {
+    goto b236;
+  } else {
+    goto b237;
+  }
+b230:;
+  v413 = ((oc_str){ "", 0 });
+  v414 = oc_str_eq(v167, v413);
+  v416 = v414;
+  goto b232;
+b231:;
+  v415 = true;
+  v416 = v415;
+  goto b232;
+b232:;
+  if (v416) {
+    goto b233;
+  } else {
+    goto b235;
+  }
+b233:;
+  v417 = ((oc_str){ "-l", 2 });
+  v418 = main__mod_driver_fn_flag_value_error(v54, v417);
+  oc_root_pop(&__oc_rf);
+  return v418;
+b235:;
+  v420 = &((main__mod_driver_fn_Options*)v54)->libs;
+  v419 = *(oc_vec**)v420;
+  if (v419->len == v419->cap) oc_vec_push(v419, (const void *)&v167, sizeof(oc_str)); else ((oc_str*)((char*)v419->data + OC_HEADER_SIZE))[v419->len++] = v167;
+  goto b66;
+b236:;
+  v424 = (bool)(!v169);
+  if (v424) {
+    goto b240;
+  } else {
+    goto b239;
+  }
+b237:;
+  v434 = ((oc_str){ "-w", 2 });
+  v435 = oc_str_eq(v166, v434);
+  if (v435) {
+    goto b245;
+  } else {
+    goto b246;
+  }
+b239:;
+  v425 = ((oc_str){ "", 0 });
+  v426 = oc_str_eq(v167, v425);
+  v428 = v426;
+  goto b241;
+b240:;
+  v427 = true;
+  v428 = v427;
+  goto b241;
+b241:;
+  if (v428) {
+    goto b242;
+  } else {
+    goto b244;
+  }
+b242:;
+  v429 = ((oc_str){ "-profile", 8 });
+  v430 = main__mod_driver_fn_flag_value_error(v54, v429);
+  oc_root_pop(&__oc_rf);
+  return v430;
 b244:;
-  v420 = &((main__mod_driver_fn_Options*)v50)->version;
-  v421 = true;
-  *(bool*)v420 = v421;
+  v431 = &((main__mod_driver_fn_Options*)v54)->profile_name;
+  *(oc_str*)v431 = v167;
+  v432 = &((main__mod_driver_fn_Options*)v54)->profile_set;
+  v433 = true;
+  *(bool*)v432 = v433;
   goto b66;
 b245:;
-  v422 = ((oc_str){ "-version", 8 });
-  v423 = oc_str_eq(v162, v422);
-  if (v423) {
-    goto b247;
-  } else {
-    goto b248;
-  }
+  v436 = (bool)(!v169);
+  v438 = v436;
+  goto b247;
+b246:;
+  v437 = false;
+  v438 = v437;
+  goto b247;
 b247:;
-  if (v165) {
-    goto b250;
+  if (v438) {
+    goto b248;
   } else {
-    goto b251;
+    goto b249;
   }
 b248:;
-  v431 = ((oc_str){ "-rev", 4 });
-  v432 = oc_str_eq(v162, v431);
-  if (v432) {
-    goto b256;
+  v439 = &((main__mod_driver_fn_Options*)v54)->write;
+  v440 = true;
+  *(bool*)v439 = v440;
+  goto b66;
+b249:;
+  v441 = ((oc_str){ "-fix", 4 });
+  v442 = oc_str_eq(v166, v441);
+  if (v442) {
+    goto b251;
   } else {
-    goto b257;
+    goto b252;
   }
-b250:;
-  v424 = ((oc_str){ "", 0 });
-  v425 = oc_str_eq(v163, v424);
-  if (v425) {
-    goto b253;
+b251:;
+  v443 = (bool)(!v169);
+  v445 = v443;
+  goto b253;
+b252:;
+  v444 = false;
+  v445 = v444;
+  goto b253;
+b253:;
+  if (v445) {
+    goto b254;
   } else {
     goto b255;
   }
-b251:;
-  v429 = &((main__mod_driver_fn_Options*)v50)->version;
-  v430 = true;
-  *(bool*)v429 = v430;
+b254:;
+  v446 = &((main__mod_driver_fn_Options*)v54)->fix;
+  v447 = true;
+  *(bool*)v446 = v447;
   goto b66;
-b253:;
-  v426 = ((oc_str){ "-version", 8 });
-  v427 = main__mod_driver_fn_flag_value_error(v50, v426);
-  oc_root_pop(&__oc_rf);
-  return v427;
 b255:;
-  v428 = &((main__mod_driver_fn_Options*)v50)->init_version;
-  *(oc_str*)v428 = v163;
-  goto b66;
-b256:;
-  v433 = (bool)(!v165);
-  if (v433) {
-    goto b260;
+  v448 = ((oc_str){ "-md", 3 });
+  v449 = oc_str_eq(v166, v448);
+  if (v449) {
+    goto b257;
   } else {
-    goto b259;
+    goto b258;
   }
 b257:;
-  v441 = ((oc_str){ "-tag", 4 });
-  v442 = oc_str_eq(v162, v441);
-  if (v442) {
-    goto b265;
-  } else {
-    goto b266;
-  }
+  v450 = (bool)(!v169);
+  v452 = v450;
+  goto b259;
+b258:;
+  v451 = false;
+  v452 = v451;
+  goto b259;
 b259:;
-  v434 = ((oc_str){ "", 0 });
-  v435 = oc_str_eq(v163, v434);
-  v437 = v435;
-  goto b261;
+  if (v452) {
+    goto b260;
+  } else {
+    goto b261;
+  }
 b260:;
-  v436 = true;
-  v437 = v436;
-  goto b261;
+  v453 = &((main__mod_driver_fn_Options*)v54)->markdown;
+  v454 = true;
+  *(bool*)v453 = v454;
+  goto b66;
 b261:;
-  if (v437) {
-    goto b262;
+  v455 = ((oc_str){ "-", 1 });
+  v456 = oc_str_eq(v127, v455);
+  if (v456) {
+    goto b263;
   } else {
     goto b264;
   }
-b262:;
-  v438 = ((oc_str){ "-rev", 4 });
-  v439 = main__mod_driver_fn_flag_value_error(v50, v438);
-  oc_root_pop(&__oc_rf);
-  return v439;
+b263:;
+  v458 = &((main__mod_driver_fn_Options*)v54)->cmd;
+  v457 = *(oc_str*)v458;
+  v459 = ((oc_str){ "fmt", 3 });
+  v460 = oc_str_eq(v457, v459);
+  if (v460) {
+    goto b266;
+  } else {
+    goto b66;
+  }
 b264:;
-  v440 = &((main__mod_driver_fn_Options*)v50)->rev;
-  *(oc_str*)v440 = v163;
-  goto b66;
-b265:;
-  v443 = (bool)(!v165);
-  if (v443) {
-    goto b269;
-  } else {
-    goto b268;
-  }
-b266:;
-  v451 = ((oc_str){ "-vcs", 4 });
-  v452 = oc_str_eq(v162, v451);
-  if (v452) {
-    goto b274;
-  } else {
-    goto b275;
-  }
-b268:;
-  v444 = ((oc_str){ "", 0 });
-  v445 = oc_str_eq(v163, v444);
-  v447 = v445;
-  goto b270;
-b269:;
-  v446 = true;
-  v447 = v446;
-  goto b270;
-b270:;
-  if (v447) {
-    goto b271;
+  v470 = ((oc_str){ "-v", 2 });
+  v471 = oc_str_eq(v166, v470);
+  if (v471) {
+    goto b272;
   } else {
     goto b273;
   }
-b271:;
-  v448 = ((oc_str){ "-tag", 4 });
-  v449 = main__mod_driver_fn_flag_value_error(v50, v448);
-  oc_root_pop(&__oc_rf);
-  return v449;
-b273:;
-  v450 = &((main__mod_driver_fn_Options*)v50)->tag;
-  *(oc_str*)v450 = v163;
-  goto b66;
-b274:;
-  v453 = (bool)(!v165);
-  if (v453) {
-    goto b278;
+b266:;
+  v462 = &((main__mod_driver_fn_Options*)v54)->file;
+  v461 = *(oc_str*)v462;
+  v463 = ((oc_str){ "", 0 });
+  v464 = oc_str_eq(v461, v463);
+  v465 = (bool)(!v464);
+  if (v465) {
+    goto b269;
   } else {
-    goto b277;
+    goto b271;
+  }
+b269:;
+  v466 = &((main__mod_driver_fn_Options*)v54)->err;
+  v467 = ((oc_str){ "unexpected argument `-`", 23 });
+  *(oc_str*)v466 = v467;
+  oc_root_pop(&__oc_rf);
+  return v54;
+b271:;
+  v468 = &((main__mod_driver_fn_Options*)v54)->file;
+  v469 = ((oc_str){ "-", 1 });
+  *(oc_str*)v468 = v469;
+  goto b66;
+b272:;
+  v472 = (bool)(!v169);
+  v474 = v472;
+  goto b274;
+b273:;
+  v473 = false;
+  v474 = v473;
+  goto b274;
+b274:;
+  if (v474) {
+    goto b275;
+  } else {
+    goto b276;
   }
 b275:;
-  v461 = ((oc_str){ "-name", 5 });
-  v462 = oc_str_eq(v162, v461);
-  if (v462) {
-    goto b283;
+  v475 = &((main__mod_driver_fn_Options*)v54)->version;
+  v476 = true;
+  *(bool*)v475 = v476;
+  goto b66;
+b276:;
+  v477 = ((oc_str){ "-version", 8 });
+  v478 = oc_str_eq(v166, v477);
+  if (v478) {
+    goto b278;
   } else {
-    goto b284;
+    goto b279;
   }
-b277:;
-  v454 = ((oc_str){ "", 0 });
-  v455 = oc_str_eq(v163, v454);
-  v457 = v455;
-  goto b279;
 b278:;
-  v456 = true;
-  v457 = v456;
-  goto b279;
-b279:;
-  if (v457) {
-    goto b280;
+  if (v169) {
+    goto b281;
   } else {
     goto b282;
   }
-b280:;
-  v458 = ((oc_str){ "-vcs", 4 });
-  v459 = main__mod_driver_fn_flag_value_error(v50, v458);
-  oc_root_pop(&__oc_rf);
-  return v459;
-b282:;
-  v460 = &((main__mod_driver_fn_Options*)v50)->vcs;
-  *(oc_str*)v460 = v163;
-  goto b66;
-b283:;
-  v463 = (bool)(!v165);
-  if (v463) {
+b279:;
+  v486 = ((oc_str){ "-rev", 4 });
+  v487 = oc_str_eq(v166, v486);
+  if (v487) {
     goto b287;
+  } else {
+    goto b288;
+  }
+b281:;
+  v479 = ((oc_str){ "", 0 });
+  v480 = oc_str_eq(v167, v479);
+  if (v480) {
+    goto b284;
   } else {
     goto b286;
   }
-b284:;
-  v471 = ((oc_str){ "-type", 5 });
-  v472 = oc_str_eq(v162, v471);
-  if (v472) {
-    goto b292;
-  } else {
-    goto b293;
-  }
-b286:;
-  v464 = ((oc_str){ "", 0 });
-  v465 = oc_str_eq(v163, v464);
-  v467 = v465;
-  goto b288;
-b287:;
-  v466 = true;
-  v467 = v466;
-  goto b288;
-b288:;
-  if (v467) {
-    goto b289;
-  } else {
-    goto b291;
-  }
-b289:;
-  v468 = ((oc_str){ "-name", 5 });
-  v469 = main__mod_driver_fn_flag_value_error(v50, v468);
-  oc_root_pop(&__oc_rf);
-  return v469;
-b291:;
-  v470 = &((main__mod_driver_fn_Options*)v50)->init_name;
-  *(oc_str*)v470 = v163;
+b282:;
+  v484 = &((main__mod_driver_fn_Options*)v54)->version;
+  v485 = true;
+  *(bool*)v484 = v485;
   goto b66;
-b292:;
-  v473 = (bool)(!v165);
-  if (v473) {
+b284:;
+  v481 = ((oc_str){ "-version", 8 });
+  v482 = main__mod_driver_fn_flag_value_error(v54, v481);
+  oc_root_pop(&__oc_rf);
+  return v482;
+b286:;
+  v483 = &((main__mod_driver_fn_Options*)v54)->init_version;
+  *(oc_str*)v483 = v167;
+  goto b66;
+b287:;
+  v488 = (bool)(!v169);
+  if (v488) {
+    goto b291;
+  } else {
+    goto b290;
+  }
+b288:;
+  v496 = ((oc_str){ "-tag", 4 });
+  v497 = oc_str_eq(v166, v496);
+  if (v497) {
     goto b296;
+  } else {
+    goto b297;
+  }
+b290:;
+  v489 = ((oc_str){ "", 0 });
+  v490 = oc_str_eq(v167, v489);
+  v492 = v490;
+  goto b292;
+b291:;
+  v491 = true;
+  v492 = v491;
+  goto b292;
+b292:;
+  if (v492) {
+    goto b293;
   } else {
     goto b295;
   }
 b293:;
-  v481 = ((oc_str){ "-license", 8 });
-  v482 = oc_str_eq(v162, v481);
-  if (v482) {
-    goto b301;
-  } else {
-    goto b302;
-  }
-b295:;
-  v474 = ((oc_str){ "", 0 });
-  v475 = oc_str_eq(v163, v474);
-  v477 = v475;
-  goto b297;
-b296:;
-  v476 = true;
-  v477 = v476;
-  goto b297;
-b297:;
-  if (v477) {
-    goto b298;
-  } else {
-    goto b300;
-  }
-b298:;
-  v478 = ((oc_str){ "-type", 5 });
-  v479 = main__mod_driver_fn_flag_value_error(v50, v478);
+  v493 = ((oc_str){ "-rev", 4 });
+  v494 = main__mod_driver_fn_flag_value_error(v54, v493);
   oc_root_pop(&__oc_rf);
-  return v479;
-b300:;
-  v480 = &((main__mod_driver_fn_Options*)v50)->init_type;
-  *(oc_str*)v480 = v163;
+  return v494;
+b295:;
+  v495 = &((main__mod_driver_fn_Options*)v54)->rev;
+  *(oc_str*)v495 = v167;
   goto b66;
-b301:;
-  v483 = (bool)(!v165);
-  if (v483) {
+b296:;
+  v498 = (bool)(!v169);
+  if (v498) {
+    goto b300;
+  } else {
+    goto b299;
+  }
+b297:;
+  v506 = ((oc_str){ "-vcs", 4 });
+  v507 = oc_str_eq(v166, v506);
+  if (v507) {
     goto b305;
+  } else {
+    goto b306;
+  }
+b299:;
+  v499 = ((oc_str){ "", 0 });
+  v500 = oc_str_eq(v167, v499);
+  v502 = v500;
+  goto b301;
+b300:;
+  v501 = true;
+  v502 = v501;
+  goto b301;
+b301:;
+  if (v502) {
+    goto b302;
   } else {
     goto b304;
   }
 b302:;
-  v491 = ((oc_str){ "-author", 7 });
-  v492 = oc_str_eq(v162, v491);
-  if (v492) {
-    goto b310;
-  } else {
-    goto b311;
-  }
-b304:;
-  v484 = ((oc_str){ "", 0 });
-  v485 = oc_str_eq(v163, v484);
-  v487 = v485;
-  goto b306;
-b305:;
-  v486 = true;
-  v487 = v486;
-  goto b306;
-b306:;
-  if (v487) {
-    goto b307;
-  } else {
-    goto b309;
-  }
-b307:;
-  v488 = ((oc_str){ "-license", 8 });
-  v489 = main__mod_driver_fn_flag_value_error(v50, v488);
+  v503 = ((oc_str){ "-tag", 4 });
+  v504 = main__mod_driver_fn_flag_value_error(v54, v503);
   oc_root_pop(&__oc_rf);
-  return v489;
-b309:;
-  v490 = &((main__mod_driver_fn_Options*)v50)->init_license;
-  *(oc_str*)v490 = v163;
+  return v504;
+b304:;
+  v505 = &((main__mod_driver_fn_Options*)v54)->tag;
+  *(oc_str*)v505 = v167;
   goto b66;
-b310:;
-  v493 = (bool)(!v165);
-  if (v493) {
+b305:;
+  v508 = (bool)(!v169);
+  if (v508) {
+    goto b309;
+  } else {
+    goto b308;
+  }
+b306:;
+  v516 = ((oc_str){ "-name", 5 });
+  v517 = oc_str_eq(v166, v516);
+  if (v517) {
     goto b314;
+  } else {
+    goto b315;
+  }
+b308:;
+  v509 = ((oc_str){ "", 0 });
+  v510 = oc_str_eq(v167, v509);
+  v512 = v510;
+  goto b310;
+b309:;
+  v511 = true;
+  v512 = v511;
+  goto b310;
+b310:;
+  if (v512) {
+    goto b311;
   } else {
     goto b313;
   }
 b311:;
-  v503 = ((oc_str){ "-entry", 6 });
-  v504 = oc_str_eq(v162, v503);
-  if (v504) {
-    goto b319;
-  } else {
-    goto b320;
-  }
-b313:;
-  v494 = ((oc_str){ "", 0 });
-  v495 = oc_str_eq(v163, v494);
-  v497 = v495;
-  goto b315;
-b314:;
-  v496 = true;
-  v497 = v496;
-  goto b315;
-b315:;
-  if (v497) {
-    goto b316;
-  } else {
-    goto b318;
-  }
-b316:;
-  v498 = ((oc_str){ "-author", 7 });
-  v499 = main__mod_driver_fn_flag_value_error(v50, v498);
+  v513 = ((oc_str){ "-vcs", 4 });
+  v514 = main__mod_driver_fn_flag_value_error(v54, v513);
   oc_root_pop(&__oc_rf);
-  return v499;
-b318:;
-  v501 = &((main__mod_driver_fn_Options*)v50)->init_authors;
-  v500 = *(oc_vec**)v501;
-  if (v500->len == v500->cap) oc_vec_push(v500, (const void *)&v163, sizeof(oc_str)); else ((oc_str*)((char*)v500->data + OC_HEADER_SIZE))[v500->len++] = v163;
+  return v514;
+b313:;
+  v515 = &((main__mod_driver_fn_Options*)v54)->vcs;
+  *(oc_str*)v515 = v167;
   goto b66;
-b319:;
-  v505 = (bool)(!v165);
-  if (v505) {
+b314:;
+  v518 = (bool)(!v169);
+  if (v518) {
+    goto b318;
+  } else {
+    goto b317;
+  }
+b315:;
+  v526 = ((oc_str){ "-type", 5 });
+  v527 = oc_str_eq(v166, v526);
+  if (v527) {
     goto b323;
+  } else {
+    goto b324;
+  }
+b317:;
+  v519 = ((oc_str){ "", 0 });
+  v520 = oc_str_eq(v167, v519);
+  v522 = v520;
+  goto b319;
+b318:;
+  v521 = true;
+  v522 = v521;
+  goto b319;
+b319:;
+  if (v522) {
+    goto b320;
   } else {
     goto b322;
   }
 b320:;
-  v513 = ((oc_str){ "-ocelot", 7 });
-  v514 = oc_str_eq(v162, v513);
-  if (v514) {
-    goto b328;
-  } else {
-    goto b329;
-  }
-b322:;
-  v506 = ((oc_str){ "", 0 });
-  v507 = oc_str_eq(v163, v506);
-  v509 = v507;
-  goto b324;
-b323:;
-  v508 = true;
-  v509 = v508;
-  goto b324;
-b324:;
-  if (v509) {
-    goto b325;
-  } else {
-    goto b327;
-  }
-b325:;
-  v510 = ((oc_str){ "-entry", 6 });
-  v511 = main__mod_driver_fn_flag_value_error(v50, v510);
+  v523 = ((oc_str){ "-name", 5 });
+  v524 = main__mod_driver_fn_flag_value_error(v54, v523);
   oc_root_pop(&__oc_rf);
-  return v511;
-b327:;
-  v512 = &((main__mod_driver_fn_Options*)v50)->init_entry;
-  *(oc_str*)v512 = v163;
+  return v524;
+b322:;
+  v525 = &((main__mod_driver_fn_Options*)v54)->init_name;
+  *(oc_str*)v525 = v167;
   goto b66;
-b328:;
-  v515 = (bool)(!v165);
-  if (v515) {
+b323:;
+  v528 = (bool)(!v169);
+  if (v528) {
+    goto b327;
+  } else {
+    goto b326;
+  }
+b324:;
+  v536 = ((oc_str){ "-license", 8 });
+  v537 = oc_str_eq(v166, v536);
+  if (v537) {
     goto b332;
+  } else {
+    goto b333;
+  }
+b326:;
+  v529 = ((oc_str){ "", 0 });
+  v530 = oc_str_eq(v167, v529);
+  v532 = v530;
+  goto b328;
+b327:;
+  v531 = true;
+  v532 = v531;
+  goto b328;
+b328:;
+  if (v532) {
+    goto b329;
   } else {
     goto b331;
   }
 b329:;
-  v523 = ((oc_str){ "-ocelot-min", 11 });
-  v524 = oc_str_eq(v162, v523);
-  if (v524) {
-    goto b337;
-  } else {
-    goto b338;
-  }
-b331:;
-  v516 = ((oc_str){ "", 0 });
-  v517 = oc_str_eq(v163, v516);
-  v519 = v517;
-  goto b333;
-b332:;
-  v518 = true;
-  v519 = v518;
-  goto b333;
-b333:;
-  if (v519) {
-    goto b334;
-  } else {
-    goto b336;
-  }
-b334:;
-  v520 = ((oc_str){ "-ocelot", 7 });
-  v521 = main__mod_driver_fn_flag_value_error(v50, v520);
+  v533 = ((oc_str){ "-type", 5 });
+  v534 = main__mod_driver_fn_flag_value_error(v54, v533);
   oc_root_pop(&__oc_rf);
-  return v521;
-b336:;
-  v522 = &((main__mod_driver_fn_Options*)v50)->ocelot_pin;
-  *(oc_str*)v522 = v163;
+  return v534;
+b331:;
+  v535 = &((main__mod_driver_fn_Options*)v54)->init_type;
+  *(oc_str*)v535 = v167;
   goto b66;
-b337:;
-  v525 = (bool)(!v165);
-  if (v525) {
+b332:;
+  v538 = (bool)(!v169);
+  if (v538) {
+    goto b336;
+  } else {
+    goto b335;
+  }
+b333:;
+  v546 = ((oc_str){ "-author", 7 });
+  v547 = oc_str_eq(v166, v546);
+  if (v547) {
     goto b341;
+  } else {
+    goto b342;
+  }
+b335:;
+  v539 = ((oc_str){ "", 0 });
+  v540 = oc_str_eq(v167, v539);
+  v542 = v540;
+  goto b337;
+b336:;
+  v541 = true;
+  v542 = v541;
+  goto b337;
+b337:;
+  if (v542) {
+    goto b338;
   } else {
     goto b340;
   }
 b338:;
-  v533 = ((oc_str){ "-vv", 3 });
-  v534 = oc_str_eq(v162, v533);
-  if (v534) {
-    goto b346;
-  } else {
-    goto b347;
-  }
+  v543 = ((oc_str){ "-license", 8 });
+  v544 = main__mod_driver_fn_flag_value_error(v54, v543);
+  oc_root_pop(&__oc_rf);
+  return v544;
 b340:;
-  v526 = ((oc_str){ "", 0 });
-  v527 = oc_str_eq(v163, v526);
-  v529 = v527;
-  goto b342;
+  v545 = &((main__mod_driver_fn_Options*)v54)->init_license;
+  *(oc_str*)v545 = v167;
+  goto b66;
 b341:;
-  v528 = true;
-  v529 = v528;
-  goto b342;
-b342:;
-  if (v529) {
-    goto b343;
-  } else {
-    goto b345;
-  }
-b343:;
-  v530 = ((oc_str){ "-ocelot-min", 11 });
-  v531 = main__mod_driver_fn_flag_value_error(v50, v530);
-  oc_root_pop(&__oc_rf);
-  return v531;
-b345:;
-  v532 = &((main__mod_driver_fn_Options*)v50)->ocelot_min_pin;
-  *(oc_str*)v532 = v163;
-  goto b66;
-b346:;
-  v535 = (bool)(!v165);
-  v537 = v535;
-  goto b348;
-b347:;
-  v536 = false;
-  v537 = v536;
-  goto b348;
-b348:;
-  if (v537) {
-    goto b349;
-  } else {
-    goto b350;
-  }
-b349:;
-  v539 = &((main__mod_driver_fn_Options*)v50)->verbose;
-  v538 = *(int32_t*)v539;
-  v540 = (int32_t)1;
-  v541 = (v538 < v540);
-  if (v541) {
-    goto b352;
-  } else {
-    goto b66;
-  }
-b350:;
-  v544 = ((oc_str){ "-vvv", 4 });
-  v545 = oc_str_eq(v162, v544);
-  if (v545) {
-    goto b355;
-  } else {
-    goto b356;
-  }
-b352:;
-  v542 = &((main__mod_driver_fn_Options*)v50)->verbose;
-  v543 = (int32_t)1;
-  *(int32_t*)v542 = v543;
-  goto b66;
-b355:;
-  v546 = (bool)(!v165);
-  v548 = v546;
-  goto b357;
-b356:;
-  v547 = false;
-  v548 = v547;
-  goto b357;
-b357:;
+  v548 = (bool)(!v169);
   if (v548) {
-    goto b358;
+    goto b345;
   } else {
-    goto b359;
+    goto b344;
   }
-b358:;
-  v550 = &((main__mod_driver_fn_Options*)v50)->verbose;
-  v549 = *(int32_t*)v550;
-  v551 = (int32_t)2;
-  v552 = (v549 < v551);
+b342:;
+  v558 = ((oc_str){ "-entry", 6 });
+  v559 = oc_str_eq(v166, v558);
+  if (v559) {
+    goto b350;
+  } else {
+    goto b351;
+  }
+b344:;
+  v549 = ((oc_str){ "", 0 });
+  v550 = oc_str_eq(v167, v549);
+  v552 = v550;
+  goto b346;
+b345:;
+  v551 = true;
+  v552 = v551;
+  goto b346;
+b346:;
   if (v552) {
-    goto b361;
+    goto b347;
   } else {
-    goto b66;
+    goto b349;
   }
-b359:;
-  v555 = ((oc_str){ "-", 1 });
-  v556 = main__mod_util_fn_starts_with(v123, v555);
-  if (v556) {
-    goto b364;
-  } else {
-    goto b365;
-  }
-b361:;
-  v553 = &((main__mod_driver_fn_Options*)v50)->verbose;
-  v554 = (int32_t)2;
-  *(int32_t*)v553 = v554;
-  goto b66;
-b364:;
-  v557 = &((main__mod_driver_fn_Options*)v50)->err;
-  v558 = ((oc_str){ "unknown flag `", 14 });
-  v559 = oc_str_concat(v558, v123);
-  v560 = ((oc_str){ "`", 1 });
-  v561 = oc_str_concat(v559, v560);
-  *(oc_str*)v557 = v561;
+b347:;
+  v553 = ((oc_str){ "-author", 7 });
+  v554 = main__mod_driver_fn_flag_value_error(v54, v553);
   oc_root_pop(&__oc_rf);
-  return v50;
-b365:;
-  v563 = &((main__mod_driver_fn_Options*)v50)->cmd;
-  v562 = *(oc_str*)v563;
-  v564 = ((oc_str){ "explain", 7 });
-  v565 = oc_str_eq(v562, v564);
-  if (v565) {
-    goto b367;
+  return v554;
+b349:;
+  v556 = &((main__mod_driver_fn_Options*)v54)->init_authors;
+  v555 = *(oc_vec**)v556;
+  if (v555->len == v555->cap) oc_vec_push(v555, (const void *)&v167, sizeof(oc_str)); else ((oc_str*)((char*)v555->data + OC_HEADER_SIZE))[v555->len++] = v167;
+  goto b66;
+b350:;
+  v560 = (bool)(!v169);
+  if (v560) {
+    goto b354;
   } else {
-    goto b368;
+    goto b353;
   }
+b351:;
+  v568 = ((oc_str){ "-ocelot", 7 });
+  v569 = oc_str_eq(v166, v568);
+  if (v569) {
+    goto b359;
+  } else {
+    goto b360;
+  }
+b353:;
+  v561 = ((oc_str){ "", 0 });
+  v562 = oc_str_eq(v167, v561);
+  v564 = v562;
+  goto b355;
+b354:;
+  v563 = true;
+  v564 = v563;
+  goto b355;
+b355:;
+  if (v564) {
+    goto b356;
+  } else {
+    goto b358;
+  }
+b356:;
+  v565 = ((oc_str){ "-entry", 6 });
+  v566 = main__mod_driver_fn_flag_value_error(v54, v565);
+  oc_root_pop(&__oc_rf);
+  return v566;
+b358:;
+  v567 = &((main__mod_driver_fn_Options*)v54)->init_entry;
+  *(oc_str*)v567 = v167;
+  goto b66;
+b359:;
+  v570 = (bool)(!v169);
+  if (v570) {
+    goto b363;
+  } else {
+    goto b362;
+  }
+b360:;
+  v578 = ((oc_str){ "-ocelot-min", 11 });
+  v579 = oc_str_eq(v166, v578);
+  if (v579) {
+    goto b368;
+  } else {
+    goto b369;
+  }
+b362:;
+  v571 = ((oc_str){ "", 0 });
+  v572 = oc_str_eq(v167, v571);
+  v574 = v572;
+  goto b364;
+b363:;
+  v573 = true;
+  v574 = v573;
+  goto b364;
+b364:;
+  if (v574) {
+    goto b365;
+  } else {
+    goto b367;
+  }
+b365:;
+  v575 = ((oc_str){ "-ocelot", 7 });
+  v576 = main__mod_driver_fn_flag_value_error(v54, v575);
+  oc_root_pop(&__oc_rf);
+  return v576;
 b367:;
-  v567 = &((main__mod_driver_fn_Options*)v50)->explain;
-  v566 = *(oc_str*)v567;
-  v568 = ((oc_str){ "", 0 });
-  v569 = oc_str_eq(v566, v568);
-  v571 = v569;
-  goto b369;
+  v577 = &((main__mod_driver_fn_Options*)v54)->ocelot_pin;
+  *(oc_str*)v577 = v167;
+  goto b66;
 b368:;
-  v570 = false;
-  v571 = v570;
-  goto b369;
-b369:;
-  if (v571) {
-    goto b370;
+  v580 = (bool)(!v169);
+  if (v580) {
+    goto b372;
   } else {
     goto b371;
   }
-b370:;
-  v572 = &((main__mod_driver_fn_Options*)v50)->explain;
-  *(oc_str*)v572 = v123;
-  goto b66;
-b371:;
-  v574 = &((main__mod_driver_fn_Options*)v50)->file;
-  v573 = *(oc_str*)v574;
-  v575 = ((oc_str){ "", 0 });
-  v576 = oc_str_eq(v573, v575);
-  if (v576) {
-    goto b373;
+b369:;
+  v588 = ((oc_str){ "-vv", 3 });
+  v589 = oc_str_eq(v166, v588);
+  if (v589) {
+    goto b377;
   } else {
-    goto b374;
+    goto b378;
   }
+b371:;
+  v581 = ((oc_str){ "", 0 });
+  v582 = oc_str_eq(v167, v581);
+  v584 = v582;
+  goto b373;
+b372:;
+  v583 = true;
+  v584 = v583;
+  goto b373;
 b373:;
-  v577 = &((main__mod_driver_fn_Options*)v50)->file;
-  *(oc_str*)v577 = v123;
-  goto b66;
+  if (v584) {
+    goto b374;
+  } else {
+    goto b376;
+  }
 b374:;
-  v578 = &((main__mod_driver_fn_Options*)v50)->err;
-  v579 = ((oc_str){ "unexpected argument `", 21 });
-  v580 = oc_str_concat(v579, v123);
-  v581 = ((oc_str){ "`", 1 });
-  v582 = oc_str_concat(v580, v581);
-  *(oc_str*)v578 = v582;
+  v585 = ((oc_str){ "-ocelot-min", 11 });
+  v586 = main__mod_driver_fn_flag_value_error(v54, v585);
   oc_root_pop(&__oc_rf);
-  return v50;
+  return v586;
+b376:;
+  v587 = &((main__mod_driver_fn_Options*)v54)->ocelot_min_pin;
+  *(oc_str*)v587 = v167;
+  goto b66;
+b377:;
+  v590 = (bool)(!v169);
+  v592 = v590;
+  goto b379;
+b378:;
+  v591 = false;
+  v592 = v591;
+  goto b379;
+b379:;
+  if (v592) {
+    goto b380;
+  } else {
+    goto b381;
+  }
+b380:;
+  v594 = &((main__mod_driver_fn_Options*)v54)->verbose;
+  v593 = *(int32_t*)v594;
+  v595 = (int32_t)1;
+  v596 = (v593 < v595);
+  if (v596) {
+    goto b383;
+  } else {
+    goto b66;
+  }
+b381:;
+  v599 = ((oc_str){ "-vvv", 4 });
+  v600 = oc_str_eq(v166, v599);
+  if (v600) {
+    goto b386;
+  } else {
+    goto b387;
+  }
+b383:;
+  v597 = &((main__mod_driver_fn_Options*)v54)->verbose;
+  v598 = (int32_t)1;
+  *(int32_t*)v597 = v598;
+  goto b66;
+b386:;
+  v601 = (bool)(!v169);
+  v603 = v601;
+  goto b388;
+b387:;
+  v602 = false;
+  v603 = v602;
+  goto b388;
+b388:;
+  if (v603) {
+    goto b389;
+  } else {
+    goto b390;
+  }
+b389:;
+  v605 = &((main__mod_driver_fn_Options*)v54)->verbose;
+  v604 = *(int32_t*)v605;
+  v606 = (int32_t)2;
+  v607 = (v604 < v606);
+  if (v607) {
+    goto b392;
+  } else {
+    goto b66;
+  }
+b390:;
+  v610 = ((oc_str){ "-", 1 });
+  v611 = main__mod_util_fn_starts_with(v127, v610);
+  if (v611) {
+    goto b395;
+  } else {
+    goto b396;
+  }
+b392:;
+  v608 = &((main__mod_driver_fn_Options*)v54)->verbose;
+  v609 = (int32_t)2;
+  *(int32_t*)v608 = v609;
+  goto b66;
+b395:;
+  v612 = &((main__mod_driver_fn_Options*)v54)->err;
+  v613 = ((oc_str){ "unknown flag `", 14 });
+  v614 = oc_str_concat(v613, v127);
+  v615 = ((oc_str){ "`", 1 });
+  v616 = oc_str_concat(v614, v615);
+  *(oc_str*)v612 = v616;
+  oc_root_pop(&__oc_rf);
+  return v54;
+b396:;
+  v618 = &((main__mod_driver_fn_Options*)v54)->cmd;
+  v617 = *(oc_str*)v618;
+  v619 = ((oc_str){ "explain", 7 });
+  v620 = oc_str_eq(v617, v619);
+  if (v620) {
+    goto b398;
+  } else {
+    goto b399;
+  }
+b398:;
+  v622 = &((main__mod_driver_fn_Options*)v54)->explain;
+  v621 = *(oc_str*)v622;
+  v623 = ((oc_str){ "", 0 });
+  v624 = oc_str_eq(v621, v623);
+  v626 = v624;
+  goto b400;
+b399:;
+  v625 = false;
+  v626 = v625;
+  goto b400;
+b400:;
+  if (v626) {
+    goto b401;
+  } else {
+    goto b402;
+  }
+b401:;
+  v627 = &((main__mod_driver_fn_Options*)v54)->explain;
+  *(oc_str*)v627 = v127;
+  goto b66;
+b402:;
+  v629 = &((main__mod_driver_fn_Options*)v54)->file;
+  v628 = *(oc_str*)v629;
+  v630 = ((oc_str){ "", 0 });
+  v631 = oc_str_eq(v628, v630);
+  if (v631) {
+    goto b404;
+  } else {
+    goto b405;
+  }
+b404:;
+  v632 = &((main__mod_driver_fn_Options*)v54)->file;
+  *(oc_str*)v632 = v127;
+  goto b66;
+b405:;
+  v633 = &((main__mod_driver_fn_Options*)v54)->err;
+  v634 = ((oc_str){ "unexpected argument `", 21 });
+  v635 = oc_str_concat(v634, v127);
+  v636 = ((oc_str){ "`", 1 });
+  v637 = oc_str_concat(v635, v636);
+  *(oc_str*)v633 = v637;
+  oc_root_pop(&__oc_rf);
+  return v54;
 }
 
 static oc_str main__mod_driver_fn_host_os(void) {
@@ -24970,7 +23298,7 @@ b13:;
 b15:;
   v16 = (int32_t)(v2 - v1);
   v17 = (uintptr_t)v16;
-  v18 = oc_vec_new(sizeof(uint8_t), 806, v17);
+  v18 = oc_vec_new(sizeof(uint8_t), 801, v17);
   v18->len = 0;
   v20 = (uint8_t *)v0.ptr;
   v21 = (uintptr_t)v1;
@@ -25038,95 +23366,102 @@ static main__mod_driver_fn_Options* main__mod_driver_fn_flag_value_error(main__m
 static void main__mod_driver_fn_parse_target_into(main__mod_driver_fn_Options* a0, oc_str a1) {
   main__mod_driver_fn_Options* v0;
   oc_str v1;
-  int32_t v2;
-  oc_str v3;
+  bool* v2;
+  bool v3;
   int32_t v4;
-  int32_t v5;
-  bool v6;
-  oc_str v7;
-  int32_t v8;
-  int32_t v9;
-  bool v10;
-  oc_str* v11;
-  int32_t v12;
-  oc_str v13;
-  oc_str* v14;
-  int32_t v15;
-  int32_t v16;
-  uintptr_t v17;
+  oc_str v5;
+  int32_t v6;
+  int32_t v7;
+  bool v8;
+  oc_str v9;
+  int32_t v10;
+  int32_t v11;
+  bool v12;
+  oc_str* v13;
+  int32_t v14;
+  oc_str v15;
+  oc_str* v16;
+  int32_t v17;
   int32_t v18;
-  oc_str v19;
-  oc_str* v20;
-  oc_str* v21;
-  oc_str v22;
-  memset((void*)&v3, 0, sizeof(v3));
-  memset((void*)&v7, 0, sizeof(v7));
-  v11 = 0;
-  memset((void*)&v13, 0, sizeof(v13));
-  v14 = 0;
-  memset((void*)&v19, 0, sizeof(v19));
-  v20 = 0;
-  v21 = 0;
-  memset((void*)&v22, 0, sizeof(v22));
-  oc_root_entry __oc_roots[11] = {
+  uintptr_t v19;
+  int32_t v20;
+  oc_str v21;
+  oc_str* v22;
+  oc_str* v23;
+  oc_str v24;
+  v2 = 0;
+  memset((void*)&v5, 0, sizeof(v5));
+  memset((void*)&v9, 0, sizeof(v9));
+  v13 = 0;
+  memset((void*)&v15, 0, sizeof(v15));
+  v16 = 0;
+  memset((void*)&v21, 0, sizeof(v21));
+  v22 = 0;
+  v23 = 0;
+  memset((void*)&v24, 0, sizeof(v24));
+  oc_root_entry __oc_roots[12] = {
     { (void*)&v0, OC_ROOT_REF },
     { (void*)&v1, 7 },
-    { (void*)&v3, 7 },
-    { (void*)&v7, 7 },
-    { (void*)&v11, OC_ROOT_REF },
-    { (void*)&v13, 7 },
-    { (void*)&v14, OC_ROOT_REF },
-    { (void*)&v19, 7 },
-    { (void*)&v20, OC_ROOT_REF },
-    { (void*)&v21, OC_ROOT_REF },
-    { (void*)&v22, 7 },
+    { (void*)&v2, OC_ROOT_REF },
+    { (void*)&v5, 7 },
+    { (void*)&v9, 7 },
+    { (void*)&v13, OC_ROOT_REF },
+    { (void*)&v15, 7 },
+    { (void*)&v16, OC_ROOT_REF },
+    { (void*)&v21, 7 },
+    { (void*)&v22, OC_ROOT_REF },
+    { (void*)&v23, OC_ROOT_REF },
+    { (void*)&v24, 7 },
   };
   oc_root_frame __oc_rf;
-  oc_root_push(&__oc_rf, __oc_roots, 11);
+  oc_root_push(&__oc_rf, __oc_roots, 12);
   v0 = a0;
   v1 = a1;
-  v3 = ((oc_str){ ".", 1 });
-  v4 = main__mod_util_fn_str_index(v1, v3);
-  v2 = v4;
-  v5 = (int32_t)0;
-  v6 = (v2 < v5);
-  if (v6) {
+  v2 = &((main__mod_driver_fn_Options*)v0)->target_set;
+  v3 = true;
+  *(bool*)v2 = v3;
+  v5 = ((oc_str){ ".", 1 });
+  v6 = main__mod_util_fn_str_index(v1, v5);
+  v4 = v6;
+  v7 = (int32_t)0;
+  v8 = (v4 < v7);
+  if (v8) {
     goto b1;
   } else {
     goto b3;
   }
 b1:;
-  v7 = ((oc_str){ "/", 1 });
-  v8 = main__mod_util_fn_str_index(v1, v7);
-  v2 = v8;
+  v9 = ((oc_str){ "/", 1 });
+  v10 = main__mod_util_fn_str_index(v1, v9);
+  v4 = v10;
   goto b3;
 b3:;
-  v9 = (int32_t)0;
-  v10 = (v2 >= v9);
-  if (v10) {
+  v11 = (int32_t)0;
+  v12 = (v4 >= v11);
+  if (v12) {
     goto b4;
   } else {
     goto b5;
   }
 b4:;
-  v11 = &((main__mod_driver_fn_Options*)v0)->target_os;
-  v12 = (int32_t)0;
-  v13 = main__mod_util_fn_str_sub(v1, v12, v2);
-  *(oc_str*)v11 = v13;
-  v14 = &((main__mod_driver_fn_Options*)v0)->target_arch;
-  v15 = (int32_t)1;
-  v16 = (int32_t)(v2 + v15);
-  v17 = (size_t)v1.len;
-  v18 = (int32_t)v17;
-  v19 = main__mod_util_fn_str_sub(v1, v16, v18);
-  *(oc_str*)v14 = v19;
+  v13 = &((main__mod_driver_fn_Options*)v0)->target_os;
+  v14 = (int32_t)0;
+  v15 = main__mod_util_fn_str_sub(v1, v14, v4);
+  *(oc_str*)v13 = v15;
+  v16 = &((main__mod_driver_fn_Options*)v0)->target_arch;
+  v17 = (int32_t)1;
+  v18 = (int32_t)(v4 + v17);
+  v19 = (size_t)v1.len;
+  v20 = (int32_t)v19;
+  v21 = main__mod_util_fn_str_sub(v1, v18, v20);
+  *(oc_str*)v16 = v21;
   goto b6;
 b5:;
-  v20 = &((main__mod_driver_fn_Options*)v0)->target_os;
-  *(oc_str*)v20 = v1;
-  v21 = &((main__mod_driver_fn_Options*)v0)->target_arch;
-  v22 = ((oc_str){ "arm64", 5 });
-  *(oc_str*)v21 = v22;
+  v22 = &((main__mod_driver_fn_Options*)v0)->target_os;
+  *(oc_str*)v22 = v1;
+  v23 = &((main__mod_driver_fn_Options*)v0)->target_arch;
+  v24 = ((oc_str){ "arm64", 5 });
+  *(oc_str*)v23 = v24;
   goto b6;
 b6:;
   oc_root_pop(&__oc_rf);
@@ -26496,7 +24831,7 @@ b8:;
   }
 b9:;
   v41 = (uintptr_t)0;
-  v42 = oc_vec_new(sizeof(oc_str), 805, v41);
+  v42 = oc_vec_new(sizeof(oc_str), 800, v41);
   v44 = (uintptr_t)0;
   v43 = v44;
   v45 = v10;
@@ -26998,7 +25333,7 @@ b13:;
   return v0;
 b15:;
   v14 = (uintptr_t)(v4 - v3);
-  v15 = oc_vec_new(sizeof(uint8_t), 806, v14);
+  v15 = oc_vec_new(sizeof(uint8_t), 801, v14);
   v15->len = 0;
   v17 = (uint8_t *)v0.ptr;
   v18 = v3;
@@ -27411,7 +25746,7 @@ static oc_str main__mod_package_fn_default_package_name(oc_str a0) {
   v0 = a0;
   v52 = main__mod_path_fn_basename(v0);
   v1 = (uintptr_t)0;
-  v2 = oc_vec_new(sizeof(uint8_t), 806, v1);
+  v2 = oc_vec_new(sizeof(uint8_t), 801, v1);
   v3 = oc_str_rune_len(v52);
   v4 = (uintptr_t)0;
   v5 = v4;
@@ -28988,7 +27323,7 @@ static oc_vec* main__mod_string_fn_split(oc_str a0, oc_str a1) {
   v0 = a0;
   v1 = a1;
   v2 = (uintptr_t)0;
-  v3 = oc_vec_new(sizeof(oc_str), 805, v2);
+  v3 = oc_vec_new(sizeof(oc_str), 800, v2);
   v4 = (size_t)v1.len;
   v5 = (uintptr_t)0;
   v6 = (v4 == v5);
@@ -29730,7 +28065,7 @@ static main__mod_spdx_check_fn_Check* main__mod_spdx_check_fn_check(oc_str a0) {
   oc_root_push(&__oc_rf, __oc_roots, 32);
   v0 = a0;
   v2 = (uintptr_t)0;
-  v3 = oc_vec_new(sizeof(oc_str), 805, v2);
+  v3 = oc_vec_new(sizeof(oc_str), 800, v2);
   v1 = v3;
   v4 = main__mod_spdx_check_fn_tokenize(v0);
   v5 = v4.tag;
@@ -30015,9 +28350,9 @@ static main__fn_Result__vec_str__main__fn_Err main__mod_spdx_check_fn_tokenize(o
   oc_root_push(&__oc_rf, __oc_roots, 19);
   v0 = a0;
   v1 = (uintptr_t)0;
-  v2 = oc_vec_new(sizeof(oc_str), 805, v1);
+  v2 = oc_vec_new(sizeof(oc_str), 800, v1);
   v3 = (uintptr_t)0;
-  v4 = oc_vec_new(sizeof(uint8_t), 806, v3);
+  v4 = oc_vec_new(sizeof(uint8_t), 801, v3);
   v5 = oc_str_rune_len(v0);
   v6 = (uintptr_t)0;
   v7 = v6;
@@ -30113,7 +28448,7 @@ b17:;
   goto b19;
 b19:;
   v31 = (uintptr_t)0;
-  v32 = oc_vec_new(sizeof(uint8_t), 806, v31);
+  v32 = oc_vec_new(sizeof(uint8_t), 801, v31);
   v33 = (uint8_t)v11;
   if (v32->len == v32->cap) oc_vec_push(v32, (const void *)&v33, sizeof(uint8_t)); else ((uint8_t*)((char*)v32->data + OC_HEADER_SIZE))[v32->len++] = v33;
   v35 = oc_vec_u8_to_str(v32);
@@ -30304,7 +28639,7 @@ static oc_str main__mod_string_fn_from_rune(uint32_t a0) {
   oc_root_push(&__oc_rf, __oc_roots, 2);
   v0 = a0;
   v1 = (uintptr_t)0;
-  v2 = oc_vec_new(sizeof(uint8_t), 806, v1);
+  v2 = oc_vec_new(sizeof(uint8_t), 801, v1);
   (void)main__mod_string_fn_push_rune(v2, v0);
   v4 = oc_vec_u8_to_str(v2);
   oc_root_pop(&__oc_rf);
@@ -33059,7 +31394,7 @@ b4:;
   goto b6;
 b6:;
   v29 = (uintptr_t)1;
-  v30 = oc_vec_new(sizeof(oc_str), 805, v29);
+  v30 = oc_vec_new(sizeof(oc_str), 800, v29);
   v31 = (uintptr_t)0;
   if (v31 >= v30->len) oc_bounds_fail();
   ((oc_str*)((char*)v30->data + OC_HEADER_SIZE))[v31] = v7;
@@ -33067,7 +31402,7 @@ b6:;
   return v30;
 b7:;
   v32 = (uintptr_t)1;
-  v33 = oc_vec_new(sizeof(oc_str), 805, v32);
+  v33 = oc_vec_new(sizeof(oc_str), 800, v32);
   v34 = (uintptr_t)0;
   if (v34 >= v33->len) oc_bounds_fail();
   ((oc_str*)((char*)v33->data + OC_HEADER_SIZE))[v34] = v28;
@@ -33076,7 +31411,7 @@ b7:;
 b9:;
   v20 = ((oc_str){ "unknown", 7 });
   v35 = (uintptr_t)1;
-  v36 = oc_vec_new(sizeof(oc_str), 805, v35);
+  v36 = oc_vec_new(sizeof(oc_str), 800, v35);
   v37 = (uintptr_t)0;
   if (v37 >= v36->len) oc_bounds_fail();
   ((oc_str*)((char*)v36->data + OC_HEADER_SIZE))[v37] = v20;
@@ -33237,7 +31572,7 @@ static main__fn_Result__main__mod_process_fn_Output__main__fn_Err main__mod_proc
   oc_root_push(&__oc_rf, __oc_roots, 8);
   v0 = a0;
   v1 = (uintptr_t)0;
-  v2 = oc_vec_new(sizeof(int32_t), 803, v1);
+  v2 = oc_vec_new(sizeof(int32_t), 802, v1);
   v3 = (int32_t)0;
   if (v2->len == v2->cap) oc_vec_push(v2, (const void *)&v3, sizeof(int32_t)); else ((int32_t*)((char*)v2->data + OC_HEADER_SIZE))[v2->len++] = v3;
   v5 = oc_vec_ptr(v2);
@@ -33552,7 +31887,7 @@ static oc_vec* main__mod_package_fn_vec1(oc_str a0) {
   oc_root_push(&__oc_rf, __oc_roots, 2);
   v0 = a0;
   v1 = (uintptr_t)1;
-  v2 = oc_vec_new(sizeof(oc_str), 805, v1);
+  v2 = oc_vec_new(sizeof(oc_str), 800, v1);
   v3 = (uintptr_t)0;
   if (v3 >= v2->len) oc_bounds_fail();
   ((oc_str*)((char*)v2->data + OC_HEADER_SIZE))[v3] = v0;
@@ -34248,7 +32583,7 @@ static oc_str main__mod_manifest_fn_template(oc_str a0, oc_str a1, oc_str a2, oc
   v8 = ((oc_str){ "windows", 7 });
   v9 = main__mod_manifest_fn_with_windows_extension(v0, v8);
   v10 = (uintptr_t)0;
-  v11 = oc_vec_new(sizeof(oc_str), 805, v10);
+  v11 = oc_vec_new(sizeof(oc_str), 800, v10);
   v12 = (uintptr_t)0;
   v13 = v3->len;
   v14 = v12;
@@ -34593,7 +32928,7 @@ static oc_str main__mod_tomlx_fn_quote(oc_str a0) {
   oc_root_push(&__oc_rf, __oc_roots, 8);
   v0 = a0;
   v1 = (uintptr_t)0;
-  v2 = oc_vec_new(sizeof(uint8_t), 806, v1);
+  v2 = oc_vec_new(sizeof(uint8_t), 801, v1);
   v3 = (uint8_t)34u;
   if (v2->len == v2->cap) oc_vec_push(v2, (const void *)&v3, sizeof(uint8_t)); else ((uint8_t*)((char*)v2->data + OC_HEADER_SIZE))[v2->len++] = v3;
   v5 = (uint8_t *)v0.ptr;
@@ -34727,7 +33062,7 @@ static oc_str main__mod_string_fn_join(oc_vec* a0, oc_str a1) {
   v0 = a0;
   v1 = a1;
   v2 = (uintptr_t)0;
-  v3 = oc_vec_new(sizeof(uint8_t), 806, v2);
+  v3 = oc_vec_new(sizeof(uint8_t), 801, v2);
   v4 = (uintptr_t)0;
   v5 = v0->len;
   v6 = v4;
@@ -35415,7 +33750,7 @@ b8:;
   goto b6;
 b9:;
   v51 = (uintptr_t)0;
-  v52 = oc_vec_new(sizeof(oc_str), 805, v51);
+  v52 = oc_vec_new(sizeof(oc_str), 800, v51);
   v53 = ((oc_str){ "lib", 3 });
   v54 = main__mod_util_fn_map_has__i32(v12, v53);
   v55 = (bool)(!v54);
@@ -35690,9 +34025,9 @@ static main__mod_util_fn_Map__i32* main__mod_util_fn_map_new__i32(void) {
   oc_root_frame __oc_rf;
   oc_root_push(&__oc_rf, __oc_roots, 3);
   v0 = (uintptr_t)0;
-  v1 = oc_vec_new(sizeof(oc_str), 805, v0);
+  v1 = oc_vec_new(sizeof(oc_str), 800, v0);
   v2 = (uintptr_t)0;
-  v3 = oc_vec_new(sizeof(int32_t), 803, v2);
+  v3 = oc_vec_new(sizeof(int32_t), 802, v2);
   v4 = (main__mod_util_fn_Map__i32*)oc_alloc(29);
   v4->keys = v1;
   v4->vals = v3;
@@ -35754,7 +34089,7 @@ static oc_vec* main__mod_string_fn_lines(oc_str a0) {
   oc_root_push(&__oc_rf, __oc_roots, 4);
   v0 = a0;
   v1 = (uintptr_t)0;
-  v2 = oc_vec_new(sizeof(oc_str), 805, v1);
+  v2 = oc_vec_new(sizeof(oc_str), 800, v1);
   v3 = (size_t)v0.len;
   v4 = (uintptr_t)0;
   v5 = (v3 == v4);
@@ -38069,7 +36404,7 @@ b1:;
   return v0;
 b3:;
   v6 = (uintptr_t)0;
-  v7 = oc_vec_new(sizeof(uint8_t), 806, v6);
+  v7 = oc_vec_new(sizeof(uint8_t), 801, v6);
   v9 = (uintptr_t)0;
   v8 = v9;
   goto b5;
@@ -38313,7 +36648,7 @@ static main__fn_Result__ref_main__mod_tomlx_fn_Val__main__fn_Err main__mod_tomlx
   v0 = a0;
   v1 = main__mod_tomlx_fn_val_table();
   v3 = (uintptr_t)0;
-  v4 = oc_vec_new(sizeof(oc_str), 805, v3);
+  v4 = oc_vec_new(sizeof(oc_str), 800, v3);
   v2 = v4;
   goto b2;
 b2:;
@@ -38567,9 +36902,9 @@ static main__mod_tomlx_fn_Val* main__mod_tomlx_fn_val_table(void) {
   v2 = (int64_t)0ll;
   v3 = false;
   v4 = (uintptr_t)0;
-  v5 = oc_vec_new(sizeof(main__mod_tomlx_fn_Val*), 807, v4);
+  v5 = oc_vec_new(sizeof(main__mod_tomlx_fn_Val*), 803, v4);
   v6 = (uintptr_t)0;
-  v7 = oc_vec_new(sizeof(main__mod_tomlx_fn_Entry*), 808, v6);
+  v7 = oc_vec_new(sizeof(main__mod_tomlx_fn_Entry*), 804, v6);
   v8 = (main__mod_tomlx_fn_Val*)oc_alloc(32);
   v8->kind = v0;
   v8->text = v1;
@@ -38977,7 +37312,7 @@ static main__fn_Result__vec_str__main__fn_Err main__mod_tomlx_fn_parse_key_path(
   oc_root_push(&__oc_rf, __oc_roots, 7);
   v0 = a0;
   v1 = (uintptr_t)0;
-  v2 = oc_vec_new(sizeof(oc_str), 805, v1);
+  v2 = oc_vec_new(sizeof(oc_str), 800, v1);
   goto b2;
 b2:;
   v4 = main__mod_tomlx_fn_parse_key(v0);
@@ -39160,7 +37495,7 @@ b6:;
   }
 b8:;
   v22 = (uintptr_t)0;
-  v23 = oc_vec_new(sizeof(uint8_t), 806, v22);
+  v23 = oc_vec_new(sizeof(uint8_t), 801, v22);
   goto b12;
 b9:;
   v18 = v14.value.v1;
@@ -39423,7 +37758,7 @@ b1:;
 b2:;
   v9 = v3.value.v0;
   v10 = (uintptr_t)0;
-  v11 = oc_vec_new(sizeof(uint8_t), 806, v10);
+  v11 = oc_vec_new(sizeof(uint8_t), 801, v10);
   goto b4;
 b4:;
   v13 = main__mod_tomlx_fn_bump(v0);
@@ -39889,7 +38224,7 @@ b4:;
   return v12;
 b6:;
   v13 = (uintptr_t)0;
-  v14 = oc_vec_new(sizeof(uint8_t), 806, v13);
+  v14 = oc_vec_new(sizeof(uint8_t), 801, v13);
   goto b7;
 b7:;
   v15 = (uint64_t)0ull;
@@ -39912,7 +38247,7 @@ b8:;
   goto b7;
 b9:;
   v25 = (uintptr_t)0;
-  v26 = oc_vec_new(sizeof(uint8_t), 806, v25);
+  v26 = oc_vec_new(sizeof(uint8_t), 801, v25);
   if (v1) {
     goto b10;
   } else {
@@ -40151,7 +38486,7 @@ b17:;
   return v41;
 b19:;
   v42 = (uintptr_t)0;
-  v43 = oc_vec_new(sizeof(uint8_t), 806, v42);
+  v43 = oc_vec_new(sizeof(uint8_t), 801, v42);
   (void)main__mod_tomlx_fn_push_codepoint(v43, v2);
   v45 = oc_vec_u8_to_str(v43);
   memset((void*)&v46, 0, sizeof(v46));
@@ -40598,7 +38933,7 @@ b1:;
 b2:;
   v9 = v3.value.v0;
   v10 = (uintptr_t)0;
-  v11 = oc_vec_new(sizeof(uint8_t), 806, v10);
+  v11 = oc_vec_new(sizeof(uint8_t), 801, v10);
   goto b4;
 b4:;
   v13 = main__mod_tomlx_fn_bump(v0);
@@ -41095,9 +39430,9 @@ static main__mod_tomlx_fn_Val* main__mod_tomlx_fn_val_str(oc_str a0) {
   v2 = (int64_t)0ll;
   v3 = false;
   v4 = (uintptr_t)0;
-  v5 = oc_vec_new(sizeof(main__mod_tomlx_fn_Val*), 807, v4);
+  v5 = oc_vec_new(sizeof(main__mod_tomlx_fn_Val*), 803, v4);
   v6 = (uintptr_t)0;
-  v7 = oc_vec_new(sizeof(main__mod_tomlx_fn_Entry*), 808, v6);
+  v7 = oc_vec_new(sizeof(main__mod_tomlx_fn_Entry*), 804, v6);
   v8 = (main__mod_tomlx_fn_Val*)oc_alloc(32);
   v8->kind = v1;
   v8->text = v0;
@@ -41207,7 +39542,7 @@ b1:;
 b2:;
   v9 = v3.value.v0;
   v10 = (uintptr_t)0;
-  v11 = oc_vec_new(sizeof(main__mod_tomlx_fn_Val*), 807, v10);
+  v11 = oc_vec_new(sizeof(main__mod_tomlx_fn_Val*), 803, v10);
   goto b4;
 b4:;
   (void)main__mod_tomlx_fn_skip_whitespace(v0);
@@ -41311,7 +39646,7 @@ static main__mod_tomlx_fn_Val* main__mod_tomlx_fn_val_array(oc_vec* a0) {
   v3 = (int64_t)0ll;
   v4 = false;
   v5 = (uintptr_t)0;
-  v6 = oc_vec_new(sizeof(main__mod_tomlx_fn_Entry*), 808, v5);
+  v6 = oc_vec_new(sizeof(main__mod_tomlx_fn_Entry*), 804, v5);
   v7 = (main__mod_tomlx_fn_Val*)oc_alloc(32);
   v7->kind = v1;
   v7->text = v2;
@@ -41547,7 +39882,7 @@ b13:;
 b14:;
   v41 = v35.value.v0;
   v42 = (uintptr_t)0;
-  v43 = oc_vec_new(sizeof(oc_str), 805, v42);
+  v43 = oc_vec_new(sizeof(oc_str), 800, v42);
   v44 = main__mod_tomlx_fn_insert_value(v10, v43, v23, v41, v0);
   v45 = v44.tag;
   v46 = (int32_t)1;
@@ -42647,9 +40982,9 @@ static main__mod_tomlx_fn_Val* main__mod_tomlx_fn_val_bool(bool a0) {
   v2 = ((oc_str){ "", 0 });
   v3 = (int64_t)0ll;
   v4 = (uintptr_t)0;
-  v5 = oc_vec_new(sizeof(main__mod_tomlx_fn_Val*), 807, v4);
+  v5 = oc_vec_new(sizeof(main__mod_tomlx_fn_Val*), 803, v4);
   v6 = (uintptr_t)0;
-  v7 = oc_vec_new(sizeof(main__mod_tomlx_fn_Entry*), 808, v6);
+  v7 = oc_vec_new(sizeof(main__mod_tomlx_fn_Entry*), 804, v6);
   v8 = (main__mod_tomlx_fn_Val*)oc_alloc(32);
   v8->kind = v1;
   v8->text = v2;
@@ -42751,7 +41086,7 @@ static main__fn_Result__ref_main__mod_tomlx_fn_Val__main__fn_Err main__mod_tomlx
   oc_root_push(&__oc_rf, __oc_roots, 14);
   v0 = a0;
   v1 = (uintptr_t)0;
-  v2 = oc_vec_new(sizeof(uint8_t), 806, v1);
+  v2 = oc_vec_new(sizeof(uint8_t), 801, v1);
   v3 = main__mod_tomlx_fn_peek(v0);
   v4 = (int32_t)43;
   v5 = (v3 == v4);
@@ -43256,9 +41591,9 @@ static main__mod_tomlx_fn_Val* main__mod_tomlx_fn_val_int(int64_t a0) {
   v2 = ((oc_str){ "", 0 });
   v3 = false;
   v4 = (uintptr_t)0;
-  v5 = oc_vec_new(sizeof(main__mod_tomlx_fn_Val*), 807, v4);
+  v5 = oc_vec_new(sizeof(main__mod_tomlx_fn_Val*), 803, v4);
   v6 = (uintptr_t)0;
-  v7 = oc_vec_new(sizeof(main__mod_tomlx_fn_Entry*), 808, v6);
+  v7 = oc_vec_new(sizeof(main__mod_tomlx_fn_Entry*), 804, v6);
   v8 = (main__mod_tomlx_fn_Val*)oc_alloc(32);
   v8->kind = v1;
   v8->text = v2;
@@ -45600,7 +43935,7 @@ b107:;
   goto b110;
 b109:;
   v402 = (uintptr_t)2;
-  v403 = oc_vec_new(sizeof(oc_str), 805, v402);
+  v403 = oc_vec_new(sizeof(oc_str), 800, v402);
   v404 = ((oc_str){ "external", 8 });
   v405 = (uintptr_t)0;
   if (v405 >= v403->len) oc_bounds_fail();
@@ -46059,7 +44394,7 @@ static main__mod_manifest_fn_PackageInfo* main__mod_manifest_fn_package_new(void
   v1 = ((oc_str){ "", 0 });
   v2 = ((oc_str){ "binary", 6 });
   v3 = (uintptr_t)0;
-  v4 = oc_vec_new(sizeof(oc_str), 805, v3);
+  v4 = oc_vec_new(sizeof(oc_str), 800, v3);
   v5 = ((oc_str){ "", 0 });
   v6 = ((oc_str){ "", 0 });
   v7 = ((oc_str){ "", 0 });
@@ -46123,9 +44458,9 @@ static main__mod_util_fn_Map__str* main__mod_util_fn_map_new__str(void) {
   oc_root_frame __oc_rf;
   oc_root_push(&__oc_rf, __oc_roots, 3);
   v0 = (uintptr_t)0;
-  v1 = oc_vec_new(sizeof(oc_str), 805, v0);
+  v1 = oc_vec_new(sizeof(oc_str), 800, v0);
   v2 = (uintptr_t)0;
-  v3 = oc_vec_new(sizeof(oc_str), 805, v2);
+  v3 = oc_vec_new(sizeof(oc_str), 800, v2);
   v4 = (main__mod_util_fn_Map__str*)oc_alloc(13);
   v4->keys = v1;
   v4->vals = v3;
@@ -46174,9 +44509,9 @@ static main__mod_manifest_fn_BuildInfo* main__mod_manifest_fn_build_new(void) {
   v2 = ((oc_str){ "", 0 });
   v3 = ((oc_str){ "", 0 });
   v4 = (uintptr_t)0;
-  v5 = oc_vec_new(sizeof(oc_str), 805, v4);
+  v5 = oc_vec_new(sizeof(oc_str), 800, v4);
   v6 = (uintptr_t)0;
-  v7 = oc_vec_new(sizeof(oc_str), 805, v6);
+  v7 = oc_vec_new(sizeof(oc_str), 800, v6);
   v8 = false;
   v9 = false;
   v10 = (int32_t)0;
@@ -46221,9 +44556,9 @@ static main__mod_util_fn_Map__ref_main__mod_manifest_fn_Profile* main__mod_util_
   oc_root_frame __oc_rf;
   oc_root_push(&__oc_rf, __oc_roots, 3);
   v0 = (uintptr_t)0;
-  v1 = oc_vec_new(sizeof(oc_str), 805, v0);
+  v1 = oc_vec_new(sizeof(oc_str), 800, v0);
   v2 = (uintptr_t)0;
-  v3 = oc_vec_new(sizeof(main__mod_manifest_fn_Profile*), 809, v2);
+  v3 = oc_vec_new(sizeof(main__mod_manifest_fn_Profile*), 805, v2);
   v4 = (main__mod_util_fn_Map__ref_main__mod_manifest_fn_Profile*)oc_alloc(16);
   v4->keys = v1;
   v4->vals = v3;
@@ -46248,9 +44583,9 @@ static main__mod_util_fn_Map__ref_main__mod_manifest_fn_Dependency* main__mod_ut
   oc_root_frame __oc_rf;
   oc_root_push(&__oc_rf, __oc_roots, 3);
   v0 = (uintptr_t)0;
-  v1 = oc_vec_new(sizeof(oc_str), 805, v0);
+  v1 = oc_vec_new(sizeof(oc_str), 800, v0);
   v2 = (uintptr_t)0;
-  v3 = oc_vec_new(sizeof(main__mod_manifest_fn_Dependency*), 810, v2);
+  v3 = oc_vec_new(sizeof(main__mod_manifest_fn_Dependency*), 806, v2);
   v4 = (main__mod_util_fn_Map__ref_main__mod_manifest_fn_Dependency*)oc_alloc(18);
   v4->keys = v1;
   v4->vals = v3;
@@ -46275,9 +44610,9 @@ static main__mod_util_fn_Map__ref_main__mod_manifest_fn_ExternalDependency* main
   oc_root_frame __oc_rf;
   oc_root_push(&__oc_rf, __oc_roots, 3);
   v0 = (uintptr_t)0;
-  v1 = oc_vec_new(sizeof(oc_str), 805, v0);
+  v1 = oc_vec_new(sizeof(oc_str), 800, v0);
   v2 = (uintptr_t)0;
-  v3 = oc_vec_new(sizeof(main__mod_manifest_fn_ExternalDependency*), 811, v2);
+  v3 = oc_vec_new(sizeof(main__mod_manifest_fn_ExternalDependency*), 807, v2);
   v4 = (main__mod_util_fn_Map__ref_main__mod_manifest_fn_ExternalDependency*)oc_alloc(20);
   v4->keys = v1;
   v4->vals = v3;
@@ -46744,7 +45079,7 @@ static main__fn_Result__vec_str__main__fn_Err main__mod_tomlx_fn_get_strings(mai
   v1 = a1;
   v2 = main__mod_tomlx_fn_table_get(v0, v1);
   v3 = (uintptr_t)0;
-  v4 = oc_vec_new(sizeof(oc_str), 805, v3);
+  v4 = oc_vec_new(sizeof(oc_str), 800, v3);
   v5 = (main__mod_tomlx_fn_Val*)0;
   v6 = (v2 == v5);
   if (v6) {
@@ -48169,9 +46504,9 @@ static main__mod_manifest_fn_Profile* main__mod_manifest_fn_profile_new(void) {
   v0 = (int32_t)0;
   v1 = false;
   v2 = (uintptr_t)0;
-  v3 = oc_vec_new(sizeof(oc_str), 805, v2);
+  v3 = oc_vec_new(sizeof(oc_str), 800, v2);
   v4 = (uintptr_t)0;
-  v5 = oc_vec_new(sizeof(oc_str), 805, v4);
+  v5 = oc_vec_new(sizeof(oc_str), 800, v4);
   v6 = false;
   v7 = false;
   v8 = (main__mod_manifest_fn_Profile*)oc_alloc(15);
@@ -50662,14 +48997,14 @@ static main__mod_manifest_fn_ExternalDependency* main__mod_manifest_fn_external_
   v6 = ((oc_str){ "", 0 });
   v7 = ((oc_str){ "", 0 });
   v8 = (uintptr_t)0;
-  v9 = oc_vec_new(sizeof(oc_str), 805, v8);
+  v9 = oc_vec_new(sizeof(oc_str), 800, v8);
   v10 = (uintptr_t)0;
-  v11 = oc_vec_new(sizeof(oc_str), 805, v10);
+  v11 = oc_vec_new(sizeof(oc_str), 800, v10);
   v12 = (uintptr_t)0;
-  v13 = oc_vec_new(sizeof(oc_str), 805, v12);
+  v13 = oc_vec_new(sizeof(oc_str), 800, v12);
   v14 = ((oc_str){ "", 0 });
   v15 = (uintptr_t)0;
-  v16 = oc_vec_new(sizeof(oc_str), 805, v15);
+  v16 = oc_vec_new(sizeof(oc_str), 800, v15);
   v17 = ((oc_str){ "", 0 });
   v18 = false;
   v19 = false;
@@ -50862,9 +49197,9 @@ static main__mod_util_fn_Map__ref_main__mod_manifest_fn_LockDep* main__mod_util_
   oc_root_frame __oc_rf;
   oc_root_push(&__oc_rf, __oc_roots, 3);
   v0 = (uintptr_t)0;
-  v1 = oc_vec_new(sizeof(oc_str), 805, v0);
+  v1 = oc_vec_new(sizeof(oc_str), 800, v0);
   v2 = (uintptr_t)0;
-  v3 = oc_vec_new(sizeof(main__mod_manifest_fn_LockDep*), 812, v2);
+  v3 = oc_vec_new(sizeof(main__mod_manifest_fn_LockDep*), 808, v2);
   v4 = (main__mod_util_fn_Map__ref_main__mod_manifest_fn_LockDep*)oc_alloc(23);
   v4->keys = v1;
   v4->vals = v3;
@@ -52633,7 +50968,7 @@ static oc_str main__mod_package_fn_sanitize_package_name(oc_str a0) {
   oc_root_push(&__oc_rf, __oc_roots, 5);
   v0 = a0;
   v1 = (uintptr_t)0;
-  v2 = oc_vec_new(sizeof(uint8_t), 806, v1);
+  v2 = oc_vec_new(sizeof(uint8_t), 801, v1);
   v3 = oc_str_rune_len(v0);
   v4 = (uintptr_t)0;
   v5 = v4;
@@ -52863,7 +51198,7 @@ b43:;
   goto b31;
 b44:;
   v74 = (uintptr_t)0;
-  v75 = oc_vec_new(sizeof(uint8_t), 806, v74);
+  v75 = oc_vec_new(sizeof(uint8_t), 801, v74);
   v76 = (uint8_t)95u;
   if (v75->len == v75->cap) oc_vec_push(v75, (const void *)&v76, sizeof(uint8_t)); else ((uint8_t*)((char*)v75->data + OC_HEADER_SIZE))[v75->len++] = v76;
   v78 = (uintptr_t)0;
@@ -53722,7 +52057,7 @@ static oc_str main__mod_string_fn_to_lower(oc_str a0) {
   oc_root_push(&__oc_rf, __oc_roots, 3);
   v0 = a0;
   v1 = (uintptr_t)0;
-  v2 = oc_vec_new(sizeof(uint8_t), 806, v1);
+  v2 = oc_vec_new(sizeof(uint8_t), 801, v1);
   v3 = (uint8_t *)v0.ptr;
   v4 = (uintptr_t)0;
   v5 = (size_t)v0.len;
@@ -54620,7 +52955,7 @@ b5:;
   goto b4;
 b6:;
   v32 = (uintptr_t)0;
-  v33 = oc_vec_new(sizeof(uint8_t), 806, v32);
+  v33 = oc_vec_new(sizeof(uint8_t), 801, v32);
   v34 = (uintptr_t)0;
   v35 = v3->len;
   v36 = v34;
@@ -55074,7 +53409,7 @@ static oc_str main__mod_manifest_fn_section_name(oc_str a0) {
   v1 = ((oc_str){ ".", 1 });
   v2 = main__mod_string_fn_split(v0, v1);
   v3 = (uintptr_t)0;
-  v4 = oc_vec_new(sizeof(oc_str), 805, v3);
+  v4 = oc_vec_new(sizeof(oc_str), 800, v3);
   v5 = (uintptr_t)0;
   v6 = v2->len;
   v7 = v5;
@@ -55276,7 +53611,7 @@ static oc_str main__mod_manifest_fn_append_section(oc_str a0, oc_str a1) {
   v0 = a0;
   v1 = a1;
   v2 = (uintptr_t)0;
-  v3 = oc_vec_new(sizeof(uint8_t), 806, v2);
+  v3 = oc_vec_new(sizeof(uint8_t), 801, v2);
   v20 = (size_t)v0.len;
   (void)oc_vec_append_bytes(v3, v0, v20);
   v5 = ((oc_str){ "\n", 1 });
@@ -56310,7 +54645,7 @@ static oc_str main__mod_tomlx_fn_array(oc_vec* a0) {
   oc_root_push(&__oc_rf, __oc_roots, 8);
   v0 = a0;
   v1 = (uintptr_t)0;
-  v2 = oc_vec_new(sizeof(uint8_t), 806, v1);
+  v2 = oc_vec_new(sizeof(uint8_t), 801, v1);
   v3 = ((oc_str){ "[", 1 });
   v21 = (uintptr_t)1;
   (void)oc_vec_append_bytes(v2, v3, v21);
@@ -57653,9 +55988,9 @@ b6:;
 b8:;
   v34 = main__mod_util_fn_map_new__i32();
   v35 = (uintptr_t)0;
-  v36 = oc_vec_new(sizeof(main__mod_package_fn_DepSpec*), 813, v35);
+  v36 = oc_vec_new(sizeof(main__mod_package_fn_DepSpec*), 809, v35);
   v37 = (uintptr_t)0;
-  v38 = oc_vec_new(sizeof(main__mod_package_fn_DepSpec*), 813, v37);
+  v38 = oc_vec_new(sizeof(main__mod_package_fn_DepSpec*), 809, v37);
   v40 = &((main__mod_manifest_fn_Manifest*)v1)->dependencies;
   v39 = *(main__mod_util_fn_Map__ref_main__mod_manifest_fn_Dependency**)v40;
   v42 = &((main__mod_util_fn_Map__ref_main__mod_manifest_fn_Dependency*)v39)->keys;
@@ -58283,7 +56618,7 @@ static oc_vec* main__mod_package_fn_sorted_keys(oc_vec* a0) {
   oc_root_push(&__oc_rf, __oc_roots, 3);
   v0 = a0;
   v1 = (uintptr_t)0;
-  v2 = oc_vec_new(sizeof(oc_str), 805, v1);
+  v2 = oc_vec_new(sizeof(oc_str), 800, v1);
   v3 = (uintptr_t)0;
   v4 = v0->len;
   v5 = v3;
@@ -59813,7 +58148,7 @@ static oc_str main__mod_manifest_fn_sanitize_name(oc_str a0) {
   oc_root_push(&__oc_rf, __oc_roots, 6);
   v0 = a0;
   v1 = (uintptr_t)0;
-  v2 = oc_vec_new(sizeof(uint8_t), 806, v1);
+  v2 = oc_vec_new(sizeof(uint8_t), 801, v1);
   v3 = oc_str_rune_len(v0);
   v4 = (uintptr_t)0;
   v5 = v4;
@@ -60029,7 +58364,7 @@ b40:;
   }
 b41:;
   v71 = (uintptr_t)0;
-  v72 = oc_vec_new(sizeof(uint8_t), 806, v71);
+  v72 = oc_vec_new(sizeof(uint8_t), 801, v71);
   v73 = (uint8_t)95u;
   if (v72->len == v72->cap) oc_vec_push(v72, (const void *)&v73, sizeof(uint8_t)); else ((uint8_t*)((char*)v72->data + OC_HEADER_SIZE))[v72->len++] = v73;
   v75 = (uintptr_t)0;
@@ -61567,7 +59902,7 @@ static oc_str main__mod_common_fn_quote(oc_str a0) {
   oc_root_push(&__oc_rf, __oc_roots, 4);
   v0 = a0;
   v1 = (uintptr_t)0;
-  v2 = oc_vec_new(sizeof(uint8_t), 806, v1);
+  v2 = oc_vec_new(sizeof(uint8_t), 801, v1);
   v3 = (uint8_t)39u;
   if (v2->len == v2->cap) oc_vec_push(v2, (const void *)&v3, sizeof(uint8_t)); else ((uint8_t*)((char*)v2->data + OC_HEADER_SIZE))[v2->len++] = v3;
   v5 = (uint8_t *)v0.ptr;
@@ -64956,7 +63291,7 @@ static oc_str main__mod_manifest_fn_lockfile_render(main__mod_manifest_fn_Lockfi
   oc_root_push(&__oc_rf, __oc_roots, 27);
   v0 = a0;
   v1 = (uintptr_t)0;
-  v2 = oc_vec_new(sizeof(uint8_t), 806, v1);
+  v2 = oc_vec_new(sizeof(uint8_t), 801, v1);
   v3 = ((oc_str){ "# This file is generated by ocelot. Do not edit it manually.\n", 61 });
   v43 = (uintptr_t)61;
   (void)oc_vec_append_bytes(v2, v3, v43);
@@ -65487,7 +63822,7 @@ static oc_vec* main__mod_manifest_fn_sorted_dep_keys(main__mod_util_fn_Map__ref_
   oc_root_push(&__oc_rf, __oc_roots, 11);
   v0 = a0;
   v1 = (uintptr_t)0;
-  v2 = oc_vec_new(sizeof(oc_str), 805, v1);
+  v2 = oc_vec_new(sizeof(oc_str), 800, v1);
   v3 = (uintptr_t)0;
   v5 = &((main__mod_util_fn_Map__ref_main__mod_manifest_fn_LockDep*)v0)->keys;
   v4 = *(oc_vec**)v5;
@@ -66506,7 +64841,7 @@ static main__fn_Result__ref_main__mod_package_fn_Found__main__fn_Err main__mod_p
   v1 = a1;
   v2 = main__mod_manifest_fn_sanitize_name(v1);
   v3 = (uintptr_t)0;
-  v4 = oc_vec_new(sizeof(main__mod_package_fn_Found*), 814, v3);
+  v4 = oc_vec_new(sizeof(main__mod_package_fn_Found*), 810, v3);
   v5 = (uintptr_t)0;
   v7 = &((main__mod_manifest_fn_Manifest*)v0)->dependencies;
   v6 = *(main__mod_util_fn_Map__ref_main__mod_manifest_fn_Dependency**)v7;
@@ -66771,7 +65106,7 @@ static oc_str main__mod_package_fn_dependency_names(main__mod_manifest_fn_Manife
   oc_root_push(&__oc_rf, __oc_roots, 23);
   v0 = a0;
   v1 = (uintptr_t)0;
-  v2 = oc_vec_new(sizeof(oc_str), 805, v1);
+  v2 = oc_vec_new(sizeof(oc_str), 800, v1);
   v3 = (uintptr_t)0;
   v5 = &((main__mod_manifest_fn_Manifest*)v0)->dependencies;
   v4 = *(main__mod_util_fn_Map__ref_main__mod_manifest_fn_Dependency**)v5;
@@ -67497,7 +65832,7 @@ b21:;
   goto b20;
 b22:;
   v62 = (uintptr_t)0;
-  v63 = oc_vec_new(sizeof(uint8_t), 806, v62);
+  v63 = oc_vec_new(sizeof(uint8_t), 801, v62);
   v64 = (uintptr_t)0;
   v65 = v3->len;
   v66 = v64;
@@ -67702,7 +66037,7 @@ static bool main__mod_manifest_fn_lines_slice_balanced(oc_vec* a0, int32_t a1, i
   v1 = a1;
   v2 = a2;
   v3 = (uintptr_t)0;
-  v4 = oc_vec_new(sizeof(uint8_t), 806, v3);
+  v4 = oc_vec_new(sizeof(uint8_t), 801, v3);
   v5 = (uintptr_t)v1;
   v6 = (uintptr_t)v2;
   v7 = v5;
@@ -68074,7 +66409,7 @@ b1:;
   return v12;
 b3:;
   v13 = (uintptr_t)0;
-  v14 = oc_vec_new(sizeof(uint8_t), 806, v13);
+  v14 = oc_vec_new(sizeof(uint8_t), 801, v13);
   v15 = (uintptr_t)0;
   v16 = v2->len;
   v17 = v15;
@@ -69944,7 +68279,7 @@ b3:;
 b5:;
   v14 = main__mod_manifest_fn_sanitize_name(v1);
   v15 = (uintptr_t)0;
-  v16 = oc_vec_new(sizeof(main__mod_package_fn_Found*), 814, v15);
+  v16 = oc_vec_new(sizeof(main__mod_package_fn_Found*), 810, v15);
   v18 = &((main__mod_package_fn_Project*)v0)->lock;
   v17 = *(main__mod_manifest_fn_Lockfile**)v18;
   v20 = &((main__mod_manifest_fn_Lockfile*)v17)->dependencies;
@@ -70206,7 +68541,7 @@ static int32_t main__mod_driver_fn_run_ast(main__mod_driver_fn_Options* a0) {
 b1:;
   v6 = v33.value.v0;
   v36 = (uintptr_t)0;
-  v37 = oc_vec_new(sizeof(main__mod_diag_fn_Diagnostic*), 800, v36);
+  v37 = oc_vec_new(sizeof(main__mod_diag_fn_Diagnostic*), 811, v36);
   v38 = (main__mod_diag_fn_Diags*)oc_alloc(42);
   v38->items = v37;
   v11 = (int32_t)0;
@@ -70215,12 +68550,12 @@ b1:;
   v14 = main__mod_parser_fn_parse(v13, v12, v38);
   v15 = main__mod_diag_fn_has_errors(v38);
   v16 = (uintptr_t)1;
-  v17 = oc_vec_new(sizeof(oc_str), 805, v16);
+  v17 = oc_vec_new(sizeof(oc_str), 800, v16);
   v18 = (uintptr_t)0;
   if (v18 >= v17->len) oc_bounds_fail();
   ((oc_str*)((char*)v17->data + OC_HEADER_SIZE))[v18] = v1;
   v19 = (uintptr_t)1;
-  v20 = oc_vec_new(sizeof(oc_str), 805, v19);
+  v20 = oc_vec_new(sizeof(oc_str), 800, v19);
   v21 = (uintptr_t)0;
   if (v21 >= v20->len) oc_bounds_fail();
   ((oc_str*)((char*)v20->data + OC_HEADER_SIZE))[v21] = v6;
@@ -70268,7 +68603,7 @@ static main__mod_diag_fn_Diags* main__mod_diag_fn_diags_new(void) {
   oc_root_frame __oc_rf;
   oc_root_push(&__oc_rf, __oc_roots, 2);
   v0 = (uintptr_t)0;
-  v1 = oc_vec_new(sizeof(main__mod_diag_fn_Diagnostic*), 800, v0);
+  v1 = oc_vec_new(sizeof(main__mod_diag_fn_Diagnostic*), 811, v0);
   v2 = (main__mod_diag_fn_Diags*)oc_alloc(42);
   v2->items = v1;
   oc_root_pop(&__oc_rf);
@@ -70329,13 +68664,13 @@ static oc_vec* main__mod_lexer_fn_lex(int32_t a0, oc_str a1, main__mod_diag_fn_D
   v5 = (int32_t)v4;
   v6 = (int32_t)0;
   v7 = (uintptr_t)0;
-  v8 = oc_vec_new(sizeof(main__mod_lexer_fn_Token*), 815, v7);
+  v8 = oc_vec_new(sizeof(main__mod_lexer_fn_Token*), 812, v7);
   v9 = (uintptr_t)0;
-  v10 = oc_vec_new(sizeof(int32_t), 803, v9);
+  v10 = oc_vec_new(sizeof(int32_t), 802, v9);
   v11 = true;
   v12 = (int32_t)0;
   v13 = (uintptr_t)1024;
-  v14 = oc_vec_new(sizeof(oc_str), 805, v13);
+  v14 = oc_vec_new(sizeof(oc_str), 800, v13);
   v15 = (main__mod_lexer_fn_Lexer*)oc_alloc(47);
   v15->src = v1;
   v15->data = v3;
@@ -71619,9 +69954,9 @@ static void main__mod_diag_fn_error(main__mod_diag_fn_Diags* a0, oc_str a1, oc_s
   v4 = *(oc_vec**)v5;
   v6 = (main__mod_diag_fn_Severity)0;
   v7 = (uintptr_t)0;
-  v8 = oc_vec_new(sizeof(main__mod_diag_fn_Label*), 816, v7);
+  v8 = oc_vec_new(sizeof(main__mod_diag_fn_Label*), 813, v7);
   v9 = (uintptr_t)0;
-  v10 = oc_vec_new(sizeof(oc_str), 805, v9);
+  v10 = oc_vec_new(sizeof(oc_str), 800, v9);
   v11 = ((oc_str){ "", 0 });
   v12 = (main__mod_diag_fn_Diagnostic*)oc_alloc(43);
   v12->code = v1;
@@ -75396,7 +73731,7 @@ b3:;
   }
 b4:;
   v7 = (uintptr_t)0;
-  v8 = oc_vec_new(sizeof(uint8_t), 806, v7);
+  v8 = oc_vec_new(sizeof(uint8_t), 801, v7);
   if (v8->len == v8->cap) oc_vec_push(v8, (const void *)&v0, sizeof(uint8_t)); else ((uint8_t*)((char*)v8->data + OC_HEADER_SIZE))[v8->len++] = v0;
   v10 = oc_vec_u8_to_str(v8);
   oc_root_pop(&__oc_rf);
@@ -82934,7 +81269,7 @@ static void main__mod_lexer_fn_number(main__mod_lexer_fn_Lexer* a0) {
   v2 = &((main__mod_lexer_fn_Lexer*)v0)->pos;
   v1 = *(int32_t*)v2;
   v3 = (uintptr_t)0;
-  v4 = oc_vec_new(sizeof(uint8_t), 806, v3);
+  v4 = oc_vec_new(sizeof(uint8_t), 801, v3);
   v6 = false;
   v5 = v6;
   v7 = main__mod_lexer_fn_peek(v0);
@@ -84449,7 +82784,7 @@ static void main__mod_lexer_fn_long_string(main__mod_lexer_fn_Lexer* a0) {
   v6 = (int32_t)(v4 + v5);
   *(int32_t*)v3 = v6;
   v7 = (uintptr_t)0;
-  v8 = oc_vec_new(sizeof(uint8_t), 806, v7);
+  v8 = oc_vec_new(sizeof(uint8_t), 801, v7);
   v9 = main__mod_lexer_fn_string_body(v0, v8, v1);
   v10 = (bool)(!v9);
   if (v10) {
@@ -86289,7 +84624,7 @@ b2:;
   }
 b3:;
   v42 = (uintptr_t)0;
-  v43 = oc_vec_new(sizeof(uint8_t), 806, v42);
+  v43 = oc_vec_new(sizeof(uint8_t), 801, v42);
   v44 = main__mod_lexer_fn_string_body(v0, v43, v1);
   v45 = (bool)(!v44);
   if (v45) {
@@ -86562,9 +84897,9 @@ static main__mod_ast_fn_Module* main__mod_ast_fn_module_new(void) {
   oc_root_frame __oc_rf;
   oc_root_push(&__oc_rf, __oc_roots, 3);
   v0 = (uintptr_t)0;
-  v1 = oc_vec_new(sizeof(main__mod_ast_fn_Item*), 817, v0);
+  v1 = oc_vec_new(sizeof(main__mod_ast_fn_Item*), 814, v0);
   v2 = (uintptr_t)0;
-  v3 = oc_vec_new(sizeof(main__mod_ast_fn_Stmt*), 818, v2);
+  v3 = oc_vec_new(sizeof(main__mod_ast_fn_Stmt*), 815, v2);
   v4 = (main__mod_ast_fn_Module*)oc_alloc(49);
   v4->items = v1;
   v4->stmts = v3;
@@ -87614,7 +85949,7 @@ static main__mod_ast_fn_Item* main__mod_parser_fn_parse_pro(main__mod_parser_fn_
   v6 = &((main__mod_lexer_fn_Token*)v4)->text;
   v5 = *(oc_str*)v6;
   v65 = (uintptr_t)0;
-  v66 = oc_vec_new(sizeof(main__mod_ast_fn_Param*), 819, v65);
+  v66 = oc_vec_new(sizeof(main__mod_ast_fn_Param*), 816, v65);
   v7 = v66;
   v8 = (main__mod_lexer_fn_TokenKind)72;
   v68 = &((main__mod_parser_fn_Parser*)v0)->cur_kind;
@@ -89206,7 +87541,7 @@ static oc_vec* main__mod_ast_fn_param_vec(void) {
   oc_root_frame __oc_rf;
   oc_root_push(&__oc_rf, __oc_roots, 1);
   v0 = (uintptr_t)0;
-  v1 = oc_vec_new(sizeof(main__mod_ast_fn_Param*), 819, v0);
+  v1 = oc_vec_new(sizeof(main__mod_ast_fn_Param*), 816, v0);
   oc_root_pop(&__oc_rf);
   return v1;
 }
@@ -89377,7 +87712,7 @@ static oc_vec* main__mod_parser_fn_parse_raw_group(main__mod_parser_fn_Parser* a
   oc_root_push(&__oc_rf, __oc_roots, 42);
   v0 = a0;
   v53 = (uintptr_t)0;
-  v54 = oc_vec_new(sizeof(main__mod_ast_fn_Param*), 819, v53);
+  v54 = oc_vec_new(sizeof(main__mod_ast_fn_Param*), 816, v53);
   v1 = (main__mod_lexer_fn_TokenKind)72;
   v2 = ((oc_str){ "`(`", 3 });
   v3 = main__mod_parser_fn_expect(v0, v1, v2);
@@ -89695,10 +88030,10 @@ static main__mod_ast_fn_TypeExpr* main__mod_ast_fn_type_none(void) {
   v0 = (main__mod_ast_fn_TypeTag)7;
   v1 = ((oc_str){ "", 0 });
   v2 = (uintptr_t)0;
-  v3 = oc_vec_new(sizeof(main__mod_ast_fn_TypeExpr*), 820, v2);
+  v3 = oc_vec_new(sizeof(main__mod_ast_fn_TypeExpr*), 817, v2);
   v4 = (main__mod_ast_fn_TypeExpr*)0;
   v5 = (uintptr_t)0;
-  v6 = oc_vec_new(sizeof(main__mod_ast_fn_TypeExpr*), 820, v5);
+  v6 = oc_vec_new(sizeof(main__mod_ast_fn_TypeExpr*), 817, v5);
   v7 = (main__mod_ast_fn_TypeExpr*)0;
   v8 = (int64_t)0ll;
   v9 = (int32_t)0;
@@ -90162,7 +88497,7 @@ b13:;
   v35 = ((oc_str){ "`(`", 3 });
   v36 = main__mod_parser_fn_expect(v0, v34, v35);
   v121 = (uintptr_t)0;
-  v122 = oc_vec_new(sizeof(main__mod_ast_fn_TypeExpr*), 820, v121);
+  v122 = oc_vec_new(sizeof(main__mod_ast_fn_TypeExpr*), 817, v121);
   goto b16;
 b15:;
   v58 = (main__mod_lexer_fn_TokenKind)33;
@@ -90298,7 +88633,7 @@ b40:;
   v82 = main__mod_parser_fn_bump(v0);
   v83 = ((oc_str){ "Self", 4 });
   v131 = (uintptr_t)0;
-  v132 = oc_vec_new(sizeof(main__mod_ast_fn_TypeExpr*), 820, v131);
+  v132 = oc_vec_new(sizeof(main__mod_ast_fn_TypeExpr*), 817, v131);
   v84 = main__mod_ast_fn_type_named(v83, v132, v1);
   oc_root_pop(&__oc_rf);
   return v84;
@@ -90314,7 +88649,7 @@ b43:;
   v87 = ((oc_str){ "type name", 9 });
   v88 = main__mod_parser_fn_expect_qualified_ident(v0, v87);
   v133 = (uintptr_t)0;
-  v134 = oc_vec_new(sizeof(main__mod_ast_fn_TypeExpr*), 820, v133);
+  v134 = oc_vec_new(sizeof(main__mod_ast_fn_TypeExpr*), 817, v133);
   v89 = (main__mod_lexer_fn_TokenKind)72;
   v90 = main__mod_parser_fn_eat(v0, v89);
   if (v90) {
@@ -90332,7 +88667,7 @@ b45:;
   v116 = main__mod_parser_fn_bump(v0);
   v117 = ((oc_str){ "<error>", 7 });
   v137 = (uintptr_t)0;
-  v138 = oc_vec_new(sizeof(main__mod_ast_fn_TypeExpr*), 820, v137);
+  v138 = oc_vec_new(sizeof(main__mod_ast_fn_TypeExpr*), 817, v137);
   v118 = main__mod_ast_fn_type_named(v117, v138, v1);
   oc_root_pop(&__oc_rf);
   return v118;
@@ -90671,10 +89006,10 @@ static main__mod_ast_fn_TypeExpr* main__mod_ast_fn_type_base(main__mod_ast_fn_Ty
   v1 = a1;
   v2 = ((oc_str){ "", 0 });
   v3 = (uintptr_t)0;
-  v4 = oc_vec_new(sizeof(main__mod_ast_fn_TypeExpr*), 820, v3);
+  v4 = oc_vec_new(sizeof(main__mod_ast_fn_TypeExpr*), 817, v3);
   v5 = (main__mod_ast_fn_TypeExpr*)0;
   v6 = (uintptr_t)0;
-  v7 = oc_vec_new(sizeof(main__mod_ast_fn_TypeExpr*), 820, v6);
+  v7 = oc_vec_new(sizeof(main__mod_ast_fn_TypeExpr*), 817, v6);
   v8 = (main__mod_ast_fn_TypeExpr*)0;
   v9 = (int64_t)0ll;
   v10 = (main__mod_ast_fn_TypeExpr*)oc_alloc(52);
@@ -90700,7 +89035,7 @@ static oc_vec* main__mod_ast_fn_type_vec(void) {
   oc_root_frame __oc_rf;
   oc_root_push(&__oc_rf, __oc_roots, 1);
   v0 = (uintptr_t)0;
-  v1 = oc_vec_new(sizeof(main__mod_ast_fn_TypeExpr*), 820, v0);
+  v1 = oc_vec_new(sizeof(main__mod_ast_fn_TypeExpr*), 817, v0);
   oc_root_pop(&__oc_rf);
   return v1;
 }
@@ -91308,9 +89643,9 @@ static oc_vec* main__mod_parser_fn_raw_to_params(main__mod_parser_fn_Parser* a0,
   v0 = a0;
   v1 = a1;
   v53 = (uintptr_t)0;
-  v54 = oc_vec_new(sizeof(main__mod_ast_fn_Param*), 819, v53);
+  v54 = oc_vec_new(sizeof(main__mod_ast_fn_Param*), 816, v53);
   v55 = (uintptr_t)0;
-  v56 = oc_vec_new(sizeof(main__mod_ast_fn_Param*), 819, v55);
+  v56 = oc_vec_new(sizeof(main__mod_ast_fn_Param*), 816, v55);
   v2 = (uintptr_t)0;
   v3 = v1->len;
   v4 = v2;
@@ -91533,20 +89868,20 @@ static main__mod_ast_fn_Item* main__mod_ast_fn_item_base(main__mod_ast_fn_ItemTa
   v3 = ((oc_str){ "", 0 });
   v4 = ((oc_str){ "", 0 });
   v5 = (uintptr_t)0;
-  v6 = oc_vec_new(sizeof(main__mod_ast_fn_GenericParam*), 821, v5);
+  v6 = oc_vec_new(sizeof(main__mod_ast_fn_GenericParam*), 818, v5);
   v7 = (uintptr_t)0;
-  v8 = oc_vec_new(sizeof(main__mod_ast_fn_Param*), 819, v7);
+  v8 = oc_vec_new(sizeof(main__mod_ast_fn_Param*), 816, v7);
   v9 = (uintptr_t)0;
-  v10 = oc_vec_new(sizeof(main__mod_ast_fn_Field*), 822, v9);
+  v10 = oc_vec_new(sizeof(main__mod_ast_fn_Field*), 819, v9);
   v11 = (uintptr_t)0;
-  v12 = oc_vec_new(sizeof(main__mod_ast_fn_Variant*), 823, v11);
+  v12 = oc_vec_new(sizeof(main__mod_ast_fn_Variant*), 820, v11);
   v13 = (uintptr_t)0;
-  v14 = oc_vec_new(sizeof(main__mod_ast_fn_Item*), 817, v13);
+  v14 = oc_vec_new(sizeof(main__mod_ast_fn_Item*), 814, v13);
   v15 = (uintptr_t)0;
-  v16 = oc_vec_new(sizeof(main__mod_ast_fn_WhereClause*), 824, v15);
+  v16 = oc_vec_new(sizeof(main__mod_ast_fn_WhereClause*), 821, v15);
   v17 = main__mod_ast_fn_type_none();
   v18 = (uintptr_t)0;
-  v19 = oc_vec_new(sizeof(main__mod_ast_fn_Stmt*), 818, v18);
+  v19 = oc_vec_new(sizeof(main__mod_ast_fn_Stmt*), 815, v18);
   v20 = false;
   v21 = false;
   v22 = false;
@@ -91557,26 +89892,26 @@ static main__mod_ast_fn_Item* main__mod_ast_fn_item_base(main__mod_ast_fn_ItemTa
   v27 = main__mod_ast_fn_type_none();
   v28 = (main__mod_ast_fn_Expr*)0;
   v29 = (uintptr_t)0;
-  v30 = oc_vec_new(sizeof(oc_str), 805, v29);
+  v30 = oc_vec_new(sizeof(oc_str), 800, v29);
   v31 = ((oc_str){ "", 0 });
   v32 = ((oc_str){ "", 0 });
   v33 = ((oc_str){ "C", 1 });
   v34 = false;
   v35 = (uintptr_t)0;
-  v36 = oc_vec_new(sizeof(main__mod_ast_fn_TopBranch*), 825, v35);
+  v36 = oc_vec_new(sizeof(main__mod_ast_fn_TopBranch*), 822, v35);
   v37 = main__mod_ast_fn_top_block_empty();
   v38 = (uintptr_t)0;
-  v39 = oc_vec_new(sizeof(main__mod_ast_fn_Stmt*), 818, v38);
+  v39 = oc_vec_new(sizeof(main__mod_ast_fn_Stmt*), 815, v38);
   v40 = (uintptr_t)0;
-  v41 = oc_vec_new(sizeof(main__mod_ast_fn_Disposition*), 826, v40);
+  v41 = oc_vec_new(sizeof(main__mod_ast_fn_Disposition*), 823, v40);
   v42 = (uintptr_t)0;
-  v43 = oc_vec_new(sizeof(main__mod_ast_fn_StateDecl*), 827, v42);
+  v43 = oc_vec_new(sizeof(main__mod_ast_fn_StateDecl*), 824, v42);
   v44 = (uintptr_t)0;
-  v45 = oc_vec_new(sizeof(main__mod_ast_fn_LinkDecl*), 828, v44);
+  v45 = oc_vec_new(sizeof(main__mod_ast_fn_LinkDecl*), 825, v44);
   v46 = (uintptr_t)0;
-  v47 = oc_vec_new(sizeof(main__mod_ast_fn_RunDecl*), 829, v46);
+  v47 = oc_vec_new(sizeof(main__mod_ast_fn_RunDecl*), 826, v46);
   v48 = (uintptr_t)0;
-  v49 = oc_vec_new(sizeof(main__mod_ast_fn_CheckDecl*), 830, v48);
+  v49 = oc_vec_new(sizeof(main__mod_ast_fn_CheckDecl*), 827, v48);
   v50 = (main__mod_ast_fn_Item*)oc_alloc(50);
   v50->tag = v0;
   v50->name = v2;
@@ -91634,9 +89969,9 @@ static main__mod_ast_fn_TopBlock* main__mod_ast_fn_top_block_empty(void) {
   oc_root_frame __oc_rf;
   oc_root_push(&__oc_rf, __oc_roots, 3);
   v0 = (uintptr_t)0;
-  v1 = oc_vec_new(sizeof(main__mod_ast_fn_Item*), 817, v0);
+  v1 = oc_vec_new(sizeof(main__mod_ast_fn_Item*), 814, v0);
   v2 = (uintptr_t)0;
-  v3 = oc_vec_new(sizeof(main__mod_ast_fn_Stmt*), 818, v2);
+  v3 = oc_vec_new(sizeof(main__mod_ast_fn_Stmt*), 815, v2);
   v4 = (main__mod_ast_fn_TopBlock*)oc_alloc(64);
   v4->items = v1;
   v4->stmts = v3;
@@ -92266,7 +90601,7 @@ static main__mod_ast_fn_StateDecl* main__mod_parser_fn_parse_state_decl(main__mo
   v6 = &((main__mod_lexer_fn_Token*)v4)->text;
   v5 = *(oc_str*)v6;
   v132 = (uintptr_t)0;
-  v133 = oc_vec_new(sizeof(main__mod_ast_fn_Param*), 819, v132);
+  v133 = oc_vec_new(sizeof(main__mod_ast_fn_Param*), 816, v132);
   v7 = v133;
   v8 = (main__mod_lexer_fn_TokenKind)72;
   v135 = &((main__mod_parser_fn_Parser*)v0)->cur_kind;
@@ -92297,11 +90632,11 @@ b3:;
   }
 b4:;
   v137 = (uintptr_t)0;
-  v138 = oc_vec_new(sizeof(main__mod_ast_fn_Disposition*), 826, v137);
+  v138 = oc_vec_new(sizeof(main__mod_ast_fn_Disposition*), 823, v137);
   v139 = (uintptr_t)0;
-  v140 = oc_vec_new(sizeof(main__mod_ast_fn_WaitClause*), 831, v139);
+  v140 = oc_vec_new(sizeof(main__mod_ast_fn_WaitClause*), 828, v139);
   v141 = (uintptr_t)0;
-  v142 = oc_vec_new(sizeof(main__mod_ast_fn_Stmt*), 818, v141);
+  v142 = oc_vec_new(sizeof(main__mod_ast_fn_Stmt*), 815, v141);
   v18 = false;
   v143 = (main__mod_ast_fn_StateDecl*)oc_alloc(66);
   v143->name = v5;
@@ -92326,11 +90661,11 @@ b6:;
   }
 b7:;
   v144 = (uintptr_t)0;
-  v145 = oc_vec_new(sizeof(main__mod_ast_fn_Disposition*), 826, v144);
+  v145 = oc_vec_new(sizeof(main__mod_ast_fn_Disposition*), 823, v144);
   v146 = (uintptr_t)0;
-  v147 = oc_vec_new(sizeof(main__mod_ast_fn_WaitClause*), 831, v146);
+  v147 = oc_vec_new(sizeof(main__mod_ast_fn_WaitClause*), 828, v146);
   v148 = (uintptr_t)0;
-  v149 = oc_vec_new(sizeof(main__mod_ast_fn_Stmt*), 818, v148);
+  v149 = oc_vec_new(sizeof(main__mod_ast_fn_Stmt*), 815, v148);
   v24 = false;
   v150 = (main__mod_ast_fn_StateDecl*)oc_alloc(66);
   v150->name = v5;
@@ -92344,11 +90679,11 @@ b7:;
   return v150;
 b9:;
   v151 = (uintptr_t)0;
-  v152 = oc_vec_new(sizeof(main__mod_ast_fn_Disposition*), 826, v151);
+  v152 = oc_vec_new(sizeof(main__mod_ast_fn_Disposition*), 823, v151);
   v153 = (uintptr_t)0;
-  v154 = oc_vec_new(sizeof(main__mod_ast_fn_WaitClause*), 831, v153);
+  v154 = oc_vec_new(sizeof(main__mod_ast_fn_WaitClause*), 828, v153);
   v155 = (uintptr_t)0;
-  v156 = oc_vec_new(sizeof(main__mod_ast_fn_Stmt*), 818, v155);
+  v156 = oc_vec_new(sizeof(main__mod_ast_fn_Stmt*), 815, v155);
   v26 = false;
   v25 = v26;
   (void)main__mod_parser_fn_skip_newlines(v0);
@@ -92717,7 +91052,7 @@ static oc_vec* main__mod_ast_fn_disposition_vec(void) {
   oc_root_frame __oc_rf;
   oc_root_push(&__oc_rf, __oc_roots, 1);
   v0 = (uintptr_t)0;
-  v1 = oc_vec_new(sizeof(main__mod_ast_fn_Disposition*), 826, v0);
+  v1 = oc_vec_new(sizeof(main__mod_ast_fn_Disposition*), 823, v0);
   oc_root_pop(&__oc_rf);
   return v1;
 }
@@ -92732,7 +91067,7 @@ static oc_vec* main__mod_ast_fn_wait_clause_vec(void) {
   oc_root_frame __oc_rf;
   oc_root_push(&__oc_rf, __oc_roots, 1);
   v0 = (uintptr_t)0;
-  v1 = oc_vec_new(sizeof(main__mod_ast_fn_WaitClause*), 831, v0);
+  v1 = oc_vec_new(sizeof(main__mod_ast_fn_WaitClause*), 828, v0);
   oc_root_pop(&__oc_rf);
   return v1;
 }
@@ -92747,7 +91082,7 @@ static oc_vec* main__mod_ast_fn_stmt_vec(void) {
   oc_root_frame __oc_rf;
   oc_root_push(&__oc_rf, __oc_roots, 1);
   v0 = (uintptr_t)0;
-  v1 = oc_vec_new(sizeof(main__mod_ast_fn_Stmt*), 818, v0);
+  v1 = oc_vec_new(sizeof(main__mod_ast_fn_Stmt*), 815, v0);
   oc_root_pop(&__oc_rf);
   return v1;
 }
@@ -93522,7 +91857,7 @@ b4:;
   v12 = &((main__mod_lexer_fn_Token*)v10)->text;
   v11 = *(oc_str*)v12;
   v258 = (uintptr_t)0;
-  v259 = oc_vec_new(sizeof(main__mod_ast_fn_Expr*), 832, v258);
+  v259 = oc_vec_new(sizeof(main__mod_ast_fn_Expr*), 829, v258);
   v13 = (main__mod_lexer_fn_TokenKind)72;
   v14 = main__mod_parser_fn_eat(v0, v13);
   if (v14) {
@@ -93771,7 +92106,7 @@ b54:;
 b55:;
   v85 = main__mod_parser_fn_bump(v0);
   v277 = (uintptr_t)0;
-  v278 = oc_vec_new(sizeof(main__mod_ast_fn_Stmt*), 818, v277);
+  v278 = oc_vec_new(sizeof(main__mod_ast_fn_Stmt*), 815, v277);
   v86 = v278;
   v87 = (main__mod_lexer_fn_TokenKind)79;
   v88 = main__mod_parser_fn_eat(v0, v87);
@@ -94074,7 +92409,7 @@ b109:;
   v283 = main__mod_parser_fn_parse_or(v0);
   (void)main__mod_parser_fn_end_line(v0);
   v284 = (uintptr_t)0;
-  v285 = oc_vec_new(sizeof(main__mod_ast_fn_Expr*), 832, v284);
+  v285 = oc_vec_new(sizeof(main__mod_ast_fn_Expr*), 829, v284);
   if (v285->len == v285->cap) oc_vec_push(v285, (const void *)&v283, sizeof(main__mod_ast_fn_Expr*)); else ((main__mod_ast_fn_Expr**)((char*)v285->data + OC_HEADER_SIZE))[v285->len++] = v283;
   v212 = ((oc_str){ "print", 5 });
   v213 = main__mod_ast_fn_expr_var(v212, v1);
@@ -94228,7 +92563,7 @@ static oc_vec* main__mod_ast_fn_expr_vec(void) {
   oc_root_frame __oc_rf;
   oc_root_push(&__oc_rf, __oc_roots, 1);
   v0 = (uintptr_t)0;
-  v1 = oc_vec_new(sizeof(main__mod_ast_fn_Expr*), 832, v0);
+  v1 = oc_vec_new(sizeof(main__mod_ast_fn_Expr*), 829, v0);
   oc_root_pop(&__oc_rf);
   return v1;
 }
@@ -95988,7 +94323,7 @@ b3:;
 b4:;
   v6 = main__mod_parser_fn_bump(v0);
   v88 = (uintptr_t)0;
-  v89 = oc_vec_new(sizeof(main__mod_ast_fn_Expr*), 832, v88);
+  v89 = oc_vec_new(sizeof(main__mod_ast_fn_Expr*), 829, v88);
   goto b7;
 b5:;
   v33 = (main__mod_lexer_fn_TokenKind)74;
@@ -96609,7 +94944,7 @@ b22:;
   v51 = main__mod_parser_fn_bump(v0);
   v52 = main__mod_parser_fn_parse_primary(v0);
   v125 = (uintptr_t)0;
-  v126 = oc_vec_new(sizeof(main__mod_ast_fn_Expr*), 832, v125);
+  v126 = oc_vec_new(sizeof(main__mod_ast_fn_Expr*), 829, v125);
   if (v126->len == v126->cap) oc_vec_push(v126, (const void *)&v52, sizeof(main__mod_ast_fn_Expr*)); else ((main__mod_ast_fn_Expr**)((char*)v126->data + OC_HEADER_SIZE))[v126->len++] = v52;
   v54 = ((oc_str){ "ref", 3 });
   v55 = main__mod_ast_fn_expr_var(v54, v1);
@@ -97510,7 +95845,7 @@ static main__mod_ast_fn_Expr* main__mod_parser_fn_parse_list(main__mod_parser_fn
   }
 b1:;
   v34 = (uintptr_t)0;
-  v35 = oc_vec_new(sizeof(main__mod_ast_fn_Expr*), 832, v34);
+  v35 = oc_vec_new(sizeof(main__mod_ast_fn_Expr*), 829, v34);
   v7 = main__mod_ast_fn_expr_list(v35, v1);
   oc_root_pop(&__oc_rf);
   return v7;
@@ -97542,7 +95877,7 @@ b4:;
   return v22;
 b6:;
   v38 = (uintptr_t)0;
-  v39 = oc_vec_new(sizeof(main__mod_ast_fn_Expr*), 832, v38);
+  v39 = oc_vec_new(sizeof(main__mod_ast_fn_Expr*), 829, v38);
   if (v39->len == v39->cap) oc_vec_push(v39, (const void *)&v36, sizeof(main__mod_ast_fn_Expr*)); else ((main__mod_ast_fn_Expr**)((char*)v39->data + OC_HEADER_SIZE))[v39->len++] = v36;
   goto b7;
 b7:;
@@ -97726,7 +96061,7 @@ static main__mod_ast_fn_Expr* main__mod_parser_fn_parse_make(main__mod_parser_fn
   v4 = main__mod_parser_fn_expect(v0, v2, v3);
   v5 = main__mod_parser_fn_parse_make_type(v0);
   v24 = (uintptr_t)0;
-  v25 = oc_vec_new(sizeof(main__mod_ast_fn_Expr*), 832, v24);
+  v25 = oc_vec_new(sizeof(main__mod_ast_fn_Expr*), 829, v24);
   v6 = (main__mod_lexer_fn_TokenKind)72;
   v7 = main__mod_parser_fn_eat(v0, v6);
   if (v7) {
@@ -97958,7 +96293,7 @@ b4:;
   v9 = main__mod_parser_fn_bump(v0);
   v10 = ((oc_str){ "Self", 4 });
   v46 = (uintptr_t)0;
-  v47 = oc_vec_new(sizeof(main__mod_ast_fn_TypeExpr*), 820, v46);
+  v47 = oc_vec_new(sizeof(main__mod_ast_fn_TypeExpr*), 817, v46);
   v11 = main__mod_ast_fn_type_named(v10, v47, v1);
   oc_root_pop(&__oc_rf);
   return v11;
@@ -97975,7 +96310,7 @@ b7:;
   v16 = &((main__mod_lexer_fn_Token*)v14)->text;
   v15 = *(oc_str*)v16;
   v48 = (uintptr_t)0;
-  v49 = oc_vec_new(sizeof(main__mod_ast_fn_TypeExpr*), 820, v48);
+  v49 = oc_vec_new(sizeof(main__mod_ast_fn_TypeExpr*), 817, v48);
   v17 = main__mod_parser_fn_paren_followed_by_paren(v0);
   if (v17) {
     goto b10;
@@ -97992,7 +96327,7 @@ b9:;
   v41 = main__mod_parser_fn_bump(v0);
   v42 = ((oc_str){ "<error>", 7 });
   v52 = (uintptr_t)0;
-  v53 = oc_vec_new(sizeof(main__mod_ast_fn_TypeExpr*), 820, v52);
+  v53 = oc_vec_new(sizeof(main__mod_ast_fn_TypeExpr*), 817, v52);
   v43 = main__mod_ast_fn_type_named(v42, v53, v1);
   oc_root_pop(&__oc_rf);
   return v43;
@@ -98403,7 +96738,7 @@ static main__mod_ast_fn_Expr* main__mod_parser_fn_parse_alloc(main__mod_parser_f
   v2 = main__mod_parser_fn_bump(v0);
   v3 = main__mod_parser_fn_parse_make_type(v0);
   v28 = (uintptr_t)0;
-  v29 = oc_vec_new(sizeof(main__mod_ast_fn_Expr*), 832, v28);
+  v29 = oc_vec_new(sizeof(main__mod_ast_fn_Expr*), 829, v28);
   v4 = (main__mod_lexer_fn_TokenKind)72;
   v5 = main__mod_parser_fn_eat(v0, v4);
   if (v5) {
@@ -98416,7 +96751,7 @@ b3:;
   v20 = main__mod_ast_fn_span_merge(v1, v19);
   v21 = main__mod_ast_fn_expr_make(v3, v29, v20);
   v30 = (uintptr_t)0;
-  v31 = oc_vec_new(sizeof(main__mod_ast_fn_Expr*), 832, v30);
+  v31 = oc_vec_new(sizeof(main__mod_ast_fn_Expr*), 829, v30);
   if (v31->len == v31->cap) oc_vec_push(v31, (const void *)&v21, sizeof(main__mod_ast_fn_Expr*)); else ((main__mod_ast_fn_Expr**)((char*)v31->data + OC_HEADER_SIZE))[v31->len++] = v21;
   v23 = ((oc_str){ "alloc", 5 });
   v24 = main__mod_ast_fn_expr_var(v23, v1);
@@ -99072,7 +97407,7 @@ b1:;
   v6 = &((main__mod_ast_fn_Expr*)v0)->text;
   v5 = *(oc_str*)v6;
   v67 = (uintptr_t)0;
-  v68 = oc_vec_new(sizeof(main__mod_ast_fn_TypeExpr*), 820, v67);
+  v68 = oc_vec_new(sizeof(main__mod_ast_fn_TypeExpr*), 817, v67);
   v8 = &((main__mod_ast_fn_Expr*)v0)->span;
   v7 = *(main__mod_ast_fn_Span*)v8;
   v9 = main__mod_ast_fn_type_named(v5, v68, v7);
@@ -99155,7 +97490,7 @@ b13:;
   return v42;
 b15:;
   v69 = (uintptr_t)0;
-  v70 = oc_vec_new(sizeof(main__mod_ast_fn_TypeExpr*), 820, v69);
+  v70 = oc_vec_new(sizeof(main__mod_ast_fn_TypeExpr*), 817, v69);
   v43 = (uintptr_t)0;
   v45 = &((main__mod_ast_fn_Expr*)v0)->list;
   v44 = *(oc_vec**)v45;
@@ -99272,7 +97607,7 @@ static main__mod_parser_fn_ExprList* main__mod_parser_fn_parse_vector_values(mai
   v4 = main__mod_parser_fn_expect(v0, v2, v3);
   (void)main__mod_parser_fn_skip_bracket_trivia(v0);
   v25 = (uintptr_t)0;
-  v26 = oc_vec_new(sizeof(main__mod_ast_fn_Expr*), 832, v25);
+  v26 = oc_vec_new(sizeof(main__mod_ast_fn_Expr*), 829, v25);
   v6 = (main__mod_lexer_fn_TokenKind)75;
   v7 = main__mod_parser_fn_eat(v0, v6);
   v8 = (bool)(!v7);
@@ -99720,16 +98055,16 @@ static main__mod_ast_fn_Stmt* main__mod_ast_fn_stmt_base(main__mod_ast_fn_StmtTa
   v7 = (main__mod_ast_fn_Expr*)0;
   v8 = (main__mod_ast_fn_Expr*)0;
   v9 = (uintptr_t)0;
-  v10 = oc_vec_new(sizeof(main__mod_ast_fn_Stmt*), 818, v9);
+  v10 = oc_vec_new(sizeof(main__mod_ast_fn_Stmt*), 815, v9);
   v11 = (uintptr_t)0;
-  v12 = oc_vec_new(sizeof(main__mod_ast_fn_Branch*), 833, v11);
+  v12 = oc_vec_new(sizeof(main__mod_ast_fn_Branch*), 830, v11);
   v13 = (uintptr_t)0;
-  v14 = oc_vec_new(sizeof(main__mod_ast_fn_Stmt*), 818, v13);
+  v14 = oc_vec_new(sizeof(main__mod_ast_fn_Stmt*), 815, v13);
   v15 = (main__mod_ast_fn_ReduceClause*)0;
   v16 = (uintptr_t)0;
-  v17 = oc_vec_new(sizeof(main__mod_ast_fn_Arm*), 834, v16);
+  v17 = oc_vec_new(sizeof(main__mod_ast_fn_Arm*), 831, v16);
   v18 = (uintptr_t)0;
-  v19 = oc_vec_new(sizeof(main__mod_ast_fn_Expr*), 832, v18);
+  v19 = oc_vec_new(sizeof(main__mod_ast_fn_Expr*), 829, v18);
   v20 = (main__mod_ast_fn_Stmt*)oc_alloc(57);
   v20->tag = v0;
   v20->name = v2;
@@ -99936,7 +98271,7 @@ b7:;
   goto b9;
 b9:;
   v48 = (uintptr_t)0;
-  v49 = oc_vec_new(sizeof(main__mod_ast_fn_Stmt*), 818, v48);
+  v49 = oc_vec_new(sizeof(main__mod_ast_fn_Stmt*), 815, v48);
   v17 = v49;
   v18 = (main__mod_lexer_fn_TokenKind)20;
   v51 = &((main__mod_parser_fn_Parser*)v0)->cur_kind;
@@ -100021,7 +98356,7 @@ static oc_vec* main__mod_parser_fn_parse_indented_block(main__mod_parser_fn_Pars
   oc_root_push(&__oc_rf, __oc_roots, 7);
   v0 = a0;
   v13 = (uintptr_t)0;
-  v14 = oc_vec_new(sizeof(main__mod_ast_fn_Stmt*), 818, v13);
+  v14 = oc_vec_new(sizeof(main__mod_ast_fn_Stmt*), 815, v13);
   v1 = (main__mod_lexer_fn_TokenKind)0;
   v2 = ((oc_str){ "newline", 7 });
   v3 = main__mod_parser_fn_expect(v0, v1, v2);
@@ -100742,9 +99077,9 @@ static main__mod_ast_fn_Stmt* main__mod_parser_fn_parse_if(main__mod_parser_fn_P
   v4 = ((oc_str){ "`if`", 4 });
   v5 = main__mod_parser_fn_expect(v0, v3, v4);
   v121 = (uintptr_t)0;
-  v122 = oc_vec_new(sizeof(main__mod_ast_fn_Branch*), 833, v121);
+  v122 = oc_vec_new(sizeof(main__mod_ast_fn_Branch*), 830, v121);
   v123 = (uintptr_t)0;
-  v124 = oc_vec_new(sizeof(main__mod_ast_fn_Pattern*), 835, v123);
+  v124 = oc_vec_new(sizeof(main__mod_ast_fn_Pattern*), 832, v123);
   v125 = main__mod_parser_fn_parse_or(v0);
   v6 = v125;
   goto b2;
@@ -100760,7 +99095,7 @@ b2:;
   }
 b3:;
   v126 = (uintptr_t)0;
-  v127 = oc_vec_new(sizeof(main__mod_ast_fn_Stmt*), 818, v126);
+  v127 = oc_vec_new(sizeof(main__mod_ast_fn_Stmt*), 815, v126);
   v30 = v127;
   v32 = false;
   v31 = v32;
@@ -100936,7 +99271,7 @@ b31:;
   }
 b32:;
   v136 = (uintptr_t)0;
-  v137 = oc_vec_new(sizeof(main__mod_ast_fn_Arm*), 834, v136);
+  v137 = oc_vec_new(sizeof(main__mod_ast_fn_Arm*), 831, v136);
   v78 = (uintptr_t)v63;
   if (v78 >= v124->len) oc_bounds_fail();
   v79 = ((main__mod_ast_fn_Pattern**)((char*)v124->data + OC_HEADER_SIZE))[v78];
@@ -100950,7 +99285,7 @@ b32:;
   v138->span = v82;
   if (v137->len == v137->cap) oc_vec_push(v137, (const void *)&v138, sizeof(main__mod_ast_fn_Arm*)); else ((main__mod_ast_fn_Arm**)((char*)v137->data + OC_HEADER_SIZE))[v137->len++] = v138;
   v139 = (uintptr_t)0;
-  v140 = oc_vec_new(sizeof(main__mod_ast_fn_Stmt*), 818, v139);
+  v140 = oc_vec_new(sizeof(main__mod_ast_fn_Stmt*), 815, v139);
   v85 = v140;
   if (v62) {
     goto b35;
@@ -100959,7 +99294,7 @@ b32:;
   }
 b33:;
   v141 = (uintptr_t)0;
-  v142 = oc_vec_new(sizeof(main__mod_ast_fn_Branch*), 833, v141);
+  v142 = oc_vec_new(sizeof(main__mod_ast_fn_Branch*), 830, v141);
   if (v142->len == v142->cap) oc_vec_push(v142, (const void *)&v71, sizeof(main__mod_ast_fn_Branch*)); else ((main__mod_ast_fn_Branch**)((char*)v142->data + OC_HEADER_SIZE))[v142->len++] = v71;
   v101 = (main__mod_ast_fn_StmtTag)4;
   v103 = &((main__mod_ast_fn_Branch*)v71)->span;
@@ -100975,7 +99310,7 @@ b33:;
   }
 b34:;
   v143 = (uintptr_t)0;
-  v144 = oc_vec_new(sizeof(main__mod_ast_fn_Stmt*), 818, v143);
+  v144 = oc_vec_new(sizeof(main__mod_ast_fn_Stmt*), 815, v143);
   v61 = v144;
   if (v61->len == v61->cap) oc_vec_push(v61, (const void *)&v72, sizeof(main__mod_ast_fn_Stmt*)); else ((main__mod_ast_fn_Stmt**)((char*)v61->data + OC_HEADER_SIZE))[v61->len++] = v72;
   v108 = true;
@@ -101053,7 +99388,7 @@ static oc_vec* main__mod_ast_fn_branch_vec(void) {
   oc_root_frame __oc_rf;
   oc_root_push(&__oc_rf, __oc_roots, 1);
   v0 = (uintptr_t)0;
-  v1 = oc_vec_new(sizeof(main__mod_ast_fn_Branch*), 833, v0);
+  v1 = oc_vec_new(sizeof(main__mod_ast_fn_Branch*), 830, v0);
   oc_root_pop(&__oc_rf);
   return v1;
 }
@@ -101068,7 +99403,7 @@ static oc_vec* main__mod_ast_fn_pattern_vec(void) {
   oc_root_frame __oc_rf;
   oc_root_push(&__oc_rf, __oc_roots, 1);
   v0 = (uintptr_t)0;
-  v1 = oc_vec_new(sizeof(main__mod_ast_fn_Pattern*), 835, v0);
+  v1 = oc_vec_new(sizeof(main__mod_ast_fn_Pattern*), 832, v0);
   oc_root_pop(&__oc_rf);
   return v1;
 }
@@ -101469,7 +99804,7 @@ b7:;
   v20 = &((main__mod_ast_fn_Expr*)v0)->text;
   v19 = *(oc_str*)v20;
   v21 = (uintptr_t)0;
-  v22 = oc_vec_new(sizeof(oc_str), 805, v21);
+  v22 = oc_vec_new(sizeof(oc_str), 800, v21);
   v23 = (main__mod_ast_fn_Pattern*)0;
   v25 = &((main__mod_ast_fn_Expr*)v0)->span;
   v24 = *(main__mod_ast_fn_Span*)v25;
@@ -101512,7 +99847,7 @@ b12:;
   }
 b13:;
   v38 = (uintptr_t)0;
-  v39 = oc_vec_new(sizeof(oc_str), 805, v38);
+  v39 = oc_vec_new(sizeof(oc_str), 800, v38);
   v41 = (main__mod_ast_fn_Pattern*)0;
   v40 = v41;
   v43 = &((main__mod_ast_fn_Expr*)v0)->list;
@@ -101657,7 +99992,7 @@ static main__mod_ast_fn_Pattern* main__mod_ast_fn_pattern_wildcard(main__mod_ast
   v1 = (main__mod_ast_fn_PatternTag)1;
   v2 = ((oc_str){ "", 0 });
   v3 = (uintptr_t)0;
-  v4 = oc_vec_new(sizeof(oc_str), 805, v3);
+  v4 = oc_vec_new(sizeof(oc_str), 800, v3);
   v5 = (main__mod_ast_fn_Pattern*)0;
   v6 = (main__mod_ast_fn_Pattern*)oc_alloc(62);
   v6->tag = v1;
@@ -101735,7 +100070,7 @@ static oc_vec* main__mod_ast_fn_arm_vec(void) {
   oc_root_frame __oc_rf;
   oc_root_push(&__oc_rf, __oc_roots, 1);
   v0 = (uintptr_t)0;
-  v1 = oc_vec_new(sizeof(main__mod_ast_fn_Arm*), 834, v0);
+  v1 = oc_vec_new(sizeof(main__mod_ast_fn_Arm*), 831, v0);
   oc_root_pop(&__oc_rf);
   return v1;
 }
@@ -102181,7 +100516,7 @@ static main__mod_ast_fn_Stmt* main__mod_parser_fn_parse_match(main__mod_parser_f
   v6 = ((oc_str){ "`:`", 3 });
   v7 = main__mod_parser_fn_expect(v0, v5, v6);
   v47 = (uintptr_t)0;
-  v48 = oc_vec_new(sizeof(main__mod_ast_fn_Arm*), 834, v47);
+  v48 = oc_vec_new(sizeof(main__mod_ast_fn_Arm*), 831, v47);
   v8 = (main__mod_lexer_fn_TokenKind)0;
   v9 = ((oc_str){ "newline", 7 });
   v10 = main__mod_parser_fn_expect(v0, v8, v9);
@@ -102449,7 +100784,7 @@ b3:;
   v5 = ((oc_str){ "pattern name", 12 });
   v6 = main__mod_parser_fn_expect_ident(v0, v5);
   v7 = (uintptr_t)0;
-  v8 = oc_vec_new(sizeof(oc_str), 805, v7);
+  v8 = oc_vec_new(sizeof(oc_str), 800, v7);
   v10 = (main__mod_ast_fn_Pattern*)0;
   v9 = v10;
   v11 = (main__mod_lexer_fn_TokenKind)72;
@@ -103320,7 +101655,7 @@ b3:;
 b4:;
   v10 = main__mod_parser_fn_bump(v0);
   v66 = (uintptr_t)0;
-  v67 = oc_vec_new(sizeof(main__mod_ast_fn_Expr*), 832, v66);
+  v67 = oc_vec_new(sizeof(main__mod_ast_fn_Expr*), 829, v66);
   goto b7;
 b5:;
   v27 = (main__mod_lexer_fn_TokenKind)74;
@@ -103519,7 +101854,7 @@ static main__mod_ast_fn_WaitClause* main__mod_parser_fn_parse_after_clause(main_
   v7 = (main__mod_ast_fn_WaitTag)2;
   v8 = ((oc_str){ "", 0 });
   v12 = (uintptr_t)0;
-  v13 = oc_vec_new(sizeof(main__mod_ast_fn_OnArm*), 836, v12);
+  v13 = oc_vec_new(sizeof(main__mod_ast_fn_OnArm*), 833, v12);
   v9 = main__mod_parser_fn_span(v0);
   v10 = main__mod_ast_fn_span_merge(v1, v9);
   v14 = (main__mod_ast_fn_WaitClause*)oc_alloc(67);
@@ -103577,7 +101912,7 @@ static oc_vec* main__mod_ast_fn_on_arm_vec(void) {
   oc_root_frame __oc_rf;
   oc_root_push(&__oc_rf, __oc_roots, 1);
   v0 = (uintptr_t)0;
-  v1 = oc_vec_new(sizeof(main__mod_ast_fn_OnArm*), 836, v0);
+  v1 = oc_vec_new(sizeof(main__mod_ast_fn_OnArm*), 833, v0);
   oc_root_pop(&__oc_rf);
   return v1;
 }
@@ -103935,7 +102270,7 @@ b3:;
   v36 = main__mod_parser_fn_expect(v0, v34, v35);
   (void)main__mod_parser_fn_skip_newlines(v0);
   v97 = (uintptr_t)0;
-  v98 = oc_vec_new(sizeof(main__mod_ast_fn_OnArm*), 836, v97);
+  v98 = oc_vec_new(sizeof(main__mod_ast_fn_OnArm*), 833, v97);
   v38 = (main__mod_lexer_fn_TokenKind)1;
   v39 = ((oc_str){ "indented `on` arms", 18 });
   v40 = main__mod_parser_fn_expect(v0, v38, v39);
@@ -103963,7 +102298,7 @@ b6:;
   v27 = main__mod_parser_fn_parse_pro_block(v0);
   v28 = (main__mod_ast_fn_WaitTag)1;
   v102 = (uintptr_t)0;
-  v103 = oc_vec_new(sizeof(main__mod_ast_fn_OnArm*), 836, v102);
+  v103 = oc_vec_new(sizeof(main__mod_ast_fn_OnArm*), 833, v102);
   v29 = main__mod_parser_fn_span(v0);
   v30 = main__mod_ast_fn_span_merge(v1, v29);
   v104 = (main__mod_ast_fn_WaitClause*)oc_alloc(67);
@@ -103979,7 +102314,7 @@ b9:;
   v90 = (main__mod_ast_fn_WaitTag)0;
   v91 = main__mod_ast_fn_expr_none();
   v105 = (uintptr_t)0;
-  v106 = oc_vec_new(sizeof(main__mod_ast_fn_Stmt*), 818, v105);
+  v106 = oc_vec_new(sizeof(main__mod_ast_fn_Stmt*), 815, v105);
   v92 = main__mod_parser_fn_span(v0);
   v93 = main__mod_ast_fn_span_merge(v1, v92);
   v107 = (main__mod_ast_fn_WaitClause*)oc_alloc(67);
@@ -104576,7 +102911,7 @@ static main__mod_ast_fn_Item* main__mod_parser_fn_parse_group(main__mod_parser_f
   v6 = &((main__mod_lexer_fn_Token*)v4)->text;
   v5 = *(oc_str*)v6;
   v106 = (uintptr_t)0;
-  v107 = oc_vec_new(sizeof(main__mod_ast_fn_Param*), 819, v106);
+  v107 = oc_vec_new(sizeof(main__mod_ast_fn_Param*), 816, v106);
   v7 = v107;
   v8 = (main__mod_lexer_fn_TokenKind)72;
   v109 = &((main__mod_parser_fn_Parser*)v0)->cur_kind;
@@ -105015,7 +103350,7 @@ static oc_vec* main__mod_parser_fn_parse_check_block(main__mod_parser_fn_Parser*
   oc_root_push(&__oc_rf, __oc_roots, 45);
   v0 = a0;
   v60 = (uintptr_t)0;
-  v61 = oc_vec_new(sizeof(main__mod_ast_fn_CheckDecl*), 830, v60);
+  v61 = oc_vec_new(sizeof(main__mod_ast_fn_CheckDecl*), 827, v60);
   v1 = main__mod_parser_fn_bump(v0);
   v2 = (main__mod_lexer_fn_TokenKind)79;
   v3 = ((oc_str){ "`:`", 3 });
@@ -105100,7 +103435,7 @@ b14:;
   goto b15;
 b15:;
   v72 = (uintptr_t)0;
-  v73 = oc_vec_new(sizeof(main__mod_ast_fn_Expr*), 832, v72);
+  v73 = oc_vec_new(sizeof(main__mod_ast_fn_Expr*), 829, v72);
   v33 = (main__mod_lexer_fn_TokenKind)72;
   v34 = ((oc_str){ "`(`", 3 });
   v35 = main__mod_parser_fn_expect(v0, v33, v34);
@@ -105183,7 +103518,7 @@ static oc_vec* main__mod_ast_fn_check_decl_vec(void) {
   oc_root_frame __oc_rf;
   oc_root_push(&__oc_rf, __oc_roots, 1);
   v0 = (uintptr_t)0;
-  v1 = oc_vec_new(sizeof(main__mod_ast_fn_CheckDecl*), 830, v0);
+  v1 = oc_vec_new(sizeof(main__mod_ast_fn_CheckDecl*), 827, v0);
   oc_root_pop(&__oc_rf);
   return v1;
 }
@@ -105382,7 +103717,7 @@ static oc_vec* main__mod_parser_fn_parse_run_block(main__mod_parser_fn_Parser* a
   oc_root_push(&__oc_rf, __oc_roots, 43);
   v0 = a0;
   v60 = (uintptr_t)0;
-  v61 = oc_vec_new(sizeof(main__mod_ast_fn_RunDecl*), 829, v60);
+  v61 = oc_vec_new(sizeof(main__mod_ast_fn_RunDecl*), 826, v60);
   v1 = main__mod_parser_fn_bump(v0);
   v2 = (main__mod_lexer_fn_TokenKind)79;
   v3 = ((oc_str){ "`:`", 3 });
@@ -105452,7 +103787,7 @@ b12:;
   v32 = &((main__mod_lexer_fn_Token*)v30)->text;
   v31 = *(oc_str*)v32;
   v68 = (uintptr_t)0;
-  v69 = oc_vec_new(sizeof(main__mod_ast_fn_Expr*), 832, v68);
+  v69 = oc_vec_new(sizeof(main__mod_ast_fn_Expr*), 829, v68);
   v33 = (main__mod_lexer_fn_TokenKind)72;
   v34 = ((oc_str){ "`(`", 3 });
   v35 = main__mod_parser_fn_expect(v0, v33, v34);
@@ -105536,7 +103871,7 @@ static oc_vec* main__mod_ast_fn_run_decl_vec(void) {
   oc_root_frame __oc_rf;
   oc_root_push(&__oc_rf, __oc_roots, 1);
   v0 = (uintptr_t)0;
-  v1 = oc_vec_new(sizeof(main__mod_ast_fn_RunDecl*), 829, v0);
+  v1 = oc_vec_new(sizeof(main__mod_ast_fn_RunDecl*), 826, v0);
   oc_root_pop(&__oc_rf);
   return v1;
 }
@@ -105799,7 +104134,7 @@ static oc_vec* main__mod_parser_fn_parse_link_block(main__mod_parser_fn_Parser* 
   oc_root_push(&__oc_rf, __oc_roots, 60);
   v0 = a0;
   v80 = (uintptr_t)0;
-  v81 = oc_vec_new(sizeof(main__mod_ast_fn_LinkDecl*), 828, v80);
+  v81 = oc_vec_new(sizeof(main__mod_ast_fn_LinkDecl*), 825, v80);
   v1 = main__mod_parser_fn_bump(v0);
   v2 = (main__mod_lexer_fn_TokenKind)79;
   v3 = ((oc_str){ "`:`", 3 });
@@ -105987,7 +104322,7 @@ static oc_vec* main__mod_ast_fn_link_decl_vec(void) {
   oc_root_frame __oc_rf;
   oc_root_push(&__oc_rf, __oc_roots, 1);
   v0 = (uintptr_t)0;
-  v1 = oc_vec_new(sizeof(main__mod_ast_fn_LinkDecl*), 828, v0);
+  v1 = oc_vec_new(sizeof(main__mod_ast_fn_LinkDecl*), 825, v0);
   oc_root_pop(&__oc_rf);
   return v1;
 }
@@ -106642,7 +104977,7 @@ static main__mod_ast_fn_Item* main__mod_parser_fn_parse_extern_fn(main__mod_pars
   v12 = &((main__mod_lexer_fn_Token*)v10)->text;
   v11 = *(oc_str*)v12;
   v95 = (uintptr_t)0;
-  v96 = oc_vec_new(sizeof(main__mod_ast_fn_Param*), 819, v95);
+  v96 = oc_vec_new(sizeof(main__mod_ast_fn_Param*), 816, v95);
   v13 = v96;
   v15 = false;
   v14 = v15;
@@ -107011,7 +105346,7 @@ static main__mod_ast_fn_Item* main__mod_parser_fn_parse_top_if(main__mod_parser_
   v10 = main__mod_parser_fn_expect(v0, v8, v9);
   v11 = main__mod_parser_fn_parse_top_block(v0);
   v33 = (uintptr_t)0;
-  v34 = oc_vec_new(sizeof(main__mod_ast_fn_TopBranch*), 825, v33);
+  v34 = oc_vec_new(sizeof(main__mod_ast_fn_TopBranch*), 822, v33);
   v35 = (main__mod_ast_fn_TopBranch*)oc_alloc(63);
   v35->cond = v32;
   v35->block = v11;
@@ -107248,7 +105583,7 @@ static oc_vec* main__mod_ast_fn_top_branch_vec(void) {
   oc_root_frame __oc_rf;
   oc_root_push(&__oc_rf, __oc_roots, 1);
   v0 = (uintptr_t)0;
-  v1 = oc_vec_new(sizeof(main__mod_ast_fn_TopBranch*), 825, v0);
+  v1 = oc_vec_new(sizeof(main__mod_ast_fn_TopBranch*), 822, v0);
   oc_root_pop(&__oc_rf);
   return v1;
 }
@@ -109495,7 +107830,7 @@ b39:;
 b40:;
   v55 = main__mod_parser_fn_bump(v0);
   v130 = (uintptr_t)0;
-  v131 = oc_vec_new(sizeof(main__mod_ast_fn_Item*), 817, v130);
+  v131 = oc_vec_new(sizeof(main__mod_ast_fn_Item*), 814, v130);
   v56 = true;
   (void)main__mod_parser_fn_parse_extern_items(v0, v56, v131);
   v58 = v131->len;
@@ -109693,7 +108028,7 @@ b83:;
   goto b81;
 b85:;
   v150 = (uintptr_t)0;
-  v151 = oc_vec_new(sizeof(main__mod_ast_fn_Item*), 817, v150);
+  v151 = oc_vec_new(sizeof(main__mod_ast_fn_Item*), 814, v150);
   v112 = false;
   (void)main__mod_parser_fn_parse_extern_items(v0, v112, v151);
   v114 = v151->len;
@@ -110061,7 +108396,7 @@ static main__mod_ast_fn_Item* main__mod_parser_fn_parse_struct(main__mod_parser_
   v9 = &((main__mod_lexer_fn_Token*)v7)->text;
   v8 = *(oc_str*)v9;
   v50 = (uintptr_t)0;
-  v51 = oc_vec_new(sizeof(main__mod_ast_fn_GenericParam*), 821, v50);
+  v51 = oc_vec_new(sizeof(main__mod_ast_fn_GenericParam*), 818, v50);
   v10 = v51;
   v11 = (main__mod_lexer_fn_TokenKind)72;
   v53 = &((main__mod_parser_fn_Parser*)v0)->cur_kind;
@@ -110087,7 +108422,7 @@ b3:;
   v20 = ((oc_str){ "indented type body", 18 });
   v21 = main__mod_parser_fn_expect(v0, v19, v20);
   v55 = (uintptr_t)0;
-  v56 = oc_vec_new(sizeof(main__mod_ast_fn_Field*), 822, v55);
+  v56 = oc_vec_new(sizeof(main__mod_ast_fn_Field*), 819, v55);
   goto b5;
 b5:;
   (void)main__mod_parser_fn_skip_newlines(v0);
@@ -110170,7 +108505,7 @@ static oc_vec* main__mod_ast_fn_generic_vec(void) {
   oc_root_frame __oc_rf;
   oc_root_push(&__oc_rf, __oc_roots, 1);
   v0 = (uintptr_t)0;
-  v1 = oc_vec_new(sizeof(main__mod_ast_fn_GenericParam*), 821, v0);
+  v1 = oc_vec_new(sizeof(main__mod_ast_fn_GenericParam*), 818, v0);
   oc_root_pop(&__oc_rf);
   return v1;
 }
@@ -110225,7 +108560,7 @@ static oc_vec* main__mod_parser_fn_parse_generic_group(main__mod_parser_fn_Parse
   v0 = a0;
   v1 = main__mod_parser_fn_parse_raw_group(v0);
   v18 = (uintptr_t)0;
-  v19 = oc_vec_new(sizeof(main__mod_ast_fn_GenericParam*), 821, v18);
+  v19 = oc_vec_new(sizeof(main__mod_ast_fn_GenericParam*), 818, v18);
   v2 = (uintptr_t)0;
   v3 = v1->len;
   v4 = v2;
@@ -110300,7 +108635,7 @@ static oc_vec* main__mod_ast_fn_field_vec(void) {
   oc_root_frame __oc_rf;
   oc_root_push(&__oc_rf, __oc_roots, 1);
   v0 = (uintptr_t)0;
-  v1 = oc_vec_new(sizeof(main__mod_ast_fn_Field*), 822, v0);
+  v1 = oc_vec_new(sizeof(main__mod_ast_fn_Field*), 819, v0);
   oc_root_pop(&__oc_rf);
   return v1;
 }
@@ -110509,7 +108844,7 @@ static main__mod_ast_fn_Item* main__mod_parser_fn_parse_enum(main__mod_parser_fn
   v9 = &((main__mod_lexer_fn_Token*)v7)->text;
   v8 = *(oc_str*)v9;
   v57 = (uintptr_t)0;
-  v58 = oc_vec_new(sizeof(main__mod_ast_fn_GenericParam*), 821, v57);
+  v58 = oc_vec_new(sizeof(main__mod_ast_fn_GenericParam*), 818, v57);
   v10 = v58;
   v11 = (main__mod_lexer_fn_TokenKind)72;
   v60 = &((main__mod_parser_fn_Parser*)v0)->cur_kind;
@@ -110535,7 +108870,7 @@ b3:;
   v20 = ((oc_str){ "indented enum body", 18 });
   v21 = main__mod_parser_fn_expect(v0, v19, v20);
   v62 = (uintptr_t)0;
-  v63 = oc_vec_new(sizeof(main__mod_ast_fn_Variant*), 823, v62);
+  v63 = oc_vec_new(sizeof(main__mod_ast_fn_Variant*), 820, v62);
   goto b5;
 b5:;
   (void)main__mod_parser_fn_skip_newlines(v0);
@@ -110634,7 +108969,7 @@ static oc_vec* main__mod_ast_fn_variant_vec(void) {
   oc_root_frame __oc_rf;
   oc_root_push(&__oc_rf, __oc_roots, 1);
   v0 = (uintptr_t)0;
-  v1 = oc_vec_new(sizeof(main__mod_ast_fn_Variant*), 823, v0);
+  v1 = oc_vec_new(sizeof(main__mod_ast_fn_Variant*), 820, v0);
   oc_root_pop(&__oc_rf);
   return v1;
 }
@@ -110869,7 +109204,7 @@ static main__mod_ast_fn_Item* main__mod_parser_fn_parse_trait(main__mod_parser_f
   v9 = &((main__mod_lexer_fn_Token*)v7)->text;
   v8 = *(oc_str*)v9;
   v72 = (uintptr_t)0;
-  v73 = oc_vec_new(sizeof(main__mod_ast_fn_GenericParam*), 821, v72);
+  v73 = oc_vec_new(sizeof(main__mod_ast_fn_GenericParam*), 818, v72);
   v10 = v73;
   v11 = (main__mod_lexer_fn_TokenKind)72;
   v75 = &((main__mod_parser_fn_Parser*)v0)->cur_kind;
@@ -110895,7 +109230,7 @@ b3:;
   v20 = ((oc_str){ "indented trait body", 19 });
   v21 = main__mod_parser_fn_expect(v0, v19, v20);
   v77 = (uintptr_t)0;
-  v78 = oc_vec_new(sizeof(main__mod_ast_fn_Item*), 817, v77);
+  v78 = oc_vec_new(sizeof(main__mod_ast_fn_Item*), 814, v77);
   goto b5;
 b5:;
   (void)main__mod_parser_fn_skip_newlines(v0);
@@ -111058,7 +109393,7 @@ static oc_vec* main__mod_ast_fn_item_vec(void) {
   oc_root_frame __oc_rf;
   oc_root_push(&__oc_rf, __oc_roots, 1);
   v0 = (uintptr_t)0;
-  v1 = oc_vec_new(sizeof(main__mod_ast_fn_Item*), 817, v0);
+  v1 = oc_vec_new(sizeof(main__mod_ast_fn_Item*), 814, v0);
   oc_root_pop(&__oc_rf);
   return v1;
 }
@@ -111351,9 +109686,9 @@ static main__mod_ast_fn_Item* main__mod_parser_fn_parse_fn(main__mod_parser_fn_P
   v11 = &((main__mod_lexer_fn_Token*)v9)->text;
   v10 = *(oc_str*)v11;
   v92 = (uintptr_t)0;
-  v93 = oc_vec_new(sizeof(main__mod_ast_fn_GenericParam*), 821, v92);
+  v93 = oc_vec_new(sizeof(main__mod_ast_fn_GenericParam*), 818, v92);
   v94 = (uintptr_t)0;
-  v95 = oc_vec_new(sizeof(main__mod_ast_fn_Param*), 819, v94);
+  v95 = oc_vec_new(sizeof(main__mod_ast_fn_Param*), 816, v94);
   v12 = v95;
   v13 = (main__mod_lexer_fn_TokenKind)72;
   v97 = &((main__mod_parser_fn_Parser*)v0)->cur_kind;
@@ -111508,7 +109843,7 @@ b23:;
   goto b25;
 b25:;
   v118 = (uintptr_t)0;
-  v119 = oc_vec_new(sizeof(main__mod_ast_fn_WhereClause*), 824, v118);
+  v119 = oc_vec_new(sizeof(main__mod_ast_fn_WhereClause*), 821, v118);
   v56 = v119;
   v57 = (main__mod_lexer_fn_TokenKind)31;
   v58 = main__mod_parser_fn_eat(v0, v57);
@@ -111523,7 +109858,7 @@ b26:;
   goto b28;
 b28:;
   v120 = (uintptr_t)0;
-  v121 = oc_vec_new(sizeof(main__mod_ast_fn_Stmt*), 818, v120);
+  v121 = oc_vec_new(sizeof(main__mod_ast_fn_Stmt*), 815, v120);
   v60 = v121;
   v62 = false;
   v61 = v62;
@@ -111612,7 +109947,7 @@ static oc_vec* main__mod_ast_fn_where_vec(void) {
   oc_root_frame __oc_rf;
   oc_root_push(&__oc_rf, __oc_roots, 1);
   v0 = (uintptr_t)0;
-  v1 = oc_vec_new(sizeof(main__mod_ast_fn_WhereClause*), 824, v0);
+  v1 = oc_vec_new(sizeof(main__mod_ast_fn_WhereClause*), 821, v0);
   oc_root_pop(&__oc_rf);
   return v1;
 }
@@ -111712,7 +110047,7 @@ static oc_vec* main__mod_parser_fn_parse_where_clauses(main__mod_parser_fn_Parse
   oc_root_push(&__oc_rf, __oc_roots, 26);
   v0 = a0;
   v30 = (uintptr_t)0;
-  v31 = oc_vec_new(sizeof(main__mod_ast_fn_WhereClause*), 824, v30);
+  v31 = oc_vec_new(sizeof(main__mod_ast_fn_WhereClause*), 821, v30);
   goto b2;
 b2:;
   v2 = ((oc_str){ "type parameter", 14 });
@@ -111910,7 +110245,7 @@ static oc_vec* main__mod_parser_fn_parse_doc_block(main__mod_parser_fn_Parser* a
   oc_root_push(&__oc_rf, __oc_roots, 24);
   v0 = a0;
   v35 = (uintptr_t)0;
-  v36 = oc_vec_new(sizeof(main__mod_ast_fn_Stmt*), 818, v35);
+  v36 = oc_vec_new(sizeof(main__mod_ast_fn_Stmt*), 815, v35);
   v1 = (main__mod_lexer_fn_TokenKind)0;
   v2 = ((oc_str){ "newline", 7 });
   v3 = main__mod_parser_fn_expect(v0, v1, v2);
@@ -112760,7 +111095,7 @@ b6:;
   v23 = main__mod_parser_fn_bump(v0);
   v24 = main__mod_parser_fn_parse_type_expr(v0);
   v92 = (uintptr_t)0;
-  v93 = oc_vec_new(sizeof(main__mod_ast_fn_WhereClause*), 824, v92);
+  v93 = oc_vec_new(sizeof(main__mod_ast_fn_WhereClause*), 821, v92);
   v25 = v93;
   v26 = (main__mod_lexer_fn_TokenKind)31;
   v27 = main__mod_parser_fn_eat(v0, v26);
@@ -112784,7 +111119,7 @@ b9:;
   v36 = ((oc_str){ "indented instance body", 22 });
   v37 = main__mod_parser_fn_expect(v0, v35, v36);
   v94 = (uintptr_t)0;
-  v95 = oc_vec_new(sizeof(main__mod_ast_fn_Item*), 817, v94);
+  v95 = oc_vec_new(sizeof(main__mod_ast_fn_Item*), 814, v94);
   goto b11;
 b11:;
   (void)main__mod_parser_fn_skip_newlines(v0);
@@ -113046,7 +111381,7 @@ b1:;
   goto b3;
 b3:;
   v7 = (uintptr_t)0;
-  v8 = oc_vec_new(sizeof(oc_str), 805, v7);
+  v8 = oc_vec_new(sizeof(oc_str), 800, v7);
   v9 = (main__mod_lexer_fn_TokenKind)6;
   v43 = &((main__mod_parser_fn_Parser*)v0)->cur_kind;
   v42 = *(main__mod_lexer_fn_TokenKind*)v43;
@@ -113267,7 +111602,7 @@ static oc_vec* main__mod_util_fn_str_split(oc_str a0, uint8_t a1) {
   v0 = a0;
   v1 = a1;
   v2 = (uintptr_t)0;
-  v3 = oc_vec_new(sizeof(oc_str), 805, v2);
+  v3 = oc_vec_new(sizeof(oc_str), 800, v2);
   v4 = (uint8_t *)v0.ptr;
   v6 = (uintptr_t)0;
   v5 = v6;
@@ -113990,7 +112325,7 @@ static oc_str main__mod_util_fn_json_escape(oc_str a0) {
   oc_root_push(&__oc_rf, __oc_roots, 8);
   v0 = a0;
   v1 = (uintptr_t)0;
-  v2 = oc_vec_new(sizeof(uint8_t), 806, v1);
+  v2 = oc_vec_new(sizeof(uint8_t), 801, v1);
   v3 = (uint8_t *)v0.ptr;
   v4 = (uintptr_t)0;
   v5 = (size_t)v0.len;
@@ -115015,9 +113350,9 @@ b7:;
   goto b9;
 b9:;
   v39 = (uintptr_t)0;
-  v40 = oc_vec_new(sizeof(int32_t), 803, v39);
+  v40 = oc_vec_new(sizeof(int32_t), 802, v39);
   v41 = (uintptr_t)0;
-  v42 = oc_vec_new(sizeof(int32_t), 803, v41);
+  v42 = oc_vec_new(sizeof(int32_t), 802, v41);
   v44 = &((main__mod_diag_fn_Diagnostic*)v0)->span;
   v43 = *(main__mod_ast_fn_Span*)v44;
   v45 = v43.file;
@@ -115840,7 +114175,7 @@ static oc_str main__mod_util_fn_repeat(oc_str a0, int32_t a1) {
   v0 = a0;
   v1 = a1;
   v2 = (uintptr_t)0;
-  v3 = oc_vec_new(sizeof(uint8_t), 806, v2);
+  v3 = oc_vec_new(sizeof(uint8_t), 801, v2);
   v4 = (uintptr_t)0;
   v5 = (uintptr_t)v1;
   v6 = v4;
@@ -116104,7 +114439,7 @@ static oc_str main__mod_display_fn_dump(main__mod_ast_fn_Module* a0, oc_str a1, 
   v47 = main__mod_display_fn_paint(v2, v46, v1);
   v6 = oc_str_concat(v5, v47);
   v48 = (uintptr_t)0;
-  v49 = oc_vec_new(sizeof(main__mod_display_fn_Node*), 837, v48);
+  v49 = oc_vec_new(sizeof(main__mod_display_fn_Node*), 834, v48);
   v50 = (main__mod_display_fn_Node*)oc_alloc(77);
   v50->text = v6;
   v50->children = v49;
@@ -116163,7 +114498,7 @@ b6:;
   goto b5;
 b8:;
   v37 = (uintptr_t)0;
-  v38 = oc_vec_new(sizeof(uint8_t), 806, v37);
+  v38 = oc_vec_new(sizeof(uint8_t), 801, v37);
   v39 = ((oc_str){ "", 0 });
   v40 = true;
   v41 = true;
@@ -116286,7 +114621,7 @@ static oc_vec* main__mod_display_fn_node_vec(void) {
   oc_root_frame __oc_rf;
   oc_root_push(&__oc_rf, __oc_roots, 1);
   v0 = (uintptr_t)0;
-  v1 = oc_vec_new(sizeof(main__mod_display_fn_Node*), 837, v0);
+  v1 = oc_vec_new(sizeof(main__mod_display_fn_Node*), 834, v0);
   oc_root_pop(&__oc_rf);
   return v1;
 }
@@ -117561,7 +115896,7 @@ b1:;
   v378 = main__mod_display_fn_paint(v1, v377, v13);
   v15 = oc_str_concat(v12, v378);
   v379 = (uintptr_t)0;
-  v380 = oc_vec_new(sizeof(main__mod_display_fn_Node*), 837, v379);
+  v380 = oc_vec_new(sizeof(main__mod_display_fn_Node*), 834, v379);
   v381 = (main__mod_display_fn_Node*)oc_alloc(77);
   v381->text = v15;
   v381->children = v380;
@@ -117599,7 +115934,7 @@ b4:;
   v29 = main__mod_display_fn_type_text(v27, v1);
   v30 = oc_str_concat(v26, v29);
   v464 = (uintptr_t)0;
-  v465 = oc_vec_new(sizeof(main__mod_display_fn_Node*), 837, v464);
+  v465 = oc_vec_new(sizeof(main__mod_display_fn_Node*), 834, v464);
   v384 = (main__mod_display_fn_Node*)oc_alloc(77);
   v384->text = v30;
   v384->children = v465;
@@ -117646,7 +115981,7 @@ b10:;
   v388 = main__mod_display_fn_paint(v1, v387, v56);
   v58 = oc_str_concat(v55, v388);
   v389 = (uintptr_t)0;
-  v390 = oc_vec_new(sizeof(main__mod_display_fn_Node*), 837, v389);
+  v390 = oc_vec_new(sizeof(main__mod_display_fn_Node*), 834, v389);
   v391 = (main__mod_display_fn_Node*)oc_alloc(77);
   v391->text = v58;
   v391->children = v390;
@@ -117725,7 +116060,7 @@ b18:;
   v96 = main__mod_display_fn_type_text(v94, v1);
   v97 = oc_str_concat(v93, v96);
   v466 = (uintptr_t)0;
-  v467 = oc_vec_new(sizeof(main__mod_display_fn_Node*), 837, v466);
+  v467 = oc_vec_new(sizeof(main__mod_display_fn_Node*), 834, v466);
   v396 = (main__mod_display_fn_Node*)oc_alloc(77);
   v396->text = v97;
   v396->children = v467;
@@ -117752,7 +116087,7 @@ b21:;
   v400 = main__mod_display_fn_paint(v1, v399, v111);
   v113 = oc_str_concat(v110, v400);
   v401 = (uintptr_t)0;
-  v402 = oc_vec_new(sizeof(main__mod_display_fn_Node*), 837, v401);
+  v402 = oc_vec_new(sizeof(main__mod_display_fn_Node*), 834, v401);
   v403 = (main__mod_display_fn_Node*)oc_alloc(77);
   v403->text = v113;
   v403->children = v402;
@@ -117856,7 +116191,7 @@ b34:;
   v161 = &((main__mod_display_fn_Node*)v403)->children;
   v160 = *(oc_vec**)v161;
   v468 = (uintptr_t)0;
-  v469 = oc_vec_new(sizeof(main__mod_display_fn_Node*), 837, v468);
+  v469 = oc_vec_new(sizeof(main__mod_display_fn_Node*), 834, v468);
   v412 = (main__mod_display_fn_Node*)oc_alloc(77);
   v412->text = v139;
   v412->children = v469;
@@ -117880,7 +116215,7 @@ b35:;
   v416 = main__mod_display_fn_paint(v1, v415, v175);
   v177 = oc_str_concat(v174, v416);
   v417 = (uintptr_t)0;
-  v418 = oc_vec_new(sizeof(main__mod_display_fn_Node*), 837, v417);
+  v418 = oc_vec_new(sizeof(main__mod_display_fn_Node*), 834, v417);
   v419 = (main__mod_display_fn_Node*)oc_alloc(77);
   v419->text = v177;
   v419->children = v418;
@@ -117974,7 +116309,7 @@ b46:;
   v226 = main__mod_display_fn_type_text(v224, v1);
   v227 = oc_str_concat(v223, v226);
   v426 = (uintptr_t)0;
-  v427 = oc_vec_new(sizeof(main__mod_display_fn_Node*), 837, v426);
+  v427 = oc_vec_new(sizeof(main__mod_display_fn_Node*), 834, v426);
   v428 = (main__mod_display_fn_Node*)oc_alloc(77);
   v428->text = v227;
   v428->children = v427;
@@ -118073,7 +116408,7 @@ b60:;
   return v428;
 b61:;
   v429 = (uintptr_t)0;
-  v430 = oc_vec_new(sizeof(main__mod_display_fn_Node*), 837, v429);
+  v430 = oc_vec_new(sizeof(main__mod_display_fn_Node*), 834, v429);
   v277 = ((oc_str){ "body", 4 });
   v279 = &((main__mod_ast_fn_Item*)v0)->body;
   v278 = *(oc_vec**)v279;
@@ -118116,7 +116451,7 @@ b64:;
   v439 = main__mod_display_fn_paint(v1, v438, v296);
   v297 = oc_str_concat(v295, v439);
   v470 = (uintptr_t)0;
-  v471 = oc_vec_new(sizeof(main__mod_display_fn_Node*), 837, v470);
+  v471 = oc_vec_new(sizeof(main__mod_display_fn_Node*), 834, v470);
   v440 = (main__mod_display_fn_Node*)oc_alloc(77);
   v440->text = v297;
   v440->children = v471;
@@ -118162,7 +116497,7 @@ b67:;
   v448 = main__mod_display_fn_paint(v1, v447, v319);
   v321 = oc_str_concat(v318, v448);
   v449 = (uintptr_t)0;
-  v450 = oc_vec_new(sizeof(main__mod_display_fn_Node*), 837, v449);
+  v450 = oc_vec_new(sizeof(main__mod_display_fn_Node*), 834, v449);
   v451 = (main__mod_display_fn_Node*)oc_alloc(77);
   v451->text = v321;
   v451->children = v450;
@@ -118180,7 +116515,7 @@ b67:;
   v455 = main__mod_display_fn_paint(v1, v454, v329);
   v330 = oc_str_concat(v326, v455);
   v472 = (uintptr_t)0;
-  v473 = oc_vec_new(sizeof(main__mod_display_fn_Node*), 837, v472);
+  v473 = oc_vec_new(sizeof(main__mod_display_fn_Node*), 834, v472);
   v456 = (main__mod_display_fn_Node*)oc_alloc(77);
   v456->text = v330;
   v456->children = v473;
@@ -118236,7 +116571,7 @@ b74:;
   v457 = ((oc_str){ "\x1b[1;34m", 7 });
   v458 = main__mod_display_fn_paint(v1, v457, v351);
   v474 = (uintptr_t)0;
-  v475 = oc_vec_new(sizeof(main__mod_display_fn_Node*), 837, v474);
+  v475 = oc_vec_new(sizeof(main__mod_display_fn_Node*), 834, v474);
   v459 = (main__mod_display_fn_Node*)oc_alloc(77);
   v459->text = v458;
   v459->children = v475;
@@ -118267,7 +116602,7 @@ b77:;
   v366 = main__mod_display_fn_type_text(v364, v1);
   v367 = oc_str_concat(v363, v366);
   v476 = (uintptr_t)0;
-  v477 = oc_vec_new(sizeof(main__mod_display_fn_Node*), 837, v476);
+  v477 = oc_vec_new(sizeof(main__mod_display_fn_Node*), 834, v476);
   v462 = (main__mod_display_fn_Node*)oc_alloc(77);
   v462->text = v367;
   v462->children = v477;
@@ -118283,7 +116618,7 @@ b80:;
 b82:;
   v374 = ((oc_str){ "", 0 });
   v478 = (uintptr_t)0;
-  v479 = oc_vec_new(sizeof(main__mod_display_fn_Node*), 837, v478);
+  v479 = oc_vec_new(sizeof(main__mod_display_fn_Node*), 834, v478);
   v463 = (main__mod_display_fn_Node*)oc_alloc(77);
   v463->text = v374;
   v463->children = v479;
@@ -119113,7 +117448,7 @@ static main__mod_display_fn_Node* main__mod_display_fn_leaf(oc_str a0) {
   oc_root_push(&__oc_rf, __oc_roots, 3);
   v0 = a0;
   v2 = (uintptr_t)0;
-  v3 = oc_vec_new(sizeof(main__mod_display_fn_Node*), 837, v2);
+  v3 = oc_vec_new(sizeof(main__mod_display_fn_Node*), 834, v2);
   v1 = (main__mod_display_fn_Node*)oc_alloc(77);
   v1->text = v0;
   v1->children = v3;
@@ -120487,7 +118822,7 @@ b6:;
   v375 = main__mod_display_fn_paint(v1, v374, v6);
   v27 = oc_str_concat(v26, v375);
   v377 = (uintptr_t)0;
-  v378 = oc_vec_new(sizeof(main__mod_display_fn_Node*), 837, v377);
+  v378 = oc_vec_new(sizeof(main__mod_display_fn_Node*), 834, v377);
   v376 = (main__mod_display_fn_Node*)oc_alloc(77);
   v376->text = v27;
   v376->children = v378;
@@ -120513,7 +118848,7 @@ b10:;
   v382 = main__mod_display_fn_paint(v1, v381, v37);
   v38 = oc_str_concat(v34, v382);
   v384 = (uintptr_t)0;
-  v385 = oc_vec_new(sizeof(main__mod_display_fn_Node*), 837, v384);
+  v385 = oc_vec_new(sizeof(main__mod_display_fn_Node*), 834, v384);
   v383 = (main__mod_display_fn_Node*)oc_alloc(77);
   v383->text = v38;
   v383->children = v385;
@@ -120542,7 +118877,7 @@ b13:;
   v389 = main__mod_display_fn_paint(v1, v388, v48);
   v49 = oc_str_concat(v45, v389);
   v391 = (uintptr_t)0;
-  v392 = oc_vec_new(sizeof(main__mod_display_fn_Node*), 837, v391);
+  v392 = oc_vec_new(sizeof(main__mod_display_fn_Node*), 834, v391);
   v390 = (main__mod_display_fn_Node*)oc_alloc(77);
   v390->text = v49;
   v390->children = v392;
@@ -120573,7 +118908,7 @@ b16:;
   v396 = main__mod_display_fn_paint(v1, v395, v61);
   v62 = oc_str_concat(v56, v396);
   v398 = (uintptr_t)0;
-  v399 = oc_vec_new(sizeof(main__mod_display_fn_Node*), 837, v398);
+  v399 = oc_vec_new(sizeof(main__mod_display_fn_Node*), 834, v398);
   v397 = (main__mod_display_fn_Node*)oc_alloc(77);
   v397->text = v62;
   v397->children = v399;
@@ -120625,7 +118960,7 @@ b24:;
   v403 = main__mod_display_fn_paint(v1, v402, v67);
   v77 = oc_str_concat(v76, v403);
   v405 = (uintptr_t)0;
-  v406 = oc_vec_new(sizeof(main__mod_display_fn_Node*), 837, v405);
+  v406 = oc_vec_new(sizeof(main__mod_display_fn_Node*), 834, v405);
   v404 = (main__mod_display_fn_Node*)oc_alloc(77);
   v404->text = v77;
   v404->children = v406;
@@ -120643,7 +118978,7 @@ b25:;
   v410 = main__mod_display_fn_paint(v1, v409, v85);
   v87 = oc_str_concat(v84, v410);
   v412 = (uintptr_t)0;
-  v413 = oc_vec_new(sizeof(main__mod_display_fn_Node*), 837, v412);
+  v413 = oc_vec_new(sizeof(main__mod_display_fn_Node*), 834, v412);
   v411 = (main__mod_display_fn_Node*)oc_alloc(77);
   v411->text = v87;
   v411->children = v413;
@@ -120661,7 +118996,7 @@ b27:;
   }
 b28:;
   v414 = (uintptr_t)0;
-  v415 = oc_vec_new(sizeof(main__mod_display_fn_Node*), 837, v414);
+  v415 = oc_vec_new(sizeof(main__mod_display_fn_Node*), 834, v414);
   v92 = ((oc_str){ "operand", 7 });
   v94 = &((main__mod_ast_fn_Expr*)v0)->a;
   v93 = *(main__mod_ast_fn_Expr**)v94;
@@ -120696,7 +119031,7 @@ b30:;
   }
 b31:;
   v421 = (uintptr_t)0;
-  v422 = oc_vec_new(sizeof(main__mod_display_fn_Node*), 837, v421);
+  v422 = oc_vec_new(sizeof(main__mod_display_fn_Node*), 834, v421);
   v109 = ((oc_str){ "lhs", 3 });
   v111 = &((main__mod_ast_fn_Expr*)v0)->a;
   v110 = *(main__mod_ast_fn_Expr**)v111;
@@ -120740,7 +119075,7 @@ b34:;
   v428 = ((oc_str){ "\x1b[94m", 5 });
   v429 = main__mod_display_fn_paint(v1, v428, v132);
   v430 = (uintptr_t)0;
-  v431 = oc_vec_new(sizeof(main__mod_display_fn_Node*), 837, v430);
+  v431 = oc_vec_new(sizeof(main__mod_display_fn_Node*), 834, v430);
   v432 = (main__mod_display_fn_Node*)oc_alloc(77);
   v432->text = v429;
   v432->children = v431;
@@ -120800,7 +119135,7 @@ b40:;
   return v432;
 b41:;
   v434 = (uintptr_t)0;
-  v435 = oc_vec_new(sizeof(main__mod_display_fn_Node*), 837, v434);
+  v435 = oc_vec_new(sizeof(main__mod_display_fn_Node*), 834, v434);
   v166 = ((oc_str){ "base", 4 });
   v168 = &((main__mod_ast_fn_Expr*)v0)->a;
   v167 = *(main__mod_ast_fn_Expr**)v168;
@@ -120833,7 +119168,7 @@ b43:;
   }
 b44:;
   v439 = (uintptr_t)0;
-  v440 = oc_vec_new(sizeof(main__mod_display_fn_Node*), 837, v439);
+  v440 = oc_vec_new(sizeof(main__mod_display_fn_Node*), 834, v439);
   v183 = ((oc_str){ "base", 4 });
   v185 = &((main__mod_ast_fn_Expr*)v0)->a;
   v184 = *(main__mod_ast_fn_Expr**)v185;
@@ -120867,7 +119202,7 @@ b46:;
   }
 b47:;
   v446 = (uintptr_t)0;
-  v447 = oc_vec_new(sizeof(main__mod_display_fn_Node*), 837, v446);
+  v447 = oc_vec_new(sizeof(main__mod_display_fn_Node*), 834, v446);
   v199 = ((oc_str){ "value", 5 });
   v201 = &((main__mod_ast_fn_Expr*)v0)->a;
   v200 = *(main__mod_ast_fn_Expr**)v201;
@@ -120884,7 +119219,7 @@ b47:;
   v210 = main__mod_display_fn_type_text(v208, v1);
   v211 = oc_str_concat(v207, v210);
   v451 = (uintptr_t)0;
-  v452 = oc_vec_new(sizeof(main__mod_display_fn_Node*), 837, v451);
+  v452 = oc_vec_new(sizeof(main__mod_display_fn_Node*), 834, v451);
   v450 = (main__mod_display_fn_Node*)oc_alloc(77);
   v450->text = v211;
   v450->children = v452;
@@ -120918,7 +119253,7 @@ b50:;
   v223 = main__mod_display_fn_type_text(v221, v1);
   v224 = oc_str_concat(v220, v223);
   v458 = (uintptr_t)0;
-  v459 = oc_vec_new(sizeof(main__mod_display_fn_Node*), 837, v458);
+  v459 = oc_vec_new(sizeof(main__mod_display_fn_Node*), 834, v458);
   v460 = (main__mod_display_fn_Node*)oc_alloc(77);
   v460->text = v224;
   v460->children = v459;
@@ -120970,7 +119305,7 @@ b56:;
   return v460;
 b57:;
   v462 = (uintptr_t)0;
-  v463 = oc_vec_new(sizeof(main__mod_display_fn_Node*), 837, v462);
+  v463 = oc_vec_new(sizeof(main__mod_display_fn_Node*), 834, v462);
   v250 = (uintptr_t)0;
   v252 = &((main__mod_ast_fn_Expr*)v0)->list;
   v251 = *(oc_vec**)v252;
@@ -121032,7 +119367,7 @@ b64:;
   v279 = main__mod_display_fn_type_text(v277, v1);
   v280 = oc_str_concat(v276, v279);
   v470 = (uintptr_t)0;
-  v471 = oc_vec_new(sizeof(main__mod_display_fn_Node*), 837, v470);
+  v471 = oc_vec_new(sizeof(main__mod_display_fn_Node*), 834, v470);
   v472 = (main__mod_display_fn_Node*)oc_alloc(77);
   v472->text = v280;
   v472->children = v471;
@@ -121084,7 +119419,7 @@ b70:;
   return v472;
 b71:;
   v474 = (uintptr_t)0;
-  v475 = oc_vec_new(sizeof(main__mod_display_fn_Node*), 837, v474);
+  v475 = oc_vec_new(sizeof(main__mod_display_fn_Node*), 834, v474);
   v306 = ((oc_str){ "value", 5 });
   v308 = &((main__mod_ast_fn_Expr*)v0)->a;
   v307 = *(main__mod_ast_fn_Expr**)v308;
@@ -121102,7 +119437,7 @@ b71:;
   v479 = main__mod_display_fn_paint(v1, v478, v315);
   v317 = oc_str_concat(v314, v479);
   v481 = (uintptr_t)0;
-  v482 = oc_vec_new(sizeof(main__mod_display_fn_Node*), 837, v481);
+  v482 = oc_vec_new(sizeof(main__mod_display_fn_Node*), 834, v481);
   v480 = (main__mod_display_fn_Node*)oc_alloc(77);
   v480->text = v317;
   v480->children = v482;
@@ -121133,7 +119468,7 @@ b73:;
   }
 b74:;
   v486 = (uintptr_t)0;
-  v487 = oc_vec_new(sizeof(main__mod_display_fn_Node*), 837, v486);
+  v487 = oc_vec_new(sizeof(main__mod_display_fn_Node*), 834, v486);
   v330 = ((oc_str){ "body", 4 });
   v332 = &((main__mod_ast_fn_Expr*)v0)->a;
   v331 = *(main__mod_ast_fn_Expr**)v332;
@@ -121160,7 +119495,7 @@ b76:;
   }
 b77:;
   v491 = (uintptr_t)0;
-  v492 = oc_vec_new(sizeof(main__mod_display_fn_Node*), 837, v491);
+  v492 = oc_vec_new(sizeof(main__mod_display_fn_Node*), 834, v491);
   v341 = ((oc_str){ "body", 4 });
   v343 = &((main__mod_ast_fn_Expr*)v0)->a;
   v342 = *(main__mod_ast_fn_Expr**)v343;
@@ -121187,7 +119522,7 @@ b79:;
   }
 b80:;
   v496 = (uintptr_t)0;
-  v497 = oc_vec_new(sizeof(main__mod_display_fn_Node*), 837, v496);
+  v497 = oc_vec_new(sizeof(main__mod_display_fn_Node*), 834, v496);
   v352 = ((oc_str){ "body", 4 });
   v354 = &((main__mod_ast_fn_Expr*)v0)->a;
   v353 = *(main__mod_ast_fn_Expr**)v354;
@@ -121214,7 +119549,7 @@ b82:;
   }
 b83:;
   v501 = (uintptr_t)0;
-  v502 = oc_vec_new(sizeof(main__mod_display_fn_Node*), 837, v501);
+  v502 = oc_vec_new(sizeof(main__mod_display_fn_Node*), 834, v501);
   v363 = ((oc_str){ "body", 4 });
   v365 = &((main__mod_ast_fn_Expr*)v0)->a;
   v364 = *(main__mod_ast_fn_Expr**)v365;
@@ -121232,7 +119567,7 @@ b83:;
 b85:;
   v370 = ((oc_str){ "", 0 });
   v507 = (uintptr_t)0;
-  v508 = oc_vec_new(sizeof(main__mod_display_fn_Node*), 837, v507);
+  v508 = oc_vec_new(sizeof(main__mod_display_fn_Node*), 834, v507);
   v506 = (main__mod_display_fn_Node*)oc_alloc(77);
   v506->text = v370;
   v506->children = v508;
@@ -121299,7 +119634,7 @@ b1:;
   return v3;
 b3:;
   v4 = (uintptr_t)0;
-  v5 = oc_vec_new(sizeof(uint8_t), 806, v4);
+  v5 = oc_vec_new(sizeof(uint8_t), 801, v4);
   v6 = v0;
   goto b4;
 b4:;
@@ -121323,7 +119658,7 @@ b5:;
   goto b4;
 b6:;
   v17 = (uintptr_t)0;
-  v18 = oc_vec_new(sizeof(uint8_t), 806, v17);
+  v18 = oc_vec_new(sizeof(uint8_t), 801, v17);
   v20 = v5->len;
   v21 = (int32_t)v20;
   v22 = (int32_t)1;
@@ -121454,7 +119789,7 @@ b4:;
   }
 b5:;
   v9 = (uintptr_t)64;
-  v10 = oc_vec_new(sizeof(uint8_t), 806, v9);
+  v10 = oc_vec_new(sizeof(uint8_t), 801, v9);
   v11 = ((oc_str){ "%.", 2 });
   v12 = (int64_t)v5;
   v35 = main__mod_util_fn_format_i64(v12);
@@ -122225,7 +120560,7 @@ static oc_str main__mod_display_fn_debug_str(oc_str a0) {
   oc_root_push(&__oc_rf, __oc_roots, 4);
   v0 = a0;
   v1 = (uintptr_t)0;
-  v2 = oc_vec_new(sizeof(uint8_t), 806, v1);
+  v2 = oc_vec_new(sizeof(uint8_t), 801, v1);
   v3 = (uint8_t)34u;
   if (v2->len == v2->cap) oc_vec_push(v2, (const void *)&v3, sizeof(uint8_t)); else ((uint8_t*)((char*)v2->data + OC_HEADER_SIZE))[v2->len++] = v3;
   v5 = (uint8_t *)v0.ptr;
@@ -122436,7 +120771,7 @@ b1:;
   return v4;
 b3:;
   v5 = (uintptr_t)0;
-  v6 = oc_vec_new(sizeof(uint8_t), 806, v5);
+  v6 = oc_vec_new(sizeof(uint8_t), 801, v5);
   v8 = false;
   v7 = v8;
   v10 = (int32_t)20;
@@ -122538,7 +120873,7 @@ static oc_str main__mod_display_fn_hex4(int32_t a0) {
   v0 = a0;
   v1 = ((oc_str){ "0123456789ABCDEF", 16 });
   v2 = (uintptr_t)0;
-  v3 = oc_vec_new(sizeof(uint8_t), 806, v2);
+  v3 = oc_vec_new(sizeof(uint8_t), 801, v2);
   v5 = false;
   v4 = v5;
   v7 = (int32_t)20;
@@ -123628,7 +121963,7 @@ b27:;
   v140 = main__mod_display_fn_paint(v1, v139, v58);
   v60 = oc_str_concat(v57, v140);
   v141 = (uintptr_t)0;
-  v142 = oc_vec_new(sizeof(main__mod_display_fn_Node*), 837, v141);
+  v142 = oc_vec_new(sizeof(main__mod_display_fn_Node*), 834, v141);
   v143 = (main__mod_display_fn_Node*)oc_alloc(77);
   v143->text = v60;
   v143->children = v142;
@@ -123710,7 +122045,7 @@ b36:;
   v104 = main__mod_display_fn_type_text(v102, v1);
   v105 = oc_str_concat(v101, v104);
   v147 = (uintptr_t)0;
-  v148 = oc_vec_new(sizeof(main__mod_display_fn_Node*), 837, v147);
+  v148 = oc_vec_new(sizeof(main__mod_display_fn_Node*), 834, v147);
   v146 = (main__mod_display_fn_Node*)oc_alloc(77);
   v146->text = v105;
   v146->children = v148;
@@ -123898,7 +122233,7 @@ b1:;
   goto b3;
 b3:;
   v30 = (uintptr_t)0;
-  v31 = oc_vec_new(sizeof(main__mod_display_fn_Node*), 837, v30);
+  v31 = oc_vec_new(sizeof(main__mod_display_fn_Node*), 834, v30);
   v29 = (main__mod_display_fn_Node*)oc_alloc(77);
   v29->text = v2;
   v29->children = v31;
@@ -123988,7 +122323,7 @@ static main__mod_display_fn_Node* main__mod_display_fn_param_node(main__mod_ast_
   v12 = main__mod_display_fn_type_text(v10, v1);
   v13 = oc_str_concat(v9, v12);
   v19 = (uintptr_t)0;
-  v20 = oc_vec_new(sizeof(main__mod_display_fn_Node*), 837, v19);
+  v20 = oc_vec_new(sizeof(main__mod_display_fn_Node*), 834, v19);
   v18 = (main__mod_display_fn_Node*)oc_alloc(77);
   v18->text = v13;
   v18->children = v20;
@@ -124129,7 +122464,7 @@ b3:;
   v21 = oc_str_concat(v19, v20);
   v22 = oc_str_concat(v21, v2);
   v30 = (uintptr_t)0;
-  v31 = oc_vec_new(sizeof(main__mod_display_fn_Node*), 837, v30);
+  v31 = oc_vec_new(sizeof(main__mod_display_fn_Node*), 834, v30);
   v29 = (main__mod_display_fn_Node*)oc_alloc(77);
   v29->text = v22;
   v29->children = v31;
@@ -124177,7 +122512,7 @@ static main__mod_display_fn_Node* main__mod_display_fn_body_node(bool a0, oc_str
   v1 = a1;
   v2 = a2;
   v12 = (uintptr_t)0;
-  v13 = oc_vec_new(sizeof(main__mod_display_fn_Node*), 837, v12);
+  v13 = oc_vec_new(sizeof(main__mod_display_fn_Node*), 834, v12);
   v3 = (uintptr_t)0;
   v4 = v2->len;
   v5 = v3;
@@ -125529,7 +123864,7 @@ b1:;
   v367 = main__mod_display_fn_paint(v1, v366, v9);
   v11 = oc_str_concat(v8, v367);
   v368 = (uintptr_t)0;
-  v369 = oc_vec_new(sizeof(main__mod_display_fn_Node*), 837, v368);
+  v369 = oc_vec_new(sizeof(main__mod_display_fn_Node*), 834, v368);
   v370 = (main__mod_display_fn_Node*)oc_alloc(77);
   v370->text = v11;
   v370->children = v369;
@@ -125567,7 +123902,7 @@ b4:;
   v25 = main__mod_display_fn_type_text(v23, v1);
   v26 = oc_str_concat(v22, v25);
   v374 = (uintptr_t)0;
-  v375 = oc_vec_new(sizeof(main__mod_display_fn_Node*), 837, v374);
+  v375 = oc_vec_new(sizeof(main__mod_display_fn_Node*), 834, v374);
   v373 = (main__mod_display_fn_Node*)oc_alloc(77);
   v373->text = v26;
   v373->children = v375;
@@ -125618,7 +123953,7 @@ b12:;
   return v370;
 b13:;
   v376 = (uintptr_t)0;
-  v377 = oc_vec_new(sizeof(main__mod_display_fn_Node*), 837, v376);
+  v377 = oc_vec_new(sizeof(main__mod_display_fn_Node*), 834, v376);
   v56 = ((oc_str){ "target", 6 });
   v58 = &((main__mod_ast_fn_Stmt*)v0)->target;
   v57 = *(main__mod_ast_fn_Expr**)v58;
@@ -125698,7 +124033,7 @@ b22:;
   v383 = ((oc_str){ "\x1b[1;34m", 7 });
   v384 = main__mod_display_fn_paint(v1, v383, v90);
   v386 = (uintptr_t)0;
-  v387 = oc_vec_new(sizeof(main__mod_display_fn_Node*), 837, v386);
+  v387 = oc_vec_new(sizeof(main__mod_display_fn_Node*), 834, v386);
   v385 = (main__mod_display_fn_Node*)oc_alloc(77);
   v385->text = v384;
   v385->children = v387;
@@ -125706,7 +124041,7 @@ b22:;
   return v385;
 b24:;
   v388 = (uintptr_t)0;
-  v389 = oc_vec_new(sizeof(main__mod_display_fn_Node*), 837, v388);
+  v389 = oc_vec_new(sizeof(main__mod_display_fn_Node*), 834, v388);
   v91 = ((oc_str){ "value", 5 });
   v93 = &((main__mod_ast_fn_Stmt*)v0)->value;
   v92 = *(main__mod_ast_fn_Expr**)v93;
@@ -125742,7 +124077,7 @@ b27:;
   }
 b28:;
   v393 = (uintptr_t)0;
-  v394 = oc_vec_new(sizeof(main__mod_display_fn_Node*), 837, v393);
+  v394 = oc_vec_new(sizeof(main__mod_display_fn_Node*), 834, v393);
   v112 = ((oc_str){ "cond", 4 });
   v114 = &((main__mod_ast_fn_Stmt*)v0)->cond;
   v113 = *(main__mod_ast_fn_Expr**)v114;
@@ -125774,7 +124109,7 @@ b30:;
   }
 b31:;
   v398 = (uintptr_t)0;
-  v399 = oc_vec_new(sizeof(main__mod_display_fn_Node*), 837, v398);
+  v399 = oc_vec_new(sizeof(main__mod_display_fn_Node*), 834, v398);
   v128 = ((oc_str){ "iter", 4 });
   v130 = &((main__mod_ast_fn_Stmt*)v0)->iter;
   v129 = *(main__mod_ast_fn_Expr**)v130;
@@ -125813,7 +124148,7 @@ b33:;
   }
 b34:;
   v405 = (uintptr_t)0;
-  v406 = oc_vec_new(sizeof(main__mod_display_fn_Node*), 837, v405);
+  v406 = oc_vec_new(sizeof(main__mod_display_fn_Node*), 834, v405);
   v149 = ((oc_str){ "iter", 4 });
   v151 = &((main__mod_ast_fn_Stmt*)v0)->iter;
   v150 = *(main__mod_ast_fn_Expr**)v151;
@@ -125863,7 +124198,7 @@ b37:;
   v412 = main__mod_display_fn_paint(v1, v411, v172);
   v174 = oc_str_concat(v171, v412);
   v414 = (uintptr_t)0;
-  v415 = oc_vec_new(sizeof(main__mod_display_fn_Node*), 837, v414);
+  v415 = oc_vec_new(sizeof(main__mod_display_fn_Node*), 834, v414);
   v413 = (main__mod_display_fn_Node*)oc_alloc(77);
   v413->text = v174;
   v413->children = v415;
@@ -125898,7 +124233,7 @@ b39:;
   return v422;
 b40:;
   v423 = (uintptr_t)0;
-  v424 = oc_vec_new(sizeof(main__mod_display_fn_Node*), 837, v423);
+  v424 = oc_vec_new(sizeof(main__mod_display_fn_Node*), 834, v423);
   v195 = ((oc_str){ "lock", 4 });
   v197 = &((main__mod_ast_fn_Stmt*)v0)->target;
   v196 = *(main__mod_ast_fn_Expr**)v197;
@@ -125937,7 +124272,7 @@ b42:;
   }
 b43:;
   v430 = (uintptr_t)0;
-  v431 = oc_vec_new(sizeof(main__mod_display_fn_Node*), 837, v430);
+  v431 = oc_vec_new(sizeof(main__mod_display_fn_Node*), 834, v430);
   v216 = ((oc_str){ "body", 4 });
   v218 = &((main__mod_ast_fn_Stmt*)v0)->body;
   v217 = *(oc_vec**)v218;
@@ -125963,7 +124298,7 @@ b45:;
   }
 b46:;
   v435 = (uintptr_t)0;
-  v436 = oc_vec_new(sizeof(main__mod_display_fn_Node*), 837, v435);
+  v436 = oc_vec_new(sizeof(main__mod_display_fn_Node*), 834, v435);
   v226 = (uintptr_t)0;
   v228 = &((main__mod_ast_fn_Stmt*)v0)->body;
   v227 = *(oc_vec**)v228;
@@ -126037,7 +124372,7 @@ b55:;
   }
 b56:;
   v441 = (uintptr_t)0;
-  v442 = oc_vec_new(sizeof(main__mod_display_fn_Node*), 837, v441);
+  v442 = oc_vec_new(sizeof(main__mod_display_fn_Node*), 834, v441);
   v262 = ((oc_str){ "iter", 4 });
   v264 = &((main__mod_ast_fn_Stmt*)v0)->iter;
   v263 = *(main__mod_ast_fn_Expr**)v264;
@@ -126085,7 +124420,7 @@ b59:;
   v450 = ((oc_str){ "\x1b[1;34m", 7 });
   v451 = main__mod_display_fn_paint(v1, v450, v287);
   v452 = (uintptr_t)0;
-  v453 = oc_vec_new(sizeof(main__mod_display_fn_Node*), 837, v452);
+  v453 = oc_vec_new(sizeof(main__mod_display_fn_Node*), 834, v452);
   v454 = (main__mod_display_fn_Node*)oc_alloc(77);
   v454->text = v451;
   v454->children = v453;
@@ -126127,7 +124462,7 @@ b63:;
   if (v300 >= v303->len) oc_bounds_fail();
   v305 = ((main__mod_ast_fn_Arm**)((char*)v303->data + OC_HEADER_SIZE))[v300];
   v455 = (uintptr_t)0;
-  v456 = oc_vec_new(sizeof(main__mod_display_fn_Node*), 837, v455);
+  v456 = oc_vec_new(sizeof(main__mod_display_fn_Node*), 834, v455);
   v306 = ((oc_str){ "pattern", 7 });
   v308 = &((main__mod_ast_fn_Arm*)v305)->pattern;
   v307 = *(main__mod_ast_fn_Pattern**)v308;
@@ -126159,7 +124494,7 @@ b66:;
   v460 = ((oc_str){ "\x1b[1;34m", 7 });
   v461 = main__mod_display_fn_paint(v1, v460, v326);
   v463 = (uintptr_t)0;
-  v464 = oc_vec_new(sizeof(main__mod_display_fn_Node*), 837, v463);
+  v464 = oc_vec_new(sizeof(main__mod_display_fn_Node*), 834, v463);
   v462 = (main__mod_display_fn_Node*)oc_alloc(77);
   v462->text = v461;
   v462->children = v464;
@@ -126180,7 +124515,7 @@ b69:;
   v465 = ((oc_str){ "\x1b[1;34m", 7 });
   v466 = main__mod_display_fn_paint(v1, v465, v331);
   v468 = (uintptr_t)0;
-  v469 = oc_vec_new(sizeof(main__mod_display_fn_Node*), 837, v468);
+  v469 = oc_vec_new(sizeof(main__mod_display_fn_Node*), 834, v468);
   v467 = (main__mod_display_fn_Node*)oc_alloc(77);
   v467->text = v466;
   v467->children = v469;
@@ -126201,7 +124536,7 @@ b72:;
   v470 = ((oc_str){ "\x1b[1;34m", 7 });
   v471 = main__mod_display_fn_paint(v1, v470, v336);
   v473 = (uintptr_t)0;
-  v474 = oc_vec_new(sizeof(main__mod_display_fn_Node*), 837, v473);
+  v474 = oc_vec_new(sizeof(main__mod_display_fn_Node*), 834, v473);
   v472 = (main__mod_display_fn_Node*)oc_alloc(77);
   v472->text = v471;
   v472->children = v474;
@@ -126219,7 +124554,7 @@ b74:;
   }
 b75:;
   v475 = (uintptr_t)0;
-  v476 = oc_vec_new(sizeof(main__mod_display_fn_Node*), 837, v475);
+  v476 = oc_vec_new(sizeof(main__mod_display_fn_Node*), 834, v475);
   v341 = ((oc_str){ "cond", 4 });
   v343 = &((main__mod_ast_fn_Stmt*)v0)->cond;
   v342 = *(main__mod_ast_fn_Expr**)v343;
@@ -126246,7 +124581,7 @@ b77:;
   }
 b78:;
   v480 = (uintptr_t)0;
-  v481 = oc_vec_new(sizeof(main__mod_display_fn_Node*), 837, v480);
+  v481 = oc_vec_new(sizeof(main__mod_display_fn_Node*), 834, v480);
   v352 = ((oc_str){ "cond", 4 });
   v354 = &((main__mod_ast_fn_Stmt*)v0)->cond;
   v353 = *(main__mod_ast_fn_Expr**)v354;
@@ -126270,7 +124605,7 @@ b78:;
 b80:;
   v363 = ((oc_str){ "", 0 });
   v488 = (uintptr_t)0;
-  v489 = oc_vec_new(sizeof(main__mod_display_fn_Node*), 837, v488);
+  v489 = oc_vec_new(sizeof(main__mod_display_fn_Node*), 834, v488);
   v487 = (main__mod_display_fn_Node*)oc_alloc(77);
   v487->text = v363;
   v487->children = v489;
@@ -126553,7 +124888,7 @@ static main__mod_display_fn_Node* main__mod_display_fn_if_node(oc_str a0, oc_vec
   v55 = ((oc_str){ "\x1b[1;34m", 7 });
   v56 = main__mod_display_fn_paint(v3, v55, v0);
   v57 = (uintptr_t)0;
-  v58 = oc_vec_new(sizeof(main__mod_display_fn_Node*), 837, v57);
+  v58 = oc_vec_new(sizeof(main__mod_display_fn_Node*), 834, v57);
   v59 = (main__mod_display_fn_Node*)oc_alloc(77);
   v59->text = v56;
   v59->children = v58;
@@ -126614,7 +124949,7 @@ b6:;
   v60 = ((oc_str){ "\x1b[1;34m", 7 });
   v61 = main__mod_display_fn_paint(v3, v60, v27);
   v62 = (uintptr_t)0;
-  v63 = oc_vec_new(sizeof(main__mod_display_fn_Node*), 837, v62);
+  v63 = oc_vec_new(sizeof(main__mod_display_fn_Node*), 834, v62);
   v64 = (main__mod_display_fn_Node*)oc_alloc(77);
   v64->text = v61;
   v64->children = v63;
@@ -126853,7 +125188,7 @@ b3:;
   v48 = ((oc_str){ "\x1b[90m", 5 });
   v49 = main__mod_display_fn_paint(v1, v48, v43);
   v51 = (uintptr_t)0;
-  v52 = oc_vec_new(sizeof(main__mod_display_fn_Node*), 837, v51);
+  v52 = oc_vec_new(sizeof(main__mod_display_fn_Node*), 834, v51);
   v50 = (main__mod_display_fn_Node*)oc_alloc(77);
   v50->text = v49;
   v50->children = v52;
@@ -126870,7 +125205,7 @@ b4:;
   goto b7;
 b6:;
   v54 = (uintptr_t)0;
-  v55 = oc_vec_new(sizeof(main__mod_display_fn_Node*), 837, v54);
+  v55 = oc_vec_new(sizeof(main__mod_display_fn_Node*), 834, v54);
   v53 = (main__mod_display_fn_Node*)oc_alloc(77);
   v53->text = v6;
   v53->children = v55;
@@ -127201,7 +125536,7 @@ static main__mod_display_fn_Node* main__mod_display_fn_top_if_node(main__mod_ast
   v61 = ((oc_str){ "\x1b[1;34m", 7 });
   v62 = main__mod_display_fn_paint(v1, v61, v2);
   v63 = (uintptr_t)0;
-  v64 = oc_vec_new(sizeof(main__mod_display_fn_Node*), 837, v63);
+  v64 = oc_vec_new(sizeof(main__mod_display_fn_Node*), 834, v63);
   v65 = (main__mod_display_fn_Node*)oc_alloc(77);
   v65->text = v62;
   v65->children = v64;
@@ -127266,7 +125601,7 @@ b6:;
   v66 = ((oc_str){ "\x1b[1;34m", 7 });
   v67 = main__mod_display_fn_paint(v1, v66, v26);
   v68 = (uintptr_t)0;
-  v69 = oc_vec_new(sizeof(main__mod_display_fn_Node*), 837, v68);
+  v69 = oc_vec_new(sizeof(main__mod_display_fn_Node*), 834, v68);
   v70 = (main__mod_display_fn_Node*)oc_alloc(77);
   v70->text = v67;
   v70->children = v69;
@@ -127308,7 +125643,7 @@ b11:;
   v71 = ((oc_str){ "\x1b[1;34m", 7 });
   v72 = main__mod_display_fn_paint(v1, v71, v56);
   v73 = (uintptr_t)0;
-  v74 = oc_vec_new(sizeof(main__mod_display_fn_Node*), 837, v73);
+  v74 = oc_vec_new(sizeof(main__mod_display_fn_Node*), 834, v73);
   v75 = (main__mod_display_fn_Node*)oc_alloc(77);
   v75->text = v72;
   v75->children = v74;
@@ -128867,7 +127202,7 @@ static oc_str main__mod_driver_fn_error_report(oc_str a0) {
   oc_root_push(&__oc_rf, __oc_roots, 350);
   v0 = a0;
   v1 = (uintptr_t)76;
-  v2 = oc_vec_new(sizeof(main__mod_driver_fn_ErrorInfo*), 838, v1);
+  v2 = oc_vec_new(sizeof(main__mod_driver_fn_ErrorInfo*), 835, v1);
   v3 = ((oc_str){ "E0002", 5 });
   v4 = ((oc_str){ "tab in indentation", 18 });
   v5 = ((oc_str){ "A tab appeared in leading indentation. Ocelot indentation is space-based; replace the tab with spaces.", 102 });
@@ -129639,7 +127974,7 @@ static oc_str main__mod_driver_fn_error_report(oc_str a0) {
   }
 b1:;
   v309 = (uintptr_t)0;
-  v310 = oc_vec_new(sizeof(uint8_t), 806, v309);
+  v310 = oc_vec_new(sizeof(uint8_t), 801, v309);
   v311 = ((oc_str){ "error codes:\n", 13 });
   v441 = (uintptr_t)13;
   (void)oc_vec_append_bytes(v310, v311, v441);
@@ -130424,7 +128759,7 @@ static int32_t main__mod_doctor_fn_run(void) {
   v2 = oc_str_concat(v1, v232);
   (void)main__mod_doctor_fn_row(v0, v2);
   v4 = ((oc_str){ "ocelot commit", 13 });
-  v5 = ((oc_str){ "a0bec0c", 7 });
+  v5 = ((oc_str){ "61f40b5", 7 });
   (void)main__mod_doctor_fn_row(v4, v5);
   v7 = ((oc_str){ "build", 5 });
   v8 = main__mod_doctor_fn_build_profile();
@@ -130907,7 +129242,7 @@ static oc_vec* main__mod_doctor_fn_arg1(oc_str a0) {
   oc_root_push(&__oc_rf, __oc_roots, 2);
   v0 = a0;
   v1 = (uintptr_t)0;
-  v2 = oc_vec_new(sizeof(oc_str), 805, v1);
+  v2 = oc_vec_new(sizeof(oc_str), 800, v1);
   if (v2->len == v2->cap) oc_vec_push(v2, (const void *)&v0, sizeof(oc_str)); else ((oc_str*)((char*)v2->data + OC_HEADER_SIZE))[v2->len++] = v0;
   oc_root_pop(&__oc_rf);
   return v2;
@@ -132342,7 +130677,7 @@ b1:;
   return v4;
 b3:;
   v8 = (uintptr_t)0;
-  v9 = oc_vec_new(sizeof(oc_str), 805, v8);
+  v9 = oc_vec_new(sizeof(oc_str), 800, v8);
   v10 = ((oc_str){ "-n", 2 });
   if (v9->len == v9->cap) oc_vec_push(v9, (const void *)&v10, sizeof(oc_str)); else ((oc_str*)((char*)v9->data + OC_HEADER_SIZE))[v9->len++] = v10;
   v12 = ((oc_str){ "hw.logicalcpu", 13 });
@@ -132365,7 +130700,7 @@ b4:;
 b6:;
   v18 = ((oc_str){ "nproc", 5 });
   v19 = (uintptr_t)0;
-  v20 = oc_vec_new(sizeof(oc_str), 805, v19);
+  v20 = oc_vec_new(sizeof(oc_str), 800, v19);
   v24 = main__mod_doctor_fn_command_line_ex(v18, v20);
   v0 = v24;
   v21 = main__mod_doctor_fn_parse_cpu_number(v0);
@@ -132835,7 +131170,7 @@ static oc_vec* main__mod_string_fn_split_whitespace(oc_str a0) {
   oc_root_push(&__oc_rf, __oc_roots, 3);
   v0 = a0;
   v1 = (uintptr_t)0;
-  v2 = oc_vec_new(sizeof(oc_str), 805, v1);
+  v2 = oc_vec_new(sizeof(oc_str), 800, v1);
   v3 = (uint8_t *)v0.ptr;
   v5 = (uintptr_t)0;
   v4 = v5;
@@ -133495,7 +131830,7 @@ static oc_str main__mod_doctor_fn_modified(oc_str a0) {
   oc_root_push(&__oc_rf, __oc_roots, 30);
   v0 = a0;
   v1 = (uintptr_t)0;
-  v2 = oc_vec_new(sizeof(oc_str), 805, v1);
+  v2 = oc_vec_new(sizeof(oc_str), 800, v1);
   v3 = ((oc_str){ "-r", 2 });
   if (v2->len == v2->cap) oc_vec_push(v2, (const void *)&v3, sizeof(oc_str)); else ((oc_str*)((char*)v2->data + OC_HEADER_SIZE))[v2->len++] = v3;
   if (v2->len == v2->cap) oc_vec_push(v2, (const void *)&v0, sizeof(oc_str)); else ((oc_str*)((char*)v2->data + OC_HEADER_SIZE))[v2->len++] = v0;
@@ -134278,7 +132613,7 @@ b7:;
   v14 = v12;
   goto b10;
 b9:;
-  v65 = oc_io_argv(805);
+  v65 = oc_io_argv(800);
   v25 = v65->len;
   v26 = (uintptr_t)0;
   v27 = (v25 > v26);
@@ -134742,7 +133077,7 @@ b10:;
   v17 = v15;
   goto b13;
 b12:;
-  v82 = oc_io_argv(805);
+  v82 = oc_io_argv(800);
   v33 = v82->len;
   v34 = (uintptr_t)0;
   v35 = (v33 > v34);
@@ -135478,7 +133813,7 @@ static oc_vec* main__mod_doctor_fn_git_args2(oc_str a0, oc_str a1) {
   v0 = a0;
   v1 = a1;
   v2 = (uintptr_t)0;
-  v3 = oc_vec_new(sizeof(oc_str), 805, v2);
+  v3 = oc_vec_new(sizeof(oc_str), 800, v2);
   if (v3->len == v3->cap) oc_vec_push(v3, (const void *)&v0, sizeof(oc_str)); else ((oc_str*)((char*)v3->data + OC_HEADER_SIZE))[v3->len++] = v0;
   if (v3->len == v3->cap) oc_vec_push(v3, (const void *)&v1, sizeof(oc_str)); else ((oc_str*)((char*)v3->data + OC_HEADER_SIZE))[v3->len++] = v1;
   oc_root_pop(&__oc_rf);
@@ -135553,7 +133888,7 @@ static oc_str main__mod_doctor_fn_git_commit(void) {
   oc_root_frame __oc_rf;
   oc_root_push(&__oc_rf, __oc_roots, 7);
   v0 = (uintptr_t)0;
-  v1 = oc_vec_new(sizeof(oc_str), 805, v0);
+  v1 = oc_vec_new(sizeof(oc_str), 800, v0);
   v2 = ((oc_str){ "rev-parse", 9 });
   if (v1->len == v1->cap) oc_vec_push(v1, (const void *)&v2, sizeof(oc_str)); else ((oc_str*)((char*)v1->data + OC_HEADER_SIZE))[v1->len++] = v2;
   v4 = ((oc_str){ "--short", 7 });
@@ -135594,7 +133929,7 @@ static oc_str main__mod_doctor_fn_git_branch(void) {
   oc_root_frame __oc_rf;
   oc_root_push(&__oc_rf, __oc_roots, 6);
   v0 = (uintptr_t)0;
-  v1 = oc_vec_new(sizeof(oc_str), 805, v0);
+  v1 = oc_vec_new(sizeof(oc_str), 800, v0);
   v2 = ((oc_str){ "branch", 6 });
   if (v1->len == v1->cap) oc_vec_push(v1, (const void *)&v2, sizeof(oc_str)); else ((oc_str*)((char*)v1->data + OC_HEADER_SIZE))[v1->len++] = v2;
   v4 = ((oc_str){ "--show-current", 14 });
@@ -135971,7 +134306,7 @@ static int32_t main__mod_reference_fn_run(void) {
   oc_root_push(&__oc_rf, __oc_roots, 44);
   v79 = oc_fs_cwd();
   v0 = (uintptr_t)0;
-  v1 = oc_vec_new(sizeof(uint8_t), 806, v0);
+  v1 = oc_vec_new(sizeof(uint8_t), 801, v0);
   v2 = ((oc_str){ "= Ocelot Language Reference\n", 28 });
   v80 = (uintptr_t)28;
   (void)oc_vec_append_bytes(v1, v2, v80);
@@ -136185,7 +134520,7 @@ static oc_str main__mod_reference_fn_specification_body(void) {
   };
   oc_root_frame __oc_rf;
   oc_root_push(&__oc_rf, __oc_roots, 10);
-  v0 = ((oc_str){ "= Ocelot Language Specification\n:toc: left\n:toclevels: 3\n:toc-title: Ocelot\n:sectanchors:\n:experimental:\n:doctype: article\n:description: The language, runtime and toolchain of the Ocelot programming language.\n:keywords: Ocelot, programming language, garbage collection, concurrency, C11\n\n[.lead]\nThis document specifies the Ocelot programming language and the implementation that ships with\nthe `ocelot` compiler. It is written against the compiler in this repository, not against an\nearlier design sketch. Where prose and implementation disagree, the implementation is\nauthoritative and this document describes the implemented behaviour.\n\n== 1. Introduction\n\nOcelot is a statically typed, memory-safe systems language with Python-style indentation,\ntrailing types, built-in structured concurrency, and compile-time evaluation. Programs are\nchecked by the `ocelot` compiler, lowered to an internal IR, emitted as C11, and built with the\nhost C compiler. A tracing collector manages `ref` values; raw pointers are available for\nforeign code.\n\nThe language is deliberately small at the surface. There are no braces, no semicolons, and no\nheader files. The important facilities are part of the language rather than a macro or library\nlayer: vectors, channels, atomics, locks, `par for`, `spawn`, and `test` blocks all have\nfirst-class syntax or checker support.\n\n=== 1.1. Design goals\n\n* *Memory safety by default.* `ref` values are non-null and traced; vectors and slices are\n  bounds-checked; raw pointers are explicit.\n* *Concurrency without a framework.* Parallel loops, futures, channels, atomics, and locks are\n  language primitives, and a data-race checker rejects unsafe `par for` bodies.\n* *Compile-time evaluation as a normal tool.* `const`, `pure fn`, `static fn`, `static if`,\n  `static for`, and `static assert` run before code is emitted.\n* *A small, direct runtime.* The collector and scheduler are portable C11. The compiler emits\n  readable C and lets the system C compiler optimize it.\n* *Ergonomics.* Indentation, type inference for locals and generic arguments, uniform call\n  syntax, and no lifetime annotations.\n\n=== 1.2. Conformance and scope\n\nAn implementation conforms to this specification if it accepts the grammar, applies the static\nrules, and produces a program with the specified run-time behaviour. The bundled implementation\nis the reference. It targets Linux and single-threaded hosts today; the `-threads` flag selects\nthe platform-abstraction backend and `-target` supplies target facts for static evaluation.\n\nSome facilities described in older sketches are intentionally absent from the implementation and\nfrom this document. There is no `while` keyword (use `for cond:`), no `loop`, no\n`dyn Trait`, no `impl`, no `unsafe` blocks, no `par unsafe for`, no `new`, no `type` aliases,\nno default or named parameters, no tuple type, no string interpolation, no slice expressions\n(`a[i:j]`), and no user-defined operator overloading. Appendix <<appendix-absent>> records these\nomissions with the closest supported construct.\n\nThe checker is demand-driven: function bodies are checked when a function is instantiated from\n`main`, from a constant initialiser, or from a top-level static assertion. A function that is\nnever reached is never type-checked, so an unreachable body can contain type errors that are not\nreported.\n\n=== 1.3. Notation\n\n* Code in `monospace` is source text or an identifier.\n* Ocelot examples are shown in `ocelot` source blocks; C examples in `c` blocks.\n* `T`, `U`, and `V` stand for types; `x`, `y`, and `n` stand for values.\n* \"Must\" and \"error\" describe rules the checker enforces. \"Implementation-defined\" means the\n  bundled compiler chooses a behaviour consistently and documents it here.\n* Section references use the form `§5.2` or a cross-reference such as <<types>>.\n\n[[lexical]]\n== 2. Lexical structure\n\nOcelot source is UTF-8 text in files with the `.oc` extension. A file is a module\n(<<modules>>). The lexer produces indentation tokens, keywords, literals, and punctuation;\nwhitespace other than indentation is insignificant.\n\n=== 2.1. Lines, indentation, and blocks\n\nStatements are separated by newlines. A block is introduced by a colon at the end of a line and\ncontinues with an indented block of statements:\n\n[source,ocelot]\n----\nfn main():\n    var x = 1\n    if x > 0:\n        print(\"positive\")\n----\n\n* Indentation is measured in spaces. Four spaces per level is the canonical style.\n* A tab in leading indentation is an error (`E0002`). Tabs may appear inside string and rune\n  literals and in comments.\n* Blank lines and lines that contain only a comment do not open or close blocks.\n* An inconsistent dedent, which does not line up with any enclosing indentation level, is an\n  error (`E0003`).\n* Newlines inside parentheses are ignored, so a call or parameter list may span lines. Square\n  brackets do not suppress newlines, except in vector-literal syntax (<<vector-literals>>),\n  which has dedicated trivia handling.\n* A newline is also suppressed when the next non-blank line begins with `.`, an operator, or one\n  of the words `as`, `and`, `is`, or `or`; and when the previous token is a binary operator.\n  This is implicit continuation, not an explicit line-joining character.\n* At end of file, any open indentation levels are closed with dedents.\n\nThere is no semicolon statement separator: `;`, `{`, and `}` are lexed only so that the parser\ncan reject them with a parse error. `pass` is the empty statement, required when a block would\notherwise be empty:\n\n[source,ocelot]\n----\nfn main():\n    pass\n----\n\n=== 2.2. Comments and documentation\n\nA comment starts with `#` and runs to the end of the line. Ocelot has no block comments and no\n`//` comments.\n\n[source,ocelot]\n----\n# a full-line comment\nvar x = 1  # a trailing comment\n----\n\nDocumentation comments begin with `##`. Consecutive `##` lines form one documentation block.\nThe documentation is attached to the following declaration (or to the enclosing declaration\nwhen it is the first thing in a body) and is used by `ocelot doc` and by the standard-library\nchapter of `ocelot ref`.\n\n[source,ocelot]\n----\n## Returns the sum of two integers.\nexport fn add(a i32, b i32) i32:\n    return a + b\n----\n\n=== 2.3. Identifiers and keywords\n\nAn identifier begins with a letter or `_` and continues with letters, digits, or `_`. Unicode\nalphanumerics are accepted. `_` on its own is the wildcard token used in patterns and explicit\ngeneric argument lists (<<type-inference>>).\n\nThe following words are reserved:\n\n[cols=\"1,1,1,1\",options=\"header\"]\n|===\n| declaration | control | values | compatibility\n| `fn` | `return` | `ref` | `alloc`\n| `pure` | `if` | `Self` | `alloc_uninit`\n| `static` | `elif` | `true` | `import`\n| `comptime` | `else` | `false` |\n| `const` | `for` | `and` |\n| `type` | `in` | `or` |\n| `enum` | `match` | `not` |\n| `trait` | `par` | `is` |\n| `inst` | `with` | `make` |\n| `use` | `spawn` | `as` |\n| `export` | `task` | `where` |\n| `extern` | `reduce` | `break` |\n| `test` | `assert` | `continue` |\n| | `pass` | `var` |\n|===\n\n`alloc` and `alloc_uninit` are reserved for compatibility and are rejected with `E0310`; use\n`:mem.alloc` and `:mem.allocu` (<<builtins>>). `import` is an accepted synonym for `use`.\n\nThe words `vec`, `chan`, `atomic`, `lock`, `range`, `print`, `join`, and `update` are *not*\nreserved. They are ordinary identifiers that the parser or checker recognises in specific\npositions. A user declaration may therefore shadow them, although doing so is discouraged.\nThe FSP words `pro`, `group`, `state`, `on`, `after`, `closed`, `hold`, `ignore`, `go`, `stop`,\n`link`, `run`, `check`, `recv`, and `send` are contextual in the same way; see <<fsp>>.\n\n=== 2.4. Numeric literals\n\n* Decimal integers: `0`, `42`, `1_000`. Underscores are ignored.\n* Hexadecimal integers: `0xFF`, `0x2A_10`.\n* Binary integers: `0b1010`, `0b1111_0000`.\n* Floating-point numbers: `1.0`, `3.141_59`, `1e9`, `2.5e-3`. A decimal point is part of the\n  literal only when a digit follows it, so `1.foo` is a member access and not a float.\n\nThere are no octal literals and no numeric type suffixes. Integer literals are held at arbitrary\nprecision by the compiler and receive a default type from context: `i32` when the value fits,\notherwise `i64`, otherwise `u64`. A negative literal is unary minus applied to a positive\nliteral. A malformed literal is `E0004`.\n\n[source,ocelot]\n----\nvar mask = 0b1111_0000\nvar big  = 1_000_000\nvar pi   = 3.14159\n----\n\n=== 2.5. String literals\n\nStrings use double quotes. They are UTF-8 and immutable at run time. The recognised escapes\nare:\n\n[cols=\"1,2\"]\n|===\n| `\\n` | newline\n| `\\t` | tab\n| `\\r` | carriage return\n| `\\\\` | backslash\n| `\\\"` | double quote\n| `\\'` | single quote\n| `\\0` | NUL\n| `\\xHH` | the byte with hexadecimal value `HH`\n|===\n\nAny other escape denotes the escaped character itself. There is no `\\u{...}` escape in string\nliterals; write the character directly. Unterminated strings are `E0005`.\n\n[source,ocelot]\n----\nvar greeting = \"hello\\nworld\"\nvar answer = \"value=\\x2a\"\n----\n\nA long string begins with `l\"` and continues on each following line whose first non-whitespace\ncharacter is `\"`. Each quoted segment uses the same escapes as an ordinary string. Leading\nindentation before a continuation quote is ignored, and the decoded segments are joined with\nnewline characters; an empty segment `\"\"` produces an empty line. The long string ends at the\nfirst line that does not start with a quoted segment, and that line is lexed normally. An\nidentifier named `l` remains ordinary unless it is immediately followed by `\"`.\n\n[source,ocelot]\n----\nvar text = l\"hello\"\n           \"world\"\n           \" the space before this is preserved\"\n----\n\n=== 2.6. Rune literals\n\nA rune is a Unicode scalar value. Rune literals use single quotes and contain exactly one\nscalar. In addition to the escapes above (except `\\xHH`), rune literals accept\n`\\u{HEX}` with one or more hexadecimal digits:\n\n[source,ocelot]\n----\nvar letter  = 'a'\nvar newline = '\\n'\nvar snowman = '\\u{2603}'\n----\n\nThe value must be at most `0x10FFFF` and outside the surrogate range. An empty, multi-scalar,\nmalformed, or unterminated rune literal is `E0006`.\n\n=== 2.7. Boolean literals\n\n`true` and `false` have type `bool`. `and`, `or`, `not` are the logical operators; `&&`, `||`,\nand `!` are accepted as spellings of the same operations.\n\n[[types]]\n== 3. Types\n\nTypes are written after names, with no colon: `var x i32 = 1`, `fn f(a T) T`, `type Point`.\nType expressions are:\n\n[cols=\"1,3\",options=\"header\"]\n|===\n| form | meaning\n| `bool` | boolean\n| `str` | immutable UTF-8 string carrying its byte length\n| `cstr` | raw C string pointer (`const char*`) for FFI\n| `rune` | Unicode scalar value\n| `i8`, `i16`, `i32`, `i64`, `isize` | signed integers\n| `u8`, `u16`, `u32`, `u64`, `usize` | unsigned integers\n| `f32`, `f64` | floating-point numbers\n| `void` | no value\n| `ref T` | non-null, GC-traced reference to `T`\n| `ptr(T)` | raw C pointer to `T` (the parenthesised form is required)\n| `[]T` | slice of `T`; a GC-traced view\n| `vec(T)`, `chan(T)`, `atomic(T)`, `lock(T)` | reserved builtin constructors\n| `Option(T)`, `Result(T, E)`, `Future(T)` | prelude generic types\n| `Name`, `module.Name` | a declared type\n| `Name(T, ...)` | a generic instantiation\n| `fn(T, ...) R` | function type; usable for parameters, fields, and values\n| `_` | infer this type argument\n|===\n\n`usize` and `isize` are the compiler host's pointer-sized integer types. Integer and\nfloating-point types are distinct; mixing them requires `as`. `void` is a unit type: a function\nwith no declared return type returns `void`, and `void` values cannot be stored or compared.\n\n`never` is an internal type, not a nameable source type. It is the result of a diverging\nexpression such as `panic()`, and it is compatible with every expected type. Writing `never` in\na declaration resolves as an unknown type (`E0201`).\n\nArray values can arise from literals and comprehensions (<<array-values>>) and have a compiler\ntype with `.len` and `.get`, but there is no syntax for writing an array type in a declaration.\n\n=== 3.1. Primitive behaviour\n\nIntegers wrap on overflow for unsigned types and use the host C behaviour for signed types. The\ndriver compiles with `-fno-strict-aliasing` and does not rely on signed overflow. Explicit casts\nuse `as` and truncate or convert as the C cast of the corresponding width would. Integer types\nsupport `+`, `-`, `*`, `/`, `%`, the bitwise operators, and the shifts; `/` and `%` by zero are\nundefined, as in C.\n\nFloating-point types follow IEEE 754 for the selected width. `sqrt`, `floor`, `ceil`, `abs`,\n`min`, and `max` are prelude builtins (<<prelude-builtins>>).\n\n`bool` supports `and`, `or`, `not`, `==`, and `!=`. Conditions in `if`, `for`, and `assert` must\nhave type `bool`; there is no implicit conversion from integers.\n\n`rune` supports comparison and explicit conversion to and from integer types with `as`. It has\nno arithmetic operators.\n\n`str` is a length-carrying immutable UTF-8 string: its runtime representation is a pointer and\nbyte length, so `.len` is an O(1) read and comparisons do not scan for a terminator. `str`\nsupports `+` for concatenation, `==` and `!=`, lexicographic `<`, `<=`, `>`, `>=`, and printing.\nStrings are immutable; `+` allocates a fresh traced string. The backing bytes are also kept\nNUL-terminated. `.ptr()` returns a `ptr(u8)` to the bytes, `.cstr()` returns a `cstr` pointing at\nthe same NUL-terminated bytes, `.rune_len()` returns the number of code points, and `.rune_at(i)`\nreturns the `rune` at code-point index `i` with a bounds check. Strings do not support indexing\nor slicing.\n\n`cstr` is a raw, non-traced C string pointer used to make FFI boundaries unambiguous. A `str`\ncoerces implicitly to `cstr` when passed to an extern function; `cstr.to_str()` copies the C\nstring into a GC-managed `str` with a known length.\n\n[source,ocelot]\n----\nextern \"C\" fn puts(s cstr) i32 :: \"puts\"\n\nvar text = \"héllo\"\nprint(text.len)          # 6 bytes (O(1))\nprint(text.rune_len())   # 5 code points\nprint(text.rune_at(1))   # é\nputs(text)               # str decays to cstr\nvar raw = text.cstr()\nassert raw.to_str() == text\n----\n\n=== 3.2. Value types and reference types\n\nDeclarations introduced with `type` are *value types*. They are laid out as C structs, copied on\nassignment, passed by value, and are not traced unless they contain traced fields. Construct a\nvalue with `Type(field, ...)` in declaration order:\n\n[source,ocelot]\n----\ntype Point:\n    x i32\n    y i32\n\nvar p = Point(1, 2)\nvar q Point = p        # copies\n----\n\nA `ref T` is a non-null, traced reference. `make T(...)` allocates a `T` in the GC heap and\nreturns a `ref T`. The fields are auto-dereferenced, so `p.x` reads and writes through the\nreference. Nullable references are written `Option(ref T)`.\n\n`ptr(T)` is a raw, non-traced C pointer. It may be null, supports indexing `p[i]` without bounds\nchecks and pointer arithmetic `p + n` / `p - n`, and is obtained from `vec.ptr()` or\n`str.ptr()`. Raw pointers are never scanned by the collector and are intended for FFI and\nhand-written buffers.\n\n[source,ocelot]\n----\nvar p = make Point(3, 4)\np.x = 9\n\nvar xs = vec(i32)(2)\nvar raw = xs.ptr()\nraw[0] = 42\n----\n\nThere is no `free`. All traced storage is reclaimed by the collector (<<memory>>).\n\n=== 3.3. Slices\n\nA slice `[]T` is a traced view over contiguous elements. `vec(T).slice()` returns a slice that\nshares the vector's storage; it does not copy. Slices have `.len`, indexing with a bounds check,\nand `.get(i)`, which returns `Option(T)`. Slices have no `.ptr()`.\n\n[source,ocelot]\n----\nvar xs = vec(i32)(3)\nvar view []i32 = xs.slice()\nview[0] = 7\nprint(xs[0])       # 7\n----\n\n=== 3.4. Builtin containers\n\nFour generic constructors are built into the checker and are always in scope. They are not\ndeclarations in the standard library.\n\n[cols=\"1,4\",options=\"header\"]\n|===\n| constructor | meaning\n| `vec(T)` | growable contiguous vector; GC-backed\n| `chan(T)` | bounded multi-producer, multi-consumer channel\n| `atomic(T)` | single atomic cell\n| `lock(T)` | mutex that owns a value\n|===\n\n`vec(T)(n)` allocates a vector of `n` zero-initialised elements, so `.len` is `n`; use\n`vec(T)(0)` for an empty vector. It can also be built from a vector literal (<<vector-literals>>).\nIts methods are `push`, `pop`, `len`, `get`, `set`, `clear`, `slice`, and `ptr`; `v[i]` is a\nbounds-checked index. `pop()` removes and returns the last element and aborts if the vector is\nempty. `get(i)` returns `Option(T)`. `.to_str()` exists for `vec(u8)` and copies the bytes into a\nnew `str`. The internal fields of `vec` are not accessible from source.\n\n[source,ocelot]\n----\nvar xs = vec(i32)(0)\nxs.push(10)\nxs.push(20)\nprint(xs.len)\nprint(xs[0])\nvar empty = vec(i32)[]\nvar literal = vec(i32)[1, 2, 3]\n----\n\n`chan(T)(cap)` creates a bounded channel. `send` blocks while the channel is full; `recv` blocks\nwhile it is empty and returns `Option(T)`; after `close`, `recv` drains the queue and then yields\n`None`. `len` reports the number of queued values. Sending on a closed channel aborts the\nprogram.\n\n`atomic(T)(value)` creates an atomic cell. `load()` reads it, `store(v)` writes it, and `add(d)`\n(integer and float element types) returns the new value. The current runtime implements the cell\nwith a spin lock, not a lock-free sequence.\n\n`lock(T)(value)` creates a mutex owning a `T`. `get()` and `set(v)` each acquire the lock for\nthat one call. A `with` block (<<with>>) holds the lock across several statements, and\n`update(f)` applies `fn(T) T` atomically and returns the new value.\n\n=== 3.5. Prelude types\n\n`Option(T)`, `Result(T, E)`, and `Future(T)` are ordinary generic enums provided by the\nalways-imported prelude; they are in scope without qualification.\n\n* `Option(T)` has variants `Some(T)` and `None`.\n* `Result(T, E)` has variants `Fine(T)` and `Err(E)`.\n* `Future(T)` is returned by `spawn`; `join()` consumes it and returns `T`.\n\n[source,ocelot]\n----\nfn half(n i32) Result(i32, str):\n    if n < 0:\n        return Err(\"negative\")\n    return Fine(n / 2)\n----\n\nThe prelude also provides an `Err` enum with one variant, `Message(str)`. The shorthand\n`Err.Message(\"...\")` constructs the error side of a `Result(T, Err)`. A user declaration named\n`Option`, `Result`, or `Err` suppresses the prelude version of that name.\n\n=== 3.6. Generic types\n\nA declared type may take compile-time parameters. The parameter list follows the name:\n\n[source,ocelot]\n----\ntype Pair(A, B):\n    first  A\n    second B\n\ntype Mat(T, R usize, C usize):\n    data vec(T)\n----\n\nType arguments may be types or compile-time values. Instantiations are written\n`Pair(i32, str)` and `Mat(f64, 3, 3)`. Generic parameters are inferred at use sites where the\ncontext determines them; explicit arguments use the same parenthesised syntax. Value parameters\nparticipate in matching and monomorphisation; the current implementation does not allow them to\nbe used inside a function body.\n\n[[array-values]]\n[[vector-literals]]\n=== 3.7. Array values and vector literals\n\nTwo literal forms produce array-like values:\n\n* `[a, b, c]` and `[]` produce a fixed-size array value. It has `.len` (a compile-time constant),\n  indexing, and `.get(i)`. A constant out-of-range index is a compile error; a run-time index is\n  bounds-checked.\n* `vec(T)[a, b, c]`, `vec(T)[]`, and nested variants produce a `vec(T)` directly. These literals\n  may span lines.\n\n[source,ocelot]\n----\nvar fixed = [1, 2, 3]\nvar vector = vec(i32)[1, 2, 3]\nvar nested = vec(vec(i32))[vec(i32)[1], vec(i32)[2]]\n----\n\nA list comprehension builds a constant array from a compile-time range:\n\n[source,ocelot]\n----\nvar squares = [i * i for i in range(10)]\n----\n\nThe range in a comprehension must be constant, and the expression is evaluated at compile time\n(`E0903` if it is not constant, `E0901` if evaluation fails). There is no array type syntax, so\ncomprehension results are used through inference.\n\n[[expressions]]\n== 4. Expressions and operators\n\nExpressions are built from literals, names, calls, indexing, member access, unary and binary\noperators, casts, `make`, `spawn`, `ref`, `static`/`comptime`, `?`, and builtin names.\n\n=== 4.1. Operator precedence\n\nFrom lowest to highest binding; every binary level is left-associative:\n\n[cols=\"1,2,3\",options=\"header\"]\n|===\n| level | operators | notes\n| 1 | `or` | logical or; `\\|\\|` is accepted\n| 2 | `and` | logical and; `&&` is accepted\n| 3 | `==` `!=` `<` `<=` `>` `>=` `is` | comparison and pattern/type test\n| 4 | `\\|` | bitwise or\n| 5 | `^` | bitwise xor\n| 6 | `&` | bitwise and\n| 7 | `<<` `>>` | shifts\n| 8 | `+` `-` | additive\n| 9 | `*` `/` `%` | multiplicative\n| 10 | unary `-` `not` `!` `^` `~`, `spawn`, `static`, `comptime` | prefix\n| 11 | `()` `[]` `.` `as T` `?` | postfix\n| 12 | literals, names, `(expr)`, `[...]`, `make`, `ref`, `:builtin` | primary\n|===\n\nBecause `as` and `?` are postfix and bind tighter than unary and arithmetic operators,\n`-x as i32` means `-(x as i32)`, and `f()? + 1` means `(f()? ) + 1`. Because `not` is a prefix\noperator at level 10, `not a == b` parses as `(not a) == b`; write `not (a == b)` when that is\nintended. There is no exponentiation, ternary conditional, or range operator. `range(...)` is\nonly valid as the iterable of a `for` loop (<<loops>>), not as a standalone value.\n\n=== 4.2. Arithmetic, comparison, and logic\n\n`+` is defined for numbers and strings. `-`, `*`, `/`, `%` are numeric. Bitwise operators and\nshifts are defined for integer types. Comparison operators return `bool`; `==` and `!=` are\ndefined for primitives, strings, runes, references, and enums with comparable payloads.\n`and`/`or` short-circuit and require `bool` operands.\n\n[source,ocelot]\n----\nvar n = (3 + 4) * 2 % 5\nvar ok = n > 0 and n < 10\nvar flags = 0b1100 & 0b1010 | 0b0001\nvar shifted = 1 << 4\n----\n\n`expr is T` in expression position is a type test. `expr is Variant(...)` is the pattern form\nused by `if` and `match` (<<conditionals>>).\n\n=== 4.3. Casts\n\n`expr as T` converts between numeric types, between `rune` and integers, and between integer\ntypes and `usize`/`isize`. Explicit casts are required for mixed arithmetic. Casting an integer\nto a narrower integer truncates. Casting a float to an integer truncates toward zero, as in C.\n\n[source,ocelot]\n----\nvar small u8 = 255\nvar wide = small as u32\nvar ratio = wide as f64\nprint('é' as u32)\n----\n\n=== 4.4. Calls and uniform call syntax\n\nA call is `f(args)` or `receiver.name(args)`. Method syntax is uniform call syntax. When the\nreceiver is a struct or a `ref` to a struct and `name` is a function-typed field, the call\ninvokes that field directly. Otherwise the checker tries the receiver's builtin methods, then\n`inst` methods, and finally a free function whose name (or last dotted segment) matches and whose\narity is one greater than the argument count, passing the receiver as the first argument.\nArguments are positional. A trailing comma is allowed. Spread a type pack with `args...`\n(<<variadic>>).\n\n[source,ocelot]\n----\nprint(\"hello\")\nprint \"hello\"             # print-style statement sugar\ntext.len                  # field-style accessor\nvec(i32)(4).len           # builtin method\n\ntype Handler:\n    run fn(i32) i32\n\nhandler.run(4)            # call a function-typed field\n----\n\n`print value` without parentheses is accepted as sugar for `print(value)`.\n\n[[type-inference]]\n=== 4.5. Generic calls and inference\n\nA generic declaration takes a compile-time parameter list before its value parameters:\n\n[source,ocelot]\n----\npure fn add(T)(a T, b T) T:\n    return a + b\n\npure fn lerp(T, U)(a T, b T, t U) T where T: Float, U: Float:\n    return a + (b - a) * (t as T)\n----\n\nThe parser accepts any chain of call groups, so `f(A)(B)` is parsed as a call whose callee is\nitself a call. Name resolution decides the meaning: if `f` names a declaration with a\ncompile-time parameter list, the first group supplies those parameters; otherwise it is an\nordinary call. This keeps the grammar context-free and means formatting and highlighting tools\nmay see `f(A)(B)` as a double call.\n\nArguments are inferred from the value arguments when possible. Explicit arguments are given in\nthe first group; `_` asks the compiler to infer that one:\n\n[source,ocelot]\n----\nprint(add(1, 2))                    # T = i32\nprint(add(f64)(1.0, 2.0))           # explicit T\nprint(lerp(i32, _)(0, 10, 0.25))    # T = i32, U inferred\nprint(lerp(0, 10, 0.25))            # fully inferred\n----\n\nCompile-time *value* parameters are written as types or literals in the same list:\n`Mat(f64, 3, 3)`.\n\n[[variadic]]\n=== 4.6. Variadic type packs\n\nA trailing `...` on a generic parameter declares a *type pack*. A value parameter typed by the\npack captures the remaining arguments as a heterogeneous, tuple-like value:\n\n[source,ocelot]\n----\nfn printf(T...)(template str, args T...) bool where T...: Format:\n    return write(fmt.format(template, args...))\n\nprintf(\"{} is {}\", \"x\", 42)     # T... = (str, i32)\n----\n\nInside the function the pack supports `.len` (a compile-time constant), `args[i]` with a\ncompile-time index (the element has its own type at that position), and spreading `args...` into\nanother variadic call. `where T...: Format` applies the bound to every element. Packs are\nmonomorphised per call site; an empty pack is valid. A pack is not a first-class run-time value:\nit cannot be stored, returned, or passed without spreading. Use `static for` to walk one.\n\n=== 4.7. Member access and indexing\n\n`x.name` reads a field of a value or reference, or a member of a module, or an enum variant.\n`x[i]` indexes a vector, slice, raw pointer, or `:mem.alloc` buffer. Indexing a vector, slice, or\nmanaged buffer is bounds-checked. There is no slice syntax `x[i:j]`; call `.slice()` or build a\nnew vector instead.\n\nKeywords are accepted as member names, so `x.type` and `x.match` are legal when a field has that\nname, although such names are discouraged.\n\n[[error-shorthand]]\n=== 4.8. Error propagation and `else`\n\n`expr?` propagates the `Err` variant of a `Result(T, E)`. The enclosing function must return a\n`Result` with the same error type `E`; its success type may differ. `?` evaluates to the `Fine`\npayload when the value is `Fine`.\n\n[source,ocelot]\n----\nfn read_value(path str) Result(i32, str):\n    var text = fs.read_text(path)?\n    return parse_int(text)\n----\n\n`var x = value else:` unwraps an `Option` or `Result`. For an `Option`, `Some` binds and `None`\nruns the indented `else` block. For a `Result`, `Fine` binds and `Err` runs the `else` block. The\nblock should diverge, normally by `return` or `break`, because otherwise no value is bound to\n`x`:\n\n[source,ocelot]\n----\nvar value = maybe() else:\n    return Err(\"missing\")\nprint(value)\n\nvar listener = listen(\"127.0.0.1\", 8080) else:\n    return\n----\n\n`Err.Message(\"bad input\")` builds the prelude `Err.Message` error for a `Result(T, Err)`.\n\n=== 4.9. `make` and references\n\n`make T(...)` allocates a value of type `T` in the GC heap and returns a `ref T`. It accepts a\nstruct or enum type and its constructor arguments. There is no `new` keyword.\n\n[source,ocelot]\n----\nvar p = make Point(1, 2)\np.x = 3\n----\n\n`ref expr` is also recognised as a call to the builtin `ref` constructor in expression position;\nit is mainly used by the standard library's reference wrappers. Ordinary user code should use\n`make`.\n\n=== 4.10. Spawn expressions\n\n`spawn f(args)` schedules a call on the runtime and evaluates to `Future(T)` where `T` is the\ncall's return type. Arguments are evaluated before the call starts. `join()` consumes the\nfuture once and returns the result.\n\n[source,ocelot]\n----\nvar a = spawn fib(35)\nvar b = spawn fib(36)\nprint(a.join() + b.join())\n----\n\n[[prelude-builtins]]\n=== 4.11. Prelude builtins\n\nThe following names are always in scope and resolve to compiler builtins:\n\n[cols=\"1,2,3\",options=\"header\"]\n|===\n| builtin | signature | notes\n| `print` | `fn(T, ...)` | writes one or more values and a newline\n| `sqrt` | `fn(f64) f64` | floating square root\n| `floor` | `fn(f64) f64` | round toward negative infinity\n| `ceil` | `fn(f64) f64` | round toward positive infinity\n| `abs` | `fn(T) T` | absolute value for numeric types\n| `min` | `fn(T, T) T` | smaller of two values\n| `max` | `fn(T, T) T` | larger of two values\n| `panic` | `fn(...) never` | aborts; arguments are accepted but not currently printed\n|===\n\n`print` and `panic` are effects and are rejected in `pure fn`. The other prelude builtins are\npure. `sqrt`, `floor`, and `ceil` coerce their argument to `f64`; `abs` preserves its operand\ntype; `min`/`max` take two arguments and choose a floating result when either operand is a\nfloat.\n\n[[builtins]]\n=== 4.12. Compiler builtins\n\nA leading colon marks a builtin namespace. The supported builtins are:\n\n[cols=\"1,2,3\",options=\"header\"]\n|===\n| builtin | type | meaning\n| `:mem.alloc(T)(n)` | `ref T` | zeroed GC buffer of `n` elements\n| `:mem.allocu(T)(n)` | `ref T` | uninitialised buffer; `T` must be pointer-free\n| `:io.argv()` | `vec(str)` | process arguments\n| `:io.stdin()` | `str` | read all of standard input\n| `:io.file(path)` | `str` | read a whole file; aborts on error\n| `:embed(path)` | `str` | embed a file at compile time\n| `:immix.collect()` | `void` | request a collection\n|===\n\nThe `:fsp.*` check directives (`:fsp.deadlock_free()`, `:fsp.terminates()`,\n`:fsp.reachable(instance.State)`, and `:fsp.never(instance.State)`) are a separate compiler\nnamespace used only inside a `group`'s `check:` block (<<fsp>>).\n\n`:mem.alloc` and `:mem.allocu` return a managed buffer with its length in the object header.\n`.len`, indexing, and assignment work on it; indexing is bounds-checked. `:mem.allocu` requires\nan element type with no GC references. Both builtins also accept the type and count as two\narguments, as in `:mem.alloc(i32, 8)`. `:io.file` aborts with a diagnostic if the file cannot be\nopened.\n\n`:embed(path)` reads a file while the program is being compiled and produces a `str` constant.\nThe path must be a string literal and is resolved relative to the source file that contains the\ncall; an absolute path is used as written. The file is read as UTF-8, and a missing or unreadable\nfile is `E0904`. Because the result is a compile-time constant, `:embed` is pure and can appear\nin `const` initialisers and `pure fn` bodies.\n\nRuntime builtins are effects and are rejected in a `pure fn`; `:embed` is the exception.\n\n[[statements]]\n== 5. Statements\n\nA block is a sequence of statements at one indentation level. Statements are declarations,\nassignments, control flow, or expressions. Executable statements may also appear at module top\nlevel; they run in a synthetic `main` unless the program declares an explicit `main`. Combining\ntop-level statements with an explicit `main` is `E0205`.\n\n=== 5.1. Local declarations\n\nLocals are introduced with `var`, always as a prefix. A declaration may include a type and an\ninitialiser; at least one of the two is required. Assignment without `var` updates an existing\nlocal; assigning to an undeclared name is an error (`E0304`).\n\n[source,ocelot]\n----\nvar x = 1\nvar y i64 = 2\nx = x + 1\n----\n\nA `var:` block declares several locals and aligns their names:\n\n[source,ocelot]\n----\nvar:\n    name  = \"ocelot\"\n    count = 3\n    scale = 1.5\n----\n\nA `var` declaration may carry an `else:` block for `Option` unwrapping (<<error-shorthand>>).\nLocals declared in an inner block are not visible after the block ends.\nShadowing an outer local in an inner block is allowed; redeclaring the same name in the same\nblock is an error.\n\n=== 5.2. Assignment\n\nAssignment updates an existing local, field, or indexed element:\n\n[source,ocelot]\n----\nx = 10\np.x = 4\nxs[0] += 1\n----\n\nThe compound operators are `+=`, `-=`, `*=`, `/=`, and `%=`. There are no `++`, `--`, or\nbitwise-assignment operators.\n\n[[conditionals]]\n=== 5.3. Conditionals\n\n`if` / `elif` / `else` require `bool` conditions:\n\n[source,ocelot]\n----\nif n < 0:\n    print(\"negative\")\nelif n == 0:\n    print(\"zero\")\nelse:\n    print(\"positive\")\n----\n\nThe condition may be an `is` pattern test. `value is Pattern` is rewritten by the parser into a\n`match` with two arms: the matching variant's bindings are visible in the `if` body, and the\n`else` branch runs otherwise.\n\n[source,ocelot]\n----\nif result is Fine(value):\n    print(value)\nelse:\n    print(\"failed\")\n----\n\n[[loops]]\n=== 5.4. Loops\n\n`for` is the only loop keyword. A range loop names an index and an iterable:\n\n[source,ocelot]\n----\nfor i in range(10):\n    print(i)\n----\n\n`range` accepts one or two arguments. `range(n)` yields `0` to `n-1`; `range(start, end)` yields\n`start` to `end-1`. There is no step argument. The loop variable is a `usize`, and the bounds are\ncoerced to `usize`. A loop whose iterable is not a `range(...)` call is `E0306`.\n\nA bare `for` takes a condition and behaves as a while loop:\n\n[source,ocelot]\n----\nvar n = 0\nfor n < 5:\n    n += 1\n----\n\nOmitting the condition loops forever:\n\n[source,ocelot]\n----\nfor:\n    var job = jobs.recv() else:\n        break\n    handle(job)\n----\n\n`break` exits the innermost loop and `continue` starts the next iteration. There is no `while`\nkeyword, no loop label, and no `do` form. `range` is not a value and cannot be called outside a\nloop header.\n\n=== 5.5. Match\n\n`match` destructures an enum value. Each arm names a variant, optionally binding its payload:\n\n[source,ocelot]\n----\nmatch find(xs, 7):\n    Some(value):\n        print(value)\n    None:\n        print(\"not found\")\n----\n\nEnum constructors and patterns use the variant name; a module-qualified enum uses\n`module.Enum.Variant`. Nested patterns are allowed, as in `Some(Inner(x))`, and `_` ignores a\nbinding position. There are no literal patterns, guards, or `=>` arms. `match` requires an enum\nvalue (`E0325`), and a variant name that the enum does not have is `E0326`.\n\n[source,ocelot]\n----\nenum Message:\n    Text(str)\n    Number(i64)\n\nmatch message:\n    Text(text):\n        print(text)\n    Number(value):\n        print(value)\n----\n\nA variant payload is declared with at most one parenthesised type in the current\nimplementation. Use a struct as the payload when several values belong together.\n\n=== 5.6. `with` blocks\n\n[[with]]\n`with lock as name:` acquires a lock for the whole body and binds its value to `name`:\n\n[source,ocelot]\n----\nvar state = lock(i32)(0)\n\nwith state as value:\n    value = value + 1\n    value = value + 1\n----\n\n`return`, `break`, and `continue` cannot escape a `with` block (`E0425`); the lock is always\nreleased at the end. The locked expression must have type `lock(T)` (`E0424`). Lowering reads the\nprotected value into a local, runs the body, writes the local back, and unlocks.\n\n`state.update(f)` is the expression form: it applies `fn(T) T` while holding the lock and\nreturns the new value.\n\n=== 5.6.1. `defer` blocks\n\n[[defer]]\n`defer` registers cleanup for the enclosing block. The deferred statement runs when that block\nexits, in reverse order of registration. It runs on normal fallthrough, `return`, `break`, and\n`continue`, so it is suitable for closing files and sockets:\n\n[source,ocelot]\n----\nfn handle(socket Socket):\n    defer socket.close()\n    defer print(\"finished\")\n    socket.send(\"hello\")\n----\n\nUse `defer:` with an indented block for several statements, or a single statement after\n`defer`. `return`, `break`, and `continue` cannot escape a deferred body (`E0426`). `defer` is\nnot available during compile-time evaluation.\n\n=== 5.7. Assertions\n\n`assert expr` checks a `bool` at run time and aborts with a diagnostic when it is false. In a\n`test` block, assertions form the test body. `static assert expr` and `comptime assert expr`\ncheck at compile time.\n\n[source,ocelot]\n----\nfn main():\n    assert 1 + 1 == 2\n\nstatic assert (1 << 10) == 1024\n----\n\n=== 5.8. `pass`, expression statements, and `task`\n\n`pass` is the empty statement. A bare expression is an expression statement; its value is\ndiscarded. `print expr` is sugar for a print call.\n\n`task: expr` marks an expression as a task. It is meaningful inside a `par:` block\n(<<par-block>>); elsewhere it is an ordinary expression statement.\n\n[[declarations]]\n== 6. Declarations\n\nDeclarations appear at module top level and, for statements, inside blocks.\n\n=== 6.1. Functions\n\nA function declaration has optional `pure`, `static`, and `export` modifiers, optional\nannotations, the name, a value-parameter list, an optional return type, optional `where` clauses,\nand a body. Modifiers may be combined in any order; annotations are written in brackets before\nthe declaration:\n\n```\n[deprecated, inline]\n[export] [pure] [static] fn Name[(Generics)](params) [Return] [where ...]:\n    body\n```\n\n* The first parenthesised group is the generic parameter list only when a second group follows;\n  a single group is the value-parameter list.\n* Parameters are `name Type`, comma-separated. A trailing comma is allowed. A parameter without\n  a type is `E0103`.\n* With no return type the function returns `void`.\n* A body is either an indented block after `:`, or a single expression after `=>` (or `->`,\n  which the lexer maps to the same token). The single-expression form implicitly returns the\n  expression.\n* `pure fn` is an enforced effect (<<effects>>). `static fn` is available to compile-time code\n  and may also be called at run time; it is not automatically pure.\n* `export fn` is public to importing modules (<<modules>>).\n* `[inline]` requests backend inlining. On GCC/Clang the generated C function is emitted as\n  `static inline __attribute__((always_inline))`; the annotation does not change semantics or\n  purity.\n* `[noinline]` prevents the optimizer from inlining the function, including the compiler's own\n  IR inliner and the C compiler (via `__attribute__((noinline))`).\n* `[deprecated]` may annotate functions and types. Using a deprecated function or type emits a\n  warning pointing at the use; `[inline]` and `[noinline]` cannot be combined.\n\n[source,ocelot]\n----\n## Returns the sum of two integers.\npure fn add(a i32, b i32) i32:\n    return a + b\n\npure fn square(x i32) i32 => x * x\n----\n\n`return expr` returns a value and `return` alone returns `void`. Falling off the end of a\nfunction that declares a non-`void` return type is an error (`E0301`).\n\n=== 6.2. Generic functions\n\nA generic function puts its compile-time parameters in the first group:\n\n[source,ocelot]\n----\npure fn add(T)(a T, b T) T:\n    return a + b\n\npure fn lerp(T, U)(a T, b T, t U) T where T: Float, U: Float:\n    return a + (b - a) * (t as T)\n----\n\n`where` clauses constrain generic parameters and are checked at each call site. They may name a\nbuiltin trait (`Num`, `Float`, `Int`, `Signed`, `Unsigned`, `Eq`, `Ord`, `Any`), a declared\ntrait, a qualified trait (`T: shapes.Named`), or a function type (`T: fn(i32) i32`). A trailing\n`...` in the parameter list declares a type pack (<<variadic>>). An unknown trait name is\ncurrently accepted as an unconstrained bound. A trailing/inferred type argument that cannot be\nresolved is `E0213`.\n\n=== 6.3. Structs\n\n`type Name[(Generics)]:` declares a value type with fields:\n\n[source,ocelot]\n----\ntype Point:\n    x i32\n    y i32\n\ntype Pair(A, B):\n    first  A\n    second B\n----\n\nFields are laid out in declaration order and initialised positionally by `Type(...)`; a\nmismatched field count is `E0319`. There are no methods attached to a type; behavior comes from\ntraits (<<traits>>) and free functions. There is no `type X = ...` alias form.\n\nA type or enum may be marked `[deprecated]`; referencing that type (including constructing it)\nemits a warning at the reference.\n\n[[enums]]\n=== 6.4. Enums\n\n`enum Name[(Generics)]:` declares a tagged union. Each line is a variant, optionally with one\nparenthesised payload type:\n\n[source,ocelot]\n----\nenum Color:\n    Red\n    Green\n    Blue\n\nenum Error:\n    Message(str)\n    NotFound\n\nenum Option(T):\n    Some(T)\n    None\n----\n\nConstruct a payload variant as `Enum.Variant(value)`; a nullary variant is `Enum.Variant`.\nPayloads are destructured by `match` and by `is` patterns. Enums with payloads are traced by the\ncollector. Variant payloads are limited to one type argument in the current implementation. Using\na payload variant as a bare value rather than calling it is `E0216`; a missing variant is `E0215`.\n\n=== 6.5. Traits and instances\n\nA `trait` declares a set of required methods. An `inst` provides them for a concrete type or a\ngeneric target:\n\n[source,ocelot]\n----\ntrait Num:\n    pure fn zero(x Self) Self\n    pure fn add(a Self, b Self) Self\n\ninst Num of i32:\n    pure fn zero(x Self) i32:\n        return 0\n\n    pure fn add(a Self, b Self) i32:\n        return a + b\n----\n\n[[traits]]\n`inst` methods are collected and dispatched statically from the receiver type. `Self` is\nsubstituted with the instance target; `where` clauses on an instance are checked before\ndispatch. A generic target such as `vec(T)` binds its free variables when the receiver matches:\n\n[source,ocelot]\n----\ninst Num of vec(T) where T: Num:\n    pure fn zero(x Self) vec(T):\n        return vec(T)(0)\n    ...\n----\n\nThe trait name in an `inst` may be module-qualified, as in `inst fmt.Format of Point:`. Instance\ntype parameters are inferred from the target type; a remaining unbound parameter is `E0213`.\nThe trait declaration documents the intended protocol; dispatch itself is driven by the\navailable `inst` methods. There is no `dyn Trait`, no virtual dispatch, and no run-time trait\nlookup. `Self` outside a trait implementation is `E0211`.\n\n=== 6.6. Constants\n\n`const NAME [Type] = expr` declares a compile-time constant. A `const:` block groups several;\ninterior references see the whole block, so order does not matter.\n\n[source,ocelot]\n----\nconst N = 1 << 10\n\nconst:\n    BASE  = 1024\n    LIMIT = BASE * 4\n----\n\nConstants are private to their module unless marked `export`. They are evaluated at compile\ntime and may not perform I/O. A self-dependent constant is `E0207`; an initialiser that does\nnot fold is `E0208`.\n\n=== 6.7. Extern functions\n\n`extern` declares a C function. The ABI defaults to `\"C\"`, and `:: \"symbol\"` overrides the\nlinked symbol name. A trailing `...` declares a variadic extern. `from \"lib\"` records a library\ndependency for the driver.\n\n[source,ocelot]\n----\nextern \"C\" fn puts(s cstr) i32 :: \"puts\"\nextern \"C\" fn abs(x i32) i32 :: \"abs\"\nextern \"C\" fn snprintf(buf ptr(u8), n usize, fmt cstr, ...) i32 :: \"snprintf\"\nextern from \"m\" fn cbrt(x f64) f64\n----\n\nUse `cstr` for C string parameters and results. Ocelot `str` values are length-carrying structs\n(`{ptr, len}`), while `cstr` maps directly to C's `const char*`; passing a `str` to a `cstr`\nparameter is an implicit zero-copy decay because strings remain NUL-terminated.\n\nA block form declares several externs at once:\n\n[source,ocelot]\n----\nextern \"C\":\n    fn puts(s cstr) i32 :: \"puts\"\n    fn putchar(c i32) i32 :: \"putchar\"\n----\n\n`export extern fn` is allowed when the C function should be visible to importers. Calls through\nan extern are not visible to the purity checker and are rejected inside `pure fn`.\n\n=== 6.8. Tests\n\n`test \"name\":` declares a run-time test. The name may be a string or a bare identifier. The body\nis an ordinary block, usually assertions. `ocelot test file.oc` runs every test in the program,\nincluding tests in imported modules.\n\n[source,ocelot]\n----\ntest \"addition\":\n    assert 1 + 1 == 2\n\ntest \"strings\":\n    var s = \"a\" + \"b\"\n    assert s == \"ab\"\n----\n\nThe test command injects a runner that calls each test through the runtime and prints\n`[ OK ]` or `[FAIL]` per test. `assert` is checked at run time; `static assert` is checked at\ncompile time.\n\n=== 6.9. Export and visibility\n\n`export` may prefix `const`, `fn`, `type`, `enum`, `trait`, and `extern fn`. Only exported\nitems are visible to other modules. Unexported declarations stay inside their module, and two\nmodules may reuse the same private names.\n\n[[modules]]\n== 7. Modules\n\nA file is a module. `use path` imports another file, and the last path segment becomes the\nqualifier used to reach its exported items:\n\n[source,ocelot]\n----\n# some/module.oc\nexport fn say(x str):\n    print(x)\n\n# main.oc\nuse some/module\n\nfn main():\n    module.say(\"hello\")\n----\n\n=== 7.1. Resolution\n\n* Paths are relative to the importing file. `use some/module` in `examples/main.oc` loads\n  `examples/some/module.oc`; the `.oc` extension is added automatically.\n* Relative paths may be written without quotes, using `.` and `..` components:\n  `use ./module` and `use ../sibling/module`.\n* A quoted path, `use \"some/module\"`, is also accepted and split on `/`.\n* A directory containing `mod.oc` is a module entry point: `use some/module` loads\n  `some/module/mod.oc` when `some/module` is a directory.\n* `std` is reserved. `use std/json` loads the compiler's bundled `ocelib/json/mod.oc` and never\n  resolves relative to the importing file. `use std` on its own is `E0406`.\n* The qualifier is the last path segment: `some/module.oc` is called as `module`, and\n  `std/json` is called as `json`.\n* Modules are loaded transitively. Cycles (`E0404`), duplicate imports (`E0403`), two files\n  imported under the same name (`E0405`), and unreadable modules (`E0401`) are errors.\n* Qualified names are resolved at load time. `module.say(...)` becomes a unique internal name\n  that the C backend mangles, so there is no run-time lookup.\n\nThe standard-library root is discovered in this order: the `OCELIB` environment variable, an\n`ocelib` directory beside the compiler executable, `ocelib` in the current directory, then the\n`ocelib` directory of the build tree. If none is found, `use std/...` is `E0407`.\n\n`import` is accepted as a synonym for `use`.\n\n=== 7.2. Qualified names\n\nExported types, traits, and constructors are referred to with the module qualifier:\n\n[source,ocelot]\n----\n# shapes.oc\nexport type Point:\n    x i32\n    y i32\n\nexport trait Named:\n    pure fn name(s Self) str\n\n# main.oc\nuse shapes\n\nfn label(T)(x T) str where T: shapes.Named:\n    return \"named\"\n\nfn main():\n    var p = shapes.Point(1, 2)\n    var q shapes.Point = p\n----\n\nAn imported module's exported trait may be implemented for a local type with the qualified name:\n`inst shapes.Named of MyType:`.\n\n=== 7.3. Name mangling\n\nThe C backend mangles module-qualified names so that two modules can define the same private\nname. The module component is the sanitised file stem. A local function `add` in `hi.oc`\nbecomes `hi__fn_add`; a function `sqrt` reached through `use math` becomes\n`hi__mod_math_fn_sqrt`. Generic instantiations append their type arguments, for example\n`hi__fn_add__i32`. The full scheme is given in <<c-backend>>.\n\n[[effects]]\n== 8. Effects and purity\n\nOcelot enforces one effect annotation: `pure`.\n\nA `pure fn` has no observable side effects. It may only call other `pure` functions and may not:\n\n* write through a reference, vector, slice, or managed buffer;\n* perform I/O, including `print`, `panic`, file access, or `:io.*`;\n* call `spawn` or `join`;\n* access atomics, locks, or channels;\n* call an `extern` function or a function value;\n* use a `with` block or a `:builtin` call.\n\nA violation is `E0421`. Because Ocelot has no mutable global variables and no closures, effects\nflow only through parameters, so the checker can reason about a `pure` call precisely.\n\nPurity has two consumers. First, a `pure fn` (or `static fn`) called with constant arguments is\nfolded at compile time (<<ctfe>>). Second, a `par for` body may freely contain `pure` calls,\nbecause they cannot write shared state (<<race-checker>>).\n\nThere is no `io` effect annotation and no effect inference. Functions without `pure` may perform\nany effect; the checker tracks purity only where it is declared, and purity is not propagated to\ncallers. `static fn` is not implicitly pure, so calling one from a `pure fn` is `E0421`.\n\n[[concurrency]]\n== 9. Concurrency\n\nConcurrency is part of the language. `par for`, `spawn`, `chan`, `atomic`, `lock`, `with`, and\nthe opt-in FSP processes/groups (`pro`, `group`) are understood by the checker and lowered by\nthe compiler. The runtime implementation is described in <<runtime>>.\n\n=== 9.1. Parallel loops\n\n`par for x in expr:` has the shape of a range loop, but its iterations may run on different\nworkers. It accepts `range` expressions only.\n\n[source,ocelot]\n----\nvar xs = vec(f64)(1_000_000)\npar for i in range(xs.len):\n    xs[i] = sqrt(i as f64)\n----\n\nThe loop variable is an independent `usize` in each iteration. Iteration order is not specified,\nand a loop with few iterations runs serially as an optimization, so a program must not depend on\neither.\n\n[[race-checker]]\n=== 9.2. Race checking\n\nA `par for` body is checked for shared writes at compile time. It may write only:\n\n. through the loop index, to a location that depends on the index, such as `xs[i]`;\n. to a variable named by a `reduce` clause;\n. through an `atomic` or a `lock`.\n\nWriting to any other local is `E0412`. Reads of shared values are allowed but must not race with\nwrites; the checker follows access paths, so `xs[i] = xs[i] + 1` is accepted while\n`xs[i] = xs[i - 1]` is rejected as a cross-iteration read. Writes through `xs[0]` (a constant\nindex), `xs.push(...)`, struct fields, and `match` arms are checked. `spawn` and `join` are\nrejected inside a `par for` (`E0414`, `E0415`); nested parallel constructs are rejected\n(`E0416`). A runtime or external call in the body is rejected (`E0417`) because the compiler\ncannot prove it free of shared writes. There is no `par unsafe for` escape hatch in this\nimplementation.\n\nThe analysis tracks an affine index of the form `a*i + b`. A write to a root (vector, field, or\nlocal) is safe when its affine differs from every write of the same root, and reads are rejected\nwhen they alias a different affine of the same root. Calls to non-`pure` functions are treated\nas writing every ref-containing argument. Calls to `pure` functions are trusted. Reads of\nlengths (`vec.len`, `slice.len`, `chan.len`) are not recorded as reads.\n\n=== 9.3. Reductions\n\nA `reduce` clause names an existing variable and one of `+`, `-`, `*`, or `/`. Each worker\naccumulates a private partial, and the partials are combined when the loop finishes:\n\n[source,ocelot]\n----\nvar total = 0\npar for i in range(xs.len) reduce(+: total):\n    total += xs[i]\n\nvar product = 1.0\npar for i in range(xs.len) reduce(*: product):\n    product *= xs[i]\n----\n\nThe reduction variable must exist before the loop (`E0413`) and must be numeric. The checker\ndoes not verify that the body actually updates it or that the operator matches the writes. Start\nsums at `0`, products at `1`; subtraction and division are order-dependent. Floating-point\nreductions may differ between runs unless the program is built with `-deterministic`.\n\n[[par-block]]\n=== 9.4. Task blocks\n\n`par:` groups tasks:\n\n[source,ocelot]\n----\npar:\n    task: load_assets()\n    task: build_index()\n----\n\nOnly expression statements in the block become tasks; the parser drops other statements. In the\ncurrent implementation the tasks are evaluated sequentially in source order, so a `par:` block\ngains parallelism only when its tasks are themselves `spawn` expressions. There are no\nstack-allocated task frames.\n\n=== 9.5. Spawning and futures\n\n`spawn f(args)` starts a call on a worker and returns `Future(T)`:\n\n[source,ocelot]\n----\nvar a = spawn fib(35)\nvar b = spawn fib(36)\nprint(a.join() + b.join())\n----\n\nArguments are evaluated before the spawned call starts. `join()` waits for completion and\nreturns the call's value. A call that returns `void` produces `Future(void)`, and `join()` on it\nis used as a statement.\n\nFutures are linear: `join()` consumes the future. Joining it twice, or using it after the join, is\n`E0423`; branch checking keeps joins in mutually exclusive branches separate, while a join that\nmay happen on only some paths is still treated conservatively. A local future created by\n`var f = spawn ...` must be joined on every path through the function, otherwise `E0427` is\nreported. Returning a future, assigning it into a field or container, or returning it from a\nfunction transfers ownership and satisfies the check. A bare `spawn f(...)` expression statement\nis an explicit detach and leaves the future unjoined by design. Linearity is tracked for plain\nlocal variables and simple aliases, not for futures stored in fields or containers.\n\nThe runtime starts each spawned call on a fresh OS thread and `join` blocks the caller until it\nfinishes. It does not steal or run other tasks while waiting.\n\n=== 9.6. Channels\n\n`chan(T)(capacity)` creates a bounded MPMC channel. `send` blocks while full; `recv` blocks while\nempty and returns `Option(T)`; after `close`, `recv` drains the queue and then yields `None`.\n`len` reports the queued count. Sending on a closed channel aborts the program. Closing wakes\nblocked receivers.\n\n[source,ocelot]\n----\nfn producer(jobs chan(i32)):\n    for i in range(4):\n        jobs.send(i)\n    jobs.close()\n\nfn main():\n    var jobs = chan(i32)(16)\n    var f = spawn producer(jobs)\n    var total = 0\n    for:\n        var job = jobs.recv() else:\n            break\n        total += job\n    f.join()\n    print(total)\n----\n\n=== 9.7. Atomics and locks\n\n`atomic(T)(value)` supports `load()`, `store(v)`, and `add(d)`; `add` returns the new value.\n\n[source,ocelot]\n----\nvar positives = atomic(usize)(0)\npar for i in range(xs.len):\n    if xs[i] > 0:\n        positives.add(1)\nprint(positives.load())\n----\n\n`lock(T)(value)` supports `get()` and `set(v)`, each holding the lock for that call. A compound\nupdate needs a `with` block, `lock.update(f)`, or a higher-level helper from `std/sync`:\n\n[source,ocelot]\n----\nvar state = lock(i32)(0)\n\nwith state as value:\n    value = value + 1\n\nstate.update(bump)      # fn(T) T; returns the new value\n----\n\nBecause `get()` and `set()` are separate critical sections, `state.set(state.get() + 1)` is not\natomic. `return`, `break`, and `continue` cannot escape a `with` block.\n\n=== 9.8. Determinism and serial fallback\n\n`-deterministic` selects static contiguous chunking and an ordered combination, so\nfloating-point reductions are reproducible. If the target has no thread support, or\n`-threads none` is given, `par for` lowers to a plain loop and `spawn` runs inline; results are\nunchanged and parallelism is lost. The collector and scheduler are described in <<runtime>>.\n\n[[fsp]]\n=== 9.9. Processes (`pro`)\n\nA `pro` declaration defines a finite-state process that owns channel endpoints and communicates\nonly through them. The FSP layer is opt-in; the words `pro`, `group`, `state`, `on`, `after`,\n`closed`, `hold`, `ignore`, `go`, `stop`, `link`, `run`, `check`, `recv`, and `send` are\ncontextual and remain ordinary identifiers elsewhere. The full grammar and worked example are\nin `docs/FSP_MAIN.adoc`.\n\n[source]\n----\npro_decl      = \"pro\" IDENT \"(\" params \")\" \":\" NL INDENT\n                  [docstring]\n                  { disposition }\n                  state_decl+\n                DEDENT\n\ndisposition   = (\"hold\" | \"ignore\") IDENT NL\nstate_decl    = \"state\" IDENT [ \"(\" params \")\" ] \":\" NL INDENT state_body DEDENT\nwait_body     = { disposition } { wait_clause }+\nwait_clause   = \"on\" IDENT \":\" NL INDENT arm+ DEDENT\n              | \"on\" IDENT \".\" \"send\" \"(\" expr \")\" \":\" block\n              | \"after\" expr \":\" block\narm           = ( VARIANT [ \"(\" (IDENT | \"_\") \")\" ] | \"closed\" ) \":\" block\nstep_body     = { statement }\ntransition    = \"go\" IDENT [ \"(\" args \")\" ] | \"stop\"\nendpoint_type = ( \"recv\" | \"send\" ) \"chan\" \"(\" type \")\"\n----\n\nA process parameter may be an ordinary value or a channel endpoint qualified with `recv` or\n`send`. Endpoints cannot escape: they cannot be stored, captured, passed to ordinary functions,\nor returned (`E0507`). Inside a process, a `recv` endpoint is used by `on ch:` and by `hold` /\n`ignore`; a `send` endpoint is used by `on ch.send(v):`, by `ch.send(v)` in step states, and by\n`ch.close()`. Passing a channel from ordinary code hands over the corresponding end; each local\nchannel binding can supply at most one `recv` end and one `send` end.\n\nProcesses have no mutable process-level variables. Values travel between states only through\nstate parameters, which are read-only bindings. The first declared state is the initial state\nand must be parameterless (`E0513`); use a parameterless step state to choose initial values.\n\nA state is either a *waiting state* or a *step state* (`E0504`):\n\n* A waiting state blocks on a set of `on` and `after` clauses. `on ch:` must be exhaustive over\n  the enum element type and include `closed:` (`E0505`). The channel element type must be an\n  enum (`E0510`). Each channel may appear at most once in `on`, and there may be at most one\n  `after` clause (`E0509`).\n* Every `recv` endpoint of a process must be accounted for in each waiting state by `on`,\n  `hold` (leave queued), or `ignore` (discard messages and close signals) (`E0506`). Process-level\n  `hold`/`ignore` declarations provide defaults that states override; conflicting dispositions\n  are `E0512`.\n* `after expr:` is an `i64` millisecond timeout evaluated on entry to the state. It runs if no\n  other clause fires; re-entering the state resets it.\n* A step state runs sequential statements and does not receive messages. Every control-flow path\n  in a state must end in `go` or `stop` (`E0501`), and no statement may follow a transition on\n  the same path (`E0502`). Loops, nested concurrency, `with`/`defer`, and `return`/`break`/\n  `continue` are rejected inside state bodies (`E0514`).\n* `go State(args)` must name an existing state with matching arguments (`E0503`). `stop`\n  terminates the process. On `stop`, every send endpoint still held is closed automatically, and\n  every recv endpoint is marked abandoned.\n* A `send` endpoint may be explicitly closed at most once. The checker propagates definite and\n  possible closed states across transitions in the process graph: a send or close after a\n  definitely closed endpoint is `E0507`, and one that may follow a close on some path is warning\n  `E0516`. Unreachable states are warned with `E0508`, and a bare `send` in a step state is\n  warned with `E0511`.\n\nA `pro` is started with `spawn` and returns `Future(void)`; it is not callable as an ordinary\nvalue or function (`E0311`). Calling a `pro` or `group` without `spawn` is rejected, and endpoint\narguments must be local channel bindings.\n\n=== 9.10. Groups (`group`) and model checks\n\nA `group` composes process instances and hidden point-to-point links:\n\n[source]\n----\ngroup_decl   = \"group\" IDENT \"(\" params \")\" \":\" NL INDENT\n                 [docstring]\n                 [ \"link\" \":\" NL INDENT { IDENT \"=\" \"chan\" \"(\" type \")\" \"(\" INT \")\" NL } DEDENT ]\n                 \"run\"  \":\" NL INDENT { IDENT \"=\" IDENT \"(\" args \")\" NL } DEDENT\n                 [ \"check\" \":\" NL INDENT { check NL } DEDENT ]\n               DEDENT\n\ncheck        = \":fsp.deadlock_free\" \"(\" \")\"\n             | \":fsp.terminates\" \"(\" \")\"\n             | (\":fsp.reachable\" | \":fsp.never\") \"(\" IDENT \".\" IDENT \")\"\n----\n\nThe `check:` entries are compiler builtins in the `:fsp.*` namespace and are only valid\ninside a `group`'s `check:` block.\n\nEach `link:` entry names a channel with element type and literal capacity at least 1. After\nflattening nested groups, every link must have exactly one sender and one receiver, matching\nelement types, and a unique name (`E0602`). Each `run:` entry creates an instance of a `pro` or\nnested `group`; unknown or recursive callees, duplicate instance names, wrong arity/types, and\nunbound arguments are `E0601`. A group boundary endpoint must be forwarded to exactly one\ninstance (`E0603`). `check:` targets must name an immediate `pro` instance and one of its states\n(`E0609`). A group is started with `spawn` and returns `Future(void)`; it stops when all\ninstances stop.\n\nFor every `group`, the compiler checks structural rules and then explores the product state\nmachine of the flattened instances up to an implementation-defined bound (`E0608`). The model\ntracks each instance's current state, the FIFO sequence of variant tags in each link, and each\nlink's closed/abandoned status. State parameters and payloads are abstracted away; data-dependent\nbranches (`if`, `match`, `else:` unwraps) are treated as nondeterministic choices. Each branch of\na step or handler block is explored as a separate path, preserving the order of sends and closes\non that path, so conditional sends do not occur together in one abstract step. `after` is\ntreated as an always-enabled alternative, and calls to ordinary functions are atomic and\nassumed to terminate. Group boundary parameters are assumed to be driven arbitrarily by the\nenvironment (it may send, close, or stop at any time).\n\nThe always-on behavioural checks are:\n\n[cols=\"1,4\",options=\"header\"]\n|===\n| Code | Rule\n| `E0604` | Reachable deadlock: at least one instance is running, every running instance is blocked, and no `after` or `ignore` step can fire.\n| `E0605` | Reachable send to a link whose receiver has stopped.\n|===\n\nA step-state send on a full or closed link is blocked for the model. An instance that has\nreached `stop` is finished rather than blocked, so all instances stopping is normal termination.\nOptional `check:` entries add `:fsp.deadlock_free()`, `:fsp.terminates()` (`E0606`, every maximal\nrun reaches all stopped), `:fsp.reachable(i.S)` and `:fsp.never(i.S)` (`E0607`). Reported model\nerrors include a trace of the steps that reach the offending state or transition.\n\n=== 9.11. Concurrency diagnostics\n\n[cols=\"1,4,1\",options=\"header\"]\n|===\n| Code | Rule | Severity\n| `E0501` | A path through a state ends without `go` or `stop`. | error\n| `E0502` | Statement after `go` or `stop` on the same path. | error\n| `E0503` | `go` target unknown, or argument count or type mismatch. | error\n| `E0504` | State mixes `on`/`after` with statements, or is a waiting state with no wait clause. | error\n| `E0505` | `on` is not exhaustive (missing/duplicate variant, missing `closed`, or wrong binding). | error\n| `E0506` | Waiting state does not account for a `recv` endpoint. | error\n| `E0507` | Endpoint misuse: wrong direction, escape, consumed end, non-local argument, or use/close after close. | error\n| `E0508` | State is unreachable from the initial state. | warning\n| `E0509` | More than one `after`, or a channel appears in two `on` clauses of a state. | error\n| `E0510` | `on` on a channel whose element type is not an enum. | error\n| `E0511` | Bare `send` in a step state. | warning\n| `E0512` | Conflicting dispositions for one channel at one level. | error\n| `E0513` | Initial state has parameters. | error\n| `E0514` | Disallowed construct in a `pro` state. | error\n| `E0515` | Duplicate state name or duplicate state/pro parameter name. | error\n| `E0516` | Send endpoint may be used or closed after a possible earlier close. | warning\n| `E0601` | Invalid instance: unbound/extra argument, unknown or recursive callee, duplicate name, or type mismatch. | error\n| `E0602` | Invalid link: wrong sender/receiver count, element type mismatch, capacity below 1, or duplicate name. | error\n| `E0603` | Boundary endpoint forwarded zero times or more than once, or wrong direction/type. | error\n| `E0604` | Deadlock reachable (trace attached). | error\n| `E0605` | Send to stopped receiver reachable (trace attached). | error\n| `E0606` | `terminates` violated (trace attached). | error\n| `E0607` | `reachable` or `never` violated (trace attached). | error\n| `E0608` | State-space bound exceeded. | error\n| `E0609` | Unknown or invalid `check` target. | error\n|===\n\n[[ctfe]]\n== 10. Compile-time evaluation\n\nOcelot evaluates a subset of the language before emission. Compile-time code runs on typed\nvalues in an interpreter inside the compiler.\n\n=== 10.1. Constant expressions\n\n`const` declarations are evaluated at compile time. `pure fn` and `static fn` called with\nconstant arguments are folded automatically.\n\n[source,ocelot]\n----\nconst N = 1 << 10\n\npure fn fib(n u32) u32:\n    if n < 2:\n        return n\n    return fib(n - 1) + fib(n - 2)\n\nconst FIB = fib(10)\n----\n\n=== 10.2. `static` and `comptime`\n\n`static` and `comptime` are synonyms in statements and expressions. The forms are:\n\n[cols=\"1,2\",options=\"header\"]\n|===\n| form | meaning\n| `static if cond:` | keep only the taken branch\n| `static for x in expr:` | unroll a constant range\n| `static assert expr` | check at compile time\n| `static expr` | evaluate an expression at compile time\n| `comptime if` / `comptime for` / `comptime assert` / `comptime expr` | aliases\n| `static fn` | a function callable at compile time\n|===\n\n[source,ocelot]\n----\nstatic if target.os == \"linux\":\n    print(\"linux\")\nelse:\n    print(\"other\")\n\nstatic for i in range(4):\n    print(i)\n\nstatic assert N == 1024\nvar folded = comptime 2 * 3\n----\n\n`static for` unrolls a constant `range(...)`; its body is checked once per iteration with the\nloop variable bound to a constant `i32`. A non-constant range is `E0902`. `static if` checks only\nthe selected branch. `static assert` on a false or non-constant condition is `E0903`. A\n`static`/`comptime` condition that is not constant is `E0900`. A failed comprehension is\n`E0901`. The interpreter has a tick budget and a recursion-depth limit, so deeply recursive\ncompile-time code can fail.\n\n=== 10.3. Target facts\n\nThe static names `target.os` and `target.arch` are compile-time strings derived from `-target`,\nor from the host when it is absent. They are ordinary values in static conditions:\n\n[source,ocelot]\n----\nstatic if target.os == \"linux\":\n    ...\nstatic if target.arch == \"arm64\":\n    ...\n----\n\nAt module top level, `static if` is resolved by the loader with a smaller evaluator that\nunderstands booleans, comparisons over integers and strings, and the names `os`, `arch`,\n`target.os`, and `target.arch`.\n\n=== 10.4. Limits\n\nCompile-time code cannot perform runtime I/O. Runtime calls, `spawn`, `join`, FFI, `with`, and\n`match` are rejected in a static context. The one compile-time file read is `:embed(path)`,\nwhich embeds the file's contents as a `str` constant. `static`-built reference data is emitted\nas static C data with an immortal header, and static evaluation emits the GC type descriptors\nand pointer bitmaps it needs. There is no `static error(...)` statement.\n\n[[memory]]\n== 11. Memory management\n\nOcelot uses a tracing collector for `ref` values, vectors, slices, strings, channel objects, and\nother traced objects. There is no manual `free` and no ownership annotation. The collector is\nstop-the-world and parallel; precise root frames are supplemented by a conservative native-stack\nscan, and heap edges are precise.\n\n[NOTE]\n====\nThis chapter describes the collector in `runtime/ocrt.c` as implemented. The runtime is a\nblock-structured, line-marked heap with side metadata and an optional evacuation pass. It is not\na byte-for-byte reproduction of any published collector, and it differs from earlier sketches in\nthis repository in several important respects.\n====\n\n=== 11.1. Heap layout\n\nThe heap is a single reserved virtual range. It defaults to 384 MiB and is controlled at run\ntime by `OC_HEAP_MB` (minimum 16 MiB); reservation is halved up to four times if the operating\nsystem refuses the request. On Linux the range is reserved with `mmap(PROT_NONE, MAP_NORESERVE)`\nand committed lazily in 2 MiB groups with `mprotect`.\n\n[cols=\"1,2,3\",options=\"header\"]\n|===\n| unit | size | notes\n| block | 32 KiB | allocation and reclamation unit\n| line | 256 B | marking unit; 128 lines per block\n| large object | greater than 8 KiB | allocated with `malloc`, tracked in a side table\n| header | 8 B | `u32 type_id` and `u32 aux`\n| alignment | 16 B | object start alignment\n|===\n\nAll metadata is in side tables, indexed by address: a `BlockMeta` array with hole counts and\nstate, a byte per line for the current marking epoch, an object mark bitmap (one bit per 16 B),\nand an object-start bitmap used to resolve interior pointers. Blocks stay payload-only. The\nobject-start bitmap is set on every allocation, so the fast path does pay one atomic bit store.\n\nLarge objects are not taken from the reserved range; they are separately allocated and recorded\nso that a conservative pointer can find them.\n\n=== 11.2. Object layout\n\nAn object begins with an 8-byte header storing a 32-bit type descriptor index and 32 bits of\nauxiliary data. For array-like objects the low 28 bits of `aux` hold the element count; the top\nbits hold the `LARGE`, `PINNED`, `FORWARDED`, and `BUSY` flags. The type descriptor table records\nthe size, element stride, scan kind, pointer offsets, and element descriptor.\n\nThe scan kinds are `NOSCAN`, `OFFSETS`, `PTRARRAY`, and `OBJARRAY` (`runtime/ocrt.h`). `NOSCAN`\nobjects contain no references and are never scanned. `PTRARRAY` and `OBJARRAY` describe vectors\nand slices whose element type determines scanning. `vec(f64)` data is therefore never traced,\nwhile `vec(ref T)` data is.\n\n`str` values are two-word `{ptr, len}` values. The bytes are a traced, NUL-terminated byte\nobject; the length travels with the value, so `.len` requires no scan. `cstr` is an untraced raw\n`const char*`. `vec(T)` and `[]T` are\ntraced wrapper objects pointing at a traced backing store. `chan`, `atomic`, and `lock` also\nhave runtime object headers and descriptors. Payload-carrying enums are represented as a tag and\na union; payload-free enums are plain `int32_t` values.\n\n=== 11.3. Allocation\n\nAllocation enters the runtime through `oc_alloc(type_id)`, an out-of-line call. For objects up to\n8 KiB it bumps a thread-local cursor inside the current block, marks the used lines with the\ncurrent epoch, sets the object-start bit, and writes the two header words. `make T(...)`\ninitialises fields explicitly, so no zeroing is required; `vec` storage and `:mem.alloc` are\nzeroed by their constructors.\n\nWhen the current block is exhausted, a slow path searches for a hole using the line-epoch bytes,\nmemories the hole, and acquires a block from the recyclable list, then the free list, then the\nfresh committed range. A collection is triggered when the allocation threshold is crossed. The\nfirst collection threshold is 4 MiB; after each cycle it becomes `1.5 × live bytes` with a 4 MiB\nminimum. `OC_GC_STRESS=n` forces a collection every `n` slow paths.\n\n=== 11.4. Collection and marking\n\nA collection stops the world, bumps the epoch, clears the mark and start bitmaps, and marks from\ntwo root sources:\n\n. precise root frames published by generated code, which describe each traced local;\n. a conservative scan of each mutator's native stack (disable with `OC_GC_CONSERVATIVE=0`).\n\nLive futures are also scanned precisely. Mark workers are OS threads created for that collection;\ntheir count is `OC_GC_WORKERS`, defaulting to the CPU count and clamped to 16. Each worker has a\nspin-locked local work deque; idle workers steal one object at a time. Marking an object sets\nits mark bit with `atomic_fetch_or`, marks its lines with the epoch, and scans children according\nto the descriptor. Child loads are prefetched. Conservative hits pin the containing object so it\nwill not move.\n\n=== 11.5. Reclamation and evacuation\n\nReclamation is an eager sweep over every allocated block, distributed across workers. Each block\ncounts live lines against the current epoch, then becomes free (no live lines), full, or\nrecyclable. Dead object-start bits are cleared. Large objects are freed and the large table is\ncompacted. Recyclable blocks are kept on one LIFO list; they are not ordered by hole count.\nSurplus committed memory is decommitted when the committed range exceeds the used range by more\nthan 4 MiB.\n\nOpportunistic evacuation is available when `OC_GC_EVAC=1` (off by default). The collector selects\nup to 64 recyclable blocks with a small live fraction, copies precise objects into free blocks,\ninstalls forwarding pointers, and pins conservative-root objects. Verification (`OC_GC_VERIFY=1`\nor `-gc-verify`) checks precise roots, object sizes, line marks, and scanned children after each\ncollection.\n\n=== 11.6. Safepoints\n\nA global read-mostly flag indicates that a collection is pending. Generated code calls\n`oc_safepoint()` at every function entry and on every loop iteration; the current implementation\ndoes not strip-mine polls or elide loops with small trip counts. At a poll a thread publishes\nits stack pointer and parks until the collection finishes. Threads waiting in the runtime's\nfutex-based channels and joins bracket the wait as a native section; calls to user `extern`\nfunctions are not bracketed.\n\n[[runtime]]\n== 12. Runtime and platform layer\n\nThe runtime is portable C11 in `runtime/`. It consists of `ocrt.c` (collector, scheduler,\nchannels, atomics, locks, I/O support), `ocrt.h` (the interface seen by generated C),\n`ocpal.h` (the platform abstraction layer), and one PAL implementation.\n\n=== 12.1. Platform abstraction layer\n\nOnly `ocpal_*.c` includes OS headers. The PAL API covers virtual memory, threads, stack bounds,\nCPU count, parking, yielding, and a monotonic clock:\n\n[source,c]\n----\nvoid*    oc_pal_reserve(size_t n, size_t align);\nbool     oc_pal_commit(void* p, size_t n);\nvoid     oc_pal_decommit(void* p, size_t n);\nvoid     oc_pal_release(void* p, size_t n);\n\noc_thread oc_pal_spawn(void (*fn)(void*), void* arg, size_t stack);\nvoid      oc_pal_join(oc_thread t);\nvoid      oc_pal_stack_bounds(void** lo, void** hi);\nunsigned  oc_pal_ncpu(void);\n\nvoid oc_pal_wait(oc_atomic_u32* a, uint32_t expect, uint64_t timeout_ns);\nvoid oc_pal_wake(oc_atomic_u32* a, int n);\nvoid oc_pal_yield(void);\n\nuint64_t oc_pal_now_ns(void);\n----\n\nThe bundled backends are `linux` and `none`. The driver selects `linux` for Linux targets and\n`none` for everything else, unless `-threads` forces one. With `none`, `par for` lowers to a\nplain loop, `spawn` runs inline, and the collector marks serially. Other backend names from older\nsketches (`win32`, `darwin`, `bsd`, `wasm`, `c11`) are not implemented in this tree. `ocrt.c`\ndoes contain Windows branches for file, process, and random APIs, but there is no Windows PAL.\n\nOn Linux, reserve is `mmap`, commit is `mprotect`, decommit is `madvise(MADV_DONTNEED)` plus\n`mprotect`, threads are `pthread_create`, CPU count honours the affinity mask, stack bounds use\n`pthread_getattr_np`, and parking is raw private futex wait/wake. The `none` backend reserves\nwith `calloc`, runs spawns synchronously, and makes parking a no-op.\n\n=== 12.2. Execution model\n\nThe runtime has no persistent worker pool. `par for` computes a grain of\n`n / (8 × CPUs)` (minimum 64) and runs serially when there is one CPU, when `n < 1024`, or when\n`n < 2 × grain`. Otherwise it starts up to 15 worker threads and lets the calling thread work as\nwell; chunks are claimed from an atomic counter. `-deterministic` replaces the shared counter\nwith one static contiguous range per worker.\n\nReductions follow the same serial/parallel decision. Each worker gets a zeroed partial slot,\naccumulates into it, and the slots are combined in a linear fixed-order loop. Partial slots are\nnot cache-line padded. `spawn` creates a future object, starts a thread, and records the future\nin a global list so the collector can scan it. `join` spins and futex-waits on the future's done\nflag, joins the thread, copies the result, and frees the future. If thread creation fails, the\ncall runs inline.\n\n`par:` blocks are evaluated sequentially by lowering, as described in <<par-block>>.\n\n=== 12.3. Channels, atomics, and locks\n\nChannels are bounded ring buffers with a spin lock, two futex sequence words (`data_seq`,\n`space_seq`), and a closed flag. `send` blocks on `space_seq` when full, writes, bumps\n`data_seq`, and wakes; `recv` blocks on `data_seq` when empty, and returns \"closed\" only when the\nchannel is closed and drained. Sends on a closed channel abort. `close` wakes both words.\n\nAtomics are a heap cell plus an `atomic_flag` spin lock; `load`, `store`, and `add` take the lock\naround the operation. Locks are the same spin lock around a value; `with` lowers to enter, read\ninto a local, body, write back, and leave.\n\n=== 12.4. Generated program shape\n\nThe compiler writes `program.c`, `ocrt.c`, the chosen PAL, and headers into a temporary directory.\nIt compiles `ocrt.c` and the PAL to object files, cached by a hash of the runtime sources and\nbuild flags, then links them with `program.c`. The C compiler is invoked with `-w -std=c11 -O2\n-fno-strict-aliasing`, plus `-lpthread` for a non-`none` backend, `-lm`, and any libraries named\nby `extern from \"lib\"`. `-gc-verify` and `-deterministic` add their `-D` definitions. `-keep`\npreserves the build directory.\n\n`jit` prefers `tcc` when the target uses the `none` backend and a `tcc` executable is available,\nand otherwise falls back to the configured C compiler. The TCC path compiles the program and the\nruntime in a single invocation using a `stdatomic.h` shim.\n\n=== 12.5. Runtime environment\n\n[cols=\"1,2\",options=\"header\"]\n|===\n| variable | effect\n| `OCELIB` | overrides the location of the standard library (loader)\n| `OC_HEAP_MB` | heap reservation in MiB (default 384, minimum 16)\n| `OC_GC_WORKERS` | mark and sweep worker count (default CPU count, maximum 16)\n| `OC_GC_STRESS` | collect every `n` allocation slow paths\n| `OC_GC_EVAC` | enable opportunistic evacuation (`1`)\n| `OC_GC_VERIFY` | run the heap verifier after each collection (`1`)\n| `OC_GC_CONSERVATIVE` | disable the conservative stack scan when set to `0`\n| `CC` | default C compiler used by the driver\n| `TCC` | TCC binary used by the JIT path\n|===\n\n`OC_THREADS` is not read by the current runtime.\n\n[[toolchain]]\n== 13. Toolchain and command line\n\n`ocelot` is the compiler driver. It loads modules, lexes, parses, checks, lowers to an internal\nIR, emits C, invokes the C compiler, and optionally runs the result.\n\n=== 13.1. Pipeline\n\n```\nsource → load `use` modules → lex (INDENT/DEDENT) → parse\n       → resolve names and `f(A)(B)` → typecheck, effects, and race checks\n       → monomorphise and static-evaluate → lower to IR\n       → emit C11 → cc -O0 (with runtime objects; pass `-opt:3` or\n         `-profile:release` for optimized runtime builds)\n```\n\nLoading and parsing happen once per module. The loader renames imported items and merges every\nmodule into one flat program before checking.\n\n=== 13.2. Commands\n\n[cols=\"1,3\",options=\"header\"]\n|===\n| command | effect\n| `ocelot file.oc` | same as `jit`: compile quickly and run\n| `jit` | compile and run, preferring `tcc` for single-threaded targets\n| `run` | compile and run\n| `build` | build an executable; use `-o:file` (or `-o file`) to name it\n| `test` | compile and run all `test` blocks\n| `prof` | compile, run, and profile every function; arguments after `--` (or after the file) are passed to the program\n| `emit-c` | print the generated C\n| `emit-ir` | print the lowered IR\n| `ast` | print the parsed syntax tree\n| `explain CODE` | print the long-form explanation for an error code\n| `fmt [file or dir]` | format a source file, a directory in place, or stdin with `-`; `-o -` writes stdout\n| `lint [file or dir]` | report lint findings as JSON\n| `doc [file or dir]` | write a static HTML documentation site; `-md` also writes Markdown\n| `ref` | write `OCELOT_LANGUAGE_REFERENCE.adoc` to the current directory\n| `lsp` | run the language server over stdin/stdout for editor integration\n| `doctor` | print compiler, host, memory, standard-library, C-toolchain, and Git information\n|===\n\n`build` writes its executable to `-o` when given; otherwise it places it inside the temporary\nbuild directory, which is deleted at the end unless `-keep` is used. `emit-c` and `emit-ir`\nprint to standard output and ignore `-o`.\n\n`lint` reports L001 for verbose matches, L002 for redundant `void` return types, and L003 for\nnested `Option`/`Result` matches that can use guard-style `else` unwrapping. `-fix` applies the\nsafe rewrites in place.\n\n`ref` reports the active standard library and writes a self-contained AsciiDoc reference. The\nfile begins with a document header and copies of this specification's chapters, followed by a\ngenerated chapter for every module under the active `ocelib`.\n\n=== 13.3. Flags\n\nAll flags use a single dash. Flags that take a value use a colon, for example `-cc:clang`.\n`-o` also accepts the detached form (`-o file`). Flags go before the file name. Builds use the\n`dev` profile (`-O0`) by default; runtime optimization is opt-in with `-profile:release` or\n`-opt:3`.\n\n[cols=\"1,3\",options=\"header\"]\n|===\n| flag | meaning\n| `-o:file`, `-o file` | output path for `build`\n| `-cc:compiler` | C compiler to invoke (default `$CC` or `cc`)\n| `-l:library` | link an extra system library\n| `-target:os/arch` | set the compile-time target facts and choose a PAL for the OS\n| `-src-target:os.arch` | emit a self-contained C source bundle for the target instead of building an executable\n| `-threads:backend` | force a PAL backend (`linux` or `none`)\n| `-profile:name` | build profile: `dev` (default) or `release`\n| `-opt[:0-3]` | C optimization level; default `0`, bare `-opt` means `2`\n| `-native` | add `-march=native` to the C compiler\n| `-deterministic` | static chunking and ordered reductions\n| `-gc-verify` | build with the heap verifier enabled\n| `-prof` | instrument functions for profiling\n| `-diag:fmt` | `pretty` (default), `short`, or `json` diagnostics\n| `-ascii` | plain-ASCII diagnostic frames\n| `-color:mode` | `auto` (default), `always`, or `never`\n| `-errtrace` | accepted; reserved for fuller traces (no effect in this build)\n| `-werror` | promote warnings to errors (no warnings are currently emitted)\n| `-keep` | keep the generated C build directory\n| `-w` | write `fmt` output back to the source file\n| `-fix` | apply lint fixes in place\n| `-md` | also write Markdown documentation from `doc`\n| `-v`, `-version` | show the compiler version and embedded git commit\n| `-vv`, `-vvv` | show stage progress; `-vvv` emits one JSON line per stage\n|===\n\n`-target` does not pass an architecture flag to the C compiler. It changes `target.os` and\n`target.arch` for static evaluation and selects the PAL based on the OS component. `isize` and\n`usize` always follow the compiler host, not the requested target.\n\n[[c-backend]]\n=== 13.4. C backend\n\nEmitted C begins with the standard integer, boolean, size, string, and math headers plus\n`ocrt.h`. It defines the program's types and GC type-descriptor table, prototypes, functions, and\na `main` that initialises the runtime. Generics are fully monomorphised: every instantiation is a\nseparate C function or struct with a mangled name. Locals whose type contains references are\ndeclared `volatile` and registered in a precise root frame.\n\nThe mangling scheme is:\n\n* `sanitise(module) + \"__\" + \"fn_\" + sanitise(name)`, then `\"__\" + mangle(type)` for each type\n  argument. The module is the sanitised file stem.\n* A qualified reference `alias.item` becomes\n  `sanitise(module) + \"__mod_\" + sanitise(alias) + \"_fn_\" + sanitise(item)`.\n* Structs and enums use the same function-style prefix.\n* Outlined parallel helpers append `_par<n>`, `_reduce<n>`, or `_spawn<n>` to the enclosing\n  function's mangled name.\n\n[cols=\"1,2\",options=\"header\"]\n|===\n| source | C name in `hi.oc`\n| `fn main()` | `hi__fn_main`\n| `fn add(T)(a T, b T) T` at `i32` | `hi__fn_add__i32`\n| `use math` then `math.sqrt` | `hi__mod_math_fn_sqrt`\n| `Pair(i32, str)` | `hi__fn_Pair__i32__str`\n| `vec(f64)` | `vec_f64`\n| the first `par for` in `main` | `hi__fn_main_par0`\n|===\n\nThe C type mapping is direct: `str` is `oc_str` (`struct { const char *ptr; size_t len; }`),\n`cstr` is `const char*`, `rune` is `uint32_t`, `ref T` and `ptr(T)`\nare `T*`, `vec`/`slice`/`chan`/`atomic`/`lock`/`future` are runtime struct pointers, and a\nvalue-type declaration becomes a `struct` whose first field is a `uint64_t` GC header.\n\n[source,c]\n----\n#include \"ocrt.h\"\n\nstatic inline int32_t hi__fn_some_func(int32_t x) {\n    return x + 40;\n}\n\nint main(int argc, char** argv) {\n    oc_set_args(argc, argv);\n    oc_rt_init();\n    hi__fn_main();\n    oc_rt_shutdown();\n    return 0;\n}\n----\n\nA `par for` is lowered to an outlined body plus a context struct and a runtime call:\n\n[source,c]\n----\ntypedef struct { oc_vec* xs; } hi__fn_main__ctx0;\n\nstatic void hi__fn_main_par0(void* c, size_t lo, size_t hi) {\n    oc_vec* xs = ((hi__fn_main__ctx0*)c)->xs;\n    for (size_t i = lo; i < hi; i++) {\n        double v = sqrt((double)i);\n        oc_vec_set(xs, i, &v, sizeof v);\n    }\n}\n\noc_parallel_for(0, xs->len, OC_AUTO, hi__fn_main_par0, &ctx);\n----\n\n[[diagnostics]]\n== 14. Diagnostics\n\nDiagnostics are the compiler's user interface. They are structured data and can be rendered as\npretty multi-line frames, one-line compiler output, or JSON for editors.\n\n=== 14.1. Formats\n\n* `-diag pretty` (default) prints source frames with one primary span, secondary labels, notes,\n  and an optional `help` line.\n* `-diag short` prints `file:line:col: error: message`, suitable for quickfix lists and CI.\n* `-diag json` prints structured objects for editors and language servers.\n* `-ascii` replaces Unicode frame characters with `|`, `-`, and `^`.\n* `-color auto` enables colour only on a terminal; `always` and `never` override it.\n\n`ocelot explain CODE` prints a long-form explanation for a subset of codes: `E0277`, `E0308`,\n`E0401` through `E0405`, `E0412`, `E0414` through `E0417`, `E0421`, `E0423`, `E0424`, `E0425`,\nand `E0901`. Other codes, including `E0427` and the FSP diagnostics `E05xx`/`E06xx`, print a\nnotice that no long-form explanation exists. `-errtrace` is accepted but currently has no\neffect.\n\n=== 14.2. Design rules\n\n. Say what it is, where, and why, in that order. The headline is one sentence; labels carry the\n  explanation.\n. Label the declaration site and the use site where both are available.\n. Prefer a mechanical `help:` line where the fix is obvious.\n. Never expose generated C. Mangled names are demangled for the user.\n. Keep stable error codes so documentation and `explain` stay useful.\n. Degrade gracefully when colour or Unicode is unavailable.\n\n=== 14.3. Error codes\n\n[cols=\"1,3\",options=\"header\"]\n|===\n| code | meaning\n| `E0002` | tab in indentation\n| `E0003` | inconsistent dedent\n| `E0004` | malformed hexadecimal, binary, integer, or float literal\n| `E0005` | unterminated string literal\n| `E0006` | malformed, non-scalar, or unterminated rune literal; bad `\\u{}` escape\n| `E0007` | unexpected character\n| `E0100` | expected a token\n| `E0101` | expected an identifier or member name\n| `E0102` | malformed expression or type\n| `E0103` | parameter is missing a type\n| `E0200` | duplicate type, enum, or constant\n| `E0201` | unknown type\n| `E0202` | unknown name, function, builtin, or external function\n| `E0205` | bad program shape: no `main`, bad `main`, or top-level statements plus `main`\n| `E0206` | `main` must return nothing or an integer\n| `E0207` | constant depends on itself\n| `E0208` | initialiser is not a compile-time constant\n| `E0209` | wrong type-argument arity for `vec`, `Future`, `ptr`, `chan`, `atomic`, `lock`, `ref`\n| `E0211` | `Self` outside a trait implementation\n| `E0212` | wrong number of type arguments for a function, struct, or enum\n| `E0213` | could not infer all type arguments, or unbound instance generic\n| `E0214` | enum requires type arguments\n| `E0215` | enum has no such variant\n| `E0216` | payload variant used as a bare value\n| `E0277` | trait bound not satisfied\n| `E0300` | `var` needs a type or initialiser; `else` needs an initialiser\n| `E0301` | missing return value\n| `E0303` | `break` or `continue` outside a loop\n| `E0304` | assignment to an unknown variable\n| `E0305` | `range` expects one or two arguments\n| `E0306` | loop iterable is not `range(...)`\n| `E0307` | constant index out of range\n| `E0308` | type mismatch, unindexable value, or out-of-range literal\n| `E0309` | type has no such field or member\n| `E0310` | `alloc`/`alloc_uninit` replaced by `:mem.alloc`/`:mem.allocu`\n| `E0311` | generic function used as a value, or value is not callable\n| `E0313` | prelude builtin argument error\n| `E0314` | constructor arity or allocator restriction\n| `E0315` | no such method on a type\n| `E0316` | builtin method argument error\n| `E0317` | `make` on an enum expects one value argument\n| `E0318` | `make` expects a struct or enum type\n| `E0319` | struct constructor field count mismatch\n| `E0320` | list elements have different types\n| `E0321` | call or constructor arity mismatch; invalid constructor\n| `E0322` | struct constructor type-argument count mismatch\n| `E0323` | `?` on a non-`Result`, or error-type mismatch\n| `E0324` | `else` unwrapping a non-`Option`\n| `E0325` | `match` on a non-enum value\n| `E0326` | variant not found; invalid spread\n| `E0327` | pattern, pack-index, or spread error\n| `E0328` | variadic parameter mismatch; missing prelude enum or variant\n| `E0401` | cannot read a source file or module\n| `E0402` | qualified name is private or missing\n| `E0403` | module imported more than once\n| `E0404` | module imports itself\n| `E0405` | one module name refers to two files\n| `E0406` | `std` alone is reserved\n| `E0407` | cannot find the standard library\n| `E0412` | `par` body writes shared or unanalysable state, or cross-iteration read\n| `E0413` | reduction variable is not defined\n| `E0414` | `spawn` inside a parallel loop\n| `E0415` | `join` inside a parallel loop\n| `E0416` | nested parallel construct\n| `E0417` | runtime or external call in a `par for` body\n| `E0421` | `pure fn` performs an effect\n| `E0423` | future joined twice or used after join\n| `E0424` | `with` expects a `lock`\n| `E0425` | control flow escapes a `with` block\n| `E0426` | control flow escapes a `defer` block\n| `E0427` | spawned local future is not joined on every path\n| `E0501` | `pro` state path does not end in `go` or `stop`\n| `E0502` | statement after a transition on the same path\n| `E0503` | unknown `go` target or argument mismatch\n| `E0504` | waiting/step state body shape is invalid\n| `E0505` | `on` arms are missing, duplicated, or wrongly bound\n| `E0506` | waiting state does not account for a `recv` endpoint\n| `E0507` | endpoint misuse, escape, or use/close after close\n| `E0508` | unreachable `pro` state (warning)\n| `E0509` | duplicate channel `on` clause or more than one `after`\n| `E0510` | `on` channel element type is not an enum\n| `E0511` | bare `send` in a step state (warning)\n| `E0512` | conflicting dispositions for one channel\n| `E0513` | initial state has parameters\n| `E0514` | disallowed construct inside a `pro` state\n| `E0515` | duplicate state or parameter name\n| `E0516` | endpoint may be used or closed after a possible close (warning)\n| `E0601` | invalid group instance or callee\n| `E0602` | invalid group link\n| `E0603` | invalid boundary forwarding\n| `E0604` | reachable deadlock in group model\n| `E0605` | reachable send to stopped receiver\n| `E0606` | `:fsp.terminates()` violated\n| `E0607` | `:fsp.reachable()` or `:fsp.never()` violated\n| `E0608` | group state-space bound exceeded\n| `E0609` | unknown or invalid `check` target\n| `E0900` | `static if` condition is not constant\n| `E0901` | compile-time evaluation failed\n| `E0902` | `static for` requires a constant range\n| `E0903` | static assertion failed, non-constant static assert, or non-constant comprehension range\n| `E0904` | `:embed` path is not a string literal, or the file cannot be resolved or read\n|===\n\n[[appendix-absent]]\n== Appendix A. Deliberate omissions\n\nThe following constructs appear in earlier design sketches or in other languages but are not\npart of this implementation. The table gives the supported alternative.\n\n[cols=\"1,2\",options=\"header\"]\n|===\n| absent | alternative\n| `while` | `for cond:`\n| `loop` | `for:`\n| `unsafe` | raw `ptr(T)` and `extern`\n| `par unsafe for` | restructure the loop; the checker has no override\n| `new` | `make T(...)` for references, `T(...)` for values\n| `dyn Trait` | static dispatch through `inst` and monomorphisation\n| `impl` | `inst Trait of Type:`\n| `type X = Y` | declare a struct with the fields directly\n| default or named parameters | positional arguments and helper functions\n| tuple type | a `type` struct\n| string interpolation | `+`, `fmt.format`, or `fmt.to_text`\n| `a[i:j]` slicing | `vec.slice()` and index arithmetic\n| `..` ranges | `range(start, end)` in a loop header\n| `**`, `?:`, `++`, `--` | explicit calls and assignments\n| octal literals or numeric suffixes | hex/binary literals and `as`\n| `\\u{...}` in strings | write the character, or use a rune literal\n| `map`/`set` reserved words | `std/collections` types\n| `io` effect | only `pure` is tracked\n| `static error(...)` | `static assert false`\n| `never` as a written type | omit the return type, or use `panic()`\n| array type syntax | infer array values from literals or comprehensions\n|===\n\n== Appendix B. Grammar summary\n\nThis is a compact summary of the accepted surface grammar; it is not a parser specification.\n\n[source,text]\n----\nmodule        := { item | statement }\nitem          := { annotation } (use | const | const_block | type_decl | enum_decl\n               | trait_decl | inst_decl | extern_decl | fn_decl | test_decl | static_if)\nannotation    := \"[\" ident { \",\" ident } [\",\"] \"]\"\nuse           := (\"use\" | \"import\") (path | string)\nconst         := [\"export\"] \"const\" ident [type] \"=\" expr\nconst_block   := [\"export\"] \"const\" \":\" INDENT { ident [type] \"=\" expr } DEDENT\ntype_decl     := [\"export\"] \"type\" ident [generic_params] \":\" INDENT { ident type } DEDENT\nenum_decl     := [\"export\"] \"enum\" ident [generic_params] \":\" INDENT { ident [ \"(\" type \")\" ] } DEDENT\ntrait_decl    := [\"export\"] \"trait\" ident [generic_params] \":\" INDENT { method_decl } DEDENT\ninst_decl     := \"inst\" qualified_ident \"of\" type [where] \":\" INDENT { method_decl } DEDENT\nextern_decl   := \"extern\" [string] [\"from\" string]\n                 (\"fn\" ... | \":\" INDENT { \"fn\" ... } DEDENT)\nfn_decl       := { annotation } [\"export\"] [\"pure\" | \"static\"] \"fn\" ident [generic_params]\n                 \"(\" params \")\" [type] [where] (\":\" block | (\"=>\" | \"->\") expr)\ntest_decl     := \"test\" (string | ident) \":\" block\nstatement     := var_decl | var_block | assignment | return | if_stmt | for_stmt\n               | match_stmt | par_stmt | with_stmt | defer_stmt | static_stmt\n               | assert_stmt | \"break\" | \"continue\" | \"pass\" | \"task\" \":\" expr | expr\nvar_decl      := \"var\" ident [type] [\"=\" expr] [\"else\" \":\" block]\nvar_block     := \"var\" \":\" INDENT { ident [type] [\"=\" expr] } DEDENT\nif_stmt       := \"if\" expr \":\" block { \"elif\" expr \":\" block } [\"else\" \":\" block]\nfor_stmt      := \"for\" [ident \"in\"] expr \":\" block\npar_stmt      := \"par\" \"for\" ident \"in\" expr [\"reduce\" \"(\" op \":\" ident \")\"] \":\" block\n               | \"par\" \":\" block\nmatch_stmt    := \"match\" expr \":\" INDENT { pattern \":\" block } DEDENT\nwith_stmt     := \"with\" expr \"as\" ident \":\" block\ndefer_stmt    := \"defer\" (statement | \":\" block)\nstatic_stmt   := (\"static\" | \"comptime\") (\"if\" | \"for\" | \"assert\" | expr)\nexpr          := precedence climbing over the operators in §4.1\n----\n\n== Appendix C. Glossary\n\n[cols=\"1,3\"]\n|===\n| term | meaning\n| *block* | an indented sequence of statements introduced by `:`\n| *builtin* | a name resolved by the compiler, written `:ns.name`\n| *CTFE* | compile-time function evaluation (<<ctfe>>)\n| *effect* | an observable action; `pure` forbids all of them\n| *future* | the value returned by `spawn`, consumed by `join`\n| *mangle* | the deterministic C name for a module-qualified or generic item\n| *monomorphise* | emit a separate C function or type for each instantiation\n| *PAL* | platform abstraction layer; the only OS-specific C\n| *prelude* | declarations always in scope (`Option`, `Result`, `Err`, `Future`, builtins)\n| *reduction* | a `par for` accumulation into a named variable\n| *rune* | a Unicode scalar value\n| *traced* | known to the collector and scanned for references\n|===\n", 95760 });
+  v0 = ((oc_str){ "= Ocelot Language Specification\n:toc: left\n:toclevels: 3\n:toc-title: Ocelot\n:sectanchors:\n:experimental:\n:doctype: article\n:description: The language, runtime and toolchain of the Ocelot programming language.\n:keywords: Ocelot, programming language, garbage collection, concurrency, C11\n\n[.lead]\nThis document specifies the Ocelot programming language and the implementation that ships with\nthe `ocelot` compiler. It is written against the compiler in this repository, not against an\nearlier design sketch. Where prose and implementation disagree, the implementation is\nauthoritative and this document describes the implemented behaviour.\n\n== 1. Introduction\n\nOcelot is a statically typed, memory-safe systems language with Python-style indentation,\ntrailing types, built-in structured concurrency, and compile-time evaluation. Programs are\nchecked by the `ocelot` compiler, lowered to an internal IR, emitted as C11, and built with the\nhost C compiler. A tracing collector manages `ref` values; raw pointers are available for\nforeign code.\n\nThe language is deliberately small at the surface. There are no braces, no semicolons, and no\nheader files. The important facilities are part of the language rather than a macro or library\nlayer: vectors, channels, atomics, locks, `par for`, `spawn`, and `test` blocks all have\nfirst-class syntax or checker support.\n\n=== 1.1. Design goals\n\n* *Memory safety by default.* `ref` values are non-null and traced; vectors and slices are\n  bounds-checked; raw pointers are explicit.\n* *Concurrency without a framework.* Parallel loops, futures, channels, atomics, and locks are\n  language primitives, and a data-race checker rejects unsafe `par for` bodies.\n* *Compile-time evaluation as a normal tool.* `const`, `pure fn`, `static fn`, `static if`,\n  `static for`, and `static assert` run before code is emitted.\n* *A small, direct runtime.* The collector and scheduler are portable C11. The compiler emits\n  readable C and lets the system C compiler optimize it.\n* *Ergonomics.* Indentation, type inference for locals and generic arguments, uniform call\n  syntax, and no lifetime annotations.\n\n=== 1.2. Conformance and scope\n\nAn implementation conforms to this specification if it accepts the grammar, applies the static\nrules, and produces a program with the specified run-time behaviour. The bundled implementation\nis the reference. It targets Linux and single-threaded hosts today; the `-threads` flag selects\nthe platform-abstraction backend and `-target` supplies target facts for static evaluation.\n\nSome facilities described in older sketches are intentionally absent from the implementation and\nfrom this document. There is no `while` keyword (use `for cond:`), no `loop`, no\n`dyn Trait`, no `impl`, no `unsafe` blocks, no `par unsafe for`, no `new`, no `type` aliases,\nno default or named parameters, no tuple type, no string interpolation, no slice expressions\n(`a[i:j]`), and no user-defined operator overloading. Appendix <<appendix-absent>> records these\nomissions with the closest supported construct.\n\nThe checker is demand-driven: function bodies are checked when a function is instantiated from\n`main`, from a constant initialiser, or from a top-level static assertion. A function that is\nnever reached is never type-checked, so an unreachable body can contain type errors that are not\nreported.\n\n=== 1.3. Notation\n\n* Code in `monospace` is source text or an identifier.\n* Ocelot examples are shown in `ocelot` source blocks; C examples in `c` blocks.\n* `T`, `U`, and `V` stand for types; `x`, `y`, and `n` stand for values.\n* \"Must\" and \"error\" describe rules the checker enforces. \"Implementation-defined\" means the\n  bundled compiler chooses a behaviour consistently and documents it here.\n* Section references use the form `§5.2` or a cross-reference such as <<types>>.\n\n[[lexical]]\n== 2. Lexical structure\n\nOcelot source is UTF-8 text in files with the `.oc` extension. A file is a module\n(<<modules>>). The lexer produces indentation tokens, keywords, literals, and punctuation;\nwhitespace other than indentation is insignificant.\n\n=== 2.1. Lines, indentation, and blocks\n\nStatements are separated by newlines. A block is introduced by a colon at the end of a line and\ncontinues with an indented block of statements:\n\n[source,ocelot]\n----\nfn main():\n    var x = 1\n    if x > 0:\n        print(\"positive\")\n----\n\n* Indentation is measured in spaces. Four spaces per level is the canonical style.\n* A tab in leading indentation is an error (`E0002`). Tabs may appear inside string and rune\n  literals and in comments.\n* Blank lines and lines that contain only a comment do not open or close blocks.\n* An inconsistent dedent, which does not line up with any enclosing indentation level, is an\n  error (`E0003`).\n* Newlines inside parentheses are ignored, so a call or parameter list may span lines. Square\n  brackets do not suppress newlines, except in vector-literal syntax (<<vector-literals>>),\n  which has dedicated trivia handling.\n* A newline is also suppressed when the next non-blank line begins with `.`, an operator, or one\n  of the words `as`, `and`, `is`, or `or`; and when the previous token is a binary operator.\n  This is implicit continuation, not an explicit line-joining character.\n* At end of file, any open indentation levels are closed with dedents.\n\nThere is no semicolon statement separator: `;`, `{`, and `}` are lexed only so that the parser\ncan reject them with a parse error. `pass` is the empty statement, required when a block would\notherwise be empty:\n\n[source,ocelot]\n----\nfn main():\n    pass\n----\n\n=== 2.2. Comments and documentation\n\nA comment starts with `#` and runs to the end of the line. Ocelot has no block comments and no\n`//` comments.\n\n[source,ocelot]\n----\n# a full-line comment\nvar x = 1  # a trailing comment\n----\n\nDocumentation comments begin with `##`. Consecutive `##` lines form one documentation block.\nThe documentation is attached to the following declaration (or to the enclosing declaration\nwhen it is the first thing in a body) and is used by `ocelot doc` and by the standard-library\nchapter of `ocelot ref`.\n\n[source,ocelot]\n----\n## Returns the sum of two integers.\nexport fn add(a i32, b i32) i32:\n    return a + b\n----\n\n=== 2.3. Identifiers and keywords\n\nAn identifier begins with a letter or `_` and continues with letters, digits, or `_`. Unicode\nalphanumerics are accepted. `_` on its own is the wildcard token used in patterns and explicit\ngeneric argument lists (<<type-inference>>).\n\nThe following words are reserved:\n\n[cols=\"1,1,1,1\",options=\"header\"]\n|===\n| declaration | control | values | compatibility\n| `fn` | `return` | `ref` | `alloc`\n| `pure` | `if` | `Self` | `alloc_uninit`\n| `static` | `elif` | `true` | `import`\n| `comptime` | `else` | `false` |\n| `const` | `for` | `and` |\n| `type` | `in` | `or` |\n| `enum` | `match` | `not` |\n| `trait` | `par` | `is` |\n| `inst` | `with` | `make` |\n| `use` | `spawn` | `as` |\n| `export` | `task` | `where` |\n| `extern` | `reduce` | `break` |\n| `test` | `assert` | `continue` |\n| | `pass` | `var` |\n|===\n\n`alloc` and `alloc_uninit` are reserved for compatibility and are rejected with `E0310`; use\n`:mem.alloc` and `:mem.allocu` (<<builtins>>). `import` is an accepted synonym for `use`.\n\nThe words `vec`, `chan`, `atomic`, `lock`, `range`, `print`, `join`, and `update` are *not*\nreserved. They are ordinary identifiers that the parser or checker recognises in specific\npositions. A user declaration may therefore shadow them, although doing so is discouraged.\nThe FSP words `pro`, `group`, `state`, `on`, `after`, `closed`, `hold`, `ignore`, `go`, `stop`,\n`link`, `run`, `check`, `recv`, and `send` are contextual in the same way; see <<fsp>>.\n\n=== 2.4. Numeric literals\n\n* Decimal integers: `0`, `42`, `1_000`. Underscores are ignored.\n* Hexadecimal integers: `0xFF`, `0x2A_10`.\n* Binary integers: `0b1010`, `0b1111_0000`.\n* Floating-point numbers: `1.0`, `3.141_59`, `1e9`, `2.5e-3`. A decimal point is part of the\n  literal only when a digit follows it, so `1.foo` is a member access and not a float.\n\nThere are no octal literals and no numeric type suffixes. Integer literals are held at arbitrary\nprecision by the compiler and receive a default type from context: `i32` when the value fits,\notherwise `i64`, otherwise `u64`. A negative literal is unary minus applied to a positive\nliteral. A malformed literal is `E0004`.\n\n[source,ocelot]\n----\nvar mask = 0b1111_0000\nvar big  = 1_000_000\nvar pi   = 3.14159\n----\n\n=== 2.5. String literals\n\nStrings use double quotes. They are UTF-8 and immutable at run time. The recognised escapes\nare:\n\n[cols=\"1,2\"]\n|===\n| `\\n` | newline\n| `\\t` | tab\n| `\\r` | carriage return\n| `\\\\` | backslash\n| `\\\"` | double quote\n| `\\'` | single quote\n| `\\0` | NUL\n| `\\xHH` | the byte with hexadecimal value `HH`\n|===\n\nAny other escape denotes the escaped character itself. There is no `\\u{...}` escape in string\nliterals; write the character directly. Unterminated strings are `E0005`.\n\n[source,ocelot]\n----\nvar greeting = \"hello\\nworld\"\nvar answer = \"value=\\x2a\"\n----\n\nA long string begins with `l\"` and continues on each following line whose first non-whitespace\ncharacter is `\"`. Each quoted segment uses the same escapes as an ordinary string. Leading\nindentation before a continuation quote is ignored, and the decoded segments are joined with\nnewline characters; an empty segment `\"\"` produces an empty line. The long string ends at the\nfirst line that does not start with a quoted segment, and that line is lexed normally. An\nidentifier named `l` remains ordinary unless it is immediately followed by `\"`.\n\n[source,ocelot]\n----\nvar text = l\"hello\"\n           \"world\"\n           \" the space before this is preserved\"\n----\n\n=== 2.6. Rune literals\n\nA rune is a Unicode scalar value. Rune literals use single quotes and contain exactly one\nscalar. In addition to the escapes above (except `\\xHH`), rune literals accept\n`\\u{HEX}` with one or more hexadecimal digits:\n\n[source,ocelot]\n----\nvar letter  = 'a'\nvar newline = '\\n'\nvar snowman = '\\u{2603}'\n----\n\nThe value must be at most `0x10FFFF` and outside the surrogate range. An empty, multi-scalar,\nmalformed, or unterminated rune literal is `E0006`.\n\n=== 2.7. Boolean literals\n\n`true` and `false` have type `bool`. `and`, `or`, `not` are the logical operators; `&&`, `||`,\nand `!` are accepted as spellings of the same operations.\n\n[[types]]\n== 3. Types\n\nTypes are written after names, with no colon: `var x i32 = 1`, `fn f(a T) T`, `type Point`.\nType expressions are:\n\n[cols=\"1,3\",options=\"header\"]\n|===\n| form | meaning\n| `bool` | boolean\n| `str` | immutable UTF-8 string carrying its byte length\n| `cstr` | raw C string pointer (`const char*`) for FFI\n| `rune` | Unicode scalar value\n| `i8`, `i16`, `i32`, `i64`, `isize` | signed integers\n| `u8`, `u16`, `u32`, `u64`, `usize` | unsigned integers\n| `f32`, `f64` | floating-point numbers\n| `void` | no value\n| `ref T` | non-null, GC-traced reference to `T`\n| `ptr(T)` | raw C pointer to `T` (the parenthesised form is required)\n| `[]T` | slice of `T`; a GC-traced view\n| `vec(T)`, `chan(T)`, `atomic(T)`, `lock(T)` | reserved builtin constructors\n| `Option(T)`, `Result(T, E)`, `Future(T)` | prelude generic types\n| `Name`, `module.Name` | a declared type\n| `Name(T, ...)` | a generic instantiation\n| `fn(T, ...) R` | function type; usable for parameters, fields, and values\n| `_` | infer this type argument\n|===\n\n`usize` and `isize` are the compiler host's pointer-sized integer types. Integer and\nfloating-point types are distinct; mixing them requires `as`. `void` is a unit type: a function\nwith no declared return type returns `void`, and `void` values cannot be stored or compared.\n\n`never` is an internal type, not a nameable source type. It is the result of a diverging\nexpression such as `panic()`, and it is compatible with every expected type. Writing `never` in\na declaration resolves as an unknown type (`E0201`).\n\nArray values can arise from literals and comprehensions (<<array-values>>) and have a compiler\ntype with `.len` and `.get`, but there is no syntax for writing an array type in a declaration.\n\n=== 3.1. Primitive behaviour\n\nIntegers wrap on overflow for unsigned types and use the host C behaviour for signed types. The\ndriver compiles with `-fno-strict-aliasing` and does not rely on signed overflow. Explicit casts\nuse `as` and truncate or convert as the C cast of the corresponding width would. Integer types\nsupport `+`, `-`, `*`, `/`, `%`, the bitwise operators, and the shifts; `/` and `%` by zero are\nundefined, as in C.\n\nFloating-point types follow IEEE 754 for the selected width. `sqrt`, `floor`, `ceil`, `abs`,\n`min`, and `max` are prelude builtins (<<prelude-builtins>>).\n\n`bool` supports `and`, `or`, `not`, `==`, and `!=`. Conditions in `if`, `for`, and `assert` must\nhave type `bool`; there is no implicit conversion from integers.\n\n`rune` supports comparison and explicit conversion to and from integer types with `as`. It has\nno arithmetic operators.\n\n`str` is a length-carrying immutable UTF-8 string: its runtime representation is a pointer and\nbyte length, so `.len` is an O(1) read and comparisons do not scan for a terminator. `str`\nsupports `+` for concatenation, `==` and `!=`, lexicographic `<`, `<=`, `>`, `>=`, and printing.\nStrings are immutable; `+` allocates a fresh traced string. The backing bytes are also kept\nNUL-terminated. `.ptr()` returns a `ptr(u8)` to the bytes, `.cstr()` returns a `cstr` pointing at\nthe same NUL-terminated bytes, `.rune_len()` returns the number of code points, and `.rune_at(i)`\nreturns the `rune` at code-point index `i` with a bounds check. Strings do not support indexing\nor slicing.\n\n`cstr` is a raw, non-traced C string pointer used to make FFI boundaries unambiguous. A `str`\ncoerces implicitly to `cstr` when passed to an extern function; `cstr.to_str()` copies the C\nstring into a GC-managed `str` with a known length.\n\n[source,ocelot]\n----\nextern \"C\" fn puts(s cstr) i32 :: \"puts\"\n\nvar text = \"héllo\"\nprint(text.len)          # 6 bytes (O(1))\nprint(text.rune_len())   # 5 code points\nprint(text.rune_at(1))   # é\nputs(text)               # str decays to cstr\nvar raw = text.cstr()\nassert raw.to_str() == text\n----\n\n=== 3.2. Value types and reference types\n\nDeclarations introduced with `type` are *value types*. They are laid out as C structs, copied on\nassignment, passed by value, and are not traced unless they contain traced fields. Construct a\nvalue with `Type(field, ...)` in declaration order:\n\n[source,ocelot]\n----\ntype Point:\n    x i32\n    y i32\n\nvar p = Point(1, 2)\nvar q Point = p        # copies\n----\n\nA `ref T` is a non-null, traced reference. `make T(...)` allocates a `T` in the GC heap and\nreturns a `ref T`. The fields are auto-dereferenced, so `p.x` reads and writes through the\nreference. Nullable references are written `Option(ref T)`.\n\n`ptr(T)` is a raw, non-traced C pointer. It may be null, supports indexing `p[i]` without bounds\nchecks and pointer arithmetic `p + n` / `p - n`, and is obtained from `vec.ptr()` or\n`str.ptr()`. Raw pointers are never scanned by the collector and are intended for FFI and\nhand-written buffers.\n\n[source,ocelot]\n----\nvar p = make Point(3, 4)\np.x = 9\n\nvar xs = vec(i32)(2)\nvar raw = xs.ptr()\nraw[0] = 42\n----\n\nThere is no `free`. All traced storage is reclaimed by the collector (<<memory>>).\n\n=== 3.3. Slices\n\nA slice `[]T` is a traced view over contiguous elements. `vec(T).slice()` returns a slice that\nshares the vector's storage; it does not copy. Slices have `.len`, indexing with a bounds check,\nand `.get(i)`, which returns `Option(T)`. Slices have no `.ptr()`.\n\n[source,ocelot]\n----\nvar xs = vec(i32)(3)\nvar view []i32 = xs.slice()\nview[0] = 7\nprint(xs[0])       # 7\n----\n\n=== 3.4. Builtin containers\n\nFour generic constructors are built into the checker and are always in scope. They are not\ndeclarations in the standard library.\n\n[cols=\"1,4\",options=\"header\"]\n|===\n| constructor | meaning\n| `vec(T)` | growable contiguous vector; GC-backed\n| `chan(T)` | bounded multi-producer, multi-consumer channel\n| `atomic(T)` | single atomic cell\n| `lock(T)` | mutex that owns a value\n|===\n\n`vec(T)(n)` allocates a vector of `n` zero-initialised elements, so `.len` is `n`; use\n`vec(T)(0)` for an empty vector. It can also be built from a vector literal (<<vector-literals>>).\nIts methods are `push`, `pop`, `len`, `get`, `set`, `clear`, `slice`, and `ptr`; `v[i]` is a\nbounds-checked index. `pop()` removes and returns the last element and aborts if the vector is\nempty. `get(i)` returns `Option(T)`. `.to_str()` exists for `vec(u8)` and copies the bytes into a\nnew `str`. The internal fields of `vec` are not accessible from source.\n\n[source,ocelot]\n----\nvar xs = vec(i32)(0)\nxs.push(10)\nxs.push(20)\nprint(xs.len)\nprint(xs[0])\nvar empty = vec(i32)[]\nvar literal = vec(i32)[1, 2, 3]\n----\n\n`chan(T)(cap)` creates a bounded channel. `send` blocks while the channel is full; `recv` blocks\nwhile it is empty and returns `Option(T)`; after `close`, `recv` drains the queue and then yields\n`None`. `len` reports the number of queued values. Sending on a closed channel aborts the\nprogram.\n\n`atomic(T)(value)` creates an atomic cell. `load()` reads it, `store(v)` writes it, and `add(d)`\n(integer and float element types) returns the new value. The current runtime implements the cell\nwith a spin lock, not a lock-free sequence.\n\n`lock(T)(value)` creates a mutex owning a `T`. `get()` and `set(v)` each acquire the lock for\nthat one call. A `with` block (<<with>>) holds the lock across several statements, and\n`update(f)` applies `fn(T) T` atomically and returns the new value.\n\n=== 3.5. Prelude types\n\n`Option(T)`, `Result(T, E)`, and `Future(T)` are ordinary generic enums provided by the\nalways-imported prelude; they are in scope without qualification.\n\n* `Option(T)` has variants `Some(T)` and `None`.\n* `Result(T, E)` has variants `Fine(T)` and `Err(E)`.\n* `Future(T)` is returned by `spawn`; `join()` consumes it and returns `T`.\n\n[source,ocelot]\n----\nfn half(n i32) Result(i32, str):\n    if n < 0:\n        return Err(\"negative\")\n    return Fine(n / 2)\n----\n\nThe prelude also provides an `Err` enum with one variant, `Message(str)`. The shorthand\n`Err.Message(\"...\")` constructs the error side of a `Result(T, Err)`. A user declaration named\n`Option`, `Result`, or `Err` suppresses the prelude version of that name.\n\n=== 3.6. Generic types\n\nA declared type may take compile-time parameters. The parameter list follows the name:\n\n[source,ocelot]\n----\ntype Pair(A, B):\n    first  A\n    second B\n\ntype Mat(T, R usize, C usize):\n    data vec(T)\n----\n\nType arguments may be types or compile-time values. Instantiations are written\n`Pair(i32, str)` and `Mat(f64, 3, 3)`. Generic parameters are inferred at use sites where the\ncontext determines them; explicit arguments use the same parenthesised syntax. Value parameters\nparticipate in matching and monomorphisation; the current implementation does not allow them to\nbe used inside a function body.\n\n[[array-values]]\n[[vector-literals]]\n=== 3.7. Array values and vector literals\n\nTwo literal forms produce array-like values:\n\n* `[a, b, c]` and `[]` produce a fixed-size array value. It has `.len` (a compile-time constant),\n  indexing, and `.get(i)`. A constant out-of-range index is a compile error; a run-time index is\n  bounds-checked.\n* `vec(T)[a, b, c]`, `vec(T)[]`, and nested variants produce a `vec(T)` directly. These literals\n  may span lines.\n\n[source,ocelot]\n----\nvar fixed = [1, 2, 3]\nvar vector = vec(i32)[1, 2, 3]\nvar nested = vec(vec(i32))[vec(i32)[1], vec(i32)[2]]\n----\n\nA list comprehension builds a constant array from a compile-time range:\n\n[source,ocelot]\n----\nvar squares = [i * i for i in range(10)]\n----\n\nThe range in a comprehension must be constant, and the expression is evaluated at compile time\n(`E0903` if it is not constant, `E0901` if evaluation fails). There is no array type syntax, so\ncomprehension results are used through inference.\n\n[[expressions]]\n== 4. Expressions and operators\n\nExpressions are built from literals, names, calls, indexing, member access, unary and binary\noperators, casts, `make`, `spawn`, `ref`, `static`/`comptime`, `?`, and builtin names.\n\n=== 4.1. Operator precedence\n\nFrom lowest to highest binding; every binary level is left-associative:\n\n[cols=\"1,2,3\",options=\"header\"]\n|===\n| level | operators | notes\n| 1 | `or` | logical or; `\\|\\|` is accepted\n| 2 | `and` | logical and; `&&` is accepted\n| 3 | `==` `!=` `<` `<=` `>` `>=` `is` | comparison and pattern/type test\n| 4 | `\\|` | bitwise or\n| 5 | `^` | bitwise xor\n| 6 | `&` | bitwise and\n| 7 | `<<` `>>` | shifts\n| 8 | `+` `-` | additive\n| 9 | `*` `/` `%` | multiplicative\n| 10 | unary `-` `not` `!` `^` `~`, `spawn`, `static`, `comptime` | prefix\n| 11 | `()` `[]` `.` `as T` `?` | postfix\n| 12 | literals, names, `(expr)`, `[...]`, `make`, `ref`, `:builtin` | primary\n|===\n\nBecause `as` and `?` are postfix and bind tighter than unary and arithmetic operators,\n`-x as i32` means `-(x as i32)`, and `f()? + 1` means `(f()? ) + 1`. Because `not` is a prefix\noperator at level 10, `not a == b` parses as `(not a) == b`; write `not (a == b)` when that is\nintended. There is no exponentiation, ternary conditional, or range operator. `range(...)` is\nonly valid as the iterable of a `for` loop (<<loops>>), not as a standalone value.\n\n=== 4.2. Arithmetic, comparison, and logic\n\n`+` is defined for numbers and strings. `-`, `*`, `/`, `%` are numeric. Bitwise operators and\nshifts are defined for integer types. Comparison operators return `bool`; `==` and `!=` are\ndefined for primitives, strings, runes, references, and enums with comparable payloads.\n`and`/`or` short-circuit and require `bool` operands.\n\n[source,ocelot]\n----\nvar n = (3 + 4) * 2 % 5\nvar ok = n > 0 and n < 10\nvar flags = 0b1100 & 0b1010 | 0b0001\nvar shifted = 1 << 4\n----\n\n`expr is T` in expression position is a type test. `expr is Variant(...)` is the pattern form\nused by `if` and `match` (<<conditionals>>).\n\n=== 4.3. Casts\n\n`expr as T` converts between numeric types, between `rune` and integers, and between integer\ntypes and `usize`/`isize`. Explicit casts are required for mixed arithmetic. Casting an integer\nto a narrower integer truncates. Casting a float to an integer truncates toward zero, as in C.\n\n[source,ocelot]\n----\nvar small u8 = 255\nvar wide = small as u32\nvar ratio = wide as f64\nprint('é' as u32)\n----\n\n=== 4.4. Calls and uniform call syntax\n\nA call is `f(args)` or `receiver.name(args)`. Method syntax is uniform call syntax. When the\nreceiver is a struct or a `ref` to a struct and `name` is a function-typed field, the call\ninvokes that field directly. Otherwise the checker tries the receiver's builtin methods, then\n`inst` methods, and finally a free function whose name (or last dotted segment) matches and whose\narity is one greater than the argument count, passing the receiver as the first argument.\nArguments are positional. A trailing comma is allowed. Spread a type pack with `args...`\n(<<variadic>>).\n\n[source,ocelot]\n----\nprint(\"hello\")\nprint \"hello\"             # print-style statement sugar\ntext.len                  # field-style accessor\nvec(i32)(4).len           # builtin method\n\ntype Handler:\n    run fn(i32) i32\n\nhandler.run(4)            # call a function-typed field\n----\n\n`print value` without parentheses is accepted as sugar for `print(value)`.\n\n[[type-inference]]\n=== 4.5. Generic calls and inference\n\nA generic declaration takes a compile-time parameter list before its value parameters:\n\n[source,ocelot]\n----\npure fn add(T)(a T, b T) T:\n    return a + b\n\npure fn lerp(T, U)(a T, b T, t U) T where T: Float, U: Float:\n    return a + (b - a) * (t as T)\n----\n\nThe parser accepts any chain of call groups, so `f(A)(B)` is parsed as a call whose callee is\nitself a call. Name resolution decides the meaning: if `f` names a declaration with a\ncompile-time parameter list, the first group supplies those parameters; otherwise it is an\nordinary call. This keeps the grammar context-free and means formatting and highlighting tools\nmay see `f(A)(B)` as a double call.\n\nArguments are inferred from the value arguments when possible. Explicit arguments are given in\nthe first group; `_` asks the compiler to infer that one:\n\n[source,ocelot]\n----\nprint(add(1, 2))                    # T = i32\nprint(add(f64)(1.0, 2.0))           # explicit T\nprint(lerp(i32, _)(0, 10, 0.25))    # T = i32, U inferred\nprint(lerp(0, 10, 0.25))            # fully inferred\n----\n\nCompile-time *value* parameters are written as types or literals in the same list:\n`Mat(f64, 3, 3)`.\n\n[[variadic]]\n=== 4.6. Variadic type packs\n\nA trailing `...` on a generic parameter declares a *type pack*. A value parameter typed by the\npack captures the remaining arguments as a heterogeneous, tuple-like value:\n\n[source,ocelot]\n----\nfn printf(T...)(template str, args T...) bool where T...: Format:\n    return write(fmt.format(template, args...))\n\nprintf(\"{} is {}\", \"x\", 42)     # T... = (str, i32)\n----\n\nInside the function the pack supports `.len` (a compile-time constant), `args[i]` with a\ncompile-time index (the element has its own type at that position), and spreading `args...` into\nanother variadic call. `where T...: Format` applies the bound to every element. Packs are\nmonomorphised per call site; an empty pack is valid. A pack is not a first-class run-time value:\nit cannot be stored, returned, or passed without spreading. Use `static for` to walk one.\n\n=== 4.7. Member access and indexing\n\n`x.name` reads a field of a value or reference, or a member of a module, or an enum variant.\n`x[i]` indexes a vector, slice, raw pointer, or `:mem.alloc` buffer. Indexing a vector, slice, or\nmanaged buffer is bounds-checked. There is no slice syntax `x[i:j]`; call `.slice()` or build a\nnew vector instead.\n\nKeywords are accepted as member names, so `x.type` and `x.match` are legal when a field has that\nname, although such names are discouraged.\n\n[[error-shorthand]]\n=== 4.8. Error propagation and `else`\n\n`expr?` propagates the `Err` variant of a `Result(T, E)`. The enclosing function must return a\n`Result` with the same error type `E`; its success type may differ. `?` evaluates to the `Fine`\npayload when the value is `Fine`.\n\n[source,ocelot]\n----\nfn read_value(path str) Result(i32, str):\n    var text = fs.read_text(path)?\n    return parse_int(text)\n----\n\n`var x = value else:` unwraps an `Option` or `Result`. For an `Option`, `Some` binds and `None`\nruns the indented `else` block. For a `Result`, `Fine` binds and `Err` runs the `else` block. The\nblock should diverge, normally by `return` or `break`, because otherwise no value is bound to\n`x`:\n\n[source,ocelot]\n----\nvar value = maybe() else:\n    return Err(\"missing\")\nprint(value)\n\nvar listener = listen(\"127.0.0.1\", 8080) else:\n    return\n----\n\n`Err.Message(\"bad input\")` builds the prelude `Err.Message` error for a `Result(T, Err)`.\n\n=== 4.9. `make` and references\n\n`make T(...)` allocates a value of type `T` in the GC heap and returns a `ref T`. It accepts a\nstruct or enum type and its constructor arguments. There is no `new` keyword.\n\n[source,ocelot]\n----\nvar p = make Point(1, 2)\np.x = 3\n----\n\n`ref expr` is also recognised as a call to the builtin `ref` constructor in expression position;\nit is mainly used by the standard library's reference wrappers. Ordinary user code should use\n`make`.\n\n=== 4.10. Spawn expressions\n\n`spawn f(args)` schedules a call on the runtime and evaluates to `Future(T)` where `T` is the\ncall's return type. Arguments are evaluated before the call starts. `join()` consumes the\nfuture once and returns the result.\n\n[source,ocelot]\n----\nvar a = spawn fib(35)\nvar b = spawn fib(36)\nprint(a.join() + b.join())\n----\n\n[[prelude-builtins]]\n=== 4.11. Prelude builtins\n\nThe following names are always in scope and resolve to compiler builtins:\n\n[cols=\"1,2,3\",options=\"header\"]\n|===\n| builtin | signature | notes\n| `print` | `fn(T, ...)` | writes one or more values and a newline\n| `sqrt` | `fn(f64) f64` | floating square root\n| `floor` | `fn(f64) f64` | round toward negative infinity\n| `ceil` | `fn(f64) f64` | round toward positive infinity\n| `abs` | `fn(T) T` | absolute value for numeric types\n| `min` | `fn(T, T) T` | smaller of two values\n| `max` | `fn(T, T) T` | larger of two values\n| `panic` | `fn(...) never` | aborts; arguments are accepted but not currently printed\n|===\n\n`print` and `panic` are effects and are rejected in `pure fn`. The other prelude builtins are\npure. `sqrt`, `floor`, and `ceil` coerce their argument to `f64`; `abs` preserves its operand\ntype; `min`/`max` take two arguments and choose a floating result when either operand is a\nfloat.\n\n[[builtins]]\n=== 4.12. Compiler builtins\n\nA leading colon marks a builtin namespace. The supported builtins are:\n\n[cols=\"1,2,3\",options=\"header\"]\n|===\n| builtin | type | meaning\n| `:mem.alloc(T)(n)` | `ref T` | zeroed GC buffer of `n` elements\n| `:mem.allocu(T)(n)` | `ref T` | uninitialised buffer; `T` must be pointer-free\n| `:io.argv()` | `vec(str)` | process arguments\n| `:io.stdin()` | `str` | read all of standard input\n| `:io.file(path)` | `str` | read a whole file; aborts on error\n| `:embed(path)` | `str` | embed a file at compile time\n| `:immix.collect()` | `void` | request a collection\n|===\n\nThe `:fsp.*` check directives (`:fsp.deadlock_free()`, `:fsp.terminates()`,\n`:fsp.reachable(instance.State)`, and `:fsp.never(instance.State)`) are a separate compiler\nnamespace used only inside a `group`'s `check:` block (<<fsp>>).\n\n`:mem.alloc` and `:mem.allocu` return a managed buffer with its length in the object header.\n`.len`, indexing, and assignment work on it; indexing is bounds-checked. `:mem.allocu` requires\nan element type with no GC references. Both builtins also accept the type and count as two\narguments, as in `:mem.alloc(i32, 8)`. `:io.file` aborts with a diagnostic if the file cannot be\nopened.\n\n`:embed(path)` reads a file while the program is being compiled and produces a `str` constant.\nThe path must be a string literal and is resolved relative to the source file that contains the\ncall; an absolute path is used as written. The file is read as UTF-8, and a missing or unreadable\nfile is `E0904`. Because the result is a compile-time constant, `:embed` is pure and can appear\nin `const` initialisers and `pure fn` bodies.\n\nRuntime builtins are effects and are rejected in a `pure fn`; `:embed` is the exception.\n\n[[statements]]\n== 5. Statements\n\nA block is a sequence of statements at one indentation level. Statements are declarations,\nassignments, control flow, or expressions. Executable statements may also appear at module top\nlevel; they run in a synthetic `main` unless the program declares an explicit `main`. Combining\ntop-level statements with an explicit `main` is `E0205`.\n\n=== 5.1. Local declarations\n\nLocals are introduced with `var`, always as a prefix. A declaration may include a type and an\ninitialiser; at least one of the two is required. Assignment without `var` updates an existing\nlocal; assigning to an undeclared name is an error (`E0304`).\n\n[source,ocelot]\n----\nvar x = 1\nvar y i64 = 2\nx = x + 1\n----\n\nA `var:` block declares several locals and aligns their names:\n\n[source,ocelot]\n----\nvar:\n    name  = \"ocelot\"\n    count = 3\n    scale = 1.5\n----\n\nA `var` declaration may carry an `else:` block for `Option` unwrapping (<<error-shorthand>>).\nLocals declared in an inner block are not visible after the block ends.\nShadowing an outer local in an inner block is allowed; redeclaring the same name in the same\nblock is an error.\n\n=== 5.2. Assignment\n\nAssignment updates an existing local, field, or indexed element:\n\n[source,ocelot]\n----\nx = 10\np.x = 4\nxs[0] += 1\n----\n\nThe compound operators are `+=`, `-=`, `*=`, `/=`, and `%=`. There are no `++`, `--`, or\nbitwise-assignment operators.\n\n[[conditionals]]\n=== 5.3. Conditionals\n\n`if` / `elif` / `else` require `bool` conditions:\n\n[source,ocelot]\n----\nif n < 0:\n    print(\"negative\")\nelif n == 0:\n    print(\"zero\")\nelse:\n    print(\"positive\")\n----\n\nThe condition may be an `is` pattern test. `value is Pattern` is rewritten by the parser into a\n`match` with two arms: the matching variant's bindings are visible in the `if` body, and the\n`else` branch runs otherwise.\n\n[source,ocelot]\n----\nif result is Fine(value):\n    print(value)\nelse:\n    print(\"failed\")\n----\n\n[[loops]]\n=== 5.4. Loops\n\n`for` is the only loop keyword. A range loop names an index and an iterable:\n\n[source,ocelot]\n----\nfor i in range(10):\n    print(i)\n----\n\n`range` accepts one or two arguments. `range(n)` yields `0` to `n-1`; `range(start, end)` yields\n`start` to `end-1`. There is no step argument. The loop variable is a `usize`, and the bounds are\ncoerced to `usize`. A loop whose iterable is not a `range(...)` call is `E0306`.\n\nA bare `for` takes a condition and behaves as a while loop:\n\n[source,ocelot]\n----\nvar n = 0\nfor n < 5:\n    n += 1\n----\n\nOmitting the condition loops forever:\n\n[source,ocelot]\n----\nfor:\n    var job = jobs.recv() else:\n        break\n    handle(job)\n----\n\n`break` exits the innermost loop and `continue` starts the next iteration. There is no `while`\nkeyword, no loop label, and no `do` form. `range` is not a value and cannot be called outside a\nloop header.\n\n=== 5.5. Match\n\n`match` destructures an enum value. Each arm names a variant, optionally binding its payload:\n\n[source,ocelot]\n----\nmatch find(xs, 7):\n    Some(value):\n        print(value)\n    None:\n        print(\"not found\")\n----\n\nEnum constructors and patterns use the variant name; a module-qualified enum uses\n`module.Enum.Variant`. Nested patterns are allowed, as in `Some(Inner(x))`, and `_` ignores a\nbinding position. There are no literal patterns, guards, or `=>` arms. `match` requires an enum\nvalue (`E0325`), and a variant name that the enum does not have is `E0326`.\n\n[source,ocelot]\n----\nenum Message:\n    Text(str)\n    Number(i64)\n\nmatch message:\n    Text(text):\n        print(text)\n    Number(value):\n        print(value)\n----\n\nA variant payload is declared with at most one parenthesised type in the current\nimplementation. Use a struct as the payload when several values belong together.\n\n=== 5.6. `with` blocks\n\n[[with]]\n`with lock as name:` acquires a lock for the whole body and binds its value to `name`:\n\n[source,ocelot]\n----\nvar state = lock(i32)(0)\n\nwith state as value:\n    value = value + 1\n    value = value + 1\n----\n\n`return`, `break`, and `continue` cannot escape a `with` block (`E0425`); the lock is always\nreleased at the end. The locked expression must have type `lock(T)` (`E0424`). Lowering reads the\nprotected value into a local, runs the body, writes the local back, and unlocks.\n\n`state.update(f)` is the expression form: it applies `fn(T) T` while holding the lock and\nreturns the new value.\n\n=== 5.6.1. `defer` blocks\n\n[[defer]]\n`defer` registers cleanup for the enclosing block. The deferred statement runs when that block\nexits, in reverse order of registration. It runs on normal fallthrough, `return`, `break`, and\n`continue`, so it is suitable for closing files and sockets:\n\n[source,ocelot]\n----\nfn handle(socket Socket):\n    defer socket.close()\n    defer print(\"finished\")\n    socket.send(\"hello\")\n----\n\nUse `defer:` with an indented block for several statements, or a single statement after\n`defer`. `return`, `break`, and `continue` cannot escape a deferred body (`E0426`). `defer` is\nnot available during compile-time evaluation.\n\n=== 5.7. Assertions\n\n`assert expr` checks a `bool` at run time and aborts with a diagnostic when it is false. In a\n`test` block, assertions form the test body. `static assert expr` and `comptime assert expr`\ncheck at compile time.\n\n[source,ocelot]\n----\nfn main():\n    assert 1 + 1 == 2\n\nstatic assert (1 << 10) == 1024\n----\n\n=== 5.8. `pass`, expression statements, and `task`\n\n`pass` is the empty statement. A bare expression is an expression statement; its value is\ndiscarded. `print expr` is sugar for a print call.\n\n`task: expr` marks an expression as a task. It is meaningful inside a `par:` block\n(<<par-block>>); elsewhere it is an ordinary expression statement.\n\n[[declarations]]\n== 6. Declarations\n\nDeclarations appear at module top level and, for statements, inside blocks.\n\n=== 6.1. Functions\n\nA function declaration has optional `pure`, `static`, and `export` modifiers, optional\nannotations, the name, a value-parameter list, an optional return type, optional `where` clauses,\nand a body. Modifiers may be combined in any order; annotations are written in brackets before\nthe declaration:\n\n```\n[deprecated, inline]\n[export] [pure] [static] fn Name[(Generics)](params) [Return] [where ...]:\n    body\n```\n\n* The first parenthesised group is the generic parameter list only when a second group follows;\n  a single group is the value-parameter list.\n* Parameters are `name Type`, comma-separated. A trailing comma is allowed. A parameter without\n  a type is `E0103`.\n* With no return type the function returns `void`.\n* A body is either an indented block after `:`, or a single expression after `=>` (or `->`,\n  which the lexer maps to the same token). The single-expression form implicitly returns the\n  expression.\n* `pure fn` is an enforced effect (<<effects>>). `static fn` is available to compile-time code\n  and may also be called at run time; it is not automatically pure.\n* `export fn` is public to importing modules (<<modules>>).\n* `[inline]` requests backend inlining. On GCC/Clang the generated C function is emitted as\n  `static inline __attribute__((always_inline))`; the annotation does not change semantics or\n  purity.\n* `[noinline]` prevents the optimizer from inlining the function, including the compiler's own\n  IR inliner and the C compiler (via `__attribute__((noinline))`).\n* `[deprecated]` may annotate functions and types. Using a deprecated function or type emits a\n  warning pointing at the use; `[inline]` and `[noinline]` cannot be combined.\n\n[source,ocelot]\n----\n## Returns the sum of two integers.\npure fn add(a i32, b i32) i32:\n    return a + b\n\npure fn square(x i32) i32 => x * x\n----\n\n`return expr` returns a value and `return` alone returns `void`. Falling off the end of a\nfunction that declares a non-`void` return type is an error (`E0301`).\n\n=== 6.2. Generic functions\n\nA generic function puts its compile-time parameters in the first group:\n\n[source,ocelot]\n----\npure fn add(T)(a T, b T) T:\n    return a + b\n\npure fn lerp(T, U)(a T, b T, t U) T where T: Float, U: Float:\n    return a + (b - a) * (t as T)\n----\n\n`where` clauses constrain generic parameters and are checked at each call site. They may name a\nbuiltin trait (`Num`, `Float`, `Int`, `Signed`, `Unsigned`, `Eq`, `Ord`, `Any`), a declared\ntrait, a qualified trait (`T: shapes.Named`), or a function type (`T: fn(i32) i32`). A trailing\n`...` in the parameter list declares a type pack (<<variadic>>). An unknown trait name is\ncurrently accepted as an unconstrained bound. A trailing/inferred type argument that cannot be\nresolved is `E0213`.\n\n=== 6.3. Structs\n\n`type Name[(Generics)]:` declares a value type with fields:\n\n[source,ocelot]\n----\ntype Point:\n    x i32\n    y i32\n\ntype Pair(A, B):\n    first  A\n    second B\n----\n\nFields are laid out in declaration order and initialised positionally by `Type(...)`; a\nmismatched field count is `E0319`. There are no methods attached to a type; behavior comes from\ntraits (<<traits>>) and free functions. There is no `type X = ...` alias form.\n\nA type or enum may be marked `[deprecated]`; referencing that type (including constructing it)\nemits a warning at the reference.\n\n[[enums]]\n=== 6.4. Enums\n\n`enum Name[(Generics)]:` declares a tagged union. Each line is a variant, optionally with one\nparenthesised payload type:\n\n[source,ocelot]\n----\nenum Color:\n    Red\n    Green\n    Blue\n\nenum Error:\n    Message(str)\n    NotFound\n\nenum Option(T):\n    Some(T)\n    None\n----\n\nConstruct a payload variant as `Enum.Variant(value)`; a nullary variant is `Enum.Variant`.\nPayloads are destructured by `match` and by `is` patterns. Enums with payloads are traced by the\ncollector. Variant payloads are limited to one type argument in the current implementation. Using\na payload variant as a bare value rather than calling it is `E0216`; a missing variant is `E0215`.\n\n=== 6.5. Traits and instances\n\nA `trait` declares a set of required methods. An `inst` provides them for a concrete type or a\ngeneric target:\n\n[source,ocelot]\n----\ntrait Num:\n    pure fn zero(x Self) Self\n    pure fn add(a Self, b Self) Self\n\ninst Num of i32:\n    pure fn zero(x Self) i32:\n        return 0\n\n    pure fn add(a Self, b Self) i32:\n        return a + b\n----\n\n[[traits]]\n`inst` methods are collected and dispatched statically from the receiver type. `Self` is\nsubstituted with the instance target; `where` clauses on an instance are checked before\ndispatch. A generic target such as `vec(T)` binds its free variables when the receiver matches:\n\n[source,ocelot]\n----\ninst Num of vec(T) where T: Num:\n    pure fn zero(x Self) vec(T):\n        return vec(T)(0)\n    ...\n----\n\nThe trait name in an `inst` may be module-qualified, as in `inst fmt.Format of Point:`. Instance\ntype parameters are inferred from the target type; a remaining unbound parameter is `E0213`.\nThe trait declaration documents the intended protocol; dispatch itself is driven by the\navailable `inst` methods. There is no `dyn Trait`, no virtual dispatch, and no run-time trait\nlookup. `Self` outside a trait implementation is `E0211`.\n\n=== 6.6. Constants\n\n`const NAME [Type] = expr` declares a compile-time constant. A `const:` block groups several;\ninterior references see the whole block, so order does not matter.\n\n[source,ocelot]\n----\nconst N = 1 << 10\n\nconst:\n    BASE  = 1024\n    LIMIT = BASE * 4\n----\n\nConstants are private to their module unless marked `export`. They are evaluated at compile\ntime and may not perform I/O. A self-dependent constant is `E0207`; an initialiser that does\nnot fold is `E0208`.\n\n=== 6.7. Extern functions\n\n`extern` declares a C function. The ABI defaults to `\"C\"`, and `:: \"symbol\"` overrides the\nlinked symbol name. A trailing `...` declares a variadic extern. `from \"lib\"` records a library\ndependency for the driver.\n\n[source,ocelot]\n----\nextern \"C\" fn puts(s cstr) i32 :: \"puts\"\nextern \"C\" fn abs(x i32) i32 :: \"abs\"\nextern \"C\" fn snprintf(buf ptr(u8), n usize, fmt cstr, ...) i32 :: \"snprintf\"\nextern from \"m\" fn cbrt(x f64) f64\n----\n\nUse `cstr` for C string parameters and results. Ocelot `str` values are length-carrying structs\n(`{ptr, len}`), while `cstr` maps directly to C's `const char*`; passing a `str` to a `cstr`\nparameter is an implicit zero-copy decay because strings remain NUL-terminated.\n\nA block form declares several externs at once:\n\n[source,ocelot]\n----\nextern \"C\":\n    fn puts(s cstr) i32 :: \"puts\"\n    fn putchar(c i32) i32 :: \"putchar\"\n----\n\n`export extern fn` is allowed when the C function should be visible to importers. Calls through\nan extern are not visible to the purity checker and are rejected inside `pure fn`.\n\n=== 6.8. Tests\n\n`test \"name\":` declares a run-time test. The name may be a string or a bare identifier. The body\nis an ordinary block, usually assertions. `ocelot test file.oc` runs every test in the file;\ntests in imported modules are not run.\n\n[source,ocelot]\n----\ntest \"addition\":\n    assert 1 + 1 == 2\n\ntest \"strings\":\n    var s = \"a\" + \"b\"\n    assert s == \"ab\"\n----\n\nThe test command injects a runner that calls each test through the runtime and prints\n`[ OK ]` or `[FAIL]` per test. `assert` is checked at run time; `static assert` is checked at\ncompile time. When given a directory, `ocelot test dir -parallel[:n]` runs test files in\nparallel with `n` workers, defaulting to the CPU count when `n` is omitted.\n\n=== 6.9. Export and visibility\n\n`export` may prefix `const`, `fn`, `type`, `enum`, `trait`, and `extern fn`. Only exported\nitems are visible to other modules. Unexported declarations stay inside their module, and two\nmodules may reuse the same private names.\n\n[[modules]]\n== 7. Modules\n\nA file is a module. `use path` imports another file, and the last path segment becomes the\nqualifier used to reach its exported items:\n\n[source,ocelot]\n----\n# some/module.oc\nexport fn say(x str):\n    print(x)\n\n# main.oc\nuse some/module\n\nfn main():\n    module.say(\"hello\")\n----\n\n=== 7.1. Resolution\n\n* Paths are relative to the importing file. `use some/module` in `examples/main.oc` loads\n  `examples/some/module.oc`; the `.oc` extension is added automatically.\n* Relative paths may be written without quotes, using `.` and `..` components:\n  `use ./module` and `use ../sibling/module`.\n* A quoted path, `use \"some/module\"`, is also accepted and split on `/`.\n* A directory containing `mod.oc` is a module entry point: `use some/module` loads\n  `some/module/mod.oc` when `some/module` is a directory.\n* `std` is reserved. `use std/json` loads the compiler's bundled `ocelib/json/mod.oc` and never\n  resolves relative to the importing file. `use std` on its own is `E0406`.\n* The qualifier is the last path segment: `some/module.oc` is called as `module`, and\n  `std/json` is called as `json`.\n* Modules are loaded transitively. Cycles (`E0404`), duplicate imports (`E0403`), two files\n  imported under the same name (`E0405`), and unreadable modules (`E0401`) are errors.\n* Qualified names are resolved at load time. `module.say(...)` becomes a unique internal name\n  that the C backend mangles, so there is no run-time lookup.\n\nThe standard-library root is discovered in this order: the `OCELIB` environment variable, an\n`ocelib` directory beside the compiler executable, `ocelib` in the current directory, then the\n`ocelib` directory of the build tree. If none is found, `use std/...` is `E0407`.\n\n`import` is accepted as a synonym for `use`.\n\n=== 7.2. Qualified names\n\nExported types, traits, and constructors are referred to with the module qualifier:\n\n[source,ocelot]\n----\n# shapes.oc\nexport type Point:\n    x i32\n    y i32\n\nexport trait Named:\n    pure fn name(s Self) str\n\n# main.oc\nuse shapes\n\nfn label(T)(x T) str where T: shapes.Named:\n    return \"named\"\n\nfn main():\n    var p = shapes.Point(1, 2)\n    var q shapes.Point = p\n----\n\nAn imported module's exported trait may be implemented for a local type with the qualified name:\n`inst shapes.Named of MyType:`.\n\n=== 7.3. Name mangling\n\nThe C backend mangles module-qualified names so that two modules can define the same private\nname. The module component is the sanitised file stem. A local function `add` in `hi.oc`\nbecomes `hi__fn_add`; a function `sqrt` reached through `use math` becomes\n`hi__mod_math_fn_sqrt`. Generic instantiations append their type arguments, for example\n`hi__fn_add__i32`. The full scheme is given in <<c-backend>>.\n\n[[effects]]\n== 8. Effects and purity\n\nOcelot enforces one effect annotation: `pure`.\n\nA `pure fn` has no observable side effects. It may only call other `pure` functions and may not:\n\n* write through a reference, vector, slice, or managed buffer;\n* perform I/O, including `print`, `panic`, file access, or `:io.*`;\n* call `spawn` or `join`;\n* access atomics, locks, or channels;\n* call an `extern` function or a function value;\n* use a `with` block or a `:builtin` call.\n\nA violation is `E0421`. Because Ocelot has no mutable global variables and no closures, effects\nflow only through parameters, so the checker can reason about a `pure` call precisely.\n\nPurity has two consumers. First, a `pure fn` (or `static fn`) called with constant arguments is\nfolded at compile time (<<ctfe>>). Second, a `par for` body may freely contain `pure` calls,\nbecause they cannot write shared state (<<race-checker>>).\n\nThere is no `io` effect annotation and no effect inference. Functions without `pure` may perform\nany effect; the checker tracks purity only where it is declared, and purity is not propagated to\ncallers. `static fn` is not implicitly pure, so calling one from a `pure fn` is `E0421`.\n\n[[concurrency]]\n== 9. Concurrency\n\nConcurrency is part of the language. `par for`, `spawn`, `chan`, `atomic`, `lock`, `with`, and\nthe opt-in FSP processes/groups (`pro`, `group`) are understood by the checker and lowered by\nthe compiler. The runtime implementation is described in <<runtime>>.\n\n=== 9.1. Parallel loops\n\n`par for x in expr:` has the shape of a range loop, but its iterations may run on different\nworkers. It accepts `range` expressions only.\n\n[source,ocelot]\n----\nvar xs = vec(f64)(1_000_000)\npar for i in range(xs.len):\n    xs[i] = sqrt(i as f64)\n----\n\nThe loop variable is an independent `usize` in each iteration. Iteration order is not specified,\nand a loop with few iterations runs serially as an optimization, so a program must not depend on\neither.\n\n[[race-checker]]\n=== 9.2. Race checking\n\nA `par for` body is checked for shared writes at compile time. It may write only:\n\n. through the loop index, to a location that depends on the index, such as `xs[i]`;\n. to a variable named by a `reduce` clause;\n. through an `atomic` or a `lock`.\n\nWriting to any other local is `E0412`. Reads of shared values are allowed but must not race with\nwrites; the checker follows access paths, so `xs[i] = xs[i] + 1` is accepted while\n`xs[i] = xs[i - 1]` is rejected as a cross-iteration read. Writes through `xs[0]` (a constant\nindex), `xs.push(...)`, struct fields, and `match` arms are checked. `spawn` and `join` are\nrejected inside a `par for` (`E0414`, `E0415`); nested parallel constructs are rejected\n(`E0416`). A runtime or external call in the body is rejected (`E0417`) because the compiler\ncannot prove it free of shared writes. There is no `par unsafe for` escape hatch in this\nimplementation.\n\nThe analysis tracks an affine index of the form `a*i + b`. A write to a root (vector, field, or\nlocal) is safe when its affine differs from every write of the same root, and reads are rejected\nwhen they alias a different affine of the same root. Calls to non-`pure` functions are treated\nas writing every ref-containing argument. Calls to `pure` functions are trusted. Reads of\nlengths (`vec.len`, `slice.len`, `chan.len`) are not recorded as reads.\n\n=== 9.3. Reductions\n\nA `reduce` clause names an existing variable and one of `+`, `-`, `*`, or `/`. Each worker\naccumulates a private partial, and the partials are combined when the loop finishes:\n\n[source,ocelot]\n----\nvar total = 0\npar for i in range(xs.len) reduce(+: total):\n    total += xs[i]\n\nvar product = 1.0\npar for i in range(xs.len) reduce(*: product):\n    product *= xs[i]\n----\n\nThe reduction variable must exist before the loop (`E0413`) and must be numeric. The checker\ndoes not verify that the body actually updates it or that the operator matches the writes. Start\nsums at `0`, products at `1`; subtraction and division are order-dependent. Floating-point\nreductions may differ between runs unless the program is built with `-deterministic`.\n\n[[par-block]]\n=== 9.4. Task blocks\n\n`par:` groups tasks:\n\n[source,ocelot]\n----\npar:\n    task: load_assets()\n    task: build_index()\n----\n\nOnly expression statements in the block become tasks; the parser drops other statements. In the\ncurrent implementation the tasks are evaluated sequentially in source order, so a `par:` block\ngains parallelism only when its tasks are themselves `spawn` expressions. There are no\nstack-allocated task frames.\n\n=== 9.5. Spawning and futures\n\n`spawn f(args)` starts a call on a worker and returns `Future(T)`:\n\n[source,ocelot]\n----\nvar a = spawn fib(35)\nvar b = spawn fib(36)\nprint(a.join() + b.join())\n----\n\nArguments are evaluated before the spawned call starts. `join()` waits for completion and\nreturns the call's value. A call that returns `void` produces `Future(void)`, and `join()` on it\nis used as a statement.\n\nFutures are linear: `join()` consumes the future. Joining it twice, or using it after the join, is\n`E0423`; branch checking keeps joins in mutually exclusive branches separate, while a join that\nmay happen on only some paths is still treated conservatively. A local future created by\n`var f = spawn ...` must be joined on every path through the function, otherwise `E0427` is\nreported. Returning a future, assigning it into a field or container, or returning it from a\nfunction transfers ownership and satisfies the check. A bare `spawn f(...)` expression statement\nis an explicit detach and leaves the future unjoined by design. Linearity is tracked for plain\nlocal variables and simple aliases, not for futures stored in fields or containers.\n\nThe runtime starts each spawned call on a fresh OS thread and `join` blocks the caller until it\nfinishes. It does not steal or run other tasks while waiting.\n\n=== 9.6. Channels\n\n`chan(T)(capacity)` creates a bounded MPMC channel. `send` blocks while full; `recv` blocks while\nempty and returns `Option(T)`; after `close`, `recv` drains the queue and then yields `None`.\n`len` reports the queued count. Sending on a closed channel aborts the program. Closing wakes\nblocked receivers.\n\n[source,ocelot]\n----\nfn producer(jobs chan(i32)):\n    for i in range(4):\n        jobs.send(i)\n    jobs.close()\n\nfn main():\n    var jobs = chan(i32)(16)\n    var f = spawn producer(jobs)\n    var total = 0\n    for:\n        var job = jobs.recv() else:\n            break\n        total += job\n    f.join()\n    print(total)\n----\n\n=== 9.7. Atomics and locks\n\n`atomic(T)(value)` supports `load()`, `store(v)`, and `add(d)`; `add` returns the new value.\n\n[source,ocelot]\n----\nvar positives = atomic(usize)(0)\npar for i in range(xs.len):\n    if xs[i] > 0:\n        positives.add(1)\nprint(positives.load())\n----\n\n`lock(T)(value)` supports `get()` and `set(v)`, each holding the lock for that call. A compound\nupdate needs a `with` block, `lock.update(f)`, or a higher-level helper from `std/sync`:\n\n[source,ocelot]\n----\nvar state = lock(i32)(0)\n\nwith state as value:\n    value = value + 1\n\nstate.update(bump)      # fn(T) T; returns the new value\n----\n\nBecause `get()` and `set()` are separate critical sections, `state.set(state.get() + 1)` is not\natomic. `return`, `break`, and `continue` cannot escape a `with` block.\n\n=== 9.8. Determinism and serial fallback\n\n`-deterministic` selects static contiguous chunking and an ordered combination, so\nfloating-point reductions are reproducible. If the target has no thread support, or\n`-threads none` is given, `par for` lowers to a plain loop and `spawn` runs inline; results are\nunchanged and parallelism is lost. The collector and scheduler are described in <<runtime>>.\n\n[[fsp]]\n=== 9.9. Processes (`pro`)\n\nA `pro` declaration defines a finite-state process that owns channel endpoints and communicates\nonly through them. The FSP layer is opt-in; the words `pro`, `group`, `state`, `on`, `after`,\n`closed`, `hold`, `ignore`, `go`, `stop`, `link`, `run`, `check`, `recv`, and `send` are\ncontextual and remain ordinary identifiers elsewhere. The full grammar and worked example are\nin `docs/FSP_MAIN.adoc`.\n\n[source]\n----\npro_decl      = \"pro\" IDENT \"(\" params \")\" \":\" NL INDENT\n                  [docstring]\n                  { disposition }\n                  state_decl+\n                DEDENT\n\ndisposition   = (\"hold\" | \"ignore\") IDENT NL\nstate_decl    = \"state\" IDENT [ \"(\" params \")\" ] \":\" NL INDENT state_body DEDENT\nwait_body     = { disposition } { wait_clause }+\nwait_clause   = \"on\" IDENT \":\" NL INDENT arm+ DEDENT\n              | \"on\" IDENT \".\" \"send\" \"(\" expr \")\" \":\" block\n              | \"after\" expr \":\" block\narm           = ( VARIANT [ \"(\" (IDENT | \"_\") \")\" ] | \"closed\" ) \":\" block\nstep_body     = { statement }\ntransition    = \"go\" IDENT [ \"(\" args \")\" ] | \"stop\"\nendpoint_type = ( \"recv\" | \"send\" ) \"chan\" \"(\" type \")\"\n----\n\nA process parameter may be an ordinary value or a channel endpoint qualified with `recv` or\n`send`. Endpoints cannot escape: they cannot be stored, captured, passed to ordinary functions,\nor returned (`E0507`). Inside a process, a `recv` endpoint is used by `on ch:` and by `hold` /\n`ignore`; a `send` endpoint is used by `on ch.send(v):`, by `ch.send(v)` in step states, and by\n`ch.close()`. Passing a channel from ordinary code hands over the corresponding end; each local\nchannel binding can supply at most one `recv` end and one `send` end.\n\nProcesses have no mutable process-level variables. Values travel between states only through\nstate parameters, which are read-only bindings. The first declared state is the initial state\nand must be parameterless (`E0513`); use a parameterless step state to choose initial values.\n\nA state is either a *waiting state* or a *step state* (`E0504`):\n\n* A waiting state blocks on a set of `on` and `after` clauses. `on ch:` must be exhaustive over\n  the enum element type and include `closed:` (`E0505`). The channel element type must be an\n  enum (`E0510`). Each channel may appear at most once in `on`, and there may be at most one\n  `after` clause (`E0509`).\n* Every `recv` endpoint of a process must be accounted for in each waiting state by `on`,\n  `hold` (leave queued), or `ignore` (discard messages and close signals) (`E0506`). Process-level\n  `hold`/`ignore` declarations provide defaults that states override; conflicting dispositions\n  are `E0512`.\n* `after expr:` is an `i64` millisecond timeout evaluated on entry to the state. It runs if no\n  other clause fires; re-entering the state resets it.\n* A step state runs sequential statements and does not receive messages. Every control-flow path\n  in a state must end in `go` or `stop` (`E0501`), and no statement may follow a transition on\n  the same path (`E0502`). Loops, nested concurrency, `with`/`defer`, and `return`/`break`/\n  `continue` are rejected inside state bodies (`E0514`).\n* `go State(args)` must name an existing state with matching arguments (`E0503`). `stop`\n  terminates the process. On `stop`, every send endpoint still held is closed automatically, and\n  every recv endpoint is marked abandoned.\n* A `send` endpoint may be explicitly closed at most once. The checker propagates definite and\n  possible closed states across transitions in the process graph: a send or close after a\n  definitely closed endpoint is `E0507`, and one that may follow a close on some path is warning\n  `E0516`. Unreachable states are warned with `E0508`, and a bare `send` in a step state is\n  warned with `E0511`.\n\nA `pro` is started with `spawn` and returns `Future(void)`; it is not callable as an ordinary\nvalue or function (`E0311`). Calling a `pro` or `group` without `spawn` is rejected, and endpoint\narguments must be local channel bindings.\n\n=== 9.10. Groups (`group`) and model checks\n\nA `group` composes process instances and hidden point-to-point links:\n\n[source]\n----\ngroup_decl   = \"group\" IDENT \"(\" params \")\" \":\" NL INDENT\n                 [docstring]\n                 [ \"link\" \":\" NL INDENT { IDENT \"=\" \"chan\" \"(\" type \")\" \"(\" INT \")\" NL } DEDENT ]\n                 \"run\"  \":\" NL INDENT { IDENT \"=\" IDENT \"(\" args \")\" NL } DEDENT\n                 [ \"check\" \":\" NL INDENT { check NL } DEDENT ]\n               DEDENT\n\ncheck        = \":fsp.deadlock_free\" \"(\" \")\"\n             | \":fsp.terminates\" \"(\" \")\"\n             | (\":fsp.reachable\" | \":fsp.never\") \"(\" IDENT \".\" IDENT \")\"\n----\n\nThe `check:` entries are compiler builtins in the `:fsp.*` namespace and are only valid\ninside a `group`'s `check:` block.\n\nEach `link:` entry names a channel with element type and literal capacity at least 1. After\nflattening nested groups, every link must have exactly one sender and one receiver, matching\nelement types, and a unique name (`E0602`). Each `run:` entry creates an instance of a `pro` or\nnested `group`; unknown or recursive callees, duplicate instance names, wrong arity/types, and\nunbound arguments are `E0601`. A group boundary endpoint must be forwarded to exactly one\ninstance (`E0603`). `check:` targets must name an immediate `pro` instance and one of its states\n(`E0609`). A group is started with `spawn` and returns `Future(void)`; it stops when all\ninstances stop.\n\nFor every `group`, the compiler checks structural rules and then explores the product state\nmachine of the flattened instances up to an implementation-defined bound (`E0608`). The model\ntracks each instance's current state, the FIFO sequence of variant tags in each link, and each\nlink's closed/abandoned status. State parameters and payloads are abstracted away; data-dependent\nbranches (`if`, `match`, `else:` unwraps) are treated as nondeterministic choices. Each branch of\na step or handler block is explored as a separate path, preserving the order of sends and closes\non that path, so conditional sends do not occur together in one abstract step. `after` is\ntreated as an always-enabled alternative, and calls to ordinary functions are atomic and\nassumed to terminate. Group boundary parameters are assumed to be driven arbitrarily by the\nenvironment (it may send, close, or stop at any time).\n\nThe always-on behavioural checks are:\n\n[cols=\"1,4\",options=\"header\"]\n|===\n| Code | Rule\n| `E0604` | Reachable deadlock: at least one instance is running, every running instance is blocked, and no `after` or `ignore` step can fire.\n| `E0605` | Reachable send to a link whose receiver has stopped.\n|===\n\nA step-state send on a full or closed link is blocked for the model. An instance that has\nreached `stop` is finished rather than blocked, so all instances stopping is normal termination.\nOptional `check:` entries add `:fsp.deadlock_free()`, `:fsp.terminates()` (`E0606`, every maximal\nrun reaches all stopped), `:fsp.reachable(i.S)` and `:fsp.never(i.S)` (`E0607`). Reported model\nerrors include a trace of the steps that reach the offending state or transition.\n\n=== 9.11. Concurrency diagnostics\n\n[cols=\"1,4,1\",options=\"header\"]\n|===\n| Code | Rule | Severity\n| `E0501` | A path through a state ends without `go` or `stop`. | error\n| `E0502` | Statement after `go` or `stop` on the same path. | error\n| `E0503` | `go` target unknown, or argument count or type mismatch. | error\n| `E0504` | State mixes `on`/`after` with statements, or is a waiting state with no wait clause. | error\n| `E0505` | `on` is not exhaustive (missing/duplicate variant, missing `closed`, or wrong binding). | error\n| `E0506` | Waiting state does not account for a `recv` endpoint. | error\n| `E0507` | Endpoint misuse: wrong direction, escape, consumed end, non-local argument, or use/close after close. | error\n| `E0508` | State is unreachable from the initial state. | warning\n| `E0509` | More than one `after`, or a channel appears in two `on` clauses of a state. | error\n| `E0510` | `on` on a channel whose element type is not an enum. | error\n| `E0511` | Bare `send` in a step state. | warning\n| `E0512` | Conflicting dispositions for one channel at one level. | error\n| `E0513` | Initial state has parameters. | error\n| `E0514` | Disallowed construct in a `pro` state. | error\n| `E0515` | Duplicate state name or duplicate state/pro parameter name. | error\n| `E0516` | Send endpoint may be used or closed after a possible earlier close. | warning\n| `E0601` | Invalid instance: unbound/extra argument, unknown or recursive callee, duplicate name, or type mismatch. | error\n| `E0602` | Invalid link: wrong sender/receiver count, element type mismatch, capacity below 1, or duplicate name. | error\n| `E0603` | Boundary endpoint forwarded zero times or more than once, or wrong direction/type. | error\n| `E0604` | Deadlock reachable (trace attached). | error\n| `E0605` | Send to stopped receiver reachable (trace attached). | error\n| `E0606` | `terminates` violated (trace attached). | error\n| `E0607` | `reachable` or `never` violated (trace attached). | error\n| `E0608` | State-space bound exceeded. | error\n| `E0609` | Unknown or invalid `check` target. | error\n|===\n\n[[ctfe]]\n== 10. Compile-time evaluation\n\nOcelot evaluates a subset of the language before emission. Compile-time code runs on typed\nvalues in an interpreter inside the compiler.\n\n=== 10.1. Constant expressions\n\n`const` declarations are evaluated at compile time. `pure fn` and `static fn` called with\nconstant arguments are folded automatically.\n\n[source,ocelot]\n----\nconst N = 1 << 10\n\npure fn fib(n u32) u32:\n    if n < 2:\n        return n\n    return fib(n - 1) + fib(n - 2)\n\nconst FIB = fib(10)\n----\n\n=== 10.2. `static` and `comptime`\n\n`static` and `comptime` are synonyms in statements and expressions. The forms are:\n\n[cols=\"1,2\",options=\"header\"]\n|===\n| form | meaning\n| `static if cond:` | keep only the taken branch\n| `static for x in expr:` | unroll a constant range\n| `static assert expr` | check at compile time\n| `static expr` | evaluate an expression at compile time\n| `comptime if` / `comptime for` / `comptime assert` / `comptime expr` | aliases\n| `static fn` | a function callable at compile time\n|===\n\n[source,ocelot]\n----\nstatic if target.os == \"linux\":\n    print(\"linux\")\nelse:\n    print(\"other\")\n\nstatic for i in range(4):\n    print(i)\n\nstatic assert N == 1024\nvar folded = comptime 2 * 3\n----\n\n`static for` unrolls a constant `range(...)`; its body is checked once per iteration with the\nloop variable bound to a constant `i32`. A non-constant range is `E0902`. `static if` checks only\nthe selected branch. `static assert` on a false or non-constant condition is `E0903`. A\n`static`/`comptime` condition that is not constant is `E0900`. A failed comprehension is\n`E0901`. The interpreter has a tick budget and a recursion-depth limit, so deeply recursive\ncompile-time code can fail.\n\n=== 10.3. Target facts\n\nThe static names `target.os` and `target.arch` are compile-time strings derived from `-target`,\nor from the host when it is absent. They are ordinary values in static conditions:\n\n[source,ocelot]\n----\nstatic if target.os == \"linux\":\n    ...\nstatic if target.arch == \"arm64\":\n    ...\n----\n\nAt module top level, `static if` is resolved by the loader with a smaller evaluator that\nunderstands booleans, comparisons over integers and strings, and the names `os`, `arch`,\n`target.os`, and `target.arch`.\n\n=== 10.4. Limits\n\nCompile-time code cannot perform runtime I/O. Runtime calls, `spawn`, `join`, FFI, `with`, and\n`match` are rejected in a static context. The one compile-time file read is `:embed(path)`,\nwhich embeds the file's contents as a `str` constant. `static`-built reference data is emitted\nas static C data with an immortal header, and static evaluation emits the GC type descriptors\nand pointer bitmaps it needs. There is no `static error(...)` statement.\n\n[[memory]]\n== 11. Memory management\n\nOcelot uses a tracing collector for `ref` values, vectors, slices, strings, channel objects, and\nother traced objects. There is no manual `free` and no ownership annotation. The collector is\nstop-the-world and parallel; precise root frames are supplemented by a conservative native-stack\nscan, and heap edges are precise.\n\n[NOTE]\n====\nThis chapter describes the collector in `runtime/ocrt.c` as implemented. The runtime is a\nblock-structured, line-marked heap with side metadata and an optional evacuation pass. It is not\na byte-for-byte reproduction of any published collector, and it differs from earlier sketches in\nthis repository in several important respects.\n====\n\n=== 11.1. Heap layout\n\nThe heap is a single reserved virtual range. It defaults to 384 MiB and is controlled at run\ntime by `OC_HEAP_MB` (minimum 16 MiB); reservation is halved up to four times if the operating\nsystem refuses the request. On Linux the range is reserved with `mmap(PROT_NONE, MAP_NORESERVE)`\nand committed lazily in 2 MiB groups with `mprotect`.\n\n[cols=\"1,2,3\",options=\"header\"]\n|===\n| unit | size | notes\n| block | 32 KiB | allocation and reclamation unit\n| line | 256 B | marking unit; 128 lines per block\n| large object | greater than 8 KiB | allocated with `malloc`, tracked in a side table\n| header | 8 B | `u32 type_id` and `u32 aux`\n| alignment | 16 B | object start alignment\n|===\n\nAll metadata is in side tables, indexed by address: a `BlockMeta` array with hole counts and\nstate, a byte per line for the current marking epoch, an object mark bitmap (one bit per 16 B),\nand an object-start bitmap used to resolve interior pointers. Blocks stay payload-only. The\nobject-start bitmap is set on every allocation, so the fast path does pay one atomic bit store.\n\nLarge objects are not taken from the reserved range; they are separately allocated and recorded\nso that a conservative pointer can find them.\n\n=== 11.2. Object layout\n\nAn object begins with an 8-byte header storing a 32-bit type descriptor index and 32 bits of\nauxiliary data. For array-like objects the low 28 bits of `aux` hold the element count; the top\nbits hold the `LARGE`, `PINNED`, `FORWARDED`, and `BUSY` flags. The type descriptor table records\nthe size, element stride, scan kind, pointer offsets, and element descriptor.\n\nThe scan kinds are `NOSCAN`, `OFFSETS`, `PTRARRAY`, and `OBJARRAY` (`runtime/ocrt.h`). `NOSCAN`\nobjects contain no references and are never scanned. `PTRARRAY` and `OBJARRAY` describe vectors\nand slices whose element type determines scanning. `vec(f64)` data is therefore never traced,\nwhile `vec(ref T)` data is.\n\n`str` values are two-word `{ptr, len}` values. The bytes are a traced, NUL-terminated byte\nobject; the length travels with the value, so `.len` requires no scan. `cstr` is an untraced raw\n`const char*`. `vec(T)` and `[]T` are\ntraced wrapper objects pointing at a traced backing store. `chan`, `atomic`, and `lock` also\nhave runtime object headers and descriptors. Payload-carrying enums are represented as a tag and\na union; payload-free enums are plain `int32_t` values.\n\n=== 11.3. Allocation\n\nAllocation enters the runtime through `oc_alloc(type_id)`, an out-of-line call. For objects up to\n8 KiB it bumps a thread-local cursor inside the current block, marks the used lines with the\ncurrent epoch, sets the object-start bit, and writes the two header words. `make T(...)`\ninitialises fields explicitly, so no zeroing is required; `vec` storage and `:mem.alloc` are\nzeroed by their constructors.\n\nWhen the current block is exhausted, a slow path searches for a hole using the line-epoch bytes,\nmemories the hole, and acquires a block from the recyclable list, then the free list, then the\nfresh committed range. A collection is triggered when the allocation threshold is crossed. The\nfirst collection threshold is 4 MiB; after each cycle it becomes `1.5 × live bytes` with a 4 MiB\nminimum. `OC_GC_STRESS=n` forces a collection every `n` slow paths.\n\n=== 11.4. Collection and marking\n\nA collection stops the world, bumps the epoch, clears the mark and start bitmaps, and marks from\ntwo root sources:\n\n. precise root frames published by generated code, which describe each traced local;\n. a conservative scan of each mutator's native stack (disable with `OC_GC_CONSERVATIVE=0`).\n\nLive futures are also scanned precisely. Mark workers are OS threads created for that collection;\ntheir count is `OC_GC_WORKERS`, defaulting to the CPU count and clamped to 16. Each worker has a\nspin-locked local work deque; idle workers steal one object at a time. Marking an object sets\nits mark bit with `atomic_fetch_or`, marks its lines with the epoch, and scans children according\nto the descriptor. Child loads are prefetched. Conservative hits pin the containing object so it\nwill not move.\n\n=== 11.5. Reclamation and evacuation\n\nReclamation is an eager sweep over every allocated block, distributed across workers. Each block\ncounts live lines against the current epoch, then becomes free (no live lines), full, or\nrecyclable. Dead object-start bits are cleared. Large objects are freed and the large table is\ncompacted. Recyclable blocks are kept on one LIFO list; they are not ordered by hole count.\nSurplus committed memory is decommitted when the committed range exceeds the used range by more\nthan 4 MiB.\n\nOpportunistic evacuation is available when `OC_GC_EVAC=1` (off by default). The collector selects\nup to 64 recyclable blocks with a small live fraction, copies precise objects into free blocks,\ninstalls forwarding pointers, and pins conservative-root objects. Verification (`OC_GC_VERIFY=1`\nor `-gc-verify`) checks precise roots, object sizes, line marks, and scanned children after each\ncollection.\n\n=== 11.6. Safepoints\n\nA global read-mostly flag indicates that a collection is pending. Generated code calls\n`oc_safepoint()` at every function entry and on every loop iteration; the current implementation\ndoes not strip-mine polls or elide loops with small trip counts. At a poll a thread publishes\nits stack pointer and parks until the collection finishes. Threads waiting in the runtime's\nfutex-based channels and joins bracket the wait as a native section; calls to user `extern`\nfunctions are not bracketed.\n\n[[runtime]]\n== 12. Runtime and platform layer\n\nThe runtime is portable C11 in `runtime/`. It consists of `ocrt.c` (collector, scheduler,\nchannels, atomics, locks, I/O support), `ocrt.h` (the interface seen by generated C),\n`ocpal.h` (the platform abstraction layer), and one PAL implementation.\n\n=== 12.1. Platform abstraction layer\n\nOnly `ocpal_*.c` includes OS headers. The PAL API covers virtual memory, threads, stack bounds,\nCPU count, parking, yielding, and a monotonic clock:\n\n[source,c]\n----\nvoid*    oc_pal_reserve(size_t n, size_t align);\nbool     oc_pal_commit(void* p, size_t n);\nvoid     oc_pal_decommit(void* p, size_t n);\nvoid     oc_pal_release(void* p, size_t n);\n\noc_thread oc_pal_spawn(void (*fn)(void*), void* arg, size_t stack);\nvoid      oc_pal_join(oc_thread t);\nvoid      oc_pal_stack_bounds(void** lo, void** hi);\nunsigned  oc_pal_ncpu(void);\n\nvoid oc_pal_wait(oc_atomic_u32* a, uint32_t expect, uint64_t timeout_ns);\nvoid oc_pal_wake(oc_atomic_u32* a, int n);\nvoid oc_pal_yield(void);\n\nuint64_t oc_pal_now_ns(void);\n----\n\nThe bundled backends are `linux` and `none`. The driver selects `linux` for Linux targets and\n`none` for everything else, unless `-threads` forces one. With `none`, `par for` lowers to a\nplain loop, `spawn` runs inline, and the collector marks serially. Other backend names from older\nsketches (`win32`, `darwin`, `bsd`, `wasm`, `c11`) are not implemented in this tree. `ocrt.c`\ndoes contain Windows branches for file, process, and random APIs, but there is no Windows PAL.\n\nOn Linux, reserve is `mmap`, commit is `mprotect`, decommit is `madvise(MADV_DONTNEED)` plus\n`mprotect`, threads are `pthread_create`, CPU count honours the affinity mask, stack bounds use\n`pthread_getattr_np`, and parking is raw private futex wait/wake. The `none` backend reserves\nwith `calloc`, runs spawns synchronously, and makes parking a no-op.\n\n=== 12.2. Execution model\n\nThe runtime has no persistent worker pool. `par for` computes a grain of\n`n / (8 × CPUs)` (minimum 64) and runs serially when there is one CPU, when `n < 1024`, or when\n`n < 2 × grain`. Otherwise it starts up to 15 worker threads and lets the calling thread work as\nwell; chunks are claimed from an atomic counter. `-deterministic` replaces the shared counter\nwith one static contiguous range per worker.\n\nReductions follow the same serial/parallel decision. Each worker gets a zeroed partial slot,\naccumulates into it, and the slots are combined in a linear fixed-order loop. Partial slots are\nnot cache-line padded. `spawn` creates a future object, starts a thread, and records the future\nin a global list so the collector can scan it. `join` spins and futex-waits on the future's done\nflag, joins the thread, copies the result, and frees the future. If thread creation fails, the\ncall runs inline.\n\n`par:` blocks are evaluated sequentially by lowering, as described in <<par-block>>.\n\n=== 12.3. Channels, atomics, and locks\n\nChannels are bounded ring buffers with a spin lock, two futex sequence words (`data_seq`,\n`space_seq`), and a closed flag. `send` blocks on `space_seq` when full, writes, bumps\n`data_seq`, and wakes; `recv` blocks on `data_seq` when empty, and returns \"closed\" only when the\nchannel is closed and drained. Sends on a closed channel abort. `close` wakes both words.\n\nAtomics are a heap cell plus an `atomic_flag` spin lock; `load`, `store`, and `add` take the lock\naround the operation. Locks are the same spin lock around a value; `with` lowers to enter, read\ninto a local, body, write back, and leave.\n\n=== 12.4. Generated program shape\n\nThe compiler writes `program.c`, `ocrt.c`, the chosen PAL, and headers into a temporary directory.\nIt compiles `ocrt.c` and the PAL to object files, cached by a hash of the runtime sources and\nbuild flags, then links them with `program.c`. The C compiler is invoked with `-w -std=c11 -O2\n-fno-strict-aliasing`, plus `-lpthread` for a non-`none` backend, `-lm`, and any libraries named\nby `extern from \"lib\"`. `-gc-verify` and `-deterministic` add their `-D` definitions. `-keep`\npreserves the build directory.\n\n`jit` prefers `tcc` when the target uses the `none` backend and a `tcc` executable is available,\nand otherwise falls back to the configured C compiler. The TCC path compiles the program and the\nruntime in a single invocation using a `stdatomic.h` shim.\n\n=== 12.5. Runtime environment\n\n[cols=\"1,2\",options=\"header\"]\n|===\n| variable | effect\n| `OCELIB` | overrides the location of the standard library (loader)\n| `OC_HEAP_MB` | heap reservation in MiB (default 384, minimum 16)\n| `OC_GC_WORKERS` | mark and sweep worker count (default CPU count, maximum 16)\n| `OC_GC_STRESS` | collect every `n` allocation slow paths\n| `OC_GC_EVAC` | enable opportunistic evacuation (`1`)\n| `OC_GC_VERIFY` | run the heap verifier after each collection (`1`)\n| `OC_GC_CONSERVATIVE` | disable the conservative stack scan when set to `0`\n| `CC` | default C compiler used by the driver\n| `TCC` | TCC binary used by the JIT path\n|===\n\n`OC_THREADS` is not read by the current runtime.\n\n[[toolchain]]\n== 13. Toolchain and command line\n\n`ocelot` is the compiler driver. It loads modules, lexes, parses, checks, lowers to an internal\nIR, emits C, invokes the C compiler, and optionally runs the result.\n\n=== 13.1. Pipeline\n\n```\nsource → load `use` modules → lex (INDENT/DEDENT) → parse\n       → resolve names and `f(A)(B)` → typecheck, effects, and race checks\n       → monomorphise and static-evaluate → lower to IR\n       → emit C11 → cc -O0 (with runtime objects; pass `-opt:3` or\n         `-profile:release` for optimized runtime builds)\n```\n\nLoading and parsing happen once per module. The loader renames imported items and merges every\nmodule into one flat program before checking.\n\n=== 13.2. Commands\n\n[cols=\"1,3\",options=\"header\"]\n|===\n| command | effect\n| `ocelot file.oc` | same as `jit`: compile quickly and run\n| `jit` | compile and run, preferring `tcc` for single-threaded targets\n| `run` | compile and run\n| `build` | build an executable; use `-o:file` (or `-o file`) to name it\n| `test` | compile and run all `test` blocks\n| `prof` | compile, run, and profile every function; arguments after `--` (or after the file) are passed to the program\n| `emit-c` | print the generated C\n| `emit-ir` | print the lowered IR\n| `ast` | print the parsed syntax tree\n| `explain CODE` | print the long-form explanation for an error code\n| `fmt [file or dir]` | format a source file, a directory in place, or stdin with `-`; `-o -` writes stdout\n| `lint [file or dir]` | report lint findings as JSON\n| `doc [file or dir]` | write a static HTML documentation site; `-md` also writes Markdown\n| `ref` | write `OCELOT_LANGUAGE_REFERENCE.adoc` to the current directory\n| `lsp` | run the language server over stdin/stdout for editor integration\n| `doctor` | print compiler, host, memory, standard-library, C-toolchain, and Git information\n|===\n\n`build` writes its executable to `-o` when given; otherwise it places it inside the temporary\nbuild directory, which is deleted at the end unless `-keep` is used. `emit-c` and `emit-ir`\nprint to standard output and ignore `-o`.\n\n`lint` reports L001 for verbose matches, L002 for redundant `void` return types, and L003 for\nnested `Option`/`Result` matches that can use guard-style `else` unwrapping. `-fix` applies the\nsafe rewrites in place.\n\n`ref` reports the active standard library and writes a self-contained AsciiDoc reference. The\nfile begins with a document header and copies of this specification's chapters, followed by a\ngenerated chapter for every module under the active `ocelib`.\n\n=== 13.3. Flags\n\nAll flags use a single dash. Flags that take a value use a colon, for example `-cc:clang`.\n`-o` also accepts the detached form (`-o file`). Flags go before the file name. Builds use the\n`dev` profile (`-O0`) by default; runtime optimization is opt-in with `-profile:release` or\n`-opt:3`.\n\n[cols=\"1,3\",options=\"header\"]\n|===\n| flag | meaning\n| `-o:file`, `-o file` | output path for `build`\n| `-cc:compiler` | C compiler to invoke (default `$CC` or `cc`)\n| `-l:library` | link an extra system library\n| `-target:os/arch` | set the compile-time target facts and choose a PAL for the OS\n| `-src-target:os.arch` | emit a self-contained C source bundle for the target instead of building an executable\n| `-threads:backend` | force a PAL backend (`linux` or `none`)\n| `-parallel[:n]` | run test files in parallel with `n` workers (default: CPU count)\n| `-profile:name` | build profile: `dev` (default) or `release`\n| `-opt[:0-3]` | C optimization level; default `0`, bare `-opt` means `2`\n| `-native` | add `-march=native` to the C compiler\n| `-deterministic` | static chunking and ordered reductions\n| `-gc-verify` | build with the heap verifier enabled\n| `-prof` | instrument functions for profiling\n| `-diag:fmt` | `pretty` (default), `short`, or `json` diagnostics\n| `-ascii` | plain-ASCII diagnostic frames\n| `-color:mode` | `auto` (default), `always`, or `never`\n| `-errtrace` | accepted; reserved for fuller traces (no effect in this build)\n| `-werror` | promote warnings to errors (no warnings are currently emitted)\n| `-keep` | keep the generated C build directory\n| `-w` | write `fmt` output back to the source file\n| `-fix` | apply lint fixes in place\n| `-md` | also write Markdown documentation from `doc`\n| `-v`, `-version` | show the compiler version and embedded git commit\n| `-vv`, `-vvv` | show stage progress; `-vvv` emits one JSON line per stage\n|===\n\n`-target` does not pass an architecture flag to the C compiler. It changes `target.os` and\n`target.arch` for static evaluation and selects the PAL based on the OS component. `isize` and\n`usize` always follow the compiler host, not the requested target.\n\n[[c-backend]]\n=== 13.4. C backend\n\nEmitted C begins with the standard integer, boolean, size, string, and math headers plus\n`ocrt.h`. It defines the program's types and GC type-descriptor table, prototypes, functions, and\na `main` that initialises the runtime. Generics are fully monomorphised: every instantiation is a\nseparate C function or struct with a mangled name. Locals whose type contains references are\ndeclared `volatile` and registered in a precise root frame.\n\nThe mangling scheme is:\n\n* `sanitise(module) + \"__\" + \"fn_\" + sanitise(name)`, then `\"__\" + mangle(type)` for each type\n  argument. The module is the sanitised file stem.\n* A qualified reference `alias.item` becomes\n  `sanitise(module) + \"__mod_\" + sanitise(alias) + \"_fn_\" + sanitise(item)`.\n* Structs and enums use the same function-style prefix.\n* Outlined parallel helpers append `_par<n>`, `_reduce<n>`, or `_spawn<n>` to the enclosing\n  function's mangled name.\n\n[cols=\"1,2\",options=\"header\"]\n|===\n| source | C name in `hi.oc`\n| `fn main()` | `hi__fn_main`\n| `fn add(T)(a T, b T) T` at `i32` | `hi__fn_add__i32`\n| `use math` then `math.sqrt` | `hi__mod_math_fn_sqrt`\n| `Pair(i32, str)` | `hi__fn_Pair__i32__str`\n| `vec(f64)` | `vec_f64`\n| the first `par for` in `main` | `hi__fn_main_par0`\n|===\n\nThe C type mapping is direct: `str` is `oc_str` (`struct { const char *ptr; size_t len; }`),\n`cstr` is `const char*`, `rune` is `uint32_t`, `ref T` and `ptr(T)`\nare `T*`, `vec`/`slice`/`chan`/`atomic`/`lock`/`future` are runtime struct pointers, and a\nvalue-type declaration becomes a `struct` whose first field is a `uint64_t` GC header.\n\n[source,c]\n----\n#include \"ocrt.h\"\n\nstatic inline int32_t hi__fn_some_func(int32_t x) {\n    return x + 40;\n}\n\nint main(int argc, char** argv) {\n    oc_set_args(argc, argv);\n    oc_rt_init();\n    hi__fn_main();\n    oc_rt_shutdown();\n    return 0;\n}\n----\n\nA `par for` is lowered to an outlined body plus a context struct and a runtime call:\n\n[source,c]\n----\ntypedef struct { oc_vec* xs; } hi__fn_main__ctx0;\n\nstatic void hi__fn_main_par0(void* c, size_t lo, size_t hi) {\n    oc_vec* xs = ((hi__fn_main__ctx0*)c)->xs;\n    for (size_t i = lo; i < hi; i++) {\n        double v = sqrt((double)i);\n        oc_vec_set(xs, i, &v, sizeof v);\n    }\n}\n\noc_parallel_for(0, xs->len, OC_AUTO, hi__fn_main_par0, &ctx);\n----\n\n[[diagnostics]]\n== 14. Diagnostics\n\nDiagnostics are the compiler's user interface. They are structured data and can be rendered as\npretty multi-line frames, one-line compiler output, or JSON for editors.\n\n=== 14.1. Formats\n\n* `-diag pretty` (default) prints source frames with one primary span, secondary labels, notes,\n  and an optional `help` line.\n* `-diag short` prints `file:line:col: error: message`, suitable for quickfix lists and CI.\n* `-diag json` prints structured objects for editors and language servers.\n* `-ascii` replaces Unicode frame characters with `|`, `-`, and `^`.\n* `-color auto` enables colour only on a terminal; `always` and `never` override it.\n\n`ocelot explain CODE` prints a long-form explanation for a subset of codes: `E0277`, `E0308`,\n`E0401` through `E0405`, `E0412`, `E0414` through `E0417`, `E0421`, `E0423`, `E0424`, `E0425`,\nand `E0901`. Other codes, including `E0427` and the FSP diagnostics `E05xx`/`E06xx`, print a\nnotice that no long-form explanation exists. `-errtrace` is accepted but currently has no\neffect.\n\n=== 14.2. Design rules\n\n. Say what it is, where, and why, in that order. The headline is one sentence; labels carry the\n  explanation.\n. Label the declaration site and the use site where both are available.\n. Prefer a mechanical `help:` line where the fix is obvious.\n. Never expose generated C. Mangled names are demangled for the user.\n. Keep stable error codes so documentation and `explain` stay useful.\n. Degrade gracefully when colour or Unicode is unavailable.\n\n=== 14.3. Error codes\n\n[cols=\"1,3\",options=\"header\"]\n|===\n| code | meaning\n| `E0002` | tab in indentation\n| `E0003` | inconsistent dedent\n| `E0004` | malformed hexadecimal, binary, integer, or float literal\n| `E0005` | unterminated string literal\n| `E0006` | malformed, non-scalar, or unterminated rune literal; bad `\\u{}` escape\n| `E0007` | unexpected character\n| `E0100` | expected a token\n| `E0101` | expected an identifier or member name\n| `E0102` | malformed expression or type\n| `E0103` | parameter is missing a type\n| `E0200` | duplicate type, enum, or constant\n| `E0201` | unknown type\n| `E0202` | unknown name, function, builtin, or external function\n| `E0205` | bad program shape: no `main`, bad `main`, or top-level statements plus `main`\n| `E0206` | `main` must return nothing or an integer\n| `E0207` | constant depends on itself\n| `E0208` | initialiser is not a compile-time constant\n| `E0209` | wrong type-argument arity for `vec`, `Future`, `ptr`, `chan`, `atomic`, `lock`, `ref`\n| `E0211` | `Self` outside a trait implementation\n| `E0212` | wrong number of type arguments for a function, struct, or enum\n| `E0213` | could not infer all type arguments, or unbound instance generic\n| `E0214` | enum requires type arguments\n| `E0215` | enum has no such variant\n| `E0216` | payload variant used as a bare value\n| `E0277` | trait bound not satisfied\n| `E0300` | `var` needs a type or initialiser; `else` needs an initialiser\n| `E0301` | missing return value\n| `E0303` | `break` or `continue` outside a loop\n| `E0304` | assignment to an unknown variable\n| `E0305` | `range` expects one or two arguments\n| `E0306` | loop iterable is not `range(...)`\n| `E0307` | constant index out of range\n| `E0308` | type mismatch, unindexable value, or out-of-range literal\n| `E0309` | type has no such field or member\n| `E0310` | `alloc`/`alloc_uninit` replaced by `:mem.alloc`/`:mem.allocu`\n| `E0311` | generic function used as a value, or value is not callable\n| `E0313` | prelude builtin argument error\n| `E0314` | constructor arity or allocator restriction\n| `E0315` | no such method on a type\n| `E0316` | builtin method argument error\n| `E0317` | `make` on an enum expects one value argument\n| `E0318` | `make` expects a struct or enum type\n| `E0319` | struct constructor field count mismatch\n| `E0320` | list elements have different types\n| `E0321` | call or constructor arity mismatch; invalid constructor\n| `E0322` | struct constructor type-argument count mismatch\n| `E0323` | `?` on a non-`Result`, or error-type mismatch\n| `E0324` | `else` unwrapping a non-`Option`\n| `E0325` | `match` on a non-enum value\n| `E0326` | variant not found; invalid spread\n| `E0327` | pattern, pack-index, or spread error\n| `E0328` | variadic parameter mismatch; missing prelude enum or variant\n| `E0401` | cannot read a source file or module\n| `E0402` | qualified name is private or missing\n| `E0403` | module imported more than once\n| `E0404` | module imports itself\n| `E0405` | one module name refers to two files\n| `E0406` | `std` alone is reserved\n| `E0407` | cannot find the standard library\n| `E0412` | `par` body writes shared or unanalysable state, or cross-iteration read\n| `E0413` | reduction variable is not defined\n| `E0414` | `spawn` inside a parallel loop\n| `E0415` | `join` inside a parallel loop\n| `E0416` | nested parallel construct\n| `E0417` | runtime or external call in a `par for` body\n| `E0421` | `pure fn` performs an effect\n| `E0423` | future joined twice or used after join\n| `E0424` | `with` expects a `lock`\n| `E0425` | control flow escapes a `with` block\n| `E0426` | control flow escapes a `defer` block\n| `E0427` | spawned local future is not joined on every path\n| `E0501` | `pro` state path does not end in `go` or `stop`\n| `E0502` | statement after a transition on the same path\n| `E0503` | unknown `go` target or argument mismatch\n| `E0504` | waiting/step state body shape is invalid\n| `E0505` | `on` arms are missing, duplicated, or wrongly bound\n| `E0506` | waiting state does not account for a `recv` endpoint\n| `E0507` | endpoint misuse, escape, or use/close after close\n| `E0508` | unreachable `pro` state (warning)\n| `E0509` | duplicate channel `on` clause or more than one `after`\n| `E0510` | `on` channel element type is not an enum\n| `E0511` | bare `send` in a step state (warning)\n| `E0512` | conflicting dispositions for one channel\n| `E0513` | initial state has parameters\n| `E0514` | disallowed construct inside a `pro` state\n| `E0515` | duplicate state or parameter name\n| `E0516` | endpoint may be used or closed after a possible close (warning)\n| `E0601` | invalid group instance or callee\n| `E0602` | invalid group link\n| `E0603` | invalid boundary forwarding\n| `E0604` | reachable deadlock in group model\n| `E0605` | reachable send to stopped receiver\n| `E0606` | `:fsp.terminates()` violated\n| `E0607` | `:fsp.reachable()` or `:fsp.never()` violated\n| `E0608` | group state-space bound exceeded\n| `E0609` | unknown or invalid `check` target\n| `E0900` | `static if` condition is not constant\n| `E0901` | compile-time evaluation failed\n| `E0902` | `static for` requires a constant range\n| `E0903` | static assertion failed, non-constant static assert, or non-constant comprehension range\n| `E0904` | `:embed` path is not a string literal, or the file cannot be resolved or read\n|===\n\n[[appendix-absent]]\n== Appendix A. Deliberate omissions\n\nThe following constructs appear in earlier design sketches or in other languages but are not\npart of this implementation. The table gives the supported alternative.\n\n[cols=\"1,2\",options=\"header\"]\n|===\n| absent | alternative\n| `while` | `for cond:`\n| `loop` | `for:`\n| `unsafe` | raw `ptr(T)` and `extern`\n| `par unsafe for` | restructure the loop; the checker has no override\n| `new` | `make T(...)` for references, `T(...)` for values\n| `dyn Trait` | static dispatch through `inst` and monomorphisation\n| `impl` | `inst Trait of Type:`\n| `type X = Y` | declare a struct with the fields directly\n| default or named parameters | positional arguments and helper functions\n| tuple type | a `type` struct\n| string interpolation | `+`, `fmt.format`, or `fmt.to_text`\n| `a[i:j]` slicing | `vec.slice()` and index arithmetic\n| `..` ranges | `range(start, end)` in a loop header\n| `**`, `?:`, `++`, `--` | explicit calls and assignments\n| octal literals or numeric suffixes | hex/binary literals and `as`\n| `\\u{...}` in strings | write the character, or use a rune literal\n| `map`/`set` reserved words | `std/collections` types\n| `io` effect | only `pure` is tracked\n| `static error(...)` | `static assert false`\n| `never` as a written type | omit the return type, or use `panic()`\n| array type syntax | infer array values from literals or comprehensions\n|===\n\n== Appendix B. Grammar summary\n\nThis is a compact summary of the accepted surface grammar; it is not a parser specification.\n\n[source,text]\n----\nmodule        := { item | statement }\nitem          := { annotation } (use | const | const_block | type_decl | enum_decl\n               | trait_decl | inst_decl | extern_decl | fn_decl | test_decl | static_if)\nannotation    := \"[\" ident { \",\" ident } [\",\"] \"]\"\nuse           := (\"use\" | \"import\") (path | string)\nconst         := [\"export\"] \"const\" ident [type] \"=\" expr\nconst_block   := [\"export\"] \"const\" \":\" INDENT { ident [type] \"=\" expr } DEDENT\ntype_decl     := [\"export\"] \"type\" ident [generic_params] \":\" INDENT { ident type } DEDENT\nenum_decl     := [\"export\"] \"enum\" ident [generic_params] \":\" INDENT { ident [ \"(\" type \")\" ] } DEDENT\ntrait_decl    := [\"export\"] \"trait\" ident [generic_params] \":\" INDENT { method_decl } DEDENT\ninst_decl     := \"inst\" qualified_ident \"of\" type [where] \":\" INDENT { method_decl } DEDENT\nextern_decl   := \"extern\" [string] [\"from\" string]\n                 (\"fn\" ... | \":\" INDENT { \"fn\" ... } DEDENT)\nfn_decl       := { annotation } [\"export\"] [\"pure\" | \"static\"] \"fn\" ident [generic_params]\n                 \"(\" params \")\" [type] [where] (\":\" block | (\"=>\" | \"->\") expr)\ntest_decl     := \"test\" (string | ident) \":\" block\nstatement     := var_decl | var_block | assignment | return | if_stmt | for_stmt\n               | match_stmt | par_stmt | with_stmt | defer_stmt | static_stmt\n               | assert_stmt | \"break\" | \"continue\" | \"pass\" | \"task\" \":\" expr | expr\nvar_decl      := \"var\" ident [type] [\"=\" expr] [\"else\" \":\" block]\nvar_block     := \"var\" \":\" INDENT { ident [type] [\"=\" expr] } DEDENT\nif_stmt       := \"if\" expr \":\" block { \"elif\" expr \":\" block } [\"else\" \":\" block]\nfor_stmt      := \"for\" [ident \"in\"] expr \":\" block\npar_stmt      := \"par\" \"for\" ident \"in\" expr [\"reduce\" \"(\" op \":\" ident \")\"] \":\" block\n               | \"par\" \":\" block\nmatch_stmt    := \"match\" expr \":\" INDENT { pattern \":\" block } DEDENT\nwith_stmt     := \"with\" expr \"as\" ident \":\" block\ndefer_stmt    := \"defer\" (statement | \":\" block)\nstatic_stmt   := (\"static\" | \"comptime\") (\"if\" | \"for\" | \"assert\" | expr)\nexpr          := precedence climbing over the operators in §4.1\n----\n\n== Appendix C. Glossary\n\n[cols=\"1,3\"]\n|===\n| term | meaning\n| *block* | an indented sequence of statements introduced by `:`\n| *builtin* | a name resolved by the compiler, written `:ns.name`\n| *CTFE* | compile-time function evaluation (<<ctfe>>)\n| *effect* | an observable action; `pure` forbids all of them\n| *future* | the value returned by `spawn`, consumed by `join`\n| *mangle* | the deterministic C name for a module-qualified or generic item\n| *monomorphise* | emit a separate C function or type for each instantiation\n| *PAL* | platform abstraction layer; the only OS-specific C\n| *prelude* | declarations always in scope (`Option`, `Result`, `Err`, `Future`, builtins)\n| *reduction* | a `par for` accumulation into a named variable\n| *rune* | a Unicode scalar value\n| *traced* | known to the collector and scanned for references\n|===\n", 95995 });
   v1 = main__mod_string_fn_lines(v0);
   v3 = v1->len;
   v2 = v3;
@@ -136219,7 +134554,7 @@ b3:;
   goto b1;
 b4:;
   v15 = (uintptr_t)0;
-  v16 = oc_vec_new(sizeof(uint8_t), 806, v15);
+  v16 = oc_vec_new(sizeof(uint8_t), 801, v15);
   v17 = v1->len;
   v18 = v2;
   goto b8;
@@ -136469,7 +134804,7 @@ static main__fn_Result__str__main__fn_Err main__mod_doc_fn_library_reference_ado
   oc_root_push(&__oc_rf, __oc_roots, 56);
   v0 = a0;
   v2 = (uintptr_t)0;
-  v3 = oc_vec_new(sizeof(main__mod_doc_fn_DocModule*), 839, v2);
+  v3 = oc_vec_new(sizeof(main__mod_doc_fn_DocModule*), 836, v2);
   v1 = v3;
   v4 = main__mod_doc_fn_collect_modules(v0);
   v5 = v4.tag;
@@ -136484,7 +134819,7 @@ b1:;
   v14 = main__mod_doc_fn_sort_modules(v1);
   v1 = v14;
   v15 = (uintptr_t)0;
-  v16 = oc_vec_new(sizeof(uint8_t), 806, v15);
+  v16 = oc_vec_new(sizeof(uint8_t), 801, v15);
   v17 = ((oc_str){ "[[standard-library]]\n== Standard Library\n\n", 42 });
   v86 = (uintptr_t)42;
   (void)oc_vec_append_bytes(v16, v17, v86);
@@ -137201,7 +135536,7 @@ b1:;
   return v7;
 b3:;
   v9 = (uintptr_t)0;
-  v10 = oc_vec_new(sizeof(oc_str), 805, v9);
+  v10 = oc_vec_new(sizeof(oc_str), 800, v9);
   v8 = v10;
   v277 = oc_fs_is_dir(v0);
   if (v277) {
@@ -137285,7 +135620,7 @@ b17:;
   v35 = main__mod_doc_fn_sort_strings(v8);
   v8 = v35;
   v36 = (uintptr_t)0;
-  v37 = oc_vec_new(sizeof(main__mod_doc_fn_DocModule*), 839, v36);
+  v37 = oc_vec_new(sizeof(main__mod_doc_fn_DocModule*), 836, v36);
   v38 = main__mod_util_fn_map_new__i32();
   v40 = (uintptr_t)0;
   v41 = v8->len;
@@ -137377,10 +135712,10 @@ b30:;
   v77 = main__mod_doc_fn_line_index_from_skeleton(v75, v49);
   v76 = v77;
   v79 = (uintptr_t)0;
-  v80 = oc_vec_new(sizeof(main__mod_doc_fn_HeaderInfo*), 840, v79);
+  v80 = oc_vec_new(sizeof(main__mod_doc_fn_HeaderInfo*), 837, v79);
   v78 = v80;
   v82 = (uintptr_t)0;
-  v83 = oc_vec_new(sizeof(main__mod_doc_fn_DocItem*), 841, v82);
+  v83 = oc_vec_new(sizeof(main__mod_doc_fn_DocItem*), 838, v82);
   v81 = v83;
   v84 = main__mod_doc_fn_doc_parse_fast(v75, v49, v76, v81, v78);
   v85 = (bool)(!v84);
@@ -137391,7 +135726,7 @@ b30:;
   }
 b31:;
   v280 = (uintptr_t)0;
-  v281 = oc_vec_new(sizeof(main__mod_diag_fn_Diagnostic*), 800, v280);
+  v281 = oc_vec_new(sizeof(main__mod_diag_fn_Diagnostic*), 811, v280);
   v282 = (main__mod_diag_fn_Diags*)oc_alloc(42);
   v282->items = v281;
   v86 = v282;
@@ -137419,13 +135754,13 @@ b33:;
   v143 = v141->len;
   v144 = (uintptr_t)2;
   v145 = (uintptr_t)(v143 + v144);
-  v146 = oc_vec_new(sizeof(oc_str), 805, v145);
+  v146 = oc_vec_new(sizeof(oc_str), 800, v145);
   v147 = (uintptr_t)0;
   v148 = v147;
   goto b44;
 b34:;
   v283 = (uintptr_t)0;
-  v284 = oc_vec_new(sizeof(main__mod_diag_fn_Diagnostic*), 800, v283);
+  v284 = oc_vec_new(sizeof(main__mod_diag_fn_Diagnostic*), 811, v283);
   v285 = (main__mod_diag_fn_Diags*)oc_alloc(42);
   v285->items = v284;
   v86 = v285;
@@ -137447,10 +135782,10 @@ b36:;
   }
 b37:;
   v103 = (uintptr_t)0;
-  v104 = oc_vec_new(sizeof(oc_str), 805, v103);
+  v104 = oc_vec_new(sizeof(oc_str), 800, v103);
   if (v104->len == v104->cap) oc_vec_push(v104, (const void *)&v45, sizeof(oc_str)); else ((oc_str*)((char*)v104->data + OC_HEADER_SIZE))[v104->len++] = v45;
   v106 = (uintptr_t)0;
-  v107 = oc_vec_new(sizeof(oc_str), 805, v106);
+  v107 = oc_vec_new(sizeof(oc_str), 800, v106);
   if (v107->len == v107->cap) oc_vec_push(v107, (const void *)&v49, sizeof(oc_str)); else ((oc_str*)((char*)v107->data + OC_HEADER_SIZE))[v107->len++] = v49;
   v109 = (uintptr_t)0;
   v111 = &((main__mod_diag_fn_Diags*)v86)->items;
@@ -137460,10 +135795,10 @@ b37:;
   goto b40;
 b39:;
   v130 = (uintptr_t)0;
-  v131 = oc_vec_new(sizeof(main__mod_doc_fn_HeaderInfo*), 840, v130);
+  v131 = oc_vec_new(sizeof(main__mod_doc_fn_HeaderInfo*), 837, v130);
   v78 = v131;
   v132 = (uintptr_t)0;
-  v133 = oc_vec_new(sizeof(main__mod_doc_fn_DocItem*), 841, v132);
+  v133 = oc_vec_new(sizeof(main__mod_doc_fn_DocItem*), 838, v132);
   v81 = v133;
   v134 = (int32_t)0;
   v135 = (main__mod_doc_fn_Counter*)oc_alloc(88);
@@ -137521,7 +135856,7 @@ b45:;
   v148 = v153;
   goto b44;
 b47:;
-  v154 = oc_vec_new(sizeof(bool), 842, v145);
+  v154 = oc_vec_new(sizeof(bool), 839, v145);
   v155 = (uintptr_t)0;
   v156 = v155;
   goto b48;
@@ -137541,7 +135876,7 @@ b49:;
   goto b48;
 b51:;
   v162 = (uintptr_t)0;
-  v163 = oc_vec_new(sizeof(oc_str), 805, v162);
+  v163 = oc_vec_new(sizeof(oc_str), 800, v162);
   v164 = (uintptr_t)0;
   v165 = v139->len;
   v166 = v164;
@@ -137571,7 +135906,7 @@ b54:;
 b55:;
   (void)main__mod_doc_fn_apply_docs(v81, v146, v154);
   v240 = (uintptr_t)0;
-  v241 = oc_vec_new(sizeof(oc_str), 805, v240);
+  v241 = oc_vec_new(sizeof(oc_str), 800, v240);
   v243 = ((oc_str){ "", 0 });
   v242 = v243;
   v245 = ((oc_str){ "", 0 });
@@ -137923,7 +136258,7 @@ static main__fn_Result__vec_str__main__fn_Err main__mod_doc_fn_list_doc_files(oc
   oc_root_push(&__oc_rf, __oc_roots, 13);
   v0 = a0;
   v1 = (uintptr_t)0;
-  v2 = oc_vec_new(sizeof(oc_str), 805, v1);
+  v2 = oc_vec_new(sizeof(oc_str), 800, v1);
   v3 = main__mod_doc_fn_collect_doc_files(v0, v2);
   v4 = v3.tag;
   v5 = (int32_t)0;
@@ -138106,7 +136441,7 @@ static main__fn_Result__bool__main__fn_Err main__mod_doc_fn_collect_doc_files(oc
   v0 = a0;
   v1 = a1;
   v3 = (uintptr_t)0;
-  v4 = oc_vec_new(sizeof(oc_str), 805, v3);
+  v4 = oc_vec_new(sizeof(oc_str), 800, v3);
   v2 = v4;
   v5 = main__mod_common_fn_list_dir_entries(v0);
   v6 = v5.tag;
@@ -138341,7 +136676,7 @@ static main__fn_Result__vec_str__main__fn_Err main__mod_common_fn_list_dir_entri
   oc_root_push(&__oc_rf, __oc_roots, 12);
   v0 = a0;
   v1 = (uintptr_t)0;
-  v2 = oc_vec_new(sizeof(oc_str), 805, v1);
+  v2 = oc_vec_new(sizeof(oc_str), 800, v1);
   v3 = oc_fs_list_dir(v0);
   v4 = (uint8_t**)0;
   v5 = (v3 == v4);
@@ -138771,7 +137106,7 @@ static oc_str main__mod_common_fn_cstr_to_str(uint8_t* a0) {
   oc_root_push(&__oc_rf, __oc_roots, 2);
   v0 = a0;
   v1 = (uintptr_t)0;
-  v2 = oc_vec_new(sizeof(uint8_t), 806, v1);
+  v2 = oc_vec_new(sizeof(uint8_t), 801, v1);
   v3 = main__mod_common_fn_cstr_len(v0);
   v4 = (uintptr_t)0;
   v5 = v4;
@@ -138883,7 +137218,7 @@ static oc_vec* main__mod_common_fn_sort_strings(oc_vec* a0) {
   oc_root_push(&__oc_rf, __oc_roots, 6);
   v0 = a0;
   v1 = (uintptr_t)0;
-  v2 = oc_vec_new(sizeof(oc_str), 805, v1);
+  v2 = oc_vec_new(sizeof(oc_str), 800, v1);
   v3 = (uintptr_t)0;
   v4 = v0->len;
   v5 = v3;
@@ -139118,7 +137453,7 @@ static oc_vec* main__mod_doc_fn_sort_strings(oc_vec* a0) {
   oc_root_push(&__oc_rf, __oc_roots, 6);
   v0 = a0;
   v1 = (uintptr_t)0;
-  v2 = oc_vec_new(sizeof(oc_str), 805, v1);
+  v2 = oc_vec_new(sizeof(oc_str), 800, v1);
   v3 = (uintptr_t)0;
   v4 = v0->len;
   v5 = v3;
@@ -139616,7 +137951,7 @@ static oc_str main__mod_doc_fn_slugify(oc_str a0) {
   oc_root_push(&__oc_rf, __oc_roots, 3);
   v0 = a0;
   v1 = (uintptr_t)0;
-  v2 = oc_vec_new(sizeof(uint8_t), 806, v1);
+  v2 = oc_vec_new(sizeof(uint8_t), 801, v1);
   v4 = false;
   v3 = v4;
   v5 = (uint8_t *)v0.ptr;
@@ -140080,11 +138415,11 @@ static main__mod_doc_fn_Skeleton* main__mod_doc_fn_build_skeleton(oc_str a0) {
   v3 = (v1 <= 0xffffffffULL && v2 <= 0xffffffffULL) ? (uintptr_t)((uint32_t)v1 / (uint32_t)v2) : (uintptr_t)(v1 / v2);
   v4 = (uintptr_t)64;
   v5 = (uintptr_t)(v3 + v4);
-  v6 = oc_vec_new(sizeof(uint8_t), 806, v5);
+  v6 = oc_vec_new(sizeof(uint8_t), 801, v5);
   v6->len = 0;
   v8 = ((oc_str){ "", 0 });
   v9 = (uintptr_t)0;
-  v10 = oc_vec_new(sizeof(int32_t), 803, v9);
+  v10 = oc_vec_new(sizeof(int32_t), 802, v9);
   v11 = (main__mod_doc_fn_Skeleton*)oc_alloc(81);
   v11->text = v8;
   v11->lines = v10;
@@ -144075,7 +142410,7 @@ static main__mod_doc_fn_LineIndex* main__mod_doc_fn_line_index_from_skeleton(mai
   v0 = a0;
   v1 = a1;
   v2 = (uintptr_t)0;
-  v3 = oc_vec_new(sizeof(int32_t), 803, v2);
+  v3 = oc_vec_new(sizeof(int32_t), 802, v2);
   v4 = (int32_t)0;
   if (v3->len == v3->cap) oc_vec_push(v3, (const void *)&v4, sizeof(int32_t)); else ((int32_t*)((char*)v3->data + OC_HEADER_SIZE))[v3->len++] = v4;
   v7 = &((main__mod_doc_fn_Skeleton*)v0)->text;
@@ -144109,7 +142444,7 @@ b3:;
   goto b1;
 b4:;
   v23 = (uintptr_t)0;
-  v24 = oc_vec_new(sizeof(int32_t), 803, v23);
+  v24 = oc_vec_new(sizeof(int32_t), 802, v23);
   v25 = (int32_t)0;
   if (v24->len == v24->cap) oc_vec_push(v24, (const void *)&v25, sizeof(int32_t)); else ((int32_t*)((char*)v24->data + OC_HEADER_SIZE))[v24->len++] = v25;
   v27 = (uint8_t *)v1.ptr;
@@ -144233,13 +142568,13 @@ static bool main__mod_doc_fn_doc_parse_fast(main__mod_doc_fn_Skeleton* a0, oc_st
   v5 = *(oc_str*)v6;
   v7 = main__mod_doc_fn_doc_lex_new(v5);
   v8 = (uintptr_t)0;
-  v9 = oc_vec_new(sizeof(uint8_t), 806, v8);
+  v9 = oc_vec_new(sizeof(uint8_t), 801, v8);
   v10 = (uintptr_t)0;
-  v11 = oc_vec_new(sizeof(uint8_t), 806, v10);
+  v11 = oc_vec_new(sizeof(uint8_t), 801, v10);
   v12 = (uintptr_t)0;
-  v13 = oc_vec_new(sizeof(uint8_t), 806, v12);
+  v13 = oc_vec_new(sizeof(uint8_t), 801, v12);
   v14 = (uintptr_t)0;
-  v15 = oc_vec_new(sizeof(uint8_t), 806, v14);
+  v15 = oc_vec_new(sizeof(uint8_t), 801, v14);
   v16 = (main__mod_doc_fn_DocFast*)oc_alloc(87);
   v16->lx = v7;
   v16->li = v2;
@@ -144326,7 +142661,7 @@ static main__mod_doc_fn_DocLex* main__mod_doc_fn_doc_lex_new(oc_str a0) {
   v8 = true;
   v9 = (int32_t)0;
   v10 = (uintptr_t)0;
-  v11 = oc_vec_new(sizeof(int32_t), 803, v10);
+  v11 = oc_vec_new(sizeof(int32_t), 802, v10);
   v12 = (int32_t)0;
   v13 = (main__mod_doc_fn_DocLex*)oc_alloc(86);
   v13->src = v0;
@@ -147048,7 +145383,7 @@ static oc_str main__mod_doc_fn_dt_parse_annotations(main__mod_doc_fn_DocLex* a0)
   oc_root_push(&__oc_rf, __oc_roots, 12);
   v0 = a0;
   v1 = (uintptr_t)0;
-  v2 = oc_vec_new(sizeof(oc_str), 805, v1);
+  v2 = oc_vec_new(sizeof(oc_str), 800, v1);
   goto b2;
 b2:;
   (void)main__mod_doc_fn_dt_skip_newlines(v0);
@@ -148448,7 +146783,7 @@ b51:;
   v176 = (uintptr_t)(v174 + v175);
   v177 = (size_t)v100.len;
   v178 = (uintptr_t)(v176 + v177);
-  v179 = oc_vec_new(sizeof(uint8_t), 806, v178);
+  v179 = oc_vec_new(sizeof(uint8_t), 801, v178);
   v179->len = 0;
   v181 = ((oc_str){ "", 0 });
   v182 = oc_str_eq(v1, v181);
@@ -148692,14 +147027,14 @@ b102:;
   (void)main__mod_doc_fn_dt_push_header(v0, v14, v108);
   v217 = ((oc_str){ "function", 8 });
   v218 = (uintptr_t)0;
-  v219 = oc_vec_new(sizeof(oc_str), 805, v218);
+  v219 = oc_vec_new(sizeof(oc_str), 800, v218);
   v220 = (uintptr_t)0;
-  v221 = oc_vec_new(sizeof(oc_str), 805, v220);
+  v221 = oc_vec_new(sizeof(oc_str), 800, v220);
   v222 = (uintptr_t)0;
-  v223 = oc_vec_new(sizeof(oc_str), 805, v222);
+  v223 = oc_vec_new(sizeof(oc_str), 800, v222);
   v224 = false;
   v225 = (uintptr_t)0;
-  v226 = oc_vec_new(sizeof(main__mod_doc_fn_DocItem*), 841, v225);
+  v226 = oc_vec_new(sizeof(main__mod_doc_fn_DocItem*), 838, v225);
   v227 = (bool)(!v2);
   if (v227) {
     goto b104;
@@ -149104,9 +147439,9 @@ b1:;
 b3:;
   (void)main__mod_doc_fn_doc_lex_next(v0);
   v9 = (uintptr_t)0;
-  v10 = oc_vec_new(sizeof(int32_t), 803, v9);
+  v10 = oc_vec_new(sizeof(int32_t), 802, v9);
   v11 = (uintptr_t)0;
-  v12 = oc_vec_new(sizeof(int32_t), 803, v11);
+  v12 = oc_vec_new(sizeof(int32_t), 802, v11);
   v14 = (int32_t)0;
   v13 = v14;
   v16 = (int32_t)0;
@@ -151136,7 +149471,7 @@ static oc_str main__mod_doc_fn_dt_parse_where(main__mod_doc_fn_DocLex* a0) {
   oc_root_push(&__oc_rf, __oc_roots, 25);
   v0 = a0;
   v1 = (uintptr_t)0;
-  v2 = oc_vec_new(sizeof(uint8_t), 806, v1);
+  v2 = oc_vec_new(sizeof(uint8_t), 801, v1);
   v3 = ((oc_str){ "where", 5 });
   v4 = main__mod_doc_fn_dt_word(v0, v3);
   v5 = (bool)(!v4);
@@ -151200,7 +149535,7 @@ b13:;
 b15:;
   (void)main__mod_doc_fn_doc_lex_next(v0);
   v25 = (uintptr_t)0;
-  v26 = oc_vec_new(sizeof(uint8_t), 806, v25);
+  v26 = oc_vec_new(sizeof(uint8_t), 801, v25);
   v27 = ((oc_str){ "fn", 2 });
   v28 = main__mod_doc_fn_dt_word(v0, v27);
   if (v28) {
@@ -151890,7 +150225,7 @@ b12:;
   v49 = v47->len;
   v50 = (uintptr_t)2;
   v51 = (uintptr_t)(v49 + v50);
-  v52 = oc_vec_new(sizeof(uint8_t), 806, v51);
+  v52 = oc_vec_new(sizeof(uint8_t), 801, v51);
   v52->len = 0;
   v54 = (uint8_t)40u;
   if (v52->len == v52->cap) oc_vec_push(v52, (const void *)&v54, sizeof(uint8_t)); else ((uint8_t*)((char*)v52->data + OC_HEADER_SIZE))[v52->len++] = v54;
@@ -151939,9 +150274,9 @@ b19:;
 b21:;
   (void)main__mod_doc_fn_doc_lex_next(v4);
   v79 = (uintptr_t)0;
-  v80 = oc_vec_new(sizeof(oc_str), 805, v79);
+  v80 = oc_vec_new(sizeof(oc_str), 800, v79);
   v81 = (uintptr_t)0;
-  v82 = oc_vec_new(sizeof(oc_str), 805, v81);
+  v82 = oc_vec_new(sizeof(oc_str), 800, v81);
   v84 = (int32_t)0;
   v83 = v84;
   goto b23;
@@ -151966,10 +150301,10 @@ b25:;
   v136 = oc_str_concat(v135, v19);
   v137 = ((oc_str){ "type", 4 });
   v138 = (uintptr_t)0;
-  v139 = oc_vec_new(sizeof(oc_str), 805, v138);
+  v139 = oc_vec_new(sizeof(oc_str), 800, v138);
   v140 = false;
   v141 = (uintptr_t)0;
-  v142 = oc_vec_new(sizeof(main__mod_doc_fn_DocItem*), 841, v141);
+  v142 = oc_vec_new(sizeof(main__mod_doc_fn_DocItem*), 838, v141);
   v143 = (bool)(!v2);
   v144 = ((oc_str){ "", 0 });
   v145 = (main__mod_doc_fn_DocItem*)oc_alloc(80);
@@ -152041,7 +150376,7 @@ b36:;
   if (v80->len == v80->cap) oc_vec_push(v80, (const void *)&v110, sizeof(oc_str)); else ((oc_str*)((char*)v80->data + OC_HEADER_SIZE))[v80->len++] = v110;
   (void)main__mod_doc_fn_doc_lex_next(v4);
   v113 = (uintptr_t)16;
-  v114 = oc_vec_new(sizeof(uint8_t), 806, v113);
+  v114 = oc_vec_new(sizeof(uint8_t), 801, v113);
   v114->len = 0;
   v116 = main__mod_doc_fn_dt_type_into(v4, v114);
   v117 = (bool)(!v116);
@@ -152520,7 +150855,7 @@ b12:;
   v49 = v47->len;
   v50 = (uintptr_t)2;
   v51 = (uintptr_t)(v49 + v50);
-  v52 = oc_vec_new(sizeof(uint8_t), 806, v51);
+  v52 = oc_vec_new(sizeof(uint8_t), 801, v51);
   v52->len = 0;
   v54 = (uint8_t)40u;
   if (v52->len == v52->cap) oc_vec_push(v52, (const void *)&v54, sizeof(uint8_t)); else ((uint8_t*)((char*)v52->data + OC_HEADER_SIZE))[v52->len++] = v54;
@@ -152569,9 +150904,9 @@ b19:;
 b21:;
   (void)main__mod_doc_fn_doc_lex_next(v4);
   v79 = (uintptr_t)0;
-  v80 = oc_vec_new(sizeof(oc_str), 805, v79);
+  v80 = oc_vec_new(sizeof(oc_str), 800, v79);
   v81 = (uintptr_t)0;
-  v82 = oc_vec_new(sizeof(oc_str), 805, v81);
+  v82 = oc_vec_new(sizeof(oc_str), 800, v81);
   v84 = (int32_t)0;
   v83 = v84;
   goto b23;
@@ -152596,10 +150931,10 @@ b25:;
   v148 = oc_str_concat(v147, v19);
   v149 = ((oc_str){ "enum", 4 });
   v150 = (uintptr_t)0;
-  v151 = oc_vec_new(sizeof(oc_str), 805, v150);
+  v151 = oc_vec_new(sizeof(oc_str), 800, v150);
   v152 = false;
   v153 = (uintptr_t)0;
-  v154 = oc_vec_new(sizeof(main__mod_doc_fn_DocItem*), 841, v153);
+  v154 = oc_vec_new(sizeof(main__mod_doc_fn_DocItem*), 838, v153);
   v155 = (bool)(!v2);
   v156 = ((oc_str){ "", 0 });
   v157 = (main__mod_doc_fn_DocItem*)oc_alloc(80);
@@ -152681,7 +151016,7 @@ b36:;
 b37:;
   (void)main__mod_doc_fn_doc_lex_next(v4);
   v117 = (uintptr_t)16;
-  v118 = oc_vec_new(sizeof(uint8_t), 806, v117);
+  v118 = oc_vec_new(sizeof(uint8_t), 801, v117);
   v118->len = 0;
   v120 = main__mod_doc_fn_dt_type_into(v4, v118);
   v121 = (bool)(!v120);
@@ -152996,7 +151331,7 @@ b4:;
   }
 b6:;
   v62 = (uintptr_t)0;
-  v63 = oc_vec_new(sizeof(main__mod_doc_fn_DocItem*), 841, v62);
+  v63 = oc_vec_new(sizeof(main__mod_doc_fn_DocItem*), 838, v62);
   v64 = (bool)(!v2);
   v65 = main__mod_doc_fn_dt_parse_methods(v0, v63, v64);
   v66 = (bool)(!v65);
@@ -153032,7 +151367,7 @@ b12:;
   v49 = v47->len;
   v50 = (uintptr_t)2;
   v51 = (uintptr_t)(v49 + v50);
-  v52 = oc_vec_new(sizeof(uint8_t), 806, v51);
+  v52 = oc_vec_new(sizeof(uint8_t), 801, v51);
   v52->len = 0;
   v54 = (uint8_t)40u;
   if (v52->len == v52->cap) oc_vec_push(v52, (const void *)&v54, sizeof(uint8_t)); else ((uint8_t*)((char*)v52->data + OC_HEADER_SIZE))[v52->len++] = v54;
@@ -153077,11 +151412,11 @@ b18:;
   (void)main__mod_doc_fn_dt_push_header(v0, v10, v68);
   v84 = ((oc_str){ "trait", 5 });
   v85 = (uintptr_t)0;
-  v86 = oc_vec_new(sizeof(oc_str), 805, v85);
+  v86 = oc_vec_new(sizeof(oc_str), 800, v85);
   v87 = (uintptr_t)0;
-  v88 = oc_vec_new(sizeof(oc_str), 805, v87);
+  v88 = oc_vec_new(sizeof(oc_str), 800, v87);
   v89 = (uintptr_t)0;
-  v90 = oc_vec_new(sizeof(oc_str), 805, v89);
+  v90 = oc_vec_new(sizeof(oc_str), 800, v89);
   v91 = false;
   v92 = (bool)(!v2);
   v93 = ((oc_str){ "", 0 });
@@ -153643,7 +151978,7 @@ b10:;
 b12:;
   (void)main__mod_doc_fn_doc_lex_next(v2);
   v36 = (uintptr_t)16;
-  v37 = oc_vec_new(sizeof(uint8_t), 806, v36);
+  v37 = oc_vec_new(sizeof(uint8_t), 801, v36);
   v37->len = 0;
   v39 = main__mod_doc_fn_dt_type_into(v2, v37);
   v40 = (bool)(!v39);
@@ -153679,7 +152014,7 @@ b16:;
   }
 b18:;
   v51 = (uintptr_t)0;
-  v52 = oc_vec_new(sizeof(main__mod_doc_fn_DocItem*), 841, v51);
+  v52 = oc_vec_new(sizeof(main__mod_doc_fn_DocItem*), 838, v51);
   v53 = false;
   v54 = main__mod_doc_fn_dt_parse_methods(v0, v52, v53);
   v55 = (bool)(!v54);
@@ -153743,11 +152078,11 @@ b30:;
   v81 = oc_str_concat(v15, v80);
   v82 = oc_str_concat(v81, v42);
   v83 = (uintptr_t)0;
-  v84 = oc_vec_new(sizeof(oc_str), 805, v83);
+  v84 = oc_vec_new(sizeof(oc_str), 800, v83);
   v85 = (uintptr_t)0;
-  v86 = oc_vec_new(sizeof(oc_str), 805, v85);
+  v86 = oc_vec_new(sizeof(oc_str), 800, v85);
   v87 = (uintptr_t)0;
-  v88 = oc_vec_new(sizeof(oc_str), 805, v87);
+  v88 = oc_vec_new(sizeof(oc_str), 800, v87);
   v89 = false;
   v90 = false;
   v91 = ((oc_str){ "", 0 });
@@ -153980,7 +152315,7 @@ b9:;
   }
 b10:;
   v37 = (uintptr_t)16;
-  v38 = oc_vec_new(sizeof(uint8_t), 806, v37);
+  v38 = oc_vec_new(sizeof(uint8_t), 801, v37);
   v38->len = 0;
   v40 = main__mod_doc_fn_dt_type_into(v4, v38);
   v41 = (bool)(!v40);
@@ -154028,14 +152363,14 @@ b21:;
   (void)main__mod_doc_fn_dt_push_header(v0, v10, v53);
   v55 = ((oc_str){ "constant", 8 });
   v56 = (uintptr_t)0;
-  v57 = oc_vec_new(sizeof(oc_str), 805, v56);
+  v57 = oc_vec_new(sizeof(oc_str), 800, v56);
   v58 = (uintptr_t)0;
-  v59 = oc_vec_new(sizeof(oc_str), 805, v58);
+  v59 = oc_vec_new(sizeof(oc_str), 800, v58);
   v60 = (uintptr_t)0;
-  v61 = oc_vec_new(sizeof(oc_str), 805, v60);
+  v61 = oc_vec_new(sizeof(oc_str), 800, v60);
   v62 = false;
   v63 = (uintptr_t)0;
-  v64 = oc_vec_new(sizeof(main__mod_doc_fn_DocItem*), 841, v63);
+  v64 = oc_vec_new(sizeof(main__mod_doc_fn_DocItem*), 838, v63);
   v65 = (bool)(!v2);
   v66 = ((oc_str){ "", 0 });
   v67 = (main__mod_doc_fn_DocItem*)oc_alloc(80);
@@ -154663,7 +152998,7 @@ b45:;
   }
 b46:;
   v119 = (uintptr_t)16;
-  v120 = oc_vec_new(sizeof(uint8_t), 806, v119);
+  v120 = oc_vec_new(sizeof(uint8_t), 801, v119);
   v120->len = 0;
   v122 = main__mod_doc_fn_dt_type_into(v4, v120);
   v123 = (bool)(!v122);
@@ -154725,14 +153060,14 @@ b57:;
   (void)main__mod_doc_fn_dt_push_header(v0, v10, v148);
   v150 = ((oc_str){ "external function", 17 });
   v151 = (uintptr_t)0;
-  v152 = oc_vec_new(sizeof(oc_str), 805, v151);
+  v152 = oc_vec_new(sizeof(oc_str), 800, v151);
   v153 = (uintptr_t)0;
-  v154 = oc_vec_new(sizeof(oc_str), 805, v153);
+  v154 = oc_vec_new(sizeof(oc_str), 800, v153);
   v155 = (uintptr_t)0;
-  v156 = oc_vec_new(sizeof(oc_str), 805, v155);
+  v156 = oc_vec_new(sizeof(oc_str), 800, v155);
   v157 = false;
   v158 = (uintptr_t)0;
-  v159 = oc_vec_new(sizeof(main__mod_doc_fn_DocItem*), 841, v158);
+  v159 = oc_vec_new(sizeof(main__mod_doc_fn_DocItem*), 838, v158);
   v160 = (bool)(!v2);
   v161 = ((oc_str){ "", 0 });
   v162 = (main__mod_doc_fn_DocItem*)oc_alloc(80);
@@ -155351,7 +153686,7 @@ static main__mod_doc_fn_LineIndex* main__mod_doc_fn_line_index_new(oc_str a0) {
   oc_root_push(&__oc_rf, __oc_roots, 3);
   v0 = a0;
   v1 = (uintptr_t)0;
-  v2 = oc_vec_new(sizeof(int32_t), 803, v1);
+  v2 = oc_vec_new(sizeof(int32_t), 802, v1);
   v3 = (int32_t)0;
   if (v2->len == v2->cap) oc_vec_push(v2, (const void *)&v3, sizeof(int32_t)); else ((int32_t*)((char*)v2->data + OC_HEADER_SIZE))[v2->len++] = v3;
   v5 = (uint8_t *)v0.ptr;
@@ -156482,7 +154817,7 @@ static oc_vec* main__mod_doc_fn_build_items(oc_vec* a0, oc_str a1, main__mod_doc
   v3 = a3;
   v4 = a4;
   v5 = (uintptr_t)0;
-  v6 = oc_vec_new(sizeof(main__mod_doc_fn_DocItem*), 841, v5);
+  v6 = oc_vec_new(sizeof(main__mod_doc_fn_DocItem*), 838, v5);
   v7 = (uintptr_t)0;
   v8 = v0->len;
   v9 = v7;
@@ -156533,9 +154868,9 @@ b6:;
   }
 b8:;
   v24 = (uintptr_t)0;
-  v25 = oc_vec_new(sizeof(oc_str), 805, v24);
+  v25 = oc_vec_new(sizeof(oc_str), 800, v24);
   v26 = (uintptr_t)0;
-  v27 = oc_vec_new(sizeof(oc_str), 805, v26);
+  v27 = oc_vec_new(sizeof(oc_str), 800, v26);
   v28 = (uintptr_t)0;
   v30 = &((main__mod_ast_fn_Item*)v12)->fields;
   v29 = *(oc_vec**)v30;
@@ -156637,9 +154972,9 @@ b17:;
   goto b3;
 b18:;
   v95 = (uintptr_t)0;
-  v96 = oc_vec_new(sizeof(oc_str), 805, v95);
+  v96 = oc_vec_new(sizeof(oc_str), 800, v95);
   v97 = (uintptr_t)0;
-  v98 = oc_vec_new(sizeof(oc_str), 805, v97);
+  v98 = oc_vec_new(sizeof(oc_str), 800, v97);
   v99 = (uintptr_t)0;
   v101 = &((main__mod_ast_fn_Item*)v12)->variants;
   v100 = *(oc_vec**)v101;
@@ -156758,7 +155093,7 @@ b30:;
   goto b3;
 b31:;
   v175 = (uintptr_t)0;
-  v176 = oc_vec_new(sizeof(main__mod_doc_fn_DocItem*), 841, v175);
+  v176 = oc_vec_new(sizeof(main__mod_doc_fn_DocItem*), 838, v175);
   v177 = (uintptr_t)0;
   v179 = &((main__mod_ast_fn_Item*)v12)->methods;
   v178 = *(oc_vec**)v179;
@@ -156846,11 +155181,11 @@ b40:;
   v230 = &((main__mod_ast_fn_Item*)v12)->name;
   v229 = *(oc_str*)v230;
   v231 = (uintptr_t)0;
-  v232 = oc_vec_new(sizeof(oc_str), 805, v231);
+  v232 = oc_vec_new(sizeof(oc_str), 800, v231);
   v233 = (uintptr_t)0;
-  v234 = oc_vec_new(sizeof(oc_str), 805, v233);
+  v234 = oc_vec_new(sizeof(oc_str), 800, v233);
   v235 = (uintptr_t)0;
-  v236 = oc_vec_new(sizeof(oc_str), 805, v235);
+  v236 = oc_vec_new(sizeof(oc_str), 800, v235);
   v237 = false;
   v239 = &((main__mod_ast_fn_Item*)v12)->is_exported;
   v238 = *(bool*)v239;
@@ -156872,7 +155207,7 @@ b40:;
   goto b3;
 b41:;
   v248 = (uintptr_t)0;
-  v249 = oc_vec_new(sizeof(main__mod_doc_fn_DocItem*), 841, v248);
+  v249 = oc_vec_new(sizeof(main__mod_doc_fn_DocItem*), 838, v248);
   v250 = (uintptr_t)0;
   v252 = &((main__mod_ast_fn_Item*)v12)->methods;
   v251 = *(oc_vec**)v252;
@@ -156979,11 +155314,11 @@ b53:;
   v312 = oc_str_concat(v308, v311);
   v313 = ((oc_str){ "implementation", 14 });
   v314 = (uintptr_t)0;
-  v315 = oc_vec_new(sizeof(oc_str), 805, v314);
+  v315 = oc_vec_new(sizeof(oc_str), 800, v314);
   v316 = (uintptr_t)0;
-  v317 = oc_vec_new(sizeof(oc_str), 805, v316);
+  v317 = oc_vec_new(sizeof(oc_str), 800, v316);
   v318 = (uintptr_t)0;
-  v319 = oc_vec_new(sizeof(oc_str), 805, v318);
+  v319 = oc_vec_new(sizeof(oc_str), 800, v318);
   v320 = false;
   v321 = false;
   v322 = ((oc_str){ "", 0 });
@@ -157050,9 +155385,9 @@ b59:;
   v356 = &((main__mod_ast_fn_Item*)v12)->name;
   v355 = *(oc_str*)v356;
   v357 = (uintptr_t)0;
-  v358 = oc_vec_new(sizeof(oc_str), 805, v357);
+  v358 = oc_vec_new(sizeof(oc_str), 800, v357);
   v359 = (uintptr_t)0;
-  v360 = oc_vec_new(sizeof(oc_str), 805, v359);
+  v360 = oc_vec_new(sizeof(oc_str), 800, v359);
   v362 = &((main__mod_ast_fn_Item*)v12)->is_exported;
   v361 = *(bool*)v362;
   v363 = (bool)(!v361);
@@ -157129,9 +155464,9 @@ b65:;
   v416 = &((main__mod_ast_fn_Item*)v12)->name;
   v415 = *(oc_str*)v416;
   v417 = (uintptr_t)0;
-  v418 = oc_vec_new(sizeof(oc_str), 805, v417);
+  v418 = oc_vec_new(sizeof(oc_str), 800, v417);
   v419 = (uintptr_t)0;
-  v420 = oc_vec_new(sizeof(oc_str), 805, v419);
+  v420 = oc_vec_new(sizeof(oc_str), 800, v419);
   v422 = &((main__mod_ast_fn_Item*)v12)->is_exported;
   v421 = *(bool*)v422;
   v423 = (bool)(!v421);
@@ -157325,7 +155660,7 @@ static oc_str main__mod_doc_fn_annotations_prefix(main__mod_ast_fn_Item* a0) {
   oc_root_push(&__oc_rf, __oc_roots, 18);
   v0 = a0;
   v1 = (uintptr_t)0;
-  v2 = oc_vec_new(sizeof(oc_str), 805, v1);
+  v2 = oc_vec_new(sizeof(oc_str), 800, v1);
   v4 = &((main__mod_ast_fn_Item*)v0)->is_deprecated;
   v3 = *(bool*)v4;
   if (v3) {
@@ -157528,7 +155863,7 @@ static oc_str main__mod_doc_fn_params_text(oc_vec* a0, bool a1) {
   v0 = a0;
   v1 = a1;
   v2 = (uintptr_t)0;
-  v3 = oc_vec_new(sizeof(oc_str), 805, v2);
+  v3 = oc_vec_new(sizeof(oc_str), 800, v2);
   v4 = (uintptr_t)0;
   v5 = v0->len;
   v6 = v4;
@@ -157890,7 +156225,7 @@ b4:;
   return v10;
 b6:;
   v12 = (uintptr_t)0;
-  v13 = oc_vec_new(sizeof(oc_str), 805, v12);
+  v13 = oc_vec_new(sizeof(oc_str), 800, v12);
   v14 = (uintptr_t)0;
   v16 = &((main__mod_ast_fn_TypeExpr*)v0)->args;
   v15 = *(oc_vec**)v16;
@@ -157965,7 +156300,7 @@ b16:;
   }
 b17:;
   v58 = (uintptr_t)0;
-  v59 = oc_vec_new(sizeof(oc_str), 805, v58);
+  v59 = oc_vec_new(sizeof(oc_str), 800, v58);
   v60 = (uintptr_t)0;
   v62 = &((main__mod_ast_fn_TypeExpr*)v0)->params;
   v61 = *(oc_vec**)v62;
@@ -158100,10 +156435,10 @@ static main__mod_doc_fn_DocItem* main__mod_doc_fn_simple_item(oc_str a0, oc_str 
   v6 = a6;
   v7 = a7;
   v8 = (uintptr_t)0;
-  v9 = oc_vec_new(sizeof(oc_str), 805, v8);
+  v9 = oc_vec_new(sizeof(oc_str), 800, v8);
   v10 = false;
   v11 = (uintptr_t)0;
-  v12 = oc_vec_new(sizeof(main__mod_doc_fn_DocItem*), 841, v11);
+  v12 = oc_vec_new(sizeof(main__mod_doc_fn_DocItem*), 838, v11);
   v13 = ((oc_str){ "", 0 });
   v14 = (main__mod_doc_fn_DocItem*)oc_alloc(80);
   v14->kind = v0;
@@ -158551,14 +156886,14 @@ b18:;
   v82 = &((main__mod_ast_fn_Item*)v0)->name;
   v81 = *(oc_str*)v82;
   v83 = (uintptr_t)0;
-  v84 = oc_vec_new(sizeof(oc_str), 805, v83);
+  v84 = oc_vec_new(sizeof(oc_str), 800, v83);
   v85 = (uintptr_t)0;
-  v86 = oc_vec_new(sizeof(oc_str), 805, v85);
+  v86 = oc_vec_new(sizeof(oc_str), 800, v85);
   v87 = (uintptr_t)0;
-  v88 = oc_vec_new(sizeof(oc_str), 805, v87);
+  v88 = oc_vec_new(sizeof(oc_str), 800, v87);
   v89 = false;
   v90 = (uintptr_t)0;
-  v91 = oc_vec_new(sizeof(main__mod_doc_fn_DocItem*), 841, v90);
+  v91 = oc_vec_new(sizeof(main__mod_doc_fn_DocItem*), 838, v90);
   v93 = &((main__mod_ast_fn_Item*)v0)->is_exported;
   v92 = *(bool*)v93;
   v94 = (bool)(!v92);
@@ -158734,7 +157069,7 @@ b1:;
   return v4;
 b3:;
   v5 = (uintptr_t)0;
-  v6 = oc_vec_new(sizeof(oc_str), 805, v5);
+  v6 = oc_vec_new(sizeof(oc_str), 800, v5);
   v7 = (uintptr_t)0;
   v8 = v0->len;
   v9 = v7;
@@ -158880,7 +157215,7 @@ static oc_str main__mod_doc_fn_where_text(oc_vec* a0) {
   oc_root_push(&__oc_rf, __oc_roots, 21);
   v0 = a0;
   v1 = (uintptr_t)0;
-  v2 = oc_vec_new(sizeof(oc_str), 805, v1);
+  v2 = oc_vec_new(sizeof(oc_str), 800, v1);
   v3 = (uintptr_t)0;
   v4 = v0->len;
   v5 = v3;
@@ -159132,9 +157467,9 @@ static oc_vec* main__mod_doc_fn_extract_comments(oc_str a0) {
   oc_root_push(&__oc_rf, __oc_roots, 17);
   v0 = a0;
   v1 = (uintptr_t)0;
-  v2 = oc_vec_new(sizeof(main__mod_doc_fn_DocComment*), 843, v1);
+  v2 = oc_vec_new(sizeof(main__mod_doc_fn_DocComment*), 840, v1);
   v4 = (uintptr_t)0;
-  v5 = oc_vec_new(sizeof(oc_str), 805, v4);
+  v5 = oc_vec_new(sizeof(oc_str), 800, v4);
   v6 = (int32_t)0;
   v7 = (int32_t)0;
   v8 = (int32_t)0;
@@ -159487,7 +157822,7 @@ b59:;
   goto b61;
 b61:;
   v133 = (uintptr_t)0;
-  v134 = oc_vec_new(sizeof(oc_str), 805, v133);
+  v134 = oc_vec_new(sizeof(oc_str), 800, v133);
   v135 = (main__mod_doc_fn_DocComment*)oc_alloc(89);
   v135->lines = v134;
   v135->start_line = v119;
@@ -160830,7 +159165,7 @@ b13:;
 b14:;
   v28 = &((main__mod_doc_fn_DocItem*)v8)->doc;
   v29 = (uintptr_t)0;
-  v30 = oc_vec_new(sizeof(oc_str), 805, v29);
+  v30 = oc_vec_new(sizeof(oc_str), 800, v29);
   *(oc_vec**)v28 = v30;
   goto b13;
 b15:;
@@ -160965,7 +159300,7 @@ b7:;
   }
 b8:;
   v23 = (uintptr_t)0;
-  v24 = oc_vec_new(sizeof(oc_str), 805, v23);
+  v24 = oc_vec_new(sizeof(oc_str), 800, v23);
   v25 = (uintptr_t)1;
   v26 = v0->len;
   v27 = v25;
@@ -161110,7 +159445,7 @@ static oc_vec* main__mod_doc_fn_sort_modules(oc_vec* a0) {
   oc_root_push(&__oc_rf, __oc_roots, 10);
   v0 = a0;
   v1 = (uintptr_t)0;
-  v2 = oc_vec_new(sizeof(main__mod_doc_fn_DocModule*), 839, v1);
+  v2 = oc_vec_new(sizeof(main__mod_doc_fn_DocModule*), 836, v1);
   v3 = (uintptr_t)0;
   v4 = v0->len;
   v5 = v3;
@@ -161548,13 +159883,13 @@ static oc_str main__mod_doc_fn_render_doc_adoc(oc_vec* a0) {
   oc_root_push(&__oc_rf, __oc_roots, 17);
   v0 = a0;
   v1 = (uintptr_t)0;
-  v2 = oc_vec_new(sizeof(uint8_t), 806, v1);
+  v2 = oc_vec_new(sizeof(uint8_t), 801, v1);
   v3 = (uintptr_t)0;
-  v4 = oc_vec_new(sizeof(oc_str), 805, v3);
+  v4 = oc_vec_new(sizeof(oc_str), 800, v3);
   v5 = (uintptr_t)0;
-  v6 = oc_vec_new(sizeof(oc_str), 805, v5);
+  v6 = oc_vec_new(sizeof(oc_str), 800, v5);
   v7 = (uintptr_t)0;
-  v8 = oc_vec_new(sizeof(oc_str), 805, v7);
+  v8 = oc_vec_new(sizeof(oc_str), 800, v7);
   v9 = (uintptr_t)0;
   v10 = v0->len;
   v11 = v9;
@@ -162612,10 +160947,10 @@ static int32_t main__mod_lsp_fn_run(void) {
   oc_root_frame __oc_rf;
   oc_root_push(&__oc_rf, __oc_roots, 16);
   v0 = (uintptr_t)0;
-  v1 = oc_vec_new(sizeof(main__mod_lsp_fn_Document*), 844, v0);
+  v1 = oc_vec_new(sizeof(main__mod_lsp_fn_Document*), 841, v0);
   v2 = ((oc_str){ "", 0 });
   v3 = (uintptr_t)0;
-  v4 = oc_vec_new(sizeof(main__mod_lsp_fn_DepEntry*), 845, v3);
+  v4 = oc_vec_new(sizeof(main__mod_lsp_fn_DepEntry*), 842, v3);
   v5 = false;
   v6 = false;
   v7 = (main__mod_lsp_fn_Server*)oc_alloc(97);
@@ -162921,7 +161256,7 @@ b25:;
   return v37;
 b27:;
   v38 = (uintptr_t)0;
-  v39 = oc_vec_new(sizeof(uint8_t), 806, v38);
+  v39 = oc_vec_new(sizeof(uint8_t), 801, v38);
   v40 = (uintptr_t)0;
   v41 = (uintptr_t)v0;
   v42 = v40;
@@ -163935,7 +162270,7 @@ static main__fn_Result__main__mod_json_fn_Value__main__fn_Err main__mod_json_fn_
   v5 = (uintptr_t)(v3 + v4);
   *(uintptr_t*)v2 = v5;
   v6 = (uintptr_t)0;
-  v7 = oc_vec_new(sizeof(main__mod_json_fn_Field), 846, v6);
+  v7 = oc_vec_new(sizeof(main__mod_json_fn_Field), 843, v6);
   (void)main__mod_json_fn_skip_ws(v0);
   v10 = &((main__mod_json_fn_Parser*)v0)->pos;
   v9 = *(uintptr_t*)v10;
@@ -164544,7 +162879,7 @@ b6:;
   v22 = (uintptr_t)(v20 + v21);
   *(uintptr_t*)v19 = v22;
   v23 = (uintptr_t)0;
-  v24 = oc_vec_new(sizeof(uint8_t), 806, v23);
+  v24 = oc_vec_new(sizeof(uint8_t), 801, v23);
   goto b8;
 b8:;
   v27 = &((main__mod_json_fn_Parser*)v0)->pos;
@@ -165564,7 +163899,7 @@ static main__fn_Result__main__mod_json_fn_Value__main__fn_Err main__mod_json_fn_
   v5 = (uintptr_t)(v3 + v4);
   *(uintptr_t*)v2 = v5;
   v6 = (uintptr_t)0;
-  v7 = oc_vec_new(sizeof(main__mod_json_fn_Value), 847, v6);
+  v7 = oc_vec_new(sizeof(main__mod_json_fn_Value), 844, v6);
   (void)main__mod_json_fn_skip_ws(v0);
   v10 = &((main__mod_json_fn_Parser*)v0)->pos;
   v9 = *(uintptr_t*)v10;
@@ -167127,7 +165462,7 @@ static oc_str main__mod_json_fn_slice_str(oc_str a0, uintptr_t a1, uintptr_t a2)
   v1 = a1;
   v2 = a2;
   v3 = (uintptr_t)0;
-  v4 = oc_vec_new(sizeof(uint8_t), 806, v3);
+  v4 = oc_vec_new(sizeof(uint8_t), 801, v3);
   v5 = (uint8_t *)v0.ptr;
   v6 = v1;
   goto b1;
@@ -168414,9 +166749,9 @@ b20:;
   goto b22;
 b22:;
   v108 = (uintptr_t)0;
-  v109 = oc_vec_new(sizeof(main__mod_json_fn_Field), 846, v108);
+  v109 = oc_vec_new(sizeof(main__mod_json_fn_Field), 843, v108);
   v110 = (uintptr_t)0;
-  v111 = oc_vec_new(sizeof(main__mod_json_fn_Field), 846, v110);
+  v111 = oc_vec_new(sizeof(main__mod_json_fn_Field), 843, v110);
   v47 = ((oc_str){ "openClose", 9 });
   v48 = true;
   memset((void*)&v112, 0, sizeof(v112));
@@ -168434,7 +166769,7 @@ b22:;
   v117.value = v116;
   if (v111->len == v111->cap) oc_vec_push(v111, (const void *)&v117, sizeof(main__mod_json_fn_Field)); else ((main__mod_json_fn_Field*)((char*)v111->data + OC_HEADER_SIZE))[v111->len++] = v117;
   v119 = (uintptr_t)0;
-  v120 = oc_vec_new(sizeof(main__mod_json_fn_Field), 846, v119);
+  v120 = oc_vec_new(sizeof(main__mod_json_fn_Field), 843, v119);
   v53 = ((oc_str){ "includeText", 11 });
   v54 = true;
   memset((void*)&v121, 0, sizeof(v121));
@@ -168498,7 +166833,7 @@ b22:;
   v143.value = v142;
   if (v109->len == v109->cap) oc_vec_push(v109, (const void *)&v143, sizeof(main__mod_json_fn_Field)); else ((main__mod_json_fn_Field*)((char*)v109->data + OC_HEADER_SIZE))[v109->len++] = v143;
   v75 = (uintptr_t)0;
-  v76 = oc_vec_new(sizeof(main__mod_json_fn_Value), 847, v75);
+  v76 = oc_vec_new(sizeof(main__mod_json_fn_Value), 844, v75);
   v77 = ((oc_str){ "(", 1 });
   memset((void*)&v145, 0, sizeof(v145));
   v145.tag = 4;
@@ -168510,7 +166845,7 @@ b22:;
   v146.value.v4 = v79;
   if (v76->len == v76->cap) oc_vec_push(v76, (const void *)&v146, sizeof(main__mod_json_fn_Value)); else ((main__mod_json_fn_Value*)((char*)v76->data + OC_HEADER_SIZE))[v76->len++] = v146;
   v147 = (uintptr_t)0;
-  v148 = oc_vec_new(sizeof(main__mod_json_fn_Field), 846, v147);
+  v148 = oc_vec_new(sizeof(main__mod_json_fn_Field), 843, v147);
   v81 = ((oc_str){ "triggerCharacters", 17 });
   memset((void*)&v149, 0, sizeof(v149));
   v149.tag = 5;
@@ -168526,7 +166861,7 @@ b22:;
   v153.value = v152;
   if (v109->len == v109->cap) oc_vec_push(v109, (const void *)&v153, sizeof(main__mod_json_fn_Field)); else ((main__mod_json_fn_Field*)((char*)v109->data + OC_HEADER_SIZE))[v109->len++] = v153;
   v85 = (uintptr_t)0;
-  v86 = oc_vec_new(sizeof(main__mod_json_fn_Value), 847, v85);
+  v86 = oc_vec_new(sizeof(main__mod_json_fn_Value), 844, v85);
   v87 = ((oc_str){ "refactor.extract", 16 });
   memset((void*)&v155, 0, sizeof(v155));
   v155.tag = 4;
@@ -168543,7 +166878,7 @@ b22:;
   v157.value.v4 = v91;
   if (v86->len == v86->cap) oc_vec_push(v86, (const void *)&v157, sizeof(main__mod_json_fn_Value)); else ((main__mod_json_fn_Value*)((char*)v86->data + OC_HEADER_SIZE))[v86->len++] = v157;
   v158 = (uintptr_t)0;
-  v159 = oc_vec_new(sizeof(main__mod_json_fn_Field), 846, v158);
+  v159 = oc_vec_new(sizeof(main__mod_json_fn_Field), 843, v158);
   v93 = ((oc_str){ "codeActionKinds", 15 });
   memset((void*)&v160, 0, sizeof(v160));
   v160.tag = 5;
@@ -168559,7 +166894,7 @@ b22:;
   v164.value = v163;
   if (v109->len == v109->cap) oc_vec_push(v109, (const void *)&v164, sizeof(main__mod_json_fn_Field)); else ((main__mod_json_fn_Field*)((char*)v109->data + OC_HEADER_SIZE))[v109->len++] = v164;
   v166 = (uintptr_t)0;
-  v167 = oc_vec_new(sizeof(main__mod_json_fn_Field), 846, v166);
+  v167 = oc_vec_new(sizeof(main__mod_json_fn_Field), 843, v166);
   v97 = ((oc_str){ "name", 4 });
   v98 = ((oc_str){ "ocelot", 6 });
   memset((void*)&v168, 0, sizeof(v168));
@@ -168577,7 +166912,7 @@ b22:;
   v173.value = v172;
   if (v167->len == v167->cap) oc_vec_push(v167, (const void *)&v173, sizeof(main__mod_json_fn_Field)); else ((main__mod_json_fn_Field*)((char*)v167->data + OC_HEADER_SIZE))[v167->len++] = v173;
   v175 = (uintptr_t)0;
-  v176 = oc_vec_new(sizeof(main__mod_json_fn_Field), 846, v175);
+  v176 = oc_vec_new(sizeof(main__mod_json_fn_Field), 843, v175);
   v102 = ((oc_str){ "capabilities", 12 });
   memset((void*)&v177, 0, sizeof(v177));
   v177.tag = 6;
@@ -168705,7 +167040,7 @@ b3:;
   v7 = (int32_t)v6;
   v8 = main__mod_util_fn_str_sub(v0, v5, v7);
   v9 = (uintptr_t)0;
-  v10 = oc_vec_new(sizeof(uint8_t), 806, v9);
+  v10 = oc_vec_new(sizeof(uint8_t), 801, v9);
   v11 = (uint8_t *)v8.ptr;
   v13 = (int32_t)0;
   v12 = v13;
@@ -170048,7 +168383,7 @@ b4:;
   return;
 b6:;
   v21 = (uintptr_t)0;
-  v22 = oc_vec_new(sizeof(main__mod_loader_fn_DepRoot*), 799, v21);
+  v22 = oc_vec_new(sizeof(main__mod_loader_fn_DepRoot*), 845, v21);
   v8 = v22;
   v9 = main__mod_package_fn_discover(v4);
   v11 = &((main__mod_package_fn_Lookup*)v9)->project;
@@ -170454,7 +168789,7 @@ static oc_vec* main__mod_loader_fn_dep_root_vec(void) {
   oc_root_frame __oc_rf;
   oc_root_push(&__oc_rf, __oc_roots, 1);
   v0 = (uintptr_t)0;
-  v1 = oc_vec_new(sizeof(main__mod_loader_fn_DepRoot*), 799, v0);
+  v1 = oc_vec_new(sizeof(main__mod_loader_fn_DepRoot*), 845, v0);
   oc_root_pop(&__oc_rf);
   return v1;
 }
@@ -170749,7 +169084,7 @@ b6:;
   goto b5;
 b8:;
   v109 = (uintptr_t)0;
-  v110 = oc_vec_new(sizeof(main__mod_loader_fn_DepRoot*), 799, v109);
+  v110 = oc_vec_new(sizeof(main__mod_loader_fn_DepRoot*), 845, v109);
   v44 = (uintptr_t)0;
   v46 = &((main__mod_util_fn_Map__i32*)v1)->keys;
   v45 = *(oc_vec**)v46;
@@ -171204,7 +169539,7 @@ b2:;
   return v4;
 b3:;
   v5 = (uintptr_t)0;
-  v6 = oc_vec_new(sizeof(main__mod_json_fn_Value), 847, v5);
+  v6 = oc_vec_new(sizeof(main__mod_json_fn_Value), 844, v5);
   oc_root_pop(&__oc_rf);
   return v6;
 }
@@ -171219,7 +169554,7 @@ static oc_vec* main__mod_lsp_fn_object(void) {
   oc_root_frame __oc_rf;
   oc_root_push(&__oc_rf, __oc_roots, 1);
   v0 = (uintptr_t)0;
-  v1 = oc_vec_new(sizeof(main__mod_json_fn_Field), 846, v0);
+  v1 = oc_vec_new(sizeof(main__mod_json_fn_Field), 843, v0);
   oc_root_pop(&__oc_rf);
   return v1;
 }
@@ -171388,7 +169723,7 @@ static main__mod_json_fn_Value main__mod_lsp_fn_response(main__mod_json_fn_Value
   v0 = a0;
   v1 = a1;
   v9 = (uintptr_t)0;
-  v10 = oc_vec_new(sizeof(main__mod_json_fn_Field), 846, v9);
+  v10 = oc_vec_new(sizeof(main__mod_json_fn_Field), 843, v9);
   v2 = ((oc_str){ "jsonrpc", 7 });
   v3 = ((oc_str){ "2.0", 3 });
   memset((void*)&v11, 0, sizeof(v11));
@@ -171834,7 +170169,7 @@ static void main__mod_lsp_fn_update_document(main__mod_lsp_fn_Server* a0, oc_str
   v4 = a4;
   v5 = main__mod_common_fn_canonical_path(v2);
   v78 = (uintptr_t)0;
-  v79 = oc_vec_new(sizeof(main__mod_diag_fn_Diagnostic*), 800, v78);
+  v79 = oc_vec_new(sizeof(main__mod_diag_fn_Diagnostic*), 811, v78);
   v80 = (main__mod_diag_fn_Diags*)oc_alloc(42);
   v80->items = v79;
   v6 = main__mod_lsp_fn_deps_for(v0, v5);
@@ -172040,7 +170375,7 @@ static oc_vec* main__mod_lsp_fn_deps_for(main__mod_lsp_fn_Server* a0, oc_str a1)
   }
 b1:;
   v20 = (uintptr_t)0;
-  v21 = oc_vec_new(sizeof(main__mod_loader_fn_DepRoot*), 799, v20);
+  v21 = oc_vec_new(sizeof(main__mod_loader_fn_DepRoot*), 845, v20);
   oc_root_pop(&__oc_rf);
   return v21;
 b3:;
@@ -172079,7 +170414,7 @@ b7:;
   return v18;
 b9:;
   v22 = (uintptr_t)0;
-  v23 = oc_vec_new(sizeof(main__mod_loader_fn_DepRoot*), 799, v22);
+  v23 = oc_vec_new(sizeof(main__mod_loader_fn_DepRoot*), 845, v22);
   oc_root_pop(&__oc_rf);
   return v23;
 }
@@ -172146,7 +170481,7 @@ static oc_vec* main__mod_lsp_fn_overlay_paths_for(main__mod_lsp_fn_Server* a0, o
   v0 = a0;
   v1 = a1;
   v2 = (uintptr_t)0;
-  v3 = oc_vec_new(sizeof(oc_str), 805, v2);
+  v3 = oc_vec_new(sizeof(oc_str), 800, v2);
   v4 = (uintptr_t)0;
   v6 = &((main__mod_lsp_fn_Server*)v0)->docs;
   v5 = *(oc_vec**)v6;
@@ -172305,7 +170640,7 @@ static oc_vec* main__mod_lsp_fn_overlay_texts_for(main__mod_lsp_fn_Server* a0, o
   v1 = a1;
   v2 = a2;
   v3 = (uintptr_t)0;
-  v4 = oc_vec_new(sizeof(oc_str), 805, v3);
+  v4 = oc_vec_new(sizeof(oc_str), 800, v3);
   v5 = (uintptr_t)0;
   v7 = &((main__mod_lsp_fn_Server*)v0)->docs;
   v6 = *(oc_vec**)v7;
@@ -172713,20 +171048,20 @@ static main__mod_loader_fn_Loaded* main__mod_loader_fn_load_impl(oc_str a0, main
   v6 = a6;
   v125 = main__mod_path_fn_normalize(v0);
   v7 = (uintptr_t)0;
-  v8 = oc_vec_new(sizeof(oc_str), 805, v7);
+  v8 = oc_vec_new(sizeof(oc_str), 800, v7);
   v9 = (uintptr_t)0;
-  v10 = oc_vec_new(sizeof(oc_str), 805, v9);
+  v10 = oc_vec_new(sizeof(oc_str), 800, v9);
   v11 = (uintptr_t)0;
-  v12 = oc_vec_new(sizeof(oc_str), 805, v11);
+  v12 = oc_vec_new(sizeof(oc_str), 800, v11);
   v13 = (uintptr_t)0;
-  v14 = oc_vec_new(sizeof(main__mod_loader_fn_ModuleRec*), 848, v13);
+  v14 = oc_vec_new(sizeof(main__mod_loader_fn_ModuleRec*), 846, v13);
   v15 = (uintptr_t)0;
-  v16 = oc_vec_new(sizeof(oc_str), 805, v15);
+  v16 = oc_vec_new(sizeof(oc_str), 800, v15);
   v17 = main__mod_util_fn_map_new__str();
   v18 = main__mod_util_fn_map_new__str();
   v19 = main__mod_util_fn_map_new__ref_main__mod_loader_fn_ImportInfo();
   v20 = (uintptr_t)0;
-  v21 = oc_vec_new(sizeof(main__mod_loader_fn_Scope*), 849, v20);
+  v21 = oc_vec_new(sizeof(main__mod_loader_fn_Scope*), 847, v20);
   v22 = (main__mod_loader_fn_Loader*)oc_alloc(106);
   v22->d = v1;
   v22->os = v2;
@@ -172807,7 +171142,7 @@ b7:;
   v50 = *(oc_vec**)v51;
   (void)main__mod_loader_fn_stmts(v22, v50);
   v127 = (uintptr_t)0;
-  v128 = oc_vec_new(sizeof(main__mod_ast_fn_Item*), 817, v127);
+  v128 = oc_vec_new(sizeof(main__mod_ast_fn_Item*), 814, v127);
   v53 = (uintptr_t)0;
   v55 = &((main__mod_ast_fn_Module*)v29)->items;
   v54 = *(oc_vec**)v55;
@@ -172966,9 +171301,9 @@ static main__mod_util_fn_Map__ref_main__mod_loader_fn_ImportInfo* main__mod_util
   oc_root_frame __oc_rf;
   oc_root_push(&__oc_rf, __oc_roots, 3);
   v0 = (uintptr_t)0;
-  v1 = oc_vec_new(sizeof(oc_str), 805, v0);
+  v1 = oc_vec_new(sizeof(oc_str), 800, v0);
   v2 = (uintptr_t)0;
-  v3 = oc_vec_new(sizeof(main__mod_loader_fn_ImportInfo*), 850, v2);
+  v3 = oc_vec_new(sizeof(main__mod_loader_fn_ImportInfo*), 848, v2);
   v4 = (main__mod_util_fn_Map__ref_main__mod_loader_fn_ImportInfo*)oc_alloc(104);
   v4->keys = v1;
   v4->vals = v3;
@@ -175498,7 +173833,7 @@ static main__mod_loader_fn_UseResult* main__mod_loader_fn_resolve_uses(main__mod
   v2 = a2;
   v3 = main__mod_util_fn_map_new__ref_main__mod_loader_fn_ImportInfo();
   v4 = (uintptr_t)0;
-  v5 = oc_vec_new(sizeof(oc_str), 805, v4);
+  v5 = oc_vec_new(sizeof(oc_str), 800, v4);
   v6 = main__mod_util_fn_map_new__i32();
   v7 = (uintptr_t)0;
   v9 = &((main__mod_ast_fn_Module*)v1)->items;
@@ -181069,7 +179404,7 @@ b16:;
   *(main__mod_ast_fn_Expr**)v49 = v51;
   v52 = &((main__mod_ast_fn_Expr*)v1)->list;
   v360 = (uintptr_t)0;
-  v361 = oc_vec_new(sizeof(main__mod_ast_fn_Expr*), 832, v360);
+  v361 = oc_vec_new(sizeof(main__mod_ast_fn_Expr*), 829, v360);
   *(oc_vec**)v52 = v361;
   oc_root_pop(&__oc_rf);
   return;
@@ -181146,7 +179481,7 @@ b24:;
   *(main__mod_ast_fn_Expr**)v93 = v95;
   v96 = &((main__mod_ast_fn_Expr*)v1)->list;
   v362 = (uintptr_t)0;
-  v363 = oc_vec_new(sizeof(main__mod_ast_fn_Expr*), 832, v362);
+  v363 = oc_vec_new(sizeof(main__mod_ast_fn_Expr*), 829, v362);
   *(oc_vec**)v96 = v363;
   oc_root_pop(&__oc_rf);
   return;
@@ -184399,7 +182734,7 @@ static oc_vec* main__mod_loader_fn_copy_str_vec(oc_vec* a0) {
   oc_root_push(&__oc_rf, __oc_roots, 3);
   v0 = a0;
   v1 = (uintptr_t)0;
-  v2 = oc_vec_new(sizeof(oc_str), 805, v1);
+  v2 = oc_vec_new(sizeof(oc_str), 800, v1);
   v3 = (uintptr_t)0;
   v4 = v0->len;
   v5 = v3;
@@ -184631,7 +182966,7 @@ static oc_str main__mod_lsp_fn_sanitize_module(oc_str a0) {
   oc_root_push(&__oc_rf, __oc_roots, 4);
   v0 = a0;
   v1 = (uintptr_t)0;
-  v2 = oc_vec_new(sizeof(uint8_t), 806, v1);
+  v2 = oc_vec_new(sizeof(uint8_t), 801, v1);
   v3 = (uint8_t *)v0.ptr;
   v4 = (uintptr_t)0;
   v5 = (size_t)v0.len;
@@ -185120,12 +183455,12 @@ static main__mod_types_fn_TypeStore* main__mod_types_fn_ts_new(void) {
   oc_root_frame __oc_rf;
   oc_root_push(&__oc_rf, __oc_roots, 4);
   v0 = (uintptr_t)0;
-  v1 = oc_vec_new(sizeof(main__mod_types_fn_TyNode*), 851, v0);
+  v1 = oc_vec_new(sizeof(main__mod_types_fn_TyNode*), 849, v0);
   v2 = (int32_t)0;
   v3 = (uintptr_t)256;
-  v4 = oc_vec_new(sizeof(int32_t), 803, v3);
+  v4 = oc_vec_new(sizeof(int32_t), 802, v3);
   v5 = (uintptr_t)0;
-  v6 = oc_vec_new(sizeof(int32_t), 803, v5);
+  v6 = oc_vec_new(sizeof(int32_t), 802, v5);
   v7 = (main__mod_types_fn_TypeStore*)oc_alloc(111);
   v7->nodes = v1;
   v7->infer_count = v2;
@@ -185336,82 +183671,82 @@ static main__mod_checker_fn_Checker* main__mod_checker_fn_checker_new(main__mod_
   v8 = a8;
   v9 = main__mod_program_fn_program_new(v2);
   v70 = (uintptr_t)0;
-  v71 = oc_vec_new(sizeof(main__mod_ast_fn_Item*), 817, v70);
+  v71 = oc_vec_new(sizeof(main__mod_ast_fn_Item*), 814, v70);
   v10 = (uintptr_t)0;
-  v11 = oc_vec_new(sizeof(oc_str), 805, v10);
+  v11 = oc_vec_new(sizeof(oc_str), 800, v10);
   v12 = (uintptr_t)0;
-  v13 = oc_vec_new(sizeof(int32_t), 803, v12);
+  v13 = oc_vec_new(sizeof(int32_t), 802, v12);
   v72 = (uintptr_t)0;
-  v73 = oc_vec_new(sizeof(main__mod_ast_fn_Item*), 817, v72);
+  v73 = oc_vec_new(sizeof(main__mod_ast_fn_Item*), 814, v72);
   v14 = main__mod_util_fn_map_new__i32();
   v74 = (uintptr_t)0;
-  v75 = oc_vec_new(sizeof(main__mod_ast_fn_Item*), 817, v74);
+  v75 = oc_vec_new(sizeof(main__mod_ast_fn_Item*), 814, v74);
   v15 = main__mod_util_fn_map_new__i32();
   v76 = (uintptr_t)0;
-  v77 = oc_vec_new(sizeof(main__mod_ast_fn_Item*), 817, v76);
+  v77 = oc_vec_new(sizeof(main__mod_ast_fn_Item*), 814, v76);
   v16 = main__mod_util_fn_map_new__i32();
   v78 = (uintptr_t)0;
-  v79 = oc_vec_new(sizeof(main__mod_ast_fn_Item*), 817, v78);
+  v79 = oc_vec_new(sizeof(main__mod_ast_fn_Item*), 814, v78);
   v17 = (uintptr_t)0;
-  v18 = oc_vec_new(sizeof(main__mod_checker_fn_InstMethod*), 852, v17);
+  v18 = oc_vec_new(sizeof(main__mod_checker_fn_InstMethod*), 850, v17);
   v19 = main__mod_util_fn_map_new__i32();
   v80 = (uintptr_t)0;
-  v81 = oc_vec_new(sizeof(main__mod_ast_fn_Item*), 817, v80);
+  v81 = oc_vec_new(sizeof(main__mod_ast_fn_Item*), 814, v80);
   v20 = main__mod_util_fn_map_new__i32();
   v21 = main__mod_util_fn_map_new__i32();
   v22 = (uintptr_t)0;
-  v23 = oc_vec_new(sizeof(int32_t), 803, v22);
+  v23 = oc_vec_new(sizeof(int32_t), 802, v22);
   v24 = (uintptr_t)0;
-  v25 = oc_vec_new(sizeof(oc_vec*), 853, v24);
+  v25 = oc_vec_new(sizeof(oc_vec*), 851, v24);
   v26 = (uintptr_t)0;
-  v27 = oc_vec_new(sizeof(oc_vec*), 854, v26);
+  v27 = oc_vec_new(sizeof(oc_vec*), 852, v26);
   v28 = (uintptr_t)0;
-  v29 = oc_vec_new(sizeof(oc_vec*), 853, v28);
+  v29 = oc_vec_new(sizeof(oc_vec*), 851, v28);
   v30 = (uintptr_t)0;
-  v31 = oc_vec_new(sizeof(int32_t), 803, v30);
+  v31 = oc_vec_new(sizeof(int32_t), 802, v30);
   v32 = (uintptr_t)0;
-  v33 = oc_vec_new(sizeof(oc_vec*), 853, v32);
+  v33 = oc_vec_new(sizeof(oc_vec*), 851, v32);
   v34 = (uintptr_t)0;
-  v35 = oc_vec_new(sizeof(int32_t), 803, v34);
+  v35 = oc_vec_new(sizeof(int32_t), 802, v34);
   v36 = (uintptr_t)0;
-  v37 = oc_vec_new(sizeof(oc_vec*), 853, v36);
+  v37 = oc_vec_new(sizeof(oc_vec*), 851, v36);
   v38 = (uintptr_t)0;
-  v39 = oc_vec_new(sizeof(int32_t), 803, v38);
+  v39 = oc_vec_new(sizeof(int32_t), 802, v38);
   v40 = (uintptr_t)0;
-  v41 = oc_vec_new(sizeof(int32_t), 803, v40);
+  v41 = oc_vec_new(sizeof(int32_t), 802, v40);
   v42 = (uintptr_t)0;
-  v43 = oc_vec_new(sizeof(oc_vec*), 853, v42);
+  v43 = oc_vec_new(sizeof(oc_vec*), 851, v42);
   v44 = (uintptr_t)0;
-  v45 = oc_vec_new(sizeof(int32_t), 803, v44);
+  v45 = oc_vec_new(sizeof(int32_t), 802, v44);
   v46 = (uintptr_t)0;
-  v47 = oc_vec_new(sizeof(int32_t), 803, v46);
+  v47 = oc_vec_new(sizeof(int32_t), 802, v46);
   v48 = (uintptr_t)0;
-  v49 = oc_vec_new(sizeof(oc_str), 805, v48);
+  v49 = oc_vec_new(sizeof(oc_str), 800, v48);
   v82 = (uintptr_t)0;
-  v83 = oc_vec_new(sizeof(main__mod_ast_fn_Stmt*), 818, v82);
+  v83 = oc_vec_new(sizeof(main__mod_ast_fn_Stmt*), 815, v82);
   v50 = (int32_t)0;
   v51 = (uintptr_t)0;
-  v52 = oc_vec_new(sizeof(int32_t), 803, v51);
+  v52 = oc_vec_new(sizeof(int32_t), 802, v51);
   v53 = ((oc_str){ "", 0 });
   v54 = false;
   v55 = main__mod_util_fn_map_new__str();
   v56 = ((oc_str){ "", 0 });
   v84 = (uintptr_t)0;
-  v85 = oc_vec_new(sizeof(main__mod_ast_fn_Item*), 817, v84);
+  v85 = oc_vec_new(sizeof(main__mod_ast_fn_Item*), 814, v84);
   v57 = main__mod_util_fn_map_new__i32();
   v86 = (uintptr_t)0;
-  v87 = oc_vec_new(sizeof(main__mod_ast_fn_Item*), 817, v86);
+  v87 = oc_vec_new(sizeof(main__mod_ast_fn_Item*), 814, v86);
   v58 = main__mod_util_fn_map_new__i32();
   v59 = (uintptr_t)0;
-  v60 = oc_vec_new(sizeof(int32_t), 803, v59);
+  v60 = oc_vec_new(sizeof(int32_t), 802, v59);
   v61 = (uintptr_t)0;
-  v62 = oc_vec_new(sizeof(bool), 842, v61);
+  v62 = oc_vec_new(sizeof(bool), 839, v61);
   v63 = (uintptr_t)0;
-  v64 = oc_vec_new(sizeof(int32_t), 803, v63);
+  v64 = oc_vec_new(sizeof(int32_t), 802, v63);
   v65 = (uintptr_t)0;
-  v66 = oc_vec_new(sizeof(bool), 842, v65);
+  v66 = oc_vec_new(sizeof(bool), 839, v65);
   v67 = (uintptr_t)0;
-  v68 = oc_vec_new(sizeof(oc_str), 805, v67);
+  v68 = oc_vec_new(sizeof(oc_str), 800, v67);
   v69 = (main__mod_checker_fn_Checker*)oc_alloc(135);
   v69->d = v0;
   v69->ts = v1;
@@ -185516,19 +183851,19 @@ static main__mod_program_fn_Program* main__mod_program_fn_program_new(oc_str a0)
   v0 = a0;
   v1 = main__mod_types_fn_ts_new();
   v5 = (uintptr_t)0;
-  v6 = oc_vec_new(sizeof(main__mod_typed_fn_TFunction*), 855, v5);
+  v6 = oc_vec_new(sizeof(main__mod_typed_fn_TFunction*), 853, v5);
   v7 = (uintptr_t)0;
-  v8 = oc_vec_new(sizeof(main__mod_types_fn_StructInfo*), 856, v7);
+  v8 = oc_vec_new(sizeof(main__mod_types_fn_StructInfo*), 854, v7);
   v9 = (uintptr_t)0;
-  v10 = oc_vec_new(sizeof(main__mod_types_fn_EnumInfo*), 857, v9);
+  v10 = oc_vec_new(sizeof(main__mod_types_fn_EnumInfo*), 855, v9);
   v2 = (uintptr_t)0;
-  v3 = oc_vec_new(sizeof(oc_str), 805, v2);
+  v3 = oc_vec_new(sizeof(oc_str), 800, v2);
   v11 = (uintptr_t)0;
-  v12 = oc_vec_new(sizeof(main__mod_consts_fn_CVal*), 858, v11);
+  v12 = oc_vec_new(sizeof(main__mod_consts_fn_CVal*), 856, v11);
   v13 = (uintptr_t)0;
-  v14 = oc_vec_new(sizeof(main__mod_types_fn_ExternInfo*), 859, v13);
+  v14 = oc_vec_new(sizeof(main__mod_types_fn_ExternInfo*), 857, v13);
   v15 = (uintptr_t)0;
-  v16 = oc_vec_new(sizeof(main__mod_typed_fn_FspProInfo*), 860, v15);
+  v16 = oc_vec_new(sizeof(main__mod_typed_fn_FspProInfo*), 858, v15);
   v4 = (main__mod_program_fn_Program*)oc_alloc(110);
   v4->ts = v1;
   v4->funcs = v6;
@@ -185553,7 +183888,7 @@ static oc_vec* main__mod_typed_fn_tfunc_vec(void) {
   oc_root_frame __oc_rf;
   oc_root_push(&__oc_rf, __oc_roots, 1);
   v0 = (uintptr_t)0;
-  v1 = oc_vec_new(sizeof(main__mod_typed_fn_TFunction*), 855, v0);
+  v1 = oc_vec_new(sizeof(main__mod_typed_fn_TFunction*), 853, v0);
   oc_root_pop(&__oc_rf);
   return v1;
 }
@@ -185568,7 +183903,7 @@ static oc_vec* main__mod_types_fn_struct_vec(void) {
   oc_root_frame __oc_rf;
   oc_root_push(&__oc_rf, __oc_roots, 1);
   v0 = (uintptr_t)0;
-  v1 = oc_vec_new(sizeof(main__mod_types_fn_StructInfo*), 856, v0);
+  v1 = oc_vec_new(sizeof(main__mod_types_fn_StructInfo*), 854, v0);
   oc_root_pop(&__oc_rf);
   return v1;
 }
@@ -185583,7 +183918,7 @@ static oc_vec* main__mod_types_fn_enum_vec(void) {
   oc_root_frame __oc_rf;
   oc_root_push(&__oc_rf, __oc_roots, 1);
   v0 = (uintptr_t)0;
-  v1 = oc_vec_new(sizeof(main__mod_types_fn_EnumInfo*), 857, v0);
+  v1 = oc_vec_new(sizeof(main__mod_types_fn_EnumInfo*), 855, v0);
   oc_root_pop(&__oc_rf);
   return v1;
 }
@@ -185598,7 +183933,7 @@ static oc_vec* main__mod_consts_fn_cval_vec(void) {
   oc_root_frame __oc_rf;
   oc_root_push(&__oc_rf, __oc_roots, 1);
   v0 = (uintptr_t)0;
-  v1 = oc_vec_new(sizeof(main__mod_consts_fn_CVal*), 858, v0);
+  v1 = oc_vec_new(sizeof(main__mod_consts_fn_CVal*), 856, v0);
   oc_root_pop(&__oc_rf);
   return v1;
 }
@@ -185613,7 +183948,7 @@ static oc_vec* main__mod_types_fn_extern_vec(void) {
   oc_root_frame __oc_rf;
   oc_root_push(&__oc_rf, __oc_roots, 1);
   v0 = (uintptr_t)0;
-  v1 = oc_vec_new(sizeof(main__mod_types_fn_ExternInfo*), 859, v0);
+  v1 = oc_vec_new(sizeof(main__mod_types_fn_ExternInfo*), 857, v0);
   oc_root_pop(&__oc_rf);
   return v1;
 }
@@ -185628,7 +183963,7 @@ static oc_vec* main__mod_typed_fn_fsp_pro_vec(void) {
   oc_root_frame __oc_rf;
   oc_root_push(&__oc_rf, __oc_roots, 1);
   v0 = (uintptr_t)0;
-  v1 = oc_vec_new(sizeof(main__mod_typed_fn_FspProInfo*), 860, v0);
+  v1 = oc_vec_new(sizeof(main__mod_typed_fn_FspProInfo*), 858, v0);
   oc_root_pop(&__oc_rf);
   return v1;
 }
@@ -185842,7 +184177,7 @@ static void main__mod_checker_fn_fsp_prepare(main__mod_checker_fn_Checker* a0, m
   v1 = a1;
   (void)main__mod_checker_fn_fsp_check_endpoint_types(v0, v1);
   v82 = (uintptr_t)0;
-  v83 = oc_vec_new(sizeof(main__mod_ast_fn_Item*), 817, v82);
+  v83 = oc_vec_new(sizeof(main__mod_ast_fn_Item*), 814, v82);
   v3 = (uintptr_t)0;
   v5 = &((main__mod_ast_fn_Module*)v1)->items;
   v4 = *(oc_vec**)v5;
@@ -187409,7 +185744,7 @@ static oc_vec* main__mod_checker_fn_fsp_strip_params(oc_vec* a0) {
   oc_root_push(&__oc_rf, __oc_roots, 17);
   v0 = a0;
   v26 = (uintptr_t)0;
-  v27 = oc_vec_new(sizeof(main__mod_ast_fn_Param*), 819, v26);
+  v27 = oc_vec_new(sizeof(main__mod_ast_fn_Param*), 816, v26);
   v1 = (uintptr_t)0;
   v2 = v0->len;
   v3 = v1;
@@ -187754,7 +186089,7 @@ static oc_vec* main__mod_checker_fn_fsp_make_group_body(main__mod_ast_fn_Item* a
   oc_root_push(&__oc_rf, __oc_roots, 78);
   v0 = a0;
   v112 = (uintptr_t)0;
-  v113 = oc_vec_new(sizeof(main__mod_ast_fn_Stmt*), 818, v112);
+  v113 = oc_vec_new(sizeof(main__mod_ast_fn_Stmt*), 815, v112);
   v1 = (uintptr_t)0;
   v3 = &((main__mod_ast_fn_Item*)v0)->group_links;
   v2 = *(oc_vec**)v3;
@@ -187775,7 +186110,7 @@ b2:;
   if (v5 >= v8->len) oc_bounds_fail();
   v10 = ((main__mod_ast_fn_LinkDecl**)((char*)v8->data + OC_HEADER_SIZE))[v5];
   v114 = (uintptr_t)0;
-  v115 = oc_vec_new(sizeof(main__mod_ast_fn_Expr*), 832, v114);
+  v115 = oc_vec_new(sizeof(main__mod_ast_fn_Expr*), 829, v114);
   v12 = &((main__mod_ast_fn_LinkDecl*)v10)->elem;
   v11 = *(main__mod_ast_fn_TypeExpr**)v12;
   v13 = main__mod_checker_fn_fsp_type_expr_to_expr(v11);
@@ -187788,7 +186123,7 @@ b2:;
   v19 = *(main__mod_ast_fn_Span*)v20;
   v21 = main__mod_ast_fn_expr_call(v18, v115, v19);
   v116 = (uintptr_t)0;
-  v117 = oc_vec_new(sizeof(main__mod_ast_fn_Expr*), 832, v116);
+  v117 = oc_vec_new(sizeof(main__mod_ast_fn_Expr*), 829, v116);
   v23 = &((main__mod_ast_fn_LinkDecl*)v10)->capacity;
   v22 = *(int64_t*)v23;
   v25 = &((main__mod_ast_fn_LinkDecl*)v10)->span;
@@ -187811,7 +186146,7 @@ b2:;
   v41 = &((main__mod_ast_fn_LinkDecl*)v10)->elem;
   v40 = *(main__mod_ast_fn_TypeExpr**)v41;
   v124 = (uintptr_t)0;
-  v125 = oc_vec_new(sizeof(main__mod_ast_fn_TypeExpr*), 820, v124);
+  v125 = oc_vec_new(sizeof(main__mod_ast_fn_TypeExpr*), 817, v124);
   if (v125->len == v125->cap) oc_vec_push(v125, (const void *)&v40, sizeof(main__mod_ast_fn_TypeExpr*)); else ((main__mod_ast_fn_TypeExpr**)((char*)v125->data + OC_HEADER_SIZE))[v125->len++] = v40;
   v43 = &((main__mod_ast_fn_LinkDecl*)v10)->span;
   v42 = *(main__mod_ast_fn_Span*)v43;
@@ -187825,7 +186160,7 @@ b2:;
   goto b1;
 b4:;
   v48 = (uintptr_t)0;
-  v49 = oc_vec_new(sizeof(oc_str), 805, v48);
+  v49 = oc_vec_new(sizeof(oc_str), 800, v48);
   v50 = (uintptr_t)0;
   v52 = &((main__mod_ast_fn_Item*)v0)->group_run;
   v51 = *(oc_vec**)v52;
@@ -187923,7 +186258,7 @@ b15:;
   v104 = ((oc_str){ "join", 4 });
   v105 = main__mod_ast_fn_expr_member(v103, v104, v90);
   v122 = (uintptr_t)0;
-  v123 = oc_vec_new(sizeof(main__mod_ast_fn_Expr*), 832, v122);
+  v123 = oc_vec_new(sizeof(main__mod_ast_fn_Expr*), 829, v122);
   v106 = main__mod_ast_fn_expr_call(v105, v123, v90);
   v107 = (main__mod_ast_fn_StmtTag)2;
   v108 = main__mod_ast_fn_stmt_base(v107, v90);
@@ -188134,7 +186469,7 @@ b6:;
   }
 b7:;
   v61 = (uintptr_t)0;
-  v62 = oc_vec_new(sizeof(main__mod_ast_fn_Expr*), 832, v61);
+  v62 = oc_vec_new(sizeof(main__mod_ast_fn_Expr*), 829, v61);
   v21 = (uintptr_t)0;
   v23 = &((main__mod_ast_fn_TypeExpr*)v0)->args;
   v22 = *(oc_vec**)v23;
@@ -188182,7 +186517,7 @@ b13:;
   return v41;
 b14:;
   v63 = (uintptr_t)0;
-  v64 = oc_vec_new(sizeof(main__mod_ast_fn_Expr*), 832, v63);
+  v64 = oc_vec_new(sizeof(main__mod_ast_fn_Expr*), 829, v63);
   v47 = &((main__mod_ast_fn_TypeExpr*)v0)->inner;
   v46 = *(main__mod_ast_fn_TypeExpr**)v47;
   v48 = main__mod_checker_fn_fsp_type_expr_to_expr(v46);
@@ -188219,7 +186554,7 @@ static oc_vec* main__mod_checker_fn_vec1_type(main__mod_ast_fn_TypeExpr* a0) {
   oc_root_push(&__oc_rf, __oc_roots, 2);
   v0 = a0;
   v2 = (uintptr_t)0;
-  v3 = oc_vec_new(sizeof(main__mod_ast_fn_TypeExpr*), 820, v2);
+  v3 = oc_vec_new(sizeof(main__mod_ast_fn_TypeExpr*), 817, v2);
   if (v3->len == v3->cap) oc_vec_push(v3, (const void *)&v0, sizeof(main__mod_ast_fn_TypeExpr*)); else ((main__mod_ast_fn_TypeExpr**)((char*)v3->data + OC_HEADER_SIZE))[v3->len++] = v0;
   oc_root_pop(&__oc_rf);
   return v3;
@@ -188937,7 +187272,7 @@ static main__mod_ast_fn_TypeExpr* main__mod_checker_fn_type_named(oc_str a0) {
   oc_root_push(&__oc_rf, __oc_roots, 3);
   v0 = a0;
   v6 = (uintptr_t)0;
-  v7 = oc_vec_new(sizeof(main__mod_ast_fn_TypeExpr*), 820, v6);
+  v7 = oc_vec_new(sizeof(main__mod_ast_fn_TypeExpr*), 817, v6);
   v1 = (int32_t)0;
   v2 = (int32_t)0;
   v3 = (int32_t)0;
@@ -189302,7 +187637,7 @@ b13:;
   }
 b14:;
   v80 = (uintptr_t)0;
-  v81 = oc_vec_new(sizeof(main__mod_ast_fn_Stmt*), 818, v80);
+  v81 = oc_vec_new(sizeof(main__mod_ast_fn_Stmt*), 815, v80);
   v34 = (uintptr_t)0;
   v36 = &((main__mod_ast_fn_Module*)v1)->stmts;
   v35 = *(oc_vec**)v36;
@@ -189328,7 +187663,7 @@ b15:;
   if (v76->len == v76->cap) oc_vec_push(v76, (const void *)&v72, sizeof(main__mod_ast_fn_Item*)); else ((main__mod_ast_fn_Item**)((char*)v76->data + OC_HEADER_SIZE))[v76->len++] = v72;
   v79 = &((main__mod_ast_fn_Module*)v1)->stmts;
   v82 = (uintptr_t)0;
-  v83 = oc_vec_new(sizeof(main__mod_ast_fn_Stmt*), 818, v82);
+  v83 = oc_vec_new(sizeof(main__mod_ast_fn_Stmt*), 815, v82);
   *(oc_vec**)v79 = v83;
   goto b16;
 b16:;
@@ -189445,154 +187780,164 @@ static void main__mod_checker_fn_add_test_runner(main__mod_checker_fn_Checker* a
   oc_vec* v16;
   oc_vec** v17;
   main__mod_ast_fn_Item* v18;
-  int v19;
-  uintptr_t v20;
-  uintptr_t v21;
-  uintptr_t v22;
+  main__mod_ast_fn_Span v19;
+  main__mod_ast_fn_Span* v20;
+  int32_t v21;
+  int32_t v22;
   bool v23;
-  uintptr_t v24;
-  uintptr_t v25;
-  uintptr_t v26;
-  uintptr_t v27;
-  bool v28;
-  oc_str v29;
-  int64_t v30;
-  oc_str v31;
-  main__mod_ast_fn_Item* v32;
-  main__mod_ast_fn_Span v33;
-  main__mod_ast_fn_Span* v34;
-  main__mod_ast_fn_Item* v35;
-  oc_vec** v36;
-  main__mod_ast_fn_Item* v37;
-  oc_vec* v38;
-  oc_vec** v39;
-  oc_vec* v40;
-  oc_vec** v41;
-  int v42;
-  main__mod_ast_fn_Item* v43;
-  oc_str v44;
-  oc_str* v45;
-  main__mod_ast_fn_Item* v46;
-  main__mod_ast_fn_Span v47;
-  main__mod_ast_fn_Span* v48;
-  main__mod_ast_fn_Expr* v49;
-  int v50;
-  bool v51;
-  bool* v52;
+  bool v24;
+  bool v25;
+  oc_vec* v26;
+  oc_vec** v27;
+  main__mod_ast_fn_Item* v28;
+  int v29;
+  uintptr_t v30;
+  uintptr_t v31;
+  uintptr_t v32;
+  bool v33;
+  uintptr_t v34;
+  uintptr_t v35;
+  uintptr_t v36;
+  uintptr_t v37;
+  bool v38;
+  oc_str v39;
+  int64_t v40;
+  oc_str v41;
+  main__mod_ast_fn_Item* v42;
+  main__mod_ast_fn_Span v43;
+  main__mod_ast_fn_Span* v44;
+  main__mod_ast_fn_Item* v45;
+  oc_vec** v46;
+  main__mod_ast_fn_Item* v47;
+  oc_vec* v48;
+  oc_vec** v49;
+  oc_vec* v50;
+  oc_vec** v51;
+  int v52;
   main__mod_ast_fn_Item* v53;
-  main__mod_ast_fn_Span v54;
-  main__mod_ast_fn_Span* v55;
-  main__mod_ast_fn_Expr* v56;
-  int v57;
-  oc_str v58;
-  main__mod_ast_fn_Item* v59;
-  main__mod_ast_fn_Span v60;
-  main__mod_ast_fn_Span* v61;
-  main__mod_ast_fn_Expr* v62;
+  oc_str v54;
+  oc_str* v55;
+  main__mod_ast_fn_Item* v56;
+  main__mod_ast_fn_Span v57;
+  main__mod_ast_fn_Span* v58;
+  main__mod_ast_fn_Expr* v59;
+  int v60;
+  bool v61;
+  bool* v62;
   main__mod_ast_fn_Item* v63;
   main__mod_ast_fn_Span v64;
   main__mod_ast_fn_Span* v65;
   main__mod_ast_fn_Expr* v66;
-  main__mod_ast_fn_StmtTag v67;
-  main__mod_ast_fn_Item* v68;
-  main__mod_ast_fn_Span v69;
-  main__mod_ast_fn_Span* v70;
-  main__mod_ast_fn_Stmt* v71;
-  main__mod_ast_fn_Expr** v72;
-  int v73;
-  main__mod_ast_fn_Item* v74;
-  main__mod_ast_fn_Span v75;
-  main__mod_ast_fn_Span* v76;
-  main__mod_ast_fn_Expr* v77;
+  int v67;
+  oc_str v68;
+  main__mod_ast_fn_Item* v69;
+  main__mod_ast_fn_Span v70;
+  main__mod_ast_fn_Span* v71;
+  main__mod_ast_fn_Expr* v72;
+  main__mod_ast_fn_Item* v73;
+  main__mod_ast_fn_Span v74;
+  main__mod_ast_fn_Span* v75;
+  main__mod_ast_fn_Expr* v76;
+  main__mod_ast_fn_StmtTag v77;
   main__mod_ast_fn_Item* v78;
   main__mod_ast_fn_Span v79;
   main__mod_ast_fn_Span* v80;
-  main__mod_ast_fn_Expr* v81;
-  main__mod_ast_fn_StmtTag v82;
-  main__mod_ast_fn_Item* v83;
-  main__mod_ast_fn_Span v84;
-  main__mod_ast_fn_Span* v85;
-  main__mod_ast_fn_Stmt* v86;
-  main__mod_ast_fn_Expr** v87;
-  int v88;
-  oc_str v89;
-  main__mod_ast_fn_Item* v90;
-  main__mod_ast_fn_Span v91;
-  main__mod_ast_fn_Span* v92;
-  main__mod_ast_fn_Expr* v93;
-  main__mod_ast_fn_Item* v94;
-  main__mod_ast_fn_Span v95;
-  main__mod_ast_fn_Span* v96;
-  main__mod_ast_fn_Expr* v97;
-  main__mod_ast_fn_StmtTag v98;
-  main__mod_ast_fn_Item* v99;
-  main__mod_ast_fn_Span v100;
-  main__mod_ast_fn_Span* v101;
-  main__mod_ast_fn_Stmt* v102;
-  main__mod_ast_fn_Expr** v103;
-  int v104;
-  uintptr_t v105;
-  main__mod_ast_fn_Item* v106;
-  main__mod_ast_fn_Item* v107;
-  uintptr_t v108;
-  oc_vec* v109;
-  oc_vec** v110;
-  uintptr_t v111;
-  uintptr_t v112;
-  uintptr_t v113;
-  bool v114;
-  oc_vec* v115;
-  oc_vec** v116;
+  main__mod_ast_fn_Stmt* v81;
+  main__mod_ast_fn_Expr** v82;
+  int v83;
+  main__mod_ast_fn_Item* v84;
+  main__mod_ast_fn_Span v85;
+  main__mod_ast_fn_Span* v86;
+  main__mod_ast_fn_Expr* v87;
+  main__mod_ast_fn_Item* v88;
+  main__mod_ast_fn_Span v89;
+  main__mod_ast_fn_Span* v90;
+  main__mod_ast_fn_Expr* v91;
+  main__mod_ast_fn_StmtTag v92;
+  main__mod_ast_fn_Item* v93;
+  main__mod_ast_fn_Span v94;
+  main__mod_ast_fn_Span* v95;
+  main__mod_ast_fn_Stmt* v96;
+  main__mod_ast_fn_Expr** v97;
+  int v98;
+  oc_str v99;
+  main__mod_ast_fn_Item* v100;
+  main__mod_ast_fn_Span v101;
+  main__mod_ast_fn_Span* v102;
+  main__mod_ast_fn_Expr* v103;
+  main__mod_ast_fn_Item* v104;
+  main__mod_ast_fn_Span v105;
+  main__mod_ast_fn_Span* v106;
+  main__mod_ast_fn_Expr* v107;
+  main__mod_ast_fn_StmtTag v108;
+  main__mod_ast_fn_Item* v109;
+  main__mod_ast_fn_Span v110;
+  main__mod_ast_fn_Span* v111;
+  main__mod_ast_fn_Stmt* v112;
+  main__mod_ast_fn_Expr** v113;
+  int v114;
+  uintptr_t v115;
+  main__mod_ast_fn_Item* v116;
   main__mod_ast_fn_Item* v117;
-  main__mod_ast_fn_ItemTag v118;
-  main__mod_ast_fn_ItemTag* v119;
-  main__mod_ast_fn_ItemTag v120;
-  bool v121;
-  oc_vec* v122;
-  oc_vec** v123;
-  main__mod_ast_fn_Item* v124;
-  oc_str v125;
-  oc_str* v126;
-  oc_str v127;
-  bool v128;
-  bool v129;
-  bool v130;
-  oc_vec* v131;
-  oc_vec** v132;
-  main__mod_ast_fn_Item* v133;
-  uintptr_t v134;
-  main__mod_ast_fn_Item* v135;
-  bool v136;
+  uintptr_t v118;
+  oc_vec* v119;
+  oc_vec** v120;
+  uintptr_t v121;
+  uintptr_t v122;
+  uintptr_t v123;
+  bool v124;
+  oc_vec* v125;
+  oc_vec** v126;
+  main__mod_ast_fn_Item* v127;
+  main__mod_ast_fn_ItemTag v128;
+  main__mod_ast_fn_ItemTag* v129;
+  main__mod_ast_fn_ItemTag v130;
+  bool v131;
+  oc_vec* v132;
+  oc_vec** v133;
+  main__mod_ast_fn_Item* v134;
+  oc_str v135;
+  oc_str* v136;
   oc_str v137;
-  int32_t v138;
-  int32_t v139;
-  int32_t v140;
-  main__mod_ast_fn_Span v141;
-  main__mod_ast_fn_Item* v142;
-  oc_vec* v143;
-  oc_vec** v144;
-  int v145;
-  uintptr_t v146;
-  uintptr_t v147;
-  uintptr_t v148;
-  uintptr_t v149;
-  bool v150;
-  oc_vec* v151;
-  oc_vec** v152;
-  main__mod_ast_fn_Stmt* v153;
-  int v154;
-  uintptr_t v155;
+  bool v138;
+  bool v139;
+  bool v140;
+  oc_vec* v141;
+  oc_vec** v142;
+  main__mod_ast_fn_Item* v143;
+  uintptr_t v144;
+  main__mod_ast_fn_Item* v145;
+  bool v146;
+  oc_str v147;
+  int32_t v148;
+  int32_t v149;
+  int32_t v150;
+  main__mod_ast_fn_Span v151;
+  main__mod_ast_fn_Item* v152;
+  oc_vec* v153;
+  oc_vec** v154;
+  int v155;
   uintptr_t v156;
-  oc_vec* v157;
+  uintptr_t v157;
   uintptr_t v158;
-  oc_vec* v159;
-  oc_str v160;
-  uintptr_t v161;
-  oc_vec* v162;
-  uintptr_t v163;
-  oc_vec* v164;
+  uintptr_t v159;
+  bool v160;
+  oc_vec* v161;
+  oc_vec** v162;
+  main__mod_ast_fn_Stmt* v163;
+  int v164;
   uintptr_t v165;
-  oc_vec* v166;
+  uintptr_t v166;
+  oc_vec* v167;
+  uintptr_t v168;
+  oc_vec* v169;
+  oc_str v170;
+  uintptr_t v171;
+  oc_vec* v172;
+  uintptr_t v173;
+  oc_vec* v174;
+  uintptr_t v175;
+  oc_vec* v176;
   v3 = 0;
   v4 = 0;
   v9 = 0;
@@ -189604,96 +187949,100 @@ static void main__mod_checker_fn_add_test_runner(main__mod_checker_fn_Checker* a
   v16 = 0;
   v17 = 0;
   v18 = 0;
-  memset((void*)&v29, 0, sizeof(v29));
-  memset((void*)&v31, 0, sizeof(v31));
-  v32 = 0;
-  v34 = 0;
-  v35 = 0;
-  v36 = 0;
-  v37 = 0;
-  v38 = 0;
-  v39 = 0;
-  v40 = 0;
-  v41 = 0;
-  v43 = 0;
-  memset((void*)&v44, 0, sizeof(v44));
+  v20 = 0;
+  v26 = 0;
+  v27 = 0;
+  v28 = 0;
+  memset((void*)&v39, 0, sizeof(v39));
+  memset((void*)&v41, 0, sizeof(v41));
+  v42 = 0;
+  v44 = 0;
   v45 = 0;
   v46 = 0;
+  v47 = 0;
   v48 = 0;
   v49 = 0;
-  v52 = 0;
+  v50 = 0;
+  v51 = 0;
   v53 = 0;
+  memset((void*)&v54, 0, sizeof(v54));
   v55 = 0;
   v56 = 0;
-  memset((void*)&v58, 0, sizeof(v58));
+  v58 = 0;
   v59 = 0;
-  v61 = 0;
   v62 = 0;
   v63 = 0;
   v65 = 0;
   v66 = 0;
-  memset((void*)&v67, 0, sizeof(v67));
-  v68 = 0;
-  v70 = 0;
+  memset((void*)&v68, 0, sizeof(v68));
+  v69 = 0;
   v71 = 0;
   v72 = 0;
-  v74 = 0;
+  v73 = 0;
+  v75 = 0;
   v76 = 0;
-  v77 = 0;
+  memset((void*)&v77, 0, sizeof(v77));
   v78 = 0;
   v80 = 0;
   v81 = 0;
-  memset((void*)&v82, 0, sizeof(v82));
-  v83 = 0;
-  v85 = 0;
+  v82 = 0;
+  v84 = 0;
   v86 = 0;
   v87 = 0;
-  memset((void*)&v89, 0, sizeof(v89));
+  v88 = 0;
   v90 = 0;
-  v92 = 0;
+  v91 = 0;
+  memset((void*)&v92, 0, sizeof(v92));
   v93 = 0;
-  v94 = 0;
+  v95 = 0;
   v96 = 0;
   v97 = 0;
-  memset((void*)&v98, 0, sizeof(v98));
-  v99 = 0;
-  v101 = 0;
+  memset((void*)&v99, 0, sizeof(v99));
+  v100 = 0;
   v102 = 0;
   v103 = 0;
+  v104 = 0;
   v106 = 0;
   v107 = 0;
+  memset((void*)&v108, 0, sizeof(v108));
   v109 = 0;
-  v110 = 0;
-  v115 = 0;
+  v111 = 0;
+  v112 = 0;
+  v113 = 0;
   v116 = 0;
   v117 = 0;
-  memset((void*)&v118, 0, sizeof(v118));
   v119 = 0;
-  memset((void*)&v120, 0, sizeof(v120));
-  v122 = 0;
-  v123 = 0;
-  v124 = 0;
-  memset((void*)&v125, 0, sizeof(v125));
+  v120 = 0;
+  v125 = 0;
   v126 = 0;
-  memset((void*)&v127, 0, sizeof(v127));
-  v131 = 0;
+  v127 = 0;
+  memset((void*)&v128, 0, sizeof(v128));
+  v129 = 0;
+  memset((void*)&v130, 0, sizeof(v130));
   v132 = 0;
   v133 = 0;
-  v135 = 0;
+  v134 = 0;
+  memset((void*)&v135, 0, sizeof(v135));
+  v136 = 0;
   memset((void*)&v137, 0, sizeof(v137));
+  v141 = 0;
   v142 = 0;
   v143 = 0;
-  v144 = 0;
-  v151 = 0;
+  v145 = 0;
+  memset((void*)&v147, 0, sizeof(v147));
   v152 = 0;
   v153 = 0;
-  v157 = 0;
-  v159 = 0;
-  memset((void*)&v160, 0, sizeof(v160));
+  v154 = 0;
+  v161 = 0;
   v162 = 0;
-  v164 = 0;
-  v166 = 0;
-  oc_root_entry __oc_roots[102] = {
+  v163 = 0;
+  v167 = 0;
+  v169 = 0;
+  memset((void*)&v170, 0, sizeof(v170));
+  v172 = 0;
+  v174 = 0;
+  v176 = 0;
+  oc_root_entry __oc_roots[106] = {
     { (void*)&v0, OC_ROOT_REF },
     { (void*)&v1, OC_ROOT_REF },
     { (void*)&v3, OC_ROOT_REF },
@@ -189707,102 +188056,106 @@ static void main__mod_checker_fn_add_test_runner(main__mod_checker_fn_Checker* a
     { (void*)&v16, OC_ROOT_REF },
     { (void*)&v17, OC_ROOT_REF },
     { (void*)&v18, OC_ROOT_REF },
-    { (void*)&v29, 7 },
-    { (void*)&v31, 7 },
-    { (void*)&v32, OC_ROOT_REF },
-    { (void*)&v34, OC_ROOT_REF },
-    { (void*)&v35, OC_ROOT_REF },
-    { (void*)&v36, OC_ROOT_REF },
-    { (void*)&v37, OC_ROOT_REF },
-    { (void*)&v38, OC_ROOT_REF },
-    { (void*)&v39, OC_ROOT_REF },
-    { (void*)&v40, OC_ROOT_REF },
-    { (void*)&v41, OC_ROOT_REF },
-    { (void*)&v43, OC_ROOT_REF },
-    { (void*)&v44, 7 },
+    { (void*)&v20, OC_ROOT_REF },
+    { (void*)&v26, OC_ROOT_REF },
+    { (void*)&v27, OC_ROOT_REF },
+    { (void*)&v28, OC_ROOT_REF },
+    { (void*)&v39, 7 },
+    { (void*)&v41, 7 },
+    { (void*)&v42, OC_ROOT_REF },
+    { (void*)&v44, OC_ROOT_REF },
     { (void*)&v45, OC_ROOT_REF },
     { (void*)&v46, OC_ROOT_REF },
+    { (void*)&v47, OC_ROOT_REF },
     { (void*)&v48, OC_ROOT_REF },
     { (void*)&v49, OC_ROOT_REF },
-    { (void*)&v52, OC_ROOT_REF },
+    { (void*)&v50, OC_ROOT_REF },
+    { (void*)&v51, OC_ROOT_REF },
     { (void*)&v53, OC_ROOT_REF },
+    { (void*)&v54, 7 },
     { (void*)&v55, OC_ROOT_REF },
     { (void*)&v56, OC_ROOT_REF },
-    { (void*)&v58, 7 },
+    { (void*)&v58, OC_ROOT_REF },
     { (void*)&v59, OC_ROOT_REF },
-    { (void*)&v61, OC_ROOT_REF },
     { (void*)&v62, OC_ROOT_REF },
     { (void*)&v63, OC_ROOT_REF },
     { (void*)&v65, OC_ROOT_REF },
     { (void*)&v66, OC_ROOT_REF },
-    { (void*)&v67, 509 },
-    { (void*)&v68, OC_ROOT_REF },
-    { (void*)&v70, OC_ROOT_REF },
+    { (void*)&v68, 7 },
+    { (void*)&v69, OC_ROOT_REF },
     { (void*)&v71, OC_ROOT_REF },
     { (void*)&v72, OC_ROOT_REF },
-    { (void*)&v74, OC_ROOT_REF },
+    { (void*)&v73, OC_ROOT_REF },
+    { (void*)&v75, OC_ROOT_REF },
     { (void*)&v76, OC_ROOT_REF },
-    { (void*)&v77, OC_ROOT_REF },
+    { (void*)&v77, 509 },
     { (void*)&v78, OC_ROOT_REF },
     { (void*)&v80, OC_ROOT_REF },
     { (void*)&v81, OC_ROOT_REF },
-    { (void*)&v82, 509 },
-    { (void*)&v83, OC_ROOT_REF },
-    { (void*)&v85, OC_ROOT_REF },
+    { (void*)&v82, OC_ROOT_REF },
+    { (void*)&v84, OC_ROOT_REF },
     { (void*)&v86, OC_ROOT_REF },
     { (void*)&v87, OC_ROOT_REF },
-    { (void*)&v89, 7 },
+    { (void*)&v88, OC_ROOT_REF },
     { (void*)&v90, OC_ROOT_REF },
-    { (void*)&v92, OC_ROOT_REF },
+    { (void*)&v91, OC_ROOT_REF },
+    { (void*)&v92, 509 },
     { (void*)&v93, OC_ROOT_REF },
-    { (void*)&v94, OC_ROOT_REF },
+    { (void*)&v95, OC_ROOT_REF },
     { (void*)&v96, OC_ROOT_REF },
     { (void*)&v97, OC_ROOT_REF },
-    { (void*)&v98, 509 },
-    { (void*)&v99, OC_ROOT_REF },
-    { (void*)&v101, OC_ROOT_REF },
+    { (void*)&v99, 7 },
+    { (void*)&v100, OC_ROOT_REF },
     { (void*)&v102, OC_ROOT_REF },
     { (void*)&v103, OC_ROOT_REF },
+    { (void*)&v104, OC_ROOT_REF },
     { (void*)&v106, OC_ROOT_REF },
     { (void*)&v107, OC_ROOT_REF },
+    { (void*)&v108, 509 },
     { (void*)&v109, OC_ROOT_REF },
-    { (void*)&v110, OC_ROOT_REF },
-    { (void*)&v115, OC_ROOT_REF },
+    { (void*)&v111, OC_ROOT_REF },
+    { (void*)&v112, OC_ROOT_REF },
+    { (void*)&v113, OC_ROOT_REF },
     { (void*)&v116, OC_ROOT_REF },
     { (void*)&v117, OC_ROOT_REF },
-    { (void*)&v118, 507 },
     { (void*)&v119, OC_ROOT_REF },
-    { (void*)&v120, 507 },
-    { (void*)&v122, OC_ROOT_REF },
-    { (void*)&v123, OC_ROOT_REF },
-    { (void*)&v124, OC_ROOT_REF },
-    { (void*)&v125, 7 },
+    { (void*)&v120, OC_ROOT_REF },
+    { (void*)&v125, OC_ROOT_REF },
     { (void*)&v126, OC_ROOT_REF },
-    { (void*)&v127, 7 },
-    { (void*)&v131, OC_ROOT_REF },
+    { (void*)&v127, OC_ROOT_REF },
+    { (void*)&v128, 507 },
+    { (void*)&v129, OC_ROOT_REF },
+    { (void*)&v130, 507 },
     { (void*)&v132, OC_ROOT_REF },
     { (void*)&v133, OC_ROOT_REF },
-    { (void*)&v135, OC_ROOT_REF },
+    { (void*)&v134, OC_ROOT_REF },
+    { (void*)&v135, 7 },
+    { (void*)&v136, OC_ROOT_REF },
     { (void*)&v137, 7 },
+    { (void*)&v141, OC_ROOT_REF },
     { (void*)&v142, OC_ROOT_REF },
     { (void*)&v143, OC_ROOT_REF },
-    { (void*)&v144, OC_ROOT_REF },
-    { (void*)&v151, OC_ROOT_REF },
+    { (void*)&v145, OC_ROOT_REF },
+    { (void*)&v147, 7 },
     { (void*)&v152, OC_ROOT_REF },
     { (void*)&v153, OC_ROOT_REF },
-    { (void*)&v157, OC_ROOT_REF },
-    { (void*)&v159, OC_ROOT_REF },
-    { (void*)&v160, 7 },
+    { (void*)&v154, OC_ROOT_REF },
+    { (void*)&v161, OC_ROOT_REF },
     { (void*)&v162, OC_ROOT_REF },
-    { (void*)&v164, OC_ROOT_REF },
-    { (void*)&v166, OC_ROOT_REF },
+    { (void*)&v163, OC_ROOT_REF },
+    { (void*)&v167, OC_ROOT_REF },
+    { (void*)&v169, OC_ROOT_REF },
+    { (void*)&v170, 7 },
+    { (void*)&v172, OC_ROOT_REF },
+    { (void*)&v174, OC_ROOT_REF },
+    { (void*)&v176, OC_ROOT_REF },
   };
   oc_root_frame __oc_rf;
-  oc_root_push(&__oc_rf, __oc_roots, 102);
+  oc_root_push(&__oc_rf, __oc_roots, 106);
   v0 = a0;
   v1 = a1;
-  v156 = (uintptr_t)0;
-  v157 = oc_vec_new(sizeof(main__mod_ast_fn_Item*), 817, v156);
+  v166 = (uintptr_t)0;
+  v167 = oc_vec_new(sizeof(main__mod_ast_fn_Item*), 814, v166);
   v2 = (uintptr_t)0;
   v4 = &((main__mod_ast_fn_Module*)v1)->items;
   v3 = *(oc_vec**)v4;
@@ -189829,259 +188182,281 @@ b2:;
   if (v15) {
     goto b5;
   } else {
-    goto b3;
+    goto b6;
   }
 b3:;
-  v20 = (uintptr_t)(v6 + v7);
-  v6 = v20;
+  v30 = (uintptr_t)(v6 + v7);
+  v6 = v30;
   goto b1;
 b4:;
-  v21 = v157->len;
-  v22 = (uintptr_t)0;
-  v23 = (v21 == v22);
-  if (v23) {
-    goto b8;
+  v31 = v167->len;
+  v32 = (uintptr_t)0;
+  v33 = (v31 == v32);
+  if (v33) {
+    goto b11;
   } else {
-    goto b10;
+    goto b13;
   }
 b5:;
   v17 = &((main__mod_ast_fn_Module*)v1)->items;
   v16 = *(oc_vec**)v17;
   if (v6 >= v16->len) oc_bounds_fail();
   v18 = ((main__mod_ast_fn_Item**)((char*)v16->data + OC_HEADER_SIZE))[v6];
-  if (v157->len == v157->cap) oc_vec_push(v157, (const void *)&v18, sizeof(main__mod_ast_fn_Item*)); else ((main__mod_ast_fn_Item**)((char*)v157->data + OC_HEADER_SIZE))[v157->len++] = v18;
-  goto b3;
+  v20 = &((main__mod_ast_fn_Item*)v18)->span;
+  v19 = *(main__mod_ast_fn_Span*)v20;
+  v21 = v19.file;
+  v22 = (int32_t)0;
+  v23 = (v21 == v22);
+  v25 = v23;
+  goto b7;
+b6:;
+  v24 = false;
+  v25 = v24;
+  goto b7;
+b7:;
+  if (v25) {
+    goto b8;
+  } else {
+    goto b3;
+  }
 b8:;
+  v27 = &((main__mod_ast_fn_Module*)v1)->items;
+  v26 = *(oc_vec**)v27;
+  if (v6 >= v26->len) oc_bounds_fail();
+  v28 = ((main__mod_ast_fn_Item**)((char*)v26->data + OC_HEADER_SIZE))[v6];
+  if (v167->len == v167->cap) oc_vec_push(v167, (const void *)&v28, sizeof(main__mod_ast_fn_Item*)); else ((main__mod_ast_fn_Item**)((char*)v167->data + OC_HEADER_SIZE))[v167->len++] = v28;
+  goto b3;
+b11:;
   oc_root_pop(&__oc_rf);
   return;
-b10:;
-  v158 = (uintptr_t)0;
-  v159 = oc_vec_new(sizeof(main__mod_ast_fn_Stmt*), 818, v158);
-  v24 = (uintptr_t)0;
-  v25 = v157->len;
-  v26 = v24;
-  goto b11;
-b11:;
-  v27 = (uintptr_t)1;
-  v28 = (v26 < v25);
-  if (v28) {
-    goto b12;
-  } else {
-    goto b14;
-  }
-b12:;
-  v29 = ((oc_str){ "__oc_test_", 10 });
-  v30 = (int64_t)v26;
-  v160 = main__mod_util_fn_format_i64(v30);
-  v31 = oc_str_concat(v29, v160);
-  if (v26 >= v157->len) oc_bounds_fail();
-  v32 = ((main__mod_ast_fn_Item**)((char*)v157->data + OC_HEADER_SIZE))[v26];
-  v34 = &((main__mod_ast_fn_Item*)v32)->span;
-  v33 = *(main__mod_ast_fn_Span*)v34;
-  v35 = main__mod_checker_fn_item_fn(v31, v33);
-  v36 = &((main__mod_ast_fn_Item*)v35)->body;
-  if (v26 >= v157->len) oc_bounds_fail();
-  v37 = ((main__mod_ast_fn_Item**)((char*)v157->data + OC_HEADER_SIZE))[v26];
-  v39 = &((main__mod_ast_fn_Item*)v37)->body;
-  v38 = *(oc_vec**)v39;
-  *(oc_vec**)v36 = v38;
-  v41 = &((main__mod_ast_fn_Module*)v1)->items;
-  v40 = *(oc_vec**)v41;
-  if (v40->len == v40->cap) oc_vec_push(v40, (const void *)&v35, sizeof(main__mod_ast_fn_Item*)); else ((main__mod_ast_fn_Item**)((char*)v40->data + OC_HEADER_SIZE))[v40->len++] = v35;
-  v161 = (uintptr_t)0;
-  v162 = oc_vec_new(sizeof(main__mod_ast_fn_Expr*), 832, v161);
-  if (v26 >= v157->len) oc_bounds_fail();
-  v43 = ((main__mod_ast_fn_Item**)((char*)v157->data + OC_HEADER_SIZE))[v26];
-  v45 = &((main__mod_ast_fn_Item*)v43)->name;
-  v44 = *(oc_str*)v45;
-  if (v26 >= v157->len) oc_bounds_fail();
-  v46 = ((main__mod_ast_fn_Item**)((char*)v157->data + OC_HEADER_SIZE))[v26];
-  v48 = &((main__mod_ast_fn_Item*)v46)->span;
-  v47 = *(main__mod_ast_fn_Span*)v48;
-  v49 = main__mod_ast_fn_expr_str(v44, v47);
-  if (v162->len == v162->cap) oc_vec_push(v162, (const void *)&v49, sizeof(main__mod_ast_fn_Expr*)); else ((main__mod_ast_fn_Expr**)((char*)v162->data + OC_HEADER_SIZE))[v162->len++] = v49;
-  v52 = &((main__mod_checker_fn_Checker*)v0)->color;
-  v51 = *(bool*)v52;
-  if (v26 >= v157->len) oc_bounds_fail();
-  v53 = ((main__mod_ast_fn_Item**)((char*)v157->data + OC_HEADER_SIZE))[v26];
-  v55 = &((main__mod_ast_fn_Item*)v53)->span;
-  v54 = *(main__mod_ast_fn_Span*)v55;
-  v56 = main__mod_ast_fn_expr_bool(v51, v54);
-  if (v162->len == v162->cap) oc_vec_push(v162, (const void *)&v56, sizeof(main__mod_ast_fn_Expr*)); else ((main__mod_ast_fn_Expr**)((char*)v162->data + OC_HEADER_SIZE))[v162->len++] = v56;
-  v58 = ((oc_str){ "__ocelot_test_begin", 19 });
-  if (v26 >= v157->len) oc_bounds_fail();
-  v59 = ((main__mod_ast_fn_Item**)((char*)v157->data + OC_HEADER_SIZE))[v26];
-  v61 = &((main__mod_ast_fn_Item*)v59)->span;
-  v60 = *(main__mod_ast_fn_Span*)v61;
-  v62 = main__mod_ast_fn_expr_var(v58, v60);
-  if (v26 >= v157->len) oc_bounds_fail();
-  v63 = ((main__mod_ast_fn_Item**)((char*)v157->data + OC_HEADER_SIZE))[v26];
-  v65 = &((main__mod_ast_fn_Item*)v63)->span;
-  v64 = *(main__mod_ast_fn_Span*)v65;
-  v66 = main__mod_ast_fn_expr_call(v62, v162, v64);
-  v67 = (main__mod_ast_fn_StmtTag)2;
-  if (v26 >= v157->len) oc_bounds_fail();
-  v68 = ((main__mod_ast_fn_Item**)((char*)v157->data + OC_HEADER_SIZE))[v26];
-  v70 = &((main__mod_ast_fn_Item*)v68)->span;
-  v69 = *(main__mod_ast_fn_Span*)v70;
-  v71 = main__mod_ast_fn_stmt_base(v67, v69);
-  v72 = &((main__mod_ast_fn_Stmt*)v71)->value;
-  *(main__mod_ast_fn_Expr**)v72 = v66;
-  if (v159->len == v159->cap) oc_vec_push(v159, (const void *)&v71, sizeof(main__mod_ast_fn_Stmt*)); else ((main__mod_ast_fn_Stmt**)((char*)v159->data + OC_HEADER_SIZE))[v159->len++] = v71;
-  if (v26 >= v157->len) oc_bounds_fail();
-  v74 = ((main__mod_ast_fn_Item**)((char*)v157->data + OC_HEADER_SIZE))[v26];
-  v76 = &((main__mod_ast_fn_Item*)v74)->span;
-  v75 = *(main__mod_ast_fn_Span*)v76;
-  v77 = main__mod_ast_fn_expr_var(v31, v75);
-  v163 = (uintptr_t)0;
-  v164 = oc_vec_new(sizeof(main__mod_ast_fn_Expr*), 832, v163);
-  if (v26 >= v157->len) oc_bounds_fail();
-  v78 = ((main__mod_ast_fn_Item**)((char*)v157->data + OC_HEADER_SIZE))[v26];
-  v80 = &((main__mod_ast_fn_Item*)v78)->span;
-  v79 = *(main__mod_ast_fn_Span*)v80;
-  v81 = main__mod_ast_fn_expr_call(v77, v164, v79);
-  v82 = (main__mod_ast_fn_StmtTag)2;
-  if (v26 >= v157->len) oc_bounds_fail();
-  v83 = ((main__mod_ast_fn_Item**)((char*)v157->data + OC_HEADER_SIZE))[v26];
-  v85 = &((main__mod_ast_fn_Item*)v83)->span;
-  v84 = *(main__mod_ast_fn_Span*)v85;
-  v86 = main__mod_ast_fn_stmt_base(v82, v84);
-  v87 = &((main__mod_ast_fn_Stmt*)v86)->value;
-  *(main__mod_ast_fn_Expr**)v87 = v81;
-  if (v159->len == v159->cap) oc_vec_push(v159, (const void *)&v86, sizeof(main__mod_ast_fn_Stmt*)); else ((main__mod_ast_fn_Stmt**)((char*)v159->data + OC_HEADER_SIZE))[v159->len++] = v86;
-  v89 = ((oc_str){ "__ocelot_test_ok", 16 });
-  if (v26 >= v157->len) oc_bounds_fail();
-  v90 = ((main__mod_ast_fn_Item**)((char*)v157->data + OC_HEADER_SIZE))[v26];
-  v92 = &((main__mod_ast_fn_Item*)v90)->span;
-  v91 = *(main__mod_ast_fn_Span*)v92;
-  v93 = main__mod_ast_fn_expr_var(v89, v91);
-  v165 = (uintptr_t)0;
-  v166 = oc_vec_new(sizeof(main__mod_ast_fn_Expr*), 832, v165);
-  if (v26 >= v157->len) oc_bounds_fail();
-  v94 = ((main__mod_ast_fn_Item**)((char*)v157->data + OC_HEADER_SIZE))[v26];
-  v96 = &((main__mod_ast_fn_Item*)v94)->span;
-  v95 = *(main__mod_ast_fn_Span*)v96;
-  v97 = main__mod_ast_fn_expr_call(v93, v166, v95);
-  v98 = (main__mod_ast_fn_StmtTag)2;
-  if (v26 >= v157->len) oc_bounds_fail();
-  v99 = ((main__mod_ast_fn_Item**)((char*)v157->data + OC_HEADER_SIZE))[v26];
-  v101 = &((main__mod_ast_fn_Item*)v99)->span;
-  v100 = *(main__mod_ast_fn_Span*)v101;
-  v102 = main__mod_ast_fn_stmt_base(v98, v100);
-  v103 = &((main__mod_ast_fn_Stmt*)v102)->value;
-  *(main__mod_ast_fn_Expr**)v103 = v97;
-  if (v159->len == v159->cap) oc_vec_push(v159, (const void *)&v102, sizeof(main__mod_ast_fn_Stmt*)); else ((main__mod_ast_fn_Stmt**)((char*)v159->data + OC_HEADER_SIZE))[v159->len++] = v102;
-  v105 = (uintptr_t)(v26 + v27);
-  v26 = v105;
-  goto b11;
+b13:;
+  v168 = (uintptr_t)0;
+  v169 = oc_vec_new(sizeof(main__mod_ast_fn_Stmt*), 815, v168);
+  v34 = (uintptr_t)0;
+  v35 = v167->len;
+  v36 = v34;
+  goto b14;
 b14:;
-  v107 = (main__mod_ast_fn_Item*)0;
-  v106 = v107;
-  v108 = (uintptr_t)0;
-  v110 = &((main__mod_ast_fn_Module*)v1)->items;
-  v109 = *(oc_vec**)v110;
-  v111 = v109->len;
-  v112 = v108;
-  goto b15;
-b15:;
-  v113 = (uintptr_t)1;
-  v114 = (v112 < v111);
-  if (v114) {
-    goto b16;
-  } else {
-    goto b18;
-  }
-b16:;
-  v116 = &((main__mod_ast_fn_Module*)v1)->items;
-  v115 = *(oc_vec**)v116;
-  if (v112 >= v115->len) oc_bounds_fail();
-  v117 = ((main__mod_ast_fn_Item**)((char*)v115->data + OC_HEADER_SIZE))[v112];
-  v119 = &((main__mod_ast_fn_Item*)v117)->tag;
-  v118 = *(main__mod_ast_fn_ItemTag*)v119;
-  v120 = (main__mod_ast_fn_ItemTag)0;
-  v121 = (v118 == v120);
-  if (v121) {
-    goto b19;
-  } else {
-    goto b20;
-  }
-b17:;
-  v134 = (uintptr_t)(v112 + v113);
-  v112 = v134;
-  goto b15;
-b18:;
-  v135 = (main__mod_ast_fn_Item*)0;
-  v136 = (v106 == v135);
-  if (v136) {
-    goto b25;
-  } else {
-    goto b27;
-  }
-b19:;
-  v123 = &((main__mod_ast_fn_Module*)v1)->items;
-  v122 = *(oc_vec**)v123;
-  if (v112 >= v122->len) oc_bounds_fail();
-  v124 = ((main__mod_ast_fn_Item**)((char*)v122->data + OC_HEADER_SIZE))[v112];
-  v126 = &((main__mod_ast_fn_Item*)v124)->name;
-  v125 = *(oc_str*)v126;
-  v127 = ((oc_str){ "main", 4 });
-  v128 = oc_str_eq(v125, v127);
-  v130 = v128;
-  goto b21;
-b20:;
-  v129 = false;
-  v130 = v129;
-  goto b21;
-b21:;
-  if (v130) {
-    goto b22;
+  v37 = (uintptr_t)1;
+  v38 = (v36 < v35);
+  if (v38) {
+    goto b15;
   } else {
     goto b17;
   }
-b22:;
-  v132 = &((main__mod_ast_fn_Module*)v1)->items;
-  v131 = *(oc_vec**)v132;
-  if (v112 >= v131->len) oc_bounds_fail();
-  v133 = ((main__mod_ast_fn_Item**)((char*)v131->data + OC_HEADER_SIZE))[v112];
-  v106 = v133;
-  goto b17;
-b25:;
-  v137 = ((oc_str){ "main", 4 });
-  v138 = (int32_t)0;
-  v139 = (int32_t)0;
-  v140 = (int32_t)0;
-  v141.file = v138;
-  v141.start = v139;
-  v141.end = v140;
-  v142 = main__mod_checker_fn_item_fn(v137, v141);
-  v106 = v142;
-  v144 = &((main__mod_ast_fn_Module*)v1)->items;
-  v143 = *(oc_vec**)v144;
-  if (v143->len == v143->cap) oc_vec_push(v143, (const void *)&v106, sizeof(main__mod_ast_fn_Item*)); else ((main__mod_ast_fn_Item**)((char*)v143->data + OC_HEADER_SIZE))[v143->len++] = v106;
-  goto b27;
-b27:;
-  v146 = (uintptr_t)0;
-  v147 = v159->len;
-  v148 = v146;
-  goto b28;
-b28:;
-  v149 = (uintptr_t)1;
-  v150 = (v148 < v147);
-  if (v150) {
-    goto b29;
+b15:;
+  v39 = ((oc_str){ "__oc_test_", 10 });
+  v40 = (int64_t)v36;
+  v170 = main__mod_util_fn_format_i64(v40);
+  v41 = oc_str_concat(v39, v170);
+  if (v36 >= v167->len) oc_bounds_fail();
+  v42 = ((main__mod_ast_fn_Item**)((char*)v167->data + OC_HEADER_SIZE))[v36];
+  v44 = &((main__mod_ast_fn_Item*)v42)->span;
+  v43 = *(main__mod_ast_fn_Span*)v44;
+  v45 = main__mod_checker_fn_item_fn(v41, v43);
+  v46 = &((main__mod_ast_fn_Item*)v45)->body;
+  if (v36 >= v167->len) oc_bounds_fail();
+  v47 = ((main__mod_ast_fn_Item**)((char*)v167->data + OC_HEADER_SIZE))[v36];
+  v49 = &((main__mod_ast_fn_Item*)v47)->body;
+  v48 = *(oc_vec**)v49;
+  *(oc_vec**)v46 = v48;
+  v51 = &((main__mod_ast_fn_Module*)v1)->items;
+  v50 = *(oc_vec**)v51;
+  if (v50->len == v50->cap) oc_vec_push(v50, (const void *)&v45, sizeof(main__mod_ast_fn_Item*)); else ((main__mod_ast_fn_Item**)((char*)v50->data + OC_HEADER_SIZE))[v50->len++] = v45;
+  v171 = (uintptr_t)0;
+  v172 = oc_vec_new(sizeof(main__mod_ast_fn_Expr*), 829, v171);
+  if (v36 >= v167->len) oc_bounds_fail();
+  v53 = ((main__mod_ast_fn_Item**)((char*)v167->data + OC_HEADER_SIZE))[v36];
+  v55 = &((main__mod_ast_fn_Item*)v53)->name;
+  v54 = *(oc_str*)v55;
+  if (v36 >= v167->len) oc_bounds_fail();
+  v56 = ((main__mod_ast_fn_Item**)((char*)v167->data + OC_HEADER_SIZE))[v36];
+  v58 = &((main__mod_ast_fn_Item*)v56)->span;
+  v57 = *(main__mod_ast_fn_Span*)v58;
+  v59 = main__mod_ast_fn_expr_str(v54, v57);
+  if (v172->len == v172->cap) oc_vec_push(v172, (const void *)&v59, sizeof(main__mod_ast_fn_Expr*)); else ((main__mod_ast_fn_Expr**)((char*)v172->data + OC_HEADER_SIZE))[v172->len++] = v59;
+  v62 = &((main__mod_checker_fn_Checker*)v0)->color;
+  v61 = *(bool*)v62;
+  if (v36 >= v167->len) oc_bounds_fail();
+  v63 = ((main__mod_ast_fn_Item**)((char*)v167->data + OC_HEADER_SIZE))[v36];
+  v65 = &((main__mod_ast_fn_Item*)v63)->span;
+  v64 = *(main__mod_ast_fn_Span*)v65;
+  v66 = main__mod_ast_fn_expr_bool(v61, v64);
+  if (v172->len == v172->cap) oc_vec_push(v172, (const void *)&v66, sizeof(main__mod_ast_fn_Expr*)); else ((main__mod_ast_fn_Expr**)((char*)v172->data + OC_HEADER_SIZE))[v172->len++] = v66;
+  v68 = ((oc_str){ "__ocelot_test_begin", 19 });
+  if (v36 >= v167->len) oc_bounds_fail();
+  v69 = ((main__mod_ast_fn_Item**)((char*)v167->data + OC_HEADER_SIZE))[v36];
+  v71 = &((main__mod_ast_fn_Item*)v69)->span;
+  v70 = *(main__mod_ast_fn_Span*)v71;
+  v72 = main__mod_ast_fn_expr_var(v68, v70);
+  if (v36 >= v167->len) oc_bounds_fail();
+  v73 = ((main__mod_ast_fn_Item**)((char*)v167->data + OC_HEADER_SIZE))[v36];
+  v75 = &((main__mod_ast_fn_Item*)v73)->span;
+  v74 = *(main__mod_ast_fn_Span*)v75;
+  v76 = main__mod_ast_fn_expr_call(v72, v172, v74);
+  v77 = (main__mod_ast_fn_StmtTag)2;
+  if (v36 >= v167->len) oc_bounds_fail();
+  v78 = ((main__mod_ast_fn_Item**)((char*)v167->data + OC_HEADER_SIZE))[v36];
+  v80 = &((main__mod_ast_fn_Item*)v78)->span;
+  v79 = *(main__mod_ast_fn_Span*)v80;
+  v81 = main__mod_ast_fn_stmt_base(v77, v79);
+  v82 = &((main__mod_ast_fn_Stmt*)v81)->value;
+  *(main__mod_ast_fn_Expr**)v82 = v76;
+  if (v169->len == v169->cap) oc_vec_push(v169, (const void *)&v81, sizeof(main__mod_ast_fn_Stmt*)); else ((main__mod_ast_fn_Stmt**)((char*)v169->data + OC_HEADER_SIZE))[v169->len++] = v81;
+  if (v36 >= v167->len) oc_bounds_fail();
+  v84 = ((main__mod_ast_fn_Item**)((char*)v167->data + OC_HEADER_SIZE))[v36];
+  v86 = &((main__mod_ast_fn_Item*)v84)->span;
+  v85 = *(main__mod_ast_fn_Span*)v86;
+  v87 = main__mod_ast_fn_expr_var(v41, v85);
+  v173 = (uintptr_t)0;
+  v174 = oc_vec_new(sizeof(main__mod_ast_fn_Expr*), 829, v173);
+  if (v36 >= v167->len) oc_bounds_fail();
+  v88 = ((main__mod_ast_fn_Item**)((char*)v167->data + OC_HEADER_SIZE))[v36];
+  v90 = &((main__mod_ast_fn_Item*)v88)->span;
+  v89 = *(main__mod_ast_fn_Span*)v90;
+  v91 = main__mod_ast_fn_expr_call(v87, v174, v89);
+  v92 = (main__mod_ast_fn_StmtTag)2;
+  if (v36 >= v167->len) oc_bounds_fail();
+  v93 = ((main__mod_ast_fn_Item**)((char*)v167->data + OC_HEADER_SIZE))[v36];
+  v95 = &((main__mod_ast_fn_Item*)v93)->span;
+  v94 = *(main__mod_ast_fn_Span*)v95;
+  v96 = main__mod_ast_fn_stmt_base(v92, v94);
+  v97 = &((main__mod_ast_fn_Stmt*)v96)->value;
+  *(main__mod_ast_fn_Expr**)v97 = v91;
+  if (v169->len == v169->cap) oc_vec_push(v169, (const void *)&v96, sizeof(main__mod_ast_fn_Stmt*)); else ((main__mod_ast_fn_Stmt**)((char*)v169->data + OC_HEADER_SIZE))[v169->len++] = v96;
+  v99 = ((oc_str){ "__ocelot_test_ok", 16 });
+  if (v36 >= v167->len) oc_bounds_fail();
+  v100 = ((main__mod_ast_fn_Item**)((char*)v167->data + OC_HEADER_SIZE))[v36];
+  v102 = &((main__mod_ast_fn_Item*)v100)->span;
+  v101 = *(main__mod_ast_fn_Span*)v102;
+  v103 = main__mod_ast_fn_expr_var(v99, v101);
+  v175 = (uintptr_t)0;
+  v176 = oc_vec_new(sizeof(main__mod_ast_fn_Expr*), 829, v175);
+  if (v36 >= v167->len) oc_bounds_fail();
+  v104 = ((main__mod_ast_fn_Item**)((char*)v167->data + OC_HEADER_SIZE))[v36];
+  v106 = &((main__mod_ast_fn_Item*)v104)->span;
+  v105 = *(main__mod_ast_fn_Span*)v106;
+  v107 = main__mod_ast_fn_expr_call(v103, v176, v105);
+  v108 = (main__mod_ast_fn_StmtTag)2;
+  if (v36 >= v167->len) oc_bounds_fail();
+  v109 = ((main__mod_ast_fn_Item**)((char*)v167->data + OC_HEADER_SIZE))[v36];
+  v111 = &((main__mod_ast_fn_Item*)v109)->span;
+  v110 = *(main__mod_ast_fn_Span*)v111;
+  v112 = main__mod_ast_fn_stmt_base(v108, v110);
+  v113 = &((main__mod_ast_fn_Stmt*)v112)->value;
+  *(main__mod_ast_fn_Expr**)v113 = v107;
+  if (v169->len == v169->cap) oc_vec_push(v169, (const void *)&v112, sizeof(main__mod_ast_fn_Stmt*)); else ((main__mod_ast_fn_Stmt**)((char*)v169->data + OC_HEADER_SIZE))[v169->len++] = v112;
+  v115 = (uintptr_t)(v36 + v37);
+  v36 = v115;
+  goto b14;
+b17:;
+  v117 = (main__mod_ast_fn_Item*)0;
+  v116 = v117;
+  v118 = (uintptr_t)0;
+  v120 = &((main__mod_ast_fn_Module*)v1)->items;
+  v119 = *(oc_vec**)v120;
+  v121 = v119->len;
+  v122 = v118;
+  goto b18;
+b18:;
+  v123 = (uintptr_t)1;
+  v124 = (v122 < v121);
+  if (v124) {
+    goto b19;
   } else {
-    goto b31;
+    goto b21;
   }
-b29:;
-  v152 = &((main__mod_ast_fn_Item*)v106)->body;
-  v151 = *(oc_vec**)v152;
-  if (v148 >= v159->len) oc_bounds_fail();
-  v153 = ((main__mod_ast_fn_Stmt**)((char*)v159->data + OC_HEADER_SIZE))[v148];
-  if (v151->len == v151->cap) oc_vec_push(v151, (const void *)&v153, sizeof(main__mod_ast_fn_Stmt*)); else ((main__mod_ast_fn_Stmt**)((char*)v151->data + OC_HEADER_SIZE))[v151->len++] = v153;
-  v155 = (uintptr_t)(v148 + v149);
-  v148 = v155;
-  goto b28;
+b19:;
+  v126 = &((main__mod_ast_fn_Module*)v1)->items;
+  v125 = *(oc_vec**)v126;
+  if (v122 >= v125->len) oc_bounds_fail();
+  v127 = ((main__mod_ast_fn_Item**)((char*)v125->data + OC_HEADER_SIZE))[v122];
+  v129 = &((main__mod_ast_fn_Item*)v127)->tag;
+  v128 = *(main__mod_ast_fn_ItemTag*)v129;
+  v130 = (main__mod_ast_fn_ItemTag)0;
+  v131 = (v128 == v130);
+  if (v131) {
+    goto b22;
+  } else {
+    goto b23;
+  }
+b20:;
+  v144 = (uintptr_t)(v122 + v123);
+  v122 = v144;
+  goto b18;
+b21:;
+  v145 = (main__mod_ast_fn_Item*)0;
+  v146 = (v116 == v145);
+  if (v146) {
+    goto b28;
+  } else {
+    goto b30;
+  }
+b22:;
+  v133 = &((main__mod_ast_fn_Module*)v1)->items;
+  v132 = *(oc_vec**)v133;
+  if (v122 >= v132->len) oc_bounds_fail();
+  v134 = ((main__mod_ast_fn_Item**)((char*)v132->data + OC_HEADER_SIZE))[v122];
+  v136 = &((main__mod_ast_fn_Item*)v134)->name;
+  v135 = *(oc_str*)v136;
+  v137 = ((oc_str){ "main", 4 });
+  v138 = oc_str_eq(v135, v137);
+  v140 = v138;
+  goto b24;
+b23:;
+  v139 = false;
+  v140 = v139;
+  goto b24;
+b24:;
+  if (v140) {
+    goto b25;
+  } else {
+    goto b20;
+  }
+b25:;
+  v142 = &((main__mod_ast_fn_Module*)v1)->items;
+  v141 = *(oc_vec**)v142;
+  if (v122 >= v141->len) oc_bounds_fail();
+  v143 = ((main__mod_ast_fn_Item**)((char*)v141->data + OC_HEADER_SIZE))[v122];
+  v116 = v143;
+  goto b20;
+b28:;
+  v147 = ((oc_str){ "main", 4 });
+  v148 = (int32_t)0;
+  v149 = (int32_t)0;
+  v150 = (int32_t)0;
+  v151.file = v148;
+  v151.start = v149;
+  v151.end = v150;
+  v152 = main__mod_checker_fn_item_fn(v147, v151);
+  v116 = v152;
+  v154 = &((main__mod_ast_fn_Module*)v1)->items;
+  v153 = *(oc_vec**)v154;
+  if (v153->len == v153->cap) oc_vec_push(v153, (const void *)&v116, sizeof(main__mod_ast_fn_Item*)); else ((main__mod_ast_fn_Item**)((char*)v153->data + OC_HEADER_SIZE))[v153->len++] = v116;
+  goto b30;
+b30:;
+  v156 = (uintptr_t)0;
+  v157 = v169->len;
+  v158 = v156;
+  goto b31;
 b31:;
+  v159 = (uintptr_t)1;
+  v160 = (v158 < v157);
+  if (v160) {
+    goto b32;
+  } else {
+    goto b34;
+  }
+b32:;
+  v162 = &((main__mod_ast_fn_Item*)v116)->body;
+  v161 = *(oc_vec**)v162;
+  if (v158 >= v169->len) oc_bounds_fail();
+  v163 = ((main__mod_ast_fn_Stmt**)((char*)v169->data + OC_HEADER_SIZE))[v158];
+  if (v161->len == v161->cap) oc_vec_push(v161, (const void *)&v163, sizeof(main__mod_ast_fn_Stmt*)); else ((main__mod_ast_fn_Stmt**)((char*)v161->data + OC_HEADER_SIZE))[v161->len++] = v163;
+  v165 = (uintptr_t)(v158 + v159);
+  v158 = v165;
+  goto b31;
+b34:;
   oc_root_pop(&__oc_rf);
   return;
 }
@@ -191075,7 +189450,7 @@ static void main__mod_checker_fn_add_extern(main__mod_checker_fn_Checker* a0, ma
   v0 = a0;
   v1 = a1;
   v2 = (uintptr_t)0;
-  v3 = oc_vec_new(sizeof(int32_t), 803, v2);
+  v3 = oc_vec_new(sizeof(int32_t), 802, v2);
   v4 = main__mod_util_fn_map_new__i32();
   v5 = (uintptr_t)0;
   v7 = &((main__mod_ast_fn_Item*)v1)->params;
@@ -191944,7 +190319,7 @@ b18:;
   }
 b19:;
   v62 = (uintptr_t)0;
-  v63 = oc_vec_new(sizeof(int32_t), 803, v62);
+  v63 = oc_vec_new(sizeof(int32_t), 802, v62);
   v64 = (uintptr_t)0;
   v66 = &((main__mod_ast_fn_TypeExpr*)v1)->params;
   v65 = *(oc_vec**)v66;
@@ -192368,7 +190743,7 @@ b97:;
   v242 = *(main__mod_ast_fn_Span*)v243;
   (void)main__mod_checker_fn_warn_deprecated_type(v0, v241, v242);
   v245 = (uintptr_t)0;
-  v246 = oc_vec_new(sizeof(int32_t), 803, v245);
+  v246 = oc_vec_new(sizeof(int32_t), 802, v245);
   v247 = (uintptr_t)0;
   v249 = &((main__mod_ast_fn_TypeExpr*)v1)->args;
   v248 = *(oc_vec**)v249;
@@ -192420,7 +190795,7 @@ b104:;
   v272 = *(main__mod_ast_fn_Span*)v273;
   (void)main__mod_checker_fn_warn_deprecated_type(v0, v271, v272);
   v275 = (uintptr_t)0;
-  v276 = oc_vec_new(sizeof(int32_t), 803, v275);
+  v276 = oc_vec_new(sizeof(int32_t), 802, v275);
   v277 = (uintptr_t)0;
   v279 = &((main__mod_ast_fn_TypeExpr*)v1)->args;
   v278 = *(oc_vec**)v279;
@@ -193153,7 +191528,7 @@ b1:;
   v1 = v9;
   goto b3;
 b3:;
-  v10 = oc_vec_new(sizeof(int32_t), 803, v1);
+  v10 = oc_vec_new(sizeof(int32_t), 802, v1);
   v11 = (int32_t)v1;
   v12 = (int32_t)1;
   v13 = (int32_t)(v11 - v12);
@@ -194473,9 +192848,9 @@ static void main__mod_diag_fn_warning(main__mod_diag_fn_Diags* a0, oc_str a1, oc
   v4 = *(oc_vec**)v5;
   v6 = (main__mod_diag_fn_Severity)1;
   v7 = (uintptr_t)0;
-  v8 = oc_vec_new(sizeof(main__mod_diag_fn_Label*), 816, v7);
+  v8 = oc_vec_new(sizeof(main__mod_diag_fn_Label*), 813, v7);
   v9 = (uintptr_t)0;
-  v10 = oc_vec_new(sizeof(oc_str), 805, v9);
+  v10 = oc_vec_new(sizeof(oc_str), 800, v9);
   v11 = ((oc_str){ "", 0 });
   v12 = (main__mod_diag_fn_Diagnostic*)oc_alloc(43);
   v12->code = v1;
@@ -194921,7 +193296,7 @@ b13:;
   v69 = &((main__mod_ast_fn_Item*)v30)->name;
   v68 = *(oc_str*)v69;
   v135 = (uintptr_t)0;
-  v136 = oc_vec_new(sizeof(main__mod_types_fn_FieldInfo*), 861, v135);
+  v136 = oc_vec_new(sizeof(main__mod_types_fn_FieldInfo*), 859, v135);
   v71 = &((main__mod_ast_fn_Item*)v30)->span;
   v70 = *(main__mod_ast_fn_Span*)v71;
   v137 = (main__mod_types_fn_StructInfo*)oc_alloc(121);
@@ -194971,7 +193346,7 @@ b15:;
   }
 b17:;
   v138 = (uintptr_t)0;
-  v139 = oc_vec_new(sizeof(main__mod_types_fn_FieldInfo*), 861, v138);
+  v139 = oc_vec_new(sizeof(main__mod_types_fn_FieldInfo*), 859, v138);
   v104 = (uintptr_t)0;
   v106 = &((main__mod_ast_fn_Item*)v30)->fields;
   v105 = *(oc_vec**)v106;
@@ -195741,7 +194116,7 @@ b36:;
   }
 b37:;
   v123 = (uintptr_t)0;
-  v124 = oc_vec_new(sizeof(int32_t), 803, v123);
+  v124 = oc_vec_new(sizeof(int32_t), 802, v123);
   v125 = (uintptr_t)0;
   v127 = &((main__mod_types_fn_TyNode*)v4)->list;
   v126 = *(oc_vec**)v127;
@@ -195811,7 +194186,7 @@ b46:;
   }
 b47:;
   v159 = (uintptr_t)0;
-  v160 = oc_vec_new(sizeof(int32_t), 803, v159);
+  v160 = oc_vec_new(sizeof(int32_t), 802, v159);
   v161 = (uintptr_t)0;
   v163 = &((main__mod_types_fn_TyNode*)v4)->list;
   v162 = *(oc_vec**)v163;
@@ -196189,7 +194564,7 @@ static oc_str main__mod_types_fn_sanitize(oc_str a0) {
   oc_root_push(&__oc_rf, __oc_roots, 3);
   v0 = a0;
   v1 = (uintptr_t)0;
-  v2 = oc_vec_new(sizeof(uint8_t), 806, v1);
+  v2 = oc_vec_new(sizeof(uint8_t), 801, v1);
   v3 = (uint8_t *)v0.ptr;
   v4 = (uintptr_t)0;
   v5 = (size_t)v0.len;
@@ -197684,7 +196059,7 @@ static oc_vec* main__mod_types_fn_field_vec(void) {
   oc_root_frame __oc_rf;
   oc_root_push(&__oc_rf, __oc_roots, 1);
   v0 = (uintptr_t)0;
-  v1 = oc_vec_new(sizeof(main__mod_types_fn_FieldInfo*), 861, v0);
+  v1 = oc_vec_new(sizeof(main__mod_types_fn_FieldInfo*), 859, v0);
   oc_root_pop(&__oc_rf);
   return v1;
 }
@@ -198202,7 +196577,7 @@ b13:;
   v69 = &((main__mod_ast_fn_Item*)v30)->name;
   v68 = *(oc_str*)v69;
   v143 = (uintptr_t)0;
-  v144 = oc_vec_new(sizeof(main__mod_types_fn_EnumVariantInfo*), 862, v143);
+  v144 = oc_vec_new(sizeof(main__mod_types_fn_EnumVariantInfo*), 860, v143);
   v71 = &((main__mod_ast_fn_Item*)v30)->span;
   v70 = *(main__mod_ast_fn_Span*)v71;
   v145 = (main__mod_types_fn_EnumInfo*)oc_alloc(123);
@@ -198252,7 +196627,7 @@ b15:;
   }
 b17:;
   v146 = (uintptr_t)0;
-  v147 = oc_vec_new(sizeof(main__mod_types_fn_EnumVariantInfo*), 862, v146);
+  v147 = oc_vec_new(sizeof(main__mod_types_fn_EnumVariantInfo*), 860, v146);
   v104 = (uintptr_t)0;
   v106 = &((main__mod_ast_fn_Item*)v30)->variants;
   v105 = *(oc_vec**)v106;
@@ -198381,7 +196756,7 @@ static oc_vec* main__mod_types_fn_variant_info_vec(void) {
   oc_root_frame __oc_rf;
   oc_root_push(&__oc_rf, __oc_roots, 1);
   v0 = (uintptr_t)0;
-  v1 = oc_vec_new(sizeof(main__mod_types_fn_EnumVariantInfo*), 862, v0);
+  v1 = oc_vec_new(sizeof(main__mod_types_fn_EnumVariantInfo*), 860, v0);
   oc_root_pop(&__oc_rf);
   return v1;
 }
@@ -198509,7 +196884,7 @@ static oc_vec* main__mod_checker_fn_inst_generics(main__mod_checker_fn_Checker* 
   v0 = a0;
   v1 = a1;
   v2 = (uintptr_t)0;
-  v3 = oc_vec_new(sizeof(oc_str), 805, v2);
+  v3 = oc_vec_new(sizeof(oc_str), 800, v2);
   (void)main__mod_checker_fn_walk_generics(v0, v1, v3);
   oc_root_pop(&__oc_rf);
   return v3;
@@ -201034,7 +199409,7 @@ static main__mod_checker_fn_FnCtx* main__mod_checker_fn_fn_ctx_new(main__mod_che
   v2 = a2;
   v3 = a3;
   v22 = (uintptr_t)0;
-  v23 = oc_vec_new(sizeof(main__mod_checker_fn_Scope*), 863, v22);
+  v23 = oc_vec_new(sizeof(main__mod_checker_fn_Scope*), 861, v22);
   v4 = (int32_t)0;
   v5 = main__mod_util_fn_imap_new();
   v6 = main__mod_util_fn_imap_new();
@@ -201044,13 +199419,13 @@ static main__mod_checker_fn_FnCtx* main__mod_checker_fn_fn_ctx_new(main__mod_che
   v10 = false;
   v11 = (int32_t)-1;
   v12 = (uintptr_t)0;
-  v13 = oc_vec_new(sizeof(int32_t), 803, v12);
+  v13 = oc_vec_new(sizeof(int32_t), 802, v12);
   v24 = (uintptr_t)0;
-  v25 = oc_vec_new(sizeof(main__mod_consts_fn_CVal*), 858, v24);
+  v25 = oc_vec_new(sizeof(main__mod_consts_fn_CVal*), 856, v24);
   v14 = (uintptr_t)0;
-  v15 = oc_vec_new(sizeof(int32_t), 803, v14);
+  v15 = oc_vec_new(sizeof(int32_t), 802, v14);
   v16 = (uintptr_t)0;
-  v17 = oc_vec_new(sizeof(oc_vec*), 853, v16);
+  v17 = oc_vec_new(sizeof(oc_vec*), 851, v16);
   v18 = (main__mod_checker_fn_FnCtx*)oc_alloc(137);
   v18->ck = v0;
   v18->subst = v1;
@@ -201089,7 +199464,7 @@ static oc_vec* main__mod_checker_fn_scope_vec(void) {
   oc_root_frame __oc_rf;
   oc_root_push(&__oc_rf, __oc_roots, 1);
   v0 = (uintptr_t)0;
-  v1 = oc_vec_new(sizeof(main__mod_checker_fn_Scope*), 863, v0);
+  v1 = oc_vec_new(sizeof(main__mod_checker_fn_Scope*), 861, v0);
   oc_root_pop(&__oc_rf);
   return v1;
 }
@@ -201111,9 +199486,9 @@ static main__mod_util_fn_IntMap* main__mod_util_fn_imap_new(void) {
   oc_root_frame __oc_rf;
   oc_root_push(&__oc_rf, __oc_roots, 3);
   v0 = (uintptr_t)0;
-  v1 = oc_vec_new(sizeof(int32_t), 803, v0);
+  v1 = oc_vec_new(sizeof(int32_t), 802, v0);
   v2 = (uintptr_t)0;
-  v3 = oc_vec_new(sizeof(int32_t), 803, v2);
+  v3 = oc_vec_new(sizeof(int32_t), 802, v2);
   v4 = (main__mod_util_fn_IntMap*)oc_alloc(93);
   v4->keys = v1;
   v4->vals = v3;
@@ -202734,7 +201109,7 @@ static main__mod_consts_fn_CVal* main__mod_consts_fn_cv_int(int64_t a0) {
   v3 = false;
   v4 = ((oc_str){ "", 0 });
   v5 = (uintptr_t)0;
-  v6 = oc_vec_new(sizeof(main__mod_consts_fn_CVal*), 858, v5);
+  v6 = oc_vec_new(sizeof(main__mod_consts_fn_CVal*), 856, v5);
   v7 = (main__mod_consts_fn_CVal*)oc_alloc(117);
   v7->kind = v1;
   v7->ival = v0;
@@ -202865,7 +201240,7 @@ static main__mod_typed_fn_TExpr* main__mod_typed_fn_texpr_base(main__mod_typed_f
   v7 = (main__mod_typed_fn_TExpr*)0;
   v8 = (main__mod_typed_fn_TExpr*)0;
   v9 = (uintptr_t)0;
-  v10 = oc_vec_new(sizeof(main__mod_typed_fn_TExpr*), 864, v9);
+  v10 = oc_vec_new(sizeof(main__mod_typed_fn_TExpr*), 862, v9);
   v11 = (main__mod_typed_fn_TargetKind)0;
   v12 = (int32_t)-1;
   v13 = ((oc_str){ "", 0 });
@@ -202883,7 +201258,7 @@ static main__mod_typed_fn_TExpr* main__mod_typed_fn_texpr_base(main__mod_typed_f
   v25 = (int32_t)-1;
   v26 = (int32_t)-1;
   v27 = (uintptr_t)0;
-  v28 = oc_vec_new(sizeof(int32_t), 803, v27);
+  v28 = oc_vec_new(sizeof(int32_t), 802, v27);
   v29 = false;
   v30 = (main__mod_typed_fn_TExpr*)oc_alloc(116);
   v30->tag = v0;
@@ -203216,7 +201591,7 @@ static main__mod_consts_fn_CVal* main__mod_consts_fn_cv_float(double a0) {
   v3 = false;
   v4 = ((oc_str){ "", 0 });
   v5 = (uintptr_t)0;
-  v6 = oc_vec_new(sizeof(main__mod_consts_fn_CVal*), 858, v5);
+  v6 = oc_vec_new(sizeof(main__mod_consts_fn_CVal*), 856, v5);
   v7 = (main__mod_consts_fn_CVal*)oc_alloc(117);
   v7->kind = v1;
   v7->ival = v2;
@@ -203272,7 +201647,7 @@ static main__mod_consts_fn_CVal* main__mod_consts_fn_cv_str(oc_str a0) {
   v3 = (double)0.0;
   v4 = false;
   v5 = (uintptr_t)0;
-  v6 = oc_vec_new(sizeof(main__mod_consts_fn_CVal*), 858, v5);
+  v6 = oc_vec_new(sizeof(main__mod_consts_fn_CVal*), 856, v5);
   v7 = (main__mod_consts_fn_CVal*)oc_alloc(117);
   v7->kind = v1;
   v7->ival = v2;
@@ -203313,7 +201688,7 @@ static main__mod_consts_fn_CVal* main__mod_consts_fn_cv_rune(int32_t a0) {
   v4 = false;
   v5 = ((oc_str){ "", 0 });
   v6 = (uintptr_t)0;
-  v7 = oc_vec_new(sizeof(main__mod_consts_fn_CVal*), 858, v6);
+  v7 = oc_vec_new(sizeof(main__mod_consts_fn_CVal*), 856, v6);
   v8 = (main__mod_consts_fn_CVal*)oc_alloc(117);
   v8->kind = v1;
   v8->ival = v2;
@@ -203352,7 +201727,7 @@ static main__mod_consts_fn_CVal* main__mod_consts_fn_cv_bool(bool a0) {
   v3 = (double)0.0;
   v4 = ((oc_str){ "", 0 });
   v5 = (uintptr_t)0;
-  v6 = oc_vec_new(sizeof(main__mod_consts_fn_CVal*), 858, v5);
+  v6 = oc_vec_new(sizeof(main__mod_consts_fn_CVal*), 856, v5);
   v7 = (main__mod_consts_fn_CVal*)oc_alloc(117);
   v7->kind = v1;
   v7->ival = v2;
@@ -203641,9 +202016,9 @@ b4:;
   if (v13 >= v11->len) oc_bounds_fail();
   v14 = ((oc_vec**)((char*)v11->data + OC_HEADER_SIZE))[v13];
   v15 = (uintptr_t)0;
-  v16 = oc_vec_new(sizeof(int32_t), 803, v15);
+  v16 = oc_vec_new(sizeof(int32_t), 802, v15);
   v109 = (uintptr_t)0;
-  v110 = oc_vec_new(sizeof(main__mod_typed_fn_TExpr*), 864, v109);
+  v110 = oc_vec_new(sizeof(main__mod_typed_fn_TExpr*), 862, v109);
   v17 = (uintptr_t)0;
   v18 = v14->len;
   v19 = v17;
@@ -203715,7 +202090,7 @@ b13:;
   return v58;
 b14:;
   v111 = (uintptr_t)0;
-  v112 = oc_vec_new(sizeof(main__mod_ast_fn_Expr*), 832, v111);
+  v112 = oc_vec_new(sizeof(main__mod_ast_fn_Expr*), 829, v111);
   v61 = main__mod_checker_fn_variant_ctor(v0, v1, v112, v2);
   v62 = (main__mod_typed_fn_TExpr*)0;
   v63 = (v61 != v62);
@@ -204010,7 +202385,7 @@ static oc_vec* main__mod_typed_fn_texpr_vec(void) {
   oc_root_frame __oc_rf;
   oc_root_push(&__oc_rf, __oc_roots, 1);
   v0 = (uintptr_t)0;
-  v1 = oc_vec_new(sizeof(main__mod_typed_fn_TExpr*), 864, v0);
+  v1 = oc_vec_new(sizeof(main__mod_typed_fn_TExpr*), 862, v0);
   oc_root_pop(&__oc_rf);
   return v1;
 }
@@ -205082,7 +203457,7 @@ b28:;
   goto b30;
 b30:;
   v84 = (uintptr_t)0;
-  v85 = oc_vec_new(sizeof(int32_t), 803, v84);
+  v85 = oc_vec_new(sizeof(int32_t), 802, v84);
   v86 = ((oc_str){ "None", 4 });
   v87 = oc_str_eq(v1, v86);
   if (v87) {
@@ -210683,11 +209058,11 @@ b16:;
   v49 = ((main__mod_ast_fn_Item**)((char*)v46->data + OC_HEADER_SIZE))[v48];
   (void)main__mod_checker_fn_warn_deprecated_fn(v3, v49, v2);
   v51 = (uintptr_t)0;
-  v52 = oc_vec_new(sizeof(int32_t), 803, v51);
+  v52 = oc_vec_new(sizeof(int32_t), 802, v51);
   v53 = (uintptr_t)0;
-  v54 = oc_vec_new(sizeof(oc_str), 805, v53);
+  v54 = oc_vec_new(sizeof(oc_str), 800, v53);
   v55 = (uintptr_t)0;
-  v56 = oc_vec_new(sizeof(int32_t), 803, v55);
+  v56 = oc_vec_new(sizeof(int32_t), 802, v55);
   v57 = main__mod_checker_fn_instantiate_fn(v3, v12, v52, v54, v56);
   v58 = (int32_t)0;
   v59 = (v57 < v58);
@@ -210714,7 +209089,7 @@ b19:;
   if (v70 >= v68->len) oc_bounds_fail();
   v71 = ((main__mod_typed_fn_TFunction**)((char*)v68->data + OC_HEADER_SIZE))[v70];
   v72 = (uintptr_t)0;
-  v73 = oc_vec_new(sizeof(int32_t), 803, v72);
+  v73 = oc_vec_new(sizeof(int32_t), 802, v72);
   v74 = (uintptr_t)0;
   v76 = &((main__mod_typed_fn_TFunction*)v71)->params;
   v75 = *(oc_vec**)v76;
@@ -211687,7 +210062,7 @@ b2:;
   v13 = &((main__mod_checker_fn_Checker*)v0)->fn_inst_buckets;
   v12 = *(oc_vec**)v13;
   v14 = (uintptr_t)0;
-  v15 = oc_vec_new(sizeof(int32_t), 803, v14);
+  v15 = oc_vec_new(sizeof(int32_t), 802, v14);
   if (v12->len == v12->cap) oc_vec_push(v12, (const void *)&v15, sizeof(oc_vec*)); else ((oc_vec**)((char*)v12->data + OC_HEADER_SIZE))[v12->len++] = v15;
   goto b1;
 b3:;
@@ -211771,7 +210146,7 @@ b11:;
   return v61;
 b13:;
   v62 = (uintptr_t)0;
-  v63 = oc_vec_new(sizeof(int32_t), 803, v62);
+  v63 = oc_vec_new(sizeof(int32_t), 802, v62);
   v64 = (uintptr_t)0;
   v65 = v2->len;
   v66 = v64;
@@ -211802,7 +210177,7 @@ b15:;
   }
 b17:;
   v96 = (uintptr_t)0;
-  v97 = oc_vec_new(sizeof(int32_t), 803, v96);
+  v97 = oc_vec_new(sizeof(int32_t), 802, v96);
   v98 = (uintptr_t)0;
   v99 = v4->len;
   v100 = v98;
@@ -211966,13 +210341,13 @@ b39:;
   goto b38;
 b41:;
   v389 = (uintptr_t)0;
-  v390 = oc_vec_new(sizeof(main__mod_typed_fn_TParam*), 802, v389);
+  v390 = oc_vec_new(sizeof(main__mod_typed_fn_TParam*), 863, v389);
   v155 = (uintptr_t)0;
-  v156 = oc_vec_new(sizeof(oc_str), 805, v155);
+  v156 = oc_vec_new(sizeof(oc_str), 800, v155);
   v157 = (uintptr_t)0;
-  v158 = oc_vec_new(sizeof(int32_t), 803, v157);
+  v158 = oc_vec_new(sizeof(int32_t), 802, v157);
   v159 = (uintptr_t)0;
-  v160 = oc_vec_new(sizeof(oc_vec*), 853, v159);
+  v160 = oc_vec_new(sizeof(oc_vec*), 851, v159);
   v161 = (uintptr_t)0;
   v163 = &((main__mod_ast_fn_Item*)v36)->params;
   v162 = *(oc_vec**)v163;
@@ -212066,7 +210441,7 @@ b51:;
   v191 = *(oc_str*)v192;
   v193 = main__mod_checker_fn_new_var(v0, v191, v173);
   v194 = (uintptr_t)0;
-  v195 = oc_vec_new(sizeof(int32_t), 803, v194);
+  v195 = oc_vec_new(sizeof(int32_t), 802, v194);
   v196 = (uintptr_t)0;
   v198 = &((main__mod_types_fn_TyNode*)v178)->list;
   v197 = *(oc_vec**)v198;
@@ -212179,7 +210554,7 @@ b62:;
   v286 = &((main__mod_ast_fn_Item*)v36)->name;
   v285 = *(oc_str*)v286;
   v394 = (uintptr_t)0;
-  v395 = oc_vec_new(sizeof(main__mod_typed_fn_TStmt*), 801, v394);
+  v395 = oc_vec_new(sizeof(main__mod_typed_fn_TStmt*), 864, v394);
   v288 = &((main__mod_ast_fn_Item*)v36)->is_pure;
   v287 = *(bool*)v288;
   v290 = &((main__mod_ast_fn_Item*)v36)->is_static;
@@ -212538,7 +210913,7 @@ static oc_vec* main__mod_typed_fn_tparam_vec(void) {
   oc_root_frame __oc_rf;
   oc_root_push(&__oc_rf, __oc_roots, 1);
   v0 = (uintptr_t)0;
-  v1 = oc_vec_new(sizeof(main__mod_typed_fn_TParam*), 802, v0);
+  v1 = oc_vec_new(sizeof(main__mod_typed_fn_TParam*), 863, v0);
   oc_root_pop(&__oc_rf);
   return v1;
 }
@@ -212633,7 +211008,7 @@ static oc_vec* main__mod_typed_fn_tstmt_vec(void) {
   oc_root_frame __oc_rf;
   oc_root_push(&__oc_rf, __oc_roots, 1);
   v0 = (uintptr_t)0;
-  v1 = oc_vec_new(sizeof(main__mod_typed_fn_TStmt*), 801, v0);
+  v1 = oc_vec_new(sizeof(main__mod_typed_fn_TStmt*), 864, v0);
   oc_root_pop(&__oc_rf);
   return v1;
 }
@@ -212775,7 +211150,7 @@ static oc_vec* main__mod_checker_fn_check_stmts(main__mod_checker_fn_FnCtx* a0, 
   v0 = a0;
   v1 = a1;
   v10 = (uintptr_t)0;
-  v11 = oc_vec_new(sizeof(main__mod_typed_fn_TStmt*), 801, v10);
+  v11 = oc_vec_new(sizeof(main__mod_typed_fn_TStmt*), 864, v10);
   v2 = (uintptr_t)0;
   v3 = v1->len;
   v4 = v2;
@@ -215479,7 +213854,7 @@ b22:;
   v93 = main__mod_checker_fn_intmap_clone(v87);
   v94 = main__mod_checker_fn_intmap_clone(v90);
   v1016 = (uintptr_t)0;
-  v1017 = oc_vec_new(sizeof(main__mod_typed_fn_TStmt*), 801, v1016);
+  v1017 = oc_vec_new(sizeof(main__mod_typed_fn_TStmt*), 864, v1016);
   v95 = v1017;
   v97 = &((main__mod_ast_fn_Stmt*)v1)->else_body;
   v96 = *(oc_vec**)v97;
@@ -215603,7 +213978,7 @@ b29:;
   v177 = &((main__mod_typed_fn_TStmt*)v174)->else_body;
   *(oc_vec**)v177 = v95;
   v1018 = (uintptr_t)0;
-  v1019 = oc_vec_new(sizeof(main__mod_typed_fn_TStmt*), 801, v1018);
+  v1019 = oc_vec_new(sizeof(main__mod_typed_fn_TStmt*), 864, v1018);
   if (v1019->len == v1019->cap) oc_vec_push(v1019, (const void *)&v174, sizeof(main__mod_typed_fn_TStmt*)); else ((main__mod_typed_fn_TStmt**)((char*)v1019->data + OC_HEADER_SIZE))[v1019->len++] = v174;
   v95 = v1019;
   v179 = (int32_t)1;
@@ -216120,9 +214495,9 @@ b78:;
   goto b77;
 b81:;
   v1047 = (uintptr_t)0;
-  v1048 = oc_vec_new(sizeof(main__mod_typed_fn_TStmt*), 801, v1047);
+  v1048 = oc_vec_new(sizeof(main__mod_typed_fn_TStmt*), 864, v1047);
   v1049 = (uintptr_t)0;
-  v1050 = oc_vec_new(sizeof(main__mod_typed_fn_TExpr*), 864, v1049);
+  v1050 = oc_vec_new(sizeof(main__mod_typed_fn_TExpr*), 862, v1049);
   (void)main__mod_checker_fn_push_scope(v0);
   v491 = (uintptr_t)0;
   v493 = &((main__mod_ast_fn_Stmt*)v1)->body;
@@ -216415,7 +214790,7 @@ b110:;
   goto b3;
 b111:;
   v1057 = (uintptr_t)0;
-  v1058 = oc_vec_new(sizeof(main__mod_ast_fn_Stmt*), 818, v1057);
+  v1058 = oc_vec_new(sizeof(main__mod_ast_fn_Stmt*), 815, v1057);
   v679 = v1058;
   v681 = false;
   v680 = v681;
@@ -216876,7 +215251,7 @@ b183:;
   goto b185;
 b185:;
   v1062 = (uintptr_t)0;
-  v1063 = oc_vec_new(sizeof(main__mod_typed_fn_TExpr*), 864, v1062);
+  v1063 = oc_vec_new(sizeof(main__mod_typed_fn_TExpr*), 862, v1062);
   v917 = (int32_t)0;
   v918 = (v861 >= v917);
   if (v918) {
@@ -217083,9 +215458,9 @@ static main__mod_typed_fn_TStmt* main__mod_typed_fn_tstmt_base(main__mod_typed_f
   v8 = (main__mod_ast_fn_AssignOp)0;
   v9 = (main__mod_typed_fn_TExpr*)0;
   v10 = (uintptr_t)0;
-  v11 = oc_vec_new(sizeof(main__mod_typed_fn_TStmt*), 801, v10);
+  v11 = oc_vec_new(sizeof(main__mod_typed_fn_TStmt*), 864, v10);
   v12 = (uintptr_t)0;
-  v13 = oc_vec_new(sizeof(main__mod_typed_fn_TStmt*), 801, v12);
+  v13 = oc_vec_new(sizeof(main__mod_typed_fn_TStmt*), 864, v12);
   v14 = (main__mod_typed_fn_TExpr*)0;
   v15 = (main__mod_typed_fn_TExpr*)0;
   v16 = (uintptr_t)0;
@@ -217094,7 +215469,7 @@ static main__mod_typed_fn_TStmt* main__mod_typed_fn_tstmt_base(main__mod_typed_f
   v19 = (int32_t)-1;
   v20 = (int32_t)-1;
   v21 = (uintptr_t)0;
-  v22 = oc_vec_new(sizeof(main__mod_typed_fn_TExpr*), 864, v21);
+  v22 = oc_vec_new(sizeof(main__mod_typed_fn_TExpr*), 862, v21);
   v23 = (main__mod_typed_fn_TStmt*)oc_alloc(115);
   v23->tag = v0;
   v23->var_id = v2;
@@ -218403,7 +216778,7 @@ b9:;
   if (v74 >= v70->len) oc_bounds_fail();
   v75 = ((main__mod_types_fn_EnumInfo**)((char*)v70->data + OC_HEADER_SIZE))[v74];
   v76 = (uintptr_t)0;
-  v77 = oc_vec_new(sizeof(oc_str), 805, v76);
+  v77 = oc_vec_new(sizeof(oc_str), 800, v76);
   v78 = (uintptr_t)0;
   v79 = oc_vec_new(sizeof(main__mod_checker_fn_AstArmVec*), 867, v78);
   v81 = (main__mod_ast_fn_Arm*)0;
@@ -218502,7 +216877,7 @@ b24:;
   v119 = *(oc_str*)v120;
   if (v77->len == v77->cap) oc_vec_push(v77, (const void *)&v119, sizeof(oc_str)); else ((oc_str*)((char*)v77->data + OC_HEADER_SIZE))[v77->len++] = v119;
   v489 = (uintptr_t)0;
-  v490 = oc_vec_new(sizeof(main__mod_ast_fn_Arm*), 834, v489);
+  v490 = oc_vec_new(sizeof(main__mod_ast_fn_Arm*), 831, v489);
   v122 = (main__mod_checker_fn_AstArmVec*)oc_alloc(139);
   v122->items = v490;
   if (v79->len == v79->cap) oc_vec_push(v79, (const void *)&v122, sizeof(main__mod_checker_fn_AstArmVec*)); else ((main__mod_checker_fn_AstArmVec**)((char*)v79->data + OC_HEADER_SIZE))[v79->len++] = v122;
@@ -218905,7 +217280,7 @@ b84:;
   v338 = main__mod_checker_fn_new_var(v3, v337, v142);
   (void)main__mod_checker_fn_define(v0, v337, v338);
   v505 = (uintptr_t)0;
-  v506 = oc_vec_new(sizeof(main__mod_ast_fn_Arm*), 834, v505);
+  v506 = oc_vec_new(sizeof(main__mod_ast_fn_Arm*), 831, v505);
   v340 = (uintptr_t)0;
   v341 = v136->len;
   v342 = v340;
@@ -218991,7 +217366,7 @@ b94:;
   goto b92;
 b95:;
   v510 = (uintptr_t)0;
-  v511 = oc_vec_new(sizeof(main__mod_ast_fn_Stmt*), 818, v510);
+  v511 = oc_vec_new(sizeof(main__mod_ast_fn_Stmt*), 815, v510);
   v428 = v511;
   v429 = (main__mod_ast_fn_Arm*)0;
   v430 = (v80 != v429);
@@ -219065,7 +217440,7 @@ b102:;
   goto b94;
 b104:;
   v513 = (uintptr_t)0;
-  v514 = oc_vec_new(sizeof(main__mod_ast_fn_Stmt*), 818, v513);
+  v514 = oc_vec_new(sizeof(main__mod_ast_fn_Stmt*), 815, v513);
   v393 = (main__mod_ast_fn_StmtTag)0;
   v395 = &((main__mod_ast_fn_Arm*)v345)->span;
   v394 = *(main__mod_ast_fn_Span*)v395;
@@ -219155,7 +217530,7 @@ b111:;
   v452 = &((main__mod_ast_fn_Stmt*)v447)->arms;
   *(oc_vec**)v452 = v506;
   v517 = (uintptr_t)0;
-  v518 = oc_vec_new(sizeof(main__mod_ast_fn_Stmt*), 818, v517);
+  v518 = oc_vec_new(sizeof(main__mod_ast_fn_Stmt*), 815, v517);
   if (v518->len == v518->cap) oc_vec_push(v518, (const void *)&v447, sizeof(main__mod_ast_fn_Stmt*)); else ((main__mod_ast_fn_Stmt**)((char*)v518->data + OC_HEADER_SIZE))[v518->len++] = v447;
   v454 = main__mod_checker_fn_check_match_arm(v0, v518, v54, v57, v64, v65, v60, v63, v66, v67);
   v520 = &((main__mod_checker_fn_FnCtx*)v0)->scopes;
@@ -226032,7 +224407,7 @@ b36:;
   }
 b37:;
   v123 = (uintptr_t)0;
-  v124 = oc_vec_new(sizeof(int32_t), 803, v123);
+  v124 = oc_vec_new(sizeof(int32_t), 802, v123);
   v125 = (uintptr_t)0;
   v127 = &((main__mod_types_fn_TyNode*)v4)->list;
   v126 = *(oc_vec**)v127;
@@ -226102,7 +224477,7 @@ b46:;
   }
 b47:;
   v159 = (uintptr_t)0;
-  v160 = oc_vec_new(sizeof(int32_t), 803, v159);
+  v160 = oc_vec_new(sizeof(int32_t), 802, v159);
   v161 = (uintptr_t)0;
   v163 = &((main__mod_types_fn_TyNode*)v4)->list;
   v162 = *(oc_vec**)v163;
@@ -232635,7 +231010,7 @@ static main__mod_consts_fn_CVal* main__mod_consts_fn_cv_unit(void) {
   v3 = false;
   v4 = ((oc_str){ "", 0 });
   v5 = (uintptr_t)0;
-  v6 = oc_vec_new(sizeof(main__mod_consts_fn_CVal*), 858, v5);
+  v6 = oc_vec_new(sizeof(main__mod_consts_fn_CVal*), 856, v5);
   v7 = (main__mod_consts_fn_CVal*)oc_alloc(117);
   v7->kind = v0;
   v7->ival = v1;
@@ -232734,9 +231109,9 @@ static main__mod_checker_fn_CEnv* main__mod_checker_fn_cenv_new(void) {
   oc_root_frame __oc_rf;
   oc_root_push(&__oc_rf, __oc_roots, 4);
   v0 = (uintptr_t)0;
-  v1 = oc_vec_new(sizeof(int32_t), 803, v0);
+  v1 = oc_vec_new(sizeof(int32_t), 802, v0);
   v6 = (uintptr_t)0;
-  v7 = oc_vec_new(sizeof(main__mod_consts_fn_CVal*), 858, v6);
+  v7 = oc_vec_new(sizeof(main__mod_consts_fn_CVal*), 856, v6);
   v2 = (int32_t)4000000;
   v3 = (main__mod_checker_fn_Fuel*)oc_alloc(148);
   v3->left = v2;
@@ -233934,7 +232309,7 @@ b87:;
   return v201;
 b88:;
   v298 = (uintptr_t)0;
-  v299 = oc_vec_new(sizeof(main__mod_consts_fn_CVal*), 858, v298);
+  v299 = oc_vec_new(sizeof(main__mod_consts_fn_CVal*), 856, v298);
   v206 = (uintptr_t)0;
   v208 = &((main__mod_typed_fn_TExpr*)v1)->list;
   v207 = *(oc_vec**)v208;
@@ -234101,7 +232476,7 @@ b118:;
   return v271;
 b119:;
   v300 = (uintptr_t)0;
-  v301 = oc_vec_new(sizeof(main__mod_consts_fn_CVal*), 858, v300);
+  v301 = oc_vec_new(sizeof(main__mod_consts_fn_CVal*), 856, v300);
   v276 = (uintptr_t)0;
   v278 = &((main__mod_typed_fn_TExpr*)v1)->list;
   v277 = *(oc_vec**)v278;
@@ -238116,9 +236491,9 @@ static main__mod_checker_fn_CEnv* main__mod_checker_fn_cenv_child(main__mod_chec
   oc_root_push(&__oc_rf, __oc_roots, 7);
   v0 = a0;
   v1 = (uintptr_t)0;
-  v2 = oc_vec_new(sizeof(int32_t), 803, v1);
+  v2 = oc_vec_new(sizeof(int32_t), 802, v1);
   v8 = (uintptr_t)0;
-  v9 = oc_vec_new(sizeof(main__mod_consts_fn_CVal*), 858, v8);
+  v9 = oc_vec_new(sizeof(main__mod_consts_fn_CVal*), 856, v8);
   v4 = &((main__mod_checker_fn_CEnv*)v0)->fuel;
   v3 = *(main__mod_checker_fn_Fuel**)v4;
   v6 = &((main__mod_checker_fn_CEnv*)v0)->depth;
@@ -242375,7 +240750,7 @@ b30:;
   v80 = (int32_t)0;
   v81 = main__mod_util_fn_map_get_or__i32(v76, v78, v80);
   v82 = (uintptr_t)0;
-  v83 = oc_vec_new(sizeof(int32_t), 803, v82);
+  v83 = oc_vec_new(sizeof(int32_t), 802, v82);
   v84 = main__mod_checker_fn_instantiate_struct(v2, v81, v83);
   oc_root_pop(&__oc_rf);
   return v84;
@@ -242398,7 +240773,7 @@ b33:;
   v94 = (int32_t)0;
   v95 = main__mod_util_fn_map_get_or__i32(v90, v92, v94);
   v96 = (uintptr_t)0;
-  v97 = oc_vec_new(sizeof(int32_t), 803, v96);
+  v97 = oc_vec_new(sizeof(int32_t), 802, v96);
   v98 = main__mod_checker_fn_instantiate_enum(v2, v95, v97);
   oc_root_pop(&__oc_rf);
   return v98;
@@ -242661,7 +241036,7 @@ b75:;
   }
 b77:;
   v250 = (uintptr_t)0;
-  v251 = oc_vec_new(sizeof(int32_t), 803, v250);
+  v251 = oc_vec_new(sizeof(int32_t), 802, v250);
   v252 = (uintptr_t)0;
   v254 = &((main__mod_ast_fn_Expr*)v1)->list;
   v253 = *(oc_vec**)v254;
@@ -245569,7 +243944,7 @@ b93:;
   }
 b94:;
   v401 = (uintptr_t)0;
-  v402 = oc_vec_new(sizeof(main__mod_typed_fn_TExpr*), 864, v401);
+  v402 = oc_vec_new(sizeof(main__mod_typed_fn_TExpr*), 862, v401);
   v275 = v7->len;
   v277 = &((main__mod_types_fn_TyNode*)v270)->list;
   v276 = *(oc_vec**)v277;
@@ -245670,7 +244045,7 @@ b110:;
   v328 = (int32_t)v327;
   v329 = main__mod_checker_fn_pick_fn(v3, v202, v328);
   v330 = (uintptr_t)0;
-  v331 = oc_vec_new(sizeof(int32_t), 803, v330);
+  v331 = oc_vec_new(sizeof(int32_t), 802, v330);
   v332 = false;
   v333 = (main__mod_typed_fn_TExpr*)0;
   v335 = &((main__mod_ast_fn_Expr*)v5)->span;
@@ -245719,7 +244094,7 @@ b119:;
   v349 = (int32_t)0;
   v350 = main__mod_util_fn_map_get_or__i32(v347, v202, v349);
   v351 = (uintptr_t)0;
-  v352 = oc_vec_new(sizeof(int32_t), 803, v351);
+  v352 = oc_vec_new(sizeof(int32_t), 802, v351);
   v354 = &((main__mod_ast_fn_Expr*)v5)->span;
   v353 = *(main__mod_ast_fn_Span*)v354;
   v355 = false;
@@ -246555,7 +244930,7 @@ static main__mod_typed_fn_TExpr* main__mod_checker_fn_check_enum_variant(main__m
   v11 = ((main__mod_ast_fn_Item**)((char*)v8->data + OC_HEADER_SIZE))[v10];
   (void)main__mod_checker_fn_warn_deprecated_type(v6, v11, v5);
   v13 = (uintptr_t)0;
-  v14 = oc_vec_new(sizeof(int32_t), 803, v13);
+  v14 = oc_vec_new(sizeof(int32_t), 802, v13);
   v15 = (uintptr_t)0;
   v17 = &((main__mod_ast_fn_Item*)v11)->generics;
   v16 = *(oc_vec**)v17;
@@ -246760,7 +245135,7 @@ static oc_vec* main__mod_checker_fn_build_two(int32_t a0, int32_t a1) {
   v0 = a0;
   v1 = a1;
   v2 = (uintptr_t)0;
-  v3 = oc_vec_new(sizeof(int32_t), 803, v2);
+  v3 = oc_vec_new(sizeof(int32_t), 802, v2);
   if (v3->len == v3->cap) oc_vec_push(v3, (const void *)&v0, sizeof(int32_t)); else ((int32_t*)((char*)v3->data + OC_HEADER_SIZE))[v3->len++] = v0;
   if (v3->len == v3->cap) oc_vec_push(v3, (const void *)&v1, sizeof(int32_t)); else ((int32_t*)((char*)v3->data + OC_HEADER_SIZE))[v3->len++] = v1;
   oc_root_pop(&__oc_rf);
@@ -252684,7 +251059,7 @@ static oc_vec* main__mod_checker_fn_vec1_ty(int32_t a0) {
   oc_root_push(&__oc_rf, __oc_roots, 1);
   v0 = a0;
   v1 = (uintptr_t)0;
-  v2 = oc_vec_new(sizeof(int32_t), 803, v1);
+  v2 = oc_vec_new(sizeof(int32_t), 802, v1);
   if (v2->len == v2->cap) oc_vec_push(v2, (const void *)&v0, sizeof(int32_t)); else ((int32_t*)((char*)v2->data + OC_HEADER_SIZE))[v2->len++] = v0;
   oc_root_pop(&__oc_rf);
   return v2;
@@ -256087,7 +254462,7 @@ b1:;
   return v36;
 b3:;
   v233 = (uintptr_t)0;
-  v234 = oc_vec_new(sizeof(main__mod_typed_fn_TExpr*), 864, v233);
+  v234 = oc_vec_new(sizeof(main__mod_typed_fn_TExpr*), 862, v233);
   if (v234->len == v234->cap) oc_vec_push(v234, (const void *)&v2, sizeof(main__mod_typed_fn_TExpr*)); else ((main__mod_typed_fn_TExpr**)((char*)v234->data + OC_HEADER_SIZE))[v234->len++] = v2;
   v38 = (uintptr_t)0;
   v39 = v3->len;
@@ -256111,9 +254486,9 @@ b5:;
   goto b4;
 b7:;
   v47 = (uintptr_t)0;
-  v48 = oc_vec_new(sizeof(oc_str), 805, v47);
+  v48 = oc_vec_new(sizeof(oc_str), 800, v47);
   v49 = (uintptr_t)0;
-  v50 = oc_vec_new(sizeof(int32_t), 803, v49);
+  v50 = oc_vec_new(sizeof(int32_t), 802, v49);
   v51 = main__mod_util_fn_map_new__i32();
   v53 = &((main__mod_checker_fn_InstMethod*)v1)->target;
   v52 = *(main__mod_ast_fn_TypeExpr**)v53;
@@ -256211,7 +254586,7 @@ b18:;
   goto b17;
 b20:;
   v104 = (uintptr_t)0;
-  v105 = oc_vec_new(sizeof(int32_t), 803, v104);
+  v105 = oc_vec_new(sizeof(int32_t), 802, v104);
   v106 = (uintptr_t)0;
   v108 = &((main__mod_ast_fn_Item*)v7)->generics;
   v107 = *(oc_vec**)v108;
@@ -256272,7 +254647,7 @@ b26:;
   goto b25;
 b28:;
   v140 = (uintptr_t)0;
-  v141 = oc_vec_new(sizeof(int32_t), 803, v140);
+  v141 = oc_vec_new(sizeof(int32_t), 802, v140);
   v142 = (uintptr_t)0;
   v143 = v105->len;
   v144 = v142;
@@ -256798,7 +255173,7 @@ b24:;
   return v74;
 b26:;
   v75 = (uintptr_t)0;
-  v76 = oc_vec_new(sizeof(int32_t), 803, v75);
+  v76 = oc_vec_new(sizeof(int32_t), 802, v75);
   v77 = false;
   v78 = main__mod_checker_fn_instantiate_call(v0, v10, v76, v77, v1, v3, v4, v4);
   oc_root_pop(&__oc_rf);
@@ -258094,7 +256469,7 @@ b7:;
   goto b9;
 b9:;
   v554 = (uintptr_t)0;
-  v555 = oc_vec_new(sizeof(main__mod_typed_fn_TExpr*), 864, v554);
+  v555 = oc_vec_new(sizeof(main__mod_typed_fn_TExpr*), 862, v554);
   v49 = (main__mod_typed_fn_TExpr*)0;
   v50 = (v4 != v49);
   if (v50) {
@@ -258240,7 +256615,7 @@ b31:;
   }
 b32:;
   v146 = (uintptr_t)0;
-  v147 = oc_vec_new(sizeof(int32_t), 803, v146);
+  v147 = oc_vec_new(sizeof(int32_t), 802, v146);
   v148 = (uintptr_t)0;
   v150 = &((main__mod_ast_fn_Item*)v18)->generics;
   v149 = *(oc_vec**)v150;
@@ -258420,7 +256795,7 @@ b57:;
   }
 b59:;
   v276 = (uintptr_t)0;
-  v277 = oc_vec_new(sizeof(int32_t), 803, v276);
+  v277 = oc_vec_new(sizeof(int32_t), 802, v276);
   v278 = (uintptr_t)0;
   v279 = v147->len;
   v280 = v278;
@@ -258514,7 +256889,7 @@ b73:;
   goto b68;
 b76:;
   v248 = (uintptr_t)0;
-  v249 = oc_vec_new(sizeof(int32_t), 803, v248);
+  v249 = oc_vec_new(sizeof(int32_t), 802, v248);
   v250 = v555->len;
   v251 = v22;
   goto b79;
@@ -258691,7 +257066,7 @@ b103:;
   goto b101;
 b108:;
   v334 = (uintptr_t)0;
-  v335 = oc_vec_new(sizeof(int32_t), 803, v334);
+  v335 = oc_vec_new(sizeof(int32_t), 802, v334);
   v337 = &((main__mod_ast_fn_Item*)v18)->generics;
   v336 = *(oc_vec**)v337;
   v338 = (uintptr_t)v313;
@@ -258913,9 +257288,9 @@ b134:;
   goto b132;
 b135:;
   v478 = (uintptr_t)0;
-  v479 = oc_vec_new(sizeof(oc_str), 805, v478);
+  v479 = oc_vec_new(sizeof(oc_str), 800, v478);
   v480 = (uintptr_t)0;
-  v481 = oc_vec_new(sizeof(int32_t), 803, v480);
+  v481 = oc_vec_new(sizeof(int32_t), 802, v480);
   v482 = main__mod_checker_fn_instantiate_fn(v8, v1, v277, v479, v481);
   v483 = (int32_t)0;
   v484 = (v482 < v483);
@@ -259094,7 +257469,7 @@ static oc_vec* main__mod_checker_fn_resolve_type_args(main__mod_checker_fn_FnCtx
   v0 = a0;
   v1 = a1;
   v2 = (uintptr_t)0;
-  v3 = oc_vec_new(sizeof(int32_t), 803, v2);
+  v3 = oc_vec_new(sizeof(int32_t), 802, v2);
   v4 = (uintptr_t)0;
   v5 = v1->len;
   v6 = v4;
@@ -261257,7 +259632,7 @@ b4:;
   goto b6;
 b6:;
   v44 = (uintptr_t)0;
-  v45 = oc_vec_new(sizeof(int32_t), 803, v44);
+  v45 = oc_vec_new(sizeof(int32_t), 802, v44);
   v46 = v2->len;
   v47 = (uintptr_t)0;
   v48 = (v46 > v47);
@@ -261384,7 +259759,7 @@ b25:;
   return v108;
 b27:;
   v192 = (uintptr_t)0;
-  v193 = oc_vec_new(sizeof(main__mod_typed_fn_TExpr*), 864, v192);
+  v193 = oc_vec_new(sizeof(main__mod_typed_fn_TExpr*), 862, v192);
   v109 = (uintptr_t)0;
   v110 = v3->len;
   v111 = v109;
@@ -261468,7 +259843,7 @@ b35:;
   if (v164 >= v162->len) oc_bounds_fail();
   v165 = ((main__mod_types_fn_StructInfo**)((char*)v162->data + OC_HEADER_SIZE))[v164];
   v197 = (uintptr_t)0;
-  v198 = oc_vec_new(sizeof(main__mod_typed_fn_TExpr*), 864, v197);
+  v198 = oc_vec_new(sizeof(main__mod_typed_fn_TExpr*), 862, v197);
   v166 = (uintptr_t)0;
   v167 = v193->len;
   v168 = v166;
@@ -262053,7 +260428,7 @@ b42:;
   if (v101 >= v2->len) oc_bounds_fail();
   v102 = ((main__mod_ast_fn_Expr**)((char*)v2->data + OC_HEADER_SIZE))[v101];
   v113 = (uintptr_t)0;
-  v114 = oc_vec_new(sizeof(main__mod_ast_fn_Expr*), 832, v113);
+  v114 = oc_vec_new(sizeof(main__mod_ast_fn_Expr*), 829, v113);
   if (v114->len == v114->cap) oc_vec_push(v114, (const void *)&v102, sizeof(main__mod_ast_fn_Expr*)); else ((main__mod_ast_fn_Expr**)((char*)v114->data + OC_HEADER_SIZE))[v114->len++] = v102;
   v103 = ((oc_str){ ":mem.alloc", 10 });
   v104 = oc_str_eq(v1, v103);
@@ -263402,7 +261777,7 @@ static oc_str main__mod_build_fn_shell_quote(oc_str a0) {
   oc_root_push(&__oc_rf, __oc_roots, 4);
   v0 = a0;
   v1 = (uintptr_t)0;
-  v2 = oc_vec_new(sizeof(uint8_t), 806, v1);
+  v2 = oc_vec_new(sizeof(uint8_t), 801, v1);
   v3 = (uint8_t)39u;
   if (v2->len == v2->cap) oc_vec_push(v2, (const void *)&v3, sizeof(uint8_t)); else ((uint8_t*)((char*)v2->data + OC_HEADER_SIZE))[v2->len++] = v3;
   v5 = (uint8_t *)v0.ptr;
@@ -263982,7 +262357,7 @@ b8:;
   goto b6;
 b9:;
   v30 = (uintptr_t)0;
-  v31 = oc_vec_new(sizeof(uint8_t), 806, v30);
+  v31 = oc_vec_new(sizeof(uint8_t), 801, v30);
   v32 = (uintptr_t)0;
   v33 = v8->len;
   v34 = v32;
@@ -264324,9 +262699,9 @@ static main__fn_Result__vec_str__main__fn_Err main__mod_build_fn_tokenize_comman
   oc_root_push(&__oc_rf, __oc_roots, 22);
   v0 = a0;
   v1 = (uintptr_t)0;
-  v2 = oc_vec_new(sizeof(oc_str), 805, v1);
+  v2 = oc_vec_new(sizeof(oc_str), 800, v1);
   v3 = (uintptr_t)0;
-  v4 = oc_vec_new(sizeof(uint8_t), 806, v3);
+  v4 = oc_vec_new(sizeof(uint8_t), 801, v3);
   v6 = false;
   v5 = v6;
   v8 = (int32_t)0;
@@ -265090,7 +263465,7 @@ static oc_vec* main__mod_checker_fn_vec1(main__mod_ast_fn_Expr* a0) {
   oc_root_push(&__oc_rf, __oc_roots, 2);
   v0 = a0;
   v2 = (uintptr_t)0;
-  v3 = oc_vec_new(sizeof(main__mod_ast_fn_Expr*), 832, v2);
+  v3 = oc_vec_new(sizeof(main__mod_ast_fn_Expr*), 829, v2);
   if (v3->len == v3->cap) oc_vec_push(v3, (const void *)&v0, sizeof(main__mod_ast_fn_Expr*)); else ((main__mod_ast_fn_Expr**)((char*)v3->data + OC_HEADER_SIZE))[v3->len++] = v0;
   oc_root_pop(&__oc_rf);
   return v3;
@@ -265626,7 +264001,7 @@ static oc_vec* main__mod_checker_fn_fsp_param_dirs(main__mod_checker_fn_Checker*
   v0 = a0;
   v1 = a1;
   v2 = (uintptr_t)0;
-  v3 = oc_vec_new(sizeof(int32_t), 803, v2);
+  v3 = oc_vec_new(sizeof(int32_t), 802, v2);
   v5 = &((main__mod_checker_fn_Checker*)v0)->pro_names;
   v4 = *(main__mod_util_fn_Map__i32**)v5;
   v6 = main__mod_util_fn_map_has__i32(v4, v1);
@@ -269189,7 +267564,7 @@ b19:;
   return v70;
 b21:;
   v71 = (uintptr_t)0;
-  v72 = oc_vec_new(sizeof(int32_t), 803, v71);
+  v72 = oc_vec_new(sizeof(int32_t), 802, v71);
   v73 = main__mod_checker_fn_instantiate_enum(v4, v50, v72);
   v75 = &((main__mod_checker_fn_Checker*)v4)->ts;
   v74 = *(main__mod_types_fn_TypeStore**)v75;
@@ -269996,7 +268371,7 @@ b4:;
   }
 b7:;
   v30 = (uintptr_t)0;
-  v31 = oc_vec_new(sizeof(int32_t), 803, v30);
+  v31 = oc_vec_new(sizeof(int32_t), 802, v30);
   v33 = &((main__mod_ast_fn_TypeExpr*)v1)->span;
   v32 = *(main__mod_ast_fn_Span*)v33;
   v34 = true;
@@ -270005,7 +268380,7 @@ b7:;
   return v35;
 b9:;
   v36 = (uintptr_t)0;
-  v37 = oc_vec_new(sizeof(int32_t), 803, v36);
+  v37 = oc_vec_new(sizeof(int32_t), 802, v36);
   v38 = (uintptr_t)0;
   v40 = &((main__mod_ast_fn_TypeExpr*)v1)->args;
   v39 = *(oc_vec**)v40;
@@ -270296,7 +268671,7 @@ b1:;
   return v32;
 b3:;
   v62 = (uintptr_t)0;
-  v63 = oc_vec_new(sizeof(main__mod_typed_fn_TExpr*), 864, v62);
+  v63 = oc_vec_new(sizeof(main__mod_typed_fn_TExpr*), 862, v62);
   v33 = (uintptr_t)0;
   v34 = v2->len;
   v35 = v33;
@@ -270529,7 +268904,7 @@ static main__mod_typed_fn_TExpr* main__mod_checker_fn_check_list(main__mod_check
   v4 = &((main__mod_checker_fn_FnCtx*)v0)->ck;
   v3 = *(main__mod_checker_fn_Checker**)v4;
   v82 = (uintptr_t)0;
-  v83 = oc_vec_new(sizeof(main__mod_typed_fn_TExpr*), 864, v82);
+  v83 = oc_vec_new(sizeof(main__mod_typed_fn_TExpr*), 862, v82);
   v5 = (uintptr_t)0;
   v6 = v1->len;
   v7 = v5;
@@ -270650,7 +269025,7 @@ b18:;
   v63 = true;
   v62 = v63;
   v84 = (uintptr_t)0;
-  v85 = oc_vec_new(sizeof(main__mod_consts_fn_CVal*), 858, v84);
+  v85 = oc_vec_new(sizeof(main__mod_consts_fn_CVal*), 856, v84);
   v64 = (uintptr_t)0;
   v65 = v83->len;
   v66 = v64;
@@ -270780,7 +269155,7 @@ static main__mod_typed_fn_TExpr* main__mod_checker_fn_check_vec_literal(main__mo
   v6 = *(main__mod_util_fn_Map__i32**)v7;
   v8 = main__mod_checker_fn_resolve_type_expr(v4, v1, v6);
   v26 = (uintptr_t)0;
-  v27 = oc_vec_new(sizeof(main__mod_typed_fn_TExpr*), 864, v26);
+  v27 = oc_vec_new(sizeof(main__mod_typed_fn_TExpr*), 862, v26);
   v9 = (uintptr_t)0;
   v10 = v2->len;
   v11 = v9;
@@ -271245,7 +269620,7 @@ b12:;
   v70 = *(int32_t*)v71;
   v72 = main__mod_checker_fn_resolve_ty(v2, v70);
   v125 = (uintptr_t)0;
-  v126 = oc_vec_new(sizeof(main__mod_consts_fn_CVal*), 858, v125);
+  v126 = oc_vec_new(sizeof(main__mod_consts_fn_CVal*), 856, v125);
   v73 = v50;
   v75 = true;
   v74 = v75;
@@ -272265,7 +270640,7 @@ b2:;
   goto b1;
 b4:;
   v11 = (uintptr_t)0;
-  v12 = oc_vec_new(sizeof(bool), 842, v11);
+  v12 = oc_vec_new(sizeof(bool), 839, v11);
   v13 = (uintptr_t)0;
   v15 = &((main__mod_checker_fn_Checker*)v0)->group_defs;
   v14 = *(oc_vec**)v15;
@@ -274433,11 +272808,11 @@ b1:;
   return;
 b3:;
   v11 = (uintptr_t)0;
-  v12 = oc_vec_new(sizeof(int32_t), 803, v11);
+  v12 = oc_vec_new(sizeof(int32_t), 802, v11);
   v13 = (uintptr_t)0;
-  v14 = oc_vec_new(sizeof(oc_str), 805, v13);
+  v14 = oc_vec_new(sizeof(oc_str), 800, v13);
   v15 = (uintptr_t)0;
-  v16 = oc_vec_new(sizeof(int32_t), 803, v15);
+  v16 = oc_vec_new(sizeof(int32_t), 802, v15);
   v17 = main__mod_checker_fn_instantiate_fn(v0, v8, v12, v14, v16);
   v18 = (int32_t)0;
   v19 = (v17 < v18);
@@ -274462,7 +272837,7 @@ b6:;
   v26 = main__mod_util_fn_map_new__i32();
   v27 = main__mod_util_fn_map_new__i32();
   v28 = (uintptr_t)0;
-  v29 = oc_vec_new(sizeof(oc_str), 805, v28);
+  v29 = oc_vec_new(sizeof(oc_str), 800, v28);
   v30 = (uintptr_t)0;
   v32 = &((main__mod_ast_fn_Item*)v5)->params;
   v31 = *(oc_vec**)v32;
@@ -274491,7 +272866,7 @@ b10:;
   v886 = (uintptr_t)0;
   v887 = oc_vec_new(sizeof(main__mod_typed_fn_FspStateInfo*), 872, v886);
   v88 = (uintptr_t)0;
-  v89 = oc_vec_new(sizeof(oc_str), 805, v88);
+  v89 = oc_vec_new(sizeof(oc_str), 800, v88);
   v90 = (uintptr_t)0;
   v92 = &((main__mod_ast_fn_Item*)v5)->pro_states;
   v91 = *(oc_vec**)v92;
@@ -274653,7 +273028,7 @@ b26:;
   v890 = (uintptr_t)0;
   v891 = oc_vec_new(sizeof(main__mod_typed_fn_FspStateParam*), 873, v890);
   v118 = (uintptr_t)0;
-  v119 = oc_vec_new(sizeof(oc_str), 805, v118);
+  v119 = oc_vec_new(sizeof(oc_str), 800, v118);
   v120 = (uintptr_t)0;
   v122 = &((main__mod_ast_fn_StateDecl*)v99)->params;
   v121 = *(oc_vec**)v122;
@@ -274689,7 +273064,7 @@ b30:;
   v163 = *(bool*)v164;
   v165 = (main__mod_typed_fn_FspWaitInfo*)0;
   v892 = (uintptr_t)0;
-  v893 = oc_vec_new(sizeof(main__mod_typed_fn_TStmt*), 801, v892);
+  v893 = oc_vec_new(sizeof(main__mod_typed_fn_TStmt*), 864, v892);
   v167 = &((main__mod_ast_fn_StateDecl*)v99)->span;
   v166 = *(main__mod_ast_fn_Span*)v167;
   v894 = (main__mod_typed_fn_FspStateInfo*)oc_alloc(128);
@@ -274883,7 +273258,7 @@ b47:;
   v698 = &((main__mod_typed_fn_FspProInfo*)v696)->states;
   v697 = *(oc_vec**)v698;
   v699 = v697->len;
-  v700 = oc_vec_new(sizeof(bool), 842, v699);
+  v700 = oc_vec_new(sizeof(bool), 839, v699);
   v702 = &((main__mod_checker_fn_Checker*)v0)->p;
   v701 = *(main__mod_program_fn_Program**)v702;
   v704 = &((main__mod_program_fn_Program*)v701)->fsp_pros;
@@ -274987,7 +273362,7 @@ b53:;
   v900 = (uintptr_t)0;
   v901 = oc_vec_new(sizeof(main__mod_typed_fn_FspSendInfo*), 875, v900);
   v338 = (uintptr_t)0;
-  v339 = oc_vec_new(sizeof(int32_t), 803, v338);
+  v339 = oc_vec_new(sizeof(int32_t), 802, v338);
   v340 = (main__mod_typed_fn_FspAfterInfo*)0;
   v342 = &((main__mod_ast_fn_StateDecl*)v265)->span;
   v341 = *(main__mod_ast_fn_Span*)v342;
@@ -275580,7 +273955,7 @@ b125:;
   v729 = &((main__mod_typed_fn_FspProInfo*)v727)->states;
   v728 = *(oc_vec**)v729;
   v730 = v728->len;
-  v731 = oc_vec_new(sizeof(bool), 842, v730);
+  v731 = oc_vec_new(sizeof(bool), 839, v730);
   v732 = (uintptr_t)0;
   v734 = &((main__mod_checker_fn_Checker*)v0)->p;
   v733 = *(main__mod_program_fn_Program**)v734;
@@ -279988,7 +278363,7 @@ b29:;
   v66 = false;
   v65 = v66;
   v68 = (uintptr_t)0;
-  v69 = oc_vec_new(sizeof(bool), 842, v68);
+  v69 = oc_vec_new(sizeof(bool), 839, v68);
   v67 = v69;
   v71 = &((main__mod_typed_fn_TStmt*)v9)->ty;
   v70 = *(int32_t*)v71;
@@ -280044,7 +278419,7 @@ b35:;
   v94 = &((main__mod_types_fn_EnumInfo*)v92)->variants;
   v93 = *(oc_vec**)v94;
   v95 = v93->len;
-  v96 = oc_vec_new(sizeof(bool), 842, v95);
+  v96 = oc_vec_new(sizeof(bool), 839, v95);
   v67 = v96;
   goto b37;
 b37:;
@@ -280969,7 +279344,7 @@ b3:;
   v41 = &((main__mod_types_fn_EnumInfo*)v39)->variants;
   v40 = *(oc_vec**)v41;
   v42 = v40->len;
-  v43 = oc_vec_new(sizeof(bool), 842, v42);
+  v43 = oc_vec_new(sizeof(bool), 839, v42);
   v45 = false;
   v44 = v45;
   v47 = (uintptr_t)0;
@@ -284383,7 +282758,7 @@ b106:;
   v251 = false;
   v250 = v251;
   v253 = (uintptr_t)0;
-  v254 = oc_vec_new(sizeof(bool), 842, v253);
+  v254 = oc_vec_new(sizeof(bool), 839, v253);
   v252 = v254;
   v256 = &((main__mod_typed_fn_TStmt*)v11)->ty;
   v255 = *(int32_t*)v256;
@@ -284429,7 +282804,7 @@ b110:;
   v279 = &((main__mod_types_fn_EnumInfo*)v277)->variants;
   v278 = *(oc_vec**)v279;
   v280 = v278->len;
-  v281 = oc_vec_new(sizeof(bool), 842, v280);
+  v281 = oc_vec_new(sizeof(bool), 839, v280);
   v252 = v281;
   goto b112;
 b112:;
@@ -285527,7 +283902,7 @@ static oc_vec* main__mod_checker_fn_fsp_bool_vec_fill(int32_t a0, bool a1) {
   v0 = a0;
   v1 = a1;
   v2 = (uintptr_t)v0;
-  v3 = oc_vec_new(sizeof(bool), 842, v2);
+  v3 = oc_vec_new(sizeof(bool), 839, v2);
   v4 = (uintptr_t)0;
   v5 = v3->len;
   v6 = v4;
@@ -285801,7 +284176,7 @@ static oc_vec* main__mod_checker_fn_fsp_bool_clone(oc_vec* a0) {
   oc_root_push(&__oc_rf, __oc_roots, 2);
   v0 = a0;
   v1 = (uintptr_t)0;
-  v2 = oc_vec_new(sizeof(bool), 842, v1);
+  v2 = oc_vec_new(sizeof(bool), 839, v1);
   v3 = (uintptr_t)0;
   v4 = v0->len;
   v5 = v3;
@@ -287808,9 +286183,9 @@ static void main__mod_checker_fn_fsp_check_group(main__mod_checker_fn_Checker* a
   v5 = ((main__mod_ast_fn_Item**)((char*)v2->data + OC_HEADER_SIZE))[v4];
   v714 = main__mod_util_fn_map_new__i32();
   v6 = (uintptr_t)0;
-  v7 = oc_vec_new(sizeof(oc_str), 805, v6);
+  v7 = oc_vec_new(sizeof(oc_str), 800, v6);
   v8 = (uintptr_t)0;
-  v9 = oc_vec_new(sizeof(int32_t), 803, v8);
+  v9 = oc_vec_new(sizeof(int32_t), 802, v8);
   v10 = (uintptr_t)0;
   v12 = &((main__mod_ast_fn_Item*)v5)->params;
   v11 = *(oc_vec**)v12;
@@ -287840,15 +286215,15 @@ b2:;
   }
 b4:;
   v41 = (uintptr_t)0;
-  v42 = oc_vec_new(sizeof(oc_str), 805, v41);
+  v42 = oc_vec_new(sizeof(oc_str), 800, v41);
   v43 = (uintptr_t)0;
-  v44 = oc_vec_new(sizeof(int32_t), 803, v43);
+  v44 = oc_vec_new(sizeof(int32_t), 802, v43);
   v45 = (uintptr_t)0;
-  v46 = oc_vec_new(sizeof(int32_t), 803, v45);
+  v46 = oc_vec_new(sizeof(int32_t), 802, v45);
   v47 = (uintptr_t)0;
-  v48 = oc_vec_new(sizeof(int32_t), 803, v47);
+  v48 = oc_vec_new(sizeof(int32_t), 802, v47);
   v49 = (uintptr_t)0;
-  v50 = oc_vec_new(sizeof(int32_t), 803, v49);
+  v50 = oc_vec_new(sizeof(int32_t), 802, v49);
   v51 = (uintptr_t)0;
   v53 = &((main__mod_ast_fn_Item*)v5)->group_links;
   v52 = *(oc_vec**)v53;
@@ -287989,11 +286364,11 @@ b21:;
   goto b23;
 b23:;
   v120 = (uintptr_t)0;
-  v121 = oc_vec_new(sizeof(oc_str), 805, v120);
+  v121 = oc_vec_new(sizeof(oc_str), 800, v120);
   v123 = &((main__mod_ast_fn_Item*)v5)->params;
   v122 = *(oc_vec**)v123;
   v124 = v122->len;
-  v125 = oc_vec_new(sizeof(int32_t), 803, v124);
+  v125 = oc_vec_new(sizeof(int32_t), 802, v124);
   v126 = (uintptr_t)0;
   v128 = &((main__mod_ast_fn_Item*)v5)->group_run;
   v127 = *(oc_vec**)v128;
@@ -288109,7 +286484,7 @@ b37:;
   v185 = &((main__mod_ast_fn_Item*)v5)->name;
   v184 = *(oc_str*)v185;
   v186 = (uintptr_t)0;
-  v187 = oc_vec_new(sizeof(oc_str), 805, v186);
+  v187 = oc_vec_new(sizeof(oc_str), 800, v186);
   v188 = main__mod_checker_fn_fsp_group_reaches(v0, v182, v184, v187);
   if (v188) {
     goto b40;
@@ -289085,11 +287460,11 @@ b179:;
   goto b133;
 b182:;
   v707 = (uintptr_t)0;
-  v708 = oc_vec_new(sizeof(int32_t), 803, v707);
+  v708 = oc_vec_new(sizeof(int32_t), 802, v707);
   v709 = (uintptr_t)0;
-  v710 = oc_vec_new(sizeof(oc_str), 805, v709);
+  v710 = oc_vec_new(sizeof(oc_str), 800, v709);
   v711 = (uintptr_t)0;
-  v712 = oc_vec_new(sizeof(int32_t), 803, v711);
+  v712 = oc_vec_new(sizeof(int32_t), 802, v711);
   v713 = main__mod_checker_fn_instantiate_fn(v0, v704, v708, v710, v712);
   goto b184;
 b184:;
@@ -289428,7 +287803,7 @@ b4:;
   return v26;
 b6:;
   v28 = (uintptr_t)0;
-  v29 = oc_vec_new(sizeof(main__mod_ast_fn_Param*), 819, v28);
+  v29 = oc_vec_new(sizeof(main__mod_ast_fn_Param*), 816, v28);
   oc_root_pop(&__oc_rf);
   return v29;
 }
@@ -291693,7 +290068,7 @@ b5:;
   return;
 b7:;
   v39 = (uintptr_t)0;
-  v40 = oc_vec_new(sizeof(int32_t), 803, v39);
+  v40 = oc_vec_new(sizeof(int32_t), 802, v39);
   v41 = (uintptr_t)0;
   v42 = v7->len;
   v43 = v41;
@@ -291726,7 +290101,7 @@ b9:;
   goto b8;
 b11:;
   v59 = (uintptr_t)0;
-  v60 = oc_vec_new(sizeof(oc_vec*), 853, v59);
+  v60 = oc_vec_new(sizeof(oc_vec*), 851, v59);
   v61 = (uintptr_t)0;
   v62 = v9->len;
   v63 = v61;
@@ -291741,7 +290116,7 @@ b12:;
   }
 b13:;
   v66 = (uintptr_t)0;
-  v67 = oc_vec_new(sizeof(int32_t), 803, v66);
+  v67 = oc_vec_new(sizeof(int32_t), 802, v66);
   if (v60->len == v60->cap) oc_vec_push(v60, (const void *)&v67, sizeof(oc_vec*)); else ((oc_vec**)((char*)v60->data + OC_HEADER_SIZE))[v60->len++] = v67;
   v69 = (uintptr_t)(v63 + v64);
   v63 = v69;
@@ -291754,7 +290129,7 @@ b15:;
   v74 = (uintptr_t)0;
   v75 = oc_vec_new(sizeof(main__mod_checker_fn_FspModelNode*), 884, v74);
   v76 = (uintptr_t)0;
-  v77 = oc_vec_new(sizeof(oc_vec*), 853, v76);
+  v77 = oc_vec_new(sizeof(oc_vec*), 851, v76);
   v78 = main__mod_checker_fn_fsp_hash_new();
   v79 = (int32_t)-1;
   v80 = ((oc_str){ "init", 4 });
@@ -292244,7 +290619,7 @@ b82:;
   v311 = *(oc_vec**)v312;
   v313 = main__mod_checker_fn_clone_buffers_vec(v311);
   v314 = (uintptr_t)0;
-  v315 = oc_vec_new(sizeof(int32_t), 803, v314);
+  v315 = oc_vec_new(sizeof(int32_t), 802, v314);
   v316 = (uintptr_t)1;
   v317 = (uintptr_t)v292;
   if (v317 >= v313->len) oc_bounds_fail();
@@ -292463,7 +290838,7 @@ b117:;
   v443 = *(oc_vec**)v444;
   v445 = main__mod_checker_fn_clone_buffers_vec(v443);
   v446 = (uintptr_t)0;
-  v447 = oc_vec_new(sizeof(int32_t), 803, v446);
+  v447 = oc_vec_new(sizeof(int32_t), 802, v446);
   v448 = (uintptr_t)1;
   v449 = (uintptr_t)v433;
   if (v449 >= v445->len) oc_bounds_fail();
@@ -292866,7 +291241,7 @@ b185:;
 b188:;
   v674 = v75->len;
   v675 = (uintptr_t)0;
-  v676 = oc_vec_new(sizeof(oc_vec*), 853, v675);
+  v676 = oc_vec_new(sizeof(oc_vec*), 851, v675);
   v677 = (uintptr_t)0;
   v678 = v677;
   goto b191;
@@ -292887,7 +291262,7 @@ b191:;
   }
 b192:;
   v681 = (uintptr_t)0;
-  v682 = oc_vec_new(sizeof(int32_t), 803, v681);
+  v682 = oc_vec_new(sizeof(int32_t), 802, v681);
   if (v676->len == v676->cap) oc_vec_push(v676, (const void *)&v682, sizeof(oc_vec*)); else ((oc_vec**)((char*)v676->data + OC_HEADER_SIZE))[v676->len++] = v682;
   v684 = (uintptr_t)(v678 + v679);
   v678 = v684;
@@ -292897,7 +291272,7 @@ b194:;
   v686 = false;
   v687 = main__mod_checker_fn_fsp_bool_vec_fill(v685, v686);
   v688 = (uintptr_t)0;
-  v689 = oc_vec_new(sizeof(int32_t), 803, v688);
+  v689 = oc_vec_new(sizeof(int32_t), 802, v688);
   v690 = (uintptr_t)0;
   v691 = v690;
   goto b195;
@@ -293433,7 +291808,7 @@ static oc_vec* main__mod_checker_fn_fsp_int_vec_fill(int32_t a0, int32_t a1) {
   v0 = a0;
   v1 = a1;
   v2 = (uintptr_t)v0;
-  v3 = oc_vec_new(sizeof(int32_t), 803, v2);
+  v3 = oc_vec_new(sizeof(int32_t), 802, v2);
   v4 = (uintptr_t)0;
   v5 = v3->len;
   v6 = v4;
@@ -294632,11 +293007,11 @@ static main__mod_checker_fn_FspHash* main__mod_checker_fn_fsp_hash_new(void) {
   oc_root_frame __oc_rf;
   oc_root_push(&__oc_rf, __oc_roots, 4);
   v0 = (uintptr_t)1024;
-  v1 = oc_vec_new(sizeof(oc_str), 805, v0);
+  v1 = oc_vec_new(sizeof(oc_str), 800, v0);
   v2 = (uintptr_t)1024;
-  v3 = oc_vec_new(sizeof(int32_t), 803, v2);
+  v3 = oc_vec_new(sizeof(int32_t), 802, v2);
   v4 = (uintptr_t)1024;
-  v5 = oc_vec_new(sizeof(bool), 842, v4);
+  v5 = oc_vec_new(sizeof(bool), 839, v4);
   v6 = (int32_t)0;
   v7 = (main__mod_checker_fn_FspHash*)oc_alloc(156);
   v7->keys = v1;
@@ -294729,7 +293104,7 @@ b3:;
   v18->closed = v17;
   if (v0->len == v0->cap) oc_vec_push(v0, (const void *)&v18, sizeof(main__mod_checker_fn_FspModelNode*)); else ((main__mod_checker_fn_FspModelNode**)((char*)v0->data + OC_HEADER_SIZE))[v0->len++] = v18;
   v20 = (uintptr_t)0;
-  v21 = oc_vec_new(sizeof(int32_t), 803, v20);
+  v21 = oc_vec_new(sizeof(int32_t), 802, v20);
   if (v1->len == v1->cap) oc_vec_push(v1, (const void *)&v21, sizeof(oc_vec*)); else ((oc_vec**)((char*)v1->data + OC_HEADER_SIZE))[v1->len++] = v21;
   oc_root_pop(&__oc_rf);
   return v13;
@@ -295516,15 +293891,15 @@ static void main__mod_checker_fn_fsp_hash_grow(main__mod_checker_fn_FspHash* a0)
   v10 = (int32_t)(v8 * v9);
   v11 = &((main__mod_checker_fn_FspHash*)v0)->keys;
   v12 = (uintptr_t)v10;
-  v13 = oc_vec_new(sizeof(oc_str), 805, v12);
+  v13 = oc_vec_new(sizeof(oc_str), 800, v12);
   *(oc_vec**)v11 = v13;
   v14 = &((main__mod_checker_fn_FspHash*)v0)->vals;
   v15 = (uintptr_t)v10;
-  v16 = oc_vec_new(sizeof(int32_t), 803, v15);
+  v16 = oc_vec_new(sizeof(int32_t), 802, v15);
   *(oc_vec**)v14 = v16;
   v17 = &((main__mod_checker_fn_FspHash*)v0)->used;
   v18 = (uintptr_t)v10;
-  v19 = oc_vec_new(sizeof(bool), 842, v18);
+  v19 = oc_vec_new(sizeof(bool), 839, v18);
   *(oc_vec**)v17 = v19;
   v20 = &((main__mod_checker_fn_FspHash*)v0)->count;
   v21 = (int32_t)0;
@@ -295643,7 +294018,7 @@ static oc_vec* main__mod_checker_fn_clone_i32_vec(oc_vec* a0) {
   oc_root_push(&__oc_rf, __oc_roots, 2);
   v0 = a0;
   v1 = (uintptr_t)0;
-  v2 = oc_vec_new(sizeof(int32_t), 803, v1);
+  v2 = oc_vec_new(sizeof(int32_t), 802, v1);
   v3 = (uintptr_t)0;
   v4 = v0->len;
   v5 = v3;
@@ -295694,7 +294069,7 @@ static oc_vec* main__mod_checker_fn_clone_buffers_vec(oc_vec* a0) {
   oc_root_push(&__oc_rf, __oc_roots, 4);
   v0 = a0;
   v1 = (uintptr_t)0;
-  v2 = oc_vec_new(sizeof(oc_vec*), 853, v1);
+  v2 = oc_vec_new(sizeof(oc_vec*), 851, v1);
   v3 = (uintptr_t)0;
   v4 = v0->len;
   v5 = v3;
@@ -295741,7 +294116,7 @@ static oc_vec* main__mod_checker_fn_clone_bool_vec(oc_vec* a0) {
   oc_root_push(&__oc_rf, __oc_roots, 2);
   v0 = a0;
   v1 = (uintptr_t)0;
-  v2 = oc_vec_new(sizeof(bool), 842, v1);
+  v2 = oc_vec_new(sizeof(bool), 839, v1);
   v3 = (uintptr_t)0;
   v4 = v0->len;
   v5 = v3;
@@ -297087,7 +295462,7 @@ static oc_vec* main__mod_checker_fn_fsp_value_tags(main__mod_checker_fn_Checker*
   v1 = a1;
   v2 = a2;
   v3 = (uintptr_t)0;
-  v4 = oc_vec_new(sizeof(int32_t), 803, v3);
+  v4 = oc_vec_new(sizeof(int32_t), 802, v3);
   v6 = &((main__mod_checker_fn_Checker*)v0)->ts;
   v5 = *(main__mod_types_fn_TypeStore**)v6;
   v7 = main__mod_checker_fn_resolve_ty(v0, v2);
@@ -297316,7 +295691,7 @@ static oc_str main__mod_checker_fn_fsp_model_trace(oc_vec* a0, int32_t a1) {
   v0 = a0;
   v1 = a1;
   v2 = (uintptr_t)0;
-  v3 = oc_vec_new(sizeof(oc_str), 805, v2);
+  v3 = oc_vec_new(sizeof(oc_str), 800, v2);
   v4 = v1;
   v6 = (int32_t)0;
   v5 = v6;
@@ -297797,7 +296172,7 @@ b3:;
   v10 = true;
   v11 = main__mod_checker_fn_fn_ctx_new(v0, v6, v9, v10);
   v24 = (uintptr_t)0;
-  v25 = oc_vec_new(sizeof(main__mod_typed_fn_TStmt*), 801, v24);
+  v25 = oc_vec_new(sizeof(main__mod_typed_fn_TStmt*), 864, v24);
   v12 = (uintptr_t)0;
   v14 = &((main__mod_checker_fn_Checker*)v0)->static_asserts;
   v13 = *(oc_vec**)v14;
@@ -297917,11 +296292,11 @@ b4:;
 b5:;
   v16 = (int32_t)v5;
   v17 = (uintptr_t)0;
-  v18 = oc_vec_new(sizeof(int32_t), 803, v17);
+  v18 = oc_vec_new(sizeof(int32_t), 802, v17);
   v19 = (uintptr_t)0;
-  v20 = oc_vec_new(sizeof(oc_str), 805, v19);
+  v20 = oc_vec_new(sizeof(oc_str), 800, v19);
   v21 = (uintptr_t)0;
-  v22 = oc_vec_new(sizeof(int32_t), 803, v21);
+  v22 = oc_vec_new(sizeof(int32_t), 802, v21);
   v23 = main__mod_checker_fn_instantiate_fn(v0, v16, v18, v20, v22);
   goto b3;
 }
@@ -298104,13 +296479,13 @@ static void main__mod_checker_fn_future_check_function(main__mod_checker_fn_Chec
   v3 = (uintptr_t)0;
   v4 = oc_vec_new(sizeof(main__mod_ast_fn_Span), 879, v3);
   v5 = (uintptr_t)0;
-  v6 = oc_vec_new(sizeof(int32_t), 803, v5);
+  v6 = oc_vec_new(sizeof(int32_t), 802, v5);
   v7 = (main__mod_checker_fn_FutureCheck*)oc_alloc(160);
   v7->next_root = v2;
   v7->spans = v4;
   v7->reported = v6;
   v29 = (uintptr_t)0;
-  v30 = oc_vec_new(sizeof(int32_t), 803, v29);
+  v30 = oc_vec_new(sizeof(int32_t), 802, v29);
   v31 = main__mod_util_fn_imap_new();
   v32 = (main__mod_checker_fn_FutureFlow*)oc_alloc(161);
   v32->unjoined = v30;
@@ -298174,7 +296549,7 @@ static main__mod_checker_fn_FutureFlow* main__mod_checker_fn_future_flow_new(voi
   oc_root_frame __oc_rf;
   oc_root_push(&__oc_rf, __oc_roots, 3);
   v0 = (uintptr_t)0;
-  v1 = oc_vec_new(sizeof(int32_t), 803, v0);
+  v1 = oc_vec_new(sizeof(int32_t), 802, v0);
   v2 = main__mod_util_fn_imap_new();
   v3 = (main__mod_checker_fn_FutureFlow*)oc_alloc(161);
   v3->unjoined = v1;
@@ -299384,7 +297759,7 @@ static main__mod_checker_fn_FutureFlow* main__mod_checker_fn_future_flow_clone(m
   oc_root_push(&__oc_rf, __oc_roots, 10);
   v0 = a0;
   v1 = (uintptr_t)0;
-  v2 = oc_vec_new(sizeof(int32_t), 803, v1);
+  v2 = oc_vec_new(sizeof(int32_t), 802, v1);
   v3 = (uintptr_t)0;
   v5 = &((main__mod_checker_fn_FutureFlow*)v0)->unjoined;
   v4 = *(oc_vec**)v5;
@@ -306017,7 +304392,7 @@ static main__mod_ast_fn_Module* main__mod_lsp_fn_parse_text(oc_str a0) {
   oc_root_push(&__oc_rf, __oc_roots, 5);
   v0 = a0;
   v5 = (uintptr_t)0;
-  v6 = oc_vec_new(sizeof(main__mod_diag_fn_Diagnostic*), 800, v5);
+  v6 = oc_vec_new(sizeof(main__mod_diag_fn_Diagnostic*), 811, v5);
   v7 = (main__mod_diag_fn_Diags*)oc_alloc(42);
   v7->items = v6;
   v1 = (int32_t)0;
@@ -307375,7 +305750,7 @@ b3:;
   if (v7 >= v5->len) oc_bounds_fail();
   v8 = ((main__mod_lsp_fn_Document**)((char*)v5->data + OC_HEADER_SIZE))[v7];
   v9 = (uintptr_t)0;
-  v10 = oc_vec_new(sizeof(oc_str), 805, v9);
+  v10 = oc_vec_new(sizeof(oc_str), 800, v9);
   v11 = (uintptr_t)0;
   v12 = oc_vec_new(sizeof(oc_vec*), 887, v11);
   v13 = (uintptr_t)0;
@@ -307466,7 +305841,7 @@ b15:;
   v53 = *(oc_str*)v54;
   if (v10->len == v10->cap) oc_vec_push(v10, (const void *)&v53, sizeof(oc_str)); else ((oc_str*)((char*)v10->data + OC_HEADER_SIZE))[v10->len++] = v53;
   v56 = (uintptr_t)0;
-  v57 = oc_vec_new(sizeof(main__mod_json_fn_Value), 847, v56);
+  v57 = oc_vec_new(sizeof(main__mod_json_fn_Value), 844, v56);
   if (v12->len == v12->cap) oc_vec_push(v12, (const void *)&v57, sizeof(oc_vec*)); else ((oc_vec**)((char*)v12->data + OC_HEADER_SIZE))[v12->len++] = v57;
   goto b17;
 b17:;
@@ -307518,7 +305893,7 @@ b25:;
   v79 = *(oc_str*)v80;
   if (v10->len == v10->cap) oc_vec_push(v10, (const void *)&v79, sizeof(oc_str)); else ((oc_str*)((char*)v10->data + OC_HEADER_SIZE))[v10->len++] = v79;
   v82 = (uintptr_t)0;
-  v83 = oc_vec_new(sizeof(main__mod_json_fn_Value), 847, v82);
+  v83 = oc_vec_new(sizeof(main__mod_json_fn_Value), 844, v82);
   if (v12->len == v12->cap) oc_vec_push(v12, (const void *)&v83, sizeof(oc_vec*)); else ((oc_vec**)((char*)v12->data + OC_HEADER_SIZE))[v12->len++] = v83;
   goto b27;
 b27:;
@@ -308115,7 +306490,7 @@ b23:;
   goto b25;
 b25:;
   v89 = (uintptr_t)0;
-  v90 = oc_vec_new(sizeof(main__mod_json_fn_Value), 847, v89);
+  v90 = oc_vec_new(sizeof(main__mod_json_fn_Value), 844, v89);
   if (v9) {
     goto b26;
   } else {
@@ -308130,7 +306505,7 @@ b26:;
   goto b29;
 b28:;
   v154 = (uintptr_t)0;
-  v155 = oc_vec_new(sizeof(main__mod_json_fn_Field), 846, v154);
+  v155 = oc_vec_new(sizeof(main__mod_json_fn_Field), 843, v154);
   v138 = ((oc_str){ "range", 5 });
   v156.key = v138;
   v156.value = v4;
@@ -308229,7 +306604,7 @@ b35:;
   }
 b38:;
   v175 = (uintptr_t)0;
-  v176 = oc_vec_new(sizeof(main__mod_json_fn_Field), 846, v175);
+  v176 = oc_vec_new(sizeof(main__mod_json_fn_Field), 843, v175);
   v113 = ((oc_str){ "uri", 3 });
   v114 = main__mod_lsp_fn_analysis_path(v1, v103);
   v115 = main__mod_lsp_fn_path_to_uri(v114);
@@ -308256,7 +306631,7 @@ b38:;
   v180.value = v128;
   if (v176->len == v176->cap) oc_vec_push(v176, (const void *)&v180, sizeof(main__mod_json_fn_Field)); else ((main__mod_json_fn_Field*)((char*)v176->data + OC_HEADER_SIZE))[v176->len++] = v180;
   v182 = (uintptr_t)0;
-  v183 = oc_vec_new(sizeof(main__mod_json_fn_Field), 846, v182);
+  v183 = oc_vec_new(sizeof(main__mod_json_fn_Field), 843, v182);
   v130 = ((oc_str){ "location", 8 });
   memset((void*)&v184, 0, sizeof(v184));
   v184.tag = 6;
@@ -308322,7 +306697,7 @@ static main__mod_json_fn_Value main__mod_lsp_fn_range_offsets(oc_str a0, int32_t
   v1 = a1;
   v2 = a2;
   v9 = (uintptr_t)0;
-  v10 = oc_vec_new(sizeof(main__mod_json_fn_Field), 846, v9);
+  v10 = oc_vec_new(sizeof(main__mod_json_fn_Field), 843, v9);
   v3 = ((oc_str){ "start", 5 });
   v4 = main__mod_lsp_fn_offset_to_position(v0, v1);
   v11.key = v3;
@@ -308476,7 +306851,7 @@ b8:;
   }
 b9:;
   v47 = (uintptr_t)0;
-  v48 = oc_vec_new(sizeof(main__mod_json_fn_Field), 846, v47);
+  v48 = oc_vec_new(sizeof(main__mod_json_fn_Field), 843, v47);
   v41 = ((oc_str){ "line", 4 });
   v49 = (int64_t)v45;
   memset((void*)&v50, 0, sizeof(v50));
@@ -308894,7 +307269,7 @@ static oc_str main__mod_lsp_fn_path_to_uri(oc_str a0) {
   v0 = a0;
   v1 = main__mod_lsp_fn_absolute_path(v0);
   v2 = (uintptr_t)0;
-  v3 = oc_vec_new(sizeof(uint8_t), 806, v2);
+  v3 = oc_vec_new(sizeof(uint8_t), 801, v2);
   v4 = ((oc_str){ "file://", 7 });
   v54 = (uintptr_t)7;
   (void)oc_vec_append_bytes(v3, v4, v54);
@@ -309150,7 +307525,7 @@ static void main__mod_lsp_fn_publish_json(oc_str a0, oc_vec* a1) {
   v0 = a0;
   v1 = a1;
   v9 = (uintptr_t)0;
-  v10 = oc_vec_new(sizeof(main__mod_json_fn_Field), 846, v9);
+  v10 = oc_vec_new(sizeof(main__mod_json_fn_Field), 843, v9);
   v2 = ((oc_str){ "uri", 3 });
   memset((void*)&v11, 0, sizeof(v11));
   v11.tag = 4;
@@ -309227,7 +307602,7 @@ static main__mod_json_fn_Value main__mod_lsp_fn_notification(oc_str a0, main__mo
   v0 = a0;
   v1 = a1;
   v9 = (uintptr_t)0;
-  v10 = oc_vec_new(sizeof(main__mod_json_fn_Field), 846, v9);
+  v10 = oc_vec_new(sizeof(main__mod_json_fn_Field), 843, v9);
   v2 = ((oc_str){ "jsonrpc", 7 });
   v3 = ((oc_str){ "2.0", 3 });
   memset((void*)&v11, 0, sizeof(v11));
@@ -309324,7 +307699,7 @@ static oc_str main__mod_json_fn_stringify(main__mod_json_fn_Value a0) {
   oc_root_push(&__oc_rf, __oc_roots, 3);
   v0 = a0;
   v1 = (uintptr_t)0;
-  v2 = oc_vec_new(sizeof(uint8_t), 806, v1);
+  v2 = oc_vec_new(sizeof(uint8_t), 801, v1);
   v3 = false;
   v4 = (uintptr_t)0;
   (void)main__mod_json_fn_emit(v2, v0, v3, v4);
@@ -310953,7 +309328,7 @@ b3:;
   }
 b4:;
   v12 = (uintptr_t)0;
-  v13 = oc_vec_new(sizeof(main__mod_lsp_fn_Document*), 844, v12);
+  v13 = oc_vec_new(sizeof(main__mod_lsp_fn_Document*), 841, v12);
   v14 = (uintptr_t)0;
   v16 = &((main__mod_lsp_fn_Server*)v0)->docs;
   v15 = *(oc_vec**)v16;
@@ -310962,7 +309337,7 @@ b4:;
   goto b7;
 b6:;
   v29 = (uintptr_t)0;
-  v30 = oc_vec_new(sizeof(main__mod_json_fn_Value), 847, v29);
+  v30 = oc_vec_new(sizeof(main__mod_json_fn_Value), 844, v29);
   (void)main__mod_lsp_fn_publish_json(v6, v30);
   oc_root_pop(&__oc_rf);
   return;
@@ -312707,7 +311082,7 @@ b1:;
   goto b3;
 b3:;
   v24 = (uintptr_t)0;
-  v25 = oc_vec_new(sizeof(main__mod_json_fn_Field), 846, v24);
+  v25 = oc_vec_new(sizeof(main__mod_json_fn_Field), 843, v24);
   v14 = ((oc_str){ "kind", 4 });
   v15 = ((oc_str){ "markdown", 8 });
   memset((void*)&v26, 0, sizeof(v26));
@@ -312724,7 +311099,7 @@ b3:;
   v30.value = v29;
   if (v25->len == v25->cap) oc_vec_push(v25, (const void *)&v30, sizeof(main__mod_json_fn_Field)); else ((main__mod_json_fn_Field*)((char*)v25->data + OC_HEADER_SIZE))[v25->len++] = v30;
   v32 = (uintptr_t)0;
-  v33 = oc_vec_new(sizeof(main__mod_json_fn_Field), 846, v32);
+  v33 = oc_vec_new(sizeof(main__mod_json_fn_Field), 843, v32);
   v19 = ((oc_str){ "contents", 8 });
   memset((void*)&v34, 0, sizeof(v34));
   v34.tag = 6;
@@ -314821,7 +313196,7 @@ b4:;
   return;
 b5:;
   v21 = (uintptr_t)0;
-  v22 = oc_vec_new(sizeof(oc_str), 805, v21);
+  v22 = oc_vec_new(sizeof(oc_str), 800, v21);
   v23 = (uintptr_t)0;
   v25 = &((main__mod_ast_fn_Item*)v12)->params;
   v24 = *(oc_vec**)v25;
@@ -315012,7 +313387,7 @@ b29:;
   v126 = (bool)(!v125);
   v127 = ((oc_str){ "", 0 });
   v128 = (uintptr_t)0;
-  v129 = oc_vec_new(sizeof(oc_str), 805, v128);
+  v129 = oc_vec_new(sizeof(oc_str), 800, v128);
   v130 = (main__mod_lsp_fn_Symbol*)oc_alloc(166);
   v130->name = v121;
   v130->kind = v123;
@@ -315040,7 +313415,7 @@ b30:;
   v147 = (bool)(!v146);
   v148 = ((oc_str){ "", 0 });
   v149 = (uintptr_t)0;
-  v150 = oc_vec_new(sizeof(oc_str), 805, v149);
+  v150 = oc_vec_new(sizeof(oc_str), 800, v149);
   v151 = (main__mod_lsp_fn_Symbol*)oc_alloc(166);
   v151->name = v142;
   v151->kind = v144;
@@ -315107,7 +313482,7 @@ b34:;
   v187 = &((main__mod_ast_fn_Item*)v12)->name;
   v186 = *(oc_str*)v187;
   v188 = (uintptr_t)0;
-  v189 = oc_vec_new(sizeof(oc_str), 805, v188);
+  v189 = oc_vec_new(sizeof(oc_str), 800, v188);
   v190 = (main__mod_lsp_fn_Symbol*)oc_alloc(166);
   v190->name = v182;
   v190->kind = v183;
@@ -315137,7 +313512,7 @@ b37:;
   v208 = (bool)(!v207);
   v209 = ((oc_str){ "", 0 });
   v210 = (uintptr_t)0;
-  v211 = oc_vec_new(sizeof(oc_str), 805, v210);
+  v211 = oc_vec_new(sizeof(oc_str), 800, v210);
   v212 = (main__mod_lsp_fn_Symbol*)oc_alloc(166);
   v212->name = v203;
   v212->kind = v205;
@@ -315223,7 +313598,7 @@ b46:;
   v258 = &((main__mod_ast_fn_Item*)v12)->name;
   v257 = *(oc_str*)v258;
   v259 = (uintptr_t)0;
-  v260 = oc_vec_new(sizeof(oc_str), 805, v259);
+  v260 = oc_vec_new(sizeof(oc_str), 800, v259);
   v261 = (main__mod_lsp_fn_Symbol*)oc_alloc(166);
   v261->name = v253;
   v261->kind = v254;
@@ -315253,7 +313628,7 @@ b47:;
   v279 = (bool)(!v278);
   v280 = ((oc_str){ "", 0 });
   v281 = (uintptr_t)0;
-  v282 = oc_vec_new(sizeof(oc_str), 805, v281);
+  v282 = oc_vec_new(sizeof(oc_str), 800, v281);
   v283 = (main__mod_lsp_fn_Symbol*)oc_alloc(166);
   v283->name = v274;
   v283->kind = v276;
@@ -315300,7 +313675,7 @@ b51:;
   }
 b53:;
   v303 = (uintptr_t)0;
-  v304 = oc_vec_new(sizeof(oc_str), 805, v303);
+  v304 = oc_vec_new(sizeof(oc_str), 800, v303);
   v305 = (uintptr_t)0;
   v307 = &((main__mod_ast_fn_Item*)v12)->params;
   v306 = *(oc_vec**)v307;
@@ -315411,7 +313786,7 @@ b63:;
   v374 = false;
   v375 = ((oc_str){ "", 0 });
   v376 = (uintptr_t)0;
-  v377 = oc_vec_new(sizeof(oc_str), 805, v376);
+  v377 = oc_vec_new(sizeof(oc_str), 800, v376);
   v378 = (main__mod_lsp_fn_Symbol*)oc_alloc(166);
   v378->name = v370;
   v378->kind = v372;
@@ -316336,7 +314711,7 @@ b7:;
   return v13;
 b9:;
   v15 = (uintptr_t)0;
-  v16 = oc_vec_new(sizeof(oc_str), 805, v15);
+  v16 = oc_vec_new(sizeof(oc_str), 800, v15);
   v17 = (uintptr_t)0;
   v19 = &((main__mod_ast_fn_TypeExpr*)v0)->args;
   v18 = *(oc_vec**)v19;
@@ -316411,7 +314786,7 @@ b19:;
   }
 b20:;
   v61 = (uintptr_t)0;
-  v62 = oc_vec_new(sizeof(oc_str), 805, v61);
+  v62 = oc_vec_new(sizeof(oc_str), 800, v61);
   v63 = (uintptr_t)0;
   v65 = &((main__mod_ast_fn_TypeExpr*)v0)->params;
   v64 = *(oc_vec**)v65;
@@ -316655,7 +315030,7 @@ b9:;
   v22 = v1.start;
   v45 = main__mod_common_fn_line_of_offset(v18, v22);
   v23 = (uintptr_t)0;
-  v24 = oc_vec_new(sizeof(oc_str), 805, v23);
+  v24 = oc_vec_new(sizeof(oc_str), 800, v23);
   v26 = (int32_t)1;
   v25 = v26;
   goto b10;
@@ -316944,7 +315319,7 @@ b2:;
   if (v6 >= v0->len) oc_bounds_fail();
   v9 = ((main__mod_ast_fn_Item**)((char*)v0->data + OC_HEADER_SIZE))[v6];
   v10 = (uintptr_t)0;
-  v11 = oc_vec_new(sizeof(oc_str), 805, v10);
+  v11 = oc_vec_new(sizeof(oc_str), 800, v10);
   v12 = (uintptr_t)0;
   v14 = &((main__mod_ast_fn_Item*)v9)->params;
   v13 = *(oc_vec**)v14;
@@ -318929,7 +317304,7 @@ b9:;
   }
 b10:;
   v33 = (uintptr_t)0;
-  v34 = oc_vec_new(sizeof(main__mod_json_fn_Value), 847, v33);
+  v34 = oc_vec_new(sizeof(main__mod_json_fn_Value), 844, v33);
   v36 = &((main__mod_lsp_fn_UseHit*)v25)->target;
   v35 = *(oc_str*)v36;
   v37 = (int32_t)0;
@@ -318990,7 +317365,7 @@ b18:;
   }
 b19:;
   v70 = (uintptr_t)0;
-  v71 = oc_vec_new(sizeof(main__mod_json_fn_Value), 847, v70);
+  v71 = oc_vec_new(sizeof(main__mod_json_fn_Value), 844, v70);
   v73 = &((main__mod_lsp_fn_Document*)v15)->analysis;
   v72 = *(main__mod_lsp_fn_Analysis**)v73;
   v75 = &((main__mod_lsp_fn_Symbol*)v67)->selection;
@@ -319015,7 +317390,7 @@ b21:;
   }
 b22:;
   v83 = (uintptr_t)0;
-  v84 = oc_vec_new(sizeof(main__mod_json_fn_Value), 847, v83);
+  v84 = oc_vec_new(sizeof(main__mod_json_fn_Value), 844, v83);
   v86 = &((main__mod_lsp_fn_Document*)v15)->analysis;
   v85 = *(main__mod_lsp_fn_Analysis**)v86;
   v88 = &((main__mod_lsp_fn_Analysis*)v85)->file;
@@ -319181,7 +317556,7 @@ static main__mod_json_fn_Value main__mod_lsp_fn_location_object(oc_str a0, oc_st
   v2 = a2;
   v3 = a3;
   v10 = (uintptr_t)0;
-  v11 = oc_vec_new(sizeof(main__mod_json_fn_Field), 846, v10);
+  v11 = oc_vec_new(sizeof(main__mod_json_fn_Field), 843, v10);
   v4 = ((oc_str){ "uri", 3 });
   v5 = main__mod_lsp_fn_path_to_uri(v0);
   memset((void*)&v12, 0, sizeof(v12));
@@ -321774,7 +320149,7 @@ static oc_vec* main__mod_lsp_fn_build_outline(main__mod_ast_fn_Module* a0, oc_st
   v0 = a0;
   v1 = a1;
   v2 = (uintptr_t)0;
-  v3 = oc_vec_new(sizeof(main__mod_json_fn_Value), 847, v2);
+  v3 = oc_vec_new(sizeof(main__mod_json_fn_Value), 844, v2);
   v4 = (uintptr_t)0;
   v6 = &((main__mod_ast_fn_Module*)v0)->items;
   v5 = *(oc_vec**)v6;
@@ -321847,7 +320222,7 @@ b9:;
   v39 = (int32_t)13;
   v40 = ((oc_str){ "", 0 });
   v41 = (uintptr_t)0;
-  v42 = oc_vec_new(sizeof(main__mod_json_fn_Value), 847, v41);
+  v42 = oc_vec_new(sizeof(main__mod_json_fn_Value), 844, v41);
   v43 = main__mod_lsp_fn_outline_symbol(v37, v39, v1, v33, v36, v33, v36, v40, v42);
   if (v3->len == v3->cap) oc_vec_push(v3, (const void *)&v43, sizeof(main__mod_json_fn_Value)); else ((main__mod_json_fn_Value*)((char*)v3->data + OC_HEADER_SIZE))[v3->len++] = v43;
   goto b7;
@@ -322681,13 +321056,13 @@ b12:;
   v46 = &((main__mod_lsp_fn_Pair*)v8)->close;
   v45 = *(int32_t*)v46;
   v47 = (uintptr_t)0;
-  v48 = oc_vec_new(sizeof(main__mod_json_fn_Value), 847, v47);
+  v48 = oc_vec_new(sizeof(main__mod_json_fn_Value), 844, v47);
   v49 = main__mod_lsp_fn_outline_symbol(v40, v42, v1, v5, v6, v43, v45, v22, v48);
   oc_root_pop(&__oc_rf);
   return v49;
 b13:;
   v54 = (uintptr_t)0;
-  v55 = oc_vec_new(sizeof(main__mod_json_fn_Value), 847, v54);
+  v55 = oc_vec_new(sizeof(main__mod_json_fn_Value), 844, v54);
   v58 = &((main__mod_ast_fn_Item*)v0)->span;
   v57 = *(main__mod_ast_fn_Span*)v58;
   v59 = v57.end;
@@ -322849,7 +321224,7 @@ b40:;
   v120 = *(main__mod_ast_fn_TypeExpr**)v121;
   v122 = main__mod_lsp_fn_type_expr_text(v120);
   v123 = (uintptr_t)0;
-  v124 = oc_vec_new(sizeof(main__mod_json_fn_Value), 847, v123);
+  v124 = oc_vec_new(sizeof(main__mod_json_fn_Value), 844, v123);
   v125 = main__mod_lsp_fn_outline_symbol(v115, v117, v1, v83, v90, v118, v119, v122, v124);
   if (v55->len == v55->cap) oc_vec_push(v55, (const void *)&v125, sizeof(main__mod_json_fn_Value)); else ((main__mod_json_fn_Value*)((char*)v55->data + OC_HEADER_SIZE))[v55->len++] = v125;
   v127 = (uintptr_t)(v69 + v70);
@@ -322857,7 +321232,7 @@ b40:;
   goto b19;
 b41:;
   v141 = (uintptr_t)0;
-  v142 = oc_vec_new(sizeof(main__mod_json_fn_Value), 847, v141);
+  v142 = oc_vec_new(sizeof(main__mod_json_fn_Value), 844, v141);
   v145 = &((main__mod_ast_fn_Item*)v0)->span;
   v144 = *(main__mod_ast_fn_Span*)v145;
   v146 = v144.end;
@@ -323036,7 +321411,7 @@ b71:;
   v216 = v169.start;
   v217 = v169.end;
   v218 = (uintptr_t)0;
-  v219 = oc_vec_new(sizeof(main__mod_json_fn_Value), 847, v218);
+  v219 = oc_vec_new(sizeof(main__mod_json_fn_Value), 844, v218);
   v220 = main__mod_lsp_fn_outline_symbol(v213, v215, v1, v170, v177, v216, v217, v202, v219);
   if (v142->len == v142->cap) oc_vec_push(v142, (const void *)&v220, sizeof(main__mod_json_fn_Value)); else ((main__mod_json_fn_Value*)((char*)v142->data + OC_HEADER_SIZE))[v142->len++] = v220;
   v222 = (uintptr_t)(v156 + v157);
@@ -323061,7 +321436,7 @@ b74:;
   }
 b75:;
   v242 = (uintptr_t)0;
-  v243 = oc_vec_new(sizeof(main__mod_json_fn_Value), 847, v242);
+  v243 = oc_vec_new(sizeof(main__mod_json_fn_Value), 844, v242);
   v244 = (uintptr_t)0;
   v246 = &((main__mod_ast_fn_Item*)v0)->methods;
   v245 = *(oc_vec**)v246;
@@ -323141,7 +321516,7 @@ b85:;
   v289 = *(int32_t*)v290;
   v291 = ((oc_str){ "test", 4 });
   v292 = (uintptr_t)0;
-  v293 = oc_vec_new(sizeof(main__mod_json_fn_Value), 847, v292);
+  v293 = oc_vec_new(sizeof(main__mod_json_fn_Value), 844, v292);
   v294 = main__mod_lsp_fn_outline_symbol(v284, v286, v1, v5, v6, v287, v289, v291, v293);
   oc_root_pop(&__oc_rf);
   return v294;
@@ -323168,7 +321543,7 @@ b88:;
   v307 = (int32_t)2;
   v308 = ((oc_str){ "module", 6 });
   v309 = (uintptr_t)0;
-  v310 = oc_vec_new(sizeof(main__mod_json_fn_Value), 847, v309);
+  v310 = oc_vec_new(sizeof(main__mod_json_fn_Value), 844, v309);
   v311 = main__mod_lsp_fn_outline_symbol(v302, v307, v1, v305, v306, v305, v306, v308, v310);
   oc_root_pop(&__oc_rf);
   return v311;
@@ -323195,7 +321570,7 @@ b91:;
   v324 = *(oc_str*)v325;
   v326 = oc_str_concat(v323, v324);
   v327 = (uintptr_t)0;
-  v328 = oc_vec_new(sizeof(main__mod_json_fn_Value), 847, v327);
+  v328 = oc_vec_new(sizeof(main__mod_json_fn_Value), 844, v327);
   v329 = main__mod_lsp_fn_outline_symbol(v316, v318, v1, v5, v6, v319, v321, v326, v328);
   oc_root_pop(&__oc_rf);
   return v329;
@@ -323220,7 +321595,7 @@ b94:;
   v341 = v339.end;
   v342 = ((oc_str){ "", 0 });
   v343 = (uintptr_t)0;
-  v344 = oc_vec_new(sizeof(main__mod_json_fn_Value), 847, v343);
+  v344 = oc_vec_new(sizeof(main__mod_json_fn_Value), 844, v343);
   v345 = main__mod_lsp_fn_outline_symbol(v334, v335, v1, v5, v6, v338, v341, v342, v344);
   oc_root_pop(&__oc_rf);
   return v345;
@@ -324353,7 +322728,7 @@ static main__mod_json_fn_Value main__mod_lsp_fn_outline_function_item(main__mod_
   v9 = main__mod_lsp_fn_line_end_offset(v1, v5);
   v10 = main__mod_lsp_fn_item_name_offsets(v1, v0);
   v11 = (uintptr_t)0;
-  v12 = oc_vec_new(sizeof(main__mod_json_fn_Value), 847, v11);
+  v12 = oc_vec_new(sizeof(main__mod_json_fn_Value), 844, v11);
   if (v4) {
     goto b1;
   } else {
@@ -324478,7 +322853,7 @@ b22:;
   v67 = *(main__mod_ast_fn_TypeExpr**)v68;
   v69 = main__mod_lsp_fn_type_expr_text(v67);
   v70 = (uintptr_t)0;
-  v71 = oc_vec_new(sizeof(main__mod_json_fn_Value), 847, v70);
+  v71 = oc_vec_new(sizeof(main__mod_json_fn_Value), 844, v70);
   v72 = main__mod_lsp_fn_outline_symbol(v62, v64, v1, v31, v38, v65, v66, v69, v71);
   if (v12->len == v12->cap) oc_vec_push(v12, (const void *)&v72, sizeof(main__mod_json_fn_Value)); else ((main__mod_json_fn_Value*)((char*)v12->data + OC_HEADER_SIZE))[v12->len++] = v72;
   v74 = (uintptr_t)(v17 + v18);
@@ -324631,7 +323006,7 @@ static main__mod_json_fn_Value main__mod_lsp_fn_outline_symbol(oc_str a0, int32_
   v7 = a7;
   v8 = a8;
   v29 = (uintptr_t)0;
-  v30 = oc_vec_new(sizeof(main__mod_json_fn_Field), 846, v29);
+  v30 = oc_vec_new(sizeof(main__mod_json_fn_Field), 843, v29);
   v9 = ((oc_str){ "name", 4 });
   memset((void*)&v31, 0, sizeof(v31));
   v31.tag = 4;
@@ -324948,7 +323323,7 @@ static main__mod_json_fn_Value main__mod_lsp_fn_workspace_symbols(main__mod_lsp_
   v4 = main__mod_lsp_fn_text_of(v3);
   v5 = main__mod_string_fn_to_lower(v4);
   v6 = (uintptr_t)0;
-  v7 = oc_vec_new(sizeof(main__mod_json_fn_Value), 847, v6);
+  v7 = oc_vec_new(sizeof(main__mod_json_fn_Value), 844, v6);
   v8 = (uintptr_t)0;
   v10 = &((main__mod_lsp_fn_Server*)v0)->docs;
   v9 = *(oc_vec**)v10;
@@ -325029,7 +323404,7 @@ b11:;
   }
 b14:;
   v88 = (uintptr_t)0;
-  v89 = oc_vec_new(sizeof(main__mod_json_fn_Field), 846, v88);
+  v89 = oc_vec_new(sizeof(main__mod_json_fn_Field), 843, v88);
   v38 = ((oc_str){ "uri", 3 });
   v40 = &((main__mod_lsp_fn_Document*)v17)->analysis;
   v39 = *(main__mod_lsp_fn_Analysis**)v40;
@@ -325062,7 +323437,7 @@ b14:;
   v93.value = v60;
   if (v89->len == v89->cap) oc_vec_push(v89, (const void *)&v93, sizeof(main__mod_json_fn_Field)); else ((main__mod_json_fn_Field*)((char*)v89->data + OC_HEADER_SIZE))[v89->len++] = v93;
   v95 = (uintptr_t)0;
-  v96 = oc_vec_new(sizeof(main__mod_json_fn_Field), 846, v95);
+  v96 = oc_vec_new(sizeof(main__mod_json_fn_Field), 843, v95);
   v62 = ((oc_str){ "name", 4 });
   v64 = &((main__mod_lsp_fn_Symbol*)v26)->name;
   v63 = *(oc_str*)v64;
@@ -325249,7 +323624,7 @@ static main__mod_json_fn_Value main__mod_lsp_fn_code_action(main__mod_lsp_fn_Ser
   v0 = a0;
   v1 = a1;
   v2 = (uintptr_t)0;
-  v3 = oc_vec_new(sizeof(main__mod_json_fn_Value), 847, v2);
+  v3 = oc_vec_new(sizeof(main__mod_json_fn_Value), 844, v2);
   v4 = ((oc_str){ "textDocument", 12 });
   v5 = main__mod_lsp_fn_member(v1, v4);
   v6 = ((oc_str){ "uri", 3 });
@@ -327656,7 +326031,7 @@ b143:;
   goto b145;
 b145:;
   v321 = (uintptr_t)0;
-  v322 = oc_vec_new(sizeof(oc_str), 805, v321);
+  v322 = oc_vec_new(sizeof(oc_str), 800, v321);
   v323 = (uintptr_t)0;
   v324 = v58->len;
   v325 = v323;
@@ -327718,7 +326093,7 @@ b152:;
   v359 = oc_str_concat(v357, v358);
   v339 = v359;
   v360 = (uintptr_t)0;
-  v361 = oc_vec_new(sizeof(oc_str), 805, v360);
+  v361 = oc_vec_new(sizeof(oc_str), 800, v360);
   v362 = (uintptr_t)0;
   v363 = v58->len;
   v364 = v362;
@@ -327813,7 +326188,7 @@ b163:;
 b165:;
   v410 = main__mod_lsp_fn_insertion_text(v4, v405, v339);
   v411 = (uintptr_t)0;
-  v412 = oc_vec_new(sizeof(main__mod_json_fn_Value), 847, v411);
+  v412 = oc_vec_new(sizeof(main__mod_json_fn_Value), 844, v411);
   v413 = main__mod_lsp_fn_text_edit_json(v4, v425, v35, v379);
   if (v412->len == v412->cap) oc_vec_push(v412, (const void *)&v413, sizeof(main__mod_json_fn_Value)); else ((main__mod_json_fn_Value*)((char*)v412->data + OC_HEADER_SIZE))[v412->len++] = v413;
   v415 = main__mod_lsp_fn_text_edit_json(v4, v405, v405, v410);
@@ -327993,9 +326368,9 @@ b9:;
 b10:;
   v34 = false;
   v36 = (uintptr_t)0;
-  v37 = oc_vec_new(sizeof(main__mod_ast_fn_Stmt*), 818, v36);
+  v37 = oc_vec_new(sizeof(main__mod_ast_fn_Stmt*), 815, v36);
   v38 = (uintptr_t)0;
-  v39 = oc_vec_new(sizeof(main__mod_ast_fn_Stmt*), 818, v38);
+  v39 = oc_vec_new(sizeof(main__mod_ast_fn_Stmt*), 815, v38);
   v35 = (main__mod_lsp_fn_SelectedBlock*)oc_alloc(168);
   v35->found = v34;
   v35->block = v37;
@@ -328157,7 +326532,7 @@ b15:;
 b17:;
   v30 = false;
   v32 = (uintptr_t)0;
-  v33 = oc_vec_new(sizeof(main__mod_ast_fn_Stmt*), 818, v32);
+  v33 = oc_vec_new(sizeof(main__mod_ast_fn_Stmt*), 815, v32);
   v31 = (main__mod_lsp_fn_BlockSearch*)oc_alloc(169);
   v31->found = v30;
   v31->stmts = v33;
@@ -328818,7 +327193,7 @@ static main__mod_lsp_fn_BlockSearch* main__mod_lsp_fn_select_in_block(oc_vec* a0
   v2 = a2;
   v3 = a3;
   v33 = (uintptr_t)0;
-  v34 = oc_vec_new(sizeof(main__mod_ast_fn_Stmt*), 818, v33);
+  v34 = oc_vec_new(sizeof(main__mod_ast_fn_Stmt*), 815, v33);
   v4 = (uintptr_t)0;
   v5 = v0->len;
   v6 = v4;
@@ -328899,7 +327274,7 @@ b14:;
 b15:;
   v23 = false;
   v36 = (uintptr_t)0;
-  v37 = oc_vec_new(sizeof(main__mod_ast_fn_Stmt*), 818, v36);
+  v37 = oc_vec_new(sizeof(main__mod_ast_fn_Stmt*), 815, v36);
   v24 = (main__mod_lsp_fn_BlockSearch*)oc_alloc(169);
   v24->found = v23;
   v24->stmts = v37;
@@ -328908,7 +327283,7 @@ b15:;
 b17:;
   v29 = false;
   v38 = (uintptr_t)0;
-  v39 = oc_vec_new(sizeof(main__mod_ast_fn_Stmt*), 818, v38);
+  v39 = oc_vec_new(sizeof(main__mod_ast_fn_Stmt*), 815, v38);
   v30 = (main__mod_lsp_fn_BlockSearch*)oc_alloc(169);
   v30->found = v29;
   v30->stmts = v39;
@@ -329606,9 +327981,9 @@ b35:;
 b37:;
   v106 = false;
   v191 = (uintptr_t)0;
-  v192 = oc_vec_new(sizeof(main__mod_ast_fn_Stmt*), 818, v191);
+  v192 = oc_vec_new(sizeof(main__mod_ast_fn_Stmt*), 815, v191);
   v193 = (uintptr_t)0;
-  v194 = oc_vec_new(sizeof(main__mod_ast_fn_Stmt*), 818, v193);
+  v194 = oc_vec_new(sizeof(main__mod_ast_fn_Stmt*), 815, v193);
   v107 = (main__mod_lsp_fn_SelectedBlock*)oc_alloc(168);
   v107->found = v106;
   v107->block = v192;
@@ -329659,9 +328034,9 @@ b45:;
 b46:;
   v189 = false;
   v195 = (uintptr_t)0;
-  v196 = oc_vec_new(sizeof(main__mod_ast_fn_Stmt*), 818, v195);
+  v196 = oc_vec_new(sizeof(main__mod_ast_fn_Stmt*), 815, v195);
   v197 = (uintptr_t)0;
-  v198 = oc_vec_new(sizeof(main__mod_ast_fn_Stmt*), 818, v197);
+  v198 = oc_vec_new(sizeof(main__mod_ast_fn_Stmt*), 815, v197);
   v190 = (main__mod_lsp_fn_SelectedBlock*)oc_alloc(168);
   v190->found = v189;
   v190->block = v196;
@@ -332353,7 +330728,7 @@ b4:;
   v204 = (uintptr_t)0;
   v205 = oc_vec_new(sizeof(main__mod_lsp_fn_NamedSpan*), 889, v204);
   v210 = (uintptr_t)0;
-  v211 = oc_vec_new(sizeof(main__mod_ast_fn_Stmt*), 818, v210);
+  v211 = oc_vec_new(sizeof(main__mod_ast_fn_Stmt*), 815, v210);
   v206 = false;
   v207 = false;
   v208 = false;
@@ -333387,7 +331762,7 @@ b4:;
   v70 = (uintptr_t)0;
   v71 = oc_vec_new(sizeof(main__mod_lsp_fn_NamedSpan*), 889, v70);
   v76 = (uintptr_t)0;
-  v77 = oc_vec_new(sizeof(main__mod_ast_fn_Stmt*), 818, v76);
+  v77 = oc_vec_new(sizeof(main__mod_ast_fn_Stmt*), 815, v76);
   v72 = false;
   v73 = false;
   v74 = false;
@@ -335112,7 +333487,7 @@ static oc_str main__mod_lsp_fn_unique_function_name(main__mod_ast_fn_Module* a0,
   v0 = a0;
   v1 = a1;
   v2 = (uintptr_t)0;
-  v3 = oc_vec_new(sizeof(oc_str), 805, v2);
+  v3 = oc_vec_new(sizeof(oc_str), 800, v2);
   v5 = &((main__mod_ast_fn_Module*)v0)->items;
   v4 = *(oc_vec**)v5;
   (void)main__mod_lsp_fn_collect_function_names(v4, v3);
@@ -335939,7 +334314,7 @@ b20:;
   goto b22;
 b22:;
   v41 = (uintptr_t)0;
-  v42 = oc_vec_new(sizeof(oc_str), 805, v41);
+  v42 = oc_vec_new(sizeof(oc_str), 800, v41);
   v43 = (uintptr_t)0;
   v44 = v1->len;
   v45 = v43;
@@ -336493,7 +334868,7 @@ static main__mod_json_fn_Value main__mod_lsp_fn_text_edit_json(oc_str a0, int32_
   v2 = a2;
   v3 = a3;
   v9 = (uintptr_t)0;
-  v10 = oc_vec_new(sizeof(main__mod_json_fn_Field), 846, v9);
+  v10 = oc_vec_new(sizeof(main__mod_json_fn_Field), 843, v9);
   v4 = ((oc_str){ "range", 5 });
   v5 = main__mod_lsp_fn_range_offsets(v0, v1, v2);
   v11.key = v4;
@@ -336598,7 +334973,7 @@ static main__mod_json_fn_Value main__mod_lsp_fn_code_action_json(oc_str a0, oc_s
   v2 = a2;
   v3 = a3;
   v13 = (uintptr_t)0;
-  v14 = oc_vec_new(sizeof(main__mod_json_fn_Field), 846, v13);
+  v14 = oc_vec_new(sizeof(main__mod_json_fn_Field), 843, v13);
   memset((void*)&v15, 0, sizeof(v15));
   v15.tag = 5;
   v15.value.v5 = v3;
@@ -336606,7 +334981,7 @@ static main__mod_json_fn_Value main__mod_lsp_fn_code_action_json(oc_str a0, oc_s
   v16.value = v15;
   if (v14->len == v14->cap) oc_vec_push(v14, (const void *)&v16, sizeof(main__mod_json_fn_Field)); else ((main__mod_json_fn_Field*)((char*)v14->data + OC_HEADER_SIZE))[v14->len++] = v16;
   v18 = (uintptr_t)0;
-  v19 = oc_vec_new(sizeof(main__mod_json_fn_Field), 846, v18);
+  v19 = oc_vec_new(sizeof(main__mod_json_fn_Field), 843, v18);
   v5 = ((oc_str){ "changes", 7 });
   memset((void*)&v20, 0, sizeof(v20));
   v20.tag = 6;
@@ -336615,7 +334990,7 @@ static main__mod_json_fn_Value main__mod_lsp_fn_code_action_json(oc_str a0, oc_s
   v21.value = v20;
   if (v19->len == v19->cap) oc_vec_push(v19, (const void *)&v21, sizeof(main__mod_json_fn_Field)); else ((main__mod_json_fn_Field*)((char*)v19->data + OC_HEADER_SIZE))[v19->len++] = v21;
   v23 = (uintptr_t)0;
-  v24 = oc_vec_new(sizeof(main__mod_json_fn_Field), 846, v23);
+  v24 = oc_vec_new(sizeof(main__mod_json_fn_Field), 843, v23);
   v7 = ((oc_str){ "title", 5 });
   memset((void*)&v25, 0, sizeof(v25));
   v25.tag = 4;
@@ -337307,7 +335682,7 @@ b28:;
   v120 = ((oc_str){ "extracted", 9 });
   v121 = main__mod_lsp_fn_unique_function_name(v118, v120);
   v122 = (uintptr_t)0;
-  v123 = oc_vec_new(sizeof(oc_str), 805, v122);
+  v123 = oc_vec_new(sizeof(oc_str), 800, v122);
   v124 = (uintptr_t)0;
   v125 = v78->len;
   v126 = v124;
@@ -337428,7 +335803,7 @@ b48:;
   v157 = main__mod_lsp_fn_expression_body(v156);
   v158 = oc_str_concat(v153, v157);
   v159 = (uintptr_t)0;
-  v160 = oc_vec_new(sizeof(oc_str), 805, v159);
+  v160 = oc_vec_new(sizeof(oc_str), 800, v159);
   v161 = (uintptr_t)0;
   v162 = v78->len;
   v163 = v161;
@@ -337478,7 +335853,7 @@ b53:;
 b55:;
   v187 = main__mod_lsp_fn_insertion_text(v4, v181, v158);
   v188 = (uintptr_t)0;
-  v189 = oc_vec_new(sizeof(main__mod_json_fn_Value), 847, v188);
+  v189 = oc_vec_new(sizeof(main__mod_json_fn_Value), 844, v188);
   v190 = main__mod_lsp_fn_text_edit_json(v4, v7, v9, v177);
   if (v189->len == v189->cap) oc_vec_push(v189, (const void *)&v190, sizeof(main__mod_json_fn_Value)); else ((main__mod_json_fn_Value*)((char*)v189->data + OC_HEADER_SIZE))[v189->len++] = v190;
   v192 = main__mod_lsp_fn_text_edit_json(v4, v181, v181, v187);
@@ -340241,7 +338616,7 @@ static main__mod_json_fn_Value main__mod_lsp_fn_format_document(main__mod_lsp_fn
   v6 = main__mod_lsp_fn_text_of(v5);
   v7 = main__mod_lsp_fn_ensure_document(v0, v6);
   v8 = (uintptr_t)0;
-  v9 = oc_vec_new(sizeof(main__mod_json_fn_Value), 847, v8);
+  v9 = oc_vec_new(sizeof(main__mod_json_fn_Value), 844, v8);
   v10 = (int32_t)0;
   v11 = (v7 < v10);
   if (v11) {
@@ -340280,7 +338655,7 @@ b4:;
   return v36;
 b6:;
   v37 = (uintptr_t)0;
-  v38 = oc_vec_new(sizeof(main__mod_json_fn_Field), 846, v37);
+  v38 = oc_vec_new(sizeof(main__mod_json_fn_Field), 843, v37);
   v22 = ((oc_str){ "range", 5 });
   v24 = &((main__mod_lsp_fn_Document*)v15)->text;
   v23 = *(oc_str*)v24;
@@ -340948,7 +339323,7 @@ static oc_str main__mod_format_fn_format_source(oc_str a0) {
   oc_root_push(&__oc_rf, __oc_roots, 121);
   v0 = a0;
   v380 = (uintptr_t)0;
-  v381 = oc_vec_new(sizeof(main__mod_diag_fn_Diagnostic*), 800, v380);
+  v381 = oc_vec_new(sizeof(main__mod_diag_fn_Diagnostic*), 811, v380);
   v382 = (main__mod_diag_fn_Diags*)oc_alloc(42);
   v382->items = v381;
   v1 = (int32_t)0;
@@ -340986,7 +339361,7 @@ b4:;
   v86 = main__mod_string_fn_split(v0, v85);
   v87 = v86->len;
   v88 = (uintptr_t)0;
-  v89 = oc_vec_new(sizeof(oc_vec*), 853, v88);
+  v89 = oc_vec_new(sizeof(oc_vec*), 851, v88);
   v90 = (uintptr_t)0;
   v91 = v90;
   goto b32;
@@ -341161,7 +339536,7 @@ b32:;
   }
 b33:;
   v94 = (uintptr_t)0;
-  v95 = oc_vec_new(sizeof(int32_t), 803, v94);
+  v95 = oc_vec_new(sizeof(int32_t), 802, v94);
   if (v89->len == v89->cap) oc_vec_push(v89, (const void *)&v95, sizeof(oc_vec*)); else ((oc_vec**)((char*)v89->data + OC_HEADER_SIZE))[v89->len++] = v95;
   v97 = (uintptr_t)(v91 + v92);
   v91 = v97;
@@ -341263,7 +339638,7 @@ b49:;
   v359 = main__mod_format_fn_separate_functions(v356);
   v356 = v359;
   v360 = (uintptr_t)0;
-  v361 = oc_vec_new(sizeof(uint8_t), 806, v360);
+  v361 = oc_vec_new(sizeof(uint8_t), 801, v360);
   v362 = (uintptr_t)0;
   v363 = v356->len;
   v364 = v362;
@@ -341330,7 +339705,7 @@ b56:;
 b58:;
   v172 = main__mod_common_fn_indent_width(v131);
   v174 = (uintptr_t)0;
-  v175 = oc_vec_new(sizeof(int32_t), 803, v174);
+  v175 = oc_vec_new(sizeof(int32_t), 802, v174);
   v173 = v175;
   v176 = (bool)(!v153);
   if (v176) {
@@ -343003,9 +341378,9 @@ static oc_vec* main__mod_format_fn_line_start_depths(oc_vec* a0, int32_t a1) {
   v0 = a0;
   v1 = a1;
   v2 = (uintptr_t)0;
-  v3 = oc_vec_new(sizeof(int32_t), 803, v2);
+  v3 = oc_vec_new(sizeof(int32_t), 802, v2);
   v4 = (uintptr_t)0;
-  v5 = oc_vec_new(sizeof(bool), 842, v4);
+  v5 = oc_vec_new(sizeof(bool), 839, v4);
   v6 = (uintptr_t)0;
   v7 = (uintptr_t)v1;
   v8 = v6;
@@ -343294,7 +341669,7 @@ static oc_vec* main__mod_format_fn_line_end_depths(oc_vec* a0, int32_t a1) {
   v0 = a0;
   v1 = a1;
   v2 = (uintptr_t)0;
-  v3 = oc_vec_new(sizeof(int32_t), 803, v2);
+  v3 = oc_vec_new(sizeof(int32_t), 802, v2);
   v4 = (uintptr_t)0;
   v5 = (uintptr_t)v1;
   v6 = v4;
@@ -345766,7 +344141,7 @@ static void main__mod_format_fn_assign_depths(oc_vec* a0, oc_vec* a1) {
   v19 = (int32_t)0;
   v18 = v19;
   v20 = (uintptr_t)0;
-  v21 = oc_vec_new(sizeof(int32_t), 803, v20);
+  v21 = oc_vec_new(sizeof(int32_t), 802, v20);
   v22 = (uintptr_t)0;
   v23 = v0->len;
   v24 = v22;
@@ -347787,7 +346162,7 @@ b6:;
   }
 b9:;
   v18 = (uintptr_t)0;
-  v19 = oc_vec_new(sizeof(int32_t), 803, v18);
+  v19 = oc_vec_new(sizeof(int32_t), 802, v18);
   v20 = (int32_t)1;
   v21 = (int32_t)(v2 + v20);
   v22 = (uintptr_t)v21;
@@ -348329,7 +346704,7 @@ b1:;
   }
 b3:;
   v23 = (uintptr_t)0;
-  v24 = oc_vec_new(sizeof(uint8_t), 806, v23);
+  v24 = oc_vec_new(sizeof(uint8_t), 801, v23);
   v26 = (int32_t)0;
   v25 = v26;
   v28 = (int32_t)-1;
@@ -350776,261 +349151,682 @@ static oc_vec* main__mod_format_fn_emit_lines(oc_vec* a0, oc_vec* a1) {
   oc_vec* v1;
   uintptr_t v2;
   oc_vec* v3;
-  uintptr_t v4;
+  oc_vec* v4;
   uintptr_t v5;
   uintptr_t v6;
   uintptr_t v7;
-  bool v8;
-  main__mod_format_fn_LineInfo* v9;
-  bool v10;
-  bool* v11;
-  uintptr_t v12;
+  uintptr_t v8;
+  bool v9;
+  main__mod_format_fn_LineInfo* v10;
+  bool v11;
+  bool* v12;
   uintptr_t v13;
-  bool v14;
-  uintptr_t v15;
+  uintptr_t v14;
+  bool v15;
   uintptr_t v16;
   uintptr_t v17;
-  main__mod_format_fn_OutLine* v18;
-  bool v19;
-  bool* v20;
-  bool v21;
+  uintptr_t v18;
+  main__mod_format_fn_OutLine* v19;
+  bool v20;
+  bool* v21;
   bool v22;
-  main__mod_format_fn_OutLine* v23;
-  int v24;
-  int32_t v25;
+  bool v23;
+  main__mod_format_fn_OutLine* v24;
+  int v25;
   int32_t v26;
-  int32_t* v27;
-  int32_t v28;
+  int32_t v27;
+  int32_t* v28;
   int32_t v29;
   int32_t v30;
-  int32_t* v31;
-  int32_t v32;
-  bool v33;
-  int32_t v34;
-  int32_t* v35;
-  bool v36;
-  bool* v37;
-  oc_str v38;
+  int32_t v31;
+  int32_t* v32;
+  int32_t v33;
+  bool v34;
+  int32_t v35;
+  int32_t* v36;
+  bool v37;
+  bool* v38;
   oc_str v39;
   oc_str v40;
-  oc_str* v41;
-  oc_str v42;
-  bool v43;
+  oc_str v41;
+  oc_str* v42;
+  oc_str v43;
   bool v44;
-  int32_t v45;
-  int32_t* v46;
-  bool v47;
+  bool v45;
+  int32_t v46;
+  int32_t* v47;
   bool v48;
   bool v49;
-  main__mod_format_fn_OutLine* v50;
-  int v51;
-  int32_t v52;
+  bool v50;
+  main__mod_format_fn_OutLine* v51;
+  int v52;
   int32_t v53;
-  bool v54;
-  bool* v55;
-  oc_str v56;
-  oc_str* v57;
-  int32_t v58;
+  int32_t v54;
+  bool v55;
+  bool* v56;
+  oc_str v57;
+  oc_str* v58;
   int32_t v59;
   int32_t v60;
-  oc_str v61;
-  oc_str* v62;
-  int32_t v63;
-  oc_vec* v64;
-  uintptr_t v65;
-  oc_vec* v66;
-  int32_t v67;
+  int32_t v61;
+  oc_str v62;
+  oc_str* v63;
+  int32_t v64;
+  oc_vec* v65;
+  uintptr_t v66;
+  oc_vec* v67;
   int32_t v68;
   int32_t v69;
-  bool v70;
-  oc_vec* v71;
-  oc_vec** v72;
-  oc_vec* v73;
-  oc_str v74;
+  int32_t v70;
+  bool v71;
+  oc_vec* v72;
+  oc_vec** v73;
+  oc_vec* v74;
   oc_str v75;
   oc_str v76;
-  oc_str* v77;
-  oc_str v78;
-  int v79;
-  uintptr_t v80;
+  oc_str v77;
+  oc_str* v78;
+  oc_str v79;
+  int v80;
   uintptr_t v81;
   uintptr_t v82;
   uintptr_t v83;
   uintptr_t v84;
   uintptr_t v85;
   uintptr_t v86;
-  bool v87;
-  oc_str v88;
+  uintptr_t v87;
+  bool v88;
   oc_str v89;
-  bool v90;
+  oc_str v90;
   bool v91;
-  bool* v92;
-  bool v93;
+  bool v92;
+  bool* v93;
   bool v94;
-  oc_str v95;
+  bool v95;
   oc_str v96;
-  bool v97;
+  oc_str v97;
   bool v98;
-  oc_str v99;
+  bool v99;
   oc_str v100;
   oc_str v101;
-  oc_str* v102;
-  oc_str v103;
-  bool v104;
+  oc_str v102;
+  oc_str* v103;
+  oc_str v104;
   bool v105;
   bool v106;
-  bool* v107;
-  bool v108;
+  bool v107;
+  bool* v108;
   bool v109;
   bool v110;
-  uintptr_t v111;
-  bool v112;
+  bool v111;
+  uintptr_t v112;
   bool v113;
-  bool* v114;
-  bool v115;
+  bool v114;
+  bool* v115;
   bool v116;
   bool v117;
-  uintptr_t v118;
+  bool v118;
   bool v119;
-  oc_vec* v120;
-  oc_vec** v121;
-  bool v122;
-  bool v123;
-  bool v124;
-  bool v125;
-  bool v126;
-  int32_t v127;
-  int32_t* v128;
-  main__mod_format_fn_OutLine* v129;
-  int v130;
+  bool v120;
+  int32_t v121;
+  int32_t* v122;
+  main__mod_format_fn_OutLine* v123;
+  int v124;
+  uintptr_t v125;
+  uintptr_t v126;
+  uintptr_t v127;
+  uintptr_t v128;
+  bool v129;
+  uintptr_t v130;
   uintptr_t v131;
   uintptr_t v132;
-  uintptr_t v133;
-  uintptr_t v134;
-  bool v135;
-  uintptr_t v136;
-  uintptr_t v137;
-  uintptr_t v138;
-  main__mod_format_fn_OutLine* v139;
-  bool v140;
-  bool* v141;
-  bool v142;
-  bool v143;
-  main__mod_format_fn_OutLine* v144;
-  uintptr_t v145;
-  uintptr_t v146;
+  main__mod_format_fn_OutLine* v133;
+  bool v134;
+  bool* v135;
+  bool v136;
+  bool v137;
+  main__mod_format_fn_OutLine* v138;
+  uintptr_t v139;
+  uintptr_t v140;
   v3 = 0;
-  v9 = 0;
-  v11 = 0;
-  v18 = 0;
-  v20 = 0;
-  v23 = 0;
-  v27 = 0;
-  v31 = 0;
-  v35 = 0;
-  v37 = 0;
-  memset((void*)&v38, 0, sizeof(v38));
+  v4 = 0;
+  v10 = 0;
+  v12 = 0;
+  v19 = 0;
+  v21 = 0;
+  v24 = 0;
+  v28 = 0;
+  v32 = 0;
+  v36 = 0;
+  v38 = 0;
   memset((void*)&v39, 0, sizeof(v39));
   memset((void*)&v40, 0, sizeof(v40));
-  v41 = 0;
-  memset((void*)&v42, 0, sizeof(v42));
-  v46 = 0;
-  v50 = 0;
-  v55 = 0;
-  memset((void*)&v56, 0, sizeof(v56));
-  v57 = 0;
-  memset((void*)&v61, 0, sizeof(v61));
-  v62 = 0;
-  v64 = 0;
-  v66 = 0;
-  v71 = 0;
+  memset((void*)&v41, 0, sizeof(v41));
+  v42 = 0;
+  memset((void*)&v43, 0, sizeof(v43));
+  v47 = 0;
+  v51 = 0;
+  v56 = 0;
+  memset((void*)&v57, 0, sizeof(v57));
+  v58 = 0;
+  memset((void*)&v62, 0, sizeof(v62));
+  v63 = 0;
+  v65 = 0;
+  v67 = 0;
   v72 = 0;
   v73 = 0;
-  memset((void*)&v74, 0, sizeof(v74));
+  v74 = 0;
   memset((void*)&v75, 0, sizeof(v75));
   memset((void*)&v76, 0, sizeof(v76));
-  v77 = 0;
-  memset((void*)&v78, 0, sizeof(v78));
-  memset((void*)&v88, 0, sizeof(v88));
+  memset((void*)&v77, 0, sizeof(v77));
+  v78 = 0;
+  memset((void*)&v79, 0, sizeof(v79));
   memset((void*)&v89, 0, sizeof(v89));
-  v92 = 0;
-  memset((void*)&v95, 0, sizeof(v95));
+  memset((void*)&v90, 0, sizeof(v90));
+  v93 = 0;
   memset((void*)&v96, 0, sizeof(v96));
-  memset((void*)&v99, 0, sizeof(v99));
+  memset((void*)&v97, 0, sizeof(v97));
   memset((void*)&v100, 0, sizeof(v100));
   memset((void*)&v101, 0, sizeof(v101));
-  v102 = 0;
-  memset((void*)&v103, 0, sizeof(v103));
-  v107 = 0;
-  v114 = 0;
-  v120 = 0;
-  v121 = 0;
-  v128 = 0;
-  v129 = 0;
-  v139 = 0;
-  v141 = 0;
-  v144 = 0;
-  oc_root_entry __oc_roots[53] = {
+  memset((void*)&v102, 0, sizeof(v102));
+  v103 = 0;
+  memset((void*)&v104, 0, sizeof(v104));
+  v108 = 0;
+  v115 = 0;
+  v122 = 0;
+  v123 = 0;
+  v133 = 0;
+  v135 = 0;
+  v138 = 0;
+  oc_root_entry __oc_roots[52] = {
     { (void*)&v0, OC_ROOT_REF },
     { (void*)&v1, OC_ROOT_REF },
     { (void*)&v3, OC_ROOT_REF },
-    { (void*)&v9, OC_ROOT_REF },
-    { (void*)&v11, OC_ROOT_REF },
-    { (void*)&v18, OC_ROOT_REF },
-    { (void*)&v20, OC_ROOT_REF },
-    { (void*)&v23, OC_ROOT_REF },
-    { (void*)&v27, OC_ROOT_REF },
-    { (void*)&v31, OC_ROOT_REF },
-    { (void*)&v35, OC_ROOT_REF },
-    { (void*)&v37, OC_ROOT_REF },
-    { (void*)&v38, 7 },
+    { (void*)&v4, OC_ROOT_REF },
+    { (void*)&v10, OC_ROOT_REF },
+    { (void*)&v12, OC_ROOT_REF },
+    { (void*)&v19, OC_ROOT_REF },
+    { (void*)&v21, OC_ROOT_REF },
+    { (void*)&v24, OC_ROOT_REF },
+    { (void*)&v28, OC_ROOT_REF },
+    { (void*)&v32, OC_ROOT_REF },
+    { (void*)&v36, OC_ROOT_REF },
+    { (void*)&v38, OC_ROOT_REF },
     { (void*)&v39, 7 },
     { (void*)&v40, 7 },
-    { (void*)&v41, OC_ROOT_REF },
-    { (void*)&v42, 7 },
-    { (void*)&v46, OC_ROOT_REF },
-    { (void*)&v50, OC_ROOT_REF },
-    { (void*)&v55, OC_ROOT_REF },
-    { (void*)&v56, 7 },
-    { (void*)&v57, OC_ROOT_REF },
-    { (void*)&v61, 7 },
-    { (void*)&v62, OC_ROOT_REF },
-    { (void*)&v64, OC_ROOT_REF },
-    { (void*)&v66, OC_ROOT_REF },
-    { (void*)&v71, OC_ROOT_REF },
+    { (void*)&v41, 7 },
+    { (void*)&v42, OC_ROOT_REF },
+    { (void*)&v43, 7 },
+    { (void*)&v47, OC_ROOT_REF },
+    { (void*)&v51, OC_ROOT_REF },
+    { (void*)&v56, OC_ROOT_REF },
+    { (void*)&v57, 7 },
+    { (void*)&v58, OC_ROOT_REF },
+    { (void*)&v62, 7 },
+    { (void*)&v63, OC_ROOT_REF },
+    { (void*)&v65, OC_ROOT_REF },
+    { (void*)&v67, OC_ROOT_REF },
     { (void*)&v72, OC_ROOT_REF },
     { (void*)&v73, OC_ROOT_REF },
-    { (void*)&v74, 7 },
+    { (void*)&v74, OC_ROOT_REF },
     { (void*)&v75, 7 },
     { (void*)&v76, 7 },
-    { (void*)&v77, OC_ROOT_REF },
-    { (void*)&v78, 7 },
-    { (void*)&v88, 7 },
+    { (void*)&v77, 7 },
+    { (void*)&v78, OC_ROOT_REF },
+    { (void*)&v79, 7 },
     { (void*)&v89, 7 },
-    { (void*)&v92, OC_ROOT_REF },
-    { (void*)&v95, 7 },
+    { (void*)&v90, 7 },
+    { (void*)&v93, OC_ROOT_REF },
     { (void*)&v96, 7 },
-    { (void*)&v99, 7 },
+    { (void*)&v97, 7 },
     { (void*)&v100, 7 },
     { (void*)&v101, 7 },
-    { (void*)&v102, OC_ROOT_REF },
-    { (void*)&v103, 7 },
-    { (void*)&v107, OC_ROOT_REF },
-    { (void*)&v114, OC_ROOT_REF },
-    { (void*)&v120, OC_ROOT_REF },
-    { (void*)&v121, OC_ROOT_REF },
-    { (void*)&v128, OC_ROOT_REF },
-    { (void*)&v129, OC_ROOT_REF },
-    { (void*)&v139, OC_ROOT_REF },
-    { (void*)&v141, OC_ROOT_REF },
-    { (void*)&v144, OC_ROOT_REF },
+    { (void*)&v102, 7 },
+    { (void*)&v103, OC_ROOT_REF },
+    { (void*)&v104, 7 },
+    { (void*)&v108, OC_ROOT_REF },
+    { (void*)&v115, OC_ROOT_REF },
+    { (void*)&v122, OC_ROOT_REF },
+    { (void*)&v123, OC_ROOT_REF },
+    { (void*)&v133, OC_ROOT_REF },
+    { (void*)&v135, OC_ROOT_REF },
+    { (void*)&v138, OC_ROOT_REF },
   };
   oc_root_frame __oc_rf;
-  oc_root_push(&__oc_rf, __oc_roots, 53);
+  oc_root_push(&__oc_rf, __oc_roots, 52);
   v0 = a0;
   v1 = a1;
   v2 = (uintptr_t)0;
   v3 = oc_vec_new(sizeof(main__mod_format_fn_OutLine*), 897, v2);
+  v4 = main__mod_format_fn_annotation_line_flags(v0, v1);
+  v5 = (uintptr_t)0;
+  v6 = v0->len;
+  v7 = v5;
+  goto b1;
+b1:;
+  v8 = (uintptr_t)1;
+  v9 = (v7 < v6);
+  if (v9) {
+    goto b2;
+  } else {
+    goto b45;
+  }
+b2:;
+  if (v7 >= v0->len) oc_bounds_fail();
+  v10 = ((main__mod_format_fn_LineInfo**)((char*)v0->data + OC_HEADER_SIZE))[v7];
+  v12 = &((main__mod_format_fn_LineInfo*)v10)->blank;
+  v11 = *(bool*)v12;
+  if (v11) {
+    goto b5;
+  } else {
+    goto b7;
+  }
+b3:;
+  v126 = (uintptr_t)(v7 + v8);
+  v7 = v126;
+  goto b1;
+b5:;
+  v13 = v3->len;
+  v14 = (uintptr_t)0;
+  v15 = (v13 == v14);
+  if (v15) {
+    goto b9;
+  } else {
+    goto b8;
+  }
+b7:;
+  v28 = &((main__mod_format_fn_LineInfo*)v10)->depth;
+  v27 = *(int32_t*)v28;
+  v29 = (int32_t)4;
+  v30 = (int32_t)(v27 * v29);
+  v26 = v30;
+  v32 = &((main__mod_format_fn_LineInfo*)v10)->output_indent;
+  v31 = *(int32_t*)v32;
+  v33 = (int32_t)0;
+  v34 = (v31 >= v33);
+  if (v34) {
+    goto b14;
+  } else {
+    goto b16;
+  }
+b8:;
+  v16 = v3->len;
+  v17 = (uintptr_t)1;
+  v18 = (uintptr_t)(v16 - v17);
+  if (v18 >= v3->len) oc_bounds_fail();
+  v19 = ((main__mod_format_fn_OutLine**)((char*)v3->data + OC_HEADER_SIZE))[v18];
+  v21 = &((main__mod_format_fn_OutLine*)v19)->blank;
+  v20 = *(bool*)v21;
+  v23 = v20;
+  goto b10;
+b9:;
+  v22 = true;
+  v23 = v22;
+  goto b10;
+b10:;
+  if (v23) {
+    goto b3;
+  } else {
+    goto b13;
+  }
+b13:;
+  v24 = main__mod_format_fn_out_blank();
+  if (v3->len == v3->cap) oc_vec_push(v3, (const void *)&v24, sizeof(main__mod_format_fn_OutLine*)); else ((main__mod_format_fn_OutLine**)((char*)v3->data + OC_HEADER_SIZE))[v3->len++] = v24;
+  goto b3;
+b14:;
+  v36 = &((main__mod_format_fn_LineInfo*)v10)->output_indent;
+  v35 = *(int32_t*)v36;
+  v26 = v35;
+  goto b16;
+b16:;
+  v38 = &((main__mod_format_fn_LineInfo*)v10)->comment_only;
+  v37 = *(bool*)v38;
+  if (v37) {
+    goto b17;
+  } else {
+    goto b19;
+  }
+b17:;
+  v39 = ((oc_str){ " ", 1 });
+  v40 = main__mod_util_fn_repeat(v39, v26);
+  v42 = &((main__mod_format_fn_LineInfo*)v10)->comment;
+  v41 = *(oc_str*)v42;
+  v43 = oc_str_concat(v40, v41);
+  v44 = false;
+  v45 = true;
+  v47 = &((main__mod_format_fn_LineInfo*)v10)->depth;
+  v46 = *(int32_t*)v47;
+  v48 = false;
+  v49 = false;
+  v50 = false;
+  v51 = (main__mod_format_fn_OutLine*)oc_alloc(179);
+  v51->text = v43;
+  v51->blank = v44;
+  v51->comment_only = v45;
+  v51->depth = v46;
+  v51->opens_block = v48;
+  v51->is_function = v49;
+  v51->is_annotation = v50;
+  if (v3->len == v3->cap) oc_vec_push(v3, (const void *)&v51, sizeof(main__mod_format_fn_OutLine*)); else ((main__mod_format_fn_OutLine**)((char*)v3->data + OC_HEADER_SIZE))[v3->len++] = v51;
+  goto b3;
+b19:;
+  v54 = (int32_t)0;
+  v53 = v54;
+  v56 = &((main__mod_format_fn_LineInfo*)v10)->has_comment;
+  v55 = *(bool*)v56;
+  if (v55) {
+    goto b20;
+  } else {
+    goto b22;
+  }
+b20:;
+  v58 = &((main__mod_format_fn_LineInfo*)v10)->comment;
+  v57 = *(oc_str*)v58;
+  v139 = oc_str_rune_len(v57);
+  v59 = (int32_t)v139;
+  v60 = (int32_t)1;
+  v61 = (int32_t)(v59 + v60);
+  v53 = v61;
+  goto b22;
+b22:;
+  v63 = &((main__mod_format_fn_LineInfo*)v10)->content;
+  v62 = *(oc_str*)v63;
+  v140 = oc_str_rune_len(v62);
+  v64 = (int32_t)v140;
+  v66 = (uintptr_t)0;
+  v67 = oc_vec_new(sizeof(oc_str), 800, v66);
+  v65 = v67;
+  v68 = (int32_t)(v26 + v64);
+  v69 = (int32_t)(v68 + v53);
+  v70 = (int32_t)90;
+  v71 = (v69 > v70);
+  if (v71) {
+    goto b23;
+  } else {
+    goto b24;
+  }
+b23:;
+  v73 = &((main__mod_format_fn_LineInfo*)v10)->tokens;
+  v72 = *(oc_vec**)v73;
+  v74 = main__mod_format_fn_wrap_line_tokens(v72, v1, v26);
+  v65 = v74;
+  goto b25;
+b24:;
+  v75 = ((oc_str){ " ", 1 });
+  v76 = main__mod_util_fn_repeat(v75, v26);
+  v78 = &((main__mod_format_fn_LineInfo*)v10)->content;
+  v77 = *(oc_str*)v78;
+  v79 = oc_str_concat(v76, v77);
+  if (v65->len == v65->cap) oc_vec_push(v65, (const void *)&v79, sizeof(oc_str)); else ((oc_str*)((char*)v65->data + OC_HEADER_SIZE))[v65->len++] = v79;
+  goto b25;
+b25:;
+  v81 = v65->len;
+  v82 = (uintptr_t)1;
+  v83 = (uintptr_t)(v81 - v82);
+  v84 = (uintptr_t)0;
+  v85 = v65->len;
+  v86 = v84;
+  goto b26;
+b26:;
+  v87 = (uintptr_t)1;
+  v88 = (v86 < v85);
+  if (v88) {
+    goto b27;
+  } else {
+    goto b3;
+  }
+b27:;
+  if (v86 >= v65->len) oc_bounds_fail();
+  v90 = ((oc_str*)((char*)v65->data + OC_HEADER_SIZE))[v86];
+  v89 = v90;
+  v91 = (v86 == v83);
+  if (v91) {
+    goto b30;
+  } else {
+    goto b31;
+  }
+b30:;
+  v93 = &((main__mod_format_fn_LineInfo*)v10)->has_comment;
+  v92 = *(bool*)v93;
+  v95 = v92;
+  goto b32;
+b31:;
+  v94 = false;
+  v95 = v94;
+  goto b32;
+b32:;
+  if (v95) {
+    goto b33;
+  } else {
+    goto b35;
+  }
+b33:;
+  v96 = main__mod_string_fn_trim_end(v89);
+  v97 = ((oc_str){ "", 0 });
+  v98 = oc_str_eq(v96, v97);
+  v99 = (bool)(!v98);
+  if (v99) {
+    goto b36;
+  } else {
+    goto b38;
+  }
+b35:;
+  v106 = (v86 == v83);
+  if (v106) {
+    goto b39;
+  } else {
+    goto b40;
+  }
+b36:;
+  v100 = ((oc_str){ " ", 1 });
+  v101 = oc_str_concat(v89, v100);
+  v89 = v101;
+  goto b38;
+b38:;
+  v103 = &((main__mod_format_fn_LineInfo*)v10)->comment;
+  v102 = *(oc_str*)v103;
+  v104 = oc_str_concat(v89, v102);
+  v89 = v104;
+  goto b35;
+b39:;
+  v108 = &((main__mod_format_fn_LineInfo*)v10)->opens_block;
+  v107 = *(bool*)v108;
+  v110 = v107;
+  goto b41;
+b40:;
+  v109 = false;
+  v110 = v109;
+  goto b41;
+b41:;
+  v105 = v110;
+  v112 = (uintptr_t)0;
+  v113 = (v86 == v112);
+  if (v113) {
+    goto b42;
+  } else {
+    goto b43;
+  }
+b42:;
+  v115 = &((main__mod_format_fn_LineInfo*)v10)->is_function;
+  v114 = *(bool*)v115;
+  v117 = v114;
+  goto b44;
+b43:;
+  v116 = false;
+  v117 = v116;
+  goto b44;
+b44:;
+  v111 = v117;
+  if (v7 >= v4->len) oc_bounds_fail();
+  v118 = ((bool*)((char*)v4->data + OC_HEADER_SIZE))[v7];
+  v119 = false;
+  v120 = false;
+  v122 = &((main__mod_format_fn_LineInfo*)v10)->depth;
+  v121 = *(int32_t*)v122;
+  v123 = (main__mod_format_fn_OutLine*)oc_alloc(179);
+  v123->text = v89;
+  v123->blank = v119;
+  v123->comment_only = v120;
+  v123->depth = v121;
+  v123->opens_block = v105;
+  v123->is_function = v111;
+  v123->is_annotation = v118;
+  if (v3->len == v3->cap) oc_vec_push(v3, (const void *)&v123, sizeof(main__mod_format_fn_OutLine*)); else ((main__mod_format_fn_OutLine**)((char*)v3->data + OC_HEADER_SIZE))[v3->len++] = v123;
+  v125 = (uintptr_t)(v86 + v87);
+  v86 = v125;
+  goto b26;
+b45:;
+  v127 = v3->len;
+  v128 = (uintptr_t)0;
+  v129 = (v127 > v128);
+  if (v129) {
+    goto b48;
+  } else {
+    goto b49;
+  }
+b46:;
+  if (!v3->len) oc_bounds_fail();
+  v138 = ((main__mod_format_fn_OutLine**)((char*)v3->data + OC_HEADER_SIZE))[--v3->len];
+  goto b45;
+b47:;
+  oc_root_pop(&__oc_rf);
+  return v3;
+b48:;
+  v130 = v3->len;
+  v131 = (uintptr_t)1;
+  v132 = (uintptr_t)(v130 - v131);
+  if (v132 >= v3->len) oc_bounds_fail();
+  v133 = ((main__mod_format_fn_OutLine**)((char*)v3->data + OC_HEADER_SIZE))[v132];
+  v135 = &((main__mod_format_fn_OutLine*)v133)->blank;
+  v134 = *(bool*)v135;
+  v137 = v134;
+  goto b50;
+b49:;
+  v136 = false;
+  v137 = v136;
+  goto b50;
+b50:;
+  if (v137) {
+    goto b46;
+  } else {
+    goto b47;
+  }
+}
+
+static oc_vec* main__mod_format_fn_annotation_line_flags(oc_vec* a0, oc_vec* a1) {
+  oc_vec* v0;
+  oc_vec* v1;
+  uintptr_t v2;
+  oc_vec* v3;
+  uintptr_t v4;
+  uintptr_t v5;
+  uintptr_t v6;
+  uintptr_t v7;
+  bool v8;
+  bool v9;
+  int v10;
+  uintptr_t v11;
+  int32_t v12;
+  int32_t v13;
+  uintptr_t v14;
+  uintptr_t v15;
+  bool v16;
+  uintptr_t v17;
+  main__mod_format_fn_LineInfo* v18;
+  bool v19;
+  bool* v20;
+  bool v21;
+  bool* v22;
+  bool v23;
+  bool v24;
+  oc_vec* v25;
+  oc_vec** v26;
+  uintptr_t v27;
+  uintptr_t v28;
+  bool v29;
+  bool v30;
+  bool v31;
+  int32_t v32;
+  int32_t v33;
+  oc_vec* v34;
+  oc_vec** v35;
+  bool v36;
+  uintptr_t v37;
+  bool v38;
+  int32_t v39;
+  int32_t v40;
+  bool v41;
+  bool* v42;
+  bool v43;
+  oc_vec* v44;
+  oc_vec** v45;
+  uintptr_t v46;
+  int32_t v47;
+  uintptr_t v48;
+  main__mod_format_fn_Tok* v49;
+  main__mod_lexer_fn_TokenKind v50;
+  main__mod_lexer_fn_TokenKind* v51;
+  main__mod_lexer_fn_TokenKind v52;
+  bool v53;
+  bool v54;
+  bool v55;
+  int32_t v56;
+  bool v57;
+  uintptr_t v58;
+  int32_t v59;
+  int32_t v60;
+  uintptr_t v61;
+  uintptr_t v62;
+  uintptr_t v63;
+  bool v64;
+  bool v65;
+  uintptr_t v66;
+  int32_t v67;
+  int32_t v68;
+  int32_t v69;
+  int32_t v70;
+  uintptr_t v71;
+  bool* v72;
+  v3 = 0;
+  v18 = 0;
+  v20 = 0;
+  v22 = 0;
+  v25 = 0;
+  v26 = 0;
+  v34 = 0;
+  v35 = 0;
+  v42 = 0;
+  v44 = 0;
+  v45 = 0;
+  v49 = 0;
+  memset((void*)&v50, 0, sizeof(v50));
+  v51 = 0;
+  memset((void*)&v52, 0, sizeof(v52));
+  oc_root_entry __oc_roots[17] = {
+    { (void*)&v0, OC_ROOT_REF },
+    { (void*)&v1, OC_ROOT_REF },
+    { (void*)&v3, OC_ROOT_REF },
+    { (void*)&v18, OC_ROOT_REF },
+    { (void*)&v20, OC_ROOT_REF },
+    { (void*)&v22, OC_ROOT_REF },
+    { (void*)&v25, OC_ROOT_REF },
+    { (void*)&v26, OC_ROOT_REF },
+    { (void*)&v34, OC_ROOT_REF },
+    { (void*)&v35, OC_ROOT_REF },
+    { (void*)&v42, OC_ROOT_REF },
+    { (void*)&v44, OC_ROOT_REF },
+    { (void*)&v45, OC_ROOT_REF },
+    { (void*)&v49, OC_ROOT_REF },
+    { (void*)&v50, 506 },
+    { (void*)&v51, OC_ROOT_REF },
+    { (void*)&v52, 506 },
+  };
+  oc_root_frame __oc_rf;
+  oc_root_push(&__oc_rf, __oc_roots, 17);
+  v0 = a0;
+  v1 = a1;
+  v2 = (uintptr_t)0;
+  v3 = oc_vec_new(sizeof(bool), 839, v2);
   v4 = (uintptr_t)0;
   v5 = v0->len;
   v6 = v4;
@@ -351041,325 +349837,646 @@ b1:;
   if (v8) {
     goto b2;
   } else {
-    goto b48;
+    goto b4;
   }
 b2:;
-  if (v6 >= v0->len) oc_bounds_fail();
-  v9 = ((main__mod_format_fn_LineInfo**)((char*)v0->data + OC_HEADER_SIZE))[v6];
-  v11 = &((main__mod_format_fn_LineInfo*)v9)->blank;
-  v10 = *(bool*)v11;
-  if (v10) {
-    goto b5;
+  v9 = false;
+  if (v3->len == v3->cap) oc_vec_push(v3, (const void *)&v9, sizeof(bool)); else ((bool*)((char*)v3->data + OC_HEADER_SIZE))[v3->len++] = v9;
+  v11 = (uintptr_t)(v6 + v7);
+  v6 = v11;
+  goto b1;
+b4:;
+  v13 = (int32_t)0;
+  v12 = v13;
+  goto b5;
+b5:;
+  v14 = (uintptr_t)v12;
+  v15 = v0->len;
+  v16 = (v14 < v15);
+  if (v16) {
+    goto b6;
   } else {
     goto b7;
   }
-b3:;
-  v132 = (uintptr_t)(v6 + v7);
-  v6 = v132;
-  goto b1;
-b5:;
-  v12 = v3->len;
-  v13 = (uintptr_t)0;
-  v14 = (v12 == v13);
-  if (v14) {
+b6:;
+  v17 = (uintptr_t)v12;
+  if (v17 >= v0->len) oc_bounds_fail();
+  v18 = ((main__mod_format_fn_LineInfo**)((char*)v0->data + OC_HEADER_SIZE))[v17];
+  v20 = &((main__mod_format_fn_LineInfo*)v18)->blank;
+  v19 = *(bool*)v20;
+  if (v19) {
     goto b9;
   } else {
     goto b8;
   }
 b7:;
-  v27 = &((main__mod_format_fn_LineInfo*)v9)->depth;
-  v26 = *(int32_t*)v27;
-  v28 = (int32_t)4;
-  v29 = (int32_t)(v26 * v28);
-  v25 = v29;
-  v31 = &((main__mod_format_fn_LineInfo*)v9)->output_indent;
-  v30 = *(int32_t*)v31;
-  v32 = (int32_t)0;
-  v33 = (v30 >= v32);
-  if (v33) {
+  oc_root_pop(&__oc_rf);
+  return v3;
+b8:;
+  v22 = &((main__mod_format_fn_LineInfo*)v18)->comment_only;
+  v21 = *(bool*)v22;
+  v24 = v21;
+  goto b10;
+b9:;
+  v23 = true;
+  v24 = v23;
+  goto b10;
+b10:;
+  if (v24) {
+    goto b12;
+  } else {
+    goto b11;
+  }
+b11:;
+  v26 = &((main__mod_format_fn_LineInfo*)v18)->tokens;
+  v25 = *(oc_vec**)v26;
+  v27 = v25->len;
+  v28 = (uintptr_t)0;
+  v29 = (v27 == v28);
+  v31 = v29;
+  goto b13;
+b12:;
+  v30 = true;
+  v31 = v30;
+  goto b13;
+b13:;
+  if (v31) {
     goto b14;
   } else {
     goto b16;
   }
-b8:;
-  v15 = v3->len;
-  v16 = (uintptr_t)1;
-  v17 = (uintptr_t)(v15 - v16);
-  if (v17 >= v3->len) oc_bounds_fail();
-  v18 = ((main__mod_format_fn_OutLine**)((char*)v3->data + OC_HEADER_SIZE))[v17];
-  v20 = &((main__mod_format_fn_OutLine*)v18)->blank;
-  v19 = *(bool*)v20;
-  v22 = v19;
-  goto b10;
-b9:;
-  v21 = true;
-  v22 = v21;
-  goto b10;
-b10:;
-  if (v22) {
-    goto b3;
-  } else {
-    goto b13;
-  }
-b13:;
-  v23 = main__mod_format_fn_out_blank();
-  if (v3->len == v3->cap) oc_vec_push(v3, (const void *)&v23, sizeof(main__mod_format_fn_OutLine*)); else ((main__mod_format_fn_OutLine**)((char*)v3->data + OC_HEADER_SIZE))[v3->len++] = v23;
-  goto b3;
 b14:;
-  v35 = &((main__mod_format_fn_LineInfo*)v9)->output_indent;
-  v34 = *(int32_t*)v35;
-  v25 = v34;
-  goto b16;
+  v32 = (int32_t)1;
+  v33 = (int32_t)(v12 + v32);
+  v12 = v33;
+  goto b5;
 b16:;
-  v37 = &((main__mod_format_fn_LineInfo*)v9)->comment_only;
-  v36 = *(bool*)v37;
+  v35 = &((main__mod_format_fn_LineInfo*)v18)->tokens;
+  v34 = *(oc_vec**)v35;
+  v36 = main__mod_format_fn_is_annotation_only_line(v1, v34);
   if (v36) {
     goto b17;
   } else {
     goto b19;
   }
 b17:;
-  v38 = ((oc_str){ " ", 1 });
-  v39 = main__mod_util_fn_repeat(v38, v25);
-  v41 = &((main__mod_format_fn_LineInfo*)v9)->comment;
-  v40 = *(oc_str*)v41;
-  v42 = oc_str_concat(v39, v40);
-  v43 = false;
-  v44 = true;
-  v46 = &((main__mod_format_fn_LineInfo*)v9)->depth;
-  v45 = *(int32_t*)v46;
-  v47 = false;
-  v48 = false;
-  v49 = false;
-  v50 = (main__mod_format_fn_OutLine*)oc_alloc(179);
-  v50->text = v42;
-  v50->blank = v43;
-  v50->comment_only = v44;
-  v50->depth = v45;
-  v50->opens_block = v47;
-  v50->is_function = v48;
-  v50->is_annotation = v49;
-  if (v3->len == v3->cap) oc_vec_push(v3, (const void *)&v50, sizeof(main__mod_format_fn_OutLine*)); else ((main__mod_format_fn_OutLine**)((char*)v3->data + OC_HEADER_SIZE))[v3->len++] = v50;
-  goto b3;
+  v37 = (uintptr_t)v12;
+  v38 = true;
+  if (v37 >= v3->len) oc_bounds_fail();
+  ((bool*)((char*)v3->data + OC_HEADER_SIZE))[v37] = v38;
+  v39 = (int32_t)1;
+  v40 = (int32_t)(v12 + v39);
+  v12 = v40;
+  goto b5;
 b19:;
-  v53 = (int32_t)0;
-  v52 = v53;
-  v55 = &((main__mod_format_fn_LineInfo*)v9)->has_comment;
-  v54 = *(bool*)v55;
-  if (v54) {
+  v42 = &((main__mod_format_fn_LineInfo*)v18)->continuation;
+  v41 = *(bool*)v42;
+  v43 = (bool)(!v41);
+  if (v43) {
+    goto b20;
+  } else {
+    goto b21;
+  }
+b20:;
+  v45 = &((main__mod_format_fn_LineInfo*)v18)->tokens;
+  v44 = *(oc_vec**)v45;
+  v46 = (uintptr_t)0;
+  if (v46 >= v44->len) oc_bounds_fail();
+  v47 = ((int32_t*)((char*)v44->data + OC_HEADER_SIZE))[v46];
+  v48 = (uintptr_t)v47;
+  if (v48 >= v1->len) oc_bounds_fail();
+  v49 = ((main__mod_format_fn_Tok**)((char*)v1->data + OC_HEADER_SIZE))[v48];
+  v51 = &((main__mod_format_fn_Tok*)v49)->kind;
+  v50 = *(main__mod_lexer_fn_TokenKind*)v51;
+  v52 = (main__mod_lexer_fn_TokenKind)74;
+  v53 = (v50 == v52);
+  v55 = v53;
+  goto b22;
+b21:;
+  v54 = false;
+  v55 = v54;
+  goto b22;
+b22:;
+  if (v55) {
+    goto b23;
+  } else {
+    goto b25;
+  }
+b23:;
+  v56 = main__mod_format_fn_annotation_span_end(v0, v1, v12);
+  v57 = (v56 > v12);
+  if (v57) {
+    goto b26;
+  } else {
+    goto b25;
+  }
+b25:;
+  v69 = (int32_t)1;
+  v70 = (int32_t)(v12 + v69);
+  v12 = v70;
+  goto b5;
+b26:;
+  v58 = (uintptr_t)v12;
+  v59 = (int32_t)1;
+  v60 = (int32_t)(v56 + v59);
+  v61 = (uintptr_t)v60;
+  v62 = v58;
+  v71 = v3->len;
+  v72 = (bool*)((char*)v3->data + OC_HEADER_SIZE);
+  goto b29;
+b29:;
+  v63 = (uintptr_t)1;
+  v64 = (v62 < v61);
+  if (v64) {
+    goto b30;
+  } else {
+    goto b32;
+  }
+b30:;
+  v65 = true;
+  if (v62 >= v71) oc_bounds_fail();
+  v72[v62] = v65;
+  v66 = (uintptr_t)(v62 + v63);
+  v62 = v66;
+  goto b29;
+b32:;
+  v67 = (int32_t)1;
+  v68 = (int32_t)(v56 + v67);
+  v12 = v68;
+  goto b5;
+}
+
+static bool main__mod_format_fn_is_annotation_only_line(oc_vec* a0, oc_vec* a1) {
+  oc_vec* v0;
+  oc_vec* v1;
+  uintptr_t v2;
+  uintptr_t v3;
+  bool v4;
+  bool v5;
+  int32_t v6;
+  int32_t v7;
+  int32_t v8;
+  int32_t v9;
+  uintptr_t v10;
+  uintptr_t v11;
+  bool v12;
+  uintptr_t v13;
+  int32_t v14;
+  uintptr_t v15;
+  main__mod_format_fn_Tok* v16;
+  main__mod_lexer_fn_TokenKind v17;
+  main__mod_lexer_fn_TokenKind* v18;
+  main__mod_lexer_fn_TokenKind v19;
+  bool v20;
+  bool v21;
+  int32_t v22;
+  int32_t v23;
+  bool v24;
+  bool v25;
+  int32_t v26;
+  int32_t v27;
+  int32_t v28;
+  int32_t v29;
+  int32_t v30;
+  bool v31;
+  v16 = 0;
+  memset((void*)&v17, 0, sizeof(v17));
+  v18 = 0;
+  memset((void*)&v19, 0, sizeof(v19));
+  oc_root_entry __oc_roots[6] = {
+    { (void*)&v0, OC_ROOT_REF },
+    { (void*)&v1, OC_ROOT_REF },
+    { (void*)&v16, OC_ROOT_REF },
+    { (void*)&v17, 506 },
+    { (void*)&v18, OC_ROOT_REF },
+    { (void*)&v19, 506 },
+  };
+  oc_root_frame __oc_rf;
+  oc_root_push(&__oc_rf, __oc_roots, 6);
+  v0 = a0;
+  v1 = a1;
+  v2 = v1->len;
+  v3 = (uintptr_t)0;
+  v4 = (v2 == v3);
+  if (v4) {
+    goto b1;
+  } else {
+    goto b3;
+  }
+b1:;
+  v5 = false;
+  oc_root_pop(&__oc_rf);
+  return v5;
+b3:;
+  v7 = (int32_t)0;
+  v6 = v7;
+  v9 = (int32_t)0;
+  v8 = v9;
+  goto b4;
+b4:;
+  v10 = (uintptr_t)v6;
+  v11 = v1->len;
+  v12 = (v10 < v11);
+  if (v12) {
+    goto b5;
+  } else {
+    goto b6;
+  }
+b5:;
+  v13 = (uintptr_t)v6;
+  if (v13 >= v1->len) oc_bounds_fail();
+  v14 = ((int32_t*)((char*)v1->data + OC_HEADER_SIZE))[v13];
+  v15 = (uintptr_t)v14;
+  if (v15 >= v0->len) oc_bounds_fail();
+  v16 = ((main__mod_format_fn_Tok**)((char*)v0->data + OC_HEADER_SIZE))[v15];
+  v18 = &((main__mod_format_fn_Tok*)v16)->kind;
+  v17 = *(main__mod_lexer_fn_TokenKind*)v18;
+  v19 = (main__mod_lexer_fn_TokenKind)74;
+  v20 = (v17 != v19);
+  if (v20) {
+    goto b7;
+  } else {
+    goto b9;
+  }
+b6:;
+  v30 = (int32_t)0;
+  v31 = (v8 > v30);
+  oc_root_pop(&__oc_rf);
+  return v31;
+b7:;
+  v21 = false;
+  oc_root_pop(&__oc_rf);
+  return v21;
+b9:;
+  v22 = main__mod_format_fn_annotation_group_end(v0, v1, v6);
+  v23 = (int32_t)0;
+  v24 = (v22 < v23);
+  if (v24) {
+    goto b10;
+  } else {
+    goto b12;
+  }
+b10:;
+  v25 = false;
+  oc_root_pop(&__oc_rf);
+  return v25;
+b12:;
+  v26 = (int32_t)1;
+  v27 = (int32_t)(v8 + v26);
+  v8 = v27;
+  v28 = (int32_t)1;
+  v29 = (int32_t)(v22 + v28);
+  v6 = v29;
+  goto b4;
+}
+
+static int32_t main__mod_format_fn_annotation_span_end(oc_vec* a0, oc_vec* a1, int32_t a2) {
+  oc_vec* v0;
+  oc_vec* v1;
+  int32_t v2;
+  int32_t v3;
+  int32_t v4;
+  int32_t v5;
+  int32_t v6;
+  bool v7;
+  bool v8;
+  int32_t v9;
+  uintptr_t v10;
+  uintptr_t v11;
+  bool v12;
+  uintptr_t v13;
+  main__mod_format_fn_LineInfo* v14;
+  bool v15;
+  bool* v16;
+  int32_t v17;
+  int32_t v18;
+  uintptr_t v19;
+  oc_vec* v20;
+  oc_vec** v21;
+  uintptr_t v22;
+  uintptr_t v23;
+  uintptr_t v24;
+  bool v25;
+  oc_vec* v26;
+  oc_vec** v27;
+  int32_t v28;
+  uintptr_t v29;
+  main__mod_format_fn_Tok* v30;
+  main__mod_lexer_fn_TokenKind v31;
+  main__mod_lexer_fn_TokenKind* v32;
+  int32_t v33;
+  bool v34;
+  bool v35;
+  uintptr_t v36;
+  bool v37;
+  bool v38;
+  bool v39;
+  main__mod_lexer_fn_TokenKind v40;
+  bool v41;
+  bool v42;
+  bool v43;
+  int32_t v44;
+  int32_t v45;
+  main__mod_lexer_fn_TokenKind v46;
+  bool v47;
+  int32_t v48;
+  main__mod_lexer_fn_TokenKind v49;
+  bool v50;
+  int32_t v51;
+  bool v52;
+  bool v53;
+  bool v54;
+  int32_t v55;
+  oc_vec* v56;
+  oc_vec** v57;
+  uintptr_t v58;
+  uintptr_t v59;
+  uintptr_t v60;
+  bool v61;
+  int32_t v62;
+  main__mod_lexer_fn_TokenKind v63;
+  bool v64;
+  int32_t v65;
+  bool v66;
+  int32_t v67;
+  int32_t v68;
+  main__mod_lexer_fn_TokenKind v69;
+  bool v70;
+  int32_t v71;
+  bool v72;
+  uintptr_t v73;
+  int32_t v74;
+  int32_t v75;
+  int32_t v76;
+  v14 = 0;
+  v16 = 0;
+  v20 = 0;
+  v21 = 0;
+  v26 = 0;
+  v27 = 0;
+  v30 = 0;
+  memset((void*)&v31, 0, sizeof(v31));
+  v32 = 0;
+  memset((void*)&v40, 0, sizeof(v40));
+  memset((void*)&v46, 0, sizeof(v46));
+  memset((void*)&v49, 0, sizeof(v49));
+  v56 = 0;
+  v57 = 0;
+  memset((void*)&v63, 0, sizeof(v63));
+  memset((void*)&v69, 0, sizeof(v69));
+  oc_root_entry __oc_roots[18] = {
+    { (void*)&v0, OC_ROOT_REF },
+    { (void*)&v1, OC_ROOT_REF },
+    { (void*)&v14, OC_ROOT_REF },
+    { (void*)&v16, OC_ROOT_REF },
+    { (void*)&v20, OC_ROOT_REF },
+    { (void*)&v21, OC_ROOT_REF },
+    { (void*)&v26, OC_ROOT_REF },
+    { (void*)&v27, OC_ROOT_REF },
+    { (void*)&v30, OC_ROOT_REF },
+    { (void*)&v31, 506 },
+    { (void*)&v32, OC_ROOT_REF },
+    { (void*)&v40, 506 },
+    { (void*)&v46, 506 },
+    { (void*)&v49, 506 },
+    { (void*)&v56, OC_ROOT_REF },
+    { (void*)&v57, OC_ROOT_REF },
+    { (void*)&v63, 506 },
+    { (void*)&v69, 506 },
+  };
+  oc_root_frame __oc_rf;
+  oc_root_push(&__oc_rf, __oc_roots, 18);
+  v0 = a0;
+  v1 = a1;
+  v2 = a2;
+  v4 = (int32_t)0;
+  v3 = v4;
+  v6 = (int32_t)0;
+  v5 = v6;
+  v8 = true;
+  v7 = v8;
+  v9 = v2;
+  goto b1;
+b1:;
+  v10 = (uintptr_t)v9;
+  v11 = v0->len;
+  v12 = (v10 < v11);
+  if (v12) {
+    goto b2;
+  } else {
+    goto b3;
+  }
+b2:;
+  v13 = (uintptr_t)v9;
+  if (v13 >= v0->len) oc_bounds_fail();
+  v14 = ((main__mod_format_fn_LineInfo**)((char*)v0->data + OC_HEADER_SIZE))[v13];
+  v16 = &((main__mod_format_fn_LineInfo*)v14)->comment_only;
+  v15 = *(bool*)v16;
+  if (v15) {
+    goto b4;
+  } else {
+    goto b6;
+  }
+b3:;
+  v76 = (int32_t)-1;
+  oc_root_pop(&__oc_rf);
+  return v76;
+b4:;
+  v17 = (int32_t)1;
+  v18 = (int32_t)(v9 + v17);
+  v9 = v18;
+  goto b1;
+b6:;
+  v19 = (uintptr_t)0;
+  v21 = &((main__mod_format_fn_LineInfo*)v14)->tokens;
+  v20 = *(oc_vec**)v21;
+  v22 = v20->len;
+  v23 = v19;
+  goto b7;
+b7:;
+  v24 = (uintptr_t)1;
+  v25 = (v23 < v22);
+  if (v25) {
+    goto b8;
+  } else {
+    goto b10;
+  }
+b8:;
+  v27 = &((main__mod_format_fn_LineInfo*)v14)->tokens;
+  v26 = *(oc_vec**)v27;
+  if (v23 >= v26->len) oc_bounds_fail();
+  v28 = ((int32_t*)((char*)v26->data + OC_HEADER_SIZE))[v23];
+  v29 = (uintptr_t)v28;
+  if (v29 >= v1->len) oc_bounds_fail();
+  v30 = ((main__mod_format_fn_Tok**)((char*)v1->data + OC_HEADER_SIZE))[v29];
+  v32 = &((main__mod_format_fn_Tok*)v30)->kind;
+  v31 = *(main__mod_lexer_fn_TokenKind*)v32;
+  v33 = (int32_t)0;
+  v34 = (v3 == v33);
+  if (v34) {
+    goto b11;
+  } else {
+    goto b13;
+  }
+b9:;
+  v73 = (uintptr_t)(v23 + v24);
+  v23 = v73;
+  goto b7;
+b10:;
+  v74 = (int32_t)1;
+  v75 = (int32_t)(v9 + v74);
+  v9 = v75;
+  goto b1;
+b11:;
+  v35 = (v9 == v2);
+  if (v35) {
+    goto b14;
+  } else {
+    goto b15;
+  }
+b13:;
+  v46 = (main__mod_lexer_fn_TokenKind)74;
+  v47 = (v31 == v46);
+  if (v47) {
+    goto b23;
+  } else {
+    goto b25;
+  }
+b14:;
+  v36 = (uintptr_t)0;
+  v37 = (v23 == v36);
+  v39 = v37;
+  goto b16;
+b15:;
+  v38 = false;
+  v39 = v38;
+  goto b16;
+b16:;
+  if (v39) {
+    goto b17;
+  } else {
+    goto b18;
+  }
+b17:;
+  v40 = (main__mod_lexer_fn_TokenKind)74;
+  v41 = (v31 == v40);
+  v43 = v41;
+  goto b19;
+b18:;
+  v42 = false;
+  v43 = v42;
+  goto b19;
+b19:;
+  if (v43) {
     goto b20;
   } else {
     goto b22;
   }
 b20:;
-  v57 = &((main__mod_format_fn_LineInfo*)v9)->comment;
-  v56 = *(oc_str*)v57;
-  v145 = oc_str_rune_len(v56);
-  v58 = (int32_t)v145;
-  v59 = (int32_t)1;
-  v60 = (int32_t)(v58 + v59);
-  v52 = v60;
-  goto b22;
+  v44 = (int32_t)1;
+  v3 = v44;
+  goto b9;
 b22:;
-  v62 = &((main__mod_format_fn_LineInfo*)v9)->content;
-  v61 = *(oc_str*)v62;
-  v146 = oc_str_rune_len(v61);
-  v63 = (int32_t)v146;
-  v65 = (uintptr_t)0;
-  v66 = oc_vec_new(sizeof(oc_str), 805, v65);
-  v64 = v66;
-  v67 = (int32_t)(v25 + v63);
-  v68 = (int32_t)(v67 + v52);
-  v69 = (int32_t)90;
-  v70 = (v68 > v69);
-  if (v70) {
-    goto b23;
-  } else {
-    goto b24;
-  }
+  v45 = (int32_t)-1;
+  oc_root_pop(&__oc_rf);
+  return v45;
 b23:;
-  v72 = &((main__mod_format_fn_LineInfo*)v9)->tokens;
-  v71 = *(oc_vec**)v72;
-  v73 = main__mod_format_fn_wrap_line_tokens(v71, v1, v25);
-  v64 = v73;
-  goto b25;
-b24:;
-  v74 = ((oc_str){ " ", 1 });
-  v75 = main__mod_util_fn_repeat(v74, v25);
-  v77 = &((main__mod_format_fn_LineInfo*)v9)->content;
-  v76 = *(oc_str*)v77;
-  v78 = oc_str_concat(v75, v76);
-  if (v64->len == v64->cap) oc_vec_push(v64, (const void *)&v78, sizeof(oc_str)); else ((oc_str*)((char*)v64->data + OC_HEADER_SIZE))[v64->len++] = v78;
-  goto b25;
+  v48 = (int32_t)-1;
+  oc_root_pop(&__oc_rf);
+  return v48;
 b25:;
-  v80 = v64->len;
-  v81 = (uintptr_t)1;
-  v82 = (uintptr_t)(v80 - v81);
-  v83 = (uintptr_t)0;
-  v84 = v64->len;
-  v85 = v83;
-  goto b26;
-b26:;
-  v86 = (uintptr_t)1;
-  v87 = (v85 < v84);
-  if (v87) {
-    goto b27;
+  v49 = (main__mod_lexer_fn_TokenKind)75;
+  v50 = (v31 == v49);
+  if (v50) {
+    goto b26;
   } else {
-    goto b3;
+    goto b28;
   }
-b27:;
-  if (v85 >= v64->len) oc_bounds_fail();
-  v89 = ((oc_str*)((char*)v64->data + OC_HEADER_SIZE))[v85];
-  v88 = v89;
-  v90 = (v85 == v82);
-  if (v90) {
+b26:;
+  v51 = (int32_t)0;
+  v52 = (v5 == v51);
+  if (v52) {
     goto b30;
   } else {
-    goto b31;
+    goto b29;
   }
-b30:;
-  v92 = &((main__mod_format_fn_LineInfo*)v9)->has_comment;
-  v91 = *(bool*)v92;
-  v94 = v91;
-  goto b32;
-b31:;
-  v93 = false;
-  v94 = v93;
-  goto b32;
-b32:;
-  if (v94) {
-    goto b33;
-  } else {
-    goto b35;
-  }
-b33:;
-  v95 = main__mod_string_fn_trim_end(v88);
-  v96 = ((oc_str){ "", 0 });
-  v97 = oc_str_eq(v95, v96);
-  v98 = (bool)(!v97);
-  if (v98) {
-    goto b36;
-  } else {
+b28:;
+  if (v7) {
     goto b38;
+  } else {
+    goto b39;
+  }
+b29:;
+  v54 = v7;
+  goto b31;
+b30:;
+  v53 = true;
+  v54 = v53;
+  goto b31;
+b31:;
+  if (v54) {
+    goto b32;
+  } else {
+    goto b34;
+  }
+b32:;
+  v55 = (int32_t)-1;
+  oc_root_pop(&__oc_rf);
+  return v55;
+b34:;
+  v57 = &((main__mod_format_fn_LineInfo*)v14)->tokens;
+  v56 = *(oc_vec**)v57;
+  v58 = v56->len;
+  v59 = (uintptr_t)1;
+  v60 = (uintptr_t)(v58 - v59);
+  v61 = (v23 != v60);
+  if (v61) {
+    goto b35;
+  } else {
+    goto b37;
   }
 b35:;
-  v105 = (v85 == v82);
-  if (v105) {
-    goto b39;
-  } else {
-    goto b40;
-  }
-b36:;
-  v99 = ((oc_str){ " ", 1 });
-  v100 = oc_str_concat(v88, v99);
-  v88 = v100;
-  goto b38;
+  v62 = (int32_t)-1;
+  oc_root_pop(&__oc_rf);
+  return v62;
+b37:;
+  oc_root_pop(&__oc_rf);
+  return v9;
 b38:;
-  v102 = &((main__mod_format_fn_LineInfo*)v9)->comment;
-  v101 = *(oc_str*)v102;
-  v103 = oc_str_concat(v88, v101);
-  v88 = v103;
-  goto b35;
-b39:;
-  v107 = &((main__mod_format_fn_LineInfo*)v9)->opens_block;
-  v106 = *(bool*)v107;
-  v109 = v106;
-  goto b41;
-b40:;
-  v108 = false;
-  v109 = v108;
-  goto b41;
-b41:;
-  v104 = v109;
-  v111 = (uintptr_t)0;
-  v112 = (v85 == v111);
-  if (v112) {
-    goto b42;
+  v63 = (main__mod_lexer_fn_TokenKind)8;
+  v64 = (v31 != v63);
+  if (v64) {
+    goto b41;
   } else {
     goto b43;
   }
-b42:;
-  v114 = &((main__mod_format_fn_LineInfo*)v9)->is_function;
-  v113 = *(bool*)v114;
-  v116 = v113;
-  goto b44;
-b43:;
-  v115 = false;
-  v116 = v115;
-  goto b44;
-b44:;
-  v110 = v116;
-  v118 = (uintptr_t)0;
-  v119 = (v85 == v118);
-  if (v119) {
-    goto b45;
+b39:;
+  v69 = (main__mod_lexer_fn_TokenKind)78;
+  v70 = (v31 != v69);
+  if (v70) {
+    goto b44;
   } else {
     goto b46;
   }
-b45:;
-  v121 = &((main__mod_format_fn_LineInfo*)v9)->tokens;
-  v120 = *(oc_vec**)v121;
-  v122 = main__mod_format_fn_is_annotation_only_line(v1, v120);
-  v124 = v122;
-  goto b47;
-b46:;
-  v123 = false;
-  v124 = v123;
-  goto b47;
-b47:;
-  v117 = v124;
-  v125 = false;
-  v126 = false;
-  v128 = &((main__mod_format_fn_LineInfo*)v9)->depth;
-  v127 = *(int32_t*)v128;
-  v129 = (main__mod_format_fn_OutLine*)oc_alloc(179);
-  v129->text = v88;
-  v129->blank = v125;
-  v129->comment_only = v126;
-  v129->depth = v127;
-  v129->opens_block = v104;
-  v129->is_function = v110;
-  v129->is_annotation = v117;
-  if (v3->len == v3->cap) oc_vec_push(v3, (const void *)&v129, sizeof(main__mod_format_fn_OutLine*)); else ((main__mod_format_fn_OutLine**)((char*)v3->data + OC_HEADER_SIZE))[v3->len++] = v129;
-  v131 = (uintptr_t)(v85 + v86);
-  v85 = v131;
-  goto b26;
-b48:;
-  v133 = v3->len;
-  v134 = (uintptr_t)0;
-  v135 = (v133 > v134);
-  if (v135) {
-    goto b51;
-  } else {
-    goto b52;
-  }
-b49:;
-  if (!v3->len) oc_bounds_fail();
-  v144 = ((main__mod_format_fn_OutLine**)((char*)v3->data + OC_HEADER_SIZE))[--v3->len];
-  goto b48;
-b50:;
+b41:;
+  v65 = (int32_t)-1;
   oc_root_pop(&__oc_rf);
-  return v3;
-b51:;
-  v136 = v3->len;
-  v137 = (uintptr_t)1;
-  v138 = (uintptr_t)(v136 - v137);
-  if (v138 >= v3->len) oc_bounds_fail();
-  v139 = ((main__mod_format_fn_OutLine**)((char*)v3->data + OC_HEADER_SIZE))[v138];
-  v141 = &((main__mod_format_fn_OutLine*)v139)->blank;
-  v140 = *(bool*)v141;
-  v143 = v140;
-  goto b53;
-b52:;
-  v142 = false;
-  v143 = v142;
-  goto b53;
-b53:;
-  if (v143) {
-    goto b49;
-  } else {
-    goto b50;
-  }
+  return v65;
+b43:;
+  v66 = false;
+  v7 = v66;
+  v67 = (int32_t)1;
+  v68 = (int32_t)(v5 + v67);
+  v5 = v68;
+  goto b9;
+b44:;
+  v71 = (int32_t)-1;
+  oc_root_pop(&__oc_rf);
+  return v71;
+b46:;
+  v72 = true;
+  v7 = v72;
+  goto b9;
 }
 
 static main__mod_format_fn_OutLine* main__mod_format_fn_out_blank(void) {
@@ -351531,7 +350648,7 @@ static oc_vec* main__mod_format_fn_single(oc_str a0) {
   oc_root_push(&__oc_rf, __oc_roots, 2);
   v0 = a0;
   v1 = (uintptr_t)0;
-  v2 = oc_vec_new(sizeof(oc_str), 805, v1);
+  v2 = oc_vec_new(sizeof(oc_str), 800, v1);
   if (v2->len == v2->cap) oc_vec_push(v2, (const void *)&v0, sizeof(oc_str)); else ((oc_str*)((char*)v2->data + OC_HEADER_SIZE))[v2->len++] = v0;
   oc_root_pop(&__oc_rf);
   return v2;
@@ -351842,7 +350959,7 @@ static oc_str main__mod_format_fn_render_ids(oc_vec* a0, oc_vec* a1, bool a2) {
   v1 = a1;
   v2 = a2;
   v3 = (uintptr_t)0;
-  v4 = oc_vec_new(sizeof(uint8_t), 806, v3);
+  v4 = oc_vec_new(sizeof(uint8_t), 801, v3);
   v6 = (int32_t)-1;
   v5 = v6;
   v7 = (uintptr_t)0;
@@ -352160,9 +351277,9 @@ static oc_vec* main__mod_format_fn_split_operator_positions(oc_vec* a0, oc_vec* 
   v3 = (int32_t)0;
   v2 = v3;
   v4 = (uintptr_t)0;
-  v5 = oc_vec_new(sizeof(int32_t), 803, v4);
+  v5 = oc_vec_new(sizeof(int32_t), 802, v4);
   v6 = (uintptr_t)0;
-  v7 = oc_vec_new(sizeof(int32_t), 803, v6);
+  v7 = oc_vec_new(sizeof(int32_t), 802, v6);
   v8 = (uintptr_t)0;
   v9 = v1->len;
   v10 = v8;
@@ -352763,7 +351880,7 @@ static oc_vec* main__mod_format_fn_split_ids_at(oc_vec* a0, oc_vec* a1) {
   v0 = a0;
   v1 = a1;
   v2 = (uintptr_t)0;
-  v3 = oc_vec_new(sizeof(oc_vec*), 853, v2);
+  v3 = oc_vec_new(sizeof(oc_vec*), 851, v2);
   v5 = (int32_t)0;
   v4 = v5;
   v6 = (uintptr_t)0;
@@ -352847,7 +351964,7 @@ static oc_vec* main__mod_format_fn_sub_ids(oc_vec* a0, int32_t a1, int32_t a2) {
   v1 = a1;
   v2 = a2;
   v3 = (uintptr_t)0;
-  v4 = oc_vec_new(sizeof(int32_t), 803, v3);
+  v4 = oc_vec_new(sizeof(int32_t), 802, v3);
   v5 = v1;
   goto b1;
 b1:;
@@ -353865,9 +352982,9 @@ static oc_vec* main__mod_format_fn_layout_chunks(oc_vec* a0, oc_vec* a1, int32_t
   v4 = a4;
   v5 = a5;
   v6 = (uintptr_t)0;
-  v7 = oc_vec_new(sizeof(oc_str), 805, v6);
+  v7 = oc_vec_new(sizeof(oc_str), 800, v6);
   v9 = (uintptr_t)0;
-  v10 = oc_vec_new(sizeof(int32_t), 803, v9);
+  v10 = oc_vec_new(sizeof(int32_t), 802, v9);
   v8 = v10;
   v11 = v2;
   v12 = v2;
@@ -353944,7 +353061,7 @@ b11:;
 b12:;
   (void)main__mod_format_fn_flush_chunk(v7, v0, v8, v11, v3, v4);
   v31 = (uintptr_t)0;
-  v32 = oc_vec_new(sizeof(int32_t), 803, v31);
+  v32 = oc_vec_new(sizeof(int32_t), 802, v31);
   v8 = v32;
   v11 = v12;
   v33 = main__mod_format_fn_append_ids(v8, v20);
@@ -353991,7 +353108,7 @@ b21:;
   goto b20;
 b23:;
   v52 = (uintptr_t)0;
-  v53 = oc_vec_new(sizeof(int32_t), 803, v52);
+  v53 = oc_vec_new(sizeof(int32_t), 802, v52);
   v8 = v53;
   v11 = v12;
   goto b6;
@@ -354029,7 +353146,7 @@ static oc_vec* main__mod_format_fn_append_ids(oc_vec* a0, oc_vec* a1) {
   v0 = a0;
   v1 = a1;
   v2 = (uintptr_t)0;
-  v3 = oc_vec_new(sizeof(int32_t), 803, v2);
+  v3 = oc_vec_new(sizeof(int32_t), 802, v2);
   v4 = (uintptr_t)0;
   v5 = v0->len;
   v6 = v4;
@@ -354365,13 +353482,13 @@ static main__mod_format_fn_Pair* main__mod_format_fn_choose_delimiter_pair(oc_ve
   v0 = a0;
   v1 = a1;
   v2 = (uintptr_t)0;
-  v3 = oc_vec_new(sizeof(int32_t), 803, v2);
+  v3 = oc_vec_new(sizeof(int32_t), 802, v2);
   v4 = (uintptr_t)0;
   v5 = oc_vec_new(sizeof(main__mod_format_fn_Pair*), 898, v4);
   v6 = (uintptr_t)0;
-  v7 = oc_vec_new(sizeof(int32_t), 803, v6);
+  v7 = oc_vec_new(sizeof(int32_t), 802, v6);
   v8 = (uintptr_t)0;
-  v9 = oc_vec_new(sizeof(bool), 842, v8);
+  v9 = oc_vec_new(sizeof(bool), 839, v8);
   v10 = (uintptr_t)0;
   v11 = v1->len;
   v12 = v10;
@@ -355088,7 +354205,7 @@ static oc_vec* main__mod_format_fn_layout_delimited(oc_vec* a0, oc_vec* a1, int3
   v5 = a5;
   v6 = a6;
   v7 = (uintptr_t)0;
-  v8 = oc_vec_new(sizeof(oc_str), 805, v7);
+  v8 = oc_vec_new(sizeof(oc_str), 800, v7);
   v9 = (int32_t)0;
   v10 = (int32_t)1;
   v11 = (int32_t)(v2 + v10);
@@ -355244,130 +354361,6 @@ b23:;
   v78 = (uintptr_t)(v73 + v74);
   v73 = v78;
   goto b22;
-}
-
-static bool main__mod_format_fn_is_annotation_only_line(oc_vec* a0, oc_vec* a1) {
-  oc_vec* v0;
-  oc_vec* v1;
-  uintptr_t v2;
-  uintptr_t v3;
-  bool v4;
-  bool v5;
-  int32_t v6;
-  int32_t v7;
-  int32_t v8;
-  int32_t v9;
-  uintptr_t v10;
-  uintptr_t v11;
-  bool v12;
-  uintptr_t v13;
-  int32_t v14;
-  uintptr_t v15;
-  main__mod_format_fn_Tok* v16;
-  main__mod_lexer_fn_TokenKind v17;
-  main__mod_lexer_fn_TokenKind* v18;
-  main__mod_lexer_fn_TokenKind v19;
-  bool v20;
-  bool v21;
-  int32_t v22;
-  int32_t v23;
-  bool v24;
-  bool v25;
-  int32_t v26;
-  int32_t v27;
-  int32_t v28;
-  int32_t v29;
-  int32_t v30;
-  bool v31;
-  v16 = 0;
-  memset((void*)&v17, 0, sizeof(v17));
-  v18 = 0;
-  memset((void*)&v19, 0, sizeof(v19));
-  oc_root_entry __oc_roots[6] = {
-    { (void*)&v0, OC_ROOT_REF },
-    { (void*)&v1, OC_ROOT_REF },
-    { (void*)&v16, OC_ROOT_REF },
-    { (void*)&v17, 506 },
-    { (void*)&v18, OC_ROOT_REF },
-    { (void*)&v19, 506 },
-  };
-  oc_root_frame __oc_rf;
-  oc_root_push(&__oc_rf, __oc_roots, 6);
-  v0 = a0;
-  v1 = a1;
-  v2 = v1->len;
-  v3 = (uintptr_t)0;
-  v4 = (v2 == v3);
-  if (v4) {
-    goto b1;
-  } else {
-    goto b3;
-  }
-b1:;
-  v5 = false;
-  oc_root_pop(&__oc_rf);
-  return v5;
-b3:;
-  v7 = (int32_t)0;
-  v6 = v7;
-  v9 = (int32_t)0;
-  v8 = v9;
-  goto b4;
-b4:;
-  v10 = (uintptr_t)v6;
-  v11 = v1->len;
-  v12 = (v10 < v11);
-  if (v12) {
-    goto b5;
-  } else {
-    goto b6;
-  }
-b5:;
-  v13 = (uintptr_t)v6;
-  if (v13 >= v1->len) oc_bounds_fail();
-  v14 = ((int32_t*)((char*)v1->data + OC_HEADER_SIZE))[v13];
-  v15 = (uintptr_t)v14;
-  if (v15 >= v0->len) oc_bounds_fail();
-  v16 = ((main__mod_format_fn_Tok**)((char*)v0->data + OC_HEADER_SIZE))[v15];
-  v18 = &((main__mod_format_fn_Tok*)v16)->kind;
-  v17 = *(main__mod_lexer_fn_TokenKind*)v18;
-  v19 = (main__mod_lexer_fn_TokenKind)74;
-  v20 = (v17 != v19);
-  if (v20) {
-    goto b7;
-  } else {
-    goto b9;
-  }
-b6:;
-  v30 = (int32_t)0;
-  v31 = (v8 > v30);
-  oc_root_pop(&__oc_rf);
-  return v31;
-b7:;
-  v21 = false;
-  oc_root_pop(&__oc_rf);
-  return v21;
-b9:;
-  v22 = main__mod_format_fn_annotation_group_end(v0, v1, v6);
-  v23 = (int32_t)0;
-  v24 = (v22 < v23);
-  if (v24) {
-    goto b10;
-  } else {
-    goto b12;
-  }
-b10:;
-  v25 = false;
-  oc_root_pop(&__oc_rf);
-  return v25;
-b12:;
-  v26 = (int32_t)1;
-  v27 = (int32_t)(v8 + v26);
-  v8 = v27;
-  v28 = (int32_t)1;
-  v29 = (int32_t)(v22 + v28);
-  v6 = v29;
-  goto b4;
 }
 
 static void main__mod_format_fn_align_signature_parameters(oc_vec* a0) {
@@ -355623,11 +354616,11 @@ b6:;
   v16 = *(oc_str*)v17;
   v18 = main__mod_common_fn_indent_width(v16);
   v19 = (uintptr_t)0;
-  v20 = oc_vec_new(sizeof(int32_t), 803, v19);
+  v20 = oc_vec_new(sizeof(int32_t), 802, v19);
   v21 = (uintptr_t)0;
-  v22 = oc_vec_new(sizeof(int32_t), 803, v21);
+  v22 = oc_vec_new(sizeof(int32_t), 802, v21);
   v23 = (uintptr_t)0;
-  v24 = oc_vec_new(sizeof(int32_t), 803, v23);
+  v24 = oc_vec_new(sizeof(int32_t), 802, v23);
   v26 = (int32_t)-1;
   v25 = v26;
   v28 = (int32_t)1;
@@ -357463,7 +356456,7 @@ b23:;
   }
 b24:;
   v75 = (uintptr_t)0;
-  v76 = oc_vec_new(sizeof(main__mod_json_fn_Value), 847, v75);
+  v76 = oc_vec_new(sizeof(main__mod_json_fn_Value), 844, v75);
   v77 = (uintptr_t)0;
   v79 = &((main__mod_lsp_fn_Symbol*)v34)->params;
   v78 = *(oc_vec**)v79;
@@ -357489,7 +356482,7 @@ b28:;
   }
 b29:;
   v130 = (uintptr_t)0;
-  v131 = oc_vec_new(sizeof(main__mod_json_fn_Field), 846, v130);
+  v131 = oc_vec_new(sizeof(main__mod_json_fn_Field), 843, v130);
   v84 = ((oc_str){ "label", 5 });
   v86 = &((main__mod_lsp_fn_Symbol*)v34)->params;
   v85 = *(oc_vec**)v86;
@@ -357510,7 +356503,7 @@ b29:;
   goto b28;
 b31:;
   v136 = (uintptr_t)0;
-  v137 = oc_vec_new(sizeof(main__mod_json_fn_Field), 846, v136);
+  v137 = oc_vec_new(sizeof(main__mod_json_fn_Field), 843, v136);
   v91 = ((oc_str){ "label", 5 });
   v93 = &((main__mod_lsp_fn_Symbol*)v34)->signature;
   v92 = *(oc_str*)v93;
@@ -357540,7 +356533,7 @@ b31:;
   }
 b32:;
   v145 = (uintptr_t)0;
-  v146 = oc_vec_new(sizeof(main__mod_json_fn_Field), 846, v145);
+  v146 = oc_vec_new(sizeof(main__mod_json_fn_Field), 843, v145);
   v100 = ((oc_str){ "kind", 4 });
   v101 = ((oc_str){ "markdown", 8 });
   memset((void*)&v147, 0, sizeof(v147));
@@ -357559,7 +356552,7 @@ b32:;
   v151.value = v150;
   if (v146->len == v146->cap) oc_vec_push(v146, (const void *)&v151, sizeof(main__mod_json_fn_Field)); else ((main__mod_json_fn_Field*)((char*)v146->data + OC_HEADER_SIZE))[v146->len++] = v151;
   v153 = (uintptr_t)0;
-  v154 = oc_vec_new(sizeof(main__mod_json_fn_Field), 846, v153);
+  v154 = oc_vec_new(sizeof(main__mod_json_fn_Field), 843, v153);
   v107 = ((oc_str){ "label", 5 });
   v109 = &((main__mod_lsp_fn_Symbol*)v34)->signature;
   v108 = *(oc_str*)v109;
@@ -357590,10 +356583,10 @@ b32:;
   goto b34;
 b34:;
   v115 = (uintptr_t)0;
-  v116 = oc_vec_new(sizeof(main__mod_json_fn_Value), 847, v115);
+  v116 = oc_vec_new(sizeof(main__mod_json_fn_Value), 844, v115);
   if (v116->len == v116->cap) oc_vec_push(v116, (const void *)&v97, sizeof(main__mod_json_fn_Value)); else ((main__mod_json_fn_Value*)((char*)v116->data + OC_HEADER_SIZE))[v116->len++] = v97;
   v165 = (uintptr_t)0;
-  v166 = oc_vec_new(sizeof(main__mod_json_fn_Field), 846, v165);
+  v166 = oc_vec_new(sizeof(main__mod_json_fn_Field), 843, v165);
   v118 = ((oc_str){ "signatures", 10 });
   memset((void*)&v167, 0, sizeof(v167));
   v167.tag = 5;
@@ -358591,7 +357584,7 @@ static main__mod_json_fn_Value main__mod_lsp_fn_error_response(main__mod_json_fn
   v1 = a1;
   v2 = a2;
   v14 = (uintptr_t)0;
-  v15 = oc_vec_new(sizeof(main__mod_json_fn_Field), 846, v14);
+  v15 = oc_vec_new(sizeof(main__mod_json_fn_Field), 843, v14);
   v3 = ((oc_str){ "code", 4 });
   v16 = (int64_t)v1;
   memset((void*)&v17, 0, sizeof(v17));
@@ -358608,7 +357601,7 @@ static main__mod_json_fn_Value main__mod_lsp_fn_error_response(main__mod_json_fn
   v21.value = v20;
   if (v15->len == v15->cap) oc_vec_push(v15, (const void *)&v21, sizeof(main__mod_json_fn_Field)); else ((main__mod_json_fn_Field*)((char*)v15->data + OC_HEADER_SIZE))[v15->len++] = v21;
   v23 = (uintptr_t)0;
-  v24 = oc_vec_new(sizeof(main__mod_json_fn_Field), 846, v23);
+  v24 = oc_vec_new(sizeof(main__mod_json_fn_Field), 843, v23);
   v7 = ((oc_str){ "jsonrpc", 7 });
   v8 = ((oc_str){ "2.0", 3 });
   memset((void*)&v25, 0, sizeof(v25));
@@ -359021,7 +358014,7 @@ b19:;
   return v30;
 b21:;
   v32 = (uintptr_t)0;
-  v33 = oc_vec_new(sizeof(oc_str), 805, v32);
+  v33 = oc_vec_new(sizeof(oc_str), 800, v32);
   v31 = v33;
   v34 = main__mod_common_fn_list_oc_files(v0);
   v35 = v34.tag;
@@ -359321,7 +358314,7 @@ static main__fn_Result__vec_str__main__fn_Err main__mod_common_fn_list_oc_files(
   oc_root_push(&__oc_rf, __oc_roots, 13);
   v0 = a0;
   v1 = (uintptr_t)0;
-  v2 = oc_vec_new(sizeof(oc_str), 805, v1);
+  v2 = oc_vec_new(sizeof(oc_str), 800, v1);
   v3 = main__mod_common_fn_collect_oc_files(v0, v2);
   v4 = v3.tag;
   v5 = (int32_t)0;
@@ -359504,7 +358497,7 @@ static main__fn_Result__bool__main__fn_Err main__mod_common_fn_collect_oc_files(
   v0 = a0;
   v1 = a1;
   v3 = (uintptr_t)0;
-  v4 = oc_vec_new(sizeof(oc_str), 805, v3);
+  v4 = oc_vec_new(sizeof(oc_str), 800, v3);
   v2 = v4;
   v5 = main__mod_common_fn_list_dir_entries(v0);
   v6 = v5.tag;
@@ -359986,7 +358979,7 @@ b12:;
   }
 b13:;
   v36 = (uintptr_t)0;
-  v37 = oc_vec_new(sizeof(oc_str), 805, v36);
+  v37 = oc_vec_new(sizeof(oc_str), 800, v36);
   v35 = v37;
   v38 = main__mod_common_fn_list_oc_files(v0);
   v39 = v38.tag;
@@ -362741,7 +361734,7 @@ static main__fn_Result__ref_main__mod_manifest_lint_fn_TVal__main__fn_Err main__
   v0 = a0;
   v1 = main__mod_manifest_lint_fn_val_table();
   v3 = (uintptr_t)0;
-  v4 = oc_vec_new(sizeof(oc_str), 805, v3);
+  v4 = oc_vec_new(sizeof(oc_str), 800, v3);
   v2 = v4;
   goto b2;
 b2:;
@@ -363364,7 +362357,7 @@ static main__fn_Result__vec_str__main__fn_Err main__mod_manifest_lint_fn_parse_k
   oc_root_push(&__oc_rf, __oc_roots, 7);
   v0 = a0;
   v1 = (uintptr_t)0;
-  v2 = oc_vec_new(sizeof(oc_str), 805, v1);
+  v2 = oc_vec_new(sizeof(oc_str), 800, v1);
   goto b2;
 b2:;
   v4 = main__mod_manifest_lint_fn_parse_key(v0);
@@ -363547,7 +362540,7 @@ b6:;
   }
 b8:;
   v22 = (uintptr_t)0;
-  v23 = oc_vec_new(sizeof(uint8_t), 806, v22);
+  v23 = oc_vec_new(sizeof(uint8_t), 801, v22);
   goto b12;
 b9:;
   v18 = v14.value.v1;
@@ -363810,7 +362803,7 @@ b1:;
 b2:;
   v9 = v3.value.v0;
   v10 = (uintptr_t)0;
-  v11 = oc_vec_new(sizeof(uint8_t), 806, v10);
+  v11 = oc_vec_new(sizeof(uint8_t), 801, v10);
   goto b4;
 b4:;
   v13 = main__mod_manifest_lint_fn_bump(v0);
@@ -364372,7 +363365,7 @@ b17:;
   return v41;
 b19:;
   v42 = (uintptr_t)0;
-  v43 = oc_vec_new(sizeof(uint8_t), 806, v42);
+  v43 = oc_vec_new(sizeof(uint8_t), 801, v42);
   (void)main__mod_manifest_lint_fn_push_codepoint(v43, v2);
   v45 = oc_vec_u8_to_str(v43);
   memset((void*)&v46, 0, sizeof(v46));
@@ -364819,7 +363812,7 @@ b1:;
 b2:;
   v9 = v3.value.v0;
   v10 = (uintptr_t)0;
-  v11 = oc_vec_new(sizeof(uint8_t), 806, v10);
+  v11 = oc_vec_new(sizeof(uint8_t), 801, v10);
   goto b4;
 b4:;
   v13 = main__mod_manifest_lint_fn_bump(v0);
@@ -365768,7 +364761,7 @@ b13:;
 b14:;
   v41 = v35.value.v0;
   v42 = (uintptr_t)0;
-  v43 = oc_vec_new(sizeof(oc_str), 805, v42);
+  v43 = oc_vec_new(sizeof(oc_str), 800, v42);
   v44 = main__mod_manifest_lint_fn_insert_value(v10, v43, v23, v41, v0);
   v45 = v44.tag;
   v46 = (int32_t)1;
@@ -366835,7 +365828,7 @@ static main__fn_Result__ref_main__mod_manifest_lint_fn_TVal__main__fn_Err main__
   oc_root_push(&__oc_rf, __oc_roots, 14);
   v0 = a0;
   v1 = (uintptr_t)0;
-  v2 = oc_vec_new(sizeof(uint8_t), 806, v1);
+  v2 = oc_vec_new(sizeof(uint8_t), 801, v1);
   v3 = main__mod_manifest_lint_fn_peek(v0);
   v4 = (int32_t)43;
   v5 = (v3 == v4);
@@ -369836,7 +368829,7 @@ b137:;
   goto b140;
 b139:;
   v483 = (uintptr_t)0;
-  v484 = oc_vec_new(sizeof(oc_str), 805, v483);
+  v484 = oc_vec_new(sizeof(oc_str), 800, v483);
   v485 = ((oc_str){ "external", 8 });
   if (v484->len == v484->cap) oc_vec_push(v484, (const void *)&v485, sizeof(oc_str)); else ((oc_str*)((char*)v484->data + OC_HEADER_SIZE))[v484->len++] = v485;
   v487 = ((oc_str){ "external-dependencies", 21 });
@@ -370526,7 +369519,7 @@ static main__fn_Result__vec_str__main__fn_Err main__mod_manifest_lint_fn_get_str
   v1 = a1;
   v2 = main__mod_manifest_lint_fn_table_get(v0, v1);
   v3 = (uintptr_t)0;
-  v4 = oc_vec_new(sizeof(oc_str), 805, v3);
+  v4 = oc_vec_new(sizeof(oc_str), 800, v3);
   v5 = (main__mod_manifest_lint_fn_TVal*)0;
   v6 = (v2 == v5);
   if (v6) {
@@ -374470,7 +373463,7 @@ static oc_str main__mod_manifest_lint_fn_sanitize_name(oc_str a0) {
   oc_root_push(&__oc_rf, __oc_roots, 6);
   v0 = a0;
   v1 = (uintptr_t)0;
-  v2 = oc_vec_new(sizeof(uint8_t), 806, v1);
+  v2 = oc_vec_new(sizeof(uint8_t), 801, v1);
   v3 = oc_str_rune_len(v0);
   v4 = (uintptr_t)0;
   v5 = v4;
@@ -374686,7 +373679,7 @@ b40:;
   }
 b41:;
   v71 = (uintptr_t)0;
-  v72 = oc_vec_new(sizeof(uint8_t), 806, v71);
+  v72 = oc_vec_new(sizeof(uint8_t), 801, v71);
   v73 = (uint8_t)95u;
   if (v72->len == v72->cap) oc_vec_push(v72, (const void *)&v73, sizeof(uint8_t)); else ((uint8_t*)((char*)v72->data + OC_HEADER_SIZE))[v72->len++] = v73;
   v75 = (uintptr_t)0;
@@ -375191,7 +374184,7 @@ static oc_str main__mod_lint_fn_escape_json(oc_str a0) {
   oc_root_push(&__oc_rf, __oc_roots, 6);
   v0 = a0;
   v1 = (uintptr_t)0;
-  v2 = oc_vec_new(sizeof(uint8_t), 806, v1);
+  v2 = oc_vec_new(sizeof(uint8_t), 801, v1);
   v3 = (uint8_t *)v0.ptr;
   v4 = (uintptr_t)0;
   v5 = (size_t)v0.len;
@@ -375677,7 +374670,7 @@ b1:;
   }
 b2:;
   v60 = (uintptr_t)0;
-  v61 = oc_vec_new(sizeof(main__mod_diag_fn_Diagnostic*), 800, v60);
+  v61 = oc_vec_new(sizeof(main__mod_diag_fn_Diagnostic*), 811, v60);
   v62 = (main__mod_diag_fn_Diags*)oc_alloc(42);
   v62->items = v61;
   v12 = (int32_t)0;
@@ -375764,7 +374757,7 @@ b20:;
   }
 b23:;
   v63 = (uintptr_t)0;
-  v64 = oc_vec_new(sizeof(main__mod_diag_fn_Diagnostic*), 800, v63);
+  v64 = oc_vec_new(sizeof(main__mod_diag_fn_Diagnostic*), 811, v63);
   v65 = (main__mod_diag_fn_Diags*)oc_alloc(42);
   v65->items = v64;
   v42 = (int32_t)0;
@@ -376165,10 +375158,10 @@ b11:;
   goto b14;
 b13:;
   v95 = (uintptr_t)0;
-  v96 = oc_vec_new(sizeof(oc_str), 805, v95);
+  v96 = oc_vec_new(sizeof(oc_str), 800, v95);
   if (v96->len == v96->cap) oc_vec_push(v96, (const void *)&v1, sizeof(oc_str)); else ((oc_str*)((char*)v96->data + OC_HEADER_SIZE))[v96->len++] = v1;
   v98 = (uintptr_t)0;
-  v99 = oc_vec_new(sizeof(oc_str), 805, v98);
+  v99 = oc_vec_new(sizeof(oc_str), 800, v98);
   if (v99->len == v99->cap) oc_vec_push(v99, (const void *)&v2, sizeof(oc_str)); else ((oc_str*)((char*)v99->data + OC_HEADER_SIZE))[v99->len++] = v2;
   v101 = (uintptr_t)0;
   v103 = &((main__mod_diag_fn_Diags*)v0)->items;
@@ -378586,7 +377579,7 @@ b10:;
   return v36;
 b12:;
   v37 = (uintptr_t)0;
-  v38 = oc_vec_new(sizeof(int32_t), 803, v37);
+  v38 = oc_vec_new(sizeof(int32_t), 802, v37);
   v40 = (int32_t)-1;
   v39 = v40;
   v41 = (uintptr_t)0;
@@ -379023,9 +378016,9 @@ b91:;
   return v198;
 b93:;
   v199 = (uintptr_t)0;
-  v200 = oc_vec_new(sizeof(int32_t), 803, v199);
+  v200 = oc_vec_new(sizeof(int32_t), 802, v199);
   v201 = (uintptr_t)0;
-  v202 = oc_vec_new(sizeof(int32_t), 803, v201);
+  v202 = oc_vec_new(sizeof(int32_t), 802, v201);
   v203 = (uintptr_t)0;
   v204 = v3->len;
   v205 = v203;
@@ -379112,7 +378105,7 @@ b107:;
   goto b109;
 b109:;
   v239 = (uintptr_t)0;
-  v240 = oc_vec_new(sizeof(uint8_t), 806, v239);
+  v240 = oc_vec_new(sizeof(uint8_t), 801, v239);
   v242 = &((main__mod_lint_fn_Line*)v18)->start;
   v241 = *(int32_t*)v242;
   v244 = &((main__mod_lint_fn_Line*)v18)->end;
@@ -382187,7 +381180,7 @@ b12:;
   v39 = (int32_t)-1;
   v38 = v39;
   v40 = (uintptr_t)0;
-  v41 = oc_vec_new(sizeof(int32_t), 803, v40);
+  v41 = oc_vec_new(sizeof(int32_t), 802, v40);
   v42 = (uintptr_t)0;
   v43 = v2->len;
   v44 = v42;
@@ -382520,7 +381513,7 @@ b75:;
   goto b77;
 b77:;
   v163 = (uintptr_t)0;
-  v164 = oc_vec_new(sizeof(uint8_t), 806, v163);
+  v164 = oc_vec_new(sizeof(uint8_t), 801, v163);
   v166 = &((main__mod_lint_fn_Line*)v17)->start;
   v165 = *(int32_t*)v166;
   v168 = &((main__mod_lint_fn_Line*)v17)->end;
@@ -384358,7 +383351,7 @@ static main__fn_Option__vec_ref_main__mod_lint_fn_Finding main__mod_lint_fn_chec
   v3 = a3;
   v4 = a4;
   v27 = (uintptr_t)0;
-  v28 = oc_vec_new(sizeof(main__mod_diag_fn_Diagnostic*), 800, v27);
+  v28 = oc_vec_new(sizeof(main__mod_diag_fn_Diagnostic*), 811, v27);
   v29 = (main__mod_diag_fn_Diags*)oc_alloc(42);
   v29->items = v28;
   v5 = (int32_t)0;
@@ -384927,7 +383920,7 @@ static main__fn_Result__str__main__fn_Err main__mod_doc_fn_generate(oc_str a0, b
   }
 b1:;
   v15 = (uintptr_t)0;
-  v16 = oc_vec_new(sizeof(main__mod_doc_fn_DocModule*), 839, v15);
+  v16 = oc_vec_new(sizeof(main__mod_doc_fn_DocModule*), 836, v15);
   v14 = v16;
   v17 = main__mod_doc_fn_collect_modules(v0);
   v18 = v17.tag;
@@ -386093,7 +385086,7 @@ static main__fn_Option__str main__mod_doc_fn_write_index(oc_str a0, oc_str a1, o
   v1 = a1;
   v2 = a2;
   v3 = (uintptr_t)0;
-  v4 = oc_vec_new(sizeof(uint8_t), 806, v3);
+  v4 = oc_vec_new(sizeof(uint8_t), 801, v3);
   v5 = ((oc_str){ "<ul class=\"module-list\">\n", 25 });
   v41 = (uintptr_t)25;
   (void)oc_vec_append_bytes(v4, v5, v41);
@@ -386361,7 +385354,7 @@ b20:;
   return v0;
 b22:;
   v34 = (uintptr_t)v3;
-  v35 = oc_vec_new(sizeof(uint8_t), 806, v34);
+  v35 = oc_vec_new(sizeof(uint8_t), 801, v34);
   v35->len = 0;
   v37 = (uintptr_t)0;
   v38 = (uintptr_t)v3;
@@ -386639,7 +385632,7 @@ static oc_str main__mod_doc_fn_render_page(oc_str a0, oc_str a1, main__mod_doc_f
   v3 = a3;
   v4 = a4;
   v5 = (uintptr_t)0;
-  v6 = oc_vec_new(sizeof(uint8_t), 806, v5);
+  v6 = oc_vec_new(sizeof(uint8_t), 801, v5);
   v7 = (uintptr_t)1024;
   v8 = v3->len;
   v9 = (uintptr_t)128;
@@ -386992,7 +385985,7 @@ static oc_str main__mod_doc_fn_nav_items(oc_vec* a0) {
   oc_root_push(&__oc_rf, __oc_roots, 45);
   v0 = a0;
   v1 = (uintptr_t)0;
-  v2 = oc_vec_new(sizeof(uint8_t), 806, v1);
+  v2 = oc_vec_new(sizeof(uint8_t), 801, v1);
   v3 = (uintptr_t)0;
   v4 = v0->len;
   v5 = v3;
@@ -387291,7 +386284,7 @@ static oc_str main__mod_doc_fn_apply_page_tokens(oc_str a0, oc_str a1, oc_str a2
   v20 = (uintptr_t)32;
   v21 = (uintptr_t)(v19 + v20);
   v22 = (uintptr_t)0;
-  v23 = oc_vec_new(sizeof(uint8_t), 806, v22);
+  v23 = oc_vec_new(sizeof(uint8_t), 801, v22);
   (void)oc_vec_reserve(v23, v21);
   v25 = (uint8_t *)v0.ptr;
   v26 = (size_t)v0.len;
@@ -388025,7 +387018,7 @@ static main__fn_Option__str main__mod_doc_fn_write_module(oc_str a0, oc_str a1, 
   v2 = a2;
   v3 = a3;
   v4 = (uintptr_t)0;
-  v5 = oc_vec_new(sizeof(uint8_t), 806, v4);
+  v5 = oc_vec_new(sizeof(uint8_t), 801, v4);
   v6 = (uintptr_t)16384;
   v8 = &((main__mod_doc_fn_DocModule*)v2)->items;
   v7 = *(oc_vec**)v8;
@@ -388377,11 +387370,11 @@ static void main__mod_doc_fn_append_doc_html(oc_vec* a0, oc_vec* a1) {
   v0 = a0;
   v1 = a1;
   v2 = (uintptr_t)0;
-  v3 = oc_vec_new(sizeof(oc_str), 805, v2);
+  v3 = oc_vec_new(sizeof(oc_str), 800, v2);
   v4 = (uintptr_t)0;
-  v5 = oc_vec_new(sizeof(oc_str), 805, v4);
+  v5 = oc_vec_new(sizeof(oc_str), 800, v4);
   v6 = (uintptr_t)0;
-  v7 = oc_vec_new(sizeof(oc_str), 805, v6);
+  v7 = oc_vec_new(sizeof(oc_str), 800, v6);
   v8 = (uintptr_t)0;
   v9 = v1->len;
   v10 = v8;
@@ -399270,7 +398263,7 @@ static main__fn_Option__str main__mod_doc_fn_write_markdown(oc_str a0, main__mod
   v0 = a0;
   v1 = a1;
   v2 = (uintptr_t)0;
-  v3 = oc_vec_new(sizeof(uint8_t), 806, v2);
+  v3 = oc_vec_new(sizeof(uint8_t), 801, v2);
   v4 = ((oc_str){ "# ", 2 });
   v6 = &((main__mod_doc_fn_DocModule*)v1)->name;
   v5 = *(oc_str*)v6;
@@ -399484,13 +398477,13 @@ static oc_str main__mod_doc_fn_render_doc_markdown(oc_vec* a0) {
   oc_root_push(&__oc_rf, __oc_roots, 17);
   v0 = a0;
   v1 = (uintptr_t)0;
-  v2 = oc_vec_new(sizeof(uint8_t), 806, v1);
+  v2 = oc_vec_new(sizeof(uint8_t), 801, v1);
   v3 = (uintptr_t)0;
-  v4 = oc_vec_new(sizeof(oc_str), 805, v3);
+  v4 = oc_vec_new(sizeof(oc_str), 800, v3);
   v5 = (uintptr_t)0;
-  v6 = oc_vec_new(sizeof(oc_str), 805, v5);
+  v6 = oc_vec_new(sizeof(oc_str), 800, v5);
   v7 = (uintptr_t)0;
-  v8 = oc_vec_new(sizeof(oc_str), 805, v7);
+  v8 = oc_vec_new(sizeof(oc_str), 800, v7);
   v9 = (uintptr_t)0;
   v10 = v0->len;
   v11 = v9;
@@ -400123,7 +399116,7 @@ static main__fn_Option__str main__mod_doc_fn_write_search_index(oc_str a0, oc_ve
   v0 = a0;
   v1 = a1;
   v2 = (uintptr_t)0;
-  v3 = oc_vec_new(sizeof(uint8_t), 806, v2);
+  v3 = oc_vec_new(sizeof(uint8_t), 801, v2);
   v4 = (uintptr_t)65536;
   v5 = v1->len;
   v6 = (uintptr_t)6144;
@@ -401062,7 +400055,7 @@ static main__fn_Option__str main__mod_doc_fn_write_markdown_index(oc_str a0, oc_
   v0 = a0;
   v1 = a1;
   v2 = (uintptr_t)0;
-  v3 = oc_vec_new(sizeof(uint8_t), 806, v2);
+  v3 = oc_vec_new(sizeof(uint8_t), 801, v2);
   v4 = ((oc_str){ "# Ocelot documentation\n\n", 24 });
   v35 = (uintptr_t)24;
   (void)oc_vec_append_bytes(v3, v4, v35);
@@ -401111,6 +400104,4241 @@ b4:;
   v34 = main__mod_doc_fn_write_file(v39, v33);
   oc_root_pop(&__oc_rf);
   return v34;
+}
+
+static int32_t main__mod_driver_fn_run_test_directory(main__mod_driver_fn_Options* a0) {
+  main__mod_driver_fn_Options* v0;
+  oc_str v1;
+  oc_str* v2;
+  oc_str v3;
+  bool v4;
+  bool v5;
+  oc_str v6;
+  int v7;
+  int32_t v8;
+  oc_vec* v9;
+  uintptr_t v10;
+  oc_vec* v11;
+  oc_str v12;
+  oc_str* v13;
+  main__fn_Result__vec_str__main__fn_Err v14;
+  int32_t v15;
+  int32_t v16;
+  bool v17;
+  oc_vec* v18;
+  int32_t v19;
+  int32_t v20;
+  bool v21;
+  main__fn_Err v22;
+  int32_t v23;
+  int32_t v24;
+  bool v25;
+  oc_str v26;
+  oc_str v27;
+  oc_str v28;
+  int v29;
+  oc_str v30;
+  oc_str v31;
+  oc_str* v32;
+  oc_str v33;
+  int v34;
+  int32_t v35;
+  uintptr_t v36;
+  oc_vec* v37;
+  uintptr_t v38;
+  uintptr_t v39;
+  uintptr_t v40;
+  uintptr_t v41;
+  bool v42;
+  oc_str v43;
+  bool v44;
+  oc_str v45;
+  int v46;
+  uintptr_t v47;
+  uintptr_t v48;
+  uintptr_t v49;
+  bool v50;
+  oc_str v51;
+  oc_str v52;
+  oc_str* v53;
+  oc_str v54;
+  int v55;
+  int32_t v56;
+  uintptr_t v57;
+  int32_t v58;
+  int32_t v59;
+  bool v60;
+  bool* v61;
+  int32_t v62;
+  bool v63;
+  bool v64;
+  bool v65;
+  int32_t v66;
+  oc_str v67;
+  oc_str* v68;
+  bool v69;
+  bool v70;
+  bool* v71;
+  bool v72;
+  uintptr_t v73;
+  uintptr_t v74;
+  uintptr_t v75;
+  uintptr_t v76;
+  bool v77;
+  oc_str v78;
+  oc_str v79;
+  oc_str v80;
+  oc_str v81;
+  oc_str v82;
+  int v83;
+  int v84;
+  oc_str* v85;
+  main__mod_package_fn_Project** v86;
+  main__mod_package_fn_Project* v87;
+  int32_t v88;
+  int32_t v89;
+  bool v90;
+  bool v91;
+  uintptr_t v92;
+  bool* v93;
+  bool v94;
+  oc_str* v95;
+  main__mod_package_fn_Project** v96;
+  main__mod_package_fn_Project* v97;
+  oc_str v98;
+  int v99;
+  int32_t v100;
+  oc_str v101;
+  int v102;
+  int32_t v103;
+  int v104;
+  bool v105;
+  int v106;
+  bool v107;
+  int v108;
+  bool v109;
+  int v110;
+  int v111;
+  memset((void*)&v1, 0, sizeof(v1));
+  v2 = 0;
+  memset((void*)&v3, 0, sizeof(v3));
+  memset((void*)&v6, 0, sizeof(v6));
+  v9 = 0;
+  v11 = 0;
+  memset((void*)&v12, 0, sizeof(v12));
+  v13 = 0;
+  memset((void*)&v14, 0, sizeof(v14));
+  v18 = 0;
+  memset((void*)&v22, 0, sizeof(v22));
+  memset((void*)&v26, 0, sizeof(v26));
+  memset((void*)&v27, 0, sizeof(v27));
+  memset((void*)&v28, 0, sizeof(v28));
+  memset((void*)&v30, 0, sizeof(v30));
+  memset((void*)&v31, 0, sizeof(v31));
+  v32 = 0;
+  memset((void*)&v33, 0, sizeof(v33));
+  v37 = 0;
+  memset((void*)&v43, 0, sizeof(v43));
+  memset((void*)&v45, 0, sizeof(v45));
+  memset((void*)&v51, 0, sizeof(v51));
+  memset((void*)&v52, 0, sizeof(v52));
+  v53 = 0;
+  memset((void*)&v54, 0, sizeof(v54));
+  v61 = 0;
+  memset((void*)&v67, 0, sizeof(v67));
+  v68 = 0;
+  v71 = 0;
+  memset((void*)&v78, 0, sizeof(v78));
+  memset((void*)&v79, 0, sizeof(v79));
+  memset((void*)&v80, 0, sizeof(v80));
+  memset((void*)&v81, 0, sizeof(v81));
+  memset((void*)&v82, 0, sizeof(v82));
+  v85 = 0;
+  v86 = 0;
+  v87 = 0;
+  v93 = 0;
+  v95 = 0;
+  v96 = 0;
+  v97 = 0;
+  memset((void*)&v98, 0, sizeof(v98));
+  memset((void*)&v101, 0, sizeof(v101));
+  oc_root_entry __oc_roots[44] = {
+    { (void*)&v0, OC_ROOT_REF },
+    { (void*)&v1, 7 },
+    { (void*)&v2, OC_ROOT_REF },
+    { (void*)&v3, 7 },
+    { (void*)&v6, 7 },
+    { (void*)&v9, OC_ROOT_REF },
+    { (void*)&v11, OC_ROOT_REF },
+    { (void*)&v12, 7 },
+    { (void*)&v13, OC_ROOT_REF },
+    { (void*)&v14, 240 },
+    { (void*)&v18, OC_ROOT_REF },
+    { (void*)&v22, 219 },
+    { (void*)&v26, 7 },
+    { (void*)&v27, 7 },
+    { (void*)&v28, 7 },
+    { (void*)&v30, 7 },
+    { (void*)&v31, 7 },
+    { (void*)&v32, OC_ROOT_REF },
+    { (void*)&v33, 7 },
+    { (void*)&v37, OC_ROOT_REF },
+    { (void*)&v43, 7 },
+    { (void*)&v45, 7 },
+    { (void*)&v51, 7 },
+    { (void*)&v52, 7 },
+    { (void*)&v53, OC_ROOT_REF },
+    { (void*)&v54, 7 },
+    { (void*)&v61, OC_ROOT_REF },
+    { (void*)&v67, 7 },
+    { (void*)&v68, OC_ROOT_REF },
+    { (void*)&v71, OC_ROOT_REF },
+    { (void*)&v78, 7 },
+    { (void*)&v79, 7 },
+    { (void*)&v80, 7 },
+    { (void*)&v81, 7 },
+    { (void*)&v82, 7 },
+    { (void*)&v85, OC_ROOT_REF },
+    { (void*)&v86, OC_ROOT_REF },
+    { (void*)&v87, OC_ROOT_REF },
+    { (void*)&v93, OC_ROOT_REF },
+    { (void*)&v95, OC_ROOT_REF },
+    { (void*)&v96, OC_ROOT_REF },
+    { (void*)&v97, OC_ROOT_REF },
+    { (void*)&v98, 7 },
+    { (void*)&v101, 7 },
+  };
+  oc_root_frame __oc_rf;
+  oc_root_push(&__oc_rf, __oc_roots, 44);
+  v0 = a0;
+  v2 = &((main__mod_driver_fn_Options*)v0)->output;
+  v1 = *(oc_str*)v2;
+  v3 = ((oc_str){ "", 0 });
+  v4 = oc_str_eq(v1, v3);
+  v5 = (bool)(!v4);
+  if (v5) {
+    goto b1;
+  } else {
+    goto b3;
+  }
+b1:;
+  v6 = ((oc_str){ "ocelot: `-o` cannot be used when testing a directory", 52 });
+  v105 = oc_stdio_ewriteln(v6);
+  v8 = (int32_t)2;
+  oc_root_pop(&__oc_rf);
+  return v8;
+b3:;
+  v10 = (uintptr_t)0;
+  v11 = oc_vec_new(sizeof(oc_str), 800, v10);
+  v9 = v11;
+  v13 = &((main__mod_driver_fn_Options*)v0)->file;
+  v12 = *(oc_str*)v13;
+  v14 = main__mod_common_fn_list_oc_files(v12);
+  v15 = v14.tag;
+  v16 = (int32_t)0;
+  v17 = (v15 == v16);
+  if (v17) {
+    goto b5;
+  } else {
+    goto b6;
+  }
+b4:;
+  v36 = (uintptr_t)0;
+  v37 = oc_vec_new(sizeof(oc_str), 800, v36);
+  v38 = (uintptr_t)0;
+  v39 = v9->len;
+  v40 = v38;
+  goto b12;
+b5:;
+  v18 = v14.value.v0;
+  v9 = v18;
+  goto b4;
+b6:;
+  v19 = v14.tag;
+  v20 = (int32_t)1;
+  v21 = (v19 == v20);
+  if (v21) {
+    goto b7;
+  } else {
+    goto b4;
+  }
+b7:;
+  v22 = v14.value.v1;
+  v23 = v22.tag;
+  v24 = (int32_t)0;
+  v25 = (v23 == v24);
+  if (v25) {
+    goto b10;
+  } else {
+    goto b11;
+  }
+b9:;
+  v35 = (int32_t)2;
+  oc_root_pop(&__oc_rf);
+  return v35;
+b10:;
+  v26 = v22.value.v0;
+  v27 = ((oc_str){ "ocelot: ", 8 });
+  v28 = oc_str_concat(v27, v26);
+  v107 = oc_stdio_ewriteln(v28);
+  goto b9;
+b11:;
+  v30 = ((oc_str){ "ocelot: cannot read ", 20 });
+  v32 = &((main__mod_driver_fn_Options*)v0)->file;
+  v31 = *(oc_str*)v32;
+  v33 = oc_str_concat(v30, v31);
+  v109 = oc_stdio_ewriteln(v33);
+  goto b9;
+b12:;
+  v41 = (uintptr_t)1;
+  v42 = (v40 < v39);
+  if (v42) {
+    goto b13;
+  } else {
+    goto b15;
+  }
+b13:;
+  if (v40 >= v9->len) oc_bounds_fail();
+  v43 = ((oc_str*)((char*)v9->data + OC_HEADER_SIZE))[v40];
+  v44 = main__mod_driver_fn_file_has_tests(v43);
+  if (v44) {
+    goto b16;
+  } else {
+    goto b14;
+  }
+b14:;
+  v47 = (uintptr_t)(v40 + v41);
+  v40 = v47;
+  goto b12;
+b15:;
+  v48 = v37->len;
+  v49 = (uintptr_t)0;
+  v50 = (v48 == v49);
+  if (v50) {
+    goto b19;
+  } else {
+    goto b21;
+  }
+b16:;
+  if (v40 >= v9->len) oc_bounds_fail();
+  v45 = ((oc_str*)((char*)v9->data + OC_HEADER_SIZE))[v40];
+  if (v37->len == v37->cap) oc_vec_push(v37, (const void *)&v45, sizeof(oc_str)); else ((oc_str*)((char*)v37->data + OC_HEADER_SIZE))[v37->len++] = v45;
+  goto b14;
+b19:;
+  v51 = ((oc_str){ "no tests found in ", 18 });
+  v53 = &((main__mod_driver_fn_Options*)v0)->file;
+  v52 = *(oc_str*)v53;
+  v54 = oc_str_concat(v51, v52);
+  (void)main__mod_driver_fn_print_test_note(v0, v54);
+  v56 = (int32_t)0;
+  oc_root_pop(&__oc_rf);
+  return v56;
+b21:;
+  v57 = v37->len;
+  v58 = (int32_t)v57;
+  v59 = main__mod_driver_fn_test_worker_count(v0, v58);
+  v61 = &((main__mod_driver_fn_Options*)v0)->parallel;
+  v60 = *(bool*)v61;
+  if (v60) {
+    goto b22;
+  } else {
+    goto b23;
+  }
+b22:;
+  v62 = (int32_t)1;
+  v63 = (v59 > v62);
+  v65 = v63;
+  goto b24;
+b23:;
+  v64 = false;
+  v65 = v64;
+  goto b24;
+b24:;
+  if (v65) {
+    goto b25;
+  } else {
+    goto b27;
+  }
+b25:;
+  v66 = main__mod_driver_fn_run_test_directory_parallel(v0, v37, v59);
+  oc_root_pop(&__oc_rf);
+  return v66;
+b27:;
+  v68 = &((main__mod_driver_fn_Options*)v0)->file;
+  v67 = *(oc_str*)v68;
+  v70 = false;
+  v69 = v70;
+  v71 = &((main__mod_driver_fn_Options*)v0)->test_batch;
+  v72 = true;
+  *(bool*)v71 = v72;
+  v73 = (uintptr_t)0;
+  v74 = v37->len;
+  v75 = v73;
+  goto b28;
+b28:;
+  v76 = (uintptr_t)1;
+  v77 = (v75 < v74);
+  if (v77) {
+    goto b29;
+  } else {
+    goto b31;
+  }
+b29:;
+  if (v75 >= v37->len) oc_bounds_fail();
+  v78 = ((oc_str*)((char*)v37->data + OC_HEADER_SIZE))[v75];
+  v79 = ((oc_str){ "running tests for ", 18 });
+  v80 = oc_str_concat(v79, v78);
+  v81 = ((oc_str){ "...", 3 });
+  v82 = oc_str_concat(v80, v81);
+  (void)main__mod_driver_fn_print_test_note(v0, v82);
+  (void)oc_stdio_flush();
+  v85 = &((main__mod_driver_fn_Options*)v0)->file;
+  *(oc_str*)v85 = v78;
+  v86 = &((main__mod_driver_fn_Options*)v0)->project;
+  v87 = (main__mod_package_fn_Project*)0;
+  *(main__mod_package_fn_Project**)v86 = v87;
+  v88 = main__mod_driver_fn_run_pipeline(v0);
+  v89 = (int32_t)0;
+  v90 = (v88 != v89);
+  if (v90) {
+    goto b32;
+  } else {
+    goto b30;
+  }
+b30:;
+  v92 = (uintptr_t)(v75 + v76);
+  v75 = v92;
+  goto b28;
+b31:;
+  v93 = &((main__mod_driver_fn_Options*)v0)->test_batch;
+  v94 = false;
+  *(bool*)v93 = v94;
+  v95 = &((main__mod_driver_fn_Options*)v0)->file;
+  *(oc_str*)v95 = v67;
+  v96 = &((main__mod_driver_fn_Options*)v0)->project;
+  v97 = (main__mod_package_fn_Project*)0;
+  *(main__mod_package_fn_Project**)v96 = v97;
+  if (v69) {
+    goto b35;
+  } else {
+    goto b37;
+  }
+b32:;
+  v91 = true;
+  v69 = v91;
+  goto b30;
+b35:;
+  v98 = ((oc_str){ "some tests failed", 17 });
+  (void)main__mod_driver_fn_print_test_note(v0, v98);
+  v100 = (int32_t)1;
+  oc_root_pop(&__oc_rf);
+  return v100;
+b37:;
+  v101 = ((oc_str){ "all tests passed", 16 });
+  (void)main__mod_driver_fn_print_test_note(v0, v101);
+  v103 = (int32_t)0;
+  oc_root_pop(&__oc_rf);
+  return v103;
+}
+
+static bool main__mod_driver_fn_file_has_tests(oc_str a0) {
+  oc_str v0;
+  int32_t v1;
+  int32_t v2;
+  bool v3;
+  oc_str v4;
+  bool v5;
+  int32_t v6;
+  oc_vec* v7;
+  uintptr_t v8;
+  uintptr_t v9;
+  uintptr_t v10;
+  uintptr_t v11;
+  bool v12;
+  main__mod_lexer_fn_Token* v13;
+  main__mod_lexer_fn_TokenKind v14;
+  main__mod_lexer_fn_TokenKind* v15;
+  main__mod_lexer_fn_TokenKind v16;
+  bool v17;
+  bool v18;
+  uintptr_t v19;
+  bool v20;
+  main__fn_Option__str v21;
+  uintptr_t v22;
+  oc_vec* v23;
+  main__mod_diag_fn_Diags* v24;
+  memset((void*)&v4, 0, sizeof(v4));
+  v7 = 0;
+  v13 = 0;
+  memset((void*)&v14, 0, sizeof(v14));
+  v15 = 0;
+  memset((void*)&v16, 0, sizeof(v16));
+  memset((void*)&v21, 0, sizeof(v21));
+  v23 = 0;
+  v24 = 0;
+  oc_root_entry __oc_roots[10] = {
+    { (void*)&v0, 7 },
+    { (void*)&v4, 7 },
+    { (void*)&v7, OC_ROOT_REF },
+    { (void*)&v13, OC_ROOT_REF },
+    { (void*)&v14, 506 },
+    { (void*)&v15, OC_ROOT_REF },
+    { (void*)&v16, 506 },
+    { (void*)&v21, 262 },
+    { (void*)&v23, OC_ROOT_REF },
+    { (void*)&v24, OC_ROOT_REF },
+  };
+  oc_root_frame __oc_rf;
+  oc_root_push(&__oc_rf, __oc_roots, 10);
+  v0 = a0;
+  v21 = main__mod_fs_fn_read_text(v0);
+  v1 = v21.tag;
+  v2 = (int32_t)0;
+  v3 = (v1 == v2);
+  if (v3) {
+    goto b1;
+  } else {
+    goto b2;
+  }
+b1:;
+  v4 = v21.value.v0;
+  v22 = (uintptr_t)0;
+  v23 = oc_vec_new(sizeof(main__mod_diag_fn_Diagnostic*), 811, v22);
+  v24 = (main__mod_diag_fn_Diags*)oc_alloc(42);
+  v24->items = v23;
+  v6 = (int32_t)0;
+  v7 = main__mod_lexer_fn_lex(v6, v4, v24);
+  v8 = (uintptr_t)0;
+  v9 = v7->len;
+  v10 = v8;
+  goto b4;
+b2:;
+  v5 = false;
+  oc_root_pop(&__oc_rf);
+  return v5;
+b4:;
+  v11 = (uintptr_t)1;
+  v12 = (v10 < v9);
+  if (v12) {
+    goto b5;
+  } else {
+    goto b7;
+  }
+b5:;
+  if (v10 >= v7->len) oc_bounds_fail();
+  v13 = ((main__mod_lexer_fn_Token**)((char*)v7->data + OC_HEADER_SIZE))[v10];
+  v15 = &((main__mod_lexer_fn_Token*)v13)->kind;
+  v14 = *(main__mod_lexer_fn_TokenKind*)v15;
+  v16 = (main__mod_lexer_fn_TokenKind)39;
+  v17 = (v14 == v16);
+  if (v17) {
+    goto b8;
+  } else {
+    goto b6;
+  }
+b6:;
+  v19 = (uintptr_t)(v10 + v11);
+  v10 = v19;
+  goto b4;
+b7:;
+  v20 = false;
+  oc_root_pop(&__oc_rf);
+  return v20;
+b8:;
+  v18 = true;
+  oc_root_pop(&__oc_rf);
+  return v18;
+}
+
+static void main__mod_driver_fn_print_test_note(main__mod_driver_fn_Options* a0, oc_str a1) {
+  main__mod_driver_fn_Options* v0;
+  oc_str v1;
+  bool v2;
+  oc_str v3;
+  oc_str v4;
+  int v5;
+  oc_str v6;
+  oc_str v7;
+  int v8;
+  memset((void*)&v3, 0, sizeof(v3));
+  memset((void*)&v4, 0, sizeof(v4));
+  memset((void*)&v6, 0, sizeof(v6));
+  memset((void*)&v7, 0, sizeof(v7));
+  oc_root_entry __oc_roots[6] = {
+    { (void*)&v0, OC_ROOT_REF },
+    { (void*)&v1, 7 },
+    { (void*)&v3, 7 },
+    { (void*)&v4, 7 },
+    { (void*)&v6, 7 },
+    { (void*)&v7, 7 },
+  };
+  oc_root_frame __oc_rf;
+  oc_root_push(&__oc_rf, __oc_roots, 6);
+  v0 = a0;
+  v1 = a1;
+  v2 = main__mod_driver_fn_color_enabled(v0);
+  if (v2) {
+    goto b1;
+  } else {
+    goto b2;
+  }
+b1:;
+  v3 = ((oc_str){ "\x1b[36m[NOTE]\x1b[0m ", 16 });
+  v4 = oc_str_concat(v3, v1);
+  (void)oc_print_str(v4);
+  goto b3;
+b2:;
+  v6 = ((oc_str){ "[NOTE] ", 7 });
+  v7 = oc_str_concat(v6, v1);
+  (void)oc_print_str(v7);
+  goto b3;
+b3:;
+  oc_root_pop(&__oc_rf);
+  return;
+}
+
+static int32_t main__mod_driver_fn_test_worker_count(main__mod_driver_fn_Options* a0, int32_t a1) {
+  main__mod_driver_fn_Options* v0;
+  int32_t v1;
+  bool v2;
+  bool* v3;
+  bool v4;
+  int32_t v5;
+  int32_t v6;
+  int32_t v7;
+  int32_t* v8;
+  int32_t v9;
+  bool v10;
+  int32_t v11;
+  uint32_t v12;
+  int32_t v13;
+  int32_t v14;
+  bool v15;
+  int32_t v16;
+  bool v17;
+  int32_t v18;
+  bool v19;
+  int32_t v20;
+  v3 = 0;
+  v8 = 0;
+  oc_root_entry __oc_roots[3] = {
+    { (void*)&v0, OC_ROOT_REF },
+    { (void*)&v3, OC_ROOT_REF },
+    { (void*)&v8, OC_ROOT_REF },
+  };
+  oc_root_frame __oc_rf;
+  oc_root_push(&__oc_rf, __oc_roots, 3);
+  v0 = a0;
+  v1 = a1;
+  v3 = &((main__mod_driver_fn_Options*)v0)->parallel;
+  v2 = *(bool*)v3;
+  v4 = (bool)(!v2);
+  if (v4) {
+    goto b1;
+  } else {
+    goto b3;
+  }
+b1:;
+  v5 = (int32_t)1;
+  oc_root_pop(&__oc_rf);
+  return v5;
+b3:;
+  v8 = &((main__mod_driver_fn_Options*)v0)->parallel_workers;
+  v7 = *(int32_t*)v8;
+  v6 = v7;
+  v9 = (int32_t)0;
+  v10 = (v6 <= v9);
+  if (v10) {
+    goto b4;
+  } else {
+    goto b6;
+  }
+b4:;
+  v12 = oc_pal_ncpu();
+  v13 = (int32_t)v12;
+  v11 = v13;
+  v14 = (int32_t)1;
+  v15 = (v11 < v14);
+  if (v15) {
+    goto b7;
+  } else {
+    goto b9;
+  }
+b6:;
+  v17 = (v6 > v1);
+  if (v17) {
+    goto b10;
+  } else {
+    goto b12;
+  }
+b7:;
+  v16 = (int32_t)1;
+  v11 = v16;
+  goto b9;
+b9:;
+  v6 = v11;
+  goto b6;
+b10:;
+  v6 = v1;
+  goto b12;
+b12:;
+  v18 = (int32_t)1;
+  v19 = (v6 < v18);
+  if (v19) {
+    goto b13;
+  } else {
+    goto b15;
+  }
+b13:;
+  v20 = (int32_t)1;
+  v6 = v20;
+  goto b15;
+b15:;
+  oc_root_pop(&__oc_rf);
+  return v6;
+}
+
+static int32_t main__mod_driver_fn_run_test_directory_parallel(main__mod_driver_fn_Options* a0, oc_vec* a1, int32_t a2) {
+  main__mod_driver_fn_Options* v0;
+  oc_vec* v1;
+  int32_t v2;
+  oc_str v3;
+  oc_str v4;
+  bool v5;
+  oc_str v6;
+  int v7;
+  int32_t v8;
+  uintptr_t v9;
+  int32_t v10;
+  uintptr_t v11;
+  oc_vec* v12;
+  uintptr_t v13;
+  uintptr_t v14;
+  uintptr_t v15;
+  uintptr_t v16;
+  bool v17;
+  oc_str v18;
+  int64_t v19;
+  oc_str v20;
+  oc_str v21;
+  oc_str v22;
+  int v23;
+  uintptr_t v24;
+  uintptr_t v25;
+  oc_vec* v26;
+  uintptr_t v27;
+  oc_vec* v28;
+  int32_t v29;
+  int32_t v30;
+  int32_t v31;
+  int32_t v32;
+  bool v33;
+  bool v34;
+  bool v35;
+  bool v36;
+  uintptr_t v37;
+  int32_t v38;
+  bool v39;
+  bool v40;
+  bool v41;
+  uintptr_t v42;
+  oc_str v43;
+  oc_str v44;
+  oc_str v45;
+  oc_str v46;
+  oc_str v47;
+  int v48;
+  int v49;
+  oc_str v50;
+  oc_str v51;
+  oc_str v52;
+  uintptr_t v53;
+  oc_str v54;
+  oc_str v55;
+  oc_str v56;
+  oc_str v57;
+  oc_str v58;
+  intptr_t v59;
+  intptr_t v60;
+  bool v61;
+  oc_str v62;
+  oc_str v63;
+  int v64;
+  bool v65;
+  int32_t v66;
+  int32_t v67;
+  int v68;
+  int v69;
+  int32_t v70;
+  int32_t v71;
+  uintptr_t v72;
+  uintptr_t v73;
+  bool v74;
+  bool v75;
+  bool v76;
+  int32_t v77;
+  int32_t v78;
+  uintptr_t v79;
+  int32_t v80;
+  bool v81;
+  uintptr_t v82;
+  oc_vec* v83;
+  int32_t v84;
+  int v85;
+  uintptr_t v86;
+  intptr_t v87;
+  int32_t* v88;
+  int32_t v89;
+  int32_t v90;
+  bool v91;
+  int32_t v92;
+  uintptr_t v93;
+  int32_t v94;
+  int32_t v95;
+  bool v96;
+  int32_t v97;
+  uintptr_t v98;
+  int32_t v99;
+  uintptr_t v100;
+  oc_str v101;
+  int v102;
+  int v103;
+  int32_t v104;
+  bool v105;
+  bool v106;
+  uintptr_t v107;
+  int32_t v108;
+  int32_t v109;
+  int32_t v110;
+  uintptr_t v111;
+  uintptr_t v112;
+  intptr_t v113;
+  uintptr_t v114;
+  uintptr_t v115;
+  int32_t v116;
+  intptr_t v117;
+  int32_t v118;
+  int32_t v119;
+  int32_t v120;
+  bool v121;
+  int32_t v122;
+  int32_t v123;
+  bool v124;
+  int64_t v125;
+  int v126;
+  oc_str v127;
+  int v128;
+  int32_t v129;
+  oc_str v130;
+  int v131;
+  int32_t v132;
+  int v133;
+  bool v134;
+  oc_str v135;
+  oc_str v136;
+  int v137;
+  int v138;
+  int v139;
+  bool v140;
+  int v141;
+  int v142;
+  bool v143;
+  memset((void*)&v3, 0, sizeof(v3));
+  memset((void*)&v4, 0, sizeof(v4));
+  memset((void*)&v6, 0, sizeof(v6));
+  v12 = 0;
+  memset((void*)&v18, 0, sizeof(v18));
+  memset((void*)&v20, 0, sizeof(v20));
+  memset((void*)&v21, 0, sizeof(v21));
+  memset((void*)&v22, 0, sizeof(v22));
+  v26 = 0;
+  v28 = 0;
+  memset((void*)&v43, 0, sizeof(v43));
+  memset((void*)&v44, 0, sizeof(v44));
+  memset((void*)&v45, 0, sizeof(v45));
+  memset((void*)&v46, 0, sizeof(v46));
+  memset((void*)&v47, 0, sizeof(v47));
+  memset((void*)&v50, 0, sizeof(v50));
+  memset((void*)&v51, 0, sizeof(v51));
+  memset((void*)&v52, 0, sizeof(v52));
+  memset((void*)&v54, 0, sizeof(v54));
+  memset((void*)&v55, 0, sizeof(v55));
+  memset((void*)&v56, 0, sizeof(v56));
+  memset((void*)&v57, 0, sizeof(v57));
+  memset((void*)&v58, 0, sizeof(v58));
+  memset((void*)&v62, 0, sizeof(v62));
+  memset((void*)&v63, 0, sizeof(v63));
+  v83 = 0;
+  memset((void*)&v101, 0, sizeof(v101));
+  memset((void*)&v127, 0, sizeof(v127));
+  memset((void*)&v130, 0, sizeof(v130));
+  memset((void*)&v135, 0, sizeof(v135));
+  memset((void*)&v136, 0, sizeof(v136));
+  oc_root_entry __oc_roots[33] = {
+    { (void*)&v0, OC_ROOT_REF },
+    { (void*)&v1, OC_ROOT_REF },
+    { (void*)&v3, 7 },
+    { (void*)&v4, 7 },
+    { (void*)&v6, 7 },
+    { (void*)&v12, OC_ROOT_REF },
+    { (void*)&v18, 7 },
+    { (void*)&v20, 7 },
+    { (void*)&v21, 7 },
+    { (void*)&v22, 7 },
+    { (void*)&v26, OC_ROOT_REF },
+    { (void*)&v28, OC_ROOT_REF },
+    { (void*)&v43, 7 },
+    { (void*)&v44, 7 },
+    { (void*)&v45, 7 },
+    { (void*)&v46, 7 },
+    { (void*)&v47, 7 },
+    { (void*)&v50, 7 },
+    { (void*)&v51, 7 },
+    { (void*)&v52, 7 },
+    { (void*)&v54, 7 },
+    { (void*)&v55, 7 },
+    { (void*)&v56, 7 },
+    { (void*)&v57, 7 },
+    { (void*)&v58, 7 },
+    { (void*)&v62, 7 },
+    { (void*)&v63, 7 },
+    { (void*)&v83, OC_ROOT_REF },
+    { (void*)&v101, 7 },
+    { (void*)&v127, 7 },
+    { (void*)&v130, 7 },
+    { (void*)&v135, 7 },
+    { (void*)&v136, 7 },
+  };
+  oc_root_frame __oc_rf;
+  oc_root_push(&__oc_rf, __oc_roots, 33);
+  v0 = a0;
+  v1 = a1;
+  v2 = a2;
+  v3 = main__mod_driver_fn_make_temp_build_dir();
+  v4 = ((oc_str){ "", 0 });
+  v5 = oc_str_eq(v3, v4);
+  if (v5) {
+    goto b1;
+  } else {
+    goto b3;
+  }
+b1:;
+  v6 = ((oc_str){ "ocelot: cannot create temporary test directory", 46 });
+  v134 = oc_stdio_ewriteln(v6);
+  v8 = (int32_t)1;
+  oc_root_pop(&__oc_rf);
+  return v8;
+b3:;
+  v9 = v1->len;
+  v10 = (int32_t)v9;
+  v11 = (uintptr_t)0;
+  v12 = oc_vec_new(sizeof(oc_str), 800, v11);
+  v13 = (uintptr_t)0;
+  v14 = v1->len;
+  v15 = v13;
+  goto b4;
+b4:;
+  v16 = (uintptr_t)1;
+  v17 = (v15 < v14);
+  if (v17) {
+    goto b5;
+  } else {
+    goto b7;
+  }
+b5:;
+  v18 = ((oc_str){ "test-", 5 });
+  v19 = (int64_t)v15;
+  v135 = main__mod_util_fn_format_i64(v19);
+  v20 = oc_str_concat(v18, v135);
+  v21 = ((oc_str){ ".log", 4 });
+  v22 = oc_str_concat(v20, v21);
+  v136 = main__mod_path_fn_join(v3, v22);
+  if (v12->len == v12->cap) oc_vec_push(v12, (const void *)&v136, sizeof(oc_str)); else ((oc_str*)((char*)v12->data + OC_HEADER_SIZE))[v12->len++] = v136;
+  v24 = (uintptr_t)(v15 + v16);
+  v15 = v24;
+  goto b4;
+b7:;
+  v25 = (uintptr_t)0;
+  v26 = oc_vec_new(sizeof(intptr_t), 909, v25);
+  v27 = (uintptr_t)0;
+  v28 = oc_vec_new(sizeof(int32_t), 802, v27);
+  v30 = (int32_t)0;
+  v29 = v30;
+  v32 = (int32_t)0;
+  v31 = v32;
+  v34 = false;
+  v33 = v34;
+  goto b8;
+b8:;
+  v35 = (v31 < v10);
+  if (v35) {
+    goto b11;
+  } else {
+    goto b10;
+  }
+b10:;
+  v143 = oc_fs_remove_tree(v3);
+  if (v33) {
+    goto b38;
+  } else {
+    goto b40;
+  }
+b11:;
+  v36 = (v29 < v10);
+  if (v36) {
+    goto b14;
+  } else {
+    goto b15;
+  }
+b12:;
+  v42 = (uintptr_t)v29;
+  if (v42 >= v1->len) oc_bounds_fail();
+  v43 = ((oc_str*)((char*)v1->data + OC_HEADER_SIZE))[v42];
+  v44 = ((oc_str){ "running tests for ", 18 });
+  v45 = oc_str_concat(v44, v43);
+  v46 = ((oc_str){ "...", 3 });
+  v47 = oc_str_concat(v45, v46);
+  (void)main__mod_driver_fn_print_test_note(v0, v47);
+  (void)oc_stdio_flush();
+  v50 = main__mod_driver_fn_test_child_command(v0, v43);
+  v51 = ((oc_str){ " >", 2 });
+  v52 = oc_str_concat(v50, v51);
+  v53 = (uintptr_t)v29;
+  if (v53 >= v12->len) oc_bounds_fail();
+  v54 = ((oc_str*)((char*)v12->data + OC_HEADER_SIZE))[v53];
+  v55 = main__mod_driver_fn_quote(v54);
+  v56 = oc_str_concat(v52, v55);
+  v57 = ((oc_str){ " 2>&1", 5 });
+  v58 = oc_str_concat(v56, v57);
+  v59 = oc_process_spawn(v58);
+  v60 = (intptr_t)0;
+  v61 = (v59 < v60);
+  if (v61) {
+    goto b17;
+  } else {
+    goto b18;
+  }
+b13:;
+  v72 = v26->len;
+  v73 = (uintptr_t)0;
+  v74 = (v72 > v73);
+  if (v74) {
+    goto b20;
+  } else {
+    goto b8;
+  }
+b14:;
+  v37 = v26->len;
+  v38 = (int32_t)v37;
+  v39 = (v38 < v2);
+  v41 = v39;
+  goto b16;
+b15:;
+  v40 = false;
+  v41 = v40;
+  goto b16;
+b16:;
+  if (v41) {
+    goto b12;
+  } else {
+    goto b13;
+  }
+b17:;
+  v62 = ((oc_str){ "ocelot: cannot start test process for ", 38 });
+  v63 = oc_str_concat(v62, v43);
+  v140 = oc_stdio_ewriteln(v63);
+  v65 = true;
+  v33 = v65;
+  v66 = (int32_t)1;
+  v67 = (int32_t)(v31 + v66);
+  v31 = v67;
+  goto b19;
+b18:;
+  if (v26->len == v26->cap) oc_vec_push(v26, (const void *)&v59, sizeof(intptr_t)); else ((intptr_t*)((char*)v26->data + OC_HEADER_SIZE))[v26->len++] = v59;
+  if (v28->len == v28->cap) oc_vec_push(v28, (const void *)&v29, sizeof(int32_t)); else ((int32_t*)((char*)v28->data + OC_HEADER_SIZE))[v28->len++] = v29;
+  goto b19;
+b19:;
+  v70 = (int32_t)1;
+  v71 = (int32_t)(v29 + v70);
+  v29 = v71;
+  goto b11;
+b20:;
+  v76 = false;
+  v75 = v76;
+  v78 = (int32_t)0;
+  v77 = v78;
+  goto b23;
+b23:;
+  v79 = v26->len;
+  v80 = (int32_t)v79;
+  v81 = (v77 < v80);
+  if (v81) {
+    goto b24;
+  } else {
+    goto b25;
+  }
+b24:;
+  v82 = (uintptr_t)0;
+  v83 = oc_vec_new(sizeof(int32_t), 802, v82);
+  v84 = (int32_t)0;
+  if (v83->len == v83->cap) oc_vec_push(v83, (const void *)&v84, sizeof(int32_t)); else ((int32_t*)((char*)v83->data + OC_HEADER_SIZE))[v83->len++] = v84;
+  v86 = (uintptr_t)v77;
+  if (v86 >= v26->len) oc_bounds_fail();
+  v87 = ((intptr_t*)((char*)v26->data + OC_HEADER_SIZE))[v86];
+  v88 = oc_vec_ptr(v83);
+  v89 = oc_process_try_wait(v87, v88);
+  v90 = (int32_t)0;
+  v91 = (v89 != v90);
+  if (v91) {
+    goto b26;
+  } else {
+    goto b27;
+  }
+b25:;
+  v124 = (bool)(!v75);
+  if (v124) {
+    goto b35;
+  } else {
+    goto b8;
+  }
+b26:;
+  v93 = (uintptr_t)0;
+  if (v93 >= v83->len) oc_bounds_fail();
+  v94 = ((int32_t*)((char*)v83->data + OC_HEADER_SIZE))[v93];
+  v92 = v94;
+  v95 = (int32_t)0;
+  v96 = (v89 < v95);
+  if (v96) {
+    goto b29;
+  } else {
+    goto b31;
+  }
+b27:;
+  v122 = (int32_t)1;
+  v123 = (int32_t)(v77 + v122);
+  v77 = v123;
+  goto b23;
+b29:;
+  v97 = (int32_t)1;
+  v92 = v97;
+  goto b31;
+b31:;
+  v98 = (uintptr_t)v77;
+  if (v98 >= v28->len) oc_bounds_fail();
+  v99 = ((int32_t*)((char*)v28->data + OC_HEADER_SIZE))[v98];
+  v100 = (uintptr_t)v99;
+  if (v100 >= v12->len) oc_bounds_fail();
+  v101 = ((oc_str*)((char*)v12->data + OC_HEADER_SIZE))[v100];
+  (void)main__mod_driver_fn_print_test_log(v101);
+  (void)oc_stdio_flush();
+  v104 = (int32_t)0;
+  v105 = (v92 != v104);
+  if (v105) {
+    goto b32;
+  } else {
+    goto b34;
+  }
+b32:;
+  v106 = true;
+  v33 = v106;
+  goto b34;
+b34:;
+  v107 = v26->len;
+  v108 = (int32_t)v107;
+  v109 = (int32_t)1;
+  v110 = (int32_t)(v108 - v109);
+  v111 = (uintptr_t)v77;
+  v112 = (uintptr_t)v110;
+  if (v112 >= v26->len) oc_bounds_fail();
+  v113 = ((intptr_t*)((char*)v26->data + OC_HEADER_SIZE))[v112];
+  if (v111 >= v26->len) oc_bounds_fail();
+  ((intptr_t*)((char*)v26->data + OC_HEADER_SIZE))[v111] = v113;
+  v114 = (uintptr_t)v77;
+  v115 = (uintptr_t)v110;
+  if (v115 >= v28->len) oc_bounds_fail();
+  v116 = ((int32_t*)((char*)v28->data + OC_HEADER_SIZE))[v115];
+  if (v114 >= v28->len) oc_bounds_fail();
+  ((int32_t*)((char*)v28->data + OC_HEADER_SIZE))[v114] = v116;
+  if (!v26->len) oc_bounds_fail();
+  v117 = ((intptr_t*)((char*)v26->data + OC_HEADER_SIZE))[--v26->len];
+  if (!v28->len) oc_bounds_fail();
+  v118 = ((int32_t*)((char*)v28->data + OC_HEADER_SIZE))[--v28->len];
+  v119 = (int32_t)1;
+  v120 = (int32_t)(v31 + v119);
+  v31 = v120;
+  v121 = true;
+  v75 = v121;
+  goto b23;
+b35:;
+  v125 = (int64_t)5ll;
+  (void)oc_time_sleep_ms(v125);
+  goto b8;
+b38:;
+  v127 = ((oc_str){ "some tests failed", 17 });
+  (void)main__mod_driver_fn_print_test_note(v0, v127);
+  v129 = (int32_t)1;
+  oc_root_pop(&__oc_rf);
+  return v129;
+b40:;
+  v130 = ((oc_str){ "all tests passed", 16 });
+  (void)main__mod_driver_fn_print_test_note(v0, v130);
+  v132 = (int32_t)0;
+  oc_root_pop(&__oc_rf);
+  return v132;
+}
+
+static oc_str main__mod_driver_fn_make_temp_build_dir(void) {
+  int64_t v0;
+  oc_str v1;
+  oc_str v2;
+  oc_str v3;
+  int32_t v4;
+  int32_t v5;
+  int32_t v6;
+  bool v7;
+  bool v8;
+  int32_t v9;
+  int32_t v10;
+  oc_str v11;
+  oc_str v12;
+  oc_str v13;
+  oc_str v14;
+  int64_t v15;
+  oc_str v16;
+  oc_str v17;
+  bool v18;
+  oc_str v19;
+  oc_str v20;
+  oc_str v21;
+  oc_str v22;
+  bool v23;
+  bool v24;
+  oc_str v25;
+  oc_str v26;
+  bool v27;
+  memset((void*)&v1, 0, sizeof(v1));
+  memset((void*)&v2, 0, sizeof(v2));
+  memset((void*)&v3, 0, sizeof(v3));
+  memset((void*)&v11, 0, sizeof(v11));
+  memset((void*)&v12, 0, sizeof(v12));
+  memset((void*)&v13, 0, sizeof(v13));
+  memset((void*)&v14, 0, sizeof(v14));
+  memset((void*)&v16, 0, sizeof(v16));
+  memset((void*)&v17, 0, sizeof(v17));
+  memset((void*)&v19, 0, sizeof(v19));
+  memset((void*)&v20, 0, sizeof(v20));
+  memset((void*)&v21, 0, sizeof(v21));
+  memset((void*)&v22, 0, sizeof(v22));
+  memset((void*)&v25, 0, sizeof(v25));
+  memset((void*)&v26, 0, sizeof(v26));
+  oc_root_entry __oc_roots[15] = {
+    { (void*)&v1, 7 },
+    { (void*)&v2, 7 },
+    { (void*)&v3, 7 },
+    { (void*)&v11, 7 },
+    { (void*)&v12, 7 },
+    { (void*)&v13, 7 },
+    { (void*)&v14, 7 },
+    { (void*)&v16, 7 },
+    { (void*)&v17, 7 },
+    { (void*)&v19, 7 },
+    { (void*)&v20, 7 },
+    { (void*)&v21, 7 },
+    { (void*)&v22, 7 },
+    { (void*)&v25, 7 },
+    { (void*)&v26, 7 },
+  };
+  oc_root_frame __oc_rf;
+  oc_root_push(&__oc_rf, __oc_roots, 15);
+  v0 = oc_time_monotonic_ns();
+  v20 = main__mod_util_fn_format_i64(v0);
+  v21 = oc_fs_temp_dir();
+  v2 = ((oc_str){ "ocelot2-", 8 });
+  v3 = oc_str_concat(v2, v20);
+  v22 = main__mod_path_fn_join(v21, v3);
+  v1 = v22;
+  v5 = (int32_t)0;
+  v4 = v5;
+  goto b1;
+b1:;
+  v6 = (int32_t)128;
+  v7 = (v4 < v6);
+  if (v7) {
+    goto b2;
+  } else {
+    goto b3;
+  }
+b2:;
+  v23 = oc_fs_exists(v1);
+  v8 = (bool)(!v23);
+  if (v8) {
+    goto b3;
+  } else {
+    goto b6;
+  }
+b3:;
+  v24 = oc_fs_exists(v1);
+  if (v24) {
+    goto b7;
+  } else {
+    goto b9;
+  }
+b6:;
+  v9 = (int32_t)1;
+  v10 = (int32_t)(v4 + v9);
+  v4 = v10;
+  v11 = ((oc_str){ "ocelot2-", 8 });
+  v12 = oc_str_concat(v11, v20);
+  v13 = ((oc_str){ "-", 1 });
+  v14 = oc_str_concat(v12, v13);
+  v15 = (int64_t)v4;
+  v25 = main__mod_util_fn_format_i64(v15);
+  v16 = oc_str_concat(v14, v25);
+  v26 = main__mod_path_fn_join(v21, v16);
+  v1 = v26;
+  goto b1;
+b7:;
+  v17 = ((oc_str){ "", 0 });
+  oc_root_pop(&__oc_rf);
+  return v17;
+b9:;
+  v27 = oc_fs_mkdir(v1);
+  v18 = (bool)(!v27);
+  if (v18) {
+    goto b10;
+  } else {
+    goto b12;
+  }
+b10:;
+  v19 = ((oc_str){ "", 0 });
+  oc_root_pop(&__oc_rf);
+  return v19;
+b12:;
+  oc_root_pop(&__oc_rf);
+  return v1;
+}
+
+static oc_str main__mod_driver_fn_test_child_command(main__mod_driver_fn_Options* a0, oc_str a1) {
+  main__mod_driver_fn_Options* v0;
+  oc_str v1;
+  oc_str v2;
+  oc_str v3;
+  oc_str v4;
+  oc_str v5;
+  oc_str v6;
+  oc_str v7;
+  oc_str v8;
+  oc_str v9;
+  oc_str v10;
+  oc_str v11;
+  oc_str v12;
+  oc_str v13;
+  oc_str* v14;
+  oc_str v15;
+  oc_str v16;
+  bool v17;
+  oc_str v18;
+  oc_str v19;
+  oc_str v20;
+  oc_str v21;
+  bool v22;
+  bool* v23;
+  oc_str v24;
+  oc_str v25;
+  bool v26;
+  bool* v27;
+  oc_str v28;
+  oc_str v29;
+  bool v30;
+  bool* v31;
+  oc_str v32;
+  oc_str v33;
+  bool v34;
+  bool* v35;
+  oc_str v36;
+  oc_str v37;
+  bool v38;
+  bool* v39;
+  oc_str v40;
+  oc_str v41;
+  bool v42;
+  bool* v43;
+  oc_str v44;
+  oc_str v45;
+  bool v46;
+  bool* v47;
+  oc_str v48;
+  oc_str v49;
+  bool v50;
+  bool* v51;
+  oc_str v52;
+  oc_str v53;
+  bool v54;
+  bool* v55;
+  oc_str v56;
+  oc_str v57;
+  oc_str v58;
+  oc_str* v59;
+  oc_str v60;
+  oc_str v61;
+  bool v62;
+  bool* v63;
+  oc_str v64;
+  oc_str v65;
+  oc_str v66;
+  oc_str* v67;
+  oc_str v68;
+  oc_str v69;
+  oc_str v70;
+  oc_str* v71;
+  oc_str v72;
+  oc_str v73;
+  oc_str v74;
+  oc_str v75;
+  oc_str* v76;
+  oc_str v77;
+  bool v78;
+  bool v79;
+  oc_str v80;
+  oc_str v81;
+  oc_str v82;
+  oc_str* v83;
+  oc_str v84;
+  oc_str v85;
+  bool v86;
+  bool* v87;
+  oc_str v88;
+  oc_str v89;
+  oc_str v90;
+  oc_str* v91;
+  oc_str v92;
+  oc_str v93;
+  bool v94;
+  bool* v95;
+  oc_str v96;
+  oc_str v97;
+  int32_t v98;
+  int32_t* v99;
+  int64_t v100;
+  oc_str v101;
+  uintptr_t v102;
+  oc_vec* v103;
+  oc_vec** v104;
+  uintptr_t v105;
+  uintptr_t v106;
+  uintptr_t v107;
+  bool v108;
+  oc_str v109;
+  oc_str v110;
+  oc_vec* v111;
+  oc_vec** v112;
+  oc_str v113;
+  oc_str v114;
+  oc_str v115;
+  uintptr_t v116;
+  int32_t v117;
+  int32_t* v118;
+  int32_t v119;
+  bool v120;
+  oc_str v121;
+  oc_str v122;
+  int32_t v123;
+  int32_t* v124;
+  int32_t v125;
+  bool v126;
+  oc_str v127;
+  oc_str v128;
+  bool v129;
+  bool* v130;
+  oc_str v131;
+  oc_str v132;
+  oc_str v133;
+  oc_str* v134;
+  oc_str v135;
+  oc_str v136;
+  oc_str v137;
+  oc_str* v138;
+  oc_str v139;
+  oc_str v140;
+  oc_str v141;
+  oc_str v142;
+  memset((void*)&v2, 0, sizeof(v2));
+  memset((void*)&v3, 0, sizeof(v3));
+  memset((void*)&v4, 0, sizeof(v4));
+  memset((void*)&v5, 0, sizeof(v5));
+  memset((void*)&v6, 0, sizeof(v6));
+  memset((void*)&v7, 0, sizeof(v7));
+  memset((void*)&v8, 0, sizeof(v8));
+  memset((void*)&v9, 0, sizeof(v9));
+  memset((void*)&v10, 0, sizeof(v10));
+  memset((void*)&v11, 0, sizeof(v11));
+  memset((void*)&v12, 0, sizeof(v12));
+  memset((void*)&v13, 0, sizeof(v13));
+  v14 = 0;
+  memset((void*)&v15, 0, sizeof(v15));
+  memset((void*)&v16, 0, sizeof(v16));
+  memset((void*)&v18, 0, sizeof(v18));
+  memset((void*)&v19, 0, sizeof(v19));
+  memset((void*)&v20, 0, sizeof(v20));
+  memset((void*)&v21, 0, sizeof(v21));
+  v23 = 0;
+  memset((void*)&v24, 0, sizeof(v24));
+  memset((void*)&v25, 0, sizeof(v25));
+  v27 = 0;
+  memset((void*)&v28, 0, sizeof(v28));
+  memset((void*)&v29, 0, sizeof(v29));
+  v31 = 0;
+  memset((void*)&v32, 0, sizeof(v32));
+  memset((void*)&v33, 0, sizeof(v33));
+  v35 = 0;
+  memset((void*)&v36, 0, sizeof(v36));
+  memset((void*)&v37, 0, sizeof(v37));
+  v39 = 0;
+  memset((void*)&v40, 0, sizeof(v40));
+  memset((void*)&v41, 0, sizeof(v41));
+  v43 = 0;
+  memset((void*)&v44, 0, sizeof(v44));
+  memset((void*)&v45, 0, sizeof(v45));
+  v47 = 0;
+  memset((void*)&v48, 0, sizeof(v48));
+  memset((void*)&v49, 0, sizeof(v49));
+  v51 = 0;
+  memset((void*)&v52, 0, sizeof(v52));
+  memset((void*)&v53, 0, sizeof(v53));
+  v55 = 0;
+  memset((void*)&v56, 0, sizeof(v56));
+  memset((void*)&v57, 0, sizeof(v57));
+  memset((void*)&v58, 0, sizeof(v58));
+  v59 = 0;
+  memset((void*)&v60, 0, sizeof(v60));
+  memset((void*)&v61, 0, sizeof(v61));
+  v63 = 0;
+  memset((void*)&v64, 0, sizeof(v64));
+  memset((void*)&v65, 0, sizeof(v65));
+  memset((void*)&v66, 0, sizeof(v66));
+  v67 = 0;
+  memset((void*)&v68, 0, sizeof(v68));
+  memset((void*)&v69, 0, sizeof(v69));
+  memset((void*)&v70, 0, sizeof(v70));
+  v71 = 0;
+  memset((void*)&v72, 0, sizeof(v72));
+  memset((void*)&v73, 0, sizeof(v73));
+  memset((void*)&v74, 0, sizeof(v74));
+  memset((void*)&v75, 0, sizeof(v75));
+  v76 = 0;
+  memset((void*)&v77, 0, sizeof(v77));
+  memset((void*)&v80, 0, sizeof(v80));
+  memset((void*)&v81, 0, sizeof(v81));
+  memset((void*)&v82, 0, sizeof(v82));
+  v83 = 0;
+  memset((void*)&v84, 0, sizeof(v84));
+  memset((void*)&v85, 0, sizeof(v85));
+  v87 = 0;
+  memset((void*)&v88, 0, sizeof(v88));
+  memset((void*)&v89, 0, sizeof(v89));
+  memset((void*)&v90, 0, sizeof(v90));
+  v91 = 0;
+  memset((void*)&v92, 0, sizeof(v92));
+  memset((void*)&v93, 0, sizeof(v93));
+  v95 = 0;
+  memset((void*)&v96, 0, sizeof(v96));
+  memset((void*)&v97, 0, sizeof(v97));
+  v99 = 0;
+  memset((void*)&v101, 0, sizeof(v101));
+  v103 = 0;
+  v104 = 0;
+  memset((void*)&v109, 0, sizeof(v109));
+  memset((void*)&v110, 0, sizeof(v110));
+  v111 = 0;
+  v112 = 0;
+  memset((void*)&v113, 0, sizeof(v113));
+  memset((void*)&v114, 0, sizeof(v114));
+  memset((void*)&v115, 0, sizeof(v115));
+  v118 = 0;
+  memset((void*)&v121, 0, sizeof(v121));
+  memset((void*)&v122, 0, sizeof(v122));
+  v124 = 0;
+  memset((void*)&v127, 0, sizeof(v127));
+  memset((void*)&v128, 0, sizeof(v128));
+  v130 = 0;
+  memset((void*)&v131, 0, sizeof(v131));
+  memset((void*)&v132, 0, sizeof(v132));
+  memset((void*)&v133, 0, sizeof(v133));
+  v134 = 0;
+  memset((void*)&v135, 0, sizeof(v135));
+  memset((void*)&v136, 0, sizeof(v136));
+  memset((void*)&v137, 0, sizeof(v137));
+  v138 = 0;
+  memset((void*)&v139, 0, sizeof(v139));
+  memset((void*)&v140, 0, sizeof(v140));
+  memset((void*)&v141, 0, sizeof(v141));
+  memset((void*)&v142, 0, sizeof(v142));
+  oc_root_entry __oc_roots[113] = {
+    { (void*)&v0, OC_ROOT_REF },
+    { (void*)&v1, 7 },
+    { (void*)&v2, 7 },
+    { (void*)&v3, 7 },
+    { (void*)&v4, 7 },
+    { (void*)&v5, 7 },
+    { (void*)&v6, 7 },
+    { (void*)&v7, 7 },
+    { (void*)&v8, 7 },
+    { (void*)&v9, 7 },
+    { (void*)&v10, 7 },
+    { (void*)&v11, 7 },
+    { (void*)&v12, 7 },
+    { (void*)&v13, 7 },
+    { (void*)&v14, OC_ROOT_REF },
+    { (void*)&v15, 7 },
+    { (void*)&v16, 7 },
+    { (void*)&v18, 7 },
+    { (void*)&v19, 7 },
+    { (void*)&v20, 7 },
+    { (void*)&v21, 7 },
+    { (void*)&v23, OC_ROOT_REF },
+    { (void*)&v24, 7 },
+    { (void*)&v25, 7 },
+    { (void*)&v27, OC_ROOT_REF },
+    { (void*)&v28, 7 },
+    { (void*)&v29, 7 },
+    { (void*)&v31, OC_ROOT_REF },
+    { (void*)&v32, 7 },
+    { (void*)&v33, 7 },
+    { (void*)&v35, OC_ROOT_REF },
+    { (void*)&v36, 7 },
+    { (void*)&v37, 7 },
+    { (void*)&v39, OC_ROOT_REF },
+    { (void*)&v40, 7 },
+    { (void*)&v41, 7 },
+    { (void*)&v43, OC_ROOT_REF },
+    { (void*)&v44, 7 },
+    { (void*)&v45, 7 },
+    { (void*)&v47, OC_ROOT_REF },
+    { (void*)&v48, 7 },
+    { (void*)&v49, 7 },
+    { (void*)&v51, OC_ROOT_REF },
+    { (void*)&v52, 7 },
+    { (void*)&v53, 7 },
+    { (void*)&v55, OC_ROOT_REF },
+    { (void*)&v56, 7 },
+    { (void*)&v57, 7 },
+    { (void*)&v58, 7 },
+    { (void*)&v59, OC_ROOT_REF },
+    { (void*)&v60, 7 },
+    { (void*)&v61, 7 },
+    { (void*)&v63, OC_ROOT_REF },
+    { (void*)&v64, 7 },
+    { (void*)&v65, 7 },
+    { (void*)&v66, 7 },
+    { (void*)&v67, OC_ROOT_REF },
+    { (void*)&v68, 7 },
+    { (void*)&v69, 7 },
+    { (void*)&v70, 7 },
+    { (void*)&v71, OC_ROOT_REF },
+    { (void*)&v72, 7 },
+    { (void*)&v73, 7 },
+    { (void*)&v74, 7 },
+    { (void*)&v75, 7 },
+    { (void*)&v76, OC_ROOT_REF },
+    { (void*)&v77, 7 },
+    { (void*)&v80, 7 },
+    { (void*)&v81, 7 },
+    { (void*)&v82, 7 },
+    { (void*)&v83, OC_ROOT_REF },
+    { (void*)&v84, 7 },
+    { (void*)&v85, 7 },
+    { (void*)&v87, OC_ROOT_REF },
+    { (void*)&v88, 7 },
+    { (void*)&v89, 7 },
+    { (void*)&v90, 7 },
+    { (void*)&v91, OC_ROOT_REF },
+    { (void*)&v92, 7 },
+    { (void*)&v93, 7 },
+    { (void*)&v95, OC_ROOT_REF },
+    { (void*)&v96, 7 },
+    { (void*)&v97, 7 },
+    { (void*)&v99, OC_ROOT_REF },
+    { (void*)&v101, 7 },
+    { (void*)&v103, OC_ROOT_REF },
+    { (void*)&v104, OC_ROOT_REF },
+    { (void*)&v109, 7 },
+    { (void*)&v110, 7 },
+    { (void*)&v111, OC_ROOT_REF },
+    { (void*)&v112, OC_ROOT_REF },
+    { (void*)&v113, 7 },
+    { (void*)&v114, 7 },
+    { (void*)&v115, 7 },
+    { (void*)&v118, OC_ROOT_REF },
+    { (void*)&v121, 7 },
+    { (void*)&v122, 7 },
+    { (void*)&v124, OC_ROOT_REF },
+    { (void*)&v127, 7 },
+    { (void*)&v128, 7 },
+    { (void*)&v130, OC_ROOT_REF },
+    { (void*)&v131, 7 },
+    { (void*)&v132, 7 },
+    { (void*)&v133, 7 },
+    { (void*)&v134, OC_ROOT_REF },
+    { (void*)&v135, 7 },
+    { (void*)&v136, 7 },
+    { (void*)&v137, 7 },
+    { (void*)&v138, OC_ROOT_REF },
+    { (void*)&v139, 7 },
+    { (void*)&v140, 7 },
+    { (void*)&v141, 7 },
+    { (void*)&v142, 7 },
+  };
+  oc_root_frame __oc_rf;
+  oc_root_push(&__oc_rf, __oc_roots, 113);
+  v0 = a0;
+  v1 = a1;
+  v3 = oc_process_this_process();
+  v4 = main__mod_driver_fn_quote(v3);
+  v5 = ((oc_str){ " test ", 6 });
+  v6 = oc_str_concat(v4, v5);
+  v7 = main__mod_driver_fn_quote(v1);
+  v8 = oc_str_concat(v6, v7);
+  v9 = ((oc_str){ " -test-batch", 12 });
+  v10 = oc_str_concat(v8, v9);
+  v2 = v10;
+  v11 = ((oc_str){ " -diag:", 7 });
+  v12 = oc_str_concat(v2, v11);
+  v14 = &((main__mod_driver_fn_Options*)v0)->diag_format;
+  v13 = *(oc_str*)v14;
+  v15 = main__mod_driver_fn_quote(v13);
+  v16 = oc_str_concat(v12, v15);
+  v2 = v16;
+  v17 = main__mod_driver_fn_color_enabled(v0);
+  if (v17) {
+    goto b1;
+  } else {
+    goto b2;
+  }
+b1:;
+  v18 = ((oc_str){ " -color:always", 14 });
+  v19 = oc_str_concat(v2, v18);
+  v2 = v19;
+  goto b3;
+b2:;
+  v20 = ((oc_str){ " -color:never", 13 });
+  v21 = oc_str_concat(v2, v20);
+  v2 = v21;
+  goto b3;
+b3:;
+  v23 = &((main__mod_driver_fn_Options*)v0)->ascii;
+  v22 = *(bool*)v23;
+  if (v22) {
+    goto b4;
+  } else {
+    goto b6;
+  }
+b4:;
+  v24 = ((oc_str){ " -ascii", 7 });
+  v25 = oc_str_concat(v2, v24);
+  v2 = v25;
+  goto b6;
+b6:;
+  v27 = &((main__mod_driver_fn_Options*)v0)->werror;
+  v26 = *(bool*)v27;
+  if (v26) {
+    goto b7;
+  } else {
+    goto b9;
+  }
+b7:;
+  v28 = ((oc_str){ " -werror", 8 });
+  v29 = oc_str_concat(v2, v28);
+  v2 = v29;
+  goto b9;
+b9:;
+  v31 = &((main__mod_driver_fn_Options*)v0)->deterministic;
+  v30 = *(bool*)v31;
+  if (v30) {
+    goto b10;
+  } else {
+    goto b12;
+  }
+b10:;
+  v32 = ((oc_str){ " -deterministic", 15 });
+  v33 = oc_str_concat(v2, v32);
+  v2 = v33;
+  goto b12;
+b12:;
+  v35 = &((main__mod_driver_fn_Options*)v0)->gc_verify;
+  v34 = *(bool*)v35;
+  if (v34) {
+    goto b13;
+  } else {
+    goto b15;
+  }
+b13:;
+  v36 = ((oc_str){ " -gc-verify", 11 });
+  v37 = oc_str_concat(v2, v36);
+  v2 = v37;
+  goto b15;
+b15:;
+  v39 = &((main__mod_driver_fn_Options*)v0)->prof;
+  v38 = *(bool*)v39;
+  if (v38) {
+    goto b16;
+  } else {
+    goto b18;
+  }
+b16:;
+  v40 = ((oc_str){ " -prof", 6 });
+  v41 = oc_str_concat(v2, v40);
+  v2 = v41;
+  goto b18;
+b18:;
+  v43 = &((main__mod_driver_fn_Options*)v0)->errtrace;
+  v42 = *(bool*)v43;
+  if (v42) {
+    goto b19;
+  } else {
+    goto b21;
+  }
+b19:;
+  v44 = ((oc_str){ " -errtrace", 10 });
+  v45 = oc_str_concat(v2, v44);
+  v2 = v45;
+  goto b21;
+b21:;
+  v47 = &((main__mod_driver_fn_Options*)v0)->keep;
+  v46 = *(bool*)v47;
+  if (v46) {
+    goto b22;
+  } else {
+    goto b24;
+  }
+b22:;
+  v48 = ((oc_str){ " -keep", 6 });
+  v49 = oc_str_concat(v2, v48);
+  v2 = v49;
+  goto b24;
+b24:;
+  v51 = &((main__mod_driver_fn_Options*)v0)->native;
+  v50 = *(bool*)v51;
+  if (v50) {
+    goto b25;
+  } else {
+    goto b27;
+  }
+b25:;
+  v52 = ((oc_str){ " -native", 8 });
+  v53 = oc_str_concat(v2, v52);
+  v2 = v53;
+  goto b27;
+b27:;
+  v55 = &((main__mod_driver_fn_Options*)v0)->cc_set;
+  v54 = *(bool*)v55;
+  if (v54) {
+    goto b28;
+  } else {
+    goto b30;
+  }
+b28:;
+  v56 = ((oc_str){ " -cc:", 5 });
+  v57 = oc_str_concat(v2, v56);
+  v59 = &((main__mod_driver_fn_Options*)v0)->cc;
+  v58 = *(oc_str*)v59;
+  v60 = main__mod_driver_fn_quote(v58);
+  v61 = oc_str_concat(v57, v60);
+  v2 = v61;
+  goto b30;
+b30:;
+  v63 = &((main__mod_driver_fn_Options*)v0)->target_set;
+  v62 = *(bool*)v63;
+  if (v62) {
+    goto b31;
+  } else {
+    goto b33;
+  }
+b31:;
+  v64 = ((oc_str){ " -target:", 9 });
+  v65 = oc_str_concat(v2, v64);
+  v67 = &((main__mod_driver_fn_Options*)v0)->target_os;
+  v66 = *(oc_str*)v67;
+  v68 = ((oc_str){ "/", 1 });
+  v69 = oc_str_concat(v66, v68);
+  v71 = &((main__mod_driver_fn_Options*)v0)->target_arch;
+  v70 = *(oc_str*)v71;
+  v72 = oc_str_concat(v69, v70);
+  v73 = main__mod_driver_fn_quote(v72);
+  v74 = oc_str_concat(v65, v73);
+  v2 = v74;
+  goto b33;
+b33:;
+  v76 = &((main__mod_driver_fn_Options*)v0)->threads;
+  v75 = *(oc_str*)v76;
+  v77 = ((oc_str){ "", 0 });
+  v78 = oc_str_eq(v75, v77);
+  v79 = (bool)(!v78);
+  if (v79) {
+    goto b34;
+  } else {
+    goto b36;
+  }
+b34:;
+  v80 = ((oc_str){ " -threads:", 10 });
+  v81 = oc_str_concat(v2, v80);
+  v83 = &((main__mod_driver_fn_Options*)v0)->threads;
+  v82 = *(oc_str*)v83;
+  v84 = main__mod_driver_fn_quote(v82);
+  v85 = oc_str_concat(v81, v84);
+  v2 = v85;
+  goto b36;
+b36:;
+  v87 = &((main__mod_driver_fn_Options*)v0)->profile_set;
+  v86 = *(bool*)v87;
+  if (v86) {
+    goto b37;
+  } else {
+    goto b39;
+  }
+b37:;
+  v88 = ((oc_str){ " -profile:", 10 });
+  v89 = oc_str_concat(v2, v88);
+  v91 = &((main__mod_driver_fn_Options*)v0)->profile_name;
+  v90 = *(oc_str*)v91;
+  v92 = main__mod_driver_fn_quote(v90);
+  v93 = oc_str_concat(v89, v92);
+  v2 = v93;
+  goto b39;
+b39:;
+  v95 = &((main__mod_driver_fn_Options*)v0)->opt_set;
+  v94 = *(bool*)v95;
+  if (v94) {
+    goto b40;
+  } else {
+    goto b42;
+  }
+b40:;
+  v96 = ((oc_str){ " -opt:", 6 });
+  v97 = oc_str_concat(v2, v96);
+  v99 = &((main__mod_driver_fn_Options*)v0)->opt;
+  v98 = *(int32_t*)v99;
+  v100 = (int64_t)v98;
+  v142 = main__mod_util_fn_format_i64(v100);
+  v101 = oc_str_concat(v97, v142);
+  v2 = v101;
+  goto b42;
+b42:;
+  v102 = (uintptr_t)0;
+  v104 = &((main__mod_driver_fn_Options*)v0)->libs;
+  v103 = *(oc_vec**)v104;
+  v105 = v103->len;
+  v106 = v102;
+  goto b43;
+b43:;
+  v107 = (uintptr_t)1;
+  v108 = (v106 < v105);
+  if (v108) {
+    goto b44;
+  } else {
+    goto b46;
+  }
+b44:;
+  v109 = ((oc_str){ " -l:", 4 });
+  v110 = oc_str_concat(v2, v109);
+  v112 = &((main__mod_driver_fn_Options*)v0)->libs;
+  v111 = *(oc_vec**)v112;
+  if (v106 >= v111->len) oc_bounds_fail();
+  v113 = ((oc_str*)((char*)v111->data + OC_HEADER_SIZE))[v106];
+  v114 = main__mod_driver_fn_quote(v113);
+  v115 = oc_str_concat(v110, v114);
+  v2 = v115;
+  v116 = (uintptr_t)(v106 + v107);
+  v106 = v116;
+  goto b43;
+b46:;
+  v118 = &((main__mod_driver_fn_Options*)v0)->verbose;
+  v117 = *(int32_t*)v118;
+  v119 = (int32_t)2;
+  v120 = (v117 >= v119);
+  if (v120) {
+    goto b47;
+  } else {
+    goto b48;
+  }
+b47:;
+  v121 = ((oc_str){ " -vvv", 5 });
+  v122 = oc_str_concat(v2, v121);
+  v2 = v122;
+  goto b49;
+b48:;
+  v124 = &((main__mod_driver_fn_Options*)v0)->verbose;
+  v123 = *(int32_t*)v124;
+  v125 = (int32_t)1;
+  v126 = (v123 == v125);
+  if (v126) {
+    goto b50;
+  } else {
+    goto b49;
+  }
+b49:;
+  v130 = &((main__mod_driver_fn_Options*)v0)->src_target;
+  v129 = *(bool*)v130;
+  if (v129) {
+    goto b53;
+  } else {
+    goto b55;
+  }
+b50:;
+  v127 = ((oc_str){ " -vv", 4 });
+  v128 = oc_str_concat(v2, v127);
+  v2 = v128;
+  goto b49;
+b53:;
+  v131 = ((oc_str){ " -src-target:", 13 });
+  v132 = oc_str_concat(v2, v131);
+  v134 = &((main__mod_driver_fn_Options*)v0)->target_os;
+  v133 = *(oc_str*)v134;
+  v135 = ((oc_str){ ".", 1 });
+  v136 = oc_str_concat(v133, v135);
+  v138 = &((main__mod_driver_fn_Options*)v0)->target_arch;
+  v137 = *(oc_str*)v138;
+  v139 = oc_str_concat(v136, v137);
+  v140 = main__mod_driver_fn_quote(v139);
+  v141 = oc_str_concat(v132, v140);
+  v2 = v141;
+  goto b55;
+b55:;
+  oc_root_pop(&__oc_rf);
+  return v2;
+}
+
+static oc_str main__mod_driver_fn_quote(oc_str a0) {
+  oc_str v0;
+  uintptr_t v1;
+  oc_vec* v2;
+  uint8_t* v3;
+  uint8_t v4;
+  int v5;
+  uintptr_t v6;
+  uintptr_t v7;
+  uintptr_t v8;
+  uintptr_t v9;
+  bool v10;
+  uint8_t* v11;
+  uint8_t v12;
+  uint8_t v13;
+  bool v14;
+  oc_str v15;
+  int v16;
+  uint8_t* v17;
+  uint8_t v18;
+  int v19;
+  uintptr_t v20;
+  uint8_t v21;
+  int v22;
+  oc_str v23;
+  uintptr_t v24;
+  int v25;
+  v2 = 0;
+  memset((void*)&v15, 0, sizeof(v15));
+  memset((void*)&v23, 0, sizeof(v23));
+  oc_root_entry __oc_roots[4] = {
+    { (void*)&v0, 7 },
+    { (void*)&v2, OC_ROOT_REF },
+    { (void*)&v15, 7 },
+    { (void*)&v23, 7 },
+  };
+  oc_root_frame __oc_rf;
+  oc_root_push(&__oc_rf, __oc_roots, 4);
+  v0 = a0;
+  v1 = (uintptr_t)0;
+  v2 = oc_vec_new(sizeof(uint8_t), 801, v1);
+  v3 = (uint8_t *)v0.ptr;
+  v4 = (uint8_t)39u;
+  if (v2->len == v2->cap) oc_vec_push(v2, (const void *)&v4, sizeof(uint8_t)); else ((uint8_t*)((char*)v2->data + OC_HEADER_SIZE))[v2->len++] = v4;
+  v6 = (uintptr_t)0;
+  v7 = (size_t)v0.len;
+  v8 = v6;
+  goto b1;
+b1:;
+  v9 = (uintptr_t)1;
+  v10 = (v8 < v7);
+  if (v10) {
+    goto b2;
+  } else {
+    goto b4;
+  }
+b2:;
+  v11 = &((uint8_t*)v3)[v8];
+  v12 = *(uint8_t*)v11;
+  v13 = (uint8_t)39u;
+  v14 = (v12 == v13);
+  if (v14) {
+    goto b5;
+  } else {
+    goto b6;
+  }
+b3:;
+  v20 = (uintptr_t)(v8 + v9);
+  v8 = v20;
+  goto b1;
+b4:;
+  v21 = (uint8_t)39u;
+  if (v2->len == v2->cap) oc_vec_push(v2, (const void *)&v21, sizeof(uint8_t)); else ((uint8_t*)((char*)v2->data + OC_HEADER_SIZE))[v2->len++] = v21;
+  v23 = oc_vec_u8_to_str(v2);
+  oc_root_pop(&__oc_rf);
+  return v23;
+b5:;
+  v15 = ((oc_str){ "'\\''", 4 });
+  v24 = (uintptr_t)4;
+  (void)oc_vec_append_bytes(v2, v15, v24);
+  goto b3;
+b6:;
+  v17 = &((uint8_t*)v3)[v8];
+  v18 = *(uint8_t*)v17;
+  if (v2->len == v2->cap) oc_vec_push(v2, (const void *)&v18, sizeof(uint8_t)); else ((uint8_t*)((char*)v2->data + OC_HEADER_SIZE))[v2->len++] = v18;
+  goto b3;
+}
+
+static void main__mod_driver_fn_print_test_log(oc_str a0) {
+  oc_str v0;
+  int32_t v1;
+  int32_t v2;
+  bool v3;
+  oc_str v4;
+  oc_str v5;
+  bool v6;
+  bool v7;
+  int v8;
+  uint8_t* v9;
+  uintptr_t v10;
+  uintptr_t v11;
+  uintptr_t v12;
+  uint8_t* v13;
+  uint8_t v14;
+  uint8_t v15;
+  bool v16;
+  oc_str v17;
+  int v18;
+  int32_t v19;
+  int32_t v20;
+  bool v21;
+  main__fn_Option__str v22;
+  bool v23;
+  bool v24;
+  memset((void*)&v4, 0, sizeof(v4));
+  memset((void*)&v5, 0, sizeof(v5));
+  memset((void*)&v17, 0, sizeof(v17));
+  memset((void*)&v22, 0, sizeof(v22));
+  oc_root_entry __oc_roots[5] = {
+    { (void*)&v0, 7 },
+    { (void*)&v4, 7 },
+    { (void*)&v5, 7 },
+    { (void*)&v17, 7 },
+    { (void*)&v22, 262 },
+  };
+  oc_root_frame __oc_rf;
+  oc_root_push(&__oc_rf, __oc_roots, 5);
+  v0 = a0;
+  v22 = main__mod_fs_fn_read_text(v0);
+  v1 = v22.tag;
+  v2 = (int32_t)0;
+  v3 = (v1 == v2);
+  if (v3) {
+    goto b2;
+  } else {
+    goto b3;
+  }
+b1:;
+  oc_root_pop(&__oc_rf);
+  return;
+b2:;
+  v4 = v22.value.v0;
+  v5 = ((oc_str){ "", 0 });
+  v6 = oc_str_eq(v4, v5);
+  v7 = (bool)(!v6);
+  if (v7) {
+    goto b4;
+  } else {
+    goto b1;
+  }
+b3:;
+  v19 = v22.tag;
+  goto b1;
+b4:;
+  v23 = oc_stdio_write(v4);
+  v9 = (uint8_t *)v4.ptr;
+  v10 = (size_t)v4.len;
+  v11 = (uintptr_t)1;
+  v12 = (uintptr_t)(v10 - v11);
+  v13 = &((uint8_t*)v9)[v12];
+  v14 = *(uint8_t*)v13;
+  v15 = (uint8_t)10u;
+  v16 = (v14 != v15);
+  if (v16) {
+    goto b7;
+  } else {
+    goto b1;
+  }
+b7:;
+  v17 = ((oc_str){ "\n", 1 });
+  v24 = oc_stdio_write(v17);
+  goto b1;
+}
+
+static bool main__mod_util_fn_remove_dir_all(oc_str a0) {
+  oc_str v0;
+  bool v1;
+  oc_root_entry __oc_roots[1] = {
+    { (void*)&v0, 7 },
+  };
+  oc_root_frame __oc_rf;
+  oc_root_push(&__oc_rf, __oc_roots, 1);
+  v0 = a0;
+  v1 = oc_fs_remove_tree(v0);
+  oc_root_pop(&__oc_rf);
+  return v1;
+}
+
+static bool main__mod_fs_fn_remove_dir_all(oc_str a0) {
+  oc_str v0;
+  bool v1;
+  oc_root_entry __oc_roots[1] = {
+    { (void*)&v0, 7 },
+  };
+  oc_root_frame __oc_rf;
+  oc_root_push(&__oc_rf, __oc_roots, 1);
+  v0 = a0;
+  v1 = oc_fs_remove_tree(v0);
+  oc_root_pop(&__oc_rf);
+  return v1;
+}
+
+static int32_t main__mod_driver_fn_run_pipeline(main__mod_driver_fn_Options* a0) {
+  main__mod_driver_fn_Options* v0;
+  bool v1;
+  bool* v2;
+  bool v3;
+  oc_str* v4;
+  oc_str v5;
+  oc_str v6;
+  oc_str* v7;
+  bool v8;
+  bool v9;
+  oc_str v10;
+  oc_str v11;
+  oc_str* v12;
+  oc_str v13;
+  oc_str v14;
+  oc_str v15;
+  int v16;
+  int32_t v17;
+  bool v18;
+  oc_str v19;
+  oc_str* v20;
+  oc_str v21;
+  bool v22;
+  bool v23;
+  oc_str v24;
+  oc_str* v25;
+  oc_str v26;
+  bool v27;
+  bool v28;
+  bool v29;
+  oc_str v30;
+  oc_str v31;
+  oc_str* v32;
+  oc_str v33;
+  bool v34;
+  main__mod_package_fn_Lookup* v35;
+  main__mod_package_fn_Lookup* v36;
+  oc_str v37;
+  oc_str* v38;
+  oc_str v39;
+  bool v40;
+  bool v41;
+  oc_str v42;
+  oc_str v43;
+  oc_str* v44;
+  oc_str v45;
+  int v46;
+  int32_t v47;
+  main__mod_package_fn_Project* v48;
+  main__mod_package_fn_Project** v49;
+  main__mod_package_fn_Project* v50;
+  bool v51;
+  main__mod_package_fn_Project* v52;
+  main__mod_package_fn_Project** v53;
+  main__mod_manifest_fn_Manifest* v54;
+  main__mod_manifest_fn_Manifest** v55;
+  main__fn_Result__bool__main__fn_Err v56;
+  int32_t v57;
+  int32_t v58;
+  bool v59;
+  bool v60;
+  int32_t v61;
+  int32_t v62;
+  bool v63;
+  main__fn_Err v64;
+  int32_t v65;
+  int32_t v66;
+  bool v67;
+  oc_str v68;
+  oc_str v69;
+  oc_str v70;
+  int v71;
+  int32_t v72;
+  main__fn_Result__bool__main__fn_Err v73;
+  int32_t v74;
+  int32_t v75;
+  bool v76;
+  bool v77;
+  int32_t v78;
+  int32_t v79;
+  bool v80;
+  main__fn_Err v81;
+  int32_t v82;
+  int32_t v83;
+  bool v84;
+  oc_str v85;
+  oc_str v86;
+  oc_str v87;
+  int v88;
+  int32_t v89;
+  main__mod_package_fn_Lookup* v90;
+  oc_str v91;
+  oc_str* v92;
+  oc_str v93;
+  bool v94;
+  bool v95;
+  oc_str v96;
+  oc_str v97;
+  oc_str* v98;
+  oc_str v99;
+  int v100;
+  int32_t v101;
+  main__mod_package_fn_Project** v102;
+  main__mod_package_fn_Project* v103;
+  main__mod_package_fn_Project** v104;
+  oc_str v105;
+  oc_str* v106;
+  oc_str v107;
+  bool v108;
+  oc_str* v109;
+  main__mod_package_fn_Project* v110;
+  main__mod_package_fn_Project** v111;
+  oc_str v112;
+  oc_str v113;
+  oc_str* v114;
+  oc_str v115;
+  bool v116;
+  oc_str v117;
+  main__mod_package_fn_Project* v118;
+  main__mod_package_fn_Project** v119;
+  oc_str v120;
+  oc_str* v121;
+  oc_str v122;
+  oc_str v123;
+  oc_str v124;
+  int v125;
+  int32_t v126;
+  oc_str v127;
+  oc_str* v128;
+  oc_str v129;
+  bool v130;
+  int v131;
+  oc_str v132;
+  int v133;
+  int32_t v134;
+  oc_str v135;
+  oc_str* v136;
+  oc_str v137;
+  bool v138;
+  oc_str v139;
+  oc_str* v140;
+  oc_str v141;
+  bool v142;
+  bool v143;
+  bool v144;
+  main__mod_package_fn_Project* v145;
+  main__mod_package_fn_Project** v146;
+  main__mod_package_fn_Project* v147;
+  bool v148;
+  bool v149;
+  bool v150;
+  main__mod_package_fn_Project* v151;
+  main__mod_package_fn_Project** v152;
+  main__mod_manifest_fn_Manifest* v153;
+  main__mod_manifest_fn_Manifest** v154;
+  oc_str v155;
+  oc_str* v156;
+  oc_str v157;
+  oc_str* v158;
+  main__mod_package_fn_Project* v159;
+  main__mod_package_fn_Project** v160;
+  oc_str v161;
+  oc_str* v162;
+  oc_str v163;
+  oc_str v164;
+  oc_str* v165;
+  oc_str v166;
+  oc_str* v167;
+  oc_str v168;
+  oc_str* v169;
+  oc_str v170;
+  main__mod_manifest_fn_Manifest* v171;
+  main__mod_manifest_fn_Manifest* v172;
+  main__mod_package_fn_Project* v173;
+  main__mod_package_fn_Project** v174;
+  main__mod_package_fn_Project* v175;
+  bool v176;
+  main__mod_package_fn_Project* v177;
+  main__mod_package_fn_Project** v178;
+  main__mod_manifest_fn_Manifest* v179;
+  main__mod_manifest_fn_Manifest** v180;
+  oc_str v181;
+  oc_str* v182;
+  oc_str v183;
+  oc_str* v184;
+  bool v185;
+  bool* v186;
+  int32_t v187;
+  int32_t* v188;
+  bool v189;
+  bool* v190;
+  bool v191;
+  bool* v192;
+  bool v193;
+  bool* v194;
+  main__fn_Result__ref_main__mod_manifest_fn_BuildSettings__main__fn_Err v195;
+  main__mod_manifest_fn_BuildSettings* v196;
+  main__mod_manifest_fn_BuildSettings* v197;
+  int32_t v198;
+  int32_t v199;
+  bool v200;
+  main__mod_manifest_fn_BuildSettings* v201;
+  int32_t v202;
+  int32_t v203;
+  bool v204;
+  main__fn_Err v205;
+  int32_t v206;
+  int32_t v207;
+  bool v208;
+  oc_str v209;
+  oc_str v210;
+  oc_str v211;
+  int v212;
+  int32_t v213;
+  int32_t v214;
+  int32_t* v215;
+  int32_t v216;
+  bool v217;
+  bool v218;
+  bool* v219;
+  bool v220;
+  bool v221;
+  bool v222;
+  oc_str v223;
+  oc_str* v224;
+  oc_str v225;
+  bool v226;
+  bool v227;
+  bool v228;
+  oc_str v229;
+  oc_str* v230;
+  bool v231;
+  bool v232;
+  bool v233;
+  oc_str v234;
+  oc_str* v235;
+  bool v236;
+  bool v237;
+  bool v238;
+  bool* v239;
+  bool v240;
+  oc_vec* v241;
+  oc_vec** v242;
+  oc_str v243;
+  int v244;
+  oc_vec* v245;
+  main__mod_package_fn_Project* v246;
+  main__mod_package_fn_Project** v247;
+  main__mod_package_fn_Project* v248;
+  bool v249;
+  main__mod_package_fn_Project* v250;
+  main__mod_package_fn_Project** v251;
+  oc_vec* v252;
+  int64_t v253;
+  oc_str v254;
+  oc_str v255;
+  oc_str v256;
+  oc_str* v257;
+  int v258;
+  oc_str v259;
+  oc_str* v260;
+  oc_str v261;
+  oc_str* v262;
+  oc_str v263;
+  oc_str* v264;
+  main__mod_loader_fn_Loaded* v265;
+  oc_str v266;
+  oc_str v267;
+  oc_vec* v268;
+  oc_vec** v269;
+  uintptr_t v270;
+  int64_t v271;
+  oc_str v272;
+  oc_str v273;
+  oc_str v274;
+  oc_str v275;
+  int v276;
+  oc_vec* v277;
+  oc_vec** v278;
+  uintptr_t v279;
+  uintptr_t v280;
+  bool v281;
+  oc_vec* v282;
+  oc_vec** v283;
+  uintptr_t v284;
+  uintptr_t v285;
+  bool v286;
+  oc_vec* v287;
+  oc_vec** v288;
+  oc_vec* v289;
+  oc_vec** v290;
+  oc_str v291;
+  oc_str* v292;
+  bool v293;
+  bool* v294;
+  bool v295;
+  int v296;
+  bool v297;
+  bool v298;
+  bool* v299;
+  bool v300;
+  bool v301;
+  bool v302;
+  bool v303;
+  bool v304;
+  int32_t v305;
+  oc_str v306;
+  oc_str v307;
+  oc_str* v308;
+  oc_str v309;
+  int32_t v310;
+  int32_t v311;
+  bool v312;
+  int32_t v313;
+  oc_str v314;
+  oc_str v315;
+  bool v316;
+  oc_str v317;
+  main__mod_build_fn_BuildEnv* v318;
+  main__mod_build_fn_BuildEnv* v319;
+  main__mod_package_fn_Project* v320;
+  main__mod_package_fn_Project** v321;
+  main__mod_package_fn_Project* v322;
+  bool v323;
+  main__mod_package_fn_Project* v324;
+  main__mod_package_fn_Project** v325;
+  main__mod_manifest_fn_Manifest* v326;
+  main__mod_manifest_fn_Manifest** v327;
+  main__mod_package_fn_Project* v328;
+  main__mod_package_fn_Project** v329;
+  oc_str v330;
+  oc_str* v331;
+  oc_str v332;
+  oc_str* v333;
+  oc_str v334;
+  oc_str* v335;
+  main__mod_build_fn_BuildEnv* v336;
+  int64_t v337;
+  oc_str v338;
+  oc_str v339;
+  oc_str v340;
+  int v341;
+  main__mod_ast_fn_Module* v342;
+  main__mod_ast_fn_Module** v343;
+  oc_str v344;
+  oc_str* v345;
+  oc_str v346;
+  oc_str* v347;
+  oc_vec* v348;
+  oc_vec** v349;
+  bool v350;
+  bool* v351;
+  bool v352;
+  main__mod_program_fn_Program* v353;
+  oc_str v354;
+  oc_str v355;
+  oc_vec* v356;
+  oc_vec** v357;
+  uintptr_t v358;
+  int64_t v359;
+  oc_str v360;
+  oc_str v361;
+  oc_str v362;
+  oc_str v363;
+  int v364;
+  oc_vec* v365;
+  oc_vec** v366;
+  uintptr_t v367;
+  uintptr_t v368;
+  bool v369;
+  oc_vec* v370;
+  oc_vec** v371;
+  oc_vec* v372;
+  oc_vec** v373;
+  oc_str v374;
+  oc_str* v375;
+  bool v376;
+  bool* v377;
+  bool v378;
+  int v379;
+  bool v380;
+  bool v381;
+  bool* v382;
+  bool v383;
+  bool v384;
+  bool v385;
+  bool v386;
+  bool v387;
+  int32_t v388;
+  main__mod_ast_fn_Module** v389;
+  main__mod_ast_fn_Module* v390;
+  int64_t v391;
+  oc_str v392;
+  oc_str v393;
+  oc_str v394;
+  int v395;
+  main__mod_ir_fn_IrModule* v396;
+  uintptr_t v397;
+  oc_vec* v398;
+  oc_vec** v399;
+  uintptr_t v400;
+  uintptr_t v401;
+  uintptr_t v402;
+  bool v403;
+  oc_vec* v404;
+  oc_vec** v405;
+  main__mod_typed_fn_TFunction* v406;
+  oc_vec** v407;
+  oc_vec* v408;
+  oc_vec** v409;
+  main__mod_typed_fn_TFunction* v410;
+  oc_vec** v411;
+  oc_vec* v412;
+  oc_vec** v413;
+  main__mod_typed_fn_TFunction* v414;
+  oc_vec** v415;
+  uintptr_t v416;
+  oc_vec* v417;
+  uintptr_t v418;
+  oc_str v419;
+  oc_str v420;
+  oc_vec* v421;
+  oc_vec** v422;
+  uintptr_t v423;
+  int64_t v424;
+  oc_str v425;
+  oc_str v426;
+  oc_str v427;
+  oc_str v428;
+  int v429;
+  bool v430;
+  bool* v431;
+  main__mod_types_fn_TypeStore* v432;
+  main__mod_types_fn_TypeStore** v433;
+  oc_str v434;
+  int v435;
+  int32_t v436;
+  oc_vec* v437;
+  oc_vec** v438;
+  oc_vec* v439;
+  oc_vec** v440;
+  bool v441;
+  bool* v442;
+  oc_str v443;
+  bool v444;
+  bool* v445;
+  oc_str v446;
+  bool v447;
+  bool v448;
+  int32_t v449;
+  int32_t v450;
+  bool v451;
+  bool* v452;
+  bool v453;
+  bool v454;
+  int32_t v455;
+  int32_t v456;
+  int32_t v457;
+  int v458;
+  bool v459;
+  oc_str v460;
+  int v461;
+  bool v462;
+  int v463;
+  bool v464;
+  int v465;
+  bool v466;
+  int v467;
+  bool v468;
+  int v469;
+  bool v470;
+  oc_str v471;
+  int v472;
+  int v473;
+  int v474;
+  bool v475;
+  oc_str v476;
+  oc_str v477;
+  oc_str v478;
+  oc_str v479;
+  int v480;
+  bool v481;
+  oc_str v482;
+  oc_str v483;
+  uintptr_t v484;
+  oc_vec* v485;
+  uintptr_t v486;
+  oc_vec* v487;
+  main__mod_diag_fn_Diags* v488;
+  oc_str v489;
+  oc_str v490;
+  oc_str v491;
+  uintptr_t v492;
+  oc_vec* v493;
+  uintptr_t v494;
+  oc_vec* v495;
+  oc_str v496;
+  bool v497;
+  bool v498;
+  v2 = 0;
+  v4 = 0;
+  memset((void*)&v5, 0, sizeof(v5));
+  memset((void*)&v6, 0, sizeof(v6));
+  v7 = 0;
+  memset((void*)&v10, 0, sizeof(v10));
+  memset((void*)&v11, 0, sizeof(v11));
+  v12 = 0;
+  memset((void*)&v13, 0, sizeof(v13));
+  memset((void*)&v14, 0, sizeof(v14));
+  memset((void*)&v15, 0, sizeof(v15));
+  memset((void*)&v19, 0, sizeof(v19));
+  v20 = 0;
+  memset((void*)&v21, 0, sizeof(v21));
+  memset((void*)&v24, 0, sizeof(v24));
+  v25 = 0;
+  memset((void*)&v26, 0, sizeof(v26));
+  memset((void*)&v30, 0, sizeof(v30));
+  memset((void*)&v31, 0, sizeof(v31));
+  v32 = 0;
+  memset((void*)&v33, 0, sizeof(v33));
+  v35 = 0;
+  v36 = 0;
+  memset((void*)&v37, 0, sizeof(v37));
+  v38 = 0;
+  memset((void*)&v39, 0, sizeof(v39));
+  memset((void*)&v42, 0, sizeof(v42));
+  memset((void*)&v43, 0, sizeof(v43));
+  v44 = 0;
+  memset((void*)&v45, 0, sizeof(v45));
+  v48 = 0;
+  v49 = 0;
+  v50 = 0;
+  v52 = 0;
+  v53 = 0;
+  v54 = 0;
+  v55 = 0;
+  memset((void*)&v56, 0, sizeof(v56));
+  memset((void*)&v64, 0, sizeof(v64));
+  memset((void*)&v68, 0, sizeof(v68));
+  memset((void*)&v69, 0, sizeof(v69));
+  memset((void*)&v70, 0, sizeof(v70));
+  memset((void*)&v73, 0, sizeof(v73));
+  memset((void*)&v81, 0, sizeof(v81));
+  memset((void*)&v85, 0, sizeof(v85));
+  memset((void*)&v86, 0, sizeof(v86));
+  memset((void*)&v87, 0, sizeof(v87));
+  v90 = 0;
+  memset((void*)&v91, 0, sizeof(v91));
+  v92 = 0;
+  memset((void*)&v93, 0, sizeof(v93));
+  memset((void*)&v96, 0, sizeof(v96));
+  memset((void*)&v97, 0, sizeof(v97));
+  v98 = 0;
+  memset((void*)&v99, 0, sizeof(v99));
+  v102 = 0;
+  v103 = 0;
+  v104 = 0;
+  memset((void*)&v105, 0, sizeof(v105));
+  v106 = 0;
+  memset((void*)&v107, 0, sizeof(v107));
+  v109 = 0;
+  v110 = 0;
+  v111 = 0;
+  memset((void*)&v112, 0, sizeof(v112));
+  memset((void*)&v113, 0, sizeof(v113));
+  v114 = 0;
+  memset((void*)&v115, 0, sizeof(v115));
+  memset((void*)&v117, 0, sizeof(v117));
+  v118 = 0;
+  v119 = 0;
+  memset((void*)&v120, 0, sizeof(v120));
+  v121 = 0;
+  memset((void*)&v122, 0, sizeof(v122));
+  memset((void*)&v123, 0, sizeof(v123));
+  memset((void*)&v124, 0, sizeof(v124));
+  memset((void*)&v127, 0, sizeof(v127));
+  v128 = 0;
+  memset((void*)&v129, 0, sizeof(v129));
+  memset((void*)&v132, 0, sizeof(v132));
+  memset((void*)&v135, 0, sizeof(v135));
+  v136 = 0;
+  memset((void*)&v137, 0, sizeof(v137));
+  memset((void*)&v139, 0, sizeof(v139));
+  v140 = 0;
+  memset((void*)&v141, 0, sizeof(v141));
+  v145 = 0;
+  v146 = 0;
+  v147 = 0;
+  v151 = 0;
+  v152 = 0;
+  v153 = 0;
+  v154 = 0;
+  memset((void*)&v155, 0, sizeof(v155));
+  v156 = 0;
+  memset((void*)&v157, 0, sizeof(v157));
+  v158 = 0;
+  v159 = 0;
+  v160 = 0;
+  memset((void*)&v161, 0, sizeof(v161));
+  v162 = 0;
+  memset((void*)&v163, 0, sizeof(v163));
+  memset((void*)&v164, 0, sizeof(v164));
+  v165 = 0;
+  memset((void*)&v166, 0, sizeof(v166));
+  v167 = 0;
+  memset((void*)&v168, 0, sizeof(v168));
+  v169 = 0;
+  memset((void*)&v170, 0, sizeof(v170));
+  v171 = 0;
+  v172 = 0;
+  v173 = 0;
+  v174 = 0;
+  v175 = 0;
+  v177 = 0;
+  v178 = 0;
+  v179 = 0;
+  v180 = 0;
+  memset((void*)&v181, 0, sizeof(v181));
+  v182 = 0;
+  memset((void*)&v183, 0, sizeof(v183));
+  v184 = 0;
+  v186 = 0;
+  v188 = 0;
+  v190 = 0;
+  v192 = 0;
+  v194 = 0;
+  memset((void*)&v195, 0, sizeof(v195));
+  v196 = 0;
+  v197 = 0;
+  v201 = 0;
+  memset((void*)&v205, 0, sizeof(v205));
+  memset((void*)&v209, 0, sizeof(v209));
+  memset((void*)&v210, 0, sizeof(v210));
+  memset((void*)&v211, 0, sizeof(v211));
+  v215 = 0;
+  v219 = 0;
+  memset((void*)&v223, 0, sizeof(v223));
+  v224 = 0;
+  memset((void*)&v225, 0, sizeof(v225));
+  memset((void*)&v229, 0, sizeof(v229));
+  v230 = 0;
+  memset((void*)&v234, 0, sizeof(v234));
+  v235 = 0;
+  v239 = 0;
+  v241 = 0;
+  v242 = 0;
+  memset((void*)&v243, 0, sizeof(v243));
+  v245 = 0;
+  v246 = 0;
+  v247 = 0;
+  v248 = 0;
+  v250 = 0;
+  v251 = 0;
+  v252 = 0;
+  memset((void*)&v254, 0, sizeof(v254));
+  memset((void*)&v255, 0, sizeof(v255));
+  memset((void*)&v256, 0, sizeof(v256));
+  v257 = 0;
+  memset((void*)&v259, 0, sizeof(v259));
+  v260 = 0;
+  memset((void*)&v261, 0, sizeof(v261));
+  v262 = 0;
+  memset((void*)&v263, 0, sizeof(v263));
+  v264 = 0;
+  v265 = 0;
+  memset((void*)&v266, 0, sizeof(v266));
+  memset((void*)&v267, 0, sizeof(v267));
+  v268 = 0;
+  v269 = 0;
+  memset((void*)&v272, 0, sizeof(v272));
+  memset((void*)&v273, 0, sizeof(v273));
+  memset((void*)&v274, 0, sizeof(v274));
+  memset((void*)&v275, 0, sizeof(v275));
+  v277 = 0;
+  v278 = 0;
+  v282 = 0;
+  v283 = 0;
+  v287 = 0;
+  v288 = 0;
+  v289 = 0;
+  v290 = 0;
+  memset((void*)&v291, 0, sizeof(v291));
+  v292 = 0;
+  v294 = 0;
+  v299 = 0;
+  memset((void*)&v306, 0, sizeof(v306));
+  memset((void*)&v307, 0, sizeof(v307));
+  v308 = 0;
+  memset((void*)&v309, 0, sizeof(v309));
+  memset((void*)&v314, 0, sizeof(v314));
+  memset((void*)&v315, 0, sizeof(v315));
+  memset((void*)&v317, 0, sizeof(v317));
+  v318 = 0;
+  v319 = 0;
+  v320 = 0;
+  v321 = 0;
+  v322 = 0;
+  v324 = 0;
+  v325 = 0;
+  v326 = 0;
+  v327 = 0;
+  v328 = 0;
+  v329 = 0;
+  memset((void*)&v330, 0, sizeof(v330));
+  v331 = 0;
+  memset((void*)&v332, 0, sizeof(v332));
+  v333 = 0;
+  memset((void*)&v334, 0, sizeof(v334));
+  v335 = 0;
+  v336 = 0;
+  memset((void*)&v338, 0, sizeof(v338));
+  memset((void*)&v339, 0, sizeof(v339));
+  memset((void*)&v340, 0, sizeof(v340));
+  v342 = 0;
+  v343 = 0;
+  memset((void*)&v344, 0, sizeof(v344));
+  v345 = 0;
+  memset((void*)&v346, 0, sizeof(v346));
+  v347 = 0;
+  v348 = 0;
+  v349 = 0;
+  v351 = 0;
+  v353 = 0;
+  memset((void*)&v354, 0, sizeof(v354));
+  memset((void*)&v355, 0, sizeof(v355));
+  v356 = 0;
+  v357 = 0;
+  memset((void*)&v360, 0, sizeof(v360));
+  memset((void*)&v361, 0, sizeof(v361));
+  memset((void*)&v362, 0, sizeof(v362));
+  memset((void*)&v363, 0, sizeof(v363));
+  v365 = 0;
+  v366 = 0;
+  v370 = 0;
+  v371 = 0;
+  v372 = 0;
+  v373 = 0;
+  memset((void*)&v374, 0, sizeof(v374));
+  v375 = 0;
+  v377 = 0;
+  v382 = 0;
+  v389 = 0;
+  v390 = 0;
+  memset((void*)&v392, 0, sizeof(v392));
+  memset((void*)&v393, 0, sizeof(v393));
+  memset((void*)&v394, 0, sizeof(v394));
+  v396 = 0;
+  v398 = 0;
+  v399 = 0;
+  v404 = 0;
+  v405 = 0;
+  v406 = 0;
+  v407 = 0;
+  v408 = 0;
+  v409 = 0;
+  v410 = 0;
+  v411 = 0;
+  v412 = 0;
+  v413 = 0;
+  v414 = 0;
+  v415 = 0;
+  v417 = 0;
+  memset((void*)&v419, 0, sizeof(v419));
+  memset((void*)&v420, 0, sizeof(v420));
+  v421 = 0;
+  v422 = 0;
+  memset((void*)&v425, 0, sizeof(v425));
+  memset((void*)&v426, 0, sizeof(v426));
+  memset((void*)&v427, 0, sizeof(v427));
+  memset((void*)&v428, 0, sizeof(v428));
+  v431 = 0;
+  v432 = 0;
+  v433 = 0;
+  memset((void*)&v434, 0, sizeof(v434));
+  v437 = 0;
+  v438 = 0;
+  v439 = 0;
+  v440 = 0;
+  v442 = 0;
+  memset((void*)&v443, 0, sizeof(v443));
+  v445 = 0;
+  memset((void*)&v446, 0, sizeof(v446));
+  v452 = 0;
+  memset((void*)&v460, 0, sizeof(v460));
+  memset((void*)&v471, 0, sizeof(v471));
+  memset((void*)&v476, 0, sizeof(v476));
+  memset((void*)&v477, 0, sizeof(v477));
+  memset((void*)&v478, 0, sizeof(v478));
+  memset((void*)&v479, 0, sizeof(v479));
+  memset((void*)&v482, 0, sizeof(v482));
+  memset((void*)&v483, 0, sizeof(v483));
+  v485 = 0;
+  v487 = 0;
+  v488 = 0;
+  memset((void*)&v489, 0, sizeof(v489));
+  memset((void*)&v490, 0, sizeof(v490));
+  memset((void*)&v491, 0, sizeof(v491));
+  v493 = 0;
+  v495 = 0;
+  memset((void*)&v496, 0, sizeof(v496));
+  oc_root_entry __oc_roots[302] = {
+    { (void*)&v0, OC_ROOT_REF },
+    { (void*)&v2, OC_ROOT_REF },
+    { (void*)&v4, OC_ROOT_REF },
+    { (void*)&v5, 7 },
+    { (void*)&v6, 7 },
+    { (void*)&v7, OC_ROOT_REF },
+    { (void*)&v10, 7 },
+    { (void*)&v11, 7 },
+    { (void*)&v12, OC_ROOT_REF },
+    { (void*)&v13, 7 },
+    { (void*)&v14, 7 },
+    { (void*)&v15, 7 },
+    { (void*)&v19, 7 },
+    { (void*)&v20, OC_ROOT_REF },
+    { (void*)&v21, 7 },
+    { (void*)&v24, 7 },
+    { (void*)&v25, OC_ROOT_REF },
+    { (void*)&v26, 7 },
+    { (void*)&v30, 7 },
+    { (void*)&v31, 7 },
+    { (void*)&v32, OC_ROOT_REF },
+    { (void*)&v33, 7 },
+    { (void*)&v35, OC_ROOT_REF },
+    { (void*)&v36, OC_ROOT_REF },
+    { (void*)&v37, 7 },
+    { (void*)&v38, OC_ROOT_REF },
+    { (void*)&v39, 7 },
+    { (void*)&v42, 7 },
+    { (void*)&v43, 7 },
+    { (void*)&v44, OC_ROOT_REF },
+    { (void*)&v45, 7 },
+    { (void*)&v48, OC_ROOT_REF },
+    { (void*)&v49, OC_ROOT_REF },
+    { (void*)&v50, OC_ROOT_REF },
+    { (void*)&v52, OC_ROOT_REF },
+    { (void*)&v53, OC_ROOT_REF },
+    { (void*)&v54, OC_ROOT_REF },
+    { (void*)&v55, OC_ROOT_REF },
+    { (void*)&v56, 223 },
+    { (void*)&v64, 219 },
+    { (void*)&v68, 7 },
+    { (void*)&v69, 7 },
+    { (void*)&v70, 7 },
+    { (void*)&v73, 223 },
+    { (void*)&v81, 219 },
+    { (void*)&v85, 7 },
+    { (void*)&v86, 7 },
+    { (void*)&v87, 7 },
+    { (void*)&v90, OC_ROOT_REF },
+    { (void*)&v91, 7 },
+    { (void*)&v92, OC_ROOT_REF },
+    { (void*)&v93, 7 },
+    { (void*)&v96, 7 },
+    { (void*)&v97, 7 },
+    { (void*)&v98, OC_ROOT_REF },
+    { (void*)&v99, 7 },
+    { (void*)&v102, OC_ROOT_REF },
+    { (void*)&v103, OC_ROOT_REF },
+    { (void*)&v104, OC_ROOT_REF },
+    { (void*)&v105, 7 },
+    { (void*)&v106, OC_ROOT_REF },
+    { (void*)&v107, 7 },
+    { (void*)&v109, OC_ROOT_REF },
+    { (void*)&v110, OC_ROOT_REF },
+    { (void*)&v111, OC_ROOT_REF },
+    { (void*)&v112, 7 },
+    { (void*)&v113, 7 },
+    { (void*)&v114, OC_ROOT_REF },
+    { (void*)&v115, 7 },
+    { (void*)&v117, 7 },
+    { (void*)&v118, OC_ROOT_REF },
+    { (void*)&v119, OC_ROOT_REF },
+    { (void*)&v120, 7 },
+    { (void*)&v121, OC_ROOT_REF },
+    { (void*)&v122, 7 },
+    { (void*)&v123, 7 },
+    { (void*)&v124, 7 },
+    { (void*)&v127, 7 },
+    { (void*)&v128, OC_ROOT_REF },
+    { (void*)&v129, 7 },
+    { (void*)&v132, 7 },
+    { (void*)&v135, 7 },
+    { (void*)&v136, OC_ROOT_REF },
+    { (void*)&v137, 7 },
+    { (void*)&v139, 7 },
+    { (void*)&v140, OC_ROOT_REF },
+    { (void*)&v141, 7 },
+    { (void*)&v145, OC_ROOT_REF },
+    { (void*)&v146, OC_ROOT_REF },
+    { (void*)&v147, OC_ROOT_REF },
+    { (void*)&v151, OC_ROOT_REF },
+    { (void*)&v152, OC_ROOT_REF },
+    { (void*)&v153, OC_ROOT_REF },
+    { (void*)&v154, OC_ROOT_REF },
+    { (void*)&v155, 7 },
+    { (void*)&v156, OC_ROOT_REF },
+    { (void*)&v157, 7 },
+    { (void*)&v158, OC_ROOT_REF },
+    { (void*)&v159, OC_ROOT_REF },
+    { (void*)&v160, OC_ROOT_REF },
+    { (void*)&v161, 7 },
+    { (void*)&v162, OC_ROOT_REF },
+    { (void*)&v163, 7 },
+    { (void*)&v164, 7 },
+    { (void*)&v165, OC_ROOT_REF },
+    { (void*)&v166, 7 },
+    { (void*)&v167, OC_ROOT_REF },
+    { (void*)&v168, 7 },
+    { (void*)&v169, OC_ROOT_REF },
+    { (void*)&v170, 7 },
+    { (void*)&v171, OC_ROOT_REF },
+    { (void*)&v172, OC_ROOT_REF },
+    { (void*)&v173, OC_ROOT_REF },
+    { (void*)&v174, OC_ROOT_REF },
+    { (void*)&v175, OC_ROOT_REF },
+    { (void*)&v177, OC_ROOT_REF },
+    { (void*)&v178, OC_ROOT_REF },
+    { (void*)&v179, OC_ROOT_REF },
+    { (void*)&v180, OC_ROOT_REF },
+    { (void*)&v181, 7 },
+    { (void*)&v182, OC_ROOT_REF },
+    { (void*)&v183, 7 },
+    { (void*)&v184, OC_ROOT_REF },
+    { (void*)&v186, OC_ROOT_REF },
+    { (void*)&v188, OC_ROOT_REF },
+    { (void*)&v190, OC_ROOT_REF },
+    { (void*)&v192, OC_ROOT_REF },
+    { (void*)&v194, OC_ROOT_REF },
+    { (void*)&v195, 746 },
+    { (void*)&v196, OC_ROOT_REF },
+    { (void*)&v197, OC_ROOT_REF },
+    { (void*)&v201, OC_ROOT_REF },
+    { (void*)&v205, 219 },
+    { (void*)&v209, 7 },
+    { (void*)&v210, 7 },
+    { (void*)&v211, 7 },
+    { (void*)&v215, OC_ROOT_REF },
+    { (void*)&v219, OC_ROOT_REF },
+    { (void*)&v223, 7 },
+    { (void*)&v224, OC_ROOT_REF },
+    { (void*)&v225, 7 },
+    { (void*)&v229, 7 },
+    { (void*)&v230, OC_ROOT_REF },
+    { (void*)&v234, 7 },
+    { (void*)&v235, OC_ROOT_REF },
+    { (void*)&v239, OC_ROOT_REF },
+    { (void*)&v241, OC_ROOT_REF },
+    { (void*)&v242, OC_ROOT_REF },
+    { (void*)&v243, 7 },
+    { (void*)&v245, OC_ROOT_REF },
+    { (void*)&v246, OC_ROOT_REF },
+    { (void*)&v247, OC_ROOT_REF },
+    { (void*)&v248, OC_ROOT_REF },
+    { (void*)&v250, OC_ROOT_REF },
+    { (void*)&v251, OC_ROOT_REF },
+    { (void*)&v252, OC_ROOT_REF },
+    { (void*)&v254, 7 },
+    { (void*)&v255, 7 },
+    { (void*)&v256, 7 },
+    { (void*)&v257, OC_ROOT_REF },
+    { (void*)&v259, 7 },
+    { (void*)&v260, OC_ROOT_REF },
+    { (void*)&v261, 7 },
+    { (void*)&v262, OC_ROOT_REF },
+    { (void*)&v263, 7 },
+    { (void*)&v264, OC_ROOT_REF },
+    { (void*)&v265, OC_ROOT_REF },
+    { (void*)&v266, 7 },
+    { (void*)&v267, 7 },
+    { (void*)&v268, OC_ROOT_REF },
+    { (void*)&v269, OC_ROOT_REF },
+    { (void*)&v272, 7 },
+    { (void*)&v273, 7 },
+    { (void*)&v274, 7 },
+    { (void*)&v275, 7 },
+    { (void*)&v277, OC_ROOT_REF },
+    { (void*)&v278, OC_ROOT_REF },
+    { (void*)&v282, OC_ROOT_REF },
+    { (void*)&v283, OC_ROOT_REF },
+    { (void*)&v287, OC_ROOT_REF },
+    { (void*)&v288, OC_ROOT_REF },
+    { (void*)&v289, OC_ROOT_REF },
+    { (void*)&v290, OC_ROOT_REF },
+    { (void*)&v291, 7 },
+    { (void*)&v292, OC_ROOT_REF },
+    { (void*)&v294, OC_ROOT_REF },
+    { (void*)&v299, OC_ROOT_REF },
+    { (void*)&v306, 7 },
+    { (void*)&v307, 7 },
+    { (void*)&v308, OC_ROOT_REF },
+    { (void*)&v309, 7 },
+    { (void*)&v314, 7 },
+    { (void*)&v315, 7 },
+    { (void*)&v317, 7 },
+    { (void*)&v318, OC_ROOT_REF },
+    { (void*)&v319, OC_ROOT_REF },
+    { (void*)&v320, OC_ROOT_REF },
+    { (void*)&v321, OC_ROOT_REF },
+    { (void*)&v322, OC_ROOT_REF },
+    { (void*)&v324, OC_ROOT_REF },
+    { (void*)&v325, OC_ROOT_REF },
+    { (void*)&v326, OC_ROOT_REF },
+    { (void*)&v327, OC_ROOT_REF },
+    { (void*)&v328, OC_ROOT_REF },
+    { (void*)&v329, OC_ROOT_REF },
+    { (void*)&v330, 7 },
+    { (void*)&v331, OC_ROOT_REF },
+    { (void*)&v332, 7 },
+    { (void*)&v333, OC_ROOT_REF },
+    { (void*)&v334, 7 },
+    { (void*)&v335, OC_ROOT_REF },
+    { (void*)&v336, OC_ROOT_REF },
+    { (void*)&v338, 7 },
+    { (void*)&v339, 7 },
+    { (void*)&v340, 7 },
+    { (void*)&v342, OC_ROOT_REF },
+    { (void*)&v343, OC_ROOT_REF },
+    { (void*)&v344, 7 },
+    { (void*)&v345, OC_ROOT_REF },
+    { (void*)&v346, 7 },
+    { (void*)&v347, OC_ROOT_REF },
+    { (void*)&v348, OC_ROOT_REF },
+    { (void*)&v349, OC_ROOT_REF },
+    { (void*)&v351, OC_ROOT_REF },
+    { (void*)&v353, OC_ROOT_REF },
+    { (void*)&v354, 7 },
+    { (void*)&v355, 7 },
+    { (void*)&v356, OC_ROOT_REF },
+    { (void*)&v357, OC_ROOT_REF },
+    { (void*)&v360, 7 },
+    { (void*)&v361, 7 },
+    { (void*)&v362, 7 },
+    { (void*)&v363, 7 },
+    { (void*)&v365, OC_ROOT_REF },
+    { (void*)&v366, OC_ROOT_REF },
+    { (void*)&v370, OC_ROOT_REF },
+    { (void*)&v371, OC_ROOT_REF },
+    { (void*)&v372, OC_ROOT_REF },
+    { (void*)&v373, OC_ROOT_REF },
+    { (void*)&v374, 7 },
+    { (void*)&v375, OC_ROOT_REF },
+    { (void*)&v377, OC_ROOT_REF },
+    { (void*)&v382, OC_ROOT_REF },
+    { (void*)&v389, OC_ROOT_REF },
+    { (void*)&v390, OC_ROOT_REF },
+    { (void*)&v392, 7 },
+    { (void*)&v393, 7 },
+    { (void*)&v394, 7 },
+    { (void*)&v396, OC_ROOT_REF },
+    { (void*)&v398, OC_ROOT_REF },
+    { (void*)&v399, OC_ROOT_REF },
+    { (void*)&v404, OC_ROOT_REF },
+    { (void*)&v405, OC_ROOT_REF },
+    { (void*)&v406, OC_ROOT_REF },
+    { (void*)&v407, OC_ROOT_REF },
+    { (void*)&v408, OC_ROOT_REF },
+    { (void*)&v409, OC_ROOT_REF },
+    { (void*)&v410, OC_ROOT_REF },
+    { (void*)&v411, OC_ROOT_REF },
+    { (void*)&v412, OC_ROOT_REF },
+    { (void*)&v413, OC_ROOT_REF },
+    { (void*)&v414, OC_ROOT_REF },
+    { (void*)&v415, OC_ROOT_REF },
+    { (void*)&v417, OC_ROOT_REF },
+    { (void*)&v419, 7 },
+    { (void*)&v420, 7 },
+    { (void*)&v421, OC_ROOT_REF },
+    { (void*)&v422, OC_ROOT_REF },
+    { (void*)&v425, 7 },
+    { (void*)&v426, 7 },
+    { (void*)&v427, 7 },
+    { (void*)&v428, 7 },
+    { (void*)&v431, OC_ROOT_REF },
+    { (void*)&v432, OC_ROOT_REF },
+    { (void*)&v433, OC_ROOT_REF },
+    { (void*)&v434, 7 },
+    { (void*)&v437, OC_ROOT_REF },
+    { (void*)&v438, OC_ROOT_REF },
+    { (void*)&v439, OC_ROOT_REF },
+    { (void*)&v440, OC_ROOT_REF },
+    { (void*)&v442, OC_ROOT_REF },
+    { (void*)&v443, 7 },
+    { (void*)&v445, OC_ROOT_REF },
+    { (void*)&v446, 7 },
+    { (void*)&v452, OC_ROOT_REF },
+    { (void*)&v460, 7 },
+    { (void*)&v471, 7 },
+    { (void*)&v476, 7 },
+    { (void*)&v477, 7 },
+    { (void*)&v478, 7 },
+    { (void*)&v479, 7 },
+    { (void*)&v482, 7 },
+    { (void*)&v483, 7 },
+    { (void*)&v485, OC_ROOT_REF },
+    { (void*)&v487, OC_ROOT_REF },
+    { (void*)&v488, OC_ROOT_REF },
+    { (void*)&v489, 7 },
+    { (void*)&v490, 7 },
+    { (void*)&v491, 7 },
+    { (void*)&v493, OC_ROOT_REF },
+    { (void*)&v495, OC_ROOT_REF },
+    { (void*)&v496, 7 },
+  };
+  oc_root_frame __oc_rf;
+  oc_root_push(&__oc_rf, __oc_roots, 302);
+  v0 = a0;
+  v2 = &((main__mod_driver_fn_Options*)v0)->profile_set;
+  v1 = *(bool*)v2;
+  v3 = (bool)(!v1);
+  if (v3) {
+    goto b1;
+  } else {
+    goto b3;
+  }
+b1:;
+  v4 = &((main__mod_driver_fn_Options*)v0)->profile_name;
+  v5 = ((oc_str){ "dev", 3 });
+  *(oc_str*)v4 = v5;
+  goto b3;
+b3:;
+  v7 = &((main__mod_driver_fn_Options*)v0)->cmd;
+  v6 = *(oc_str*)v7;
+  v8 = main__mod_driver_fn_is_supported(v6);
+  v9 = (bool)(!v8);
+  if (v9) {
+    goto b4;
+  } else {
+    goto b6;
+  }
+b4:;
+  v10 = ((oc_str){ "ocelot: unsupported command `", 29 });
+  v12 = &((main__mod_driver_fn_Options*)v0)->cmd;
+  v11 = *(oc_str*)v12;
+  v13 = oc_str_concat(v10, v11);
+  v14 = ((oc_str){ "`", 1 });
+  v15 = oc_str_concat(v13, v14);
+  v459 = oc_stdio_ewriteln(v15);
+  v17 = (int32_t)2;
+  oc_root_pop(&__oc_rf);
+  return v17;
+b6:;
+  v20 = &((main__mod_driver_fn_Options*)v0)->cmd;
+  v19 = *(oc_str*)v20;
+  v21 = ((oc_str){ "build", 5 });
+  v22 = oc_str_eq(v19, v21);
+  v23 = (bool)(!v22);
+  if (v23) {
+    goto b8;
+  } else {
+    goto b7;
+  }
+b7:;
+  v25 = &((main__mod_driver_fn_Options*)v0)->file;
+  v24 = *(oc_str*)v25;
+  v26 = ((oc_str){ "", 0 });
+  v27 = oc_str_eq(v24, v26);
+  v29 = v27;
+  goto b9;
+b8:;
+  v28 = true;
+  v29 = v28;
+  goto b9;
+b9:;
+  v18 = v29;
+  if (v18) {
+    goto b10;
+  } else {
+    goto b12;
+  }
+b10:;
+  v32 = &((main__mod_driver_fn_Options*)v0)->file;
+  v31 = *(oc_str*)v32;
+  v30 = v31;
+  v33 = ((oc_str){ "", 0 });
+  v34 = oc_str_eq(v30, v33);
+  if (v34) {
+    goto b13;
+  } else {
+    goto b15;
+  }
+b12:;
+  v128 = &((main__mod_driver_fn_Options*)v0)->file;
+  v127 = *(oc_str*)v128;
+  v129 = ((oc_str){ "", 0 });
+  v130 = oc_str_eq(v127, v129);
+  if (v130) {
+    goto b47;
+  } else {
+    goto b49;
+  }
+b13:;
+  v460 = oc_fs_cwd();
+  v30 = v460;
+  goto b15;
+b15:;
+  v36 = main__mod_package_fn_discover(v30);
+  v35 = v36;
+  v38 = &((main__mod_package_fn_Lookup*)v35)->err;
+  v37 = *(oc_str*)v38;
+  v39 = ((oc_str){ "", 0 });
+  v40 = oc_str_eq(v37, v39);
+  v41 = (bool)(!v40);
+  if (v41) {
+    goto b16;
+  } else {
+    goto b18;
+  }
+b16:;
+  v42 = ((oc_str){ "ocelot: ", 8 });
+  v44 = &((main__mod_package_fn_Lookup*)v35)->err;
+  v43 = *(oc_str*)v44;
+  v45 = oc_str_concat(v42, v43);
+  v462 = oc_stdio_ewriteln(v45);
+  v47 = (int32_t)2;
+  oc_root_pop(&__oc_rf);
+  return v47;
+b18:;
+  v49 = &((main__mod_package_fn_Lookup*)v35)->project;
+  v48 = *(main__mod_package_fn_Project**)v49;
+  v50 = (main__mod_package_fn_Project*)0;
+  v51 = (v48 != v50);
+  if (v51) {
+    goto b19;
+  } else {
+    goto b12;
+  }
+b19:;
+  v53 = &((main__mod_package_fn_Lookup*)v35)->project;
+  v52 = *(main__mod_package_fn_Project**)v53;
+  v55 = &((main__mod_package_fn_Project*)v52)->manifest;
+  v54 = *(main__mod_manifest_fn_Manifest**)v55;
+  v56 = main__mod_manifest_fn_check_version(v54);
+  v57 = v56.tag;
+  v58 = (int32_t)0;
+  v59 = (v57 == v58);
+  if (v59) {
+    goto b23;
+  } else {
+    goto b24;
+  }
+b22:;
+  v73 = main__mod_package_fn_ensure_project_dependencies(v52);
+  v74 = v73.tag;
+  v75 = (int32_t)0;
+  v76 = (v74 == v75);
+  if (v76) {
+    goto b31;
+  } else {
+    goto b32;
+  }
+b23:;
+  v60 = v56.value.v0;
+  goto b22;
+b24:;
+  v61 = v56.tag;
+  v62 = (int32_t)1;
+  v63 = (v61 == v62);
+  if (v63) {
+    goto b25;
+  } else {
+    goto b22;
+  }
+b25:;
+  v64 = v56.value.v1;
+  v65 = v64.tag;
+  v66 = (int32_t)0;
+  v67 = (v65 == v66);
+  if (v67) {
+    goto b28;
+  } else {
+    goto b22;
+  }
+b28:;
+  v68 = v64.value.v0;
+  v69 = ((oc_str){ "ocelot: ", 8 });
+  v70 = oc_str_concat(v69, v68);
+  v464 = oc_stdio_ewriteln(v70);
+  v72 = (int32_t)2;
+  oc_root_pop(&__oc_rf);
+  return v72;
+b30:;
+  v90 = main__mod_package_fn_discover(v30);
+  v35 = v90;
+  v92 = &((main__mod_package_fn_Lookup*)v35)->err;
+  v91 = *(oc_str*)v92;
+  v93 = ((oc_str){ "", 0 });
+  v94 = oc_str_eq(v91, v93);
+  v95 = (bool)(!v94);
+  if (v95) {
+    goto b38;
+  } else {
+    goto b40;
+  }
+b31:;
+  v77 = v73.value.v0;
+  goto b30;
+b32:;
+  v78 = v73.tag;
+  v79 = (int32_t)1;
+  v80 = (v78 == v79);
+  if (v80) {
+    goto b33;
+  } else {
+    goto b30;
+  }
+b33:;
+  v81 = v73.value.v1;
+  v82 = v81.tag;
+  v83 = (int32_t)0;
+  v84 = (v82 == v83);
+  if (v84) {
+    goto b36;
+  } else {
+    goto b30;
+  }
+b36:;
+  v85 = v81.value.v0;
+  v86 = ((oc_str){ "ocelot: ", 8 });
+  v87 = oc_str_concat(v86, v85);
+  v466 = oc_stdio_ewriteln(v87);
+  v89 = (int32_t)2;
+  oc_root_pop(&__oc_rf);
+  return v89;
+b38:;
+  v96 = ((oc_str){ "ocelot: ", 8 });
+  v98 = &((main__mod_package_fn_Lookup*)v35)->err;
+  v97 = *(oc_str*)v98;
+  v99 = oc_str_concat(v96, v97);
+  v468 = oc_stdio_ewriteln(v99);
+  v101 = (int32_t)2;
+  oc_root_pop(&__oc_rf);
+  return v101;
+b40:;
+  v102 = &((main__mod_driver_fn_Options*)v0)->project;
+  v104 = &((main__mod_package_fn_Lookup*)v35)->project;
+  v103 = *(main__mod_package_fn_Project**)v104;
+  *(main__mod_package_fn_Project**)v102 = v103;
+  v106 = &((main__mod_driver_fn_Options*)v0)->file;
+  v105 = *(oc_str*)v106;
+  v107 = ((oc_str){ "", 0 });
+  v108 = oc_str_eq(v105, v107);
+  if (v108) {
+    goto b41;
+  } else {
+    goto b12;
+  }
+b41:;
+  v109 = &((main__mod_driver_fn_Options*)v0)->file;
+  v111 = &((main__mod_driver_fn_Options*)v0)->project;
+  v110 = *(main__mod_package_fn_Project**)v111;
+  v112 = main__mod_package_fn_entry_path(v110);
+  *(oc_str*)v109 = v112;
+  v114 = &((main__mod_driver_fn_Options*)v0)->file;
+  v113 = *(oc_str*)v114;
+  v115 = ((oc_str){ "", 0 });
+  v116 = oc_str_eq(v113, v115);
+  if (v116) {
+    goto b44;
+  } else {
+    goto b12;
+  }
+b44:;
+  v117 = ((oc_str){ "ocelot: no entry file found in ", 31 });
+  v119 = &((main__mod_driver_fn_Options*)v0)->project;
+  v118 = *(main__mod_package_fn_Project**)v119;
+  v121 = &((main__mod_package_fn_Project*)v118)->root;
+  v120 = *(oc_str*)v121;
+  v122 = oc_str_concat(v117, v120);
+  v123 = ((oc_str){ "; set `[package] entry` or create src/main.oc", 45 });
+  v124 = oc_str_concat(v122, v123);
+  v470 = oc_stdio_ewriteln(v124);
+  v126 = (int32_t)2;
+  oc_root_pop(&__oc_rf);
+  return v126;
+b47:;
+  v471 = ((oc_str){ "usage: ocelot [command] [flags] [file.oc]\n\n commands:\n     jit             compile quickly and run the ocelot program (default)\n     run             compile and run the ocelot program\n     build           build the program into an executable\n     test            compile and run all `test` blocks\n     prof            compile, run and profile every function\n     emit-c          emit the generated code for the program\n     emit-ir         emit the generated IR code for the program\n     ast             show the parsed syntax tree of the program\n     explain         explain a given error message, or list every error code\n     fmt             format a source file, a directory in place, or stdin with `-`\n     lint            report non-critical lint findings as JSON\n     doc             write HTML documentation for a file or directory\n     ref             write the Ocelot language reference to the current directory\n     lsp             run the language server over stdin/stdout\n     doctor          show detailed environment and toolchain information\n     init [dir]      create ocelot.toml and a starter source file\n     add <url>       add a dependency, or `add ext <url>` for a C/C++/Obj-C package\n     remove <name>   remove a dependency by its base name\n     restore         restore every dependency from its VCS\n     upgrade <name>  re-resolve a dependency and update ocelot.lock\n\n package flags:\n     -rev:<rev>      pin a dependency to a revision, branch, or commit\n     -tag:<tag>      pin a dependency to a tag\n     -vcs:<name>     VCS for an add: git, hg, svn, or veins\n     -profile:name   build profile: dev or release (dev by default)\n     -opt[:0-3]      optimization level; default 0, bare `-opt` means 2\n     -native         add -march=native to the C compiler\n     -name:name      package name for `init`\n     -version:ver    package version for `init`\n     -type:kind      package type for `init`: binary or library\n     -license:spdx   package license for `init`\n     -author:text    package author for `init` (repeatable)\n     -entry:path     entry source file for `init`\n     -ocelot:ver     exact Ocelot version pin for `init`\n     -ocelot-min:ver minimum Ocelot version for `init`\n\n flags:\n     -o:file         the output file; `-o -` also writes to stdout\n     -cc:compiler    the compiler to use for the generated code\n     -l:library      link an extra system library (for example `-l:curl`)\n     -target:os/arch the target os/architecture\n     -src-target:t   cross-compile via C source for target os.arch\n     -threads:b/e    the threading backend\n     -parallel:n     run test files in parallel (default: CPU count)\n     -deterministic  static chunking and ordered combination\n     -gc-verify      enable gc verification\n     -prof           instrument functions for profiling\n     -diag:fmt       format of the diagnostics\n     -ascii          force non-unicode, ascii output of diagnostics\n     -color:mode     enable color or not\n     -errtrace       show error traces or not\n     -werror         promote warnings to errors\n     -keep           keep the generated code\n     -w              write fmt output back to the source file\n     -fix            apply lint fixes in place\n     -md             also write Markdown documentation\n     -v              show the Ocelot version and git commit\n     -vv, -vvv       show compiler stage progress\n        ", 3391 });
+  v498 = oc_stdio_ewriteln(v471);
+  v132 = ((oc_str){ "ocelot: no input file", 21 });
+  v475 = oc_stdio_ewriteln(v132);
+  v134 = (int32_t)2;
+  oc_root_pop(&__oc_rf);
+  return v134;
+b49:;
+  v136 = &((main__mod_driver_fn_Options*)v0)->cmd;
+  v135 = *(oc_str*)v136;
+  v137 = ((oc_str){ "build", 5 });
+  v138 = oc_str_eq(v135, v137);
+  if (v138) {
+    goto b50;
+  } else {
+    goto b51;
+  }
+b50:;
+  v140 = &((main__mod_driver_fn_Options*)v0)->output;
+  v139 = *(oc_str*)v140;
+  v141 = ((oc_str){ "", 0 });
+  v142 = oc_str_eq(v139, v141);
+  v144 = v142;
+  goto b52;
+b51:;
+  v143 = false;
+  v144 = v143;
+  goto b52;
+b52:;
+  if (v144) {
+    goto b53;
+  } else {
+    goto b54;
+  }
+b53:;
+  v146 = &((main__mod_driver_fn_Options*)v0)->project;
+  v145 = *(main__mod_package_fn_Project**)v146;
+  v147 = (main__mod_package_fn_Project*)0;
+  v148 = (v145 != v147);
+  v150 = v148;
+  goto b55;
+b54:;
+  v149 = false;
+  v150 = v149;
+  goto b55;
+b55:;
+  if (v150) {
+    goto b56;
+  } else {
+    goto b58;
+  }
+b56:;
+  v152 = &((main__mod_driver_fn_Options*)v0)->project;
+  v151 = *(main__mod_package_fn_Project**)v152;
+  v154 = &((main__mod_package_fn_Project*)v151)->manifest;
+  v153 = *(main__mod_manifest_fn_Manifest**)v154;
+  v156 = &((main__mod_driver_fn_Options*)v0)->target_os;
+  v155 = *(oc_str*)v156;
+  v157 = main__mod_manifest_fn_executable_name(v153, v155);
+  v158 = &((main__mod_driver_fn_Options*)v0)->output;
+  v160 = &((main__mod_driver_fn_Options*)v0)->project;
+  v159 = *(main__mod_package_fn_Project**)v160;
+  v162 = &((main__mod_package_fn_Project*)v159)->root;
+  v161 = *(oc_str*)v162;
+  v163 = ((oc_str){ "target", 6 });
+  v476 = main__mod_path_fn_join(v161, v163);
+  v165 = &((main__mod_driver_fn_Options*)v0)->profile_name;
+  v164 = *(oc_str*)v165;
+  v477 = main__mod_path_fn_join(v476, v164);
+  v167 = &((main__mod_driver_fn_Options*)v0)->target_os;
+  v166 = *(oc_str*)v167;
+  v169 = &((main__mod_driver_fn_Options*)v0)->target_arch;
+  v168 = *(oc_str*)v169;
+  v170 = main__mod_package_fn_target_dir_name(v166, v168);
+  v478 = main__mod_path_fn_join(v170, v157);
+  v479 = main__mod_path_fn_join(v477, v478);
+  *(oc_str*)v158 = v479;
+  goto b58;
+b58:;
+  v172 = (main__mod_manifest_fn_Manifest*)0;
+  v171 = v172;
+  v174 = &((main__mod_driver_fn_Options*)v0)->project;
+  v173 = *(main__mod_package_fn_Project**)v174;
+  v175 = (main__mod_package_fn_Project*)0;
+  v176 = (v173 != v175);
+  if (v176) {
+    goto b59;
+  } else {
+    goto b61;
+  }
+b59:;
+  v178 = &((main__mod_driver_fn_Options*)v0)->project;
+  v177 = *(main__mod_package_fn_Project**)v178;
+  v180 = &((main__mod_package_fn_Project*)v177)->manifest;
+  v179 = *(main__mod_manifest_fn_Manifest**)v180;
+  v171 = v179;
+  goto b61;
+b61:;
+  v182 = &((main__mod_driver_fn_Options*)v0)->profile_name;
+  v181 = *(oc_str*)v182;
+  v184 = &((main__mod_driver_fn_Options*)v0)->cc;
+  v183 = *(oc_str*)v184;
+  v186 = &((main__mod_driver_fn_Options*)v0)->cc_set;
+  v185 = *(bool*)v186;
+  v188 = &((main__mod_driver_fn_Options*)v0)->opt;
+  v187 = *(int32_t*)v188;
+  v190 = &((main__mod_driver_fn_Options*)v0)->opt_set;
+  v189 = *(bool*)v190;
+  v192 = &((main__mod_driver_fn_Options*)v0)->native;
+  v191 = *(bool*)v192;
+  v194 = &((main__mod_driver_fn_Options*)v0)->profile_set;
+  v193 = *(bool*)v194;
+  v195 = main__mod_manifest_fn_resolve_build_settings(v171, v181, v183, v185, v187, v189, v191, v193);
+  v197 = (main__mod_manifest_fn_BuildSettings*)0;
+  v196 = v197;
+  v198 = v195.tag;
+  v199 = (int32_t)0;
+  v200 = (v198 == v199);
+  if (v200) {
+    goto b63;
+  } else {
+    goto b64;
+  }
+b62:;
+  v215 = &((main__mod_manifest_fn_BuildSettings*)v196)->opt;
+  v214 = *(int32_t*)v215;
+  v216 = (int32_t)3;
+  v217 = (v214 >= v216);
+  if (v217) {
+    goto b71;
+  } else {
+    goto b72;
+  }
+b63:;
+  v201 = v195.value.v0;
+  v196 = v201;
+  goto b62;
+b64:;
+  v202 = v195.tag;
+  v203 = (int32_t)1;
+  v204 = (v202 == v203);
+  if (v204) {
+    goto b66;
+  } else {
+    goto b62;
+  }
+b66:;
+  v205 = v195.value.v1;
+  v206 = v205.tag;
+  v207 = (int32_t)0;
+  v208 = (v206 == v207);
+  if (v208) {
+    goto b69;
+  } else {
+    goto b62;
+  }
+b69:;
+  v209 = v205.value.v0;
+  v210 = ((oc_str){ "ocelot: ", 8 });
+  v211 = oc_str_concat(v210, v209);
+  v481 = oc_stdio_ewriteln(v211);
+  v213 = (int32_t)2;
+  oc_root_pop(&__oc_rf);
+  return v213;
+b71:;
+  v219 = &((main__mod_manifest_fn_BuildSettings*)v196)->native;
+  v218 = *(bool*)v219;
+  v220 = (bool)(!v218);
+  v222 = v220;
+  goto b73;
+b72:;
+  v221 = false;
+  v222 = v221;
+  goto b73;
+b73:;
+  if (v222) {
+    goto b74;
+  } else {
+    goto b75;
+  }
+b74:;
+  v224 = &((main__mod_manifest_fn_BuildSettings*)v196)->cc;
+  v223 = *(oc_str*)v224;
+  v225 = ((oc_str){ "gcc", 3 });
+  v226 = oc_str_eq(v223, v225);
+  v228 = v226;
+  goto b76;
+b75:;
+  v227 = false;
+  v228 = v227;
+  goto b76;
+b76:;
+  if (v228) {
+    goto b77;
+  } else {
+    goto b78;
+  }
+b77:;
+  v230 = &((main__mod_driver_fn_Options*)v0)->target_os;
+  v229 = *(oc_str*)v230;
+  v482 = ((oc_str){ "darwin", 6 });
+  v231 = oc_str_eq(v229, v482);
+  v233 = v231;
+  goto b79;
+b78:;
+  v232 = false;
+  v233 = v232;
+  goto b79;
+b79:;
+  if (v233) {
+    goto b80;
+  } else {
+    goto b81;
+  }
+b80:;
+  v235 = &((main__mod_driver_fn_Options*)v0)->target_arch;
+  v234 = *(oc_str*)v235;
+  v483 = ((oc_str){ "arm64", 5 });
+  v236 = oc_str_eq(v234, v483);
+  v238 = v236;
+  goto b82;
+b81:;
+  v237 = false;
+  v238 = v237;
+  goto b82;
+b82:;
+  if (v238) {
+    goto b83;
+  } else {
+    goto b85;
+  }
+b83:;
+  v239 = &((main__mod_manifest_fn_BuildSettings*)v196)->native;
+  v240 = true;
+  *(bool*)v239 = v240;
+  v242 = &((main__mod_manifest_fn_BuildSettings*)v196)->cflags;
+  v241 = *(oc_vec**)v242;
+  v243 = ((oc_str){ "-march=native", 13 });
+  if (v241->len == v241->cap) oc_vec_push(v241, (const void *)&v243, sizeof(oc_str)); else ((oc_str*)((char*)v241->data + OC_HEADER_SIZE))[v241->len++] = v243;
+  goto b85;
+b85:;
+  v484 = (uintptr_t)0;
+  v485 = oc_vec_new(sizeof(main__mod_loader_fn_DepRoot*), 845, v484);
+  v245 = v485;
+  v247 = &((main__mod_driver_fn_Options*)v0)->project;
+  v246 = *(main__mod_package_fn_Project**)v247;
+  v248 = (main__mod_package_fn_Project*)0;
+  v249 = (v246 != v248);
+  if (v249) {
+    goto b86;
+  } else {
+    goto b88;
+  }
+b86:;
+  v251 = &((main__mod_driver_fn_Options*)v0)->project;
+  v250 = *(main__mod_package_fn_Project**)v251;
+  v252 = main__mod_package_fn_dep_roots(v250);
+  v245 = v252;
+  goto b88;
+b88:;
+  v486 = (uintptr_t)0;
+  v487 = oc_vec_new(sizeof(main__mod_diag_fn_Diagnostic*), 811, v486);
+  v488 = (main__mod_diag_fn_Diags*)oc_alloc(42);
+  v488->items = v487;
+  v253 = oc_time_monotonic_ns();
+  v254 = ((oc_str){ "load", 4 });
+  v255 = ((oc_str){ "begin", 5 });
+  v257 = &((main__mod_driver_fn_Options*)v0)->file;
+  v256 = *(oc_str*)v257;
+  (void)main__mod_driver_fn_vstage(v0, v254, v255, v256);
+  v260 = &((main__mod_driver_fn_Options*)v0)->file;
+  v259 = *(oc_str*)v260;
+  v262 = &((main__mod_driver_fn_Options*)v0)->target_os;
+  v261 = *(oc_str*)v262;
+  v264 = &((main__mod_driver_fn_Options*)v0)->target_arch;
+  v263 = *(oc_str*)v264;
+  v265 = main__mod_loader_fn_load(v259, v488, v261, v263, v245);
+  v266 = ((oc_str){ "load", 4 });
+  v267 = ((oc_str){ "end", 3 });
+  v269 = &((main__mod_loader_fn_Loaded*)v265)->paths;
+  v268 = *(oc_vec**)v269;
+  v270 = v268->len;
+  v271 = (int64_t)v270;
+  v489 = main__mod_util_fn_format_i64(v271);
+  v272 = ((oc_str){ " file(s), ", 10 });
+  v273 = oc_str_concat(v489, v272);
+  v274 = main__mod_driver_fn_elapsed(v253);
+  v275 = oc_str_concat(v273, v274);
+  (void)main__mod_driver_fn_vstage(v0, v266, v267, v275);
+  v278 = &((main__mod_loader_fn_Loaded*)v265)->paths;
+  v277 = *(oc_vec**)v278;
+  v279 = v277->len;
+  v280 = (uintptr_t)0;
+  v281 = (v279 == v280);
+  if (v281) {
+    goto b89;
+  } else {
+    goto b91;
+  }
+b89:;
+  v283 = &((main__mod_diag_fn_Diags*)v488)->items;
+  v282 = *(oc_vec**)v283;
+  v284 = v282->len;
+  v285 = (uintptr_t)0;
+  v286 = (v284 > v285);
+  if (v286) {
+    goto b92;
+  } else {
+    goto b94;
+  }
+b91:;
+  v308 = &((main__mod_driver_fn_Options*)v0)->file;
+  v307 = *(oc_str*)v308;
+  v490 = main__mod_path_fn_basename(v307);
+  v306 = v490;
+  v309 = ((oc_str){ ".", 1 });
+  v310 = main__mod_util_fn_str_index(v306, v309);
+  v311 = (int32_t)0;
+  v312 = (v310 >= v311);
+  if (v312) {
+    goto b104;
+  } else {
+    goto b106;
+  }
+b92:;
+  v288 = &((main__mod_loader_fn_Loaded*)v265)->paths;
+  v287 = *(oc_vec**)v288;
+  v290 = &((main__mod_loader_fn_Loaded*)v265)->texts;
+  v289 = *(oc_vec**)v290;
+  v292 = &((main__mod_driver_fn_Options*)v0)->diag_format;
+  v291 = *(oc_str*)v292;
+  v294 = &((main__mod_driver_fn_Options*)v0)->ascii;
+  v293 = *(bool*)v294;
+  v295 = main__mod_driver_fn_color_enabled(v0);
+  (void)main__mod_diag_fn_print_diagnostics(v488, v287, v289, v291, v293, v295);
+  goto b94;
+b94:;
+  v297 = main__mod_diag_fn_has_errors(v488);
+  if (v297) {
+    goto b96;
+  } else {
+    goto b95;
+  }
+b95:;
+  v299 = &((main__mod_driver_fn_Options*)v0)->werror;
+  v298 = *(bool*)v299;
+  if (v298) {
+    goto b97;
+  } else {
+    goto b98;
+  }
+b96:;
+  v303 = true;
+  v304 = v303;
+  goto b100;
+b97:;
+  v300 = main__mod_diag_fn_has_warnings(v488);
+  v302 = v300;
+  goto b99;
+b98:;
+  v301 = false;
+  v302 = v301;
+  goto b99;
+b99:;
+  v304 = v302;
+  goto b100;
+b100:;
+  if (v304) {
+    goto b101;
+  } else {
+    goto b91;
+  }
+b101:;
+  v305 = (int32_t)1;
+  oc_root_pop(&__oc_rf);
+  return v305;
+b104:;
+  v313 = (int32_t)0;
+  v314 = main__mod_util_fn_str_sub(v306, v313, v310);
+  v306 = v314;
+  goto b106;
+b106:;
+  v315 = ((oc_str){ "", 0 });
+  v316 = oc_str_eq(v306, v315);
+  if (v316) {
+    goto b107;
+  } else {
+    goto b109;
+  }
+b107:;
+  v317 = ((oc_str){ "program", 7 });
+  v306 = v317;
+  goto b109;
+b109:;
+  v319 = (main__mod_build_fn_BuildEnv*)0;
+  v318 = v319;
+  v321 = &((main__mod_driver_fn_Options*)v0)->project;
+  v320 = *(main__mod_package_fn_Project**)v321;
+  v322 = (main__mod_package_fn_Project*)0;
+  v323 = (v320 != v322);
+  if (v323) {
+    goto b110;
+  } else {
+    goto b112;
+  }
+b110:;
+  v325 = &((main__mod_driver_fn_Options*)v0)->project;
+  v324 = *(main__mod_package_fn_Project**)v325;
+  v327 = &((main__mod_package_fn_Project*)v324)->manifest;
+  v326 = *(main__mod_manifest_fn_Manifest**)v327;
+  v329 = &((main__mod_driver_fn_Options*)v0)->project;
+  v328 = *(main__mod_package_fn_Project**)v329;
+  v331 = &((main__mod_package_fn_Project*)v328)->root;
+  v330 = *(oc_str*)v331;
+  v333 = &((main__mod_driver_fn_Options*)v0)->target_os;
+  v332 = *(oc_str*)v333;
+  v335 = &((main__mod_driver_fn_Options*)v0)->target_arch;
+  v334 = *(oc_str*)v335;
+  v336 = main__mod_build_fn_env_new(v326, v330, v332, v334);
+  v318 = v336;
+  goto b112;
+b112:;
+  v337 = oc_time_monotonic_ns();
+  v338 = ((oc_str){ "check", 5 });
+  v339 = ((oc_str){ "begin", 5 });
+  v340 = ((oc_str){ "", 0 });
+  (void)main__mod_driver_fn_vstage(v0, v338, v339, v340);
+  v343 = &((main__mod_loader_fn_Loaded*)v265)->module;
+  v342 = *(main__mod_ast_fn_Module**)v343;
+  v345 = &((main__mod_driver_fn_Options*)v0)->target_os;
+  v344 = *(oc_str*)v345;
+  v347 = &((main__mod_driver_fn_Options*)v0)->target_arch;
+  v346 = *(oc_str*)v347;
+  v349 = &((main__mod_loader_fn_Loaded*)v265)->paths;
+  v348 = *(oc_vec**)v349;
+  v351 = &((main__mod_driver_fn_Options*)v0)->run_tests;
+  v350 = *(bool*)v351;
+  v352 = main__mod_driver_fn_color_enabled(v0);
+  v353 = main__mod_checker_fn_check(v342, v306, v344, v346, v348, v488, v350, v352, v318);
+  v354 = ((oc_str){ "check", 5 });
+  v355 = ((oc_str){ "end", 3 });
+  v357 = &((main__mod_diag_fn_Diags*)v488)->items;
+  v356 = *(oc_vec**)v357;
+  v358 = v356->len;
+  v359 = (int64_t)v358;
+  v491 = main__mod_util_fn_format_i64(v359);
+  v360 = ((oc_str){ " diagnostic(s), ", 16 });
+  v361 = oc_str_concat(v491, v360);
+  v362 = main__mod_driver_fn_elapsed(v337);
+  v363 = oc_str_concat(v361, v362);
+  (void)main__mod_driver_fn_vstage(v0, v354, v355, v363);
+  v366 = &((main__mod_diag_fn_Diags*)v488)->items;
+  v365 = *(oc_vec**)v366;
+  v367 = v365->len;
+  v368 = (uintptr_t)0;
+  v369 = (v367 > v368);
+  if (v369) {
+    goto b113;
+  } else {
+    goto b115;
+  }
+b113:;
+  v371 = &((main__mod_loader_fn_Loaded*)v265)->paths;
+  v370 = *(oc_vec**)v371;
+  v373 = &((main__mod_loader_fn_Loaded*)v265)->texts;
+  v372 = *(oc_vec**)v373;
+  v375 = &((main__mod_driver_fn_Options*)v0)->diag_format;
+  v374 = *(oc_str*)v375;
+  v377 = &((main__mod_driver_fn_Options*)v0)->ascii;
+  v376 = *(bool*)v377;
+  v378 = main__mod_driver_fn_color_enabled(v0);
+  (void)main__mod_diag_fn_print_diagnostics(v488, v370, v372, v374, v376, v378);
+  goto b115;
+b115:;
+  v380 = main__mod_diag_fn_has_errors(v488);
+  if (v380) {
+    goto b117;
+  } else {
+    goto b116;
+  }
+b116:;
+  v382 = &((main__mod_driver_fn_Options*)v0)->werror;
+  v381 = *(bool*)v382;
+  if (v381) {
+    goto b118;
+  } else {
+    goto b119;
+  }
+b117:;
+  v386 = true;
+  v387 = v386;
+  goto b121;
+b118:;
+  v383 = main__mod_diag_fn_has_warnings(v488);
+  v385 = v383;
+  goto b120;
+b119:;
+  v384 = false;
+  v385 = v384;
+  goto b120;
+b120:;
+  v387 = v385;
+  goto b121;
+b121:;
+  if (v387) {
+    goto b122;
+  } else {
+    goto b124;
+  }
+b122:;
+  v388 = (int32_t)1;
+  oc_root_pop(&__oc_rf);
+  return v388;
+b124:;
+  v389 = &((main__mod_loader_fn_Loaded*)v265)->module;
+  v390 = (main__mod_ast_fn_Module*)0;
+  *(main__mod_ast_fn_Module**)v389 = v390;
+  v391 = oc_time_monotonic_ns();
+  v392 = ((oc_str){ "lower", 5 });
+  v393 = ((oc_str){ "begin", 5 });
+  v394 = ((oc_str){ "", 0 });
+  (void)main__mod_driver_fn_vstage(v0, v392, v393, v394);
+  v396 = main__mod_ir_fn_lower_program(v353);
+  v397 = (uintptr_t)0;
+  v399 = &((main__mod_program_fn_Program*)v353)->funcs;
+  v398 = *(oc_vec**)v399;
+  v400 = v398->len;
+  v401 = v397;
+  goto b125;
+b125:;
+  v402 = (uintptr_t)1;
+  v403 = (v401 < v400);
+  if (v403) {
+    goto b126;
+  } else {
+    goto b128;
+  }
+b126:;
+  v405 = &((main__mod_program_fn_Program*)v353)->funcs;
+  v404 = *(oc_vec**)v405;
+  if (v401 >= v404->len) oc_bounds_fail();
+  v406 = ((main__mod_typed_fn_TFunction**)((char*)v404->data + OC_HEADER_SIZE))[v401];
+  v407 = &((main__mod_typed_fn_TFunction*)v406)->body;
+  v492 = (uintptr_t)0;
+  v493 = oc_vec_new(sizeof(main__mod_typed_fn_TStmt*), 864, v492);
+  *(oc_vec**)v407 = v493;
+  v409 = &((main__mod_program_fn_Program*)v353)->funcs;
+  v408 = *(oc_vec**)v409;
+  if (v401 >= v408->len) oc_bounds_fail();
+  v410 = ((main__mod_typed_fn_TFunction**)((char*)v408->data + OC_HEADER_SIZE))[v401];
+  v411 = &((main__mod_typed_fn_TFunction*)v410)->params;
+  v494 = (uintptr_t)0;
+  v495 = oc_vec_new(sizeof(main__mod_typed_fn_TParam*), 863, v494);
+  *(oc_vec**)v411 = v495;
+  v413 = &((main__mod_program_fn_Program*)v353)->funcs;
+  v412 = *(oc_vec**)v413;
+  if (v401 >= v412->len) oc_bounds_fail();
+  v414 = ((main__mod_typed_fn_TFunction**)((char*)v412->data + OC_HEADER_SIZE))[v401];
+  v415 = &((main__mod_typed_fn_TFunction*)v414)->generic_args;
+  v416 = (uintptr_t)0;
+  v417 = oc_vec_new(sizeof(int32_t), 802, v416);
+  *(oc_vec**)v415 = v417;
+  v418 = (uintptr_t)(v401 + v402);
+  v401 = v418;
+  goto b125;
+b128:;
+  v419 = ((oc_str){ "lower", 5 });
+  v420 = ((oc_str){ "end", 3 });
+  v422 = &((main__mod_ir_fn_IrModule*)v396)->funcs;
+  v421 = *(oc_vec**)v422;
+  v423 = v421->len;
+  v424 = (int64_t)v423;
+  v496 = main__mod_util_fn_format_i64(v424);
+  v425 = ((oc_str){ " function(s), ", 14 });
+  v426 = oc_str_concat(v496, v425);
+  v427 = main__mod_driver_fn_elapsed(v391);
+  v428 = oc_str_concat(v426, v427);
+  (void)main__mod_driver_fn_vstage(v0, v419, v420, v428);
+  v431 = &((main__mod_driver_fn_Options*)v0)->emit_ir;
+  v430 = *(bool*)v431;
+  if (v430) {
+    goto b129;
+  } else {
+    goto b131;
+  }
+b129:;
+  v433 = &((main__mod_program_fn_Program*)v353)->ts;
+  v432 = *(main__mod_types_fn_TypeStore**)v433;
+  v434 = main__mod_ir_fn_dump(v396, v432);
+  v497 = oc_stdio_write(v434);
+  v436 = (int32_t)0;
+  oc_root_pop(&__oc_rf);
+  return v436;
+b131:;
+  v438 = &((main__mod_loader_fn_Loaded*)v265)->paths;
+  v437 = *(oc_vec**)v438;
+  v440 = &((main__mod_loader_fn_Loaded*)v265)->texts;
+  v439 = *(oc_vec**)v440;
+  v442 = &((main__mod_driver_fn_Options*)v0)->prof;
+  v441 = *(bool*)v442;
+  v443 = main__mod_cgen_fn_emit_c(v353, v396, v437, v439, v441);
+  v445 = &((main__mod_driver_fn_Options*)v0)->src_target;
+  v444 = *(bool*)v445;
+  if (v444) {
+    goto b132;
+  } else {
+    goto b134;
+  }
+b132:;
+  v446 = main__mod_driver_fn_emit_source_bundle(v0, v353, v443);
+  v447 = main__mod_driver_fn_write_source(v0, v446);
+  v448 = (bool)(!v447);
+  if (v448) {
+    goto b135;
+  } else {
+    goto b137;
+  }
+b134:;
+  v452 = &((main__mod_driver_fn_Options*)v0)->emit_c;
+  v451 = *(bool*)v452;
+  if (v451) {
+    goto b138;
+  } else {
+    goto b140;
+  }
+b135:;
+  v449 = (int32_t)1;
+  oc_root_pop(&__oc_rf);
+  return v449;
+b137:;
+  v450 = (int32_t)0;
+  oc_root_pop(&__oc_rf);
+  return v450;
+b138:;
+  v453 = main__mod_driver_fn_write_source(v0, v443);
+  v454 = (bool)(!v453);
+  if (v454) {
+    goto b141;
+  } else {
+    goto b143;
+  }
+b140:;
+  v457 = main__mod_driver_fn_build(v0, v443, v196, v353);
+  oc_root_pop(&__oc_rf);
+  return v457;
+b141:;
+  v455 = (int32_t)1;
+  oc_root_pop(&__oc_rf);
+  return v455;
+b143:;
+  v456 = (int32_t)0;
+  oc_root_pop(&__oc_rf);
+  return v456;
 }
 
 static bool main__mod_driver_fn_is_supported(oc_str a0) {
@@ -402315,7 +405543,7 @@ static oc_str main__mod_package_fn_safe_component(oc_str a0) {
   oc_root_push(&__oc_rf, __oc_roots, 3);
   v0 = a0;
   v1 = (uintptr_t)0;
-  v2 = oc_vec_new(sizeof(uint8_t), 806, v1);
+  v2 = oc_vec_new(sizeof(uint8_t), 801, v1);
   v3 = oc_str_rune_len(v0);
   v4 = (uintptr_t)0;
   v5 = v4;
@@ -403295,9 +406523,9 @@ b9:;
   v29 = ((oc_str){ "c++", 3 });
   v30 = ((oc_str){ "c++", 3 });
   v31 = (uintptr_t)0;
-  v32 = oc_vec_new(sizeof(oc_str), 805, v31);
+  v32 = oc_vec_new(sizeof(oc_str), 800, v31);
   v33 = (uintptr_t)0;
-  v34 = oc_vec_new(sizeof(oc_str), 805, v33);
+  v34 = oc_vec_new(sizeof(oc_str), 800, v33);
   v35 = (int32_t)0;
   v36 = false;
   v37 = false;
@@ -405221,9 +408449,9 @@ static main__mod_loader_fn_Loaded* main__mod_loader_fn_load(oc_str a0, main__mod
   v3 = a3;
   v4 = a4;
   v5 = (uintptr_t)0;
-  v6 = oc_vec_new(sizeof(oc_str), 805, v5);
+  v6 = oc_vec_new(sizeof(oc_str), 800, v5);
   v7 = (uintptr_t)0;
-  v8 = oc_vec_new(sizeof(oc_str), 805, v7);
+  v8 = oc_vec_new(sizeof(oc_str), 800, v7);
   v9 = main__mod_loader_fn_load_impl(v0, v1, v2, v3, v4, v6, v8);
   oc_root_pop(&__oc_rf);
   return v9;
@@ -405861,11 +409089,11 @@ b26:;
   return;
 b28:;
   v83 = (uintptr_t)0;
-  v84 = oc_vec_new(sizeof(int32_t), 803, v83);
+  v84 = oc_vec_new(sizeof(int32_t), 802, v83);
   v85 = (uintptr_t)0;
-  v86 = oc_vec_new(sizeof(oc_str), 805, v85);
+  v86 = oc_vec_new(sizeof(oc_str), 800, v85);
   v87 = (uintptr_t)0;
-  v88 = oc_vec_new(sizeof(int32_t), 803, v87);
+  v88 = oc_vec_new(sizeof(int32_t), 802, v87);
   v89 = main__mod_checker_fn_instantiate_fn(v0, v4, v84, v86, v88);
   v90 = (int32_t)0;
   v91 = (v89 >= v90);
@@ -406151,7 +409379,7 @@ static main__mod_ir_fn_IrModule* main__mod_ir_fn_lower_program(main__mod_program
   oc_root_push(&__oc_rf, __oc_roots, 49);
   v0 = a0;
   v112 = (uintptr_t)0;
-  v113 = oc_vec_new(sizeof(main__mod_typed_fn_TFunction*), 855, v112);
+  v113 = oc_vec_new(sizeof(main__mod_typed_fn_TFunction*), 853, v112);
   v1 = (uintptr_t)0;
   v3 = &((main__mod_program_fn_Program*)v0)->funcs;
   v2 = *(oc_vec**)v3;
@@ -406179,9 +409407,9 @@ b4:;
   v14 = &((main__mod_program_fn_Program*)v0)->ts;
   v13 = *(main__mod_types_fn_TypeStore**)v14;
   v15 = (uintptr_t)0;
-  v16 = oc_vec_new(sizeof(main__mod_ir_fn_Function*), 909, v15);
+  v16 = oc_vec_new(sizeof(main__mod_ir_fn_Function*), 910, v15);
   v114 = (uintptr_t)0;
-  v115 = oc_vec_new(sizeof(main__mod_types_fn_StructInfo*), 856, v114);
+  v115 = oc_vec_new(sizeof(main__mod_types_fn_StructInfo*), 854, v114);
   v18 = &((main__mod_program_fn_Program*)v0)->structs;
   v17 = *(oc_vec**)v18;
   v19 = v17->len;
@@ -406193,7 +409421,7 @@ b4:;
   v21->extra_structs = v115;
   v21->next_struct_id = v20;
   v22 = (uintptr_t)0;
-  v23 = oc_vec_new(sizeof(main__mod_ir_fn_Function*), 909, v22);
+  v23 = oc_vec_new(sizeof(main__mod_ir_fn_Function*), 910, v22);
   v24 = (uintptr_t)0;
   v25 = v113->len;
   v26 = v24;
@@ -406559,11 +409787,11 @@ static main__mod_ir_fn_Function* main__mod_ir_fn_lower_function(main__mod_ir_fn_
   v16 = main__mod_util_fn_imap_new();
   v17 = false;
   v18 = (uintptr_t)0;
-  v19 = oc_vec_new(sizeof(main__mod_ir_fn_LoopCtx*), 910, v18);
+  v19 = oc_vec_new(sizeof(main__mod_ir_fn_LoopCtx*), 911, v18);
   v20 = (uintptr_t)0;
-  v21 = oc_vec_new(sizeof(main__mod_ir_fn_DeferEntry*), 911, v20);
+  v21 = oc_vec_new(sizeof(main__mod_ir_fn_DeferEntry*), 912, v20);
   v22 = (uintptr_t)0;
-  v23 = oc_vec_new(sizeof(main__mod_ir_fn_DeferScope*), 912, v22);
+  v23 = oc_vec_new(sizeof(main__mod_ir_fn_DeferScope*), 913, v22);
   v24 = false;
   v25 = (int32_t)-1;
   v26 = (int32_t)-1;
@@ -406697,13 +409925,13 @@ static main__mod_ir_fn_Function* main__mod_ir_fn_function_new(oc_str a0, oc_str 
   v1 = a1;
   v2 = a2;
   v3 = (uintptr_t)0;
-  v4 = oc_vec_new(sizeof(int32_t), 803, v3);
+  v4 = oc_vec_new(sizeof(int32_t), 802, v3);
   v5 = false;
   v6 = false;
   v7 = (uintptr_t)0;
-  v8 = oc_vec_new(sizeof(main__mod_ir_fn_Block*), 913, v7);
+  v8 = oc_vec_new(sizeof(main__mod_ir_fn_Block*), 914, v7);
   v9 = (uintptr_t)0;
-  v10 = oc_vec_new(sizeof(int32_t), 803, v9);
+  v10 = oc_vec_new(sizeof(int32_t), 802, v9);
   v11 = (int32_t)0;
   v12 = (main__mod_ir_fn_Function*)oc_alloc(202);
   v12->name = v0;
@@ -406742,7 +409970,7 @@ static main__mod_ir_fn_Block* main__mod_ir_fn_block_new(void) {
   oc_root_frame __oc_rf;
   oc_root_push(&__oc_rf, __oc_roots, 4);
   v0 = (uintptr_t)0;
-  v1 = oc_vec_new(sizeof(main__mod_ir_fn_Inst*), 914, v0);
+  v1 = oc_vec_new(sizeof(main__mod_ir_fn_Inst*), 915, v0);
   v2 = (main__mod_ir_fn_TermKind)3;
   v3 = main__mod_ir_fn_term_new(v2);
   v4 = (main__mod_ir_fn_Block*)oc_alloc(203);
@@ -406956,9 +410184,9 @@ static main__mod_ir_fn_Inst* main__mod_ir_fn_inst_new(main__mod_ir_fn_IrTag a0) 
   v6 = (int32_t)-1;
   v7 = (int32_t)-1;
   v8 = (uintptr_t)0;
-  v9 = oc_vec_new(sizeof(int32_t), 803, v8);
+  v9 = oc_vec_new(sizeof(int32_t), 802, v8);
   v10 = (uintptr_t)0;
-  v11 = oc_vec_new(sizeof(int32_t), 803, v10);
+  v11 = oc_vec_new(sizeof(int32_t), 802, v10);
   v12 = (int32_t)-1;
   v13 = (int32_t)-1;
   v14 = (main__mod_typed_fn_TargetKind)0;
@@ -407282,7 +410510,7 @@ static oc_vec* main__mod_ir_fn_clone_defer_entries(oc_vec* a0) {
   oc_root_push(&__oc_rf, __oc_roots, 3);
   v0 = a0;
   v1 = (uintptr_t)0;
-  v2 = oc_vec_new(sizeof(main__mod_ir_fn_DeferEntry*), 911, v1);
+  v2 = oc_vec_new(sizeof(main__mod_ir_fn_DeferEntry*), 912, v1);
   v3 = (uintptr_t)0;
   v4 = v0->len;
   v5 = v3;
@@ -407330,7 +410558,7 @@ static oc_vec* main__mod_ir_fn_clone_defer_scopes(oc_vec* a0) {
   oc_root_push(&__oc_rf, __oc_roots, 3);
   v0 = a0;
   v1 = (uintptr_t)0;
-  v2 = oc_vec_new(sizeof(main__mod_ir_fn_DeferScope*), 912, v1);
+  v2 = oc_vec_new(sizeof(main__mod_ir_fn_DeferScope*), 913, v1);
   v3 = (uintptr_t)0;
   v4 = v0->len;
   v5 = v3;
@@ -408287,7 +411515,7 @@ b60:;
   }
 b62:;
   v160 = (uintptr_t)0;
-  v161 = oc_vec_new(sizeof(int32_t), 803, v160);
+  v161 = oc_vec_new(sizeof(int32_t), 802, v160);
   v162 = (uintptr_t)0;
   v164 = &((main__mod_typed_fn_TStmt*)v1)->fsp_args;
   v163 = *(oc_vec**)v164;
@@ -413209,7 +416437,7 @@ b94:;
   return v341;
 b96:;
   v342 = (uintptr_t)0;
-  v343 = oc_vec_new(sizeof(int32_t), 803, v342);
+  v343 = oc_vec_new(sizeof(int32_t), 802, v342);
   v344 = (uintptr_t)0;
   v346 = &((main__mod_typed_fn_TExpr*)v1)->list;
   v345 = *(oc_vec**)v346;
@@ -413305,7 +416533,7 @@ b107:;
   v400 = *(main__mod_typed_fn_TExpr**)v401;
   v402 = main__mod_ir_fn_lower_expr(v0, v400);
   v403 = (uintptr_t)0;
-  v404 = oc_vec_new(sizeof(int32_t), 803, v403);
+  v404 = oc_vec_new(sizeof(int32_t), 802, v403);
   v405 = (uintptr_t)0;
   v407 = &((main__mod_typed_fn_TExpr*)v1)->list;
   v406 = *(oc_vec**)v407;
@@ -415242,7 +418470,7 @@ b295:;
   }
 b296:;
   v1591 = (uintptr_t)0;
-  v1592 = oc_vec_new(sizeof(int32_t), 803, v1591);
+  v1592 = oc_vec_new(sizeof(int32_t), 802, v1591);
   v1593 = (uintptr_t)0;
   v1595 = &((main__mod_typed_fn_TExpr*)v1)->list;
   v1594 = *(oc_vec**)v1595;
@@ -415296,7 +418524,7 @@ b302:;
   return v1608;
 b303:;
   v1621 = (uintptr_t)0;
-  v1622 = oc_vec_new(sizeof(int32_t), 803, v1621);
+  v1622 = oc_vec_new(sizeof(int32_t), 802, v1621);
   v1623 = (uintptr_t)0;
   v1625 = &((main__mod_typed_fn_TExpr*)v1)->list;
   v1624 = *(oc_vec**)v1625;
@@ -416303,7 +419531,7 @@ static oc_vec* main__mod_ir_fn_vec2(int32_t a0, int32_t a1) {
   v0 = a0;
   v1 = a1;
   v2 = (uintptr_t)0;
-  v3 = oc_vec_new(sizeof(int32_t), 803, v2);
+  v3 = oc_vec_new(sizeof(int32_t), 802, v2);
   if (v3->len == v3->cap) oc_vec_push(v3, (const void *)&v0, sizeof(int32_t)); else ((int32_t*)((char*)v3->data + OC_HEADER_SIZE))[v3->len++] = v0;
   if (v3->len == v3->cap) oc_vec_push(v3, (const void *)&v1, sizeof(int32_t)); else ((int32_t*)((char*)v3->data + OC_HEADER_SIZE))[v3->len++] = v1;
   oc_root_pop(&__oc_rf);
@@ -416830,7 +420058,7 @@ static int32_t main__mod_ir_fn_lower_builtin(main__mod_ir_fn_Builder* a0, main__
   v0 = a0;
   v1 = a1;
   v2 = (uintptr_t)0;
-  v3 = oc_vec_new(sizeof(int32_t), 803, v2);
+  v3 = oc_vec_new(sizeof(int32_t), 802, v2);
   v4 = (uintptr_t)0;
   v6 = &((main__mod_typed_fn_TExpr*)v1)->list;
   v5 = *(oc_vec**)v6;
@@ -417515,7 +420743,7 @@ static oc_vec* main__mod_ir_fn_vec1i(int32_t a0) {
   oc_root_push(&__oc_rf, __oc_roots, 1);
   v0 = a0;
   v1 = (uintptr_t)0;
-  v2 = oc_vec_new(sizeof(int32_t), 803, v1);
+  v2 = oc_vec_new(sizeof(int32_t), 802, v1);
   if (v2->len == v2->cap) oc_vec_push(v2, (const void *)&v0, sizeof(int32_t)); else ((int32_t*)((char*)v2->data + OC_HEADER_SIZE))[v2->len++] = v0;
   oc_root_pop(&__oc_rf);
   return v2;
@@ -419783,7 +423011,7 @@ b3:;
   }
 b4:;
   v13 = (uintptr_t)0;
-  v14 = oc_vec_new(sizeof(int32_t), 803, v13);
+  v14 = oc_vec_new(sizeof(int32_t), 802, v13);
   v15 = (uintptr_t)0;
   v17 = &((main__mod_typed_fn_TExpr*)v1)->list;
   v16 = *(oc_vec**)v17;
@@ -419826,7 +423054,7 @@ b8:;
   goto b7;
 b10:;
   v28 = (uintptr_t)0;
-  v29 = oc_vec_new(sizeof(int32_t), 803, v28);
+  v29 = oc_vec_new(sizeof(int32_t), 802, v28);
   v30 = (uintptr_t)0;
   v31 = v14->len;
   v32 = v30;
@@ -419925,11 +423153,11 @@ b14:;
   v107 = main__mod_util_fn_imap_new();
   v108 = false;
   v109 = (uintptr_t)0;
-  v110 = oc_vec_new(sizeof(main__mod_ir_fn_LoopCtx*), 910, v109);
+  v110 = oc_vec_new(sizeof(main__mod_ir_fn_LoopCtx*), 911, v109);
   v111 = (uintptr_t)0;
-  v112 = oc_vec_new(sizeof(main__mod_ir_fn_DeferEntry*), 911, v111);
+  v112 = oc_vec_new(sizeof(main__mod_ir_fn_DeferEntry*), 912, v111);
   v113 = (uintptr_t)0;
-  v114 = oc_vec_new(sizeof(main__mod_ir_fn_DeferScope*), 912, v113);
+  v114 = oc_vec_new(sizeof(main__mod_ir_fn_DeferScope*), 913, v113);
   v115 = false;
   v116 = (int32_t)-1;
   v117 = (int32_t)-1;
@@ -419998,7 +423226,7 @@ b14:;
   *(int32_t*)v161 = v64;
   (void)main__mod_ir_fn_emit(v119, v147);
   v163 = (uintptr_t)0;
-  v164 = oc_vec_new(sizeof(int32_t), 803, v163);
+  v164 = oc_vec_new(sizeof(int32_t), 802, v163);
   v165 = (uintptr_t)0;
   v166 = v29->len;
   v167 = v165;
@@ -420276,7 +423504,7 @@ static int32_t main__mod_ir_fn_add_ctx_struct(main__mod_ir_fn_Lowerer* a0, oc_st
   v45 = main__mod_util_fn_format_i64(v16);
   v17 = oc_str_concat(v15, v45);
   v46 = (uintptr_t)0;
-  v47 = oc_vec_new(sizeof(main__mod_types_fn_FieldInfo*), 861, v46);
+  v47 = oc_vec_new(sizeof(main__mod_types_fn_FieldInfo*), 859, v46);
   v18 = (uintptr_t)0;
   v19 = v3->len;
   v20 = v18;
@@ -420317,7 +423545,7 @@ b4:;
   v34 = *(oc_vec**)v35;
   v36 = (int32_t)-1;
   v37 = (uintptr_t)0;
-  v38 = oc_vec_new(sizeof(int32_t), 803, v37);
+  v38 = oc_vec_new(sizeof(int32_t), 802, v37);
   v39 = (int32_t)0;
   v40 = (int32_t)0;
   v41 = (int32_t)0;
@@ -420599,7 +423827,7 @@ static void main__mod_ir_fn_run_defers_from(main__mod_ir_fn_Builder* a0, int32_t
   v0 = a0;
   v1 = a1;
   v2 = (uintptr_t)0;
-  v3 = oc_vec_new(sizeof(main__mod_ir_fn_DeferEntry*), 911, v2);
+  v3 = oc_vec_new(sizeof(main__mod_ir_fn_DeferEntry*), 912, v2);
   v4 = (uintptr_t)v1;
   v6 = &((main__mod_ir_fn_Builder*)v0)->defers;
   v5 = *(oc_vec**)v6;
@@ -420776,7 +424004,7 @@ static oc_vec* main__mod_ir_fn_sorted_keys(main__mod_util_fn_IntMap* a0) {
   oc_root_push(&__oc_rf, __oc_roots, 6);
   v0 = a0;
   v1 = (uintptr_t)0;
-  v2 = oc_vec_new(sizeof(int32_t), 803, v1);
+  v2 = oc_vec_new(sizeof(int32_t), 802, v1);
   v3 = (uintptr_t)0;
   v5 = &((main__mod_util_fn_IntMap*)v0)->keys;
   v4 = *(oc_vec**)v5;
@@ -420973,7 +424201,7 @@ b1:;
   goto b3;
 b3:;
   v12 = (uintptr_t)0;
-  v13 = oc_vec_new(sizeof(main__mod_ir_fn_DeferEntry*), 911, v12);
+  v13 = oc_vec_new(sizeof(main__mod_ir_fn_DeferEntry*), 912, v12);
   v14 = (uintptr_t)0;
   v15 = (uintptr_t)v2;
   v16 = v14;
@@ -421498,7 +424726,7 @@ static void main__mod_ir_fn_lower_par(main__mod_ir_fn_Builder* a0, main__mod_typ
   }
 b1:;
   v16 = (uintptr_t)0;
-  v17 = oc_vec_new(sizeof(int32_t), 803, v16);
+  v17 = oc_vec_new(sizeof(int32_t), 802, v16);
   v18 = (uintptr_t)0;
   v19 = v8->len;
   v20 = v18;
@@ -422779,11 +426007,11 @@ static oc_str main__mod_ir_fn_lower_outlined_par_body(main__mod_ir_fn_Builder* a
   v39 = main__mod_util_fn_imap_new();
   v40 = false;
   v41 = (uintptr_t)0;
-  v42 = oc_vec_new(sizeof(main__mod_ir_fn_LoopCtx*), 910, v41);
+  v42 = oc_vec_new(sizeof(main__mod_ir_fn_LoopCtx*), 911, v41);
   v43 = (uintptr_t)0;
-  v44 = oc_vec_new(sizeof(main__mod_ir_fn_DeferEntry*), 911, v43);
+  v44 = oc_vec_new(sizeof(main__mod_ir_fn_DeferEntry*), 912, v43);
   v45 = (uintptr_t)0;
-  v46 = oc_vec_new(sizeof(main__mod_ir_fn_DeferScope*), 912, v45);
+  v46 = oc_vec_new(sizeof(main__mod_ir_fn_DeferScope*), 913, v45);
   v47 = false;
   v48 = (int32_t)-1;
   v49 = (int32_t)-1;
@@ -423020,7 +426248,7 @@ static oc_vec* main__mod_ir_fn_vec3(int32_t a0, int32_t a1, int32_t a2) {
   v1 = a1;
   v2 = a2;
   v3 = (uintptr_t)0;
-  v4 = oc_vec_new(sizeof(int32_t), 803, v3);
+  v4 = oc_vec_new(sizeof(int32_t), 802, v3);
   if (v4->len == v4->cap) oc_vec_push(v4, (const void *)&v0, sizeof(int32_t)); else ((int32_t*)((char*)v4->data + OC_HEADER_SIZE))[v4->len++] = v0;
   if (v4->len == v4->cap) oc_vec_push(v4, (const void *)&v1, sizeof(int32_t)); else ((int32_t*)((char*)v4->data + OC_HEADER_SIZE))[v4->len++] = v1;
   if (v4->len == v4->cap) oc_vec_push(v4, (const void *)&v2, sizeof(int32_t)); else ((int32_t*)((char*)v4->data + OC_HEADER_SIZE))[v4->len++] = v2;
@@ -424131,11 +427359,11 @@ static oc_str main__mod_ir_fn_lower_outlined_reduce_body(main__mod_ir_fn_Builder
   v41 = main__mod_util_fn_imap_new();
   v42 = false;
   v43 = (uintptr_t)0;
-  v44 = oc_vec_new(sizeof(main__mod_ir_fn_LoopCtx*), 910, v43);
+  v44 = oc_vec_new(sizeof(main__mod_ir_fn_LoopCtx*), 911, v43);
   v45 = (uintptr_t)0;
-  v46 = oc_vec_new(sizeof(main__mod_ir_fn_DeferEntry*), 911, v45);
+  v46 = oc_vec_new(sizeof(main__mod_ir_fn_DeferEntry*), 912, v45);
   v47 = (uintptr_t)0;
-  v48 = oc_vec_new(sizeof(main__mod_ir_fn_DeferScope*), 912, v47);
+  v48 = oc_vec_new(sizeof(main__mod_ir_fn_DeferScope*), 913, v47);
   v49 = false;
   v50 = (int32_t)-1;
   v51 = (int32_t)-1;
@@ -424455,7 +427683,7 @@ static oc_vec* main__mod_ir_fn_vec4(int32_t a0, int32_t a1, int32_t a2, int32_t 
   v2 = a2;
   v3 = a3;
   v4 = (uintptr_t)0;
-  v5 = oc_vec_new(sizeof(int32_t), 803, v4);
+  v5 = oc_vec_new(sizeof(int32_t), 802, v4);
   if (v5->len == v5->cap) oc_vec_push(v5, (const void *)&v0, sizeof(int32_t)); else ((int32_t*)((char*)v5->data + OC_HEADER_SIZE))[v5->len++] = v0;
   if (v5->len == v5->cap) oc_vec_push(v5, (const void *)&v1, sizeof(int32_t)); else ((int32_t*)((char*)v5->data + OC_HEADER_SIZE))[v5->len++] = v1;
   if (v5->len == v5->cap) oc_vec_push(v5, (const void *)&v2, sizeof(int32_t)); else ((int32_t*)((char*)v5->data + OC_HEADER_SIZE))[v5->len++] = v2;
@@ -429202,11 +432430,11 @@ static main__mod_ir_fn_Function* main__mod_ir_fn_lower_fsp_pro(main__mod_ir_fn_L
   v11 = main__mod_util_fn_imap_new();
   v12 = false;
   v13 = (uintptr_t)0;
-  v14 = oc_vec_new(sizeof(main__mod_ir_fn_LoopCtx*), 910, v13);
+  v14 = oc_vec_new(sizeof(main__mod_ir_fn_LoopCtx*), 911, v13);
   v15 = (uintptr_t)0;
-  v16 = oc_vec_new(sizeof(main__mod_ir_fn_DeferEntry*), 911, v15);
+  v16 = oc_vec_new(sizeof(main__mod_ir_fn_DeferEntry*), 912, v15);
   v17 = (uintptr_t)0;
-  v18 = oc_vec_new(sizeof(main__mod_ir_fn_DeferScope*), 912, v17);
+  v18 = oc_vec_new(sizeof(main__mod_ir_fn_DeferScope*), 913, v17);
   v19 = false;
   v21 = &((main__mod_typed_fn_FspProInfo*)v2)->id;
   v20 = *(int32_t*)v21;
@@ -429310,7 +432538,7 @@ b8:;
   v93 = *(main__mod_util_fn_IntMap**)v94;
   v95 = main__mod_ir_fn_clone_env(v93);
   v96 = (uintptr_t)0;
-  v97 = oc_vec_new(sizeof(int32_t), 803, v96);
+  v97 = oc_vec_new(sizeof(int32_t), 802, v96);
   v98 = (uintptr_t)0;
   v100 = &((main__mod_typed_fn_FspProInfo*)v2)->states;
   v99 = *(oc_vec**)v100;
@@ -430570,7 +433798,7 @@ static void main__mod_ir_fn_lower_fsp_wait(main__mod_ir_fn_Builder* a0, main__mo
   v10 = &((main__mod_ir_fn_Lowerer*)v7)->ts;
   v9 = *(main__mod_types_fn_TypeStore**)v10;
   v11 = (uintptr_t)0;
-  v12 = oc_vec_new(sizeof(int32_t), 803, v11);
+  v12 = oc_vec_new(sizeof(int32_t), 802, v11);
   v13 = (uintptr_t)0;
   v15 = &((main__mod_typed_fn_FspWaitInfo*)v2)->recvs;
   v14 = *(oc_vec**)v15;
@@ -430603,7 +433831,7 @@ b2:;
   goto b1;
 b4:;
   v32 = (uintptr_t)0;
-  v33 = oc_vec_new(sizeof(int32_t), 803, v32);
+  v33 = oc_vec_new(sizeof(int32_t), 802, v32);
   v34 = (uintptr_t)0;
   v36 = &((main__mod_typed_fn_FspWaitInfo*)v2)->sends;
   v35 = *(oc_vec**)v36;
@@ -430632,9 +433860,9 @@ b6:;
   goto b5;
 b8:;
   v49 = (uintptr_t)0;
-  v50 = oc_vec_new(sizeof(int32_t), 803, v49);
+  v50 = oc_vec_new(sizeof(int32_t), 802, v49);
   v51 = (uintptr_t)0;
-  v52 = oc_vec_new(sizeof(int32_t), 803, v51);
+  v52 = oc_vec_new(sizeof(int32_t), 802, v51);
   v53 = (uintptr_t)0;
   v55 = &((main__mod_typed_fn_FspWaitInfo*)v2)->ignores;
   v54 = *(oc_vec**)v55;
@@ -430728,7 +433956,7 @@ b13:;
   v107 = main__mod_ir_fn_value(v0, v462);
   v108 = ((oc_str){ "oc_rt_now_ns", 12 });
   v109 = (uintptr_t)0;
-  v110 = oc_vec_new(sizeof(int32_t), 803, v109);
+  v110 = oc_vec_new(sizeof(int32_t), 802, v109);
   v463 = (main__mod_types_fn_IntKind)3;
   v464 = main__mod_types_fn_t_int(v9, v463);
   (void)main__mod_ir_fn_call_runtime(v0, v107, v108, v110, v464);
@@ -431220,7 +434448,7 @@ b44:;
   v404 = main__mod_ir_fn_value(v0, v505);
   v405 = ((oc_str){ "oc_rt_now_ns", 12 });
   v406 = (uintptr_t)0;
-  v407 = oc_vec_new(sizeof(int32_t), 803, v406);
+  v407 = oc_vec_new(sizeof(int32_t), 802, v406);
   v506 = (main__mod_types_fn_IntKind)3;
   v507 = main__mod_types_fn_t_int(v9, v506);
   (void)main__mod_ir_fn_call_runtime(v0, v404, v405, v407, v507);
@@ -431576,7 +434804,7 @@ static void main__mod_ir_fn_lower_fsp_recv_arms(main__mod_ir_fn_Builder* a0, mai
   v12 = *(int32_t*)v13;
   v11 = v12;
   v14 = (uintptr_t)0;
-  v15 = oc_vec_new(sizeof(int32_t), 803, v14);
+  v15 = oc_vec_new(sizeof(int32_t), 802, v14);
   v128 = (uintptr_t)0;
   v129 = oc_vec_new(sizeof(main__mod_typed_fn_FspArmInfo*), 876, v128);
   v16 = (uintptr_t)0;
@@ -432707,7 +435935,7 @@ b2:;
   if (v5 >= v8->len) oc_bounds_fail();
   v10 = ((main__mod_ir_fn_Block**)((char*)v8->data + OC_HEADER_SIZE))[v5];
   v11 = (uintptr_t)0;
-  v12 = oc_vec_new(sizeof(main__mod_ir_fn_Inst*), 914, v11);
+  v12 = oc_vec_new(sizeof(main__mod_ir_fn_Inst*), 915, v11);
   v13 = (uintptr_t)0;
   v15 = &((main__mod_ir_fn_Block*)v10)->insts;
   v14 = *(oc_vec**)v15;
@@ -432952,7 +436180,7 @@ b10:;
   v26 = &((main__mod_ir_fn_Block*)v24)->insts;
   v25 = *(oc_vec**)v26;
   v27 = (uintptr_t)0;
-  v28 = oc_vec_new(sizeof(main__mod_ir_fn_Inst*), 914, v27);
+  v28 = oc_vec_new(sizeof(main__mod_ir_fn_Inst*), 915, v27);
   v29 = (uintptr_t)0;
   v30 = v25->len;
   v31 = v29;
@@ -433783,7 +437011,7 @@ b3:;
   v14 = &((main__mod_ir_fn_Function*)v1)->value_tys;
   v13 = *(oc_vec**)v14;
   v15 = v13->len;
-  v16 = oc_vec_new(sizeof(int32_t), 803, v15);
+  v16 = oc_vec_new(sizeof(int32_t), 802, v15);
   v17 = (uintptr_t)0;
   v18 = v16->len;
   v19 = v17;
@@ -434382,7 +437610,7 @@ static main__mod_ir_fn_Inst* main__mod_ir_fn_clone_inst_remap(main__mod_ir_fn_In
   *(int32_t*)v23 = v26;
   v27 = &((main__mod_ir_fn_Inst*)v5)->list;
   v28 = (uintptr_t)0;
-  v29 = oc_vec_new(sizeof(int32_t), 803, v28);
+  v29 = oc_vec_new(sizeof(int32_t), 802, v28);
   *(oc_vec**)v27 = v29;
   v30 = (uintptr_t)0;
   v32 = &((main__mod_ir_fn_Inst*)v0)->list;
@@ -435262,7 +438490,7 @@ b4:;
   return;
 b6:;
   v14 = (uintptr_t)v4;
-  v15 = oc_vec_new(sizeof(int32_t), 803, v14);
+  v15 = oc_vec_new(sizeof(int32_t), 802, v14);
   v16 = (uintptr_t)0;
   v18 = &((main__mod_ir_fn_Function*)v0)->params;
   v17 = *(oc_vec**)v18;
@@ -435348,7 +438576,7 @@ b19:;
   goto b17;
 b20:;
   v73 = (uintptr_t)v4;
-  v74 = oc_vec_new(sizeof(int32_t), 803, v73);
+  v74 = oc_vec_new(sizeof(int32_t), 802, v73);
   v75 = (uintptr_t)0;
   v76 = (uintptr_t)v4;
   v77 = v75;
@@ -435626,7 +438854,7 @@ b71:;
   goto b70;
 b73:;
   v166 = (uintptr_t)v4;
-  v167 = oc_vec_new(sizeof(int32_t), 803, v166);
+  v167 = oc_vec_new(sizeof(int32_t), 802, v166);
   v168 = (uintptr_t)0;
   v169 = (uintptr_t)v4;
   v170 = v168;
@@ -435651,7 +438879,7 @@ b75:;
   goto b74;
 b77:;
   v176 = (uintptr_t)0;
-  v177 = oc_vec_new(sizeof(int32_t), 803, v176);
+  v177 = oc_vec_new(sizeof(int32_t), 802, v176);
   v179 = (int32_t)0;
   v178 = v179;
   v180 = (uintptr_t)0;
@@ -435767,7 +438995,7 @@ b92:;
   return;
 b93:;
   v228 = (uintptr_t)0;
-  v229 = oc_vec_new(sizeof(main__mod_ir_fn_Inst*), 914, v228);
+  v229 = oc_vec_new(sizeof(main__mod_ir_fn_Inst*), 915, v228);
   v230 = (uintptr_t)0;
   v232 = &((main__mod_ir_fn_Block*)v222)->insts;
   v231 = *(oc_vec**)v232;
@@ -437130,7 +440358,7 @@ static oc_vec* main__mod_ir_fn_value_assign_counts(main__mod_ir_fn_Function* a0)
   v3 = v1->len;
   v4 = (int32_t)v3;
   v5 = (uintptr_t)v4;
-  v6 = oc_vec_new(sizeof(int32_t), 803, v5);
+  v6 = oc_vec_new(sizeof(int32_t), 802, v5);
   v7 = (uintptr_t)0;
   v9 = &((main__mod_ir_fn_Function*)v0)->params;
   v8 = *(oc_vec**)v9;
@@ -437570,7 +440798,7 @@ static main__mod_ir_fn_FoldInfo* main__mod_ir_fn_fold_info_new(int32_t a0, oc_ve
   v0 = a0;
   v1 = a1;
   v2 = (uintptr_t)v0;
-  v3 = oc_vec_new(sizeof(int32_t), 803, v2);
+  v3 = oc_vec_new(sizeof(int32_t), 802, v2);
   v4 = (uintptr_t)v0;
   v5 = main__mod_ir_fn_cval_slots(v4);
   v6 = (main__mod_ir_fn_FoldInfo*)oc_alloc(211);
@@ -437603,7 +440831,7 @@ static oc_vec* main__mod_ir_fn_cval_slots(uintptr_t a0) {
   oc_root_push(&__oc_rf, __oc_roots, 2);
   v0 = a0;
   v8 = (uintptr_t)0;
-  v9 = oc_vec_new(sizeof(main__mod_consts_fn_CVal*), 858, v8);
+  v9 = oc_vec_new(sizeof(main__mod_consts_fn_CVal*), 856, v8);
   v1 = (uintptr_t)0;
   v2 = v1;
   goto b1;
@@ -443358,7 +446586,7 @@ b1:;
 b3:;
   v8 = main__mod_ir_fn_value_assign_counts(v0);
   v9 = (uintptr_t)v4;
-  v10 = oc_vec_new(sizeof(int32_t), 803, v9);
+  v10 = oc_vec_new(sizeof(int32_t), 802, v9);
   v11 = (uintptr_t)0;
   v13 = &((main__mod_ir_fn_Function*)v0)->blocks;
   v12 = *(oc_vec**)v13;
@@ -443702,7 +446930,7 @@ b59:;
   if (v148 >= v151->len) oc_bounds_fail();
   v153 = ((main__mod_ir_fn_Block**)((char*)v151->data + OC_HEADER_SIZE))[v148];
   v154 = (uintptr_t)0;
-  v155 = oc_vec_new(sizeof(main__mod_ir_fn_Inst*), 914, v154);
+  v155 = oc_vec_new(sizeof(main__mod_ir_fn_Inst*), 915, v154);
   v156 = (uintptr_t)0;
   v158 = &((main__mod_ir_fn_Block*)v153)->insts;
   v157 = *(oc_vec**)v158;
@@ -444501,7 +447729,7 @@ b9:;
   v14 = false;
   v8 = v14;
   v15 = (uintptr_t)v4;
-  v16 = oc_vec_new(sizeof(int32_t), 803, v15);
+  v16 = oc_vec_new(sizeof(int32_t), 802, v15);
   v17 = (uintptr_t)0;
   v18 = (uintptr_t)v4;
   v19 = v17;
@@ -444850,7 +448078,7 @@ b82:;
   goto b80;
 b83:;
   v152 = (uintptr_t)v4;
-  v153 = oc_vec_new(sizeof(int32_t), 803, v152);
+  v153 = oc_vec_new(sizeof(int32_t), 802, v152);
   v154 = (uintptr_t)0;
   v155 = (uintptr_t)v4;
   v156 = v154;
@@ -445690,7 +448918,7 @@ b1:;
   return;
 b3:;
   v8 = (uintptr_t)v5;
-  v9 = oc_vec_new(sizeof(oc_vec*), 853, v8);
+  v9 = oc_vec_new(sizeof(oc_vec*), 851, v8);
   v10 = (uintptr_t)0;
   v11 = (uintptr_t)v5;
   v12 = v10;
@@ -445706,7 +448934,7 @@ b4:;
 b5:;
   v15 = (uintptr_t)v12;
   v16 = (uintptr_t)0;
-  v17 = oc_vec_new(sizeof(int32_t), 803, v16);
+  v17 = oc_vec_new(sizeof(int32_t), 802, v16);
   if (v15 >= v9->len) oc_bounds_fail();
   ((oc_vec**)((char*)v9->data + OC_HEADER_SIZE))[v15] = v17;
   v18 = (uintptr_t)(v12 + v13);
@@ -445750,7 +448978,7 @@ b11:;
   v72 = main__mod_ir_fn_value_assign_counts(v0);
   v73 = main__mod_ir_fn_build_fold_info(v0, v72);
   v74 = (uintptr_t)v5;
-  v75 = oc_vec_new(sizeof(int32_t), 803, v74);
+  v75 = oc_vec_new(sizeof(int32_t), 802, v74);
   v76 = (uintptr_t)0;
   v77 = (uintptr_t)v5;
   v78 = v76;
@@ -445922,7 +449150,7 @@ b49:;
   v96 = (int32_t)v78;
   v97 = main__mod_ir_fn_reachable_without(v0, v96);
   v98 = (uintptr_t)0;
-  v99 = oc_vec_new(sizeof(int32_t), 803, v98);
+  v99 = oc_vec_new(sizeof(int32_t), 802, v98);
   v100 = (uintptr_t)0;
   v101 = v82->len;
   v102 = v100;
@@ -446253,7 +449481,7 @@ static oc_vec* main__mod_ir_fn_reachable_without(main__mod_ir_fn_Function* a0, i
   v4 = v2->len;
   v5 = (int32_t)v4;
   v6 = (uintptr_t)v5;
-  v7 = oc_vec_new(sizeof(int32_t), 803, v6);
+  v7 = oc_vec_new(sizeof(int32_t), 802, v6);
   v8 = (int32_t)0;
   v9 = (v1 == v8);
   if (v9) {
@@ -446266,7 +449494,7 @@ b1:;
   return v7;
 b3:;
   v10 = (uintptr_t)0;
-  v11 = oc_vec_new(sizeof(int32_t), 803, v10);
+  v11 = oc_vec_new(sizeof(int32_t), 802, v10);
   v12 = (uintptr_t)0;
   v13 = (int32_t)1;
   if (v12 >= v7->len) oc_bounds_fail();
@@ -446592,7 +449820,7 @@ static oc_vec* main__mod_ir_fn_loop_collect_blocks(main__mod_ir_fn_Function* a0,
   v3 = a3;
   v4 = a4;
   v5 = (uintptr_t)0;
-  v6 = oc_vec_new(sizeof(int32_t), 803, v5);
+  v6 = oc_vec_new(sizeof(int32_t), 802, v5);
   v8 = &((main__mod_ir_fn_Function*)v0)->blocks;
   v7 = *(oc_vec**)v8;
   v9 = v7->len;
@@ -446626,7 +449854,7 @@ b4:;
   ((int32_t*)((char*)v4->data + OC_HEADER_SIZE))[v19] = v20;
   if (v6->len == v6->cap) oc_vec_push(v6, (const void *)&v1, sizeof(int32_t)); else ((int32_t*)((char*)v6->data + OC_HEADER_SIZE))[v6->len++] = v1;
   v22 = (uintptr_t)0;
-  v23 = oc_vec_new(sizeof(int32_t), 803, v22);
+  v23 = oc_vec_new(sizeof(int32_t), 802, v22);
   v24 = (uintptr_t)0;
   v25 = v2->len;
   v26 = v24;
@@ -447423,13 +450651,13 @@ b1:;
   return;
 b3:;
   v12 = (uintptr_t)v9;
-  v13 = oc_vec_new(sizeof(int32_t), 803, v12);
+  v13 = oc_vec_new(sizeof(int32_t), 802, v12);
   v14 = (uintptr_t)v9;
-  v15 = oc_vec_new(sizeof(int32_t), 803, v14);
+  v15 = oc_vec_new(sizeof(int32_t), 802, v14);
   v16 = (uintptr_t)v9;
-  v17 = oc_vec_new(sizeof(int32_t), 803, v16);
+  v17 = oc_vec_new(sizeof(int32_t), 802, v16);
   v18 = (uintptr_t)0;
-  v19 = oc_vec_new(sizeof(int32_t), 803, v18);
+  v19 = oc_vec_new(sizeof(int32_t), 802, v18);
   v21 = true;
   v20 = v21;
   v22 = (uintptr_t)0;
@@ -447713,7 +450941,7 @@ b57:;
   return;
 b59:;
   v125 = (uintptr_t)0;
-  v126 = oc_vec_new(sizeof(int32_t), 803, v125);
+  v126 = oc_vec_new(sizeof(int32_t), 802, v125);
   v127 = (uintptr_t)0;
   v128 = v19->len;
   v129 = v127;
@@ -447742,9 +450970,9 @@ b62:;
   goto b60;
 b63:;
   v152 = (uintptr_t)v9;
-  v153 = oc_vec_new(sizeof(int32_t), 803, v152);
+  v153 = oc_vec_new(sizeof(int32_t), 802, v152);
   v154 = (uintptr_t)v9;
-  v155 = oc_vec_new(sizeof(int32_t), 803, v154);
+  v155 = oc_vec_new(sizeof(int32_t), 802, v154);
   v156 = (uintptr_t)0;
   v157 = (uintptr_t)v9;
   v158 = v156;
@@ -457101,7 +460329,7 @@ static oc_str main__mod_cgen_fn_emit_c(main__mod_program_fn_Program* a0, main__m
   v4 = a4;
   v5 = main__mod_cgen_fn_build_table(v0, v1);
   v6 = (uintptr_t)0;
-  v7 = oc_vec_new(sizeof(uint8_t), 806, v6);
+  v7 = oc_vec_new(sizeof(uint8_t), 801, v6);
   v8 = (main__mod_cgen_fn_Output*)oc_alloc(214);
   v8->buf = v7;
   v9 = (main__mod_cgen_fn_Context*)oc_alloc(215);
@@ -457768,7 +460996,7 @@ static main__mod_cgen_fn_TypeTable* main__mod_cgen_fn_build_table(main__mod_prog
   v0 = a0;
   v1 = a1;
   v2 = (uintptr_t)0;
-  v3 = oc_vec_new(sizeof(main__mod_cgen_fn_Desc*), 915, v2);
+  v3 = oc_vec_new(sizeof(main__mod_cgen_fn_Desc*), 916, v2);
   v4 = (int32_t)0;
   v5 = (int32_t)0;
   v6 = (int32_t)0;
@@ -457936,7 +461164,7 @@ b6:;
   goto b5;
 b8:;
   v101 = (uintptr_t)0;
-  v102 = oc_vec_new(sizeof(int32_t), 803, v101);
+  v102 = oc_vec_new(sizeof(int32_t), 802, v101);
   v103 = (uintptr_t)0;
   v105 = &((main__mod_ir_fn_IrModule*)v1)->funcs;
   v104 = *(oc_vec**)v105;
@@ -459012,7 +462240,7 @@ b8:;
   (void)main__mod_cgen_fn_line(v0, v60);
   v62 = main__mod_util_fn_imap_new();
   v63 = (uintptr_t)0;
-  v64 = oc_vec_new(sizeof(int32_t), 803, v63);
+  v64 = oc_vec_new(sizeof(int32_t), 802, v63);
   v65 = (uintptr_t)0;
   v67 = &((main__mod_program_fn_Program*)v1)->structs;
   v66 = *(oc_vec**)v67;
@@ -459410,7 +462638,7 @@ b6:;
   v11 = (int32_t)1;
   (void)main__mod_util_fn_imap_set(v2, v1, v11);
   v13 = (uintptr_t)0;
-  v14 = oc_vec_new(sizeof(int32_t), 803, v13);
+  v14 = oc_vec_new(sizeof(int32_t), 802, v13);
   (void)main__mod_cgen_fn_direct_type_deps(v0, v1, v14);
   v16 = (uintptr_t)0;
   v17 = v14->len;
@@ -463335,7 +466563,7 @@ b2:;
   if (v19 >= v22->len) oc_bounds_fail();
   v24 = ((main__mod_types_fn_StructInfo**)((char*)v22->data + OC_HEADER_SIZE))[v19];
   v25 = (uintptr_t)0;
-  v26 = oc_vec_new(sizeof(oc_str), 805, v25);
+  v26 = oc_vec_new(sizeof(oc_str), 800, v25);
   v27 = (uintptr_t)0;
   v29 = &((main__mod_types_fn_StructInfo*)v24)->fields;
   v28 = *(oc_vec**)v29;
@@ -463479,7 +466707,7 @@ b22:;
   goto b43;
 b25:;
   v94 = (uintptr_t)0;
-  v95 = oc_vec_new(sizeof(oc_str), 805, v94);
+  v95 = oc_vec_new(sizeof(oc_str), 800, v94);
   v96 = (uintptr_t)0;
   v98 = &((main__mod_types_fn_EnumInfo*)v91)->variants;
   v97 = *(oc_vec**)v98;
@@ -463632,7 +466860,7 @@ b46:;
   goto b64;
 b47:;
   v172 = (uintptr_t)0;
-  v173 = oc_vec_new(sizeof(oc_str), 805, v172);
+  v173 = oc_vec_new(sizeof(oc_str), 800, v172);
   v174 = (uintptr_t)0;
   v176 = &((main__mod_cgen_fn_Desc*)v167)->n;
   v175 = *(int32_t*)v176;
@@ -464791,7 +468019,7 @@ static void main__mod_cgen_fn_emit_array_desc(main__mod_cgen_fn_Context* a0, int
   v2 = a2;
   v3 = a3;
   v4 = (uintptr_t)0;
-  v5 = oc_vec_new(sizeof(oc_str), 805, v4);
+  v5 = oc_vec_new(sizeof(oc_str), 800, v4);
   v6 = (uintptr_t)0;
   v7 = (uintptr_t)v3;
   v8 = v6;
@@ -465950,7 +469178,7 @@ b1:;
   return;
 b3:;
   v17 = (uintptr_t)0;
-  v18 = oc_vec_new(sizeof(oc_str), 805, v17);
+  v18 = oc_vec_new(sizeof(oc_str), 800, v17);
   v19 = (uintptr_t)0;
   v21 = &((main__mod_types_fn_EnumInfo*)v7)->variants;
   v20 = *(oc_vec**)v21;
@@ -466360,7 +469588,7 @@ b5:;
   goto b3;
 b8:;
   v37 = (uintptr_t)0;
-  v38 = oc_vec_new(sizeof(oc_str), 805, v37);
+  v38 = oc_vec_new(sizeof(oc_str), 800, v37);
   v39 = (uintptr_t)0;
   v41 = &((main__mod_types_fn_StructInfo*)v7)->fields;
   v40 = *(oc_vec**)v41;
@@ -466862,7 +470090,7 @@ static oc_str main__mod_cgen_fn_ascii_lower(oc_str a0) {
   oc_root_push(&__oc_rf, __oc_roots, 3);
   v0 = a0;
   v1 = (uintptr_t)0;
-  v2 = oc_vec_new(sizeof(uint8_t), 806, v1);
+  v2 = oc_vec_new(sizeof(uint8_t), 801, v1);
   v3 = (uint8_t *)v0.ptr;
   v4 = (uintptr_t)0;
   v5 = (size_t)v0.len;
@@ -467306,7 +470534,7 @@ static oc_str main__mod_cgen_fn_escape_string(oc_str a0) {
   oc_root_push(&__oc_rf, __oc_roots, 3);
   v0 = a0;
   v1 = (uintptr_t)0;
-  v2 = oc_vec_new(sizeof(uint8_t), 806, v1);
+  v2 = oc_vec_new(sizeof(uint8_t), 801, v1);
   v3 = (uint8_t)34u;
   if (v2->len == v2->cap) oc_vec_push(v2, (const void *)&v3, sizeof(uint8_t)); else ((uint8_t*)((char*)v2->data + OC_HEADER_SIZE))[v2->len++] = v3;
   v5 = (uint8_t *)v0.ptr;
@@ -468762,7 +471990,7 @@ b26:;
   goto b24;
 b27:;
   v216 = (uintptr_t)0;
-  v217 = oc_vec_new(sizeof(int32_t), 803, v216);
+  v217 = oc_vec_new(sizeof(int32_t), 802, v216);
   v218 = (uintptr_t)0;
   v220 = &((main__mod_ir_fn_Function*)v1)->next_value;
   v219 = *(int32_t*)v220;
@@ -485361,7 +488589,7 @@ static oc_str main__mod_driver_fn_emit_source_bundle(main__mod_driver_fn_Options
   v1 = a1;
   v2 = a2;
   v3 = (uintptr_t)0;
-  v4 = oc_vec_new(sizeof(uint8_t), 806, v3);
+  v4 = oc_vec_new(sizeof(uint8_t), 801, v3);
   v5 = ((oc_str){ "#if defined(_WIN32)\n#define _CRT_RAND_S\n#endif\n\n#if !defined(_WIN32)\n\n#ifndef _POSIX_C_SOURCE\n#define _POSIX_C_SOURCE 200809L\n#endif\n\n#ifndef _DEFAULT_SOURCE\n#define _DEFAULT_SOURCE 1\n#endif\n\n#if defined(__linux__)\n#ifndef _GNU_SOURCE\n#define _GNU_SOURCE 1\n#endif\n#endif\n\n#if defined(__APPLE__)\n#ifndef _DARWIN_C_SOURCE\n#define _DARWIN_C_SOURCE 1\n#endif\n#endif\n\n#endif\n\n#include <stdio.h>\n#include <stdlib.h>\n\n#if defined(_WIN32) && defined(_MSC_VER)\n#include <io.h>\n#define isatty _isatty\n#else\n#include <unistd.h>\n#endif\n#if !defined(_WIN32)\n#include <sys/resource.h>\n#endif", 576 });
   v130 = (uintptr_t)576;
   (void)oc_vec_append_bytes(v4, v5, v130);
@@ -485703,7 +488931,7 @@ static oc_str main__mod_driver_fn_strip_local_includes(oc_str a0) {
   v1 = (uint8_t)10u;
   v2 = main__mod_util_fn_str_split(v0, v1);
   v3 = (uintptr_t)0;
-  v4 = oc_vec_new(sizeof(uint8_t), 806, v3);
+  v4 = oc_vec_new(sizeof(uint8_t), 801, v3);
   v5 = (uintptr_t)0;
   v6 = v2->len;
   v7 = v5;
@@ -485843,7 +489071,7 @@ static oc_str main__mod_driver_fn_strip_bundle_program(oc_str a0) {
   v0 = a0;
   v1 = (uint8_t *)v0.ptr;
   v2 = (uintptr_t)0;
-  v3 = oc_vec_new(sizeof(uint8_t), 806, v2);
+  v3 = oc_vec_new(sizeof(uint8_t), 801, v2);
   v5 = (uintptr_t)0;
   v4 = v5;
   v6 = (uintptr_t)0;
@@ -487407,61 +490635,66 @@ static int32_t main__mod_driver_fn_build(main__mod_driver_fn_Options* a0, oc_str
   oc_str* v625;
   oc_str v626;
   bool v627;
-  int32_t v628;
-  bool v629;
-  oc_str v630;
-  int v631;
-  oc_str v632;
-  int v633;
+  bool v628;
+  bool* v629;
+  bool v630;
+  bool v631;
+  bool v632;
+  int32_t v633;
   bool v634;
-  bool* v635;
-  bool v636;
-  int v637;
-  bool v638;
-  oc_str v639;
-  bool v640;
-  int v641;
-  bool v642;
-  oc_str v643;
-  int v644;
+  oc_str v635;
+  int v636;
+  oc_str v637;
+  int v638;
+  bool v639;
+  bool* v640;
+  bool v641;
+  int v642;
+  bool v643;
+  oc_str v644;
   bool v645;
-  oc_str v646;
+  int v646;
   bool v647;
-  int v648;
-  bool v649;
-  oc_str v650;
+  oc_str v648;
+  int v649;
+  bool v650;
   oc_str v651;
-  oc_str v652;
-  oc_str v653;
-  oc_str v654;
-  bool v655;
-  int v656;
-  bool v657;
+  bool v652;
+  int v653;
+  bool v654;
+  oc_str v655;
+  oc_str v656;
+  oc_str v657;
   oc_str v658;
-  bool v659;
-  oc_str v660;
-  oc_str v661;
-  oc_str v662;
+  oc_str v659;
+  bool v660;
+  int v661;
+  bool v662;
   oc_str v663;
-  oc_str v664;
+  bool v664;
   oc_str v665;
   oc_str v666;
   oc_str v667;
   oc_str v668;
   oc_str v669;
-  int32_t v670;
+  oc_str v670;
   oc_str v671;
-  bool v672;
-  int v673;
-  bool v674;
-  oc_str v675;
+  oc_str v672;
+  oc_str v673;
+  oc_str v674;
+  int32_t v675;
   oc_str v676;
-  int32_t v677;
+  bool v677;
   int v678;
   bool v679;
   oc_str v680;
   bool v681;
-  bool v682;
+  oc_str v682;
+  int32_t v683;
+  int v684;
+  bool v685;
+  oc_str v686;
+  bool v687;
   memset((void*)&v4, 0, sizeof(v4));
   memset((void*)&v5, 0, sizeof(v5));
   memset((void*)&v7, 0, sizeof(v7));
@@ -487859,33 +491092,34 @@ static int32_t main__mod_driver_fn_build(main__mod_driver_fn_Options* a0, oc_str
   memset((void*)&v624, 0, sizeof(v624));
   v625 = 0;
   memset((void*)&v626, 0, sizeof(v626));
-  memset((void*)&v630, 0, sizeof(v630));
-  memset((void*)&v632, 0, sizeof(v632));
-  v635 = 0;
-  memset((void*)&v639, 0, sizeof(v639));
-  memset((void*)&v643, 0, sizeof(v643));
-  memset((void*)&v646, 0, sizeof(v646));
-  memset((void*)&v650, 0, sizeof(v650));
+  v629 = 0;
+  memset((void*)&v635, 0, sizeof(v635));
+  memset((void*)&v637, 0, sizeof(v637));
+  v640 = 0;
+  memset((void*)&v644, 0, sizeof(v644));
+  memset((void*)&v648, 0, sizeof(v648));
   memset((void*)&v651, 0, sizeof(v651));
-  memset((void*)&v652, 0, sizeof(v652));
-  memset((void*)&v653, 0, sizeof(v653));
-  memset((void*)&v654, 0, sizeof(v654));
+  memset((void*)&v655, 0, sizeof(v655));
+  memset((void*)&v656, 0, sizeof(v656));
+  memset((void*)&v657, 0, sizeof(v657));
   memset((void*)&v658, 0, sizeof(v658));
-  memset((void*)&v660, 0, sizeof(v660));
-  memset((void*)&v661, 0, sizeof(v661));
-  memset((void*)&v662, 0, sizeof(v662));
+  memset((void*)&v659, 0, sizeof(v659));
   memset((void*)&v663, 0, sizeof(v663));
-  memset((void*)&v664, 0, sizeof(v664));
   memset((void*)&v665, 0, sizeof(v665));
   memset((void*)&v666, 0, sizeof(v666));
   memset((void*)&v667, 0, sizeof(v667));
   memset((void*)&v668, 0, sizeof(v668));
   memset((void*)&v669, 0, sizeof(v669));
+  memset((void*)&v670, 0, sizeof(v670));
   memset((void*)&v671, 0, sizeof(v671));
-  memset((void*)&v675, 0, sizeof(v675));
+  memset((void*)&v672, 0, sizeof(v672));
+  memset((void*)&v673, 0, sizeof(v673));
+  memset((void*)&v674, 0, sizeof(v674));
   memset((void*)&v676, 0, sizeof(v676));
   memset((void*)&v680, 0, sizeof(v680));
-  oc_root_entry __oc_roots[427] = {
+  memset((void*)&v682, 0, sizeof(v682));
+  memset((void*)&v686, 0, sizeof(v686));
+  oc_root_entry __oc_roots[428] = {
     { (void*)&v0, OC_ROOT_REF },
     { (void*)&v1, 7 },
     { (void*)&v2, OC_ROOT_REF },
@@ -488287,35 +491521,36 @@ static int32_t main__mod_driver_fn_build(main__mod_driver_fn_Options* a0, oc_str
     { (void*)&v624, 7 },
     { (void*)&v625, OC_ROOT_REF },
     { (void*)&v626, 7 },
-    { (void*)&v630, 7 },
-    { (void*)&v632, 7 },
-    { (void*)&v635, OC_ROOT_REF },
-    { (void*)&v639, 7 },
-    { (void*)&v643, 7 },
-    { (void*)&v646, 7 },
-    { (void*)&v650, 7 },
+    { (void*)&v629, OC_ROOT_REF },
+    { (void*)&v635, 7 },
+    { (void*)&v637, 7 },
+    { (void*)&v640, OC_ROOT_REF },
+    { (void*)&v644, 7 },
+    { (void*)&v648, 7 },
     { (void*)&v651, 7 },
-    { (void*)&v652, 7 },
-    { (void*)&v653, 7 },
-    { (void*)&v654, 7 },
+    { (void*)&v655, 7 },
+    { (void*)&v656, 7 },
+    { (void*)&v657, 7 },
     { (void*)&v658, 7 },
-    { (void*)&v660, 7 },
-    { (void*)&v661, 7 },
-    { (void*)&v662, 7 },
+    { (void*)&v659, 7 },
     { (void*)&v663, 7 },
-    { (void*)&v664, 7 },
     { (void*)&v665, 7 },
     { (void*)&v666, 7 },
     { (void*)&v667, 7 },
     { (void*)&v668, 7 },
     { (void*)&v669, 7 },
+    { (void*)&v670, 7 },
     { (void*)&v671, 7 },
-    { (void*)&v675, 7 },
+    { (void*)&v672, 7 },
+    { (void*)&v673, 7 },
+    { (void*)&v674, 7 },
     { (void*)&v676, 7 },
     { (void*)&v680, 7 },
+    { (void*)&v682, 7 },
+    { (void*)&v686, 7 },
   };
   oc_root_frame __oc_rf;
-  oc_root_push(&__oc_rf, __oc_roots, 427);
+  oc_root_push(&__oc_rf, __oc_roots, 428);
   v0 = a0;
   v1 = a1;
   v2 = a2;
@@ -488330,7 +491565,7 @@ static int32_t main__mod_driver_fn_build(main__mod_driver_fn_Options* a0, oc_str
   }
 b1:;
   v7 = ((oc_str){ "ocelot2: cannot create temporary build directory", 48 });
-  v638 = oc_stdio_ewriteln(v7);
+  v643 = oc_stdio_ewriteln(v7);
   v9 = (int32_t)1;
   oc_root_pop(&__oc_rf);
   return v9;
@@ -488340,9 +491575,9 @@ b3:;
   v12 = ((oc_str){ "begin", 5 });
   (void)main__mod_driver_fn_vstage(v0, v11, v12, v4);
   v14 = ((oc_str){ "program.c", 9 });
-  v639 = main__mod_path_fn_join(v4, v14);
-  v640 = oc_fs_write(v639, v1);
-  v15 = (bool)(!v640);
+  v644 = main__mod_path_fn_join(v4, v14);
+  v645 = oc_fs_write(v644, v1);
+  v15 = (bool)(!v645);
   if (v15) {
     goto b4;
   } else {
@@ -488350,7 +491585,7 @@ b3:;
   }
 b4:;
   v16 = ((oc_str){ "ocelot2: cannot write generated C", 33 });
-  v642 = oc_stdio_ewriteln(v16);
+  v647 = oc_stdio_ewriteln(v16);
   v18 = (int32_t)1;
   oc_root_pop(&__oc_rf);
   return v18;
@@ -488388,9 +491623,9 @@ b10:;
   v45 = ((oc_str){ "end", 3 });
   v46 = (size_t)v1.len;
   v47 = (int64_t)v46;
-  v643 = main__mod_util_fn_format_i64(v47);
+  v648 = main__mod_util_fn_format_i64(v47);
   v48 = ((oc_str){ " bytes, ", 8 });
-  v49 = oc_str_concat(v643, v48);
+  v49 = oc_str_concat(v648, v48);
   v50 = main__mod_driver_fn_elapsed(v10);
   v51 = oc_str_concat(v49, v50);
   (void)main__mod_driver_fn_vstage(v0, v44, v45, v51);
@@ -488411,16 +491646,16 @@ b11:;
   v31 = oc_str_concat(v29, v30);
   v32 = ((oc_str){ " is not embedded", 16 });
   v33 = oc_str_concat(v31, v32);
-  v645 = oc_stdio_ewriteln(v33);
+  v650 = oc_stdio_ewriteln(v33);
   v35 = (int32_t)1;
   oc_root_pop(&__oc_rf);
   return v35;
 b13:;
   if (v22 >= v19->len) oc_bounds_fail();
   v36 = ((oc_str*)((char*)v19->data + OC_HEADER_SIZE))[v22];
-  v646 = main__mod_path_fn_join(v4, v36);
-  v647 = oc_fs_write(v646, v26);
-  v37 = (bool)(!v647);
+  v651 = main__mod_path_fn_join(v4, v36);
+  v652 = oc_fs_write(v651, v26);
+  v37 = (bool)(!v652);
   if (v37) {
     goto b14;
   } else {
@@ -488431,7 +491666,7 @@ b14:;
   if (v22 >= v19->len) oc_bounds_fail();
   v39 = ((oc_str*)((char*)v19->data + OC_HEADER_SIZE))[v22];
   v40 = oc_str_concat(v38, v39);
-  v649 = oc_stdio_ewriteln(v40);
+  v654 = oc_stdio_ewriteln(v40);
   v42 = (int32_t)1;
   oc_root_pop(&__oc_rf);
   return v42;
@@ -488613,8 +491848,8 @@ b49:;
 b50:;
   v119 = &((main__mod_driver_fn_Options*)v0)->file;
   v118 = *(oc_str*)v119;
-  v650 = main__mod_path_fn_basename(v118);
-  v117 = v650;
+  v655 = main__mod_path_fn_basename(v118);
+  v117 = v655;
   v120 = ((oc_str){ ".oc", 3 });
   v121 = main__mod_util_fn_str_index(v117, v120);
   v122 = (int32_t)0;
@@ -488642,9 +491877,9 @@ b53:;
 b55:;
   v127 = &((main__mod_driver_fn_Options*)v0)->file;
   v126 = *(oc_str*)v127;
-  v651 = main__mod_path_fn_dirname(v126);
-  v652 = main__mod_path_fn_join(v651, v117);
-  v101 = v652;
+  v656 = main__mod_path_fn_dirname(v126);
+  v657 = main__mod_path_fn_join(v656, v117);
+  v101 = v657;
   goto b46;
 b56:;
   v132 = ((oc_str){ "ocelot2-out", 11 });
@@ -488652,8 +491887,8 @@ b56:;
   goto b46;
 b57:;
   v133 = ((oc_str){ "ocelot2-out", 11 });
-  v653 = main__mod_path_fn_join(v4, v133);
-  v101 = v653;
+  v658 = main__mod_path_fn_join(v4, v133);
+  v101 = v658;
   goto b46;
 b59:;
   v138 = ((oc_str){ ".exe", 4 });
@@ -488677,9 +491912,9 @@ b62:;
   v101 = v144;
   goto b64;
 b64:;
-  v654 = main__mod_path_fn_dirname(v101);
+  v659 = main__mod_path_fn_dirname(v101);
   v145 = ((oc_str){ "", 0 });
-  v146 = oc_str_eq(v654, v145);
+  v146 = oc_str_eq(v659, v145);
   v147 = (bool)(!v146);
   if (v147) {
     goto b65;
@@ -488688,7 +491923,7 @@ b64:;
   }
 b65:;
   v148 = ((oc_str){ ".", 1 });
-  v149 = oc_str_eq(v654, v148);
+  v149 = oc_str_eq(v659, v148);
   v150 = (bool)(!v149);
   v152 = v150;
   goto b67;
@@ -488703,11 +491938,11 @@ b67:;
     goto b70;
   }
 b68:;
-  v655 = oc_fs_mkdir(v654);
+  v660 = oc_fs_mkdir(v659);
   goto b70;
 b70:;
   v154 = (uintptr_t)0;
-  v155 = oc_vec_new(sizeof(oc_str), 805, v154);
+  v155 = oc_vec_new(sizeof(oc_str), 800, v154);
   v153 = v155;
   v157 = &((main__mod_driver_fn_Options*)v0)->project;
   v156 = *(main__mod_package_fn_Project**)v157;
@@ -488782,7 +492017,7 @@ b81:;
   v180 = v176.value.v0;
   v181 = ((oc_str){ "ocelot2: ", 9 });
   v182 = oc_str_concat(v181, v180);
-  v657 = oc_stdio_ewriteln(v182);
+  v662 = oc_stdio_ewriteln(v182);
   v184 = (int32_t)1;
   oc_root_pop(&__oc_rf);
   return v184;
@@ -488823,9 +492058,9 @@ b88:;
   }
 b89:;
   v206 = ((oc_str){ "stdatomic.h", 11 });
-  v658 = main__mod_path_fn_join(v4, v206);
+  v663 = main__mod_path_fn_join(v4, v206);
   v207 = ((oc_str){ "#ifndef OC_TCC_STDATOMIC_H\n#define OC_TCC_STDATOMIC_H\n\n#ifdef __TINYC__\n#include <stdint.h>\n\n#define _Atomic\n#define _Thread_local\n\ntypedef int atomic_flag;\n#define ATOMIC_FLAG_INIT 0\n\n#define memory_order_relaxed 0\n#define memory_order_consume 1\n#define memory_order_acquire 2\n#define memory_order_release 3\n#define memory_order_acq_rel 4\n#define memory_order_seq_cst 5\n\n#define atomic_load_explicit(p, o) (*(p))\n#define atomic_load(p) (*(p))\n#define atomic_store_explicit(p, v, o) (*(p) = (v))\n#define atomic_store(p, v) (*(p) = (v))\n#define atomic_fetch_add_explicit(p, v, o) ({ __typeof__(*(p)) __oc_t = *(p); *(p) = __oc_t + (v); __oc_t; })\n#define atomic_fetch_sub_explicit(p, v, o) ({ __typeof__(*(p)) __oc_t = *(p); *(p) = __oc_t - (v); __oc_t; })\n#define atomic_fetch_or_explicit(p, v, o) ({ __typeof__(*(p)) __oc_t = *(p); *(p) = __oc_t | (v); __oc_t; })\n#define atomic_fetch_and_explicit(p, v, o) ({ __typeof__(*(p)) __oc_t = *(p); *(p) = __oc_t & (v); __oc_t; })\n#define atomic_exchange_explicit(p, v, o) ({ __typeof__(*(p)) __oc_t = *(p); *(p) = (v); __oc_t; })\n\nstatic inline int oc_tcc_cas_u32(uint32_t *p, uint32_t *e, uint32_t v)\n{\n    uint32_t t = *p;\n    if (t == *e) {\n        *p = v;\n        return 1;\n    }\n    *e = t;\n    return 0;\n}\n#define atomic_compare_exchange_strong_explicit(p, e, v, s, f) oc_tcc_cas_u32((uint32_t *)(p), (uint32_t *)(e), (uint32_t)(v))\n#define atomic_thread_fence(o) ((void)0)\n#define atomic_flag_test_and_set_explicit(f, o) ({ int __oc_t = *(f); *(f) = 1; __oc_t; })\n#define atomic_flag_clear_explicit(f, o) (*(f) = 0)\n#define atomic_flag_test_and_set(f) atomic_flag_test_and_set_explicit(f, 0)\n#define atomic_flag_clear(f) atomic_flag_clear_explicit(f, 0)\n\nstatic inline int oc_tcc_popcountll(unsigned long long x)\n{\n    int n = 0;\n    while (x) {\n        n += (int)(x & 1ull);\n        x >>= 1;\n    }\n    return n;\n}\n\nstatic inline int oc_tcc_clzll(unsigned long long x)\n{\n    int n = 0;\n    if (!x)\n        return 64;\n    while (!(x & 0x8000000000000000ull)) {\n        x <<= 1;\n        n++;\n    }\n    return n;\n}\n\n#define __builtin_popcountll(x) oc_tcc_popcountll(x)\n#define __builtin_clzll(x) oc_tcc_clzll(x)\n#define __builtin_prefetch(...) ((void)0)\n#endif\n\n#endif\n", 2218 });
-  v659 = oc_fs_write(v658, v207);
+  v664 = oc_fs_write(v663, v207);
   v208 = ((oc_str){ "tcc", 3 });
   v209 = ((oc_str){ "begin", 5 });
   (void)main__mod_driver_fn_vstage(v0, v208, v209, v202);
@@ -488838,8 +492073,8 @@ b89:;
   v218 = ((oc_str){ " -include ", 10 });
   v219 = oc_str_concat(v217, v218);
   v220 = ((oc_str){ "stdatomic.h", 11 });
-  v660 = main__mod_path_fn_join(v4, v220);
-  v221 = main__mod_driver_fn_quote(v660);
+  v665 = main__mod_path_fn_join(v4, v220);
+  v221 = main__mod_driver_fn_quote(v665);
   v222 = oc_str_concat(v219, v221);
   v223 = ((oc_str){ " -o ", 4 });
   v224 = oc_str_concat(v222, v223);
@@ -488848,37 +492083,37 @@ b89:;
   v227 = ((oc_str){ " ", 1 });
   v228 = oc_str_concat(v226, v227);
   v229 = ((oc_str){ "program.c", 9 });
-  v661 = main__mod_path_fn_join(v4, v229);
-  v230 = main__mod_driver_fn_quote(v661);
+  v666 = main__mod_path_fn_join(v4, v229);
+  v230 = main__mod_driver_fn_quote(v666);
   v231 = oc_str_concat(v228, v230);
   v232 = ((oc_str){ " ", 1 });
   v233 = oc_str_concat(v231, v232);
   v234 = ((oc_str){ "ocrt.c", 6 });
-  v662 = main__mod_path_fn_join(v4, v234);
-  v235 = main__mod_driver_fn_quote(v662);
+  v667 = main__mod_path_fn_join(v4, v234);
+  v235 = main__mod_driver_fn_quote(v667);
   v236 = oc_str_concat(v233, v235);
   v237 = ((oc_str){ " ", 1 });
   v238 = oc_str_concat(v236, v237);
-  v663 = main__mod_path_fn_join(v4, v75);
-  v239 = main__mod_driver_fn_quote(v663);
+  v668 = main__mod_path_fn_join(v4, v75);
+  v239 = main__mod_driver_fn_quote(v668);
   v240 = oc_str_concat(v238, v239);
   v241 = ((oc_str){ " ", 1 });
   v242 = oc_str_concat(v240, v241);
   v243 = ((oc_str){ "ocnet.c", 7 });
-  v664 = main__mod_path_fn_join(v4, v243);
-  v244 = main__mod_driver_fn_quote(v664);
+  v669 = main__mod_path_fn_join(v4, v243);
+  v244 = main__mod_driver_fn_quote(v669);
   v245 = oc_str_concat(v242, v244);
   v246 = ((oc_str){ " ", 1 });
   v247 = oc_str_concat(v245, v246);
   v248 = ((oc_str){ "ocos.c", 6 });
-  v665 = main__mod_path_fn_join(v4, v248);
-  v249 = main__mod_driver_fn_quote(v665);
+  v670 = main__mod_path_fn_join(v4, v248);
+  v249 = main__mod_driver_fn_quote(v670);
   v250 = oc_str_concat(v247, v249);
   v251 = ((oc_str){ " ", 1 });
   v252 = oc_str_concat(v250, v251);
   v253 = ((oc_str){ "ocenc.c", 7 });
-  v666 = main__mod_path_fn_join(v4, v253);
-  v254 = main__mod_driver_fn_quote(v666);
+  v671 = main__mod_path_fn_join(v4, v253);
+  v254 = main__mod_driver_fn_quote(v671);
   v255 = oc_str_concat(v252, v254);
   v212 = v255;
   if (v186) {
@@ -488890,8 +492125,8 @@ b92:;
   v256 = ((oc_str){ " ", 1 });
   v257 = oc_str_concat(v212, v256);
   v258 = ((oc_str){ "ochttp.c", 8 });
-  v667 = main__mod_path_fn_join(v4, v258);
-  v259 = main__mod_driver_fn_quote(v667);
+  v672 = main__mod_path_fn_join(v4, v258);
+  v259 = main__mod_driver_fn_quote(v672);
   v260 = oc_str_concat(v257, v259);
   v212 = v260;
   goto b94;
@@ -488905,8 +492140,8 @@ b95:;
   v261 = ((oc_str){ " ", 1 });
   v262 = oc_str_concat(v212, v261);
   v263 = ((oc_str){ "octls.c", 7 });
-  v668 = main__mod_path_fn_join(v4, v263);
-  v264 = main__mod_driver_fn_quote(v668);
+  v673 = main__mod_path_fn_join(v4, v263);
+  v264 = main__mod_driver_fn_quote(v673);
   v265 = oc_str_concat(v262, v264);
   v212 = v265;
   goto b97;
@@ -488920,8 +492155,8 @@ b98:;
   v266 = ((oc_str){ " ", 1 });
   v267 = oc_str_concat(v212, v266);
   v268 = ((oc_str){ "octerm.c", 8 });
-  v669 = main__mod_path_fn_join(v4, v268);
-  v269 = main__mod_driver_fn_quote(v669);
+  v674 = main__mod_path_fn_join(v4, v268);
+  v269 = main__mod_driver_fn_quote(v674);
   v270 = oc_str_concat(v267, v269);
   v212 = v270;
   goto b100;
@@ -489146,9 +492381,9 @@ b136:;
   v212 = v370;
   goto b138;
 b138:;
-  v670 = oc_process_run(v212);
+  v675 = oc_process_run(v212);
   v371 = (int32_t)0;
-  v372 = (v670 == v371);
+  v372 = (v675 == v371);
   if (v372) {
     goto b139;
   } else {
@@ -489179,13 +492414,13 @@ b141:;
   v426 = ((oc_str){ "", 0 });
   (void)main__mod_driver_fn_vstage(v0, v424, v425, v426);
   v428 = ((oc_str){ "stdatomic.h", 11 });
-  v671 = main__mod_path_fn_join(v4, v428);
-  v672 = oc_fs_remove(v671);
+  v676 = main__mod_path_fn_join(v4, v428);
+  v677 = oc_fs_remove(v676);
   v429 = ((oc_str){ "ocelot: tcc compilation failed; falling back to ", 48 });
   v431 = &((main__mod_manifest_fn_BuildSettings*)v2)->cc;
   v430 = *(oc_str*)v431;
   v432 = oc_str_concat(v429, v430);
-  v674 = oc_stdio_ewriteln(v432);
+  v679 = oc_stdio_ewriteln(v432);
   goto b88;
 b142:;
   v387 = &((main__mod_driver_fn_Options*)v0)->cmd;
@@ -489251,8 +492486,8 @@ b151:;
   v412 = ((oc_str){ "end", 3 });
   v413 = ((oc_str){ "exit ", 5 });
   v414 = (int64_t)v380;
-  v675 = main__mod_util_fn_format_i64(v414);
-  v415 = oc_str_concat(v413, v675);
+  v680 = main__mod_util_fn_format_i64(v414);
+  v415 = oc_str_concat(v413, v680);
   v416 = ((oc_str){ ", ", 2 });
   v417 = oc_str_concat(v415, v416);
   v418 = main__mod_driver_fn_elapsed(v404);
@@ -489293,8 +492528,8 @@ b159:;
   v451 = ((oc_str){ " ", 1 });
   v452 = oc_str_concat(v450, v451);
   v453 = ((oc_str){ "program.c", 9 });
-  v676 = main__mod_path_fn_join(v4, v453);
-  v454 = main__mod_driver_fn_quote(v676);
+  v682 = main__mod_path_fn_join(v4, v453);
+  v454 = main__mod_driver_fn_quote(v682);
   v455 = oc_str_concat(v452, v454);
   v439 = v455;
   v456 = (uintptr_t)0;
@@ -489544,13 +492779,13 @@ b201:;
   v569 = &((main__mod_manifest_fn_BuildSettings*)v2)->cc;
   v568 = *(oc_str*)v569;
   (void)main__mod_driver_fn_vstage(v0, v566, v567, v568);
-  v677 = oc_process_run(v439);
+  v683 = oc_process_run(v439);
   v571 = ((oc_str){ "cc", 2 });
   v572 = ((oc_str){ "end", 3 });
   v573 = main__mod_driver_fn_elapsed(v565);
   (void)main__mod_driver_fn_vstage(v0, v571, v572, v573);
   v575 = (int32_t)0;
-  v576 = (v677 != v575);
+  v576 = (v683 != v575);
   if (v576) {
     goto b202;
   } else {
@@ -489558,7 +492793,7 @@ b201:;
   }
 b202:;
   v577 = ((oc_str){ "ocelot2: C compilation failed", 29 });
-  v679 = oc_stdio_ewriteln(v577);
+  v685 = oc_stdio_ewriteln(v577);
   v579 = (int32_t)1;
   oc_root_pop(&__oc_rf);
   return v579;
@@ -489641,8 +492876,8 @@ b214:;
   v615 = ((oc_str){ "end", 3 });
   v616 = ((oc_str){ "exit ", 5 });
   v617 = (int64_t)v583;
-  v680 = main__mod_util_fn_format_i64(v617);
-  v618 = oc_str_concat(v616, v680);
+  v686 = main__mod_util_fn_format_i64(v617);
+  v618 = oc_str_concat(v616, v686);
   v619 = ((oc_str){ ", ", 2 });
   v620 = oc_str_concat(v618, v619);
   v621 = main__mod_driver_fn_elapsed(v607);
@@ -489655,170 +492890,55 @@ b214:;
   if (v627) {
     goto b217;
   } else {
-    goto b216;
+    goto b218;
   }
 b216:;
-  v635 = &((main__mod_driver_fn_Options*)v0)->keep;
-  v634 = *(bool*)v635;
-  v636 = (bool)(!v634);
-  if (v636) {
-    goto b223;
+  v640 = &((main__mod_driver_fn_Options*)v0)->keep;
+  v639 = *(bool*)v640;
+  v641 = (bool)(!v639);
+  if (v641) {
+    goto b226;
   } else {
-    goto b225;
+    goto b228;
   }
 b217:;
-  v628 = (int32_t)0;
-  v629 = (v583 == v628);
-  if (v629) {
+  v629 = &((main__mod_driver_fn_Options*)v0)->test_batch;
+  v628 = *(bool*)v629;
+  v630 = (bool)(!v628);
+  v632 = v630;
+  goto b219;
+b218:;
+  v631 = false;
+  v632 = v631;
+  goto b219;
+b219:;
+  if (v632) {
     goto b220;
   } else {
-    goto b221;
+    goto b216;
   }
 b220:;
-  v630 = ((oc_str){ "[NOTE] all tests passed", 23 });
-  (void)oc_print_str(v630);
-  goto b216;
-b221:;
-  v632 = ((oc_str){ "[NOTE] some tests failed", 24 });
-  (void)oc_print_str(v632);
-  goto b216;
+  v633 = (int32_t)0;
+  v634 = (v583 == v633);
+  if (v634) {
+    goto b223;
+  } else {
+    goto b224;
+  }
 b223:;
-  v682 = oc_fs_remove_tree(v4);
-  goto b225;
-b225:;
+  v635 = ((oc_str){ "all tests passed", 16 });
+  (void)main__mod_driver_fn_print_test_note(v0, v635);
+  goto b216;
+b224:;
+  v637 = ((oc_str){ "some tests failed", 17 });
+  (void)main__mod_driver_fn_print_test_note(v0, v637);
+  goto b216;
+b226:;
+  v687 = oc_fs_remove_tree(v4);
+  goto b228;
+b228:;
   oc_root_pop(&__oc_rf);
   return v583;
-}
-
-static oc_str main__mod_driver_fn_make_temp_build_dir(void) {
-  int64_t v0;
-  oc_str v1;
-  oc_str v2;
-  oc_str v3;
-  int32_t v4;
-  int32_t v5;
-  int32_t v6;
-  bool v7;
-  bool v8;
-  int32_t v9;
-  int32_t v10;
-  oc_str v11;
-  oc_str v12;
-  oc_str v13;
-  oc_str v14;
-  int64_t v15;
-  oc_str v16;
-  oc_str v17;
-  bool v18;
-  oc_str v19;
-  oc_str v20;
-  oc_str v21;
-  oc_str v22;
-  bool v23;
-  bool v24;
-  oc_str v25;
-  oc_str v26;
-  bool v27;
-  memset((void*)&v1, 0, sizeof(v1));
-  memset((void*)&v2, 0, sizeof(v2));
-  memset((void*)&v3, 0, sizeof(v3));
-  memset((void*)&v11, 0, sizeof(v11));
-  memset((void*)&v12, 0, sizeof(v12));
-  memset((void*)&v13, 0, sizeof(v13));
-  memset((void*)&v14, 0, sizeof(v14));
-  memset((void*)&v16, 0, sizeof(v16));
-  memset((void*)&v17, 0, sizeof(v17));
-  memset((void*)&v19, 0, sizeof(v19));
-  memset((void*)&v20, 0, sizeof(v20));
-  memset((void*)&v21, 0, sizeof(v21));
-  memset((void*)&v22, 0, sizeof(v22));
-  memset((void*)&v25, 0, sizeof(v25));
-  memset((void*)&v26, 0, sizeof(v26));
-  oc_root_entry __oc_roots[15] = {
-    { (void*)&v1, 7 },
-    { (void*)&v2, 7 },
-    { (void*)&v3, 7 },
-    { (void*)&v11, 7 },
-    { (void*)&v12, 7 },
-    { (void*)&v13, 7 },
-    { (void*)&v14, 7 },
-    { (void*)&v16, 7 },
-    { (void*)&v17, 7 },
-    { (void*)&v19, 7 },
-    { (void*)&v20, 7 },
-    { (void*)&v21, 7 },
-    { (void*)&v22, 7 },
-    { (void*)&v25, 7 },
-    { (void*)&v26, 7 },
-  };
-  oc_root_frame __oc_rf;
-  oc_root_push(&__oc_rf, __oc_roots, 15);
-  v0 = oc_time_monotonic_ns();
-  v20 = main__mod_util_fn_format_i64(v0);
-  v21 = oc_fs_temp_dir();
-  v2 = ((oc_str){ "ocelot2-", 8 });
-  v3 = oc_str_concat(v2, v20);
-  v22 = main__mod_path_fn_join(v21, v3);
-  v1 = v22;
-  v5 = (int32_t)0;
-  v4 = v5;
-  goto b1;
-b1:;
-  v6 = (int32_t)128;
-  v7 = (v4 < v6);
-  if (v7) {
-    goto b2;
-  } else {
-    goto b3;
-  }
-b2:;
-  v23 = oc_fs_exists(v1);
-  v8 = (bool)(!v23);
-  if (v8) {
-    goto b3;
-  } else {
-    goto b6;
-  }
-b3:;
-  v24 = oc_fs_exists(v1);
-  if (v24) {
-    goto b7;
-  } else {
-    goto b9;
-  }
-b6:;
-  v9 = (int32_t)1;
-  v10 = (int32_t)(v4 + v9);
-  v4 = v10;
-  v11 = ((oc_str){ "ocelot2-", 8 });
-  v12 = oc_str_concat(v11, v20);
-  v13 = ((oc_str){ "-", 1 });
-  v14 = oc_str_concat(v12, v13);
-  v15 = (int64_t)v4;
-  v25 = main__mod_util_fn_format_i64(v15);
-  v16 = oc_str_concat(v14, v25);
-  v26 = main__mod_path_fn_join(v21, v16);
-  v1 = v26;
-  goto b1;
-b7:;
-  v17 = ((oc_str){ "", 0 });
-  oc_root_pop(&__oc_rf);
-  return v17;
-b9:;
-  v27 = oc_fs_mkdir(v1);
-  v18 = (bool)(!v27);
-  if (v18) {
-    goto b10;
-  } else {
-    goto b12;
-  }
-b10:;
-  v19 = ((oc_str){ "", 0 });
-  oc_root_pop(&__oc_rf);
-  return v19;
-b12:;
-  oc_root_pop(&__oc_rf);
-  return v1;
 }
 
 static oc_vec* main__mod_driver_fn_runtime_files(void) {
@@ -489883,7 +493003,7 @@ static oc_vec* main__mod_driver_fn_runtime_files(void) {
   oc_root_frame __oc_rf;
   oc_root_push(&__oc_rf, __oc_roots, 14);
   v0 = (uintptr_t)13;
-  v1 = oc_vec_new(sizeof(oc_str), 805, v0);
+  v1 = oc_vec_new(sizeof(oc_str), 800, v0);
   v2 = ((oc_str){ "ocrt.h", 6 });
   v3 = (uintptr_t)0;
   if (v3 >= v1->len) oc_bounds_fail();
@@ -490338,7 +493458,7 @@ static main__fn_Result__vec_str__main__fn_Err main__mod_package_fn_external_link
   v3 = a3;
   v4 = a4;
   v5 = (uintptr_t)0;
-  v6 = oc_vec_new(sizeof(oc_str), 805, v5);
+  v6 = oc_vec_new(sizeof(oc_str), 800, v5);
   v8 = &((main__mod_package_fn_Project*)v0)->lock;
   v7 = *(main__mod_manifest_fn_Lockfile**)v8;
   v10 = &((main__mod_manifest_fn_Lockfile*)v7)->external;
@@ -492384,7 +495504,7 @@ static oc_str main__mod_package_fn_debug_list(oc_vec* a0) {
   oc_root_push(&__oc_rf, __oc_roots, 10);
   v0 = a0;
   v1 = (uintptr_t)0;
-  v2 = oc_vec_new(sizeof(oc_str), 805, v1);
+  v2 = oc_vec_new(sizeof(oc_str), 800, v1);
   v3 = (uintptr_t)0;
   v4 = v0->len;
   v5 = v3;
@@ -493527,7 +496647,7 @@ b19:;
   goto b21;
 b21:;
   v63 = (uintptr_t)0;
-  v64 = oc_vec_new(sizeof(oc_str), 805, v63);
+  v64 = oc_vec_new(sizeof(oc_str), 800, v63);
   v65 = (uintptr_t)0;
   v67 = &((main__mod_manifest_fn_ExternalDependency*)v2)->cflags;
   v66 = *(oc_vec**)v67;
@@ -493612,9 +496732,9 @@ b35:;
   goto b37;
 b37:;
   v97 = (uintptr_t)0;
-  v98 = oc_vec_new(sizeof(oc_str), 805, v97);
+  v98 = oc_vec_new(sizeof(oc_str), 800, v97);
   v99 = (uintptr_t)0;
-  v100 = oc_vec_new(sizeof(oc_str), 805, v99);
+  v100 = oc_vec_new(sizeof(oc_str), 800, v99);
   v101 = (uintptr_t)0;
   v103 = &((main__mod_manifest_fn_ExternalDependency*)v2)->include;
   v102 = *(oc_vec**)v103;
@@ -493644,7 +496764,7 @@ b39:;
   goto b38;
 b41:;
   v116 = (uintptr_t)0;
-  v117 = oc_vec_new(sizeof(oc_str), 805, v116);
+  v117 = oc_vec_new(sizeof(oc_str), 800, v116);
   v118 = (uintptr_t)0;
   v120 = &((main__mod_manifest_fn_ExternalDependency*)v2)->ldflags;
   v119 = *(oc_vec**)v120;
@@ -493867,7 +496987,7 @@ b60:;
   return v255;
 b62:;
   v256 = (uintptr_t)0;
-  v257 = oc_vec_new(sizeof(oc_str), 805, v256);
+  v257 = oc_vec_new(sizeof(oc_str), 800, v256);
   v258 = (uintptr_t)0;
   v259 = v242->len;
   v260 = v258;
@@ -494486,7 +497606,7 @@ static main__fn_Result__vec_str__main__fn_Err main__mod_package_fn_collect_sourc
   v0 = a0;
   v1 = a1;
   v2 = (uintptr_t)0;
-  v3 = oc_vec_new(sizeof(oc_str), 805, v2);
+  v3 = oc_vec_new(sizeof(oc_str), 800, v2);
   v4 = (uintptr_t)0;
   v5 = v1->len;
   v6 = v4;
@@ -494514,7 +497634,7 @@ b3:;
   goto b1;
 b4:;
   v36 = (uintptr_t)0;
-  v37 = oc_vec_new(sizeof(oc_str), 805, v36);
+  v37 = oc_vec_new(sizeof(oc_str), 800, v36);
   v38 = (uintptr_t)0;
   v39 = v3->len;
   v40 = v38;
@@ -494617,7 +497737,7 @@ b20:;
 b21:;
   (void)main__mod_package_fn_sort_strings(v37);
   v49 = (uintptr_t)0;
-  v50 = oc_vec_new(sizeof(oc_str), 805, v49);
+  v50 = oc_vec_new(sizeof(oc_str), 800, v49);
   v51 = (uintptr_t)0;
   v52 = v37->len;
   v53 = v51;
@@ -494886,7 +498006,7 @@ static main__mod_package_fn_DirList* main__mod_package_fn_read_dir_names(oc_str 
   oc_root_push(&__oc_rf, __oc_roots, 5);
   v0 = a0;
   v1 = (uintptr_t)0;
-  v2 = oc_vec_new(sizeof(oc_str), 805, v1);
+  v2 = oc_vec_new(sizeof(oc_str), 800, v1);
   v3 = oc_fs_list_dir(v0);
   v4 = (uint8_t**)0;
   v5 = (v3 == v4);
@@ -494959,7 +498079,7 @@ static oc_str main__mod_package_fn_cstr_to_str(uint8_t* a0) {
   oc_root_push(&__oc_rf, __oc_roots, 2);
   v0 = a0;
   v1 = (uintptr_t)0;
-  v2 = oc_vec_new(sizeof(uint8_t), 806, v1);
+  v2 = oc_vec_new(sizeof(uint8_t), 801, v1);
   v3 = main__mod_package_fn_cstr_len(v0);
   v4 = (uintptr_t)0;
   v5 = v4;
@@ -495130,7 +498250,7 @@ static oc_vec* main__mod_package_fn_pattern_components(oc_str a0) {
   v1 = ((oc_str){ "/", 1 });
   v2 = main__mod_string_fn_split(v0, v1);
   v3 = (uintptr_t)0;
-  v4 = oc_vec_new(sizeof(oc_str), 805, v3);
+  v4 = oc_vec_new(sizeof(oc_str), 800, v3);
   v5 = (uintptr_t)0;
   v6 = v2->len;
   v7 = v5;
@@ -497165,7 +500285,7 @@ static oc_vec* main__mod_driver_fn_external_dep_flags(main__mod_program_fn_Progr
   v2 = a2;
   v3 = a3;
   v4 = (uintptr_t)0;
-  v5 = oc_vec_new(sizeof(oc_str), 805, v4);
+  v5 = oc_vec_new(sizeof(oc_str), 800, v4);
   v6 = (uintptr_t)0;
   v8 = &((main__mod_program_fn_Program*)v0)->externs;
   v7 = *(oc_vec**)v8;
@@ -497757,94 +500877,6 @@ b9:;
   return v0;
 }
 
-static oc_str main__mod_driver_fn_quote(oc_str a0) {
-  oc_str v0;
-  uintptr_t v1;
-  oc_vec* v2;
-  uint8_t* v3;
-  uint8_t v4;
-  int v5;
-  uintptr_t v6;
-  uintptr_t v7;
-  uintptr_t v8;
-  uintptr_t v9;
-  bool v10;
-  uint8_t* v11;
-  uint8_t v12;
-  uint8_t v13;
-  bool v14;
-  oc_str v15;
-  int v16;
-  uint8_t* v17;
-  uint8_t v18;
-  int v19;
-  uintptr_t v20;
-  uint8_t v21;
-  int v22;
-  oc_str v23;
-  uintptr_t v24;
-  int v25;
-  v2 = 0;
-  memset((void*)&v15, 0, sizeof(v15));
-  memset((void*)&v23, 0, sizeof(v23));
-  oc_root_entry __oc_roots[4] = {
-    { (void*)&v0, 7 },
-    { (void*)&v2, OC_ROOT_REF },
-    { (void*)&v15, 7 },
-    { (void*)&v23, 7 },
-  };
-  oc_root_frame __oc_rf;
-  oc_root_push(&__oc_rf, __oc_roots, 4);
-  v0 = a0;
-  v1 = (uintptr_t)0;
-  v2 = oc_vec_new(sizeof(uint8_t), 806, v1);
-  v3 = (uint8_t *)v0.ptr;
-  v4 = (uint8_t)39u;
-  if (v2->len == v2->cap) oc_vec_push(v2, (const void *)&v4, sizeof(uint8_t)); else ((uint8_t*)((char*)v2->data + OC_HEADER_SIZE))[v2->len++] = v4;
-  v6 = (uintptr_t)0;
-  v7 = (size_t)v0.len;
-  v8 = v6;
-  goto b1;
-b1:;
-  v9 = (uintptr_t)1;
-  v10 = (v8 < v7);
-  if (v10) {
-    goto b2;
-  } else {
-    goto b4;
-  }
-b2:;
-  v11 = &((uint8_t*)v3)[v8];
-  v12 = *(uint8_t*)v11;
-  v13 = (uint8_t)39u;
-  v14 = (v12 == v13);
-  if (v14) {
-    goto b5;
-  } else {
-    goto b6;
-  }
-b3:;
-  v20 = (uintptr_t)(v8 + v9);
-  v8 = v20;
-  goto b1;
-b4:;
-  v21 = (uint8_t)39u;
-  if (v2->len == v2->cap) oc_vec_push(v2, (const void *)&v21, sizeof(uint8_t)); else ((uint8_t*)((char*)v2->data + OC_HEADER_SIZE))[v2->len++] = v21;
-  v23 = oc_vec_u8_to_str(v2);
-  oc_root_pop(&__oc_rf);
-  return v23;
-b5:;
-  v15 = ((oc_str){ "'\\''", 4 });
-  v24 = (uintptr_t)4;
-  (void)oc_vec_append_bytes(v2, v15, v24);
-  goto b3;
-b6:;
-  v17 = &((uint8_t*)v3)[v8];
-  v18 = *(uint8_t*)v17;
-  if (v2->len == v2->cap) oc_vec_push(v2, (const void *)&v18, sizeof(uint8_t)); else ((uint8_t*)((char*)v2->data + OC_HEADER_SIZE))[v2->len++] = v18;
-  goto b3;
-}
-
 static int32_t main__mod_driver_fn_run_output(oc_str a0, oc_vec* a1) {
   oc_str v0;
   oc_vec* v1;
@@ -497913,34 +500945,6 @@ b4:;
   v15 = oc_process_run(v2);
   oc_root_pop(&__oc_rf);
   return v15;
-}
-
-static bool main__mod_util_fn_remove_dir_all(oc_str a0) {
-  oc_str v0;
-  bool v1;
-  oc_root_entry __oc_roots[1] = {
-    { (void*)&v0, 7 },
-  };
-  oc_root_frame __oc_rf;
-  oc_root_push(&__oc_rf, __oc_roots, 1);
-  v0 = a0;
-  v1 = oc_fs_remove_tree(v0);
-  oc_root_pop(&__oc_rf);
-  return v1;
-}
-
-static bool main__mod_fs_fn_remove_dir_all(oc_str a0) {
-  oc_str v0;
-  bool v1;
-  oc_root_entry __oc_roots[1] = {
-    { (void*)&v0, 7 },
-  };
-  oc_root_frame __oc_rf;
-  oc_root_push(&__oc_rf, __oc_roots, 1);
-  v0 = a0;
-  v1 = oc_fs_remove_tree(v0);
-  oc_root_pop(&__oc_rf);
-  return v1;
 }
 
 static oc_vec* main__mod_driver_fn_runtime_objects(main__mod_driver_fn_Options* a0, main__mod_manifest_fn_BuildSettings* a1, oc_str a2, oc_str a3, oc_str a4, oc_vec* a5, bool a6, bool a7, bool a8) {
@@ -498612,7 +501616,7 @@ b26:;
   v212 = main__mod_path_fn_join(v88, v91);
   v213 = oc_fs_mkdir(v212);
   v92 = (uintptr_t)5;
-  v93 = oc_vec_new(sizeof(oc_str), 805, v92);
+  v93 = oc_vec_new(sizeof(oc_str), 800, v92);
   v94 = ((oc_str){ "ocrt.c", 6 });
   v95 = (uintptr_t)0;
   if (v95 >= v93->len) oc_bounds_fail();
@@ -498633,7 +501637,7 @@ b26:;
   if (v102 >= v93->len) oc_bounds_fail();
   ((oc_str*)((char*)v93->data + OC_HEADER_SIZE))[v102] = v101;
   v103 = (uintptr_t)5;
-  v104 = oc_vec_new(sizeof(oc_str), 805, v103);
+  v104 = oc_vec_new(sizeof(oc_str), 800, v103);
   v105 = ((oc_str){ "ocrt.o", 6 });
   v106 = (uintptr_t)0;
   if (v106 >= v104->len) oc_bounds_fail();
@@ -498691,7 +501695,7 @@ b33:;
   goto b35;
 b35:;
   v127 = (uintptr_t)0;
-  v128 = oc_vec_new(sizeof(oc_str), 805, v127);
+  v128 = oc_vec_new(sizeof(oc_str), 800, v127);
   v129 = oc_time_monotonic_ns();
   v214 = main__mod_util_fn_format_i64(v129);
   v130 = (uintptr_t)0;
@@ -498849,7 +501853,7 @@ b57:;
   v200 = ((oc_str){ "ocelot2: runtime compilation failed", 35 });
   v222 = oc_stdio_ewriteln(v200);
   v202 = (uintptr_t)0;
-  v203 = oc_vec_new(sizeof(oc_str), 805, v202);
+  v203 = oc_vec_new(sizeof(oc_str), 800, v202);
   oc_root_pop(&__oc_rf);
   return v203;
 b59:;
@@ -498866,7 +501870,7 @@ b60:;
   v206 = oc_str_concat(v205, v215);
   v226 = oc_stdio_ewriteln(v206);
   v208 = (uintptr_t)0;
-  v209 = oc_vec_new(sizeof(oc_str), 805, v208);
+  v209 = oc_vec_new(sizeof(oc_str), 800, v208);
   oc_root_pop(&__oc_rf);
   return v209;
 }
