@@ -337,7 +337,7 @@ fn prepare_stmts(ck ref Checker, m ref ast.Module):
 fn add_test_runner(ck ref Checker, m ref ast.Module):
     var tests = ast.item_vec()
     for i in range(m.items.len):
-        if m.items[i].tag == ast.ItemTag.Test:
+        if m.items[i].tag == ast.ItemTag.Test and m.items[i].span.file == 0:
             tests.push(m.items[i])
     if tests.len == 0:
         return

@@ -1190,8 +1190,8 @@ an extern are not visible to the purity checker and are rejected inside `pure fn
 === 6.8. Tests
 
 `test "name":` declares a run-time test. The name may be a string or a bare identifier. The body
-is an ordinary block, usually assertions. `ocelot test file.oc` runs every test in the program,
-including tests in imported modules.
+is an ordinary block, usually assertions. `ocelot test file.oc` runs every test in the file;
+tests in imported modules are not run.
 
 [source,ocelot]
 ----
