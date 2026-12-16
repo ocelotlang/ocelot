@@ -12,6 +12,7 @@ The compiler is written entirely in Ocelot itself, and the C files are all gener
 - [Standard Library Documentation](https://ocelot-lang.cc/ocelib-docs/index.html)
 - [Site](https://ocelot-lang.cc)
 - [Guide](https://www.ocelot-lang.cc/site/index.html)
+- [Discord](https://discord.gg/8RvAfyMJBs)
 
 ## Installing from source
 
