@@ -1,15 +1,17 @@
-fn main():
-    var a = vec(i32)(16384)
-    var b = vec(i32)(16384)
-    var c = vec(i32)(16384)
-    for i in range(128):
+var:
+    a = vec(i32)(16384)
+    b = vec(i32)(16384)
+    c = vec(i32)(16384)
+
+for i in range(128):
+    for j in range(128):
+        a[i * 128 + j] = (i + j) as i32
+        b[i * 128 + j] = (i - j) as i32
+for i in range(128):
+    for k in range(128):
+        var aik = a[i * 128 + k]
         for j in range(128):
-            a[i * 128 + j] = (i + j) as i32
-            b[i * 128 + j] = (i - j) as i32
-    for i in range(128):
-        for k in range(128):
-            var aik = a[i * 128 + k]
-            for j in range(128):
-                c[i * 128 + j] += aik * b[k * 128 + j]
-    print(c[0])
-    print(c[8191])
+            c[i * 128 + j] += aik * b[k * 128 + j]
+
+print(c[0])
+print(c[8191])
