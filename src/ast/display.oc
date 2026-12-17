@@ -627,6 +627,12 @@ fn expr_node(e ref ast.Expr, color bool) ref Node:
         var children = node_vec()
         children.push(labelled(color, "body", expr_node(e.a, color)))
         return branch(field_text(color, "spread"), children)
+    if e.tag == ast.ExprTag.If:
+        var children = node_vec()
+        children.push(labelled(color, "cond", expr_node(e.a, color)))
+        children.push(labelled(color, "then", expr_node(e.b, color)))
+        children.push(labelled(color, "else", expr_node(e.c, color)))
+        return branch(field_text(color, "if"), children)
     return leaf("")
 
 fn type_text(t ref ast.TypeExpr, color bool) str:

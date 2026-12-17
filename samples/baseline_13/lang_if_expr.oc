@@ -1,0 +1,47 @@
+fn mark(calls vec(i32), value i32) i32:
+    calls[0] += 1
+    return value
+
+fn classify(n i32) str:
+    return if n < 0: "negative" elif n == 0: "zero" else: "positive"
+
+fn pick(flag bool) str:
+    return if flag: "yes" else: "no"
+
+test "if expressions inline":
+    var actual = 42
+    var guess = 10
+    assert (if guess < actual: "too low" else: "too high") == "too low"
+    assert (if guess > actual: "too high" else: "too low") == "too low"
+    assert pick(true) == "yes"
+    assert pick(false) == "no"
+    assert classify(0 - 3) == "negative"
+    assert classify(0) == "zero"
+    assert classify(7) == "positive"
+
+test "if expressions nested and elif":
+    assert (if 1 > 2: "a" else: if 2 > 1: "b" else: "c") == "b"
+    assert (if 1 > 2: "a" elif 2 > 3: "b" elif 3 > 2: "c" else: "d") == "c"
+    assert (if 1 > 2: "a" elif 2 > 1: "b" else: "c") == "b"
+    assert (if 1 > 2: "a" elif 2 > 3: "b" else: "c") == "c"
+
+test "if expressions in calls, assignments, and coercions":
+    var value = if true: 10 else: 20
+    value += if false: 100 else: 5
+    assert value == 15
+    var ratio = if false: 1 else: 2.5
+    assert ratio == 2.5
+    var words = vec(str)["low", "high"]
+    var index = if true: 1 else: 0
+    assert words[index] == "high"
+    var nested = vec(i32)[if true: 1 else: 2, if false: 3 else: 4]
+    assert nested[0] + nested[1] == 5
+
+test "if expressions evaluate only one branch":
+    var calls = vec(i32)[0]
+    var chosen = if true: mark(calls, 1) else: mark(calls, 2)
+    assert chosen == 1
+    assert calls[0] == 1
+    chosen = if false: mark(calls, 3) else: mark(calls, 4)
+    assert chosen == 4
+    assert calls[0] == 2

@@ -3329,6 +3329,8 @@ fn lower_expr(b ref Builder, e ref typed.TExpr) i32:
         ins.ty = e.ty
         emit(b, ins)
         return dst
+    if e.tag == typed.TExprTag.If:
+        return lower_if_expr(b, e)
     if e.tag == typed.TExprTag.Try:
         return lower_try(b, e)
     if e.tag == typed.TExprTag.GetOption:
@@ -3559,6 +3561,41 @@ fn lower_logical(b ref Builder, op ast.Op, lhs ref typed.TExpr, rhs ref typed.TE
         br(b, join)
     switch(b, join)
     b.env = pre
+    return result
+
+fn lower_if_expr(b ref Builder, e ref typed.TExpr) i32:
+    var cond = lower_expr(b, e.a)
+    var pre = clone_env(b.env)
+    var then_b = new_block(b)
+    var else_b = new_block(b)
+    var join = new_block(b)
+    cond_br(b, cond, then_b, else_b)
+    var is_void = e.ty == types.t_void(b.l.ts)
+    var result = -1
+    if !is_void:
+        result = value(b, e.ty)
+    switch(b, then_b)
+    b.env = clone_env(pre)
+    var then_v = lower_expr(b, e.b)
+    var then_live = !b.terminated
+    if then_live:
+        if !is_void:
+            copy_to(b, result, then_v)
+        br(b, join)
+    switch(b, else_b)
+    b.env = clone_env(pre)
+    var else_v = lower_expr(b, e.c)
+    var else_live = !b.terminated
+    if else_live:
+        if !is_void:
+            copy_to(b, result, else_v)
+        br(b, join)
+    switch(b, join)
+    b.env = pre
+    if !then_live and !else_live:
+        b.terminated = true
+    if is_void:
+        return const_value(b, consts.cv_unit(), types.t_void(b.l.ts))
     return result
 
 fn lower_try(b ref Builder, e ref typed.TExpr) i32:

@@ -513,6 +513,11 @@ fn scan_expr(st ref RaceState, e ref typed.TExpr):
         scan_expr(st, e.a)
         scan_expr(st, e.b)
         return
+    if tag == typed.TExprTag.If:
+        scan_expr(st, e.a)
+        scan_expr(st, e.b)
+        scan_expr(st, e.c)
+        return
     if tag == typed.TExprTag.Call:
         for i in range(e.list.len):
             scan_expr(st, e.list[i])

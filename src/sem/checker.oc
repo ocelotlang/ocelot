@@ -1390,6 +1390,8 @@ fn coerce(ctx ref FnCtx, expr ref typed.TExpr, expected i32, sp ast.Span) ref ty
     if na.kind == types.TyKind.Infer:
         unify(ck, actual, want, sp)
         return expr
+    if na.kind == types.TyKind.Never:
+        return expr
     if na.kind == types.TyKind.Enum and nw.kind == types.TyKind.Enum and na.n != nw.n:
         var ai = ck.p.enums[na.n]
         var wi = ck.p.enums[nw.n]
@@ -1567,6 +1569,55 @@ fn check_binary(
     e.b = b
     return fold_expr(ck, e)
 
+fn if_branch_type(
+    ck    ref Checker,
+    left  ref typed.TExpr,
+    right ref typed.TExpr,
+    sp    ast.Span
+) i32:
+    var lt = resolve_ty(ck, left.ty)
+    var rt = resolve_ty(ck, right.ty)
+    var lk = types.kind(ck.ts, lt)
+    var rk = types.kind(ck.ts, rt)
+    if lk == types.TyKind.Never:
+        return rt
+    if rk == types.TyKind.Never:
+        return lt
+    if lt == rt:
+        return lt
+    if lk == types.TyKind.Infer:
+        unify(ck, lt, rt, sp)
+        return resolve_ty(ck, lt)
+    if rk == types.TyKind.Infer:
+        unify(ck, rt, lt, sp)
+        return resolve_ty(ck, rt)
+    if types.is_numeric(ck.ts, lt) and types.is_numeric(ck.ts, rt):
+        return types.common_numeric(ck.ts, lt, rt)
+    if (lk == types.TyKind.Struct and rk == types.TyKind.Struct)
+        or (lk == types.TyKind.Enum and rk == types.TyKind.Enum):
+        unify(ck, lt, rt, sp)
+        return resolve_ty(ck, lt)
+    return lt
+
+fn check_if_expr(ctx ref FnCtx, e ref ast.Expr) ref typed.TExpr:
+    var ck = ctx.ck
+    var cond = coerce(
+        ctx,
+        check_expr(ctx, e.a),
+        types.t_bool(ck.ts),
+        e.a.span
+    )
+    var then_value = check_expr(ctx, e.b)
+    var else_value = check_expr(ctx, e.c)
+    var result_ty = if_branch_type(ck, then_value, else_value, e.span)
+    then_value = coerce(ctx, then_value, result_ty, e.b.span)
+    else_value = coerce(ctx, else_value, result_ty, e.c.span)
+    var out = typed.texpr_base(typed.TExprTag.If, result_ty, e.span)
+    out.a = cond
+    out.b = then_value
+    out.c = else_value
+    return fold_expr(ck, out)
+
 fn deref_vec(ck ref Checker, ty i32) i32:
     var n = types.node(ck.ts, ty)
     if n.kind == types.TyKind.Ref:
@@ -1644,6 +1695,8 @@ fn check_expr(ctx ref FnCtx, e ref ast.Expr) ref typed.TExpr:
         return fold_expr(ck, out)
     if e.tag == ast.ExprTag.Binary:
         return check_binary(ctx, e.op, e.a, e.b, e.span)
+    if e.tag == ast.ExprTag.If:
+        return check_if_expr(ctx, e)
     if e.tag == ast.ExprTag.Call:
         return check_call(ctx, e, e.span)
     if e.tag == ast.ExprTag.Index:
@@ -5409,6 +5462,13 @@ fn interp_expr(ck ref Checker, e ref typed.TExpr, env ref CEnv) ref consts.CVal:
                 return v
             items.push(v)
         return consts.cv_list(items)
+    if e.tag == typed.TExprTag.If:
+        var cond = interp_expr(ck, e.a, env)
+        if cond == 0 as ref consts.CVal or cond.kind != consts.CValKind.Bool:
+            return 0 as ref consts.CVal
+        if cond.bval:
+            return interp_expr(ck, e.b, env)
+        return interp_expr(ck, e.c, env)
     if e.tag == typed.TExprTag.Void:
         return consts.cv_unit()
     return 0 as ref consts.CVal
@@ -8690,6 +8750,7 @@ fn future_scan_expr(ck ref Checker, e ref typed.TExpr, flow ref FutureFlow):
         return
     future_scan_expr(ck, e.a, flow)
     future_scan_expr(ck, e.b, flow)
+    future_scan_expr(ck, e.c, flow)
     for i in range(e.list.len):
         future_scan_expr(ck, e.list[i], flow)
 

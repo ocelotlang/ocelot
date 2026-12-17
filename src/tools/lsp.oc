@@ -875,6 +875,11 @@ fn walk_typed_expr(e ref typed.TExpr, p ref program.Program, idx ref TypedIndex)
         or tag == typed.TExprTag.Join:
         walk_typed_expr(e.a, p, idx)
         return
+    if tag == typed.TExprTag.If:
+        walk_typed_expr(e.a, p, idx)
+        walk_typed_expr(e.b, p, idx)
+        walk_typed_expr(e.c, p, idx)
+        return
     if tag == typed.TExprTag.Binary or tag == typed.TExprTag.Index
         or tag == typed.TExprTag.GetOption or tag == typed.TExprTag.VectorGet
         or tag == typed.TExprTag.SliceGet or tag == typed.TExprTag.AtomicStore
@@ -3841,6 +3846,14 @@ fn find_expression_in_expr(
         if left.found:
             return left
         return find_expression_in_expr(expr.b, start, end)
+    if tag == ast.ExprTag.If:
+        var cond = find_expression_in_expr(expr.a, start, end)
+        if cond.found:
+            return cond
+        var then_found = find_expression_in_expr(expr.b, start, end)
+        if then_found.found:
+            return then_found
+        return find_expression_in_expr(expr.c, start, end)
     if tag == ast.ExprTag.Call:
         var callee = find_expression_in_expr(expr.a, start, end)
         if callee.found:

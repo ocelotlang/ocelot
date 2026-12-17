@@ -481,6 +481,9 @@ fn expr_is_pure(expr ref ast.Expr) bool:
         return expr_is_pure(expr.a)
     if expr.tag == ast.ExprTag.Cast:
         return expr_is_pure(expr.a)
+    if expr.tag == ast.ExprTag.If:
+        return expr_is_pure(expr.a) and expr_is_pure(expr.b)
+            and expr_is_pure(expr.c)
     return false
 
 fn needs_parens(expr ref ast.Expr) bool:

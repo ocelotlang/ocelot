@@ -924,6 +924,10 @@ fn expr(l ref Loader, e ref ast.Expr):
     elif e.tag == ast.ExprTag.Binary:
         expr(l, e.a)
         expr(l, e.b)
+    elif e.tag == ast.ExprTag.If:
+        expr(l, e.a)
+        expr(l, e.b)
+        expr(l, e.c)
     elif e.tag == ast.ExprTag.Call:
         expr(l, e.a)
         for i in range(e.list.len):

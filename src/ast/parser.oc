@@ -2292,9 +2292,39 @@ fn parse_builtin_name(p ref Parser) str:
         name = name + "."
     return name
 
+fn parse_if_expr(p ref Parser) ref ast.Expr:
+    var start = span(p)
+    expect(p, lexer.TokenKind.KwIf, "`if`")
+    return parse_if_expr_after_keyword(p, start)
+
+fn parse_if_expr_after_keyword(p ref Parser, start ast.Span) ref ast.Expr:
+    var cond = parse_expr(p)
+    expect(p, lexer.TokenKind.Colon, "`:`")
+    var then_value = parse_expr(p)
+    var else_value = 0 as ref ast.Expr
+    if at(p, lexer.TokenKind.KwElif):
+        var elif_start = span(p)
+        bump(p)
+        else_value = parse_if_expr_after_keyword(p, elif_start)
+    elif at(p, lexer.TokenKind.KwElse):
+        bump(p)
+        expect(p, lexer.TokenKind.Colon, "`:`")
+        else_value = parse_expr(p)
+    else:
+        error_here(p, "`if` expression requires `else`")
+        else_value = ast.expr_bool(false, then_value.span)
+    return ast.expr_if(
+        cond,
+        then_value,
+        else_value,
+        ast.span_merge(start, else_value.span)
+    )
+
 fn parse_primary(p ref Parser) ref ast.Expr:
     var start = span(p)
     var k = peek_kind(p)
+    if k == lexer.TokenKind.KwIf:
+        return parse_if_expr(p)
     if k == lexer.TokenKind.Colon:
         var name = parse_builtin_name(p)
         return ast.expr_var(name, ast.span_merge(start, span(p)))

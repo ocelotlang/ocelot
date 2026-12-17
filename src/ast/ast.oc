@@ -65,6 +65,7 @@ export enum ExprTag:
     Static
     Try
     Spread
+    If
 
 export enum TypeTag:
     Name
@@ -583,6 +584,18 @@ export fn expr_listcomp(value ref Expr, var_name str, iter ref Expr, span Span) 
 export fn expr_wrap(tag ExprTag, inner ref Expr, span Span) ref Expr:
     var e = expr_base(tag, span)
     e.a = inner
+    return e
+
+export fn expr_if(
+    cond ref Expr,
+    then_value ref Expr,
+    else_value ref Expr,
+    span Span
+) ref Expr:
+    var e = expr_base(ExprTag.If, span)
+    e.a = cond
+    e.b = then_value
+    e.c = else_value
     return e
 
 export fn type_base(tag TypeTag, span Span) ref TypeExpr:
