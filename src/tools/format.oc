@@ -1519,11 +1519,12 @@ fn find_comment(line str) i32:
             elif b == 39:
                 in_char = false
         else:
-            if b == 34:
-                in_string = true
-            elif b == 39:
-                in_char = true
-            elif b == 35:
-                return i as i32
+            match b:
+                34:
+                    in_string = true
+                39:
+                    in_char = true
+                35:
+                    return i as i32
         i += 1
     return -1

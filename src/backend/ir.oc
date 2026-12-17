@@ -2053,16 +2053,17 @@ fn lower_const_list(
 fn zero(b ref Builder, ty i32) i32:
     var n = types.node(b.l.ts, ty)
     var c = consts.cv_unit()
-    if n.kind == types.TyKind.Bool:
-        c = consts.cv_bool(false)
-    elif n.kind == types.TyKind.Int:
-        c = consts.cv_int(0)
-    elif n.kind == types.TyKind.Float:
-        c = consts.cv_float(0.0)
-    elif n.kind == types.TyKind.Str:
-        c = consts.cv_str("")
-    elif n.kind == types.TyKind.Rune:
-        c = consts.cv_rune(0)
+    match n.kind:
+        Bool:
+            c = consts.cv_bool(false)
+        Int:
+            c = consts.cv_int(0)
+        Float:
+            c = consts.cv_float(0.0)
+        Str:
+            c = consts.cv_str("")
+        Rune:
+            c = consts.cv_rune(0)
     return const_value(b, c, ty)
 
 fn copy_to(b ref Builder, dst i32, src i32):
@@ -2179,83 +2180,84 @@ fn run_escaping_defers(b ref Builder, to_loop bool):
         defers_take(b, start)
 
 fn lower_stmt(b ref Builder, s ref typed.TStmt):
-    if s.tag == typed.TStmtTag.Var:
-        lower_var(b, s)
-    elif s.tag == typed.TStmtTag.Assign:
-        lower_assign(b, s)
-    elif s.tag == typed.TStmtTag.Expr:
-        lower_expr(b, s.value)
-    elif s.tag == typed.TStmtTag.Return:
-        if s.value == 0 as ref typed.TExpr:
-            run_escaping_defers(b, false)
+    match s.tag:
+        Var:
+            lower_var(b, s)
+        Assign:
+            lower_assign(b, s)
+        Expr:
+            lower_expr(b, s.value)
+        Return:
+            if s.value == 0 as ref typed.TExpr:
+                run_escaping_defers(b, false)
+                ret_none(b)
+            else:
+                var v = lower_expr(b, s.value)
+                run_escaping_defers(b, false)
+                ret_value(b, v)
+        If:
+            lower_if(b, s)
+        While:
+            lower_while(b, s)
+        ForRange:
+            lower_for(b, s)
+        Match:
+            lower_match(b, s)
+        ParFor:
+            lower_par(b, s)
+        ParBlock:
+            for i in range(s.then_body.len):
+                lower_expr(b, s.then_body[i].value)
+        With:
+            lower_with(b, s)
+        Defer:
+            b.defers.push(make DeferEntry(s.then_body))
+        Assert:
+            var cond = lower_expr(b, s.cond)
+            var ins = inst_new(IrTag.Assert)
+            ins.a = cond
+            ins.span = s.span
+            emit(b, ins)
+        Break:
+            if b.loops.len > 0:
+                var exit = b.loops[b.loops.len - 1].exit
+                run_escaping_defers(b, true)
+                br(b, exit)
+        Continue:
+            if b.loops.len > 0:
+                var cont = b.loops[b.loops.len - 1].continue_block
+                run_escaping_defers(b, true)
+                br(b, cont)
+        Go:
+            if b.fsp_pro >= 0:
+                var vals = vec(i32)(0)
+                for i in range(s.fsp_args.len):
+                    vals.push(lower_expr(b, s.fsp_args[i]))
+                var pro = b.l.p.fsp_pros[b.fsp_pro]
+                var tstate = pro.states[s.fsp_target]
+                for i in range(vals.len):
+                    if i < tstate.params.len:
+                        var slot = fsp_param_slot(b, tstate.params[i].var_id)
+                        if slot >= 0:
+                            copy_to(b, slot, vals[i])
+                var idx_v = const_value(
+                    b,
+                    consts.cv_int(s.fsp_target as i64),
+                    types.t_i32(b.l.ts)
+                )
+                copy_to(b, b.fsp_tag, idx_v)
+                br(b, b.fsp_loop)
+        Stop:
+            if b.fsp_pro >= 0:
+                var pro = b.l.p.fsp_pros[b.fsp_pro]
+                for i in range(pro.params.len):
+                    if pro.params[i].dir == 2:
+                        var ch = env_get(b.env, pro.params[i].var_id)
+                        if ch >= 0:
+                            var cl = inst_new(IrTag.ChanClose)
+                            cl.a = ch
+                            emit(b, cl)
             ret_none(b)
-        else:
-            var v = lower_expr(b, s.value)
-            run_escaping_defers(b, false)
-            ret_value(b, v)
-    elif s.tag == typed.TStmtTag.If:
-        lower_if(b, s)
-    elif s.tag == typed.TStmtTag.While:
-        lower_while(b, s)
-    elif s.tag == typed.TStmtTag.ForRange:
-        lower_for(b, s)
-    elif s.tag == typed.TStmtTag.Match:
-        lower_match(b, s)
-    elif s.tag == typed.TStmtTag.ParFor:
-        lower_par(b, s)
-    elif s.tag == typed.TStmtTag.ParBlock:
-        for i in range(s.then_body.len):
-            lower_expr(b, s.then_body[i].value)
-    elif s.tag == typed.TStmtTag.With:
-        lower_with(b, s)
-    elif s.tag == typed.TStmtTag.Defer:
-        b.defers.push(make DeferEntry(s.then_body))
-    elif s.tag == typed.TStmtTag.Assert:
-        var cond = lower_expr(b, s.cond)
-        var ins = inst_new(IrTag.Assert)
-        ins.a = cond
-        ins.span = s.span
-        emit(b, ins)
-    elif s.tag == typed.TStmtTag.Break:
-        if b.loops.len > 0:
-            var exit = b.loops[b.loops.len - 1].exit
-            run_escaping_defers(b, true)
-            br(b, exit)
-    elif s.tag == typed.TStmtTag.Continue:
-        if b.loops.len > 0:
-            var cont = b.loops[b.loops.len - 1].continue_block
-            run_escaping_defers(b, true)
-            br(b, cont)
-    elif s.tag == typed.TStmtTag.Go:
-        if b.fsp_pro >= 0:
-            var vals = vec(i32)(0)
-            for i in range(s.fsp_args.len):
-                vals.push(lower_expr(b, s.fsp_args[i]))
-            var pro = b.l.p.fsp_pros[b.fsp_pro]
-            var tstate = pro.states[s.fsp_target]
-            for i in range(vals.len):
-                if i < tstate.params.len:
-                    var slot = fsp_param_slot(b, tstate.params[i].var_id)
-                    if slot >= 0:
-                        copy_to(b, slot, vals[i])
-            var idx_v = const_value(
-                b,
-                consts.cv_int(s.fsp_target as i64),
-                types.t_i32(b.l.ts)
-            )
-            copy_to(b, b.fsp_tag, idx_v)
-            br(b, b.fsp_loop)
-    elif s.tag == typed.TStmtTag.Stop:
-        if b.fsp_pro >= 0:
-            var pro = b.l.p.fsp_pros[b.fsp_pro]
-            for i in range(pro.params.len):
-                if pro.params[i].dir == 2:
-                    var ch = env_get(b.env, pro.params[i].var_id)
-                    if ch >= 0:
-                        var cl = inst_new(IrTag.ChanClose)
-                        cl.a = ch
-                        emit(b, cl)
-        ret_none(b)
 
 fn lower_var(b ref Builder, s ref typed.TStmt):
     var slot = value(b, s.ty)
@@ -2750,126 +2752,127 @@ fn lower_field_store(
         store_place(b, t.a, loaded)
 
 fn store_place(b ref Builder, t ref typed.TExpr, value_v i32):
-    if t.tag == typed.TExprTag.Local:
-        var slot = env_get(b.env, t.var_id)
-        copy_to(b, slot, value_v)
-    elif t.tag == typed.TExprTag.Field:
-        if t.through_ref:
-            var base = lower_expr(b, t.a)
-            var ptr = value(b, types.t_ref(b.l.ts, t.ty))
-            var fp = inst_new(IrTag.FieldPtr)
-            fp.dst = ptr
-            fp.a = base
-            fp.struct_id = t.struct_id
-            fp.field = t.field
-            fp.ty = t.ty
-            emit(b, fp)
-            var st = inst_new(IrTag.Store)
-            st.a = ptr
-            st.b = value_v
-            st.ty = t.ty
-            emit(b, st)
-        else:
-            var base = lower_expr(b, t.a)
-            var base_ty = b.func.value_tys[base]
-            var slot = value(b, types.t_ref(b.l.ts, base_ty))
-            var al = inst_new(IrTag.Alloca)
-            al.dst = slot
-            al.ty = base_ty
-            emit(b, al)
-            var st0 = inst_new(IrTag.Store)
-            st0.a = slot
-            st0.b = base
-            st0.ty = base_ty
-            emit(b, st0)
-            var ptr = value(b, types.t_ref(b.l.ts, t.ty))
-            var fp = inst_new(IrTag.FieldPtr)
-            fp.dst = ptr
-            fp.a = slot
-            fp.struct_id = t.struct_id
-            fp.field = t.field
-            fp.ty = t.ty
-            emit(b, fp)
-            var st = inst_new(IrTag.Store)
-            st.a = ptr
-            st.b = value_v
-            st.ty = t.ty
-            emit(b, st)
-            var loaded = value(b, base_ty)
-            var ld = inst_new(IrTag.Load)
-            ld.dst = loaded
-            ld.a = slot
-            ld.ty = base_ty
-            emit(b, ld)
-            store_place(b, t.a, loaded)
-    elif t.tag == typed.TExprTag.VectorGet:
-        var vec_v = lower_expr(b, t.a)
-        var idx = lower_expr(b, t.b)
-        var si = inst_new(IrTag.VectorSet)
-        si.a = vec_v
-        si.b = idx
-        si.c = value_v
-        si.ty = t.ty
-        si.elem_ty = t.ty
-        emit(b, si)
-    elif t.tag == typed.TExprTag.SliceGet:
-        var slice = lower_expr(b, t.a)
-        var idx = lower_expr(b, t.b)
-        var ptr = value(b, types.t_ptr(b.l.ts, t.elem_ty))
-        var sp = inst_new(IrTag.SlicePtr)
-        sp.dst = ptr
-        sp.a = slice
-        sp.b = idx
-        sp.elem_ty = t.elem_ty
-        emit(b, sp)
-        var st = inst_new(IrTag.Store)
-        st.a = ptr
-        st.b = value_v
-        st.ty = t.elem_ty
-        emit(b, st)
-    elif t.tag == typed.TExprTag.BufIndex:
-        var buf = lower_expr(b, t.a)
-        var idx = lower_expr(b, t.b)
-        var ptr = value(b, types.t_ptr(b.l.ts, t.elem_ty))
-        var bp = inst_new(IrTag.BufPtr)
-        bp.dst = ptr
-        bp.a = buf
-        bp.b = idx
-        bp.elem_ty = t.elem_ty
-        emit(b, bp)
-        var st = inst_new(IrTag.Store)
-        st.a = ptr
-        st.b = value_v
-        st.ty = t.elem_ty
-        emit(b, st)
-    elif t.tag == typed.TExprTag.Index:
-        var base_v = lower_expr(b, t.a)
-        var idx = lower_expr(b, t.b)
-        var is_vec = node_kind(b, t.a.ty) == types.TyKind.Vector
-        if node_kind(b, t.a.ty) == types.TyKind.Ref
-            and node_kind(b, types.node(b.l.ts, t.a.ty).a) == types.TyKind.Vector:
-            is_vec = true
-        if is_vec:
+    match t.tag:
+        Local:
+            var slot = env_get(b.env, t.var_id)
+            copy_to(b, slot, value_v)
+        Field:
+            if t.through_ref:
+                var base = lower_expr(b, t.a)
+                var ptr = value(b, types.t_ref(b.l.ts, t.ty))
+                var fp = inst_new(IrTag.FieldPtr)
+                fp.dst = ptr
+                fp.a = base
+                fp.struct_id = t.struct_id
+                fp.field = t.field
+                fp.ty = t.ty
+                emit(b, fp)
+                var st = inst_new(IrTag.Store)
+                st.a = ptr
+                st.b = value_v
+                st.ty = t.ty
+                emit(b, st)
+            else:
+                var base = lower_expr(b, t.a)
+                var base_ty = b.func.value_tys[base]
+                var slot = value(b, types.t_ref(b.l.ts, base_ty))
+                var al = inst_new(IrTag.Alloca)
+                al.dst = slot
+                al.ty = base_ty
+                emit(b, al)
+                var st0 = inst_new(IrTag.Store)
+                st0.a = slot
+                st0.b = base
+                st0.ty = base_ty
+                emit(b, st0)
+                var ptr = value(b, types.t_ref(b.l.ts, t.ty))
+                var fp = inst_new(IrTag.FieldPtr)
+                fp.dst = ptr
+                fp.a = slot
+                fp.struct_id = t.struct_id
+                fp.field = t.field
+                fp.ty = t.ty
+                emit(b, fp)
+                var st = inst_new(IrTag.Store)
+                st.a = ptr
+                st.b = value_v
+                st.ty = t.ty
+                emit(b, st)
+                var loaded = value(b, base_ty)
+                var ld = inst_new(IrTag.Load)
+                ld.dst = loaded
+                ld.a = slot
+                ld.ty = base_ty
+                emit(b, ld)
+                store_place(b, t.a, loaded)
+        VectorGet:
+            var vec_v = lower_expr(b, t.a)
+            var idx = lower_expr(b, t.b)
             var si = inst_new(IrTag.VectorSet)
-            si.a = base_v
+            si.a = vec_v
             si.b = idx
             si.c = value_v
             si.ty = t.ty
             si.elem_ty = t.ty
             emit(b, si)
-        else:
-            var ptr = value(b, types.t_ptr(b.l.ts, t.ty))
-            var ep = inst_new(IrTag.ElemPtr)
-            ep.dst = ptr
-            ep.a = base_v
-            ep.b = idx
-            ep.elem_ty = t.ty
-            emit(b, ep)
+        SliceGet:
+            var slice = lower_expr(b, t.a)
+            var idx = lower_expr(b, t.b)
+            var ptr = value(b, types.t_ptr(b.l.ts, t.elem_ty))
+            var sp = inst_new(IrTag.SlicePtr)
+            sp.dst = ptr
+            sp.a = slice
+            sp.b = idx
+            sp.elem_ty = t.elem_ty
+            emit(b, sp)
             var st = inst_new(IrTag.Store)
             st.a = ptr
             st.b = value_v
-            st.ty = t.ty
+            st.ty = t.elem_ty
             emit(b, st)
+        BufIndex:
+            var buf = lower_expr(b, t.a)
+            var idx = lower_expr(b, t.b)
+            var ptr = value(b, types.t_ptr(b.l.ts, t.elem_ty))
+            var bp = inst_new(IrTag.BufPtr)
+            bp.dst = ptr
+            bp.a = buf
+            bp.b = idx
+            bp.elem_ty = t.elem_ty
+            emit(b, bp)
+            var st = inst_new(IrTag.Store)
+            st.a = ptr
+            st.b = value_v
+            st.ty = t.elem_ty
+            emit(b, st)
+        Index:
+            var base_v = lower_expr(b, t.a)
+            var idx = lower_expr(b, t.b)
+            var is_vec = node_kind(b, t.a.ty) == types.TyKind.Vector
+            if node_kind(b, t.a.ty) == types.TyKind.Ref
+                and node_kind(b, types.node(b.l.ts, t.a.ty).a) == types.TyKind.Vector:
+                is_vec = true
+            if is_vec:
+                var si = inst_new(IrTag.VectorSet)
+                si.a = base_v
+                si.b = idx
+                si.c = value_v
+                si.ty = t.ty
+                si.elem_ty = t.ty
+                emit(b, si)
+            else:
+                var ptr = value(b, types.t_ptr(b.l.ts, t.ty))
+                var ep = inst_new(IrTag.ElemPtr)
+                ep.dst = ptr
+                ep.a = base_v
+                ep.b = idx
+                ep.elem_ty = t.ty
+                emit(b, ep)
+                var st = inst_new(IrTag.Store)
+                st.a = ptr
+                st.b = value_v
+                st.ty = t.ty
+                emit(b, st)
 
 fn node_kind(b ref Builder, ty i32) types.TyKind:
     return types.kind(b.l.ts, ty)
@@ -4237,19 +4240,20 @@ export fn dump(m ref IrModule, ts ref types.TypeStore) str:
                 var ins = block.insts[k]
                 out = out + "    " + inst_text(ins, ts) + "\n"
             var t = block.term
-            if t.kind == TermKind.Br:
-                out = out + "    br b" + util.int_text(t.target as i64) + "()\n"
-            elif t.kind == TermKind.CondBr:
-                out = out + "    condbr v" + util.int_text(t.cond as i64) + " ? b"
-                    + util.int_text(t.then_target as i64) + "() : b"
-                    + util.int_text(t.else_target as i64) + "()\n"
-            elif t.kind == TermKind.Ret:
-                if t.value >= 0:
-                    out = out + "    ret v" + util.int_text(t.value as i64) + "\n"
-                else:
-                    out = out + "    ret\n"
-            else:
-                out = out + "    unreachable\n"
+            match t.kind:
+                Br:
+                    out = out + "    br b" + util.int_text(t.target as i64) + "()\n"
+                CondBr:
+                    out = out + "    condbr v" + util.int_text(t.cond as i64) + " ? b"
+                        + util.int_text(t.then_target as i64) + "() : b"
+                        + util.int_text(t.else_target as i64) + "()\n"
+                Ret:
+                    if t.value >= 0:
+                        out = out + "    ret v" + util.int_text(t.value as i64) + "\n"
+                    else:
+                        out = out + "    ret\n"
+                _:
+                    out = out + "    unreachable\n"
         out = out + "}\n\n"
     return out
 

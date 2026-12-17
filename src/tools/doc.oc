@@ -2079,185 +2079,186 @@ fn build_items(
     var out = vec(ref DocItem)(0)
     for i in range(items.len):
         var item = items[i]
-        if item.tag == ast.ItemTag.Fn:
-            out.push(function_item(item, false, text, line_index, c, headers))
-        elif item.tag == ast.ItemTag.Struct:
-            var names = vec(str)(0)
-            var values = vec(str)(0)
-            for f in range(item.fields.len):
-                names.push(item.fields[f].name)
-                values.push(type_text(item.fields[f].ty))
-            var signature = annotations_prefix(item) + export_prefix(item.is_exported)
-                + "type " + item.name + generics_text(item.generics)
-            var start = line_index_line(line_index, item.span.start)
-            var body_first = 0
-            if item.fields.len > 0:
-                body_first = line_index_line(line_index, item.fields[0].span.start)
-            var doc_item = simple_item(
-                "type", item.name, signature, names, values, !item.is_exported, start, c
-            )
-            push_header(
-                headers,
-                doc_item_id(doc_item),
-                start,
-                body_first,
-                text,
-                line_index
-            )
-            out.push(doc_item)
-        elif item.tag == ast.ItemTag.Enum:
-            var names = vec(str)(0)
-            var values = vec(str)(0)
-            for v in range(item.variants.len):
-                var variant = item.variants[v]
-                names.push(variant.name)
-                var value = variant.name
-                if variant.payload.tag != ast.TypeTag.None:
-                    value = value + ": " + type_text(variant.payload)
-                values.push(value)
-            var signature = annotations_prefix(item) + export_prefix(item.is_exported)
-                + "enum " + item.name + generics_text(item.generics)
-            var start = line_index_line(line_index, item.span.start)
-            var body_first = 0
-            if item.variants.len > 0:
-                body_first = line_index_line(line_index, item.variants[0].span.start)
-            var doc_item = simple_item(
-                "enum", item.name, signature, names, values, !item.is_exported, start, c
-            )
-            push_header(
-                headers,
-                doc_item_id(doc_item),
-                start,
-                body_first,
-                text,
-                line_index
-            )
-            out.push(doc_item)
-        elif item.tag == ast.ItemTag.Trait:
-            var children = vec(ref DocItem)(0)
-            for m in range(item.methods.len):
-                children.push(
-                    function_item(
-                        item.methods[m],
+        match item.tag:
+            Fn:
+                out.push(function_item(item, false, text, line_index, c, headers))
+            Struct:
+                var names = vec(str)(0)
+                var values = vec(str)(0)
+                for f in range(item.fields.len):
+                    names.push(item.fields[f].name)
+                    values.push(type_text(item.fields[f].ty))
+                var signature = annotations_prefix(item) + export_prefix(item.is_exported)
+                    + "type " + item.name + generics_text(item.generics)
+                var start = line_index_line(line_index, item.span.start)
+                var body_first = 0
+                if item.fields.len > 0:
+                    body_first = line_index_line(line_index, item.fields[0].span.start)
+                var doc_item = simple_item(
+                    "type", item.name, signature, names, values, !item.is_exported, start, c
+                )
+                push_header(
+                    headers,
+                    doc_item_id(doc_item),
+                    start,
+                    body_first,
+                    text,
+                    line_index
+                )
+                out.push(doc_item)
+            Enum:
+                var names = vec(str)(0)
+                var values = vec(str)(0)
+                for v in range(item.variants.len):
+                    var variant = item.variants[v]
+                    names.push(variant.name)
+                    var value = variant.name
+                    if variant.payload.tag != ast.TypeTag.None:
+                        value = value + ": " + type_text(variant.payload)
+                    values.push(value)
+                var signature = annotations_prefix(item) + export_prefix(item.is_exported)
+                    + "enum " + item.name + generics_text(item.generics)
+                var start = line_index_line(line_index, item.span.start)
+                var body_first = 0
+                if item.variants.len > 0:
+                    body_first = line_index_line(line_index, item.variants[0].span.start)
+                var doc_item = simple_item(
+                    "enum", item.name, signature, names, values, !item.is_exported, start, c
+                )
+                push_header(
+                    headers,
+                    doc_item_id(doc_item),
+                    start,
+                    body_first,
+                    text,
+                    line_index
+                )
+                out.push(doc_item)
+            Trait:
+                var children = vec(ref DocItem)(0)
+                for m in range(item.methods.len):
+                    children.push(
+                        function_item(
+                            item.methods[m],
+                            !item.is_exported,
+                            text,
+                            line_index,
+                            c,
+                            headers
+                        )
+                    )
+                var signature = annotations_prefix(item) + export_prefix(item.is_exported)
+                    + "trait " + item.name + generics_text(item.generics)
+                var start = line_index_line(line_index, item.span.start)
+                var body_first = 0
+                if item.methods.len > 0:
+                    body_first = line_index_line(line_index, item.methods[0].span.start)
+                var id = take_id(c)
+                push_header(headers, id, start, body_first, text, line_index)
+                out.push(
+                    make DocItem(
+                        "trait",
+                        item.name,
+                        signature,
+                        vec(str)(0),
+                        vec(str)(0),
+                        vec(str)(0),
+                        false,
+                        children,
                         !item.is_exported,
+                        "",
+                        start
+                    )
+                )
+            Inst:
+                var children = vec(ref DocItem)(0)
+                for m in range(item.methods.len):
+                    children.push(
+                        function_item(item.methods[m], false, text, line_index, c, headers)
+                    )
+                var signature = "inst " + item.name2 + " of " + type_text(item.ty)
+                var where_part = where_text(item.where_clauses)
+                if where_part != "":
+                    signature = signature + " where " + where_part
+                var start = line_index_line(line_index, item.span.start)
+                var body_first = 0
+                if item.methods.len > 0:
+                    body_first = line_index_line(line_index, item.methods[0].span.start)
+                var id = take_id(c)
+                push_header(headers, id, start, body_first, text, line_index)
+                var name = item.name2 + " for " + type_text(item.ty)
+                out.push(
+                    make DocItem(
+                        "implementation",
+                        name,
+                        signature,
+                        vec(str)(0),
+                        vec(str)(0),
+                        vec(str)(0),
+                        false,
+                        children,
+                        false,
+                        "",
+                        start
+                    )
+                )
+            Const:
+                var signature = export_prefix(item.is_exported) + "const " + item.name
+                if item.ty.tag != ast.TypeTag.None:
+                    signature = signature + " " + type_text(item.ty)
+                var start = line_index_line(line_index, item.span.start)
+                var doc_item = simple_item(
+                    "constant",
+                    item.name,
+                    signature,
+                    vec(str)(0),
+                    vec(str)(0),
+                    !item.is_exported,
+                    start,
+                    c
+                )
+                push_header(headers, doc_item_id(doc_item), start, 0, text, line_index)
+                out.push(doc_item)
+            Extern:
+                var signature = annotations_prefix(item) + export_prefix(item.is_exported)
+                    + "extern \"" + item.abi + "\" fn " + item.name + "("
+                    + params_text(item.params, item.variadic) + ")"
+                if item.ret.tag != ast.TypeTag.None:
+                    signature = signature + " " + type_text(item.ret)
+                var start = line_index_line(line_index, item.span.start)
+                var doc_item = simple_item(
+                    "external function",
+                    item.name,
+                    signature,
+                    vec(str)(0),
+                    vec(str)(0),
+                    !item.is_exported,
+                    start,
+                    c
+                )
+                push_header(headers, doc_item_id(doc_item), start, 0, text, line_index)
+                out.push(doc_item)
+            TopIf:
+                for b in range(item.branches.len):
+                    var nested = build_items(
+                        item.branches[b].block.items,
                         text,
                         line_index,
                         c,
                         headers
                     )
-                )
-            var signature = annotations_prefix(item) + export_prefix(item.is_exported)
-                + "trait " + item.name + generics_text(item.generics)
-            var start = line_index_line(line_index, item.span.start)
-            var body_first = 0
-            if item.methods.len > 0:
-                body_first = line_index_line(line_index, item.methods[0].span.start)
-            var id = take_id(c)
-            push_header(headers, id, start, body_first, text, line_index)
-            out.push(
-                make DocItem(
-                    "trait",
-                    item.name,
-                    signature,
-                    vec(str)(0),
-                    vec(str)(0),
-                    vec(str)(0),
-                    false,
-                    children,
-                    !item.is_exported,
-                    "",
-                    start
-                )
-            )
-        elif item.tag == ast.ItemTag.Inst:
-            var children = vec(ref DocItem)(0)
-            for m in range(item.methods.len):
-                children.push(
-                    function_item(item.methods[m], false, text, line_index, c, headers)
-                )
-            var signature = "inst " + item.name2 + " of " + type_text(item.ty)
-            var where_part = where_text(item.where_clauses)
-            if where_part != "":
-                signature = signature + " where " + where_part
-            var start = line_index_line(line_index, item.span.start)
-            var body_first = 0
-            if item.methods.len > 0:
-                body_first = line_index_line(line_index, item.methods[0].span.start)
-            var id = take_id(c)
-            push_header(headers, id, start, body_first, text, line_index)
-            var name = item.name2 + " for " + type_text(item.ty)
-            out.push(
-                make DocItem(
-                    "implementation",
-                    name,
-                    signature,
-                    vec(str)(0),
-                    vec(str)(0),
-                    vec(str)(0),
-                    false,
-                    children,
-                    false,
-                    "",
-                    start
-                )
-            )
-        elif item.tag == ast.ItemTag.Const:
-            var signature = export_prefix(item.is_exported) + "const " + item.name
-            if item.ty.tag != ast.TypeTag.None:
-                signature = signature + " " + type_text(item.ty)
-            var start = line_index_line(line_index, item.span.start)
-            var doc_item = simple_item(
-                "constant",
-                item.name,
-                signature,
-                vec(str)(0),
-                vec(str)(0),
-                !item.is_exported,
-                start,
-                c
-            )
-            push_header(headers, doc_item_id(doc_item), start, 0, text, line_index)
-            out.push(doc_item)
-        elif item.tag == ast.ItemTag.Extern:
-            var signature = annotations_prefix(item) + export_prefix(item.is_exported)
-                + "extern \"" + item.abi + "\" fn " + item.name + "("
-                + params_text(item.params, item.variadic) + ")"
-            if item.ret.tag != ast.TypeTag.None:
-                signature = signature + " " + type_text(item.ret)
-            var start = line_index_line(line_index, item.span.start)
-            var doc_item = simple_item(
-                "external function",
-                item.name,
-                signature,
-                vec(str)(0),
-                vec(str)(0),
-                !item.is_exported,
-                start,
-                c
-            )
-            push_header(headers, doc_item_id(doc_item), start, 0, text, line_index)
-            out.push(doc_item)
-        elif item.tag == ast.ItemTag.TopIf:
-            for b in range(item.branches.len):
-                var nested = build_items(
-                    item.branches[b].block.items,
-                    text,
-                    line_index,
-                    c,
-                    headers
-                )
-                for n in range(nested.len):
-                    out.push(nested[n])
-            if item.else_block != 0 as ref ast.TopBlock:
-                var nested = build_items(
-                    item.else_block.items,
-                    text,
-                    line_index,
-                    c,
-                    headers
-                )
-                for n in range(nested.len):
-                    out.push(nested[n])
+                    for n in range(nested.len):
+                        out.push(nested[n])
+                if item.else_block != 0 as ref ast.TopBlock:
+                    var nested = build_items(
+                        item.else_block.items,
+                        text,
+                        line_index,
+                        c,
+                        headers
+                    )
+                    for n in range(nested.len):
+                        out.push(nested[n])
     assign_anchors(out, util.map_new(i32)())
     return out
 
@@ -2700,18 +2701,19 @@ fn doc_escape_html(text str) str:
     out.clear()
     for i in range(length):
         var b = p[i]
-        if b == 38:
-            util.push_text(out, "&amp;")
-        elif b == 60:
-            util.push_text(out, "&lt;")
-        elif b == 62:
-            util.push_text(out, "&gt;")
-        elif b == 34:
-            util.push_text(out, "&quot;")
-        elif b == 39:
-            util.push_text(out, "&#39;")
-        else:
-            out.push(b)
+        match b:
+            38:
+                util.push_text(out, "&amp;")
+            60:
+                util.push_text(out, "&lt;")
+            62:
+                util.push_text(out, "&gt;")
+            34:
+                util.push_text(out, "&quot;")
+            39:
+                util.push_text(out, "&#39;")
+            _:
+                out.push(b)
     return out.to_str()
 
 fn append_js_string(out vec(u8), text str):
@@ -2848,139 +2850,140 @@ fn is_type_name_word(word str) bool:
 
 fn is_keyword_range(p ptr(u8), start i32, end i32) bool:
     var n = end - start
-    if n == 2:
-        if p[start + 0] == 102 and p[start + 1] == 110:
-            return true
-        if p[start + 0] == 105 and p[start + 1] == 102:
-            return true
-        if p[start + 0] == 105 and p[start + 1] == 110:
-            return true
-        if p[start + 0] == 97 and p[start + 1] == 115:
-            return true
-        if p[start + 0] == 111 and p[start + 1] == 114:
-            return true
-        if p[start + 0] == 105 and p[start + 1] == 115:
-            return true
-    elif n == 3:
-        if p[start + 0] == 102 and p[start + 1] == 111 and p[start + 2] == 114:
-            return true
-        if p[start + 0] == 112 and p[start + 1] == 97 and p[start + 2] == 114:
-            return true
-        if p[start + 0] == 114 and p[start + 1] == 101 and p[start + 2] == 102:
-            return true
-        if p[start + 0] == 118 and p[start + 1] == 97 and p[start + 2] == 114:
-            return true
-        if p[start + 0] == 117 and p[start + 1] == 115 and p[start + 2] == 101:
-            return true
-        if p[start + 0] == 97 and p[start + 1] == 110 and p[start + 2] == 100:
-            return true
-        if p[start + 0] == 110 and p[start + 1] == 111 and p[start + 2] == 116:
-            return true
-    elif n == 4:
-        if p[start + 0] == 112 and p[start + 1] == 117 and p[start + 2] == 114
-            and p[start + 3] == 101:
-            return true
-        if p[start + 0] == 116 and p[start + 1] == 121 and p[start + 2] == 112
-            and p[start + 3] == 101:
-            return true
-        if p[start + 0] == 101 and p[start + 1] == 110 and p[start + 2] == 117
-            and p[start + 3] == 109:
-            return true
-        if p[start + 0] == 105 and p[start + 1] == 110 and p[start + 2] == 115
-            and p[start + 3] == 116:
-            return true
-        if p[start + 0] == 101 and p[start + 1] == 108 and p[start + 2] == 105
-            and p[start + 3] == 102:
-            return true
-        if p[start + 0] == 101 and p[start + 1] == 108 and p[start + 2] == 115
-            and p[start + 3] == 101:
-            return true
-        if p[start + 0] == 119 and p[start + 1] == 105 and p[start + 2] == 116
-            and p[start + 3] == 104:
-            return true
-        if p[start + 0] == 116 and p[start + 1] == 97 and p[start + 2] == 115
-            and p[start + 3] == 107:
-            return true
-        if p[start + 0] == 83 and p[start + 1] == 101 and p[start + 2] == 108
-            and p[start + 3] == 102:
-            return true
-        if p[start + 0] == 112 and p[start + 1] == 97 and p[start + 2] == 115
-            and p[start + 3] == 115:
-            return true
-        if p[start + 0] == 116 and p[start + 1] == 101 and p[start + 2] == 115
-            and p[start + 3] == 116:
-            return true
-        if p[start + 0] == 116 and p[start + 1] == 114 and p[start + 2] == 117
-            and p[start + 3] == 101:
-            return true
-        if p[start + 0] == 109 and p[start + 1] == 97 and p[start + 2] == 107
-            and p[start + 3] == 101:
-            return true
-    elif n == 5:
-        if p[start + 0] == 99 and p[start + 1] == 111 and p[start + 2] == 110
-            and p[start + 3] == 115 and p[start + 4] == 116:
-            return true
-        if p[start + 0] == 116 and p[start + 1] == 114 and p[start + 2] == 97
-            and p[start + 3] == 105 and p[start + 4] == 116:
-            return true
-        if p[start + 0] == 109 and p[start + 1] == 97 and p[start + 2] == 116
-            and p[start + 3] == 99 and p[start + 4] == 104:
-            return true
-        if p[start + 0] == 115 and p[start + 1] == 112 and p[start + 2] == 97
-            and p[start + 3] == 119 and p[start + 4] == 110:
-            return true
-        if p[start + 0] == 119 and p[start + 1] == 104 and p[start + 2] == 101
-            and p[start + 3] == 114 and p[start + 4] == 101:
-            return true
-        if p[start + 0] == 98 and p[start + 1] == 114 and p[start + 2] == 101
-            and p[start + 3] == 97 and p[start + 4] == 107:
-            return true
-        if p[start + 0] == 102 and p[start + 1] == 97 and p[start + 2] == 108
-            and p[start + 3] == 115 and p[start + 4] == 101:
-            return true
-        if p[start + 0] == 97 and p[start + 1] == 108 and p[start + 2] == 108
-            and p[start + 3] == 111 and p[start + 4] == 99:
-            return true
-    elif n == 6:
-        if p[start + 0] == 105 and p[start + 1] == 110 and p[start + 2] == 108
-            and p[start + 3] == 105 and p[start + 4] == 110 and p[start + 5] == 101:
-            return true
-        if p[start + 0] == 115 and p[start + 1] == 116 and p[start + 2] == 97
-            and p[start + 3] == 116 and p[start + 4] == 105 and p[start + 5] == 99:
-            return true
-        if p[start + 0] == 114 and p[start + 1] == 101 and p[start + 2] == 116
-            and p[start + 3] == 117 and p[start + 4] == 114 and p[start + 5] == 110:
-            return true
-        if p[start + 0] == 114 and p[start + 1] == 101 and p[start + 2] == 100
-            and p[start + 3] == 117 and p[start + 4] == 99 and p[start + 5] == 101:
-            return true
-        if p[start + 0] == 97 and p[start + 1] == 115 and p[start + 2] == 115
-            and p[start + 3] == 101 and p[start + 4] == 114 and p[start + 5] == 116:
-            return true
-        if p[start + 0] == 101 and p[start + 1] == 120 and p[start + 2] == 112
-            and p[start + 3] == 111 and p[start + 4] == 114 and p[start + 5] == 116:
-            return true
-        if p[start + 0] == 105 and p[start + 1] == 109 and p[start + 2] == 112
-            and p[start + 3] == 111 and p[start + 4] == 114 and p[start + 5] == 116:
-            return true
-        if p[start + 0] == 101 and p[start + 1] == 120 and p[start + 2] == 116
-            and p[start + 3] == 101 and p[start + 4] == 114 and p[start + 5] == 110:
-            return true
-    elif n == 8:
-        if p[start + 0] == 99 and p[start + 1] == 111 and p[start + 2] == 110
-            and p[start + 3] == 116 and p[start + 4] == 105 and p[start + 5] == 110
-            and p[start + 6] == 117 and p[start + 7] == 101:
-            return true
-        if p[start + 0] == 99 and p[start + 1] == 111 and p[start + 2] == 109
-            and p[start + 3] == 112 and p[start + 4] == 116 and p[start + 5] == 105
-            and p[start + 6] == 109 and p[start + 7] == 101:
-            return true
-    elif n == 12:
-        if p[start + 0] == 97 and p[start + 1] == 108 and p[start + 2] == 108
-            and p[start + 3] == 111 and p[start + 4] == 99 and p[start + 5] == 95
-            and p[start + 6] == 117 and p[start + 7] == 110 and p[start + 8] == 105
-            and p[start + 9] == 110 and p[start + 10] == 105 and p[start + 11] == 116:
-            return true
+    match n:
+        2:
+            if p[start + 0] == 102 and p[start + 1] == 110:
+                return true
+            if p[start + 0] == 105 and p[start + 1] == 102:
+                return true
+            if p[start + 0] == 105 and p[start + 1] == 110:
+                return true
+            if p[start + 0] == 97 and p[start + 1] == 115:
+                return true
+            if p[start + 0] == 111 and p[start + 1] == 114:
+                return true
+            if p[start + 0] == 105 and p[start + 1] == 115:
+                return true
+        3:
+            if p[start + 0] == 102 and p[start + 1] == 111 and p[start + 2] == 114:
+                return true
+            if p[start + 0] == 112 and p[start + 1] == 97 and p[start + 2] == 114:
+                return true
+            if p[start + 0] == 114 and p[start + 1] == 101 and p[start + 2] == 102:
+                return true
+            if p[start + 0] == 118 and p[start + 1] == 97 and p[start + 2] == 114:
+                return true
+            if p[start + 0] == 117 and p[start + 1] == 115 and p[start + 2] == 101:
+                return true
+            if p[start + 0] == 97 and p[start + 1] == 110 and p[start + 2] == 100:
+                return true
+            if p[start + 0] == 110 and p[start + 1] == 111 and p[start + 2] == 116:
+                return true
+        4:
+            if p[start + 0] == 112 and p[start + 1] == 117 and p[start + 2] == 114
+                and p[start + 3] == 101:
+                return true
+            if p[start + 0] == 116 and p[start + 1] == 121 and p[start + 2] == 112
+                and p[start + 3] == 101:
+                return true
+            if p[start + 0] == 101 and p[start + 1] == 110 and p[start + 2] == 117
+                and p[start + 3] == 109:
+                return true
+            if p[start + 0] == 105 and p[start + 1] == 110 and p[start + 2] == 115
+                and p[start + 3] == 116:
+                return true
+            if p[start + 0] == 101 and p[start + 1] == 108 and p[start + 2] == 105
+                and p[start + 3] == 102:
+                return true
+            if p[start + 0] == 101 and p[start + 1] == 108 and p[start + 2] == 115
+                and p[start + 3] == 101:
+                return true
+            if p[start + 0] == 119 and p[start + 1] == 105 and p[start + 2] == 116
+                and p[start + 3] == 104:
+                return true
+            if p[start + 0] == 116 and p[start + 1] == 97 and p[start + 2] == 115
+                and p[start + 3] == 107:
+                return true
+            if p[start + 0] == 83 and p[start + 1] == 101 and p[start + 2] == 108
+                and p[start + 3] == 102:
+                return true
+            if p[start + 0] == 112 and p[start + 1] == 97 and p[start + 2] == 115
+                and p[start + 3] == 115:
+                return true
+            if p[start + 0] == 116 and p[start + 1] == 101 and p[start + 2] == 115
+                and p[start + 3] == 116:
+                return true
+            if p[start + 0] == 116 and p[start + 1] == 114 and p[start + 2] == 117
+                and p[start + 3] == 101:
+                return true
+            if p[start + 0] == 109 and p[start + 1] == 97 and p[start + 2] == 107
+                and p[start + 3] == 101:
+                return true
+        5:
+            if p[start + 0] == 99 and p[start + 1] == 111 and p[start + 2] == 110
+                and p[start + 3] == 115 and p[start + 4] == 116:
+                return true
+            if p[start + 0] == 116 and p[start + 1] == 114 and p[start + 2] == 97
+                and p[start + 3] == 105 and p[start + 4] == 116:
+                return true
+            if p[start + 0] == 109 and p[start + 1] == 97 and p[start + 2] == 116
+                and p[start + 3] == 99 and p[start + 4] == 104:
+                return true
+            if p[start + 0] == 115 and p[start + 1] == 112 and p[start + 2] == 97
+                and p[start + 3] == 119 and p[start + 4] == 110:
+                return true
+            if p[start + 0] == 119 and p[start + 1] == 104 and p[start + 2] == 101
+                and p[start + 3] == 114 and p[start + 4] == 101:
+                return true
+            if p[start + 0] == 98 and p[start + 1] == 114 and p[start + 2] == 101
+                and p[start + 3] == 97 and p[start + 4] == 107:
+                return true
+            if p[start + 0] == 102 and p[start + 1] == 97 and p[start + 2] == 108
+                and p[start + 3] == 115 and p[start + 4] == 101:
+                return true
+            if p[start + 0] == 97 and p[start + 1] == 108 and p[start + 2] == 108
+                and p[start + 3] == 111 and p[start + 4] == 99:
+                return true
+        6:
+            if p[start + 0] == 105 and p[start + 1] == 110 and p[start + 2] == 108
+                and p[start + 3] == 105 and p[start + 4] == 110 and p[start + 5] == 101:
+                return true
+            if p[start + 0] == 115 and p[start + 1] == 116 and p[start + 2] == 97
+                and p[start + 3] == 116 and p[start + 4] == 105 and p[start + 5] == 99:
+                return true
+            if p[start + 0] == 114 and p[start + 1] == 101 and p[start + 2] == 116
+                and p[start + 3] == 117 and p[start + 4] == 114 and p[start + 5] == 110:
+                return true
+            if p[start + 0] == 114 and p[start + 1] == 101 and p[start + 2] == 100
+                and p[start + 3] == 117 and p[start + 4] == 99 and p[start + 5] == 101:
+                return true
+            if p[start + 0] == 97 and p[start + 1] == 115 and p[start + 2] == 115
+                and p[start + 3] == 101 and p[start + 4] == 114 and p[start + 5] == 116:
+                return true
+            if p[start + 0] == 101 and p[start + 1] == 120 and p[start + 2] == 112
+                and p[start + 3] == 111 and p[start + 4] == 114 and p[start + 5] == 116:
+                return true
+            if p[start + 0] == 105 and p[start + 1] == 109 and p[start + 2] == 112
+                and p[start + 3] == 111 and p[start + 4] == 114 and p[start + 5] == 116:
+                return true
+            if p[start + 0] == 101 and p[start + 1] == 120 and p[start + 2] == 116
+                and p[start + 3] == 101 and p[start + 4] == 114 and p[start + 5] == 110:
+                return true
+        8:
+            if p[start + 0] == 99 and p[start + 1] == 111 and p[start + 2] == 110
+                and p[start + 3] == 116 and p[start + 4] == 105 and p[start + 5] == 110
+                and p[start + 6] == 117 and p[start + 7] == 101:
+                return true
+            if p[start + 0] == 99 and p[start + 1] == 111 and p[start + 2] == 109
+                and p[start + 3] == 112 and p[start + 4] == 116 and p[start + 5] == 105
+                and p[start + 6] == 109 and p[start + 7] == 101:
+                return true
+        12:
+            if p[start + 0] == 97 and p[start + 1] == 108 and p[start + 2] == 108
+                and p[start + 3] == 111 and p[start + 4] == 99 and p[start + 5] == 95
+                and p[start + 6] == 117 and p[start + 7] == 110 and p[start + 8] == 105
+                and p[start + 9] == 110 and p[start + 10] == 105 and p[start + 11] == 116:
+                return true
     return false
 
 fn is_type_name_range(p ptr(u8), start i32, end i32) bool:
@@ -2989,60 +2992,61 @@ fn is_type_name_range(p ptr(u8), start i32, end i32) bool:
         var first = p[start]
         if first >= 65 and first <= 90:
             return true
-    if n == 2:
-        if p[start + 0] == 105 and p[start + 1] == 56:
-            return true
-        if p[start + 0] == 117 and p[start + 1] == 56:
-            return true
-    elif n == 3:
-        if p[start + 0] == 105 and p[start + 1] == 49 and p[start + 2] == 54:
-            return true
-        if p[start + 0] == 105 and p[start + 1] == 51 and p[start + 2] == 50:
-            return true
-        if p[start + 0] == 105 and p[start + 1] == 54 and p[start + 2] == 52:
-            return true
-        if p[start + 0] == 117 and p[start + 1] == 49 and p[start + 2] == 54:
-            return true
-        if p[start + 0] == 117 and p[start + 1] == 51 and p[start + 2] == 50:
-            return true
-        if p[start + 0] == 117 and p[start + 1] == 54 and p[start + 2] == 52:
-            return true
-        if p[start + 0] == 102 and p[start + 1] == 51 and p[start + 2] == 50:
-            return true
-        if p[start + 0] == 102 and p[start + 1] == 54 and p[start + 2] == 52:
-            return true
-        if p[start + 0] == 115 and p[start + 1] == 116 and p[start + 2] == 114:
-            return true
-        if p[start + 0] == 112 and p[start + 1] == 116 and p[start + 2] == 114:
-            return true
-        if p[start + 0] == 118 and p[start + 1] == 101 and p[start + 2] == 99:
-            return true
-    elif n == 4:
-        if p[start + 0] == 99 and p[start + 1] == 115 and p[start + 2] == 116
-            and p[start + 3] == 114:
-            return true
-        if p[start + 0] == 105 and p[start + 1] == 49 and p[start + 2] == 50
-            and p[start + 3] == 56:
-            return true
-        if p[start + 0] == 117 and p[start + 1] == 49 and p[start + 2] == 50
-            and p[start + 3] == 56:
-            return true
-        if p[start + 0] == 98 and p[start + 1] == 111 and p[start + 2] == 111
-            and p[start + 3] == 108:
-            return true
-        if p[start + 0] == 114 and p[start + 1] == 117 and p[start + 2] == 110
-            and p[start + 3] == 101:
-            return true
-        if p[start + 0] == 117 and p[start + 1] == 110 and p[start + 2] == 105
-            and p[start + 3] == 116:
-            return true
-    elif n == 5:
-        if p[start + 0] == 105 and p[start + 1] == 115 and p[start + 2] == 105
-            and p[start + 3] == 122 and p[start + 4] == 101:
-            return true
-        if p[start + 0] == 117 and p[start + 1] == 115 and p[start + 2] == 105
-            and p[start + 3] == 122 and p[start + 4] == 101:
-            return true
+    match n:
+        2:
+            if p[start + 0] == 105 and p[start + 1] == 56:
+                return true
+            if p[start + 0] == 117 and p[start + 1] == 56:
+                return true
+        3:
+            if p[start + 0] == 105 and p[start + 1] == 49 and p[start + 2] == 54:
+                return true
+            if p[start + 0] == 105 and p[start + 1] == 51 and p[start + 2] == 50:
+                return true
+            if p[start + 0] == 105 and p[start + 1] == 54 and p[start + 2] == 52:
+                return true
+            if p[start + 0] == 117 and p[start + 1] == 49 and p[start + 2] == 54:
+                return true
+            if p[start + 0] == 117 and p[start + 1] == 51 and p[start + 2] == 50:
+                return true
+            if p[start + 0] == 117 and p[start + 1] == 54 and p[start + 2] == 52:
+                return true
+            if p[start + 0] == 102 and p[start + 1] == 51 and p[start + 2] == 50:
+                return true
+            if p[start + 0] == 102 and p[start + 1] == 54 and p[start + 2] == 52:
+                return true
+            if p[start + 0] == 115 and p[start + 1] == 116 and p[start + 2] == 114:
+                return true
+            if p[start + 0] == 112 and p[start + 1] == 116 and p[start + 2] == 114:
+                return true
+            if p[start + 0] == 118 and p[start + 1] == 101 and p[start + 2] == 99:
+                return true
+        4:
+            if p[start + 0] == 99 and p[start + 1] == 115 and p[start + 2] == 116
+                and p[start + 3] == 114:
+                return true
+            if p[start + 0] == 105 and p[start + 1] == 49 and p[start + 2] == 50
+                and p[start + 3] == 56:
+                return true
+            if p[start + 0] == 117 and p[start + 1] == 49 and p[start + 2] == 50
+                and p[start + 3] == 56:
+                return true
+            if p[start + 0] == 98 and p[start + 1] == 111 and p[start + 2] == 111
+                and p[start + 3] == 108:
+                return true
+            if p[start + 0] == 114 and p[start + 1] == 117 and p[start + 2] == 110
+                and p[start + 3] == 101:
+                return true
+            if p[start + 0] == 117 and p[start + 1] == 110 and p[start + 2] == 105
+                and p[start + 3] == 116:
+                return true
+        5:
+            if p[start + 0] == 105 and p[start + 1] == 115 and p[start + 2] == 105
+                and p[start + 3] == 122 and p[start + 4] == 101:
+                return true
+            if p[start + 0] == 117 and p[start + 1] == 115 and p[start + 2] == 105
+                and p[start + 3] == 122 and p[start + 4] == 101:
+                return true
     return false
 
 fn next_non_space_ptr(p ptr(u8), length i32, start i32) i32:
@@ -3059,16 +3063,17 @@ fn push_escaped_range(out vec(u8), text str, start i32, end i32):
     for i in range(start, end):
         var b = p[i]
         var esc = ""
-        if b == 38:
-            esc = "&amp;"
-        elif b == 60:
-            esc = "&lt;"
-        elif b == 62:
-            esc = "&gt;"
-        elif b == 34:
-            esc = "&quot;"
-        elif b == 39:
-            esc = "&#39;"
+        match b:
+            38:
+                esc = "&amp;"
+            60:
+                esc = "&lt;"
+            62:
+                esc = "&gt;"
+            34:
+                esc = "&quot;"
+            39:
+                esc = "&#39;"
         if esc != "":
             if i > run:
                 util.push_range(out, text, run, i)
@@ -3209,24 +3214,25 @@ fn append_inline_html(out vec(u8), text str):
     var in_code = false
     for i in range(length):
         var b = p[i]
-        if b == 96:
-            if in_code:
-                util.push_text(out, "</code>")
-            else:
-                util.push_text(out, "<code>")
-            in_code = !in_code
-        elif b == 38:
-            util.push_text(out, "&amp;")
-        elif b == 60:
-            util.push_text(out, "&lt;")
-        elif b == 62:
-            util.push_text(out, "&gt;")
-        elif b == 34:
-            util.push_text(out, "&quot;")
-        elif b == 39:
-            util.push_text(out, "&#39;")
-        else:
-            out.push(b)
+        match b:
+            96:
+                if in_code:
+                    util.push_text(out, "</code>")
+                else:
+                    util.push_text(out, "<code>")
+                in_code = !in_code
+            38:
+                util.push_text(out, "&amp;")
+            60:
+                util.push_text(out, "&lt;")
+            62:
+                util.push_text(out, "&gt;")
+            34:
+                util.push_text(out, "&quot;")
+            39:
+                util.push_text(out, "&#39;")
+            _:
+                out.push(b)
     if in_code:
         util.push_text(out, "</code>")
 

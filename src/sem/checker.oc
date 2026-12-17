@@ -387,50 +387,51 @@ fn add_test_runner(ck ref Checker, m ref ast.Module):
 fn collect(ck ref Checker, m ref ast.Module):
     for i in range(m.items.len):
         var item = m.items[i]
-        if item.tag == ast.ItemTag.Fn:
-            var idx = ck.fn_defs.len as i32
-            ck.fn_defs.push(item)
-            ck.fn_name_keys.push(item.name)
-            ck.fn_name_vals.push(idx)
-        elif item.tag == ast.ItemTag.Struct:
-            if util.map_has(i32)(ck.struct_names, item.name):
-                diag.error(
-                    ck.d,
-                    "E0200",
-                    "type `" + item.name + "` is defined more than once",
-                    item.span
-                )
-            var idx = ck.struct_defs.len as i32
-            ck.struct_defs.push(item)
-            util.map_set(i32)(ck.struct_names, item.name, idx)
-        elif item.tag == ast.ItemTag.Enum:
-            if util.map_has(i32)(ck.enum_names, item.name):
-                diag.error(
-                    ck.d,
-                    "E0200",
-                    "enum `" + item.name + "` is defined more than once",
-                    item.span
-                )
-            else:
-                add_enum_def(ck, item)
-        elif item.tag == ast.ItemTag.Const:
-            var duplicate = false
-            for j in range(ck.const_defs.len):
-                if ck.const_defs[j].name == item.name:
-                    duplicate = true
-            if duplicate:
-                diag.error(
-                    ck.d,
-                    "E0200",
-                    "constant `" + item.name + "` is defined more than once",
-                    item.span
-                )
-            else:
-                ck.const_defs.push(item)
-        elif item.tag == ast.ItemTag.Trait:
-            var idx = ck.trait_defs.len as i32
-            ck.trait_defs.push(item)
-            util.map_set(i32)(ck.trait_names, item.name, idx)
+        match item.tag:
+            Fn:
+                var idx = ck.fn_defs.len as i32
+                ck.fn_defs.push(item)
+                ck.fn_name_keys.push(item.name)
+                ck.fn_name_vals.push(idx)
+            Struct:
+                if util.map_has(i32)(ck.struct_names, item.name):
+                    diag.error(
+                        ck.d,
+                        "E0200",
+                        "type `" + item.name + "` is defined more than once",
+                        item.span
+                    )
+                var idx = ck.struct_defs.len as i32
+                ck.struct_defs.push(item)
+                util.map_set(i32)(ck.struct_names, item.name, idx)
+            Enum:
+                if util.map_has(i32)(ck.enum_names, item.name):
+                    diag.error(
+                        ck.d,
+                        "E0200",
+                        "enum `" + item.name + "` is defined more than once",
+                        item.span
+                    )
+                else:
+                    add_enum_def(ck, item)
+            Const:
+                var duplicate = false
+                for j in range(ck.const_defs.len):
+                    if ck.const_defs[j].name == item.name:
+                        duplicate = true
+                if duplicate:
+                    diag.error(
+                        ck.d,
+                        "E0200",
+                        "constant `" + item.name + "` is defined more than once",
+                        item.span
+                    )
+                else:
+                    ck.const_defs.push(item)
+            Trait:
+                var idx = ck.trait_defs.len as i32
+                ck.trait_defs.push(item)
+                util.map_set(i32)(ck.trait_names, item.name, idx)
     for i in range(m.items.len):
         var item = m.items[i]
         if item.tag == ast.ItemTag.Extern:
@@ -1948,23 +1949,24 @@ fn variant_ctor(
     var enum_name = ""
     var variant_name = ""
     var needs_payload = false
-    if name == "Some":
-        enum_name = "Option"
-        variant_name = "Some"
-        needs_payload = true
-    elif name == "None":
-        enum_name = "Option"
-        variant_name = "None"
-    elif name == "Fine":
-        enum_name = "Result"
-        variant_name = "Fine"
-        needs_payload = true
-    elif name == "Err":
-        enum_name = "Result"
-        variant_name = "Err"
-        needs_payload = true
-    else:
-        return 0 as ref typed.TExpr
+    match name:
+        "Some":
+            enum_name = "Option"
+            variant_name = "Some"
+            needs_payload = true
+        "None":
+            enum_name = "Option"
+            variant_name = "None"
+        "Fine":
+            enum_name = "Result"
+            variant_name = "Fine"
+            needs_payload = true
+        "Err":
+            enum_name = "Result"
+            variant_name = "Err"
+            needs_payload = true
+        _:
+            return 0 as ref typed.TExpr
     var def_idx = util.map_get_or(i32)(ck.enum_names, enum_name, -1)
     if def_idx < 0:
         return 0 as ref typed.TExpr
@@ -1990,17 +1992,18 @@ fn variant_ctor(
     if needs_payload:
         checked_value = check_expr(ctx, args[0])
     var targs = vec(i32)(0)
-    if name == "None":
-        for i in range(def.generics.len):
+    match name:
+        "None":
+            for i in range(def.generics.len):
+                targs.push(fresh_infer(ck))
+        "Some":
+            targs.push(checked_value.ty)
+        "Fine":
+            targs.push(checked_value.ty)
             targs.push(fresh_infer(ck))
-    elif name == "Some":
-        targs.push(checked_value.ty)
-    elif name == "Fine":
-        targs.push(checked_value.ty)
-        targs.push(fresh_infer(ck))
-    else:
-        targs.push(fresh_infer(ck))
-        targs.push(checked_value.ty)
+        _:
+            targs.push(fresh_infer(ck))
+            targs.push(checked_value.ty)
     var ty = instantiate_enum(ck, def_idx, targs)
     var id = types.node(ck.ts, ty).n
     var info = ck.p.enums[id]
@@ -4170,360 +4173,361 @@ fn check_block(ctx ref FnCtx, stmts vec(ref ast.Stmt)) vec(ref typed.TStmt):
 
 fn check_stmt(ctx ref FnCtx, s ref ast.Stmt, out vec(ref typed.TStmt)):
     var ck = ctx.ck
-    if s.tag == ast.StmtTag.Var:
-        check_var_stmt(ctx, s, out)
-    elif s.tag == ast.StmtTag.Assign:
-        check_assign(ctx, s, out)
-    elif s.tag == ast.StmtTag.Expr:
-        var e = check_expr(ctx, s.value)
-        var ts = typed.tstmt_base(typed.TStmtTag.Expr, s.span)
-        ts.value = e
-        out.push(ts)
-    elif s.tag == ast.StmtTag.Return:
-        var value = 0 as ref typed.TExpr
-        if s.value != 0 as ref ast.Expr:
-            value = coerce(ctx, check_expr(ctx, s.value), ctx.ret, s.span)
-        elif types.kind(ck.ts, resolve_ty(ck, ctx.ret)) != types.TyKind.Void
-            and types.kind(ck.ts, resolve_ty(ck, ctx.ret)) != types.TyKind.Never:
-            diag.error(ck.d, "E0301", "missing return value", s.span)
-        var ts = typed.tstmt_base(typed.TStmtTag.Return, s.span)
-        ts.value = value
-        out.push(ts)
-    elif s.tag == ast.StmtTag.If:
-        var start_joined = intmap_clone(ctx.joined)
-        var start_alias = intmap_clone(ctx.future_alias)
-        var start_send = intmap_clone(ctx.consumed_send)
-        var start_recv = intmap_clone(ctx.consumed_recv)
-        var merged_joined = intmap_clone(start_joined)
-        var merged_alias = intmap_clone(start_alias)
-        var merged_send = intmap_clone(start_send)
-        var merged_recv = intmap_clone(start_recv)
-        var else_body = typed.tstmt_vec()
-        if s.else_body.len > 0:
-            ctx.joined = intmap_clone(start_joined)
-            ctx.future_alias = intmap_clone(start_alias)
-            ctx.consumed_send = intmap_clone(start_send)
-            ctx.consumed_recv = intmap_clone(start_recv)
-            else_body = check_block(ctx, s.else_body)
-            intmap_union(merged_joined, ctx.joined)
-            intmap_union(merged_alias, ctx.future_alias)
-            intmap_union(merged_send, ctx.consumed_send)
-            intmap_union(merged_recv, ctx.consumed_recv)
-        var i = s.branches.len as i32 - 1
-        for i >= 0:
-            var br = s.branches[i]
-            ctx.joined = intmap_clone(start_joined)
-            ctx.future_alias = intmap_clone(start_alias)
-            ctx.consumed_send = intmap_clone(start_send)
-            ctx.consumed_recv = intmap_clone(start_recv)
-            var cond = coerce(
-                ctx,
-                check_expr(ctx, br.cond),
-                types.t_bool(ck.ts),
-                br.cond.span
-            )
-            var then_body = check_block(ctx, br.body)
-            intmap_union(merged_joined, ctx.joined)
-            intmap_union(merged_alias, ctx.future_alias)
-            intmap_union(merged_send, ctx.consumed_send)
-            intmap_union(merged_recv, ctx.consumed_recv)
-            var ts = typed.tstmt_base(typed.TStmtTag.If, s.span)
-            ts.cond = cond
-            ts.then_body = then_body
-            ts.else_body = else_body
-            var wrapped = typed.tstmt_vec()
-            wrapped.push(ts)
-            else_body = wrapped
-            i -= 1
-        ctx.joined = merged_joined
-        ctx.future_alias = merged_alias
-        ctx.consumed_send = merged_send
-        ctx.consumed_recv = merged_recv
-        for i in range(else_body.len):
-            out.push(else_body[i])
-    elif s.tag == ast.StmtTag.While:
-        var cond = coerce(ctx, check_expr(ctx, s.cond), types.t_bool(ck.ts), s.cond.span)
-        ctx.loop_depth += 1
-        var body = check_block(ctx, s.body)
-        ctx.loop_depth -= 1
-        var ts = typed.tstmt_base(typed.TStmtTag.While, s.span)
-        ts.cond = cond
-        ts.then_body = body
-        out.push(ts)
-    elif s.tag == ast.StmtTag.For:
-        var r = check_range(ctx, s.iter)
-        if !r.ok:
-            return
-        var lo = coerce(ctx, r.lo, types.t_usize(ck.ts), s.span)
-        var hi = coerce(ctx, r.hi, types.t_usize(ck.ts), s.span)
-        push_scope(ctx)
-        var vid = new_var(ck, s.name, types.t_usize(ck.ts))
-        define(ctx, s.name, vid)
-        ctx.loop_depth += 1
-        var body = check_stmts(ctx, s.body)
-        ctx.loop_depth -= 1
-        pop_scope(ctx)
-        var ts = typed.tstmt_base(typed.TStmtTag.ForRange, s.span)
-        ts.var_id = vid
-        ts.lo = lo
-        ts.hi = hi
-        ts.then_body = body
-        out.push(ts)
-    elif s.tag == ast.StmtTag.StaticFor:
-        var r = check_range(ctx, s.iter)
-        if !r.ok:
-            return
-        if r.lo.cval == 0 as ref consts.CVal or r.hi.cval == 0 as ref consts.CVal
-            or r.lo.cval.kind != consts.CValKind.Int
-            or r.hi.cval.kind != consts.CValKind.Int:
-            diag.error(ck.d, "E0902", "`static for` requires a constant range", s.span)
-            return
-        var lo = r.lo.cval.ival
-        var hi = r.hi.cval.ival
-        var i = lo
-        for i < hi:
-            push_scope(ctx)
-            var vid = new_var(ck, s.name, types.t_i32(ck.ts))
-            define(ctx, s.name, vid)
-            const_var_set(ctx, vid, consts.cv_int(i))
-            var vstmt = typed.tstmt_base(typed.TStmtTag.Var, s.span)
-            vstmt.var_id = vid
-            vstmt.name = s.name
-            vstmt.ty = types.t_i32(ck.ts)
-            vstmt.value = const_expr(
-                ck,
-                consts.cv_int(i),
-                types.t_i32(ck.ts),
-                s.span
-            )
-            out.push(vstmt)
-            var body = check_stmts(ctx, s.body)
-            for j in range(body.len):
-                out.push(body[j])
-            pop_scope(ctx)
-            i += 1
-    elif s.tag == ast.StmtTag.ParFor:
-        var r = check_range(ctx, s.iter)
-        if !r.ok:
-            return
-        var lo = coerce(ctx, r.lo, types.t_usize(ck.ts), s.span)
-        var hi = coerce(ctx, r.hi, types.t_usize(ck.ts), s.span)
-        var reduce_var = -1
-        var reduce_op = ast.Op.Add
-        if s.reduce_clause != 0 as ref ast.ReduceClause:
-            reduce_op = s.reduce_clause.op
-            reduce_var = lookup(ctx, s.reduce_clause.var_name)
-            if reduce_var < 0:
-                diag.error(
-                    ck.d,
-                    "E0413",
-                    "reduction variable is not defined",
-                    s.reduce_clause.span
-                )
-        push_scope(ctx)
-        var vid = new_var(ck, s.name, types.t_usize(ck.ts))
-        define(ctx, s.name, vid)
-        ctx.loop_depth += 1
-        var body = check_stmts(ctx, s.body)
-        ctx.loop_depth -= 1
-        pop_scope(ctx)
-        race.check_par_for(
-            ck.d,
-            ck.p,
-            ck.ts,
-            ck.infer_bindings,
-            ck.var_names,
-            ck.var_tys,
-            body,
-            vid,
-            reduce_var
-        )
-        var ts = typed.tstmt_base(typed.TStmtTag.ParFor, s.span)
-        ts.var_id = vid
-        ts.lo = lo
-        ts.hi = hi
-        ts.then_body = body
-        ts.reduce_op = reduce_op
-        ts.reduce_var = reduce_var
-        out.push(ts)
-    elif s.tag == ast.StmtTag.ParBlock:
-        var body = typed.tstmt_vec()
-        var tasks = typed.texpr_vec()
-        push_scope(ctx)
-        for i in range(s.body.len):
-            if s.body[i].tag == ast.StmtTag.Expr:
-                var e = check_expr(ctx, s.body[i].value)
-                tasks.push(e)
-                var ts = typed.tstmt_base(typed.TStmtTag.Expr, s.body[i].span)
-                ts.value = e
-                body.push(ts)
-        pop_scope(ctx)
-        race.check_par_block(
-            ck.d,
-            ck.p,
-            ck.ts,
-            ck.infer_bindings,
-            ck.var_names,
-            ck.var_tys,
-            tasks
-        )
-        var ts = typed.tstmt_base(typed.TStmtTag.ParBlock, s.span)
-        ts.then_body = body
-        out.push(ts)
-    elif s.tag == ast.StmtTag.With:
-        if ctx.is_pure:
-            pure_error(ck, "`with` is not allowed in a `pure` function", s.span)
-        var lock = check_expr(ctx, s.target)
-        var lty = resolve_ty(ck, lock.ty)
-        var ln = types.node(ck.ts, lty)
-        if ln.kind != types.TyKind.Lock:
-            diag.error(ck.d, "E0424", "`with` expects a `lock`", s.target.span)
-            return
-        push_scope(ctx)
-        var vid = new_var(ck, s.name, ln.a)
-        define(ctx, s.name, vid)
-        var body = check_stmts(ctx, s.body)
-        pop_scope(ctx)
-        var escapes = vec(ref Escape)(0)
-        scan_with_escapes(body, 0, escapes)
-        for i in range(escapes.len):
-            diag.error(
-                ck.d,
-                "E0425",
-                "`" + escapes[i].text + "` cannot escape a `with` block",
-                escapes[i].span
-            )
-            diag.add_note(ck.d, "a `with` block holds a lock until its end")
-            diag.add_help(ck.d, "move the control flow outside the block")
-        var ts = typed.tstmt_base(typed.TStmtTag.With, s.span)
-        ts.target = lock
-        ts.var_id = vid
-        ts.ty = ln.a
-        ts.then_body = body
-        out.push(ts)
-    elif s.tag == ast.StmtTag.Defer:
-        var body = check_block(ctx, s.body)
-        var escapes = vec(ref Escape)(0)
-        scan_with_escapes(body, 0, escapes)
-        for i in range(escapes.len):
-            diag.error(
-                ck.d,
-                "E0426",
-                "`" + escapes[i].text + "` cannot escape a `defer` block",
-                escapes[i].span
-            )
-            diag.add_note(
-                ck.d,
-                "deferred statements run when the enclosing block exits"
-            )
-            diag.add_help(
-                ck.d,
-                "move the control flow outside the deferred statement"
-            )
-        var ts = typed.tstmt_base(typed.TStmtTag.Defer, s.span)
-        ts.then_body = body
-        out.push(ts)
-    elif s.tag == ast.StmtTag.StaticIf:
-        var chosen = ast.stmt_vec()
-        var selected = false
-        for i in range(s.branches.len):
-            var br = s.branches[i]
-            var cond = check_expr(ctx, br.cond)
-            if cond.cval != 0 as ref consts.CVal
-                and cond.cval.kind == consts.CValKind.Bool:
-                if cond.cval.bval:
-                    chosen = br.body
-                    selected = true
-                    break
-            else:
-                diag.error(
-                    ck.d,
-                    "E0900",
-                    "`static if` condition is not a compile-time constant",
+    match s.tag:
+        Var:
+            check_var_stmt(ctx, s, out)
+        Assign:
+            check_assign(ctx, s, out)
+        Expr:
+            var e = check_expr(ctx, s.value)
+            var ts = typed.tstmt_base(typed.TStmtTag.Expr, s.span)
+            ts.value = e
+            out.push(ts)
+        Return:
+            var value = 0 as ref typed.TExpr
+            if s.value != 0 as ref ast.Expr:
+                value = coerce(ctx, check_expr(ctx, s.value), ctx.ret, s.span)
+            elif types.kind(ck.ts, resolve_ty(ck, ctx.ret)) != types.TyKind.Void
+                and types.kind(ck.ts, resolve_ty(ck, ctx.ret)) != types.TyKind.Never:
+                diag.error(ck.d, "E0301", "missing return value", s.span)
+            var ts = typed.tstmt_base(typed.TStmtTag.Return, s.span)
+            ts.value = value
+            out.push(ts)
+        If:
+            var start_joined = intmap_clone(ctx.joined)
+            var start_alias = intmap_clone(ctx.future_alias)
+            var start_send = intmap_clone(ctx.consumed_send)
+            var start_recv = intmap_clone(ctx.consumed_recv)
+            var merged_joined = intmap_clone(start_joined)
+            var merged_alias = intmap_clone(start_alias)
+            var merged_send = intmap_clone(start_send)
+            var merged_recv = intmap_clone(start_recv)
+            var else_body = typed.tstmt_vec()
+            if s.else_body.len > 0:
+                ctx.joined = intmap_clone(start_joined)
+                ctx.future_alias = intmap_clone(start_alias)
+                ctx.consumed_send = intmap_clone(start_send)
+                ctx.consumed_recv = intmap_clone(start_recv)
+                else_body = check_block(ctx, s.else_body)
+                intmap_union(merged_joined, ctx.joined)
+                intmap_union(merged_alias, ctx.future_alias)
+                intmap_union(merged_send, ctx.consumed_send)
+                intmap_union(merged_recv, ctx.consumed_recv)
+            var i = s.branches.len as i32 - 1
+            for i >= 0:
+                var br = s.branches[i]
+                ctx.joined = intmap_clone(start_joined)
+                ctx.future_alias = intmap_clone(start_alias)
+                ctx.consumed_send = intmap_clone(start_send)
+                ctx.consumed_recv = intmap_clone(start_recv)
+                var cond = coerce(
+                    ctx,
+                    check_expr(ctx, br.cond),
+                    types.t_bool(ck.ts),
                     br.cond.span
                 )
-                selected = true
-                break
-        if !selected and s.else_body.len > 0:
-            chosen = s.else_body
-        var body = check_stmts(ctx, chosen)
-        for i in range(body.len):
-            out.push(body[i])
-    elif s.tag == ast.StmtTag.Match:
-        check_match(ctx, s, out)
-    elif s.tag == ast.StmtTag.Assert:
-        var cond = coerce(ctx, check_expr(ctx, s.cond), types.t_bool(ck.ts), s.cond.span)
-        var ts = typed.tstmt_base(typed.TStmtTag.Assert, s.span)
-        ts.cond = cond
-        out.push(ts)
-    elif s.tag == ast.StmtTag.StaticAssert:
-        var cond = check_expr(ctx, s.cond)
-        cond = coerce(ctx, cond, types.t_bool(ck.ts), s.span)
-        if types.kind(ck.ts, resolve_ty(ck, cond.ty)) != types.TyKind.Bool:
-            return
-        if cond.cval == 0 as ref consts.CVal:
-            diag.error(
+                var then_body = check_block(ctx, br.body)
+                intmap_union(merged_joined, ctx.joined)
+                intmap_union(merged_alias, ctx.future_alias)
+                intmap_union(merged_send, ctx.consumed_send)
+                intmap_union(merged_recv, ctx.consumed_recv)
+                var ts = typed.tstmt_base(typed.TStmtTag.If, s.span)
+                ts.cond = cond
+                ts.then_body = then_body
+                ts.else_body = else_body
+                var wrapped = typed.tstmt_vec()
+                wrapped.push(ts)
+                else_body = wrapped
+                i -= 1
+            ctx.joined = merged_joined
+            ctx.future_alias = merged_alias
+            ctx.consumed_send = merged_send
+            ctx.consumed_recv = merged_recv
+            for i in range(else_body.len):
+                out.push(else_body[i])
+        While:
+            var cond = coerce(ctx, check_expr(ctx, s.cond), types.t_bool(ck.ts), s.cond.span)
+            ctx.loop_depth += 1
+            var body = check_block(ctx, s.body)
+            ctx.loop_depth -= 1
+            var ts = typed.tstmt_base(typed.TStmtTag.While, s.span)
+            ts.cond = cond
+            ts.then_body = body
+            out.push(ts)
+        For:
+            var r = check_range(ctx, s.iter)
+            if !r.ok:
+                return
+            var lo = coerce(ctx, r.lo, types.t_usize(ck.ts), s.span)
+            var hi = coerce(ctx, r.hi, types.t_usize(ck.ts), s.span)
+            push_scope(ctx)
+            var vid = new_var(ck, s.name, types.t_usize(ck.ts))
+            define(ctx, s.name, vid)
+            ctx.loop_depth += 1
+            var body = check_stmts(ctx, s.body)
+            ctx.loop_depth -= 1
+            pop_scope(ctx)
+            var ts = typed.tstmt_base(typed.TStmtTag.ForRange, s.span)
+            ts.var_id = vid
+            ts.lo = lo
+            ts.hi = hi
+            ts.then_body = body
+            out.push(ts)
+        StaticFor:
+            var r = check_range(ctx, s.iter)
+            if !r.ok:
+                return
+            if r.lo.cval == 0 as ref consts.CVal or r.hi.cval == 0 as ref consts.CVal
+                or r.lo.cval.kind != consts.CValKind.Int
+                or r.hi.cval.kind != consts.CValKind.Int:
+                diag.error(ck.d, "E0902", "`static for` requires a constant range", s.span)
+                return
+            var lo = r.lo.cval.ival
+            var hi = r.hi.cval.ival
+            var i = lo
+            for i < hi:
+                push_scope(ctx)
+                var vid = new_var(ck, s.name, types.t_i32(ck.ts))
+                define(ctx, s.name, vid)
+                const_var_set(ctx, vid, consts.cv_int(i))
+                var vstmt = typed.tstmt_base(typed.TStmtTag.Var, s.span)
+                vstmt.var_id = vid
+                vstmt.name = s.name
+                vstmt.ty = types.t_i32(ck.ts)
+                vstmt.value = const_expr(
+                    ck,
+                    consts.cv_int(i),
+                    types.t_i32(ck.ts),
+                    s.span
+                )
+                out.push(vstmt)
+                var body = check_stmts(ctx, s.body)
+                for j in range(body.len):
+                    out.push(body[j])
+                pop_scope(ctx)
+                i += 1
+        ParFor:
+            var r = check_range(ctx, s.iter)
+            if !r.ok:
+                return
+            var lo = coerce(ctx, r.lo, types.t_usize(ck.ts), s.span)
+            var hi = coerce(ctx, r.hi, types.t_usize(ck.ts), s.span)
+            var reduce_var = -1
+            var reduce_op = ast.Op.Add
+            if s.reduce_clause != 0 as ref ast.ReduceClause:
+                reduce_op = s.reduce_clause.op
+                reduce_var = lookup(ctx, s.reduce_clause.var_name)
+                if reduce_var < 0:
+                    diag.error(
+                        ck.d,
+                        "E0413",
+                        "reduction variable is not defined",
+                        s.reduce_clause.span
+                    )
+            push_scope(ctx)
+            var vid = new_var(ck, s.name, types.t_usize(ck.ts))
+            define(ctx, s.name, vid)
+            ctx.loop_depth += 1
+            var body = check_stmts(ctx, s.body)
+            ctx.loop_depth -= 1
+            pop_scope(ctx)
+            race.check_par_for(
                 ck.d,
-                "E0903",
-                "`static assert` condition is not a compile-time constant",
-                s.cond.span
+                ck.p,
+                ck.ts,
+                ck.infer_bindings,
+                ck.var_names,
+                ck.var_tys,
+                body,
+                vid,
+                reduce_var
             )
-        elif cond.cval.bval:
-            pass
-        else:
-            diag.error(ck.d, "E0903", "static assertion failed", s.cond.span)
-    elif s.tag == ast.StmtTag.Break:
-        if ctx.loop_depth == 0:
-            diag.error(ck.d, "E0303", "`break` outside of a loop", s.span)
-        out.push(typed.tstmt_base(typed.TStmtTag.Break, s.span))
-    elif s.tag == ast.StmtTag.Continue:
-        if ctx.loop_depth == 0:
-            diag.error(ck.d, "E0303", "`continue` outside of a loop", s.span)
-        out.push(typed.tstmt_base(typed.TStmtTag.Continue, s.span))
-    elif s.tag == ast.StmtTag.Go:
-        var target = -1
-        if ctx.fsp_pro >= 0 and ctx.fsp_pro < ck.p.fsp_pros.len:
-            var pro = ck.p.fsp_pros[ctx.fsp_pro]
-            for i in range(pro.states.len):
-                if pro.states[i].name == s.name:
-                    target = i
-        if target < 0:
-            diag.error(
+            var ts = typed.tstmt_base(typed.TStmtTag.ParFor, s.span)
+            ts.var_id = vid
+            ts.lo = lo
+            ts.hi = hi
+            ts.then_body = body
+            ts.reduce_op = reduce_op
+            ts.reduce_var = reduce_var
+            out.push(ts)
+        ParBlock:
+            var body = typed.tstmt_vec()
+            var tasks = typed.texpr_vec()
+            push_scope(ctx)
+            for i in range(s.body.len):
+                if s.body[i].tag == ast.StmtTag.Expr:
+                    var e = check_expr(ctx, s.body[i].value)
+                    tasks.push(e)
+                    var ts = typed.tstmt_base(typed.TStmtTag.Expr, s.body[i].span)
+                    ts.value = e
+                    body.push(ts)
+            pop_scope(ctx)
+            race.check_par_block(
                 ck.d,
-                "E0503",
-                "unknown state `" + s.name + "`",
-                s.span
+                ck.p,
+                ck.ts,
+                ck.infer_bindings,
+                ck.var_names,
+                ck.var_tys,
+                tasks
             )
-        var typed_args = typed.texpr_vec()
-        if target >= 0:
-            var tstate = ck.p.fsp_pros[ctx.fsp_pro].states[target]
-            if tstate.params.len != s.list.len:
+            var ts = typed.tstmt_base(typed.TStmtTag.ParBlock, s.span)
+            ts.then_body = body
+            out.push(ts)
+        With:
+            if ctx.is_pure:
+                pure_error(ck, "`with` is not allowed in a `pure` function", s.span)
+            var lock = check_expr(ctx, s.target)
+            var lty = resolve_ty(ck, lock.ty)
+            var ln = types.node(ck.ts, lty)
+            if ln.kind != types.TyKind.Lock:
+                diag.error(ck.d, "E0424", "`with` expects a `lock`", s.target.span)
+                return
+            push_scope(ctx)
+            var vid = new_var(ck, s.name, ln.a)
+            define(ctx, s.name, vid)
+            var body = check_stmts(ctx, s.body)
+            pop_scope(ctx)
+            var escapes = vec(ref Escape)(0)
+            scan_with_escapes(body, 0, escapes)
+            for i in range(escapes.len):
+                diag.error(
+                    ck.d,
+                    "E0425",
+                    "`" + escapes[i].text + "` cannot escape a `with` block",
+                    escapes[i].span
+                )
+                diag.add_note(ck.d, "a `with` block holds a lock until its end")
+                diag.add_help(ck.d, "move the control flow outside the block")
+            var ts = typed.tstmt_base(typed.TStmtTag.With, s.span)
+            ts.target = lock
+            ts.var_id = vid
+            ts.ty = ln.a
+            ts.then_body = body
+            out.push(ts)
+        Defer:
+            var body = check_block(ctx, s.body)
+            var escapes = vec(ref Escape)(0)
+            scan_with_escapes(body, 0, escapes)
+            for i in range(escapes.len):
+                diag.error(
+                    ck.d,
+                    "E0426",
+                    "`" + escapes[i].text + "` cannot escape a `defer` block",
+                    escapes[i].span
+                )
+                diag.add_note(
+                    ck.d,
+                    "deferred statements run when the enclosing block exits"
+                )
+                diag.add_help(
+                    ck.d,
+                    "move the control flow outside the deferred statement"
+                )
+            var ts = typed.tstmt_base(typed.TStmtTag.Defer, s.span)
+            ts.then_body = body
+            out.push(ts)
+        StaticIf:
+            var chosen = ast.stmt_vec()
+            var selected = false
+            for i in range(s.branches.len):
+                var br = s.branches[i]
+                var cond = check_expr(ctx, br.cond)
+                if cond.cval != 0 as ref consts.CVal
+                    and cond.cval.kind == consts.CValKind.Bool:
+                    if cond.cval.bval:
+                        chosen = br.body
+                        selected = true
+                        break
+                else:
+                    diag.error(
+                        ck.d,
+                        "E0900",
+                        "`static if` condition is not a compile-time constant",
+                        br.cond.span
+                    )
+                    selected = true
+                    break
+            if !selected and s.else_body.len > 0:
+                chosen = s.else_body
+            var body = check_stmts(ctx, chosen)
+            for i in range(body.len):
+                out.push(body[i])
+        Match:
+            check_match(ctx, s, out)
+        Assert:
+            var cond = coerce(ctx, check_expr(ctx, s.cond), types.t_bool(ck.ts), s.cond.span)
+            var ts = typed.tstmt_base(typed.TStmtTag.Assert, s.span)
+            ts.cond = cond
+            out.push(ts)
+        StaticAssert:
+            var cond = check_expr(ctx, s.cond)
+            cond = coerce(ctx, cond, types.t_bool(ck.ts), s.span)
+            if types.kind(ck.ts, resolve_ty(ck, cond.ty)) != types.TyKind.Bool:
+                return
+            if cond.cval == 0 as ref consts.CVal:
+                diag.error(
+                    ck.d,
+                    "E0903",
+                    "`static assert` condition is not a compile-time constant",
+                    s.cond.span
+                )
+            elif cond.cval.bval:
+                pass
+            else:
+                diag.error(ck.d, "E0903", "static assertion failed", s.cond.span)
+        Break:
+            if ctx.loop_depth == 0:
+                diag.error(ck.d, "E0303", "`break` outside of a loop", s.span)
+            out.push(typed.tstmt_base(typed.TStmtTag.Break, s.span))
+        Continue:
+            if ctx.loop_depth == 0:
+                diag.error(ck.d, "E0303", "`continue` outside of a loop", s.span)
+            out.push(typed.tstmt_base(typed.TStmtTag.Continue, s.span))
+        Go:
+            var target = -1
+            if ctx.fsp_pro >= 0 and ctx.fsp_pro < ck.p.fsp_pros.len:
+                var pro = ck.p.fsp_pros[ctx.fsp_pro]
+                for i in range(pro.states.len):
+                    if pro.states[i].name == s.name:
+                        target = i
+            if target < 0:
                 diag.error(
                     ck.d,
                     "E0503",
-                    "state `" + s.name + "` expects "
-                    + util.int_text(tstate.params.len as i64) + " argument(s), found "
-                    + util.int_text(s.list.len as i64),
+                    "unknown state `" + s.name + "`",
                     s.span
                 )
-            var lim = s.list.len
-            if tstate.params.len < lim:
-                lim = tstate.params.len
-            for i in range(lim):
-                typed_args.push(
-                    coerce(
-                        ctx,
-                        check_expr(ctx, s.list[i]),
-                        tstate.params[i].ty,
-                        s.list[i].span
+            var typed_args = typed.texpr_vec()
+            if target >= 0:
+                var tstate = ck.p.fsp_pros[ctx.fsp_pro].states[target]
+                if tstate.params.len != s.list.len:
+                    diag.error(
+                        ck.d,
+                        "E0503",
+                        "state `" + s.name + "` expects "
+                        + util.int_text(tstate.params.len as i64) + " argument(s), found "
+                        + util.int_text(s.list.len as i64),
+                        s.span
                     )
-                )
-        var go = typed.tstmt_base(typed.TStmtTag.Go, s.span)
-        go.fsp_target = target
-        go.fsp_args = typed_args
-        out.push(go)
-    elif s.tag == ast.StmtTag.Stop:
-        out.push(typed.tstmt_base(typed.TStmtTag.Stop, s.span))
+                var lim = s.list.len
+                if tstate.params.len < lim:
+                    lim = tstate.params.len
+                for i in range(lim):
+                    typed_args.push(
+                        coerce(
+                            ctx,
+                            check_expr(ctx, s.list[i]),
+                            tstate.params[i].ty,
+                            s.list[i].span
+                        )
+                    )
+            var go = typed.tstmt_base(typed.TStmtTag.Go, s.span)
+            go.fsp_target = target
+            go.fsp_args = typed_args
+            out.push(go)
+        Stop:
+            out.push(typed.tstmt_base(typed.TStmtTag.Stop, s.span))
 
 fn check_var_stmt(ctx ref FnCtx, s ref ast.Stmt, out vec(ref typed.TStmt)):
     var ck = ctx.ck
@@ -4790,33 +4794,34 @@ fn check_pattern_literal(
     var ty = resolve_ty(ck, target)
     var tn = types.node(ck.ts, ty)
     var allowed = false
-    if tn.kind == types.TyKind.Int:
-        if is_int_literal(lit):
-            var k = tn.n as types.IntKind
-            if !literal_fits_kind(k, lit):
-                diag.error(
-                    ck.d,
-                    "E0308",
-                    "integer pattern is out of range",
-                    sp
-                )
-                return const_expr(
-                    ck,
-                    zero_pattern_literal(ck, ty),
-                    ty,
-                    sp
-                )
-            allowed = true
-        elif lit != 0 as ref ast.Expr and lit.tag == ast.ExprTag.Byte:
-            allowed = tn.n == types.IntKind.U8 as i32
-    elif tn.kind == types.TyKind.Rune:
-        allowed = lit != 0 as ref ast.Expr and lit.tag == ast.ExprTag.Rune
-    elif tn.kind == types.TyKind.Float:
-        allowed = is_float_literal(lit) or is_int_literal(lit)
-    elif tn.kind == types.TyKind.Bool:
-        allowed = lit != 0 as ref ast.Expr and lit.tag == ast.ExprTag.Bool
-    elif tn.kind == types.TyKind.Str:
-        allowed = lit != 0 as ref ast.Expr and lit.tag == ast.ExprTag.Str
+    match tn.kind:
+        Int:
+            if is_int_literal(lit):
+                var k = tn.n as types.IntKind
+                if !literal_fits_kind(k, lit):
+                    diag.error(
+                        ck.d,
+                        "E0308",
+                        "integer pattern is out of range",
+                        sp
+                    )
+                    return const_expr(
+                        ck,
+                        zero_pattern_literal(ck, ty),
+                        ty,
+                        sp
+                    )
+                allowed = true
+            elif lit != 0 as ref ast.Expr and lit.tag == ast.ExprTag.Byte:
+                allowed = tn.n == types.IntKind.U8 as i32
+        Rune:
+            allowed = lit != 0 as ref ast.Expr and lit.tag == ast.ExprTag.Rune
+        Float:
+            allowed = is_float_literal(lit) or is_int_literal(lit)
+        Bool:
+            allowed = lit != 0 as ref ast.Expr and lit.tag == ast.ExprTag.Bool
+        Str:
+            allowed = lit != 0 as ref ast.Expr and lit.tag == ast.ExprTag.Str
     if !allowed:
         diag.error(
             ck.d,
@@ -5687,14 +5692,15 @@ fn interp_body(ck ref Checker, body vec(ref typed.TStmt), env ref CEnv) ref Eval
                     if old == 0 as ref consts.CVal:
                         return make EvalOut(false, true, 0 as ref consts.CVal)
                     var op = ast.Op.Add
-                    if s.op == ast.AssignOp.Sub:
-                        op = ast.Op.Sub
-                    elif s.op == ast.AssignOp.Mul:
-                        op = ast.Op.Mul
-                    elif s.op == ast.AssignOp.Div:
-                        op = ast.Op.Div
-                    elif s.op == ast.AssignOp.Rem:
-                        op = ast.Op.Rem
+                    match s.op:
+                        Sub:
+                            op = ast.Op.Sub
+                        Mul:
+                            op = ast.Op.Mul
+                        Div:
+                            op = ast.Op.Div
+                        Rem:
+                            op = ast.Op.Rem
                     var nv = interp_binary(ck, op, old, rhs, s.target.ty)
                     if nv == 0 as ref consts.CVal:
                         return make EvalOut(false, true, 0 as ref consts.CVal)
@@ -6483,18 +6489,19 @@ fn fsp_check_typed_block_path(
 fn fsp_collect_typed_gos(stmts vec(ref typed.TStmt), seen vec(bool)):
     for i in range(stmts.len):
         var s = stmts[i]
-        if s.tag == typed.TStmtTag.Go:
-            if s.fsp_target >= 0 and s.fsp_target < seen.len:
-                seen[s.fsp_target as usize] = true
-        elif s.tag == typed.TStmtTag.If:
-            fsp_collect_typed_gos(s.then_body, seen)
-            fsp_collect_typed_gos(s.else_body, seen)
-        elif s.tag == typed.TStmtTag.Match:
-            for j in range(s.arms.len):
-                fsp_collect_typed_gos(s.arms[j].body, seen)
-        elif s.tag == typed.TStmtTag.Var:
-            if s.unwrap != 0 as ref typed.TUnwrap:
-                fsp_collect_typed_gos(s.unwrap.else_body, seen)
+        match s.tag:
+            Go:
+                if s.fsp_target >= 0 and s.fsp_target < seen.len:
+                    seen[s.fsp_target as usize] = true
+            If:
+                fsp_collect_typed_gos(s.then_body, seen)
+                fsp_collect_typed_gos(s.else_body, seen)
+            Match:
+                for j in range(s.arms.len):
+                    fsp_collect_typed_gos(s.arms[j].body, seen)
+            Var:
+                if s.unwrap != 0 as ref typed.TUnwrap:
+                    fsp_collect_typed_gos(s.unwrap.else_body, seen)
 
 fn fsp_check_pro(ck ref Checker, pro_idx i32):
     var pro_ast = ck.pro_defs[pro_idx]
@@ -7626,114 +7633,115 @@ fn fsp_enum_paths(
     for i in range(stmts.len):
         var s = stmts[i]
         var next = vec(ref FspPath)(0)
-        if s.tag == typed.TStmtTag.Go:
-            for pi in range(current.len):
-                var path = current[pi]
-                if path.ended:
-                    next.push(path)
-                    continue
-                for ai in range(s.fsp_args.len):
-                    fsp_action_add_expr(s.fsp_args[ai], pro, path.actions)
-                path.target = s.fsp_target
-                path.is_stop = false
-                path.ended = true
-                next.push(path)
-        elif s.tag == typed.TStmtTag.Stop:
-            for pi in range(current.len):
-                var path = current[pi]
-                if !path.ended:
-                    path.target = -1
-                    path.is_stop = true
+        match s.tag:
+            Go:
+                for pi in range(current.len):
+                    var path = current[pi]
+                    if path.ended:
+                        next.push(path)
+                        continue
+                    for ai in range(s.fsp_args.len):
+                        fsp_action_add_expr(s.fsp_args[ai], pro, path.actions)
+                    path.target = s.fsp_target
+                    path.is_stop = false
                     path.ended = true
-                next.push(path)
-        elif s.tag == typed.TStmtTag.Var:
-            for pi in range(current.len):
-                var path = current[pi]
-                if path.ended:
                     next.push(path)
-                    continue
-                fsp_action_add_expr(s.value, pro, path.actions)
-                next.push(path)
-                if s.unwrap != 0 as ref typed.TUnwrap:
-                    var init = vec(ref FspPath)(0)
-                    init.push(fsp_clone_path(path))
-                    var epaths = fsp_enum_paths(ck, s.unwrap.else_body, pro, init)
+            Stop:
+                for pi in range(current.len):
+                    var path = current[pi]
+                    if !path.ended:
+                        path.target = -1
+                        path.is_stop = true
+                        path.ended = true
+                    next.push(path)
+            Var:
+                for pi in range(current.len):
+                    var path = current[pi]
+                    if path.ended:
+                        next.push(path)
+                        continue
+                    fsp_action_add_expr(s.value, pro, path.actions)
+                    next.push(path)
+                    if s.unwrap != 0 as ref typed.TUnwrap:
+                        var init = vec(ref FspPath)(0)
+                        init.push(fsp_clone_path(path))
+                        var epaths = fsp_enum_paths(ck, s.unwrap.else_body, pro, init)
+                        for k in range(epaths.len):
+                            next.push(epaths[k])
+            Assign:
+                for pi in range(current.len):
+                    var path = current[pi]
+                    if !path.ended:
+                        fsp_action_add_expr(s.value, pro, path.actions)
+                        fsp_action_add_expr(s.target, pro, path.actions)
+                    next.push(path)
+            Expr:
+                for pi in range(current.len):
+                    var path = current[pi]
+                    if !path.ended:
+                        fsp_action_add_expr(s.value, pro, path.actions)
+                    next.push(path)
+            Assert:
+                for pi in range(current.len):
+                    var path = current[pi]
+                    if !path.ended:
+                        fsp_action_add_expr(s.cond, pro, path.actions)
+                    next.push(path)
+            If:
+                for pi in range(current.len):
+                    var path = current[pi]
+                    if path.ended:
+                        next.push(path)
+                        continue
+                    fsp_action_add_expr(s.cond, pro, path.actions)
+                    var tinit = vec(ref FspPath)(0)
+                    tinit.push(fsp_clone_path(path))
+                    var tpaths = fsp_enum_paths(ck, s.then_body, pro, tinit)
+                    for k in range(tpaths.len):
+                        next.push(tpaths[k])
+                    var einit = vec(ref FspPath)(0)
+                    einit.push(fsp_clone_path(path))
+                    var epaths = fsp_enum_paths(ck, s.else_body, pro, einit)
                     for k in range(epaths.len):
                         next.push(epaths[k])
-        elif s.tag == typed.TStmtTag.Assign:
-            for pi in range(current.len):
-                var path = current[pi]
-                if !path.ended:
+            Match:
+                for pi in range(current.len):
+                    var path = current[pi]
+                    if path.ended:
+                        next.push(path)
+                        continue
                     fsp_action_add_expr(s.value, pro, path.actions)
-                    fsp_action_add_expr(s.target, pro, path.actions)
-                next.push(path)
-        elif s.tag == typed.TStmtTag.Expr:
-            for pi in range(current.len):
-                var path = current[pi]
-                if !path.ended:
-                    fsp_action_add_expr(s.value, pro, path.actions)
-                next.push(path)
-        elif s.tag == typed.TStmtTag.Assert:
-            for pi in range(current.len):
-                var path = current[pi]
-                if !path.ended:
-                    fsp_action_add_expr(s.cond, pro, path.actions)
-                next.push(path)
-        elif s.tag == typed.TStmtTag.If:
-            for pi in range(current.len):
-                var path = current[pi]
-                if path.ended:
-                    next.push(path)
-                    continue
-                fsp_action_add_expr(s.cond, pro, path.actions)
-                var tinit = vec(ref FspPath)(0)
-                tinit.push(fsp_clone_path(path))
-                var tpaths = fsp_enum_paths(ck, s.then_body, pro, tinit)
-                for k in range(tpaths.len):
-                    next.push(tpaths[k])
-                var einit = vec(ref FspPath)(0)
-                einit.push(fsp_clone_path(path))
-                var epaths = fsp_enum_paths(ck, s.else_body, pro, einit)
-                for k in range(epaths.len):
-                    next.push(epaths[k])
-        elif s.tag == typed.TStmtTag.Match:
-            for pi in range(current.len):
-                var path = current[pi]
-                if path.ended:
-                    next.push(path)
-                    continue
-                fsp_action_add_expr(s.value, pro, path.actions)
-                if s.arms.len == 0:
-                    next.push(path)
-                    continue
-                var wildcard = false
-                var covered = vec(bool)(0)
-                if s.ty >= 0 and s.ty < ck.p.enums.len:
-                    covered = vec(bool)(ck.p.enums[s.ty].variants.len)
-                for j in range(s.arms.len):
-                    if s.arms[j].kind == ast.PatternTag.Wildcard:
-                        wildcard = true
-                    elif s.arms[j].kind == ast.PatternTag.Variant
-                        and s.arms[j].variant >= 0
-                        and s.arms[j].variant < covered.len:
-                        covered[s.arms[j].variant as usize] = true
-                var exhaustive = wildcard
-                if !wildcard and covered.len > 0:
-                    exhaustive = true
-                    for k in range(covered.len):
-                        if !covered[k]:
-                            exhaustive = false
-                if !exhaustive:
-                    next.push(fsp_clone_path(path))
-                for j in range(s.arms.len):
-                    var ainit = vec(ref FspPath)(0)
-                    ainit.push(fsp_clone_path(path))
-                    var apaths = fsp_enum_paths(ck, s.arms[j].body, pro, ainit)
-                    for k in range(apaths.len):
-                        next.push(apaths[k])
-        else:
-            for pi in range(current.len):
-                next.push(current[pi])
+                    if s.arms.len == 0:
+                        next.push(path)
+                        continue
+                    var wildcard = false
+                    var covered = vec(bool)(0)
+                    if s.ty >= 0 and s.ty < ck.p.enums.len:
+                        covered = vec(bool)(ck.p.enums[s.ty].variants.len)
+                    for j in range(s.arms.len):
+                        if s.arms[j].kind == ast.PatternTag.Wildcard:
+                            wildcard = true
+                        elif s.arms[j].kind == ast.PatternTag.Variant
+                            and s.arms[j].variant >= 0
+                            and s.arms[j].variant < covered.len:
+                            covered[s.arms[j].variant as usize] = true
+                    var exhaustive = wildcard
+                    if !wildcard and covered.len > 0:
+                        exhaustive = true
+                        for k in range(covered.len):
+                            if !covered[k]:
+                                exhaustive = false
+                    if !exhaustive:
+                        next.push(fsp_clone_path(path))
+                    for j in range(s.arms.len):
+                        var ainit = vec(ref FspPath)(0)
+                        ainit.push(fsp_clone_path(path))
+                        var apaths = fsp_enum_paths(ck, s.arms[j].body, pro, ainit)
+                        for k in range(apaths.len):
+                            next.push(apaths[k])
+            _:
+                for pi in range(current.len):
+                    next.push(current[pi])
         current = next
     return current
 

@@ -740,79 +740,80 @@ fn collect_typed_function(
 fn walk_typed_stmt(s ref typed.TStmt, p ref program.Program, idx ref TypedIndex):
     if s == 0 as ref typed.TStmt:
         return
-    if s.tag == typed.TStmtTag.Var:
-        if s.value != 0 as ref typed.TExpr:
+    match s.tag:
+        Var:
+            if s.value != 0 as ref typed.TExpr:
+                walk_typed_expr(s.value, p, idx)
+            if s.unwrap != 0 as ref typed.TUnwrap:
+                for i in range(s.unwrap.else_body.len):
+                    walk_typed_stmt(s.unwrap.else_body[i], p, idx)
+            index_set_var(idx, s.var_id, s.name, s.ty)
+            util.map_set(str)(
+                idx.decls,
+                span_key(s.span),
+                ty_text(p.ts, s.ty, p)
+            )
+        Assign:
+            walk_typed_expr(s.target, p, idx)
             walk_typed_expr(s.value, p, idx)
-        if s.unwrap != 0 as ref typed.TUnwrap:
-            for i in range(s.unwrap.else_body.len):
-                walk_typed_stmt(s.unwrap.else_body[i], p, idx)
-        index_set_var(idx, s.var_id, s.name, s.ty)
-        util.map_set(str)(
-            idx.decls,
-            span_key(s.span),
-            ty_text(p.ts, s.ty, p)
-        )
-    elif s.tag == typed.TStmtTag.Assign:
-        walk_typed_expr(s.target, p, idx)
-        walk_typed_expr(s.value, p, idx)
-    elif s.tag == typed.TStmtTag.Expr:
-        walk_typed_expr(s.value, p, idx)
-    elif s.tag == typed.TStmtTag.Return:
-        if s.value != 0 as ref typed.TExpr:
+        Expr:
             walk_typed_expr(s.value, p, idx)
-    elif s.tag == typed.TStmtTag.If:
-        walk_typed_expr(s.cond, p, idx)
-        for i in range(s.then_body.len):
-            walk_typed_stmt(s.then_body[i], p, idx)
-        for i in range(s.else_body.len):
-            walk_typed_stmt(s.else_body[i], p, idx)
-    elif s.tag == typed.TStmtTag.While:
-        walk_typed_expr(s.cond, p, idx)
-        for i in range(s.then_body.len):
-            walk_typed_stmt(s.then_body[i], p, idx)
-    elif s.tag == typed.TStmtTag.ForRange:
-        walk_typed_expr(s.lo, p, idx)
-        walk_typed_expr(s.hi, p, idx)
-        index_set_var(idx, s.var_id, "i", types.t_usize(p.ts))
-        util.map_set(str)(idx.decls, span_key(s.span), "usize")
-        for i in range(s.then_body.len):
-            walk_typed_stmt(s.then_body[i], p, idx)
-    elif s.tag == typed.TStmtTag.Match:
-        walk_typed_expr(s.value, p, idx)
-        for i in range(s.arms.len):
-            var arm = s.arms[i]
-            for j in range(arm.bindings.len):
-                var b = arm.bindings[j]
-                index_set_var(
-                    idx,
-                    b.var_id,
-                    "v" + util.int_text(b.var_id as i64),
-                    b.ty
-                )
-            for j in range(arm.body.len):
-                walk_typed_stmt(arm.body[j], p, idx)
-    elif s.tag == typed.TStmtTag.ParFor:
-        walk_typed_expr(s.lo, p, idx)
-        walk_typed_expr(s.hi, p, idx)
-        index_set_var(idx, s.var_id, "i", types.t_usize(p.ts))
-        util.map_set(str)(idx.decls, span_key(s.span), "usize")
-        for i in range(s.then_body.len):
-            walk_typed_stmt(s.then_body[i], p, idx)
-    elif s.tag == typed.TStmtTag.ParBlock:
-        for i in range(s.then_body.len):
-            if s.then_body[i].tag == typed.TStmtTag.Expr:
-                walk_typed_expr(s.then_body[i].value, p, idx)
-    elif s.tag == typed.TStmtTag.With:
-        walk_typed_expr(s.target, p, idx)
-        index_set_var(idx, s.var_id, s.name, s.ty)
-        util.map_set(str)(idx.decls, span_key(s.span), ty_text(p.ts, s.ty, p))
-        for i in range(s.then_body.len):
-            walk_typed_stmt(s.then_body[i], p, idx)
-    elif s.tag == typed.TStmtTag.Defer:
-        for i in range(s.then_body.len):
-            walk_typed_stmt(s.then_body[i], p, idx)
-    elif s.tag == typed.TStmtTag.Assert:
-        walk_typed_expr(s.cond, p, idx)
+        Return:
+            if s.value != 0 as ref typed.TExpr:
+                walk_typed_expr(s.value, p, idx)
+        If:
+            walk_typed_expr(s.cond, p, idx)
+            for i in range(s.then_body.len):
+                walk_typed_stmt(s.then_body[i], p, idx)
+            for i in range(s.else_body.len):
+                walk_typed_stmt(s.else_body[i], p, idx)
+        While:
+            walk_typed_expr(s.cond, p, idx)
+            for i in range(s.then_body.len):
+                walk_typed_stmt(s.then_body[i], p, idx)
+        ForRange:
+            walk_typed_expr(s.lo, p, idx)
+            walk_typed_expr(s.hi, p, idx)
+            index_set_var(idx, s.var_id, "i", types.t_usize(p.ts))
+            util.map_set(str)(idx.decls, span_key(s.span), "usize")
+            for i in range(s.then_body.len):
+                walk_typed_stmt(s.then_body[i], p, idx)
+        Match:
+            walk_typed_expr(s.value, p, idx)
+            for i in range(s.arms.len):
+                var arm = s.arms[i]
+                for j in range(arm.bindings.len):
+                    var b = arm.bindings[j]
+                    index_set_var(
+                        idx,
+                        b.var_id,
+                        "v" + util.int_text(b.var_id as i64),
+                        b.ty
+                    )
+                for j in range(arm.body.len):
+                    walk_typed_stmt(arm.body[j], p, idx)
+        ParFor:
+            walk_typed_expr(s.lo, p, idx)
+            walk_typed_expr(s.hi, p, idx)
+            index_set_var(idx, s.var_id, "i", types.t_usize(p.ts))
+            util.map_set(str)(idx.decls, span_key(s.span), "usize")
+            for i in range(s.then_body.len):
+                walk_typed_stmt(s.then_body[i], p, idx)
+        ParBlock:
+            for i in range(s.then_body.len):
+                if s.then_body[i].tag == typed.TStmtTag.Expr:
+                    walk_typed_expr(s.then_body[i].value, p, idx)
+        With:
+            walk_typed_expr(s.target, p, idx)
+            index_set_var(idx, s.var_id, s.name, s.ty)
+            util.map_set(str)(idx.decls, span_key(s.span), ty_text(p.ts, s.ty, p))
+            for i in range(s.then_body.len):
+                walk_typed_stmt(s.then_body[i], p, idx)
+        Defer:
+            for i in range(s.then_body.len):
+                walk_typed_stmt(s.then_body[i], p, idx)
+        Assert:
+            walk_typed_expr(s.cond, p, idx)
 
 fn walk_typed_expr(e ref typed.TExpr, p ref program.Program, idx ref TypedIndex):
     if e == 0 as ref typed.TExpr:
@@ -908,16 +909,17 @@ fn walk_typed_expr(e ref typed.TExpr, p ref program.Program, idx ref TypedIndex)
 fn add_declaration_hints(idx ref TypedIndex, m ref ast.Module, file i32):
     for i in range(m.items.len):
         var item = m.items[i]
-        if item.tag == ast.ItemTag.Fn:
-            if item.has_body:
+        match item.tag:
+            Fn:
+                if item.has_body:
+                    add_decl_stmts(idx, item.body, file)
+            Test:
                 add_decl_stmts(idx, item.body, file)
-        elif item.tag == ast.ItemTag.Test:
-            add_decl_stmts(idx, item.body, file)
-        elif item.tag == ast.ItemTag.TopIf:
-            for j in range(item.branches.len):
-                add_decl_stmts(idx, item.branches[j].block.stmts, file)
-            if item.else_block != 0 as ref ast.TopBlock:
-                add_decl_stmts(idx, item.else_block.stmts, file)
+            TopIf:
+                for j in range(item.branches.len):
+                    add_decl_stmts(idx, item.branches[j].block.stmts, file)
+                if item.else_block != 0 as ref ast.TopBlock:
+                    add_decl_stmts(idx, item.else_block.stmts, file)
     add_decl_stmts(idx, m.stmts, file)
 
 fn add_decl_stmts(idx ref TypedIndex, stmts vec(ref ast.Stmt), file i32):
@@ -1202,192 +1204,193 @@ fn collect_symbols(
     for i in range(m.items.len):
         var item = m.items[i]
         var text = analysis_text(analysis, item.span.file)
-        if item.tag == ast.ItemTag.Fn:
-            var parts = vec(str)(0)
-            for j in range(item.params.len):
-                var p = item.params[j]
-                var variadic = ""
-                if p.variadic:
-                    variadic = "..."
-                parts.push(p.name + variadic + " " + type_expr_text(p.ty))
-            var ret = ""
-            if item.ret.tag != ast.TypeTag.None:
-                ret = " " + type_expr_text(item.ret)
-            var prefix = ""
-            if item.is_pure:
-                prefix = "pure "
-            var signature = prefix + "fn " + item.name + "("
-                + string.join(parts, ", ") + ")" + ret
-            var selection = item_name_span(text, item)
-            var doc = doc_comment(analysis, selection)
-            out.push(
-                make Symbol(
-                    item.name,
-                    12,
-                    selection,
-                    signature,
-                    signature,
-                    doc,
-                    doc != "",
-                    "",
-                    parts
-                )
-            )
-        elif item.tag == ast.ItemTag.Const:
-            var ty = ""
-            if item.ty.tag != ast.TypeTag.None:
-                ty = ": " + type_expr_text(item.ty)
-            var prefix = ""
-            if item.is_exported:
-                prefix = "export "
-            var signature = prefix + "const " + item.name + ty
-            var selection = item_name_span(text, item)
-            var doc = doc_comment(analysis, selection)
-            out.push(
-                make Symbol(
-                    item.name,
-                    14,
-                    selection,
-                    signature,
-                    signature,
-                    doc,
-                    doc != "",
-                    "",
-                    vec(str)(0)
-                )
-            )
-        elif item.tag == ast.ItemTag.Struct:
-            var signature = "type " + item.name
-            var selection = item_name_span(text, item)
-            var doc = doc_comment(analysis, selection)
-            out.push(
-                make Symbol(
-                    item.name,
-                    23,
-                    selection,
-                    signature,
-                    signature,
-                    doc,
-                    doc != "",
-                    "",
-                    vec(str)(0)
-                )
-            )
-            for j in range(item.fields.len):
-                var fld = item.fields[j]
-                var fsig = fld.name + ": " + type_expr_text(fld.ty)
-                var fsel = decl_name_span(text, fld.span, fld.name)
+        match item.tag:
+            Fn:
+                var parts = vec(str)(0)
+                for j in range(item.params.len):
+                    var p = item.params[j]
+                    var variadic = ""
+                    if p.variadic:
+                        variadic = "..."
+                    parts.push(p.name + variadic + " " + type_expr_text(p.ty))
+                var ret = ""
+                if item.ret.tag != ast.TypeTag.None:
+                    ret = " " + type_expr_text(item.ret)
+                var prefix = ""
+                if item.is_pure:
+                    prefix = "pure "
+                var signature = prefix + "fn " + item.name + "("
+                    + string.join(parts, ", ") + ")" + ret
+                var selection = item_name_span(text, item)
+                var doc = doc_comment(analysis, selection)
                 out.push(
                     make Symbol(
-                        item.name + "." + fld.name,
-                        8,
-                        fsel,
-                        fsig,
-                        fsig,
-                        "",
-                        false,
                         item.name,
+                        12,
+                        selection,
+                        signature,
+                        signature,
+                        doc,
+                        doc != "",
+                        "",
+                        parts
+                    )
+                )
+            Const:
+                var ty = ""
+                if item.ty.tag != ast.TypeTag.None:
+                    ty = ": " + type_expr_text(item.ty)
+                var prefix = ""
+                if item.is_exported:
+                    prefix = "export "
+                var signature = prefix + "const " + item.name + ty
+                var selection = item_name_span(text, item)
+                var doc = doc_comment(analysis, selection)
+                out.push(
+                    make Symbol(
+                        item.name,
+                        14,
+                        selection,
+                        signature,
+                        signature,
+                        doc,
+                        doc != "",
+                        "",
                         vec(str)(0)
                     )
                 )
-        elif item.tag == ast.ItemTag.Enum:
-            var signature = "enum " + item.name
-            var selection = item_name_span(text, item)
-            var doc = doc_comment(analysis, selection)
-            out.push(
-                make Symbol(
-                    item.name,
-                    10,
-                    selection,
-                    signature,
-                    signature,
-                    doc,
-                    doc != "",
-                    "",
-                    vec(str)(0)
-                )
-            )
-            for j in range(item.variants.len):
-                var v = item.variants[j]
-                var payload = ""
-                if v.payload.tag != ast.TypeTag.None:
-                    payload = "(" + type_expr_text(v.payload) + ")"
-                var vsig = v.name + payload
-                var vsel = decl_name_span(text, v.span, v.name)
+            Struct:
+                var signature = "type " + item.name
+                var selection = item_name_span(text, item)
+                var doc = doc_comment(analysis, selection)
                 out.push(
                     make Symbol(
-                        item.name + "." + v.name,
-                        22,
-                        vsel,
-                        vsig,
-                        vsig,
-                        "",
-                        false,
                         item.name,
+                        23,
+                        selection,
+                        signature,
+                        signature,
+                        doc,
+                        doc != "",
+                        "",
                         vec(str)(0)
                     )
                 )
-        elif item.tag == ast.ItemTag.Trait:
-            var signature = "trait " + item.name
-            var selection = item_name_span(text, item)
-            var doc = doc_comment(analysis, selection)
-            out.push(
-                make Symbol(
-                    item.name,
-                    11,
-                    selection,
-                    signature,
-                    signature,
-                    doc,
-                    doc != "",
-                    "",
-                    vec(str)(0)
+                for j in range(item.fields.len):
+                    var fld = item.fields[j]
+                    var fsig = fld.name + ": " + type_expr_text(fld.ty)
+                    var fsel = decl_name_span(text, fld.span, fld.name)
+                    out.push(
+                        make Symbol(
+                            item.name + "." + fld.name,
+                            8,
+                            fsel,
+                            fsig,
+                            fsig,
+                            "",
+                            false,
+                            item.name,
+                            vec(str)(0)
+                        )
+                    )
+            Enum:
+                var signature = "enum " + item.name
+                var selection = item_name_span(text, item)
+                var doc = doc_comment(analysis, selection)
+                out.push(
+                    make Symbol(
+                        item.name,
+                        10,
+                        selection,
+                        signature,
+                        signature,
+                        doc,
+                        doc != "",
+                        "",
+                        vec(str)(0)
+                    )
                 )
-            )
-            collect_method(item.methods, analysis, item.name, out)
-        elif item.tag == ast.ItemTag.Inst:
-            collect_method(item.methods, analysis, item.name, out)
-        elif item.tag == ast.ItemTag.Extern:
-            var parts = vec(str)(0)
-            for j in range(item.params.len):
-                var p = item.params[j]
-                parts.push(p.name + " " + type_expr_text(p.ty))
-            var ret = ""
-            if item.ret.tag != ast.TypeTag.None:
-                ret = " " + type_expr_text(item.ret)
-            var signature = "extern fn " + item.name + "("
-                + string.join(parts, ", ") + ")" + ret
-            var selection = item_name_span(text, item)
-            var doc = doc_comment(analysis, selection)
-            out.push(
-                make Symbol(
-                    item.name,
-                    12,
-                    selection,
-                    signature,
-                    signature,
-                    doc,
-                    doc != "",
-                    "",
-                    parts
+                for j in range(item.variants.len):
+                    var v = item.variants[j]
+                    var payload = ""
+                    if v.payload.tag != ast.TypeTag.None:
+                        payload = "(" + type_expr_text(v.payload) + ")"
+                    var vsig = v.name + payload
+                    var vsel = decl_name_span(text, v.span, v.name)
+                    out.push(
+                        make Symbol(
+                            item.name + "." + v.name,
+                            22,
+                            vsel,
+                            vsig,
+                            vsig,
+                            "",
+                            false,
+                            item.name,
+                            vec(str)(0)
+                        )
+                    )
+            Trait:
+                var signature = "trait " + item.name
+                var selection = item_name_span(text, item)
+                var doc = doc_comment(analysis, selection)
+                out.push(
+                    make Symbol(
+                        item.name,
+                        11,
+                        selection,
+                        signature,
+                        signature,
+                        doc,
+                        doc != "",
+                        "",
+                        vec(str)(0)
+                    )
                 )
-            )
-        elif item.tag == ast.ItemTag.Test:
-            var signature = "test " + item.name
-            var selection = item_name_span(text, item)
-            out.push(
-                make Symbol(
-                    item.name,
-                    12,
-                    selection,
-                    signature,
-                    signature,
-                    "",
-                    false,
-                    "",
-                    vec(str)(0)
+                collect_method(item.methods, analysis, item.name, out)
+            Inst:
+                collect_method(item.methods, analysis, item.name, out)
+            Extern:
+                var parts = vec(str)(0)
+                for j in range(item.params.len):
+                    var p = item.params[j]
+                    parts.push(p.name + " " + type_expr_text(p.ty))
+                var ret = ""
+                if item.ret.tag != ast.TypeTag.None:
+                    ret = " " + type_expr_text(item.ret)
+                var signature = "extern fn " + item.name + "("
+                    + string.join(parts, ", ") + ")" + ret
+                var selection = item_name_span(text, item)
+                var doc = doc_comment(analysis, selection)
+                out.push(
+                    make Symbol(
+                        item.name,
+                        12,
+                        selection,
+                        signature,
+                        signature,
+                        doc,
+                        doc != "",
+                        "",
+                        parts
+                    )
                 )
-            )
+            Test:
+                var signature = "test " + item.name
+                var selection = item_name_span(text, item)
+                out.push(
+                    make Symbol(
+                        item.name,
+                        12,
+                        selection,
+                        signature,
+                        signature,
+                        "",
+                        false,
+                        "",
+                        vec(str)(0)
+                    )
+                )
 
 fn find_symbol(
     symbols vec(ref Symbol),
@@ -2266,26 +2269,27 @@ fn local_definition(
     var best = make SpanRef(false, ast.Span(0, 0, 0))
     for i in range(module.items.len):
         var item = module.items[i]
-        if item.tag == ast.ItemTag.Fn:
-            if !block_contains_stmts(item.body, text, offset):
-                continue
-            for j in range(item.params.len):
-                if item.params[j].name == name:
-                    best = make SpanRef(
-                        true,
-                        decl_name_span(text, item.params[j].span, name)
-                    )
-            local_in_stmts(item.body, text, offset, name, best)
-        elif item.tag == ast.ItemTag.Test:
-            if block_contains_stmts(item.body, text, offset):
+        match item.tag:
+            Fn:
+                if !block_contains_stmts(item.body, text, offset):
+                    continue
+                for j in range(item.params.len):
+                    if item.params[j].name == name:
+                        best = make SpanRef(
+                            true,
+                            decl_name_span(text, item.params[j].span, name)
+                        )
                 local_in_stmts(item.body, text, offset, name, best)
-        elif item.tag == ast.ItemTag.TopIf:
-            for j in range(item.branches.len):
-                if block_contains_stmts(item.branches[j].block.stmts, text, offset):
-                    local_in_stmts(item.branches[j].block.stmts, text, offset, name, best)
-            if item.else_block != 0 as ref ast.TopBlock:
-                if block_contains_stmts(item.else_block.stmts, text, offset):
-                    local_in_stmts(item.else_block.stmts, text, offset, name, best)
+            Test:
+                if block_contains_stmts(item.body, text, offset):
+                    local_in_stmts(item.body, text, offset, name, best)
+            TopIf:
+                for j in range(item.branches.len):
+                    if block_contains_stmts(item.branches[j].block.stmts, text, offset):
+                        local_in_stmts(item.branches[j].block.stmts, text, offset, name, best)
+                if item.else_block != 0 as ref ast.TopBlock:
+                    if block_contains_stmts(item.else_block.stmts, text, offset):
+                        local_in_stmts(item.else_block.stmts, text, offset, name, best)
     local_in_stmts(module.stmts, text, offset, name, best)
     return best
 
@@ -3348,95 +3352,96 @@ fn find_scope_in_items(
 ) ref LocalScope:
     for i in range(items.len):
         var item = items[i]
-        if item.tag == ast.ItemTag.Fn:
-            if !item.has_body:
-                continue
-            if block_covers(item.body, text, first, last):
-                var params = vec(ref NamedSpan)(0)
-                for j in range(item.params.len):
-                    params.push(
-                        make NamedSpan(
-                            item.params[j].name,
-                            decl_name_span(
-                                text,
-                                item.params[j].span,
-                                item.params[j].name
+        match item.tag:
+            Fn:
+                if !item.has_body:
+                    continue
+                if block_covers(item.body, text, first, last):
+                    var params = vec(ref NamedSpan)(0)
+                    for j in range(item.params.len):
+                        params.push(
+                            make NamedSpan(
+                                item.params[j].name,
+                                decl_name_span(
+                                    text,
+                                    item.params[j].span,
+                                    item.params[j].name
+                                )
                             )
                         )
+                    var generic = item.generics.len > 0
+                        or item.where_clauses.len > 0
+                    return make LocalScope(
+                        true,
+                        params,
+                        item.body,
+                        generic,
+                        item.is_pure,
+                        item.is_static
                     )
-                var generic = item.generics.len > 0
-                    or item.where_clauses.len > 0
-                return make LocalScope(
-                    true,
-                    params,
-                    item.body,
-                    generic,
-                    item.is_pure,
-                    item.is_static
-                )
-        elif item.tag == ast.ItemTag.Test:
-            if block_covers(item.body, text, first, last):
-                return make LocalScope(
-                    true,
-                    vec(ref NamedSpan)(0),
-                    item.body,
-                    false,
-                    false,
-                    false
-                )
-        elif item.tag == ast.ItemTag.Trait:
-            var scope = find_scope_in_methods(
-                item.methods,
-                text,
-                first,
-                last,
-                item.generics.len > 0
-            )
-            if scope.found:
-                return scope
-        elif item.tag == ast.ItemTag.Inst:
-            var outer = item.generics.len > 0 or item.where_clauses.len > 0
-                or type_expr_has_generic_name(item.ty)
-            var scope = find_scope_in_methods(item.methods, text, first, last, outer)
-            if scope.found:
-                return scope
-        elif item.tag == ast.ItemTag.TopIf:
-            for j in range(item.branches.len):
-                var block = item.branches[j].block
-                var scope = find_scope_in_items(block.items, text, first, last)
-                if scope.found:
-                    return scope
-            if item.else_block != 0 as ref ast.TopBlock:
-                var scope = find_scope_in_items(
-                    item.else_block.items,
+            Test:
+                if block_covers(item.body, text, first, last):
+                    return make LocalScope(
+                        true,
+                        vec(ref NamedSpan)(0),
+                        item.body,
+                        false,
+                        false,
+                        false
+                    )
+            Trait:
+                var scope = find_scope_in_methods(
+                    item.methods,
                     text,
                     first,
-                    last
+                    last,
+                    item.generics.len > 0
                 )
                 if scope.found:
                     return scope
-            for j in range(item.branches.len):
-                var block = item.branches[j].block
-                if block_covers(block.stmts, text, first, last):
-                    return make LocalScope(
-                        true,
-                        vec(ref NamedSpan)(0),
-                        block.stmts,
-                        false,
-                        false,
-                        false
+            Inst:
+                var outer = item.generics.len > 0 or item.where_clauses.len > 0
+                    or type_expr_has_generic_name(item.ty)
+                var scope = find_scope_in_methods(item.methods, text, first, last, outer)
+                if scope.found:
+                    return scope
+            TopIf:
+                for j in range(item.branches.len):
+                    var block = item.branches[j].block
+                    var scope = find_scope_in_items(block.items, text, first, last)
+                    if scope.found:
+                        return scope
+                if item.else_block != 0 as ref ast.TopBlock:
+                    var scope = find_scope_in_items(
+                        item.else_block.items,
+                        text,
+                        first,
+                        last
                     )
-            if item.else_block != 0 as ref ast.TopBlock:
-                var block = item.else_block
-                if block_covers(block.stmts, text, first, last):
-                    return make LocalScope(
-                        true,
-                        vec(ref NamedSpan)(0),
-                        block.stmts,
-                        false,
-                        false,
-                        false
-                    )
+                    if scope.found:
+                        return scope
+                for j in range(item.branches.len):
+                    var block = item.branches[j].block
+                    if block_covers(block.stmts, text, first, last):
+                        return make LocalScope(
+                            true,
+                            vec(ref NamedSpan)(0),
+                            block.stmts,
+                            false,
+                            false,
+                            false
+                        )
+                if item.else_block != 0 as ref ast.TopBlock:
+                    var block = item.else_block
+                    if block_covers(block.stmts, text, first, last):
+                        return make LocalScope(
+                            true,
+                            vec(ref NamedSpan)(0),
+                            block.stmts,
+                            false,
+                            false,
+                            false
+                        )
     return make LocalScope(
         false,
         vec(ref NamedSpan)(0),

@@ -416,80 +416,81 @@ fn scan_stmts(st ref RaceState, body vec(ref typed.TStmt)):
 fn scan_stmt(st ref RaceState, s ref typed.TStmt):
     if s == 0 as ref typed.TStmt:
         return
-    if s.tag == typed.TStmtTag.Var:
-        if s.value != 0 as ref typed.TExpr:
+    match s.tag:
+        Var:
+            if s.value != 0 as ref typed.TExpr:
+                scan_expr(st, s.value)
+                bind_alias(st, s.var_id, s.value, s.ty)
+            else:
+                mark_fresh(st, s.var_id)
+            if s.unwrap != 0 as ref typed.TUnwrap:
+                scan_stmts(st, s.unwrap.else_body)
+                mark_fresh(st, s.var_id)
+        Assign:
             scan_expr(st, s.value)
-            bind_alias(st, s.var_id, s.value, s.ty)
-        else:
-            mark_fresh(st, s.var_id)
-        if s.unwrap != 0 as ref typed.TUnwrap:
-            scan_stmts(st, s.unwrap.else_body)
-            mark_fresh(st, s.var_id)
-    elif s.tag == typed.TStmtTag.Assign:
-        scan_expr(st, s.value)
-        index_reads(st, s.target)
-        write_place(st, s.target, s.span, false)
-        if s.op != ast.AssignOp.Assign:
-            var acc = resolved_access(st, s.target)
-            if acc != 0 as ref AccessVal and !is_safe_root(st, acc.root):
-                st.reads.push(make RaceRead(acc.root, acc.affine, s.target.span))
-        if s.target.tag == typed.TExprTag.Local
-            and type_has_refs(st, s.target.ty):
-            bind_alias(st, s.target.var_id, s.value, s.target.ty)
-    elif s.tag == typed.TStmtTag.Expr:
-        scan_expr(st, s.value)
-    elif s.tag == typed.TStmtTag.Return:
-        if s.value != 0 as ref typed.TExpr:
+            index_reads(st, s.target)
+            write_place(st, s.target, s.span, false)
+            if s.op != ast.AssignOp.Assign:
+                var acc = resolved_access(st, s.target)
+                if acc != 0 as ref AccessVal and !is_safe_root(st, acc.root):
+                    st.reads.push(make RaceRead(acc.root, acc.affine, s.target.span))
+            if s.target.tag == typed.TExprTag.Local
+                and type_has_refs(st, s.target.ty):
+                bind_alias(st, s.target.var_id, s.value, s.target.ty)
+        Expr:
             scan_expr(st, s.value)
-    elif s.tag == typed.TStmtTag.If:
-        scan_expr(st, s.cond)
-        scan_stmts(st, s.then_body)
-        scan_stmts(st, s.else_body)
-    elif s.tag == typed.TStmtTag.While:
-        scan_expr(st, s.cond)
-        scan_stmts(st, s.then_body)
-    elif s.tag == typed.TStmtTag.ForRange:
-        scan_expr(st, s.lo)
-        scan_expr(st, s.hi)
-        mark_fresh(st, s.var_id)
-        scan_stmts(st, s.then_body)
-    elif s.tag == typed.TStmtTag.Match:
-        scan_expr(st, s.value)
-        for i in range(s.arms.len):
-            var arm = s.arms[i]
-            for j in range(arm.bindings.len):
-                var binding = arm.bindings[j]
-                if type_has_refs(st, binding.ty):
-                    clear_fresh(st, binding.var_id)
-                else:
-                    mark_fresh(st, binding.var_id)
-            scan_stmts(st, arm.body)
-    elif s.tag == typed.TStmtTag.ParFor:
-        diag.error(st.d, "E0416", "nested `par for` is not supported", s.span)
-        diag.add_note(
-            st.d,
-            "a parallel loop cannot contain another parallel loop"
-        )
-        scan_expr(st, s.lo)
-        scan_expr(st, s.hi)
-        scan_stmts(st, s.then_body)
-    elif s.tag == typed.TStmtTag.ParBlock:
-        diag.error(st.d, "E0416", "nested `par` block is not supported", s.span)
-        diag.add_note(
-            st.d,
-            "a parallel loop cannot contain another parallel block"
-        )
-        for i in range(s.then_body.len):
-            if s.then_body[i].tag == typed.TStmtTag.Expr:
-                scan_expr(st, s.then_body[i].value)
-    elif s.tag == typed.TStmtTag.With:
-        scan_expr(st, s.target)
-        mark_fresh(st, s.var_id)
-        scan_stmts(st, s.then_body)
-    elif s.tag == typed.TStmtTag.Defer:
-        scan_stmts(st, s.then_body)
-    elif s.tag == typed.TStmtTag.Assert:
-        scan_expr(st, s.cond)
+        Return:
+            if s.value != 0 as ref typed.TExpr:
+                scan_expr(st, s.value)
+        If:
+            scan_expr(st, s.cond)
+            scan_stmts(st, s.then_body)
+            scan_stmts(st, s.else_body)
+        While:
+            scan_expr(st, s.cond)
+            scan_stmts(st, s.then_body)
+        ForRange:
+            scan_expr(st, s.lo)
+            scan_expr(st, s.hi)
+            mark_fresh(st, s.var_id)
+            scan_stmts(st, s.then_body)
+        Match:
+            scan_expr(st, s.value)
+            for i in range(s.arms.len):
+                var arm = s.arms[i]
+                for j in range(arm.bindings.len):
+                    var binding = arm.bindings[j]
+                    if type_has_refs(st, binding.ty):
+                        clear_fresh(st, binding.var_id)
+                    else:
+                        mark_fresh(st, binding.var_id)
+                scan_stmts(st, arm.body)
+        ParFor:
+            diag.error(st.d, "E0416", "nested `par for` is not supported", s.span)
+            diag.add_note(
+                st.d,
+                "a parallel loop cannot contain another parallel loop"
+            )
+            scan_expr(st, s.lo)
+            scan_expr(st, s.hi)
+            scan_stmts(st, s.then_body)
+        ParBlock:
+            diag.error(st.d, "E0416", "nested `par` block is not supported", s.span)
+            diag.add_note(
+                st.d,
+                "a parallel loop cannot contain another parallel block"
+            )
+            for i in range(s.then_body.len):
+                if s.then_body[i].tag == typed.TStmtTag.Expr:
+                    scan_expr(st, s.then_body[i].value)
+        With:
+            scan_expr(st, s.target)
+            mark_fresh(st, s.var_id)
+            scan_stmts(st, s.then_body)
+        Defer:
+            scan_stmts(st, s.then_body)
+        Assert:
+            scan_expr(st, s.cond)
 
 fn scan_expr(st ref RaceState, e ref typed.TExpr):
     if e == 0 as ref typed.TExpr:

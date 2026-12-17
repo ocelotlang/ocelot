@@ -1929,26 +1929,27 @@ fn parse_with(p ref Parser) ref ast.Stmt:
     var lock = parse_primary(p)
     for true:
         var k = peek_kind(p)
-        if k == lexer.TokenKind.LParen:
-            bump(p)
-            var args = ast.expr_vec()
-            for !at(p, lexer.TokenKind.RParen) and !at(p, lexer.TokenKind.Eof):
-                args.push(parse_expr(p))
-                if !eat(p, lexer.TokenKind.Comma):
-                    break
-            expect(p, lexer.TokenKind.RParen, "`)`")
-            lock = ast.expr_call(lock, args, lock.span)
-        elif k == lexer.TokenKind.LBracket:
-            bump(p)
-            var index = parse_expr(p)
-            expect(p, lexer.TokenKind.RBracket, "`]`")
-            lock = ast.expr_index(lock, index, lock.span)
-        elif k == lexer.TokenKind.Dot:
-            bump(p)
-            var mn = expect_member_name(p)
-            lock = ast.expr_member(lock, mn.name, ast.span_merge(lock.span, mn.span))
-        else:
-            break
+        match k:
+            LParen:
+                bump(p)
+                var args = ast.expr_vec()
+                for !at(p, lexer.TokenKind.RParen) and !at(p, lexer.TokenKind.Eof):
+                    args.push(parse_expr(p))
+                    if !eat(p, lexer.TokenKind.Comma):
+                        break
+                expect(p, lexer.TokenKind.RParen, "`)`")
+                lock = ast.expr_call(lock, args, lock.span)
+            LBracket:
+                bump(p)
+                var index = parse_expr(p)
+                expect(p, lexer.TokenKind.RBracket, "`]`")
+                lock = ast.expr_index(lock, index, lock.span)
+            Dot:
+                bump(p)
+                var mn = expect_member_name(p)
+                lock = ast.expr_member(lock, mn.name, ast.span_merge(lock.span, mn.span))
+            _:
+                break
     expect(p, lexer.TokenKind.KwAs, "`as`")
     var name = expect_ident(p, "lock binding name").text
     expect(p, lexer.TokenKind.Colon, "`:`")
@@ -2220,52 +2221,53 @@ fn parse_postfix(p ref Parser) ref ast.Expr:
     var e = parse_primary(p)
     for true:
         var k = peek_kind(p)
-        if k == lexer.TokenKind.LParen:
-            bump(p)
-            var args = ast.expr_vec()
-            for !at(p, lexer.TokenKind.RParen) and !at(p, lexer.TokenKind.Eof):
-                var arg = parse_expr(p)
-                if eat(p, lexer.TokenKind.Ellipsis):
-                    args.push(
-                        ast.expr_wrap(
-                            ast.ExprTag.Spread,
-                            arg,
-                            ast.span_merge(arg.span, span(p))
+        match k:
+            LParen:
+                bump(p)
+                var args = ast.expr_vec()
+                for !at(p, lexer.TokenKind.RParen) and !at(p, lexer.TokenKind.Eof):
+                    var arg = parse_expr(p)
+                    if eat(p, lexer.TokenKind.Ellipsis):
+                        args.push(
+                            ast.expr_wrap(
+                                ast.ExprTag.Spread,
+                                arg,
+                                ast.span_merge(arg.span, span(p))
+                            )
                         )
+                    else:
+                        args.push(arg)
+                    if !eat(p, lexer.TokenKind.Comma):
+                        break
+                expect(p, lexer.TokenKind.RParen, "`)`")
+                e = ast.expr_call(e, args, ast.span_merge(e.span, span(p)))
+            LBracket:
+                var elem = vec_type_arg(e)
+                if elem != 0 as ref ast.TypeExpr:
+                    var vals = parse_vector_values(p)
+                    e = ast.expr_vecliteral(
+                        elem,
+                        vals.values,
+                        ast.span_merge(e.span, vals.span)
                     )
-                else:
-                    args.push(arg)
-                if !eat(p, lexer.TokenKind.Comma):
-                    break
-            expect(p, lexer.TokenKind.RParen, "`)`")
-            e = ast.expr_call(e, args, ast.span_merge(e.span, span(p)))
-        elif k == lexer.TokenKind.LBracket:
-            var elem = vec_type_arg(e)
-            if elem != 0 as ref ast.TypeExpr:
-                var vals = parse_vector_values(p)
-                e = ast.expr_vecliteral(
-                    elem,
-                    vals.values,
-                    ast.span_merge(e.span, vals.span)
-                )
-                continue
-            bump(p)
-            var index = parse_expr(p)
-            expect(p, lexer.TokenKind.RBracket, "`]`")
-            e = ast.expr_index(e, index, ast.span_merge(e.span, span(p)))
-        elif k == lexer.TokenKind.Dot:
-            bump(p)
-            var mn = expect_member_name(p)
-            e = ast.expr_member(e, mn.name, ast.span_merge(e.span, mn.span))
-        elif k == lexer.TokenKind.KwAs:
-            bump(p)
-            var ty = parse_type_expr(p)
-            e = ast.expr_cast(e, ty, ast.span_merge(e.span, ty.span))
-        elif k == lexer.TokenKind.Question:
-            bump(p)
-            e = ast.expr_wrap(ast.ExprTag.Try, e, ast.span_merge(e.span, span(p)))
-        else:
-            break
+                    continue
+                bump(p)
+                var index = parse_expr(p)
+                expect(p, lexer.TokenKind.RBracket, "`]`")
+                e = ast.expr_index(e, index, ast.span_merge(e.span, span(p)))
+            Dot:
+                bump(p)
+                var mn = expect_member_name(p)
+                e = ast.expr_member(e, mn.name, ast.span_merge(e.span, mn.span))
+            KwAs:
+                bump(p)
+                var ty = parse_type_expr(p)
+                e = ast.expr_cast(e, ty, ast.span_merge(e.span, ty.span))
+            Question:
+                bump(p)
+                e = ast.expr_wrap(ast.ExprTag.Try, e, ast.span_merge(e.span, span(p)))
+            _:
+                break
     return e
 
 fn parse_builtin_name(p ref Parser) str:
@@ -2439,16 +2441,17 @@ fn paren_followed_by_paren(p ref Parser) bool:
     var i = p.pos
     for i < p.tokens.len:
         var k = p.tokens[i].kind
-        if k == lexer.TokenKind.LParen:
-            depth += 1
-        elif k == lexer.TokenKind.RParen:
-            depth -= 1
-            if depth == 0:
-                if i + 1 < p.tokens.len:
-                    return p.tokens[i + 1].kind == lexer.TokenKind.LParen
-                return false
-        elif k == lexer.TokenKind.Eof:
-            break
+        match k:
+            LParen:
+                depth += 1
+            RParen:
+                depth -= 1
+                if depth == 0:
+                    if i + 1 < p.tokens.len:
+                        return p.tokens[i + 1].kind == lexer.TokenKind.LParen
+                    return false
+            Eof:
+                break
         i += 1
     return false
 
@@ -2527,20 +2530,21 @@ fn parse_annotations(p ref Parser) ref Annotations:
             var tok = bump(p)
             var name = tok.text
             anns.any = true
-            if name == "deprecated":
-                if anns.deprecated:
-                    annotation_error(p, tok, "duplicate annotation `deprecated`")
-                anns.deprecated = true
-            elif name == "inline":
-                if anns.has_inline:
-                    annotation_error(p, tok, "duplicate annotation `inline`")
-                anns.has_inline = true
-            elif name == "noinline":
-                if anns.noinline:
-                    annotation_error(p, tok, "duplicate annotation `noinline`")
-                anns.noinline = true
-            else:
-                annotation_error(p, tok, "unknown annotation `" + name + "`")
+            match name:
+                "deprecated":
+                    if anns.deprecated:
+                        annotation_error(p, tok, "duplicate annotation `deprecated`")
+                    anns.deprecated = true
+                "inline":
+                    if anns.has_inline:
+                        annotation_error(p, tok, "duplicate annotation `inline`")
+                    anns.has_inline = true
+                "noinline":
+                    if anns.noinline:
+                        annotation_error(p, tok, "duplicate annotation `noinline`")
+                    anns.noinline = true
+                _:
+                    annotation_error(p, tok, "unknown annotation `" + name + "`")
             if eat(p, lexer.TokenKind.Comma):
                 expect_name = true
                 continue

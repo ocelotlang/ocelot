@@ -281,18 +281,19 @@ export fn json_escape(text str) str:
     var p = text.ptr()
     for i in range(text.len):
         var b = p[i]
-        if b == 34:
-            push_text(out, "\\\"")
-        elif b == 92:
-            push_text(out, "\\\\")
-        elif b == 10:
-            push_text(out, "\\n")
-        elif b == 13:
-            push_text(out, "\\r")
-        elif b == 9:
-            push_text(out, "\\t")
-        else:
-            out.push(b)
+        match b:
+            34:
+                push_text(out, "\\\"")
+            92:
+                push_text(out, "\\\\")
+            10:
+                push_text(out, "\\n")
+            13:
+                push_text(out, "\\r")
+            9:
+                push_text(out, "\\t")
+            _:
+                out.push(b)
     return out.to_str()
 
 export fn repeat(text str, count i32) str:

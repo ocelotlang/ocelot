@@ -181,14 +181,15 @@ fn escape_json(text str) str:
     var p = text.ptr()
     for i in range(text.len):
         var b = p[i]
-        if b == 92:
-            util.push_text(out, "\\\\")
-        elif b == 34:
-            util.push_text(out, "\\\"")
-        elif b == 10:
-            util.push_text(out, "\\n")
-        else:
-            out.push(b)
+        match b:
+            92:
+                util.push_text(out, "\\\\")
+            34:
+                util.push_text(out, "\\\"")
+            10:
+                util.push_text(out, "\\n")
+            _:
+                out.push(b)
     return out.to_str()
 
 fn lint_manifest(path str) i32:
@@ -558,18 +559,19 @@ fn classify_unwrap_arm(pattern ref ast.Pattern) ref ArmRole:
         return make ArmRole(false, false, false, "", false)
     var is_result = false
     var success = false
-    if pattern.name == "Some":
-        success = true
-    elif pattern.name == "None":
-        success = false
-    elif pattern.name == "Fine":
-        is_result = true
-        success = true
-    elif pattern.name == "Err":
-        is_result = true
-        success = false
-    else:
-        return make ArmRole(false, false, false, "", false)
+    match pattern.name:
+        "Some":
+            success = true
+        "None":
+            success = false
+        "Fine":
+            is_result = true
+            success = true
+        "Err":
+            is_result = true
+            success = false
+        _:
+            return make ArmRole(false, false, false, "", false)
     if success:
         if pattern.names.len == 0:
             return make ArmRole(true, is_result, true, "", false)

@@ -1169,16 +1169,17 @@ fn value_is_balanced(text str) bool:
             elif ch == 34:
                 quotes = false
             continue
-        if ch == 34:
-            quotes = true
-        elif ch == 123:
-            braces += 1
-        elif ch == 125:
-            braces -= 1
-        elif ch == 91:
-            brackets += 1
-        elif ch == 93:
-            brackets -= 1
+        match ch:
+            34:
+                quotes = true
+            123:
+                braces += 1
+            125:
+                braces -= 1
+            91:
+                brackets += 1
+            93:
+                brackets -= 1
     return braces <= 0 and brackets <= 0 and !quotes
 
 fn key_matches(line str, key_name str) bool:

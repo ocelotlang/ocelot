@@ -268,13 +268,14 @@ fn direct_type_deps(ctx ref Context, rec i32, out vec(i32)):
 
 fn direct_ty_deps(ctx ref Context, ty i32, out vec(i32)):
     var n = types.node(ctx.p.ts, ty)
-    if n.kind == types.TyKind.Struct:
-        add_unique(out, n.n)
-    elif n.kind == types.TyKind.Enum:
-        if enum_has_payload(ctx.p.enums[n.n]):
-            add_unique(out, 1000000 + n.n)
-    elif n.kind == types.TyKind.Array:
-        direct_ty_deps(ctx, n.a, out)
+    match n.kind:
+        Struct:
+            add_unique(out, n.n)
+        Enum:
+            if enum_has_payload(ctx.p.enums[n.n]):
+                add_unique(out, 1000000 + n.n)
+        Array:
+            direct_ty_deps(ctx, n.a, out)
 
 fn eq_helper_name(ctx ref Context, ty i32) str:
     var n = types.node(ctx.p.ts, ty)
@@ -457,30 +458,31 @@ fn emit_descriptors(ctx ref Context):
     line(ctx, "const oc_type oc_types[] = {")
     for i in range(ctx.table.descs.len):
         var d = ctx.table.descs[i]
-        if d.kind == DescKind.Dummy:
-            line(ctx, "  { 0, 0, OC_NOSCAN, 0, NULL, 0 },")
-        elif d.kind == DescKind.Vector:
-            line(ctx, "  { sizeof(oc_vec), 0, OC_OFFSETS, 1, oc_off_vec, 0 },")
-        elif d.kind == DescKind.Slice:
-            line(ctx, "  { sizeof(oc_slice), 0, OC_OFFSETS, 1, oc_off_slice, 0 },")
-        elif d.kind == DescKind.Bytes:
-            line(ctx, "  { 0, 1, OC_NOSCAN, 0, NULL, 0 },")
-        elif d.kind == DescKind.Atomic:
-            line(ctx, "  { sizeof(oc_atomic), 0, OC_OFFSETS, 1, oc_off_atomic, 0 },")
-        elif d.kind == DescKind.Lock:
-            line(ctx, "  { sizeof(oc_lock), 0, OC_OFFSETS, 1, oc_off_lock, 0 },")
-        elif d.kind == DescKind.Chan:
-            line(ctx, "  { sizeof(oc_chan), 0, OC_OFFSETS, 1, oc_off_chan, 0 },")
-        elif d.kind == DescKind.Str:
-            line(ctx, "  { sizeof(oc_str), 0, OC_OFFSETS, 1, oc_off_str, 0 },")
-        elif d.kind == DescKind.Struct:
-            emit_struct_desc(ctx, d.ty)
-        elif d.kind == DescKind.Enum:
-            emit_enum_desc(ctx, d.ty)
-        elif d.kind == DescKind.Elem:
-            emit_elem_desc(ctx, d.ty)
-        elif d.kind == DescKind.Array:
-            emit_array_desc(ctx, i as i32, d.ty, d.n)
+        match d.kind:
+            Dummy:
+                line(ctx, "  { 0, 0, OC_NOSCAN, 0, NULL, 0 },")
+            Vector:
+                line(ctx, "  { sizeof(oc_vec), 0, OC_OFFSETS, 1, oc_off_vec, 0 },")
+            Slice:
+                line(ctx, "  { sizeof(oc_slice), 0, OC_OFFSETS, 1, oc_off_slice, 0 },")
+            Bytes:
+                line(ctx, "  { 0, 1, OC_NOSCAN, 0, NULL, 0 },")
+            Atomic:
+                line(ctx, "  { sizeof(oc_atomic), 0, OC_OFFSETS, 1, oc_off_atomic, 0 },")
+            Lock:
+                line(ctx, "  { sizeof(oc_lock), 0, OC_OFFSETS, 1, oc_off_lock, 0 },")
+            Chan:
+                line(ctx, "  { sizeof(oc_chan), 0, OC_OFFSETS, 1, oc_off_chan, 0 },")
+            Str:
+                line(ctx, "  { sizeof(oc_str), 0, OC_OFFSETS, 1, oc_off_str, 0 },")
+            Struct:
+                emit_struct_desc(ctx, d.ty)
+            Enum:
+                emit_enum_desc(ctx, d.ty)
+            Elem:
+                emit_elem_desc(ctx, d.ty)
+            Array:
+                emit_array_desc(ctx, i as i32, d.ty, d.n)
     line(ctx, "};")
     line(
         ctx,
@@ -829,442 +831,363 @@ fn emit_term(
     profile   bool,
     has_roots bool
 ):
-    if term.kind == ir.TermKind.Br:
-        line(ctx, "  goto b" + util.int_text(term.target as i64) + ";")
-    elif term.kind == ir.TermKind.CondBr:
-        line(ctx, "  if (v" + util.int_text(term.cond as i64) + ") {")
-        line(ctx, "    goto b" + util.int_text(term.then_target as i64) + ";")
-        line(ctx, "  } else {")
-        line(ctx, "    goto b" + util.int_text(term.else_target as i64) + ";")
-        line(ctx, "  }")
-    elif term.kind == ir.TermKind.Ret:
-        if profile:
-            line(
-                ctx,
-                "  oc_prof_end(" + util.int_text(func_id as i64) + ", __oc_prof_t0);"
-            )
-        if has_roots:
-            line(ctx, "  oc_root_pop(&__oc_rf);")
-        if term.value >= 0:
-            line(ctx, "  return v" + util.int_text(term.value as i64) + ";")
-        else:
-            line(ctx, "  return;")
-    else:
-        line(ctx, "  __builtin_unreachable();")
+    match term.kind:
+        Br:
+            line(ctx, "  goto b" + util.int_text(term.target as i64) + ";")
+        CondBr:
+            line(ctx, "  if (v" + util.int_text(term.cond as i64) + ") {")
+            line(ctx, "    goto b" + util.int_text(term.then_target as i64) + ";")
+            line(ctx, "  } else {")
+            line(ctx, "    goto b" + util.int_text(term.else_target as i64) + ";")
+            line(ctx, "  }")
+        Ret:
+            if profile:
+                line(
+                    ctx,
+                    "  oc_prof_end(" + util.int_text(func_id as i64) + ", __oc_prof_t0);"
+                )
+            if has_roots:
+                line(ctx, "  oc_root_pop(&__oc_rf);")
+            if term.value >= 0:
+                line(ctx, "  return v" + util.int_text(term.value as i64) + ";")
+            else:
+                line(ctx, "  return;")
+        _:
+            line(ctx, "  __builtin_unreachable();")
 
 fn emit_inst(ctx ref Context, f ref ir.Function, ins ref ir.Inst):
     var p = ctx.p
-    if ins.tag == ir.IrTag.Const:
-        line(
-            ctx,
-            "  v" + util.int_text(ins.dst as i64) + " = " + const_c(ctx, ins.cval, ins.ty)
-            + ";"
-        )
-    elif ins.tag == ir.IrTag.Copy:
-        line(
-            ctx,
-            "  v" + util.int_text(ins.dst as i64) + " = v" + util.int_text(ins.a as i64)
-            + ";"
-        )
-    elif ins.tag == ir.IrTag.Bin:
-        var fast_wide = false
-        if ins.op == ast.Op.Div or ins.op == ast.Op.Rem:
-            var k = types.kind(ctx.p.ts, ins.ty)
-            if k == types.TyKind.Int:
-                var ik = types.int_kind(ctx.p.ts, ins.ty)
-                if !types.int_signed(ik) and types.int_bits(ik) > 32:
-                    fast_wide = true
-        if fast_wide:
+    match ins.tag:
+        Const:
             line(
                 ctx,
-                "  v" + util.int_text(ins.dst as i64) + " = (v"
-                + util.int_text(ins.a as i64) + " <= 0xffffffffULL && v"
-                + util.int_text(ins.b as i64) + " <= 0xffffffffULL) ? ("
-                + c_type(ctx, ins.ty) + ")((uint32_t)v"
-                + util.int_text(ins.a as i64) + " " + bin_op(ins.op)
-                + " (uint32_t)v" + util.int_text(ins.b as i64) + ") : ("
-                + c_type(ctx, ins.ty) + ")(v" + util.int_text(ins.a as i64) + " "
-                + bin_op(ins.op) + " v" + util.int_text(ins.b as i64) + ");"
+                "  v" + util.int_text(ins.dst as i64) + " = " + const_c(ctx, ins.cval, ins.ty)
+                + ";"
             )
-        else:
+        Copy:
             line(
                 ctx,
-                "  v" + util.int_text(ins.dst as i64) + " = (" + c_type(ctx, ins.ty)
-                + ")("
-                + "v" + util.int_text(ins.a as i64) + " " + bin_op(ins.op) + " v"
-                + util.int_text(ins.b as i64) + ");"
+                "  v" + util.int_text(ins.dst as i64) + " = v" + util.int_text(ins.a as i64)
+                + ";"
             )
-    elif ins.tag == ir.IrTag.Cmp:
-        var eq_helper = ""
-        if ins.op == ast.Op.Eq or ins.op == ast.Op.Ne:
-            var tn = types.node(ctx.p.ts, ins.ty)
-            if tn.kind == types.TyKind.Enum and enum_has_payload(ctx.p.enums[tn.n]):
-                eq_helper = "oc_eq_" + ctx.p.enums[tn.n].c_name
-            elif tn.kind == types.TyKind.Struct:
-                eq_helper = "oc_eq_" + ctx.p.structs[tn.n].c_name
-        if eq_helper != "":
-            var eq_call = eq_helper + "(v" + util.int_text(ins.a as i64) + ", v"
-                + util.int_text(ins.b as i64) + ")"
-            if ins.op == ast.Op.Ne:
-                eq_call = "!(" + eq_call + ")"
+        Bin:
+            var fast_wide = false
+            if ins.op == ast.Op.Div or ins.op == ast.Op.Rem:
+                var k = types.kind(ctx.p.ts, ins.ty)
+                if k == types.TyKind.Int:
+                    var ik = types.int_kind(ctx.p.ts, ins.ty)
+                    if !types.int_signed(ik) and types.int_bits(ik) > 32:
+                        fast_wide = true
+            if fast_wide:
+                line(
+                    ctx,
+                    "  v" + util.int_text(ins.dst as i64) + " = (v"
+                    + util.int_text(ins.a as i64) + " <= 0xffffffffULL && v"
+                    + util.int_text(ins.b as i64) + " <= 0xffffffffULL) ? ("
+                    + c_type(ctx, ins.ty) + ")((uint32_t)v"
+                    + util.int_text(ins.a as i64) + " " + bin_op(ins.op)
+                    + " (uint32_t)v" + util.int_text(ins.b as i64) + ") : ("
+                    + c_type(ctx, ins.ty) + ")(v" + util.int_text(ins.a as i64) + " "
+                    + bin_op(ins.op) + " v" + util.int_text(ins.b as i64) + ");"
+                )
+            else:
+                line(
+                    ctx,
+                    "  v" + util.int_text(ins.dst as i64) + " = (" + c_type(ctx, ins.ty)
+                    + ")("
+                    + "v" + util.int_text(ins.a as i64) + " " + bin_op(ins.op) + " v"
+                    + util.int_text(ins.b as i64) + ");"
+                )
+        Cmp:
+            var eq_helper = ""
+            if ins.op == ast.Op.Eq or ins.op == ast.Op.Ne:
+                var tn = types.node(ctx.p.ts, ins.ty)
+                if tn.kind == types.TyKind.Enum and enum_has_payload(ctx.p.enums[tn.n]):
+                    eq_helper = "oc_eq_" + ctx.p.enums[tn.n].c_name
+                elif tn.kind == types.TyKind.Struct:
+                    eq_helper = "oc_eq_" + ctx.p.structs[tn.n].c_name
+            if eq_helper != "":
+                var eq_call = eq_helper + "(v" + util.int_text(ins.a as i64) + ", v"
+                    + util.int_text(ins.b as i64) + ")"
+                if ins.op == ast.Op.Ne:
+                    eq_call = "!(" + eq_call + ")"
+                line(
+                    ctx,
+                    "  v" + util.int_text(ins.dst as i64) + " = " + eq_call + ";"
+                )
+            else:
+                line(
+                    ctx,
+                    "  v" + util.int_text(ins.dst as i64) + " = (v"
+                    + util.int_text(ins.a as i64)
+                    + " " + bin_op(ins.op) + " v" + util.int_text(ins.b as i64) + ");"
+                )
+        Un:
+            var op = "!"
+            if ins.unop == ast.UnOp.Neg:
+                op = "-"
+            if ins.unop == ast.UnOp.BitNot:
+                op = "~"
             line(
                 ctx,
-                "  v" + util.int_text(ins.dst as i64) + " = " + eq_call + ";"
+                "  v" + util.int_text(ins.dst as i64) + " = (" + c_type(ctx, ins.ty) + ")("
+                + op + "v" + util.int_text(ins.a as i64) + ");"
             )
-        else:
+        Cast:
+            var from_kind = types.kind(ctx.p.ts, ins.from)
+            var to_kind = types.kind(ctx.p.ts, ins.to)
+            if from_kind == types.TyKind.Str
+                and (to_kind == types.TyKind.CStr or to_kind == types.TyKind.Ptr
+                    or to_kind == types.TyKind.Ref):
+                line(
+                    ctx,
+                    "  v" + util.int_text(ins.dst as i64) + " = (" + c_type(ctx, ins.to)
+                    + ")(v" + util.int_text(ins.a as i64) + ".ptr ? v"
+                    + util.int_text(ins.a as i64) + ".ptr : \"\");"
+                )
+            else:
+                line(
+                    ctx,
+                    "  v" + util.int_text(ins.dst as i64) + " = (" + c_type(ctx, ins.to)
+                    + ")v" + util.int_text(ins.a as i64) + ";"
+                )
+        Call:
+            if ins.target == typed.TargetKind.Runtime and ins.list.len == 1
+                and ins.target_name == "oc_str_len":
+                line(
+                    ctx,
+                    "  v" + util.int_text(ins.dst as i64) + " = (size_t)v"
+                    + util.int_text(ins.list[0] as i64) + ".len;"
+                )
+                return
+            if ins.target == typed.TargetKind.Runtime and ins.list.len == 1
+                and ins.target_name == "oc_str_ptr":
+                line(
+                    ctx,
+                    "  v" + util.int_text(ins.dst as i64) + " = (uint8_t *)v"
+                    + util.int_text(ins.list[0] as i64) + ".ptr;"
+                )
+                return
+            var name = ins.target_name
+            if ins.target == typed.TargetKind.Fn:
+                name = p.funcs[ins.target_id].c_name
+            elif ins.target == typed.TargetKind.Builtin:
+                name = "oc_unimplemented"
+            var args = ""
+            for i in range(ins.list.len):
+                if i > 0:
+                    args = args + ", "
+                args = args + "v" + util.int_text(ins.list[i] as i64)
+            var call = name + "(" + args + ")"
+            if ins.dst >= 0:
+                line(ctx, "  v" + util.int_text(ins.dst as i64) + " = " + call + ";")
+            else:
+                line(ctx, "  (void)" + call + ";")
+        CallIndirect:
+            var params = ""
+            for i in range(ins.with_args.len):
+                if i > 0:
+                    params = params + ", "
+                params = params + c_type(ctx, ins.with_args[i])
+            if params == "":
+                params = "void"
+            var args = ""
+            for i in range(ins.list.len):
+                if i > 0:
+                    args = args + ", "
+                args = args + "v" + util.int_text(ins.list[i] as i64)
+            var call = "((" + c_type(ctx, ins.ret) + " (*)(" + params + "))v"
+                + util.int_text(ins.a as i64) + ")(" + args + ")"
+            if ins.dst >= 0:
+                line(ctx, "  v" + util.int_text(ins.dst as i64) + " = " + call + ";")
+            else:
+                line(ctx, "  (void)" + call + ";")
+        FnAddr:
             line(
                 ctx,
-                "  v" + util.int_text(ins.dst as i64) + " = (v"
-                + util.int_text(ins.a as i64)
-                + " " + bin_op(ins.op) + " v" + util.int_text(ins.b as i64) + ");"
+                "  v" + util.int_text(ins.dst as i64) + " = (oc_fnptr)"
+                + p.funcs[ins.target_id].c_name + ";"
             )
-    elif ins.tag == ir.IrTag.Un:
-        var op = "!"
-        if ins.unop == ast.UnOp.Neg:
-            op = "-"
-        if ins.unop == ast.UnOp.BitNot:
-            op = "~"
-        line(
-            ctx,
-            "  v" + util.int_text(ins.dst as i64) + " = (" + c_type(ctx, ins.ty) + ")("
-            + op + "v" + util.int_text(ins.a as i64) + ");"
-        )
-    elif ins.tag == ir.IrTag.Cast:
-        var from_kind = types.kind(ctx.p.ts, ins.from)
-        var to_kind = types.kind(ctx.p.ts, ins.to)
-        if from_kind == types.TyKind.Str
-            and (to_kind == types.TyKind.CStr or to_kind == types.TyKind.Ptr
-                or to_kind == types.TyKind.Ref):
+        Alloca:
+            if types.kind(ctx.p.ts, ins.ty) == types.TyKind.Array:
+                line(
+                    ctx,
+                    "  v" + util.int_text(ins.dst as i64) + " = slot"
+                    + util.int_text(ins.dst as i64) + ";"
+                )
+            else:
+                line(
+                    ctx,
+                    "  v" + util.int_text(ins.dst as i64) + " = &slot"
+                    + util.int_text(ins.dst as i64) + ";"
+                )
+        Load:
             line(
                 ctx,
-                "  v" + util.int_text(ins.dst as i64) + " = (" + c_type(ctx, ins.to)
-                + ")(v" + util.int_text(ins.a as i64) + ".ptr ? v"
-                + util.int_text(ins.a as i64) + ".ptr : \"\");"
+                "  v" + util.int_text(ins.dst as i64) + " = *(" + c_type(ctx, ins.ty) + "*)v"
+                + util.int_text(ins.a as i64) + ";"
             )
-        else:
+        Store:
             line(
                 ctx,
-                "  v" + util.int_text(ins.dst as i64) + " = (" + c_type(ctx, ins.to)
-                + ")v" + util.int_text(ins.a as i64) + ";"
+                "  *(" + c_type(ctx, ins.ty) + "*)v" + util.int_text(ins.a as i64) + " = v"
+                + util.int_text(ins.b as i64) + ";"
             )
-    elif ins.tag == ir.IrTag.Call:
-        if ins.target == typed.TargetKind.Runtime and ins.list.len == 1
-            and ins.target_name == "oc_str_len":
+        FieldPtr:
+            var s = p.structs[ins.struct_id]
             line(
                 ctx,
-                "  v" + util.int_text(ins.dst as i64) + " = (size_t)v"
-                + util.int_text(ins.list[0] as i64) + ".len;"
+                "  v" + util.int_text(ins.dst as i64) + " = &((" + s.c_name + "*)v"
+                + util.int_text(ins.a as i64) + ")->" + s.fields[ins.field].name + ";"
             )
-            return
-        if ins.target == typed.TargetKind.Runtime and ins.list.len == 1
-            and ins.target_name == "oc_str_ptr":
+        FieldGet:
+            var s = p.structs[ins.struct_id]
             line(
                 ctx,
-                "  v" + util.int_text(ins.dst as i64) + " = (uint8_t *)v"
-                + util.int_text(ins.list[0] as i64) + ".ptr;"
+                "  v" + util.int_text(ins.dst as i64) + " = v" + util.int_text(ins.a as i64)
+                + "." + s.fields[ins.field].name + ";"
             )
-            return
-        var name = ins.target_name
-        if ins.target == typed.TargetKind.Fn:
-            name = p.funcs[ins.target_id].c_name
-        elif ins.target == typed.TargetKind.Builtin:
-            name = "oc_unimplemented"
-        var args = ""
-        for i in range(ins.list.len):
-            if i > 0:
-                args = args + ", "
-            args = args + "v" + util.int_text(ins.list[i] as i64)
-        var call = name + "(" + args + ")"
-        if ins.dst >= 0:
-            line(ctx, "  v" + util.int_text(ins.dst as i64) + " = " + call + ";")
-        else:
-            line(ctx, "  (void)" + call + ";")
-    elif ins.tag == ir.IrTag.CallIndirect:
-        var params = ""
-        for i in range(ins.with_args.len):
-            if i > 0:
-                params = params + ", "
-            params = params + c_type(ctx, ins.with_args[i])
-        if params == "":
-            params = "void"
-        var args = ""
-        for i in range(ins.list.len):
-            if i > 0:
-                args = args + ", "
-            args = args + "v" + util.int_text(ins.list[i] as i64)
-        var call = "((" + c_type(ctx, ins.ret) + " (*)(" + params + "))v"
-            + util.int_text(ins.a as i64) + ")(" + args + ")"
-        if ins.dst >= 0:
-            line(ctx, "  v" + util.int_text(ins.dst as i64) + " = " + call + ";")
-        else:
-            line(ctx, "  (void)" + call + ";")
-    elif ins.tag == ir.IrTag.FnAddr:
-        line(
-            ctx,
-            "  v" + util.int_text(ins.dst as i64) + " = (oc_fnptr)"
-            + p.funcs[ins.target_id].c_name + ";"
-        )
-    elif ins.tag == ir.IrTag.Alloca:
-        if types.kind(ctx.p.ts, ins.ty) == types.TyKind.Array:
+        ElemPtr:
             line(
                 ctx,
-                "  v" + util.int_text(ins.dst as i64) + " = slot"
-                + util.int_text(ins.dst as i64) + ";"
+                "  v" + util.int_text(ins.dst as i64) + " = &((" + c_type(ctx, ins.elem_ty)
+                + "*)v" + util.int_text(ins.a as i64) + ")[v" + util.int_text(ins.b as i64)
+                + "];"
             )
-        else:
+        StructNew:
+            var s = p.structs[ins.struct_id]
+            for i in range(ins.list.len):
+                line(
+                    ctx,
+                    "  v" + util.int_text(ins.dst as i64) + "." + s.fields[i].name + " = v"
+                    + util.int_text(ins.list[i] as i64) + ";"
+                )
+        NewStruct:
+            var s = p.structs[ins.struct_id]
             line(
                 ctx,
-                "  v" + util.int_text(ins.dst as i64) + " = &slot"
-                + util.int_text(ins.dst as i64) + ";"
+                "  v" + util.int_text(ins.dst as i64) + " = (" + s.c_name + "*)oc_alloc("
+                + util.int_text(table_struct_id(ctx.table, ins.struct_id) as i64) + ");"
             )
-    elif ins.tag == ir.IrTag.Load:
-        line(
-            ctx,
-            "  v" + util.int_text(ins.dst as i64) + " = *(" + c_type(ctx, ins.ty) + "*)v"
-            + util.int_text(ins.a as i64) + ";"
-        )
-    elif ins.tag == ir.IrTag.Store:
-        line(
-            ctx,
-            "  *(" + c_type(ctx, ins.ty) + "*)v" + util.int_text(ins.a as i64) + " = v"
-            + util.int_text(ins.b as i64) + ";"
-        )
-    elif ins.tag == ir.IrTag.FieldPtr:
-        var s = p.structs[ins.struct_id]
-        line(
-            ctx,
-            "  v" + util.int_text(ins.dst as i64) + " = &((" + s.c_name + "*)v"
-            + util.int_text(ins.a as i64) + ")->" + s.fields[ins.field].name + ";"
-        )
-    elif ins.tag == ir.IrTag.FieldGet:
-        var s = p.structs[ins.struct_id]
-        line(
-            ctx,
-            "  v" + util.int_text(ins.dst as i64) + " = v" + util.int_text(ins.a as i64)
-            + "." + s.fields[ins.field].name + ";"
-        )
-    elif ins.tag == ir.IrTag.ElemPtr:
-        line(
-            ctx,
-            "  v" + util.int_text(ins.dst as i64) + " = &((" + c_type(ctx, ins.elem_ty)
-            + "*)v" + util.int_text(ins.a as i64) + ")[v" + util.int_text(ins.b as i64)
-            + "];"
-        )
-    elif ins.tag == ir.IrTag.StructNew:
-        var s = p.structs[ins.struct_id]
-        for i in range(ins.list.len):
+            for i in range(ins.list.len):
+                line(
+                    ctx,
+                    "  v" + util.int_text(ins.dst as i64) + "->" + s.fields[i].name + " = v"
+                    + util.int_text(ins.list[i] as i64) + ";"
+                )
+        NewEnum:
+            var e = p.enums[ins.enum_id]
             line(
                 ctx,
-                "  v" + util.int_text(ins.dst as i64) + "." + s.fields[i].name + " = v"
-                + util.int_text(ins.list[i] as i64) + ";"
+                "  v" + util.int_text(ins.dst as i64) + " = (" + e.c_name + "*)oc_alloc("
+                + util.int_text(table_enum_id(ctx.table, ins.enum_id) as i64) + ");"
             )
-    elif ins.tag == ir.IrTag.NewStruct:
-        var s = p.structs[ins.struct_id]
-        line(
-            ctx,
-            "  v" + util.int_text(ins.dst as i64) + " = (" + s.c_name + "*)oc_alloc("
-            + util.int_text(table_struct_id(ctx.table, ins.struct_id) as i64) + ");"
-        )
-        for i in range(ins.list.len):
             line(
                 ctx,
-                "  v" + util.int_text(ins.dst as i64) + "->" + s.fields[i].name + " = v"
-                + util.int_text(ins.list[i] as i64) + ";"
+                "  *v" + util.int_text(ins.dst as i64) + " = v" + util.int_text(ins.a as i64)
+                + ";"
             )
-    elif ins.tag == ir.IrTag.NewEnum:
-        var e = p.enums[ins.enum_id]
-        line(
-            ctx,
-            "  v" + util.int_text(ins.dst as i64) + " = (" + e.c_name + "*)oc_alloc("
-            + util.int_text(table_enum_id(ctx.table, ins.enum_id) as i64) + ");"
-        )
-        line(
-            ctx,
-            "  *v" + util.int_text(ins.dst as i64) + " = v" + util.int_text(ins.a as i64)
-            + ";"
-        )
-    elif ins.tag == ir.IrTag.SliceNew:
-        line(
-            ctx,
-            "  v" + util.int_text(ins.dst as i64) + " = oc_slice_new(v"
-            + util.int_text(ins.a as i64) + ", sizeof(" + c_type(ctx, ins.elem_ty) + "));"
-        )
-    elif ins.tag == ir.IrTag.SliceLen:
-        line(
-            ctx,
-            "  v" + util.int_text(ins.dst as i64) + " = v"
-            + util.int_text(ins.a as i64) + " ? v"
-            + util.int_text(ins.a as i64) + "->len : 0;"
-        )
-    elif ins.tag == ir.IrTag.SlicePtr:
-        line(
-            ctx,
-            "  if (!v" + util.int_text(ins.a as i64) + " || v"
-            + util.int_text(ins.b as i64) + " >= v" + util.int_text(ins.a as i64)
-            + "->len) oc_bounds_fail();"
-        )
-        line(
-            ctx,
-            "  v" + util.int_text(ins.dst as i64) + " = ("
-            + c_type(ctx, ins.elem_ty) + "*)((char*)v"
-            + util.int_text(ins.a as i64) + "->data + OC_HEADER_SIZE) + v"
-            + util.int_text(ins.b as i64) + ";"
-        )
-    elif ins.tag == ir.IrTag.AtomicNew:
-        line(
-            ctx,
-            "  v" + util.int_text(ins.dst as i64) + " = oc_atomic_new("
-            + util.int_text(table_elem_id(ctx.table, ins.elem_ty) as i64) + ", sizeof("
-            + c_type(ctx, ins.elem_ty) + "), (const void *)&v"
-            + util.int_text(ins.a as i64) + ");"
-        )
-    elif ins.tag == ir.IrTag.AtomicLoad:
-        line(
-            ctx,
-            "  oc_atomic_cell_load(v" + util.int_text(ins.a as i64) + ", (void *)&v"
-            + util.int_text(ins.dst as i64) + ", sizeof(" + c_type(ctx, ins.elem_ty)
-            + "));"
-        )
-    elif ins.tag == ir.IrTag.AtomicStore:
-        line(
-            ctx,
-            "  oc_atomic_cell_store(v" + util.int_text(ins.a as i64)
-            + ", (const void *)&v" + util.int_text(ins.b as i64) + ", sizeof("
-            + c_type(ctx, ins.elem_ty) + "));"
-        )
-    elif ins.tag == ir.IrTag.LockNew:
-        line(
-            ctx,
-            "  v" + util.int_text(ins.dst as i64) + " = oc_lock_new("
-            + util.int_text(table_elem_id(ctx.table, ins.elem_ty) as i64) + ", sizeof("
-            + c_type(ctx, ins.elem_ty) + "), (const void *)&v"
-            + util.int_text(ins.a as i64) + ");"
-        )
-    elif ins.tag == ir.IrTag.LockGet:
-        line(
-            ctx,
-            "  oc_lock_get(v" + util.int_text(ins.a as i64) + ", (void *)&v"
-            + util.int_text(ins.dst as i64) + ", sizeof(" + c_type(ctx, ins.elem_ty)
-            + "));"
-        )
-    elif ins.tag == ir.IrTag.LockSet:
-        line(
-            ctx,
-            "  oc_lock_set(v" + util.int_text(ins.a as i64) + ", (const void *)&v"
-            + util.int_text(ins.b as i64) + ", sizeof(" + c_type(ctx, ins.elem_ty) + "));"
-        )
-    elif ins.tag == ir.IrTag.LockEnter:
-        line(ctx, "  oc_lock_enter(v" + util.int_text(ins.a as i64) + ");")
-    elif ins.tag == ir.IrTag.LockRead:
-        line(
-            ctx,
-            "  oc_lock_read(v" + util.int_text(ins.a as i64) + ", (void *)&v"
-            + util.int_text(ins.dst as i64) + ", sizeof(" + c_type(ctx, ins.elem_ty)
-            + "));"
-        )
-    elif ins.tag == ir.IrTag.LockWrite:
-        line(
-            ctx,
-            "  oc_lock_write(v" + util.int_text(ins.a as i64) + ", (const void *)&v"
-            + util.int_text(ins.b as i64) + ", sizeof(" + c_type(ctx, ins.elem_ty) + "));"
-        )
-    elif ins.tag == ir.IrTag.LockLeave:
-        line(ctx, "  oc_lock_leave(v" + util.int_text(ins.a as i64) + ");")
-    elif ins.tag == ir.IrTag.ChanNew:
-        line(
-            ctx,
-            "  v" + util.int_text(ins.dst as i64) + " = oc_chan_new(v"
-            + util.int_text(ins.a as i64) + ", sizeof(" + c_type(ctx, ins.elem_ty) + "), "
-            + util.int_text(table_elem_id(ctx.table, ins.elem_ty) as i64) + ");"
-        )
-    elif ins.tag == ir.IrTag.ChanSend:
-        line(
-            ctx,
-            "  oc_chan_send(v" + util.int_text(ins.a as i64) + ", (const void *)&v"
-            + util.int_text(ins.b as i64) + ", sizeof(" + c_type(ctx, ins.elem_ty) + "));"
-        )
-    elif ins.tag == ir.IrTag.ChanRecv:
-        line(
-            ctx,
-            "  memset((void*)&v" + util.int_text(ins.dst as i64) + ", 0, sizeof(v"
-            + util.int_text(ins.dst as i64) + "));"
-        )
-        line(
-            ctx,
-            "  if (oc_chan_recv(v" + util.int_text(ins.a as i64) + ", (void *)&v"
-            + util.int_text(ins.dst as i64) + ".value.v"
-            + util.int_text(ins.some_variant as i64) + ", sizeof("
-            + c_type(ctx, ins.elem_ty) + "))) v" + util.int_text(ins.dst as i64)
-            + ".tag = " + util.int_text(ins.some_variant as i64) + "; else v"
-            + util.int_text(ins.dst as i64) + ".tag = "
-            + util.int_text(ins.none_variant as i64) + ";"
-        )
-    elif ins.tag == ir.IrTag.ChanTrySend:
-        line(
-            ctx,
-            "  v" + util.int_text(ins.dst as i64) + " = oc_chan_try_send(v"
-            + util.int_text(ins.a as i64) + ", (const void *)&v"
-            + util.int_text(ins.b as i64) + ", sizeof(" + c_type(ctx, ins.elem_ty) + "));"
-        )
-    elif ins.tag == ir.IrTag.ChanTryRecv:
-        line(
-            ctx,
-            "  memset((void *)&v" + util.int_text(ins.b as i64) + ", 0, sizeof(v"
-            + util.int_text(ins.b as i64) + "));"
-        )
-        line(
-            ctx,
-            "  v" + util.int_text(ins.dst as i64) + " = oc_chan_try_recv(v"
-            + util.int_text(ins.a as i64) + ", (void *)&v"
-            + util.int_text(ins.b as i64) + ", sizeof(" + c_type(ctx, ins.elem_ty) + "));"
-        )
-    elif ins.tag == ir.IrTag.BufAlloc:
-        line(
-            ctx,
-            "  v" + util.int_text(ins.dst as i64) + " = ("
-            + c_type(ctx, types.t_ref(p.ts, ins.elem_ty)) + ")oc_mem_alloc("
-            + util.int_text(table_elem_id(ctx.table, ins.elem_ty) as i64) + ", v"
-            + util.int_text(ins.a as i64) + ", sizeof(" + c_type(ctx, ins.elem_ty) + "), "
-            + flag(ins.zero) + ");"
-        )
-    elif ins.tag == ir.IrTag.BufPtr:
-        line(
-            ctx,
-            "  v" + util.int_text(ins.dst as i64) + " = oc_buf_ptr(v"
-            + util.int_text(ins.a as i64) + ", v" + util.int_text(ins.b as i64)
-            + ", sizeof(" + c_type(ctx, ins.elem_ty) + "));"
-        )
-    elif ins.tag == ir.IrTag.BufLen:
-        line(
-            ctx,
-            "  v" + util.int_text(ins.dst as i64) + " = oc_buf_len(v"
-            + util.int_text(ins.a as i64) + ");"
-        )
-    elif ins.tag == ir.IrTag.IoArgv:
-        line(
-            ctx,
-            "  v" + util.int_text(ins.dst as i64) + " = oc_io_argv("
-            + util.int_text(table_elem_id(ctx.table, types.t_str(p.ts)) as i64) + ");"
-        )
-    elif ins.tag == ir.IrTag.IoStdin:
-        line(ctx, "  v" + util.int_text(ins.dst as i64) + " = oc_io_stdin();")
-    elif ins.tag == ir.IrTag.IoFile:
-        line(
-            ctx,
-            "  v" + util.int_text(ins.dst as i64) + " = oc_io_file(v"
-            + util.int_text(ins.a as i64) + ");"
-        )
-    elif ins.tag == ir.IrTag.ChanClose:
-        line(ctx, "  oc_chan_close(v" + util.int_text(ins.a as i64) + ");")
-    elif ins.tag == ir.IrTag.ChanLen:
-        line(
-            ctx,
-            "  v" + util.int_text(ins.dst as i64) + " = oc_chan_len(v"
-            + util.int_text(ins.a as i64) + ");"
-        )
-    elif ins.tag == ir.IrTag.EnumNew:
-        var e = p.enums[ins.enum_id]
-        if enum_has_payload(e):
+        SliceNew:
+            line(
+                ctx,
+                "  v" + util.int_text(ins.dst as i64) + " = oc_slice_new(v"
+                + util.int_text(ins.a as i64) + ", sizeof(" + c_type(ctx, ins.elem_ty) + "));"
+            )
+        SliceLen:
+            line(
+                ctx,
+                "  v" + util.int_text(ins.dst as i64) + " = v"
+                + util.int_text(ins.a as i64) + " ? v"
+                + util.int_text(ins.a as i64) + "->len : 0;"
+            )
+        SlicePtr:
+            line(
+                ctx,
+                "  if (!v" + util.int_text(ins.a as i64) + " || v"
+                + util.int_text(ins.b as i64) + " >= v" + util.int_text(ins.a as i64)
+                + "->len) oc_bounds_fail();"
+            )
+            line(
+                ctx,
+                "  v" + util.int_text(ins.dst as i64) + " = ("
+                + c_type(ctx, ins.elem_ty) + "*)((char*)v"
+                + util.int_text(ins.a as i64) + "->data + OC_HEADER_SIZE) + v"
+                + util.int_text(ins.b as i64) + ";"
+            )
+        AtomicNew:
+            line(
+                ctx,
+                "  v" + util.int_text(ins.dst as i64) + " = oc_atomic_new("
+                + util.int_text(table_elem_id(ctx.table, ins.elem_ty) as i64) + ", sizeof("
+                + c_type(ctx, ins.elem_ty) + "), (const void *)&v"
+                + util.int_text(ins.a as i64) + ");"
+            )
+        AtomicLoad:
+            line(
+                ctx,
+                "  oc_atomic_cell_load(v" + util.int_text(ins.a as i64) + ", (void *)&v"
+                + util.int_text(ins.dst as i64) + ", sizeof(" + c_type(ctx, ins.elem_ty)
+                + "));"
+            )
+        AtomicStore:
+            line(
+                ctx,
+                "  oc_atomic_cell_store(v" + util.int_text(ins.a as i64)
+                + ", (const void *)&v" + util.int_text(ins.b as i64) + ", sizeof("
+                + c_type(ctx, ins.elem_ty) + "));"
+            )
+        LockNew:
+            line(
+                ctx,
+                "  v" + util.int_text(ins.dst as i64) + " = oc_lock_new("
+                + util.int_text(table_elem_id(ctx.table, ins.elem_ty) as i64) + ", sizeof("
+                + c_type(ctx, ins.elem_ty) + "), (const void *)&v"
+                + util.int_text(ins.a as i64) + ");"
+            )
+        LockGet:
+            line(
+                ctx,
+                "  oc_lock_get(v" + util.int_text(ins.a as i64) + ", (void *)&v"
+                + util.int_text(ins.dst as i64) + ", sizeof(" + c_type(ctx, ins.elem_ty)
+                + "));"
+            )
+        LockSet:
+            line(
+                ctx,
+                "  oc_lock_set(v" + util.int_text(ins.a as i64) + ", (const void *)&v"
+                + util.int_text(ins.b as i64) + ", sizeof(" + c_type(ctx, ins.elem_ty) + "));"
+            )
+        LockEnter:
+            line(ctx, "  oc_lock_enter(v" + util.int_text(ins.a as i64) + ");")
+        LockRead:
+            line(
+                ctx,
+                "  oc_lock_read(v" + util.int_text(ins.a as i64) + ", (void *)&v"
+                + util.int_text(ins.dst as i64) + ", sizeof(" + c_type(ctx, ins.elem_ty)
+                + "));"
+            )
+        LockWrite:
+            line(
+                ctx,
+                "  oc_lock_write(v" + util.int_text(ins.a as i64) + ", (const void *)&v"
+                + util.int_text(ins.b as i64) + ", sizeof(" + c_type(ctx, ins.elem_ty) + "));"
+            )
+        LockLeave:
+            line(ctx, "  oc_lock_leave(v" + util.int_text(ins.a as i64) + ");")
+        ChanNew:
+            line(
+                ctx,
+                "  v" + util.int_text(ins.dst as i64) + " = oc_chan_new(v"
+                + util.int_text(ins.a as i64) + ", sizeof(" + c_type(ctx, ins.elem_ty) + "), "
+                + util.int_text(table_elem_id(ctx.table, ins.elem_ty) as i64) + ");"
+            )
+        ChanSend:
+            line(
+                ctx,
+                "  oc_chan_send(v" + util.int_text(ins.a as i64) + ", (const void *)&v"
+                + util.int_text(ins.b as i64) + ", sizeof(" + c_type(ctx, ins.elem_ty) + "));"
+            )
+        ChanRecv:
             line(
                 ctx,
                 "  memset((void*)&v" + util.int_text(ins.dst as i64) + ", 0, sizeof(v"
@@ -1272,215 +1195,296 @@ fn emit_inst(ctx ref Context, f ref ir.Function, ins ref ir.Inst):
             )
             line(
                 ctx,
-                "  v" + util.int_text(ins.dst as i64) + ".tag = "
-                + util.int_text(ins.variant as i64) + ";"
+                "  if (oc_chan_recv(v" + util.int_text(ins.a as i64) + ", (void *)&v"
+                + util.int_text(ins.dst as i64) + ".value.v"
+                + util.int_text(ins.some_variant as i64) + ", sizeof("
+                + c_type(ctx, ins.elem_ty) + "))) v" + util.int_text(ins.dst as i64)
+                + ".tag = " + util.int_text(ins.some_variant as i64) + "; else v"
+                + util.int_text(ins.dst as i64) + ".tag = "
+                + util.int_text(ins.none_variant as i64) + ";"
             )
-            if ins.a >= 0:
+        ChanTrySend:
+            line(
+                ctx,
+                "  v" + util.int_text(ins.dst as i64) + " = oc_chan_try_send(v"
+                + util.int_text(ins.a as i64) + ", (const void *)&v"
+                + util.int_text(ins.b as i64) + ", sizeof(" + c_type(ctx, ins.elem_ty) + "));"
+            )
+        ChanTryRecv:
+            line(
+                ctx,
+                "  memset((void *)&v" + util.int_text(ins.b as i64) + ", 0, sizeof(v"
+                + util.int_text(ins.b as i64) + "));"
+            )
+            line(
+                ctx,
+                "  v" + util.int_text(ins.dst as i64) + " = oc_chan_try_recv(v"
+                + util.int_text(ins.a as i64) + ", (void *)&v"
+                + util.int_text(ins.b as i64) + ", sizeof(" + c_type(ctx, ins.elem_ty) + "));"
+            )
+        BufAlloc:
+            line(
+                ctx,
+                "  v" + util.int_text(ins.dst as i64) + " = ("
+                + c_type(ctx, types.t_ref(p.ts, ins.elem_ty)) + ")oc_mem_alloc("
+                + util.int_text(table_elem_id(ctx.table, ins.elem_ty) as i64) + ", v"
+                + util.int_text(ins.a as i64) + ", sizeof(" + c_type(ctx, ins.elem_ty) + "), "
+                + flag(ins.zero) + ");"
+            )
+        BufPtr:
+            line(
+                ctx,
+                "  v" + util.int_text(ins.dst as i64) + " = oc_buf_ptr(v"
+                + util.int_text(ins.a as i64) + ", v" + util.int_text(ins.b as i64)
+                + ", sizeof(" + c_type(ctx, ins.elem_ty) + "));"
+            )
+        BufLen:
+            line(
+                ctx,
+                "  v" + util.int_text(ins.dst as i64) + " = oc_buf_len(v"
+                + util.int_text(ins.a as i64) + ");"
+            )
+        IoArgv:
+            line(
+                ctx,
+                "  v" + util.int_text(ins.dst as i64) + " = oc_io_argv("
+                + util.int_text(table_elem_id(ctx.table, types.t_str(p.ts)) as i64) + ");"
+            )
+        IoStdin:
+            line(ctx, "  v" + util.int_text(ins.dst as i64) + " = oc_io_stdin();")
+        IoFile:
+            line(
+                ctx,
+                "  v" + util.int_text(ins.dst as i64) + " = oc_io_file(v"
+                + util.int_text(ins.a as i64) + ");"
+            )
+        ChanClose:
+            line(ctx, "  oc_chan_close(v" + util.int_text(ins.a as i64) + ");")
+        ChanLen:
+            line(
+                ctx,
+                "  v" + util.int_text(ins.dst as i64) + " = oc_chan_len(v"
+                + util.int_text(ins.a as i64) + ");"
+            )
+        EnumNew:
+            var e = p.enums[ins.enum_id]
+            if enum_has_payload(e):
                 line(
                     ctx,
-                    "  v" + util.int_text(ins.dst as i64) + ".value.v"
-                    + util.int_text(ins.variant as i64) + " = v"
+                    "  memset((void*)&v" + util.int_text(ins.dst as i64) + ", 0, sizeof(v"
+                    + util.int_text(ins.dst as i64) + "));"
+                )
+                line(
+                    ctx,
+                    "  v" + util.int_text(ins.dst as i64) + ".tag = "
+                    + util.int_text(ins.variant as i64) + ";"
+                )
+                if ins.a >= 0:
+                    line(
+                        ctx,
+                        "  v" + util.int_text(ins.dst as i64) + ".value.v"
+                        + util.int_text(ins.variant as i64) + " = v"
+                        + util.int_text(ins.a as i64) + ";"
+                    )
+            else:
+                line(
+                    ctx,
+                    "  v" + util.int_text(ins.dst as i64) + " = "
+                    + util.int_text(ins.variant as i64) + ";"
+                )
+        EnumTag:
+            var e = p.enums[ins.enum_id]
+            if enum_has_payload(e):
+                line(
+                    ctx,
+                    "  v" + util.int_text(ins.dst as i64) + " = v"
+                    + util.int_text(ins.a as i64) + ".tag;"
+                )
+            else:
+                line(
+                    ctx,
+                    "  v" + util.int_text(ins.dst as i64) + " = v"
                     + util.int_text(ins.a as i64) + ";"
                 )
-        else:
+        EnumPayload:
             line(
                 ctx,
-                "  v" + util.int_text(ins.dst as i64) + " = "
-                + util.int_text(ins.variant as i64) + ";"
+                "  v" + util.int_text(ins.dst as i64) + " = v" + util.int_text(ins.a as i64)
+                + ".value.v" + util.int_text(ins.variant as i64) + ";"
             )
-    elif ins.tag == ir.IrTag.EnumTag:
-        var e = p.enums[ins.enum_id]
-        if enum_has_payload(e):
+        VectorNew:
             line(
                 ctx,
-                "  v" + util.int_text(ins.dst as i64) + " = v"
-                + util.int_text(ins.a as i64) + ".tag;"
+                "  v" + util.int_text(ins.dst as i64) + " = oc_vec_new(sizeof("
+                + c_type(ctx, ins.elem_ty) + "), "
+                + util.int_text(table_elem_id(ctx.table, ins.elem_ty) as i64) + ", v"
+                + util.int_text(ins.a as i64) + ");"
             )
-        else:
+        VectorPush:
+            var et = c_type(ctx, ins.elem_ty)
             line(
                 ctx,
-                "  v" + util.int_text(ins.dst as i64) + " = v"
-                + util.int_text(ins.a as i64) + ";"
+                "  if (v" + util.int_text(ins.a as i64) + "->len == v"
+                + util.int_text(ins.a as i64) + "->cap) oc_vec_push(v"
+                + util.int_text(ins.a as i64) + ", (const void *)&v"
+                + util.int_text(ins.b as i64) + ", sizeof(" + et + ")); else ((" + et
+                + "*)((char*)v" + util.int_text(ins.a as i64)
+                + "->data + OC_HEADER_SIZE))[v" + util.int_text(ins.a as i64)
+                + "->len++] = v" + util.int_text(ins.b as i64) + ";"
             )
-    elif ins.tag == ir.IrTag.EnumPayload:
-        line(
-            ctx,
-            "  v" + util.int_text(ins.dst as i64) + " = v" + util.int_text(ins.a as i64)
-            + ".value.v" + util.int_text(ins.variant as i64) + ";"
-        )
-    elif ins.tag == ir.IrTag.VectorNew:
-        line(
-            ctx,
-            "  v" + util.int_text(ins.dst as i64) + " = oc_vec_new(sizeof("
-            + c_type(ctx, ins.elem_ty) + "), "
-            + util.int_text(table_elem_id(ctx.table, ins.elem_ty) as i64) + ", v"
-            + util.int_text(ins.a as i64) + ");"
-        )
-    elif ins.tag == ir.IrTag.VectorPush:
-        var et = c_type(ctx, ins.elem_ty)
-        line(
-            ctx,
-            "  if (v" + util.int_text(ins.a as i64) + "->len == v"
-            + util.int_text(ins.a as i64) + "->cap) oc_vec_push(v"
-            + util.int_text(ins.a as i64) + ", (const void *)&v"
-            + util.int_text(ins.b as i64) + ", sizeof(" + et + ")); else ((" + et
-            + "*)((char*)v" + util.int_text(ins.a as i64)
-            + "->data + OC_HEADER_SIZE))[v" + util.int_text(ins.a as i64)
-            + "->len++] = v" + util.int_text(ins.b as i64) + ";"
-        )
-    elif ins.tag == ir.IrTag.VectorPop:
-        var et = c_type(ctx, ins.elem_ty)
-        line(
-            ctx,
-            "  if (!v" + util.int_text(ins.a as i64) + "->len) oc_bounds_fail();"
-        )
-        line(
-            ctx,
-            "  v" + util.int_text(ins.dst as i64) + " = ((" + et
-            + "*)((char*)v" + util.int_text(ins.a as i64)
-            + "->data + OC_HEADER_SIZE))[--v" + util.int_text(ins.a as i64) + "->len];"
-        )
-    elif ins.tag == ir.IrTag.VectorLen:
-        line(
-            ctx,
-            "  v" + util.int_text(ins.dst as i64) + " = v"
-            + util.int_text(ins.a as i64) + "->len;"
-        )
-    elif ins.tag == ir.IrTag.VectorData:
-        line(
-            ctx,
-            "  v" + util.int_text(ins.dst as i64) + " = ("
-            + c_type(ctx, ins.elem_ty) + "*)((char*)v"
-            + util.int_text(ins.a as i64) + "->data + OC_HEADER_SIZE);"
-        )
-    elif ins.tag == ir.IrTag.VectorGet:
-        var et = c_type(ctx, ins.elem_ty)
-        if ins.len_v >= 0:
+        VectorPop:
+            var et = c_type(ctx, ins.elem_ty)
             line(
                 ctx,
-                "  if (v" + util.int_text(ins.b as i64) + " >= v"
-                + util.int_text(ins.len_v as i64) + ") oc_bounds_fail();"
+                "  if (!v" + util.int_text(ins.a as i64) + "->len) oc_bounds_fail();"
             )
-        else:
-            line(
-                ctx,
-                "  if (v" + util.int_text(ins.b as i64) + " >= v"
-                + util.int_text(ins.a as i64) + "->len) oc_bounds_fail();"
-            )
-        if ins.data_v >= 0:
-            line(
-                ctx,
-                "  v" + util.int_text(ins.dst as i64) + " = v"
-                + util.int_text(ins.data_v as i64) + "[v"
-                + util.int_text(ins.b as i64) + "];"
-            )
-        else:
             line(
                 ctx,
                 "  v" + util.int_text(ins.dst as i64) + " = ((" + et
                 + "*)((char*)v" + util.int_text(ins.a as i64)
-                + "->data + OC_HEADER_SIZE))[v" + util.int_text(ins.b as i64) + "];"
+                + "->data + OC_HEADER_SIZE))[--v" + util.int_text(ins.a as i64) + "->len];"
             )
-    elif ins.tag == ir.IrTag.VectorSet:
-        var et = c_type(ctx, ins.elem_ty)
-        if ins.len_v >= 0:
+        VectorLen:
             line(
                 ctx,
-                "  if (v" + util.int_text(ins.b as i64) + " >= v"
-                + util.int_text(ins.len_v as i64) + ") oc_bounds_fail();"
+                "  v" + util.int_text(ins.dst as i64) + " = v"
+                + util.int_text(ins.a as i64) + "->len;"
             )
-        else:
+        VectorData:
             line(
                 ctx,
-                "  if (v" + util.int_text(ins.b as i64) + " >= v"
-                + util.int_text(ins.a as i64) + "->len) oc_bounds_fail();"
+                "  v" + util.int_text(ins.dst as i64) + " = ("
+                + c_type(ctx, ins.elem_ty) + "*)((char*)v"
+                + util.int_text(ins.a as i64) + "->data + OC_HEADER_SIZE);"
             )
-        if ins.data_v >= 0:
+        VectorGet:
+            var et = c_type(ctx, ins.elem_ty)
+            if ins.len_v >= 0:
+                line(
+                    ctx,
+                    "  if (v" + util.int_text(ins.b as i64) + " >= v"
+                    + util.int_text(ins.len_v as i64) + ") oc_bounds_fail();"
+                )
+            else:
+                line(
+                    ctx,
+                    "  if (v" + util.int_text(ins.b as i64) + " >= v"
+                    + util.int_text(ins.a as i64) + "->len) oc_bounds_fail();"
+                )
+            if ins.data_v >= 0:
+                line(
+                    ctx,
+                    "  v" + util.int_text(ins.dst as i64) + " = v"
+                    + util.int_text(ins.data_v as i64) + "[v"
+                    + util.int_text(ins.b as i64) + "];"
+                )
+            else:
+                line(
+                    ctx,
+                    "  v" + util.int_text(ins.dst as i64) + " = ((" + et
+                    + "*)((char*)v" + util.int_text(ins.a as i64)
+                    + "->data + OC_HEADER_SIZE))[v" + util.int_text(ins.b as i64) + "];"
+                )
+        VectorSet:
+            var et = c_type(ctx, ins.elem_ty)
+            if ins.len_v >= 0:
+                line(
+                    ctx,
+                    "  if (v" + util.int_text(ins.b as i64) + " >= v"
+                    + util.int_text(ins.len_v as i64) + ") oc_bounds_fail();"
+                )
+            else:
+                line(
+                    ctx,
+                    "  if (v" + util.int_text(ins.b as i64) + " >= v"
+                    + util.int_text(ins.a as i64) + "->len) oc_bounds_fail();"
+                )
+            if ins.data_v >= 0:
+                line(
+                    ctx,
+                    "  v" + util.int_text(ins.data_v as i64) + "[v"
+                    + util.int_text(ins.b as i64) + "] = v"
+                    + util.int_text(ins.c as i64) + ";"
+                )
+            else:
+                line(
+                    ctx,
+                    "  ((" + et + "*)((char*)v" + util.int_text(ins.a as i64)
+                    + "->data + OC_HEADER_SIZE))[v" + util.int_text(ins.b as i64) + "] = v"
+                    + util.int_text(ins.c as i64) + ";"
+                )
+        VectorClear:
+            line(ctx, "  v" + util.int_text(ins.a as i64) + "->len = 0;")
+        Assert:
+            var loc = span_path_line_col(ctx, ins.span)
             line(
                 ctx,
-                "  v" + util.int_text(ins.data_v as i64) + "[v"
-                + util.int_text(ins.b as i64) + "] = v"
-                + util.int_text(ins.c as i64) + ";"
+                "  oc_assert(v" + util.int_text(ins.a as i64) + ", " + escape_string(loc.path)
+                + ", " + util.int_text(loc.line as i64) + ", " + util.int_text(loc.col as i64)
+                + ");"
             )
-        else:
+        Safepoint:
+            line(ctx, "  if (oc_gc_pending) oc_safepoint();")
+        Spawn:
+            var size = "0"
+            if ins.ret != types.t_void(p.ts):
+                size = "sizeof(" + c_type(ctx, ins.ret) + ")"
+            var root = root_type_id(ctx, ins.ret)
+            if root == "":
+                root = "0"
             line(
                 ctx,
-                "  ((" + et + "*)((char*)v" + util.int_text(ins.a as i64)
-                + "->data + OC_HEADER_SIZE))[v" + util.int_text(ins.b as i64) + "] = v"
-                + util.int_text(ins.c as i64) + ";"
+                "  v" + util.int_text(ins.dst as i64) + " = oc_spawn(" + ins.name + ", v"
+                + util.int_text(ins.a as i64) + ", " + size + ", " + root + ");"
             )
-    elif ins.tag == ir.IrTag.VectorClear:
-        line(ctx, "  v" + util.int_text(ins.a as i64) + "->len = 0;")
-    elif ins.tag == ir.IrTag.Assert:
-        var loc = span_path_line_col(ctx, ins.span)
-        line(
-            ctx,
-            "  oc_assert(v" + util.int_text(ins.a as i64) + ", " + escape_string(loc.path)
-            + ", " + util.int_text(loc.line as i64) + ", " + util.int_text(loc.col as i64)
-            + ");"
-        )
-    elif ins.tag == ir.IrTag.Safepoint:
-        line(ctx, "  if (oc_gc_pending) oc_safepoint();")
-    elif ins.tag == ir.IrTag.Spawn:
-        var size = "0"
-        if ins.ret != types.t_void(p.ts):
-            size = "sizeof(" + c_type(ctx, ins.ret) + ")"
-        var root = root_type_id(ctx, ins.ret)
-        if root == "":
-            root = "0"
-        line(
-            ctx,
-            "  v" + util.int_text(ins.dst as i64) + " = oc_spawn(" + ins.name + ", v"
-            + util.int_text(ins.a as i64) + ", " + size + ", " + root + ");"
-        )
-    elif ins.tag == ir.IrTag.FutureSet:
-        var size = "0"
-        if ins.ty != types.t_void(p.ts):
-            size = "sizeof(" + c_type(ctx, ins.ty) + ")"
-        line(
-            ctx,
-            "  oc_future_set(v" + util.int_text(ins.a as i64) + ", (const void *)&v"
-            + util.int_text(ins.b as i64) + ", " + size + ");"
-        )
-    elif ins.tag == ir.IrTag.FutureJoin:
-        if ins.dst >= 0:
+        FutureSet:
+            var size = "0"
+            if ins.ty != types.t_void(p.ts):
+                size = "sizeof(" + c_type(ctx, ins.ty) + ")"
             line(
                 ctx,
-                "  oc_future_join(v" + util.int_text(ins.a as i64) + ", (void *)&v"
-                + util.int_text(ins.dst as i64) + ", sizeof(" + c_type(ctx, ins.ty)
-                + "));"
+                "  oc_future_set(v" + util.int_text(ins.a as i64) + ", (const void *)&v"
+                + util.int_text(ins.b as i64) + ", " + size + ");"
             )
-        else:
-            line(ctx, "  oc_future_join(v" + util.int_text(ins.a as i64) + ", NULL, 0);")
-    elif ins.tag == ir.IrTag.FutureReady:
-        var size = "0"
-        if ins.ty != types.t_void(p.ts):
-            size = "sizeof(" + c_type(ctx, ins.ty) + ")"
-        var root = root_type_id(ctx, ins.ty)
-        if root == "":
-            root = "0"
-        line(
-            ctx,
-            "  v" + util.int_text(ins.dst as i64) + " = oc_future_ready((const void *)&v"
-            + util.int_text(ins.a as i64) + ", " + size + ", " + root + ");"
-        )
-    elif ins.tag == ir.IrTag.ParReduce:
-        line(
-            ctx,
-            "  oc_parallel_reduce(v" + util.int_text(ins.a as i64) + ", v"
-            + util.int_text(ins.b as i64) + ", OC_AUTO, " + ins.name + ", v"
-            + util.int_text(ins.c as i64) + ", v" + util.int_text(ins.dst as i64)
-            + ", sizeof(" + c_type(ctx, ins.elem_ty) + "), "
-            + util.int_text(reduce_op_code(ins.op) as i64) + ", "
-            + util.int_text(reduce_type_code(p, ins.elem_ty) as i64) + ");"
-        )
-    elif ins.tag == ir.IrTag.ParFor:
-        line(
-            ctx,
-            "  oc_parallel_for(v" + util.int_text(ins.a as i64) + ", v"
-            + util.int_text(ins.b as i64) + ", OC_AUTO, " + ins.name + ", v"
-            + util.int_text(ins.c as i64) + ");"
-        )
+        FutureJoin:
+            if ins.dst >= 0:
+                line(
+                    ctx,
+                    "  oc_future_join(v" + util.int_text(ins.a as i64) + ", (void *)&v"
+                    + util.int_text(ins.dst as i64) + ", sizeof(" + c_type(ctx, ins.ty)
+                    + "));"
+                )
+            else:
+                line(ctx, "  oc_future_join(v" + util.int_text(ins.a as i64) + ", NULL, 0);")
+        FutureReady:
+            var size = "0"
+            if ins.ty != types.t_void(p.ts):
+                size = "sizeof(" + c_type(ctx, ins.ty) + ")"
+            var root = root_type_id(ctx, ins.ty)
+            if root == "":
+                root = "0"
+            line(
+                ctx,
+                "  v" + util.int_text(ins.dst as i64) + " = oc_future_ready((const void *)&v"
+                + util.int_text(ins.a as i64) + ", " + size + ", " + root + ");"
+            )
+        ParReduce:
+            line(
+                ctx,
+                "  oc_parallel_reduce(v" + util.int_text(ins.a as i64) + ", v"
+                + util.int_text(ins.b as i64) + ", OC_AUTO, " + ins.name + ", v"
+                + util.int_text(ins.c as i64) + ", v" + util.int_text(ins.dst as i64)
+                + ", sizeof(" + c_type(ctx, ins.elem_ty) + "), "
+                + util.int_text(reduce_op_code(ins.op) as i64) + ", "
+                + util.int_text(reduce_type_code(p, ins.elem_ty) as i64) + ");"
+            )
+        ParFor:
+            line(
+                ctx,
+                "  oc_parallel_for(v" + util.int_text(ins.a as i64) + ", v"
+                + util.int_text(ins.b as i64) + ", OC_AUTO, " + ins.name + ", v"
+                + util.int_text(ins.c as i64) + ");"
+            )
 
 fn flag(b bool) str:
     if b:

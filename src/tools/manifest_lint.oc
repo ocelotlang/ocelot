@@ -280,26 +280,27 @@ fn parse_basic_string(p ref TP) Result(str, Err):
             var esc = bump(p)
             if esc == -1:
                 return Err.Message(err_at(p, "unterminated escape sequence"))
-            if esc == 34:
-                out.push(34)
-            elif esc == 92:
-                out.push(92)
-            elif esc == 98:
-                out.push(8)
-            elif esc == 116:
-                out.push(9)
-            elif esc == 110:
-                out.push(10)
-            elif esc == 102:
-                out.push(12)
-            elif esc == 114:
-                out.push(13)
-            elif esc == 117:
-                util.push_text(out, parse_unicode_escape(p, 4)?)
-            elif esc == 85:
-                util.push_text(out, parse_unicode_escape(p, 8)?)
-            else:
-                return Err.Message(err_at(p, "invalid escape sequence"))
+            match esc:
+                34:
+                    out.push(34)
+                92:
+                    out.push(92)
+                98:
+                    out.push(8)
+                116:
+                    out.push(9)
+                110:
+                    out.push(10)
+                102:
+                    out.push(12)
+                114:
+                    out.push(13)
+                117:
+                    util.push_text(out, parse_unicode_escape(p, 4)?)
+                85:
+                    util.push_text(out, parse_unicode_escape(p, 8)?)
+                _:
+                    return Err.Message(err_at(p, "invalid escape sequence"))
         else:
             out.push(b as u8)
     return Fine(out.to_str())

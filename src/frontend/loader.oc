@@ -611,103 +611,105 @@ fn trait_ref(l ref Loader, name str, sp ast.Span) str:
     return "Any"
 
 fn renamer_item(l ref Loader, item ref ast.Item):
-    if item.tag == ast.ItemTag.Fn:
-        item.name = var_name(l, item.name)
-        fn_item(l, item)
-    elif item.tag == ast.ItemTag.Const:
-        item.name = var_name(l, item.name)
-        type_expr(l, item.ty)
-        expr(l, item.value)
-    elif item.tag == ast.ItemTag.Struct:
-        item.name = var_name(l, item.name)
-        generics(l, item.generics)
-        for i in range(item.fields.len):
-            type_expr(l, item.fields[i].ty)
-    elif item.tag == ast.ItemTag.Enum:
-        item.name = var_name(l, item.name)
-        generics(l, item.generics)
-        for i in range(item.variants.len):
-            if item.variants[i].payload.tag != ast.TypeTag.None:
-                type_expr(l, item.variants[i].payload)
-    elif item.tag == ast.ItemTag.Trait:
-        item.name = var_name(l, item.name)
-        generics(l, item.generics)
-        for i in range(item.methods.len):
-            fn_item(l, item.methods[i])
-    elif item.tag == ast.ItemTag.Inst:
-        item.name = trait_ref(l, item.name, item.span)
-        item.name2 = item.name
-        generics(l, item.generics)
-        type_expr(l, item.ty)
-        for i in range(item.methods.len):
-            fn_item(l, item.methods[i])
-    elif item.tag == ast.ItemTag.Test:
-        push_scope(l)
-        stmts(l, item.body)
-        pop_scope(l)
-    elif item.tag == ast.ItemTag.Extern:
-        item.name = var_name(l, item.name)
-        for i in range(item.params.len):
-            type_expr(l, item.params[i].ty)
-        if item.ret.tag != ast.TypeTag.None:
-            type_expr(l, item.ret)
-    elif item.tag == ast.ItemTag.Pro:
-        item.name = var_name(l, item.name)
-        push_scope(l)
-        for i in range(item.params.len):
-            type_expr(l, item.params[i].ty)
-            define(l, item.params[i].name)
-        for i in range(item.pro_states.len):
-            var sd = item.pro_states[i]
+    match item.tag:
+        Fn:
+            item.name = var_name(l, item.name)
+            fn_item(l, item)
+        Const:
+            item.name = var_name(l, item.name)
+            type_expr(l, item.ty)
+            expr(l, item.value)
+        Struct:
+            item.name = var_name(l, item.name)
+            generics(l, item.generics)
+            for i in range(item.fields.len):
+                type_expr(l, item.fields[i].ty)
+        Enum:
+            item.name = var_name(l, item.name)
+            generics(l, item.generics)
+            for i in range(item.variants.len):
+                if item.variants[i].payload.tag != ast.TypeTag.None:
+                    type_expr(l, item.variants[i].payload)
+        Trait:
+            item.name = var_name(l, item.name)
+            generics(l, item.generics)
+            for i in range(item.methods.len):
+                fn_item(l, item.methods[i])
+        Inst:
+            item.name = trait_ref(l, item.name, item.span)
+            item.name2 = item.name
+            generics(l, item.generics)
+            type_expr(l, item.ty)
+            for i in range(item.methods.len):
+                fn_item(l, item.methods[i])
+        Test:
             push_scope(l)
-            for j in range(sd.params.len):
-                type_expr(l, sd.params[j].ty)
-                define(l, sd.params[j].name)
-            for j in range(sd.clauses.len):
-                var cl = sd.clauses[j]
-                if cl.tag == ast.WaitTag.Recv:
-                    for k in range(cl.arms.len):
-                        push_scope(l)
-                        if cl.arms[k].bind != "" and cl.arms[k].bind != "_":
-                            define(l, cl.arms[k].bind)
-                        stmts(l, cl.arms[k].body)
-                        pop_scope(l)
-                elif cl.tag == ast.WaitTag.Send:
-                    expr(l, cl.value)
-                    stmts(l, cl.body)
-                elif cl.tag == ast.WaitTag.After:
-                    expr(l, cl.value)
-                    stmts(l, cl.body)
-            stmts(l, sd.body)
+            stmts(l, item.body)
             pop_scope(l)
-        pop_scope(l)
-    elif item.tag == ast.ItemTag.Group:
-        item.name = var_name(l, item.name)
-        push_scope(l)
-        for i in range(item.params.len):
-            type_expr(l, item.params[i].ty)
-            define(l, item.params[i].name)
-        for i in range(item.group_links.len):
-            type_expr(l, item.group_links[i].elem)
-            define(l, item.group_links[i].name)
-        for i in range(item.group_run.len):
-            for j in range(item.group_run[i].args.len):
-                expr(l, item.group_run[i].args[j])
-        for i in range(item.group_checks.len):
-            for j in range(item.group_checks[i].args.len):
-                expr(l, item.group_checks[i].args[j])
-        pop_scope(l)
-    elif item.tag == ast.ItemTag.TopIf:
-        for i in range(item.branches.len):
-            var br = item.branches[i]
-            expr(l, br.cond)
-            for j in range(br.block.items.len):
-                renamer_item(l, br.block.items[j])
-            stmts(l, br.block.stmts)
-        if item.else_block != 0 as ref ast.TopBlock:
-            for j in range(item.else_block.items.len):
-                renamer_item(l, item.else_block.items[j])
-            stmts(l, item.else_block.stmts)
+        Extern:
+            item.name = var_name(l, item.name)
+            for i in range(item.params.len):
+                type_expr(l, item.params[i].ty)
+            if item.ret.tag != ast.TypeTag.None:
+                type_expr(l, item.ret)
+        Pro:
+            item.name = var_name(l, item.name)
+            push_scope(l)
+            for i in range(item.params.len):
+                type_expr(l, item.params[i].ty)
+                define(l, item.params[i].name)
+            for i in range(item.pro_states.len):
+                var sd = item.pro_states[i]
+                push_scope(l)
+                for j in range(sd.params.len):
+                    type_expr(l, sd.params[j].ty)
+                    define(l, sd.params[j].name)
+                for j in range(sd.clauses.len):
+                    var cl = sd.clauses[j]
+                    match cl.tag:
+                        Recv:
+                            for k in range(cl.arms.len):
+                                push_scope(l)
+                                if cl.arms[k].bind != "" and cl.arms[k].bind != "_":
+                                    define(l, cl.arms[k].bind)
+                                stmts(l, cl.arms[k].body)
+                                pop_scope(l)
+                        Send:
+                            expr(l, cl.value)
+                            stmts(l, cl.body)
+                        After:
+                            expr(l, cl.value)
+                            stmts(l, cl.body)
+                stmts(l, sd.body)
+                pop_scope(l)
+            pop_scope(l)
+        Group:
+            item.name = var_name(l, item.name)
+            push_scope(l)
+            for i in range(item.params.len):
+                type_expr(l, item.params[i].ty)
+                define(l, item.params[i].name)
+            for i in range(item.group_links.len):
+                type_expr(l, item.group_links[i].elem)
+                define(l, item.group_links[i].name)
+            for i in range(item.group_run.len):
+                for j in range(item.group_run[i].args.len):
+                    expr(l, item.group_run[i].args[j])
+            for i in range(item.group_checks.len):
+                for j in range(item.group_checks[i].args.len):
+                    expr(l, item.group_checks[i].args[j])
+            pop_scope(l)
+        TopIf:
+            for i in range(item.branches.len):
+                var br = item.branches[i]
+                expr(l, br.cond)
+                for j in range(br.block.items.len):
+                    renamer_item(l, br.block.items[j])
+                stmts(l, br.block.stmts)
+            if item.else_block != 0 as ref ast.TopBlock:
+                for j in range(item.else_block.items.len):
+                    renamer_item(l, item.else_block.items[j])
+                stmts(l, item.else_block.stmts)
 
 fn generics(l ref Loader, params vec(ref ast.GenericParam)):
     for i in range(params.len):

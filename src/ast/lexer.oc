@@ -539,237 +539,239 @@ fn intern_ident(l ref Lexer, start i32, end i32, h u64) str:
 
 fn ident_kind_at(p ptr(u8), start i32, end i32) TokenKind:
     var n = end - start
-    if n == 1:
-        if p[start + 0] == 95:
-            return TokenKind.Underscore
-    elif n == 2:
-        if p[start + 0] == 102 and p[start + 1] == 110:
-            return TokenKind.KwFn
-        if p[start + 0] == 105 and p[start + 1] == 102:
-            return TokenKind.KwIf
-        if p[start + 0] == 105 and p[start + 1] == 110:
-            return TokenKind.KwIn
-        if p[start + 0] == 97 and p[start + 1] == 115:
-            return TokenKind.KwAs
-        if p[start + 0] == 111 and p[start + 1] == 114:
-            return TokenKind.KwOr
-        if p[start + 0] == 105 and p[start + 1] == 115:
-            return TokenKind.KwIs
-    elif n == 3:
-        if p[start + 0] == 102 and p[start + 1] == 111 and p[start + 2] == 114:
-            return TokenKind.KwFor
-        if p[start + 0] == 112 and p[start + 1] == 97 and p[start + 2] == 114:
-            return TokenKind.KwPar
-        if p[start + 0] == 114 and p[start + 1] == 101 and p[start + 2] == 102:
-            return TokenKind.KwRef
-        if p[start + 0] == 118 and p[start + 1] == 97 and p[start + 2] == 114:
-            return TokenKind.KwVar
-        if p[start + 0] == 117 and p[start + 1] == 115 and p[start + 2] == 101:
-            return TokenKind.KwUse
-        if p[start + 0] == 97 and p[start + 1] == 110 and p[start + 2] == 100:
-            return TokenKind.KwAnd
-        if p[start + 0] == 110 and p[start + 1] == 111 and p[start + 2] == 116:
-            return TokenKind.KwNot
-    elif n == 4:
-        if p[start + 0] == 112 and p[start + 1] == 117 and p[start + 2] == 114
-            and p[start + 3] == 101:
-            return TokenKind.KwPure
-        if p[start + 0] == 116 and p[start + 1] == 121 and p[start + 2] == 112
-            and p[start + 3] == 101:
-            return TokenKind.KwType
-        if p[start + 0] == 101 and p[start + 1] == 110 and p[start + 2] == 117
-            and p[start + 3] == 109:
-            return TokenKind.KwEnum
-        if p[start + 0] == 105 and p[start + 1] == 110 and p[start + 2] == 115
-            and p[start + 3] == 116:
-            return TokenKind.KwInst
-        if p[start + 0] == 101 and p[start + 1] == 108 and p[start + 2] == 105
-            and p[start + 3] == 102:
-            return TokenKind.KwElif
-        if p[start + 0] == 101 and p[start + 1] == 108 and p[start + 2] == 115
-            and p[start + 3] == 101:
-            return TokenKind.KwElse
-        if p[start + 0] == 119 and p[start + 1] == 105 and p[start + 2] == 116
-            and p[start + 3] == 104:
-            return TokenKind.KwWith
-        if p[start + 0] == 116 and p[start + 1] == 97 and p[start + 2] == 115
-            and p[start + 3] == 107:
-            return TokenKind.KwTask
-        if p[start + 0] == 83 and p[start + 1] == 101 and p[start + 2] == 108
-            and p[start + 3] == 102:
-            return TokenKind.KwSelf
-        if p[start + 0] == 112 and p[start + 1] == 97 and p[start + 2] == 115
-            and p[start + 3] == 115:
-            return TokenKind.KwPass
-        if p[start + 0] == 116 and p[start + 1] == 101 and p[start + 2] == 115
-            and p[start + 3] == 116:
-            return TokenKind.KwTest
-        if p[start + 0] == 116 and p[start + 1] == 114 and p[start + 2] == 117
-            and p[start + 3] == 101:
-            return TokenKind.KwTrue
-        if p[start + 0] == 109 and p[start + 1] == 97 and p[start + 2] == 107
-            and p[start + 3] == 101:
-            return TokenKind.KwMake
-    elif n == 5:
-        if p[start + 0] == 99 and p[start + 1] == 111 and p[start + 2] == 110
-            and p[start + 3] == 115 and p[start + 4] == 116:
-            return TokenKind.KwConst
-        if p[start + 0] == 116 and p[start + 1] == 114 and p[start + 2] == 97
-            and p[start + 3] == 105 and p[start + 4] == 116:
-            return TokenKind.KwTrait
-        if p[start + 0] == 109 and p[start + 1] == 97 and p[start + 2] == 116
-            and p[start + 3] == 99 and p[start + 4] == 104:
-            return TokenKind.KwMatch
-        if p[start + 0] == 100 and p[start + 1] == 101 and p[start + 2] == 102
-            and p[start + 3] == 101 and p[start + 4] == 114:
-            return TokenKind.KwDefer
-        if p[start + 0] == 115 and p[start + 1] == 112 and p[start + 2] == 97
-            and p[start + 3] == 119 and p[start + 4] == 110:
-            return TokenKind.KwSpawn
-        if p[start + 0] == 119 and p[start + 1] == 104 and p[start + 2] == 101
-            and p[start + 3] == 114 and p[start + 4] == 101:
-            return TokenKind.KwWhere
-        if p[start + 0] == 98 and p[start + 1] == 114 and p[start + 2] == 101
-            and p[start + 3] == 97 and p[start + 4] == 107:
-            return TokenKind.KwBreak
-        if p[start + 0] == 102 and p[start + 1] == 97 and p[start + 2] == 108
-            and p[start + 3] == 115 and p[start + 4] == 101:
-            return TokenKind.KwFalse
-        if p[start + 0] == 97 and p[start + 1] == 108 and p[start + 2] == 108
-            and p[start + 3] == 111 and p[start + 4] == 99:
-            return TokenKind.KwAlloc
-    elif n == 6:
-        if p[start + 0] == 115 and p[start + 1] == 116 and p[start + 2] == 97
-            and p[start + 3] == 116 and p[start + 4] == 105 and p[start + 5] == 99:
-            return TokenKind.KwStatic
-        if p[start + 0] == 114 and p[start + 1] == 101 and p[start + 2] == 116
-            and p[start + 3] == 117 and p[start + 4] == 114 and p[start + 5] == 110:
-            return TokenKind.KwReturn
-        if p[start + 0] == 114 and p[start + 1] == 101 and p[start + 2] == 100
-            and p[start + 3] == 117 and p[start + 4] == 99 and p[start + 5] == 101:
-            return TokenKind.KwReduce
-        if p[start + 0] == 97 and p[start + 1] == 115 and p[start + 2] == 115
-            and p[start + 3] == 101 and p[start + 4] == 114 and p[start + 5] == 116:
-            return TokenKind.KwAssert
-        if p[start + 0] == 101 and p[start + 1] == 120 and p[start + 2] == 112
-            and p[start + 3] == 111 and p[start + 4] == 114 and p[start + 5] == 116:
-            return TokenKind.KwExport
-        if p[start + 0] == 105 and p[start + 1] == 109 and p[start + 2] == 112
-            and p[start + 3] == 111 and p[start + 4] == 114 and p[start + 5] == 116:
-            return TokenKind.KwImport
-        if p[start + 0] == 101 and p[start + 1] == 120 and p[start + 2] == 116
-            and p[start + 3] == 101 and p[start + 4] == 114 and p[start + 5] == 110:
-            return TokenKind.KwExtern
-    elif n == 8:
-        if p[start + 0] == 99 and p[start + 1] == 111 and p[start + 2] == 110
-            and p[start + 3] == 116 and p[start + 4] == 105 and p[start + 5] == 110
-            and p[start + 6] == 117 and p[start + 7] == 101:
-            return TokenKind.KwContinue
-        if p[start + 0] == 99 and p[start + 1] == 111 and p[start + 2] == 109
-            and p[start + 3] == 112 and p[start + 4] == 116 and p[start + 5] == 105
-            and p[start + 6] == 109 and p[start + 7] == 101:
-            return TokenKind.KwComptime
-    elif n == 12:
-        if p[start + 0] == 97 and p[start + 1] == 108 and p[start + 2] == 108
-            and p[start + 3] == 111 and p[start + 4] == 99 and p[start + 5] == 95
-            and p[start + 6] == 117 and p[start + 7] == 110 and p[start + 8] == 105
-            and p[start + 9] == 110 and p[start + 10] == 105 and p[start + 11] == 116:
-            return TokenKind.KwAllocUninit
+    match n:
+        1:
+            if p[start + 0] == 95:
+                return TokenKind.Underscore
+        2:
+            if p[start + 0] == 102 and p[start + 1] == 110:
+                return TokenKind.KwFn
+            if p[start + 0] == 105 and p[start + 1] == 102:
+                return TokenKind.KwIf
+            if p[start + 0] == 105 and p[start + 1] == 110:
+                return TokenKind.KwIn
+            if p[start + 0] == 97 and p[start + 1] == 115:
+                return TokenKind.KwAs
+            if p[start + 0] == 111 and p[start + 1] == 114:
+                return TokenKind.KwOr
+            if p[start + 0] == 105 and p[start + 1] == 115:
+                return TokenKind.KwIs
+        3:
+            if p[start + 0] == 102 and p[start + 1] == 111 and p[start + 2] == 114:
+                return TokenKind.KwFor
+            if p[start + 0] == 112 and p[start + 1] == 97 and p[start + 2] == 114:
+                return TokenKind.KwPar
+            if p[start + 0] == 114 and p[start + 1] == 101 and p[start + 2] == 102:
+                return TokenKind.KwRef
+            if p[start + 0] == 118 and p[start + 1] == 97 and p[start + 2] == 114:
+                return TokenKind.KwVar
+            if p[start + 0] == 117 and p[start + 1] == 115 and p[start + 2] == 101:
+                return TokenKind.KwUse
+            if p[start + 0] == 97 and p[start + 1] == 110 and p[start + 2] == 100:
+                return TokenKind.KwAnd
+            if p[start + 0] == 110 and p[start + 1] == 111 and p[start + 2] == 116:
+                return TokenKind.KwNot
+        4:
+            if p[start + 0] == 112 and p[start + 1] == 117 and p[start + 2] == 114
+                and p[start + 3] == 101:
+                return TokenKind.KwPure
+            if p[start + 0] == 116 and p[start + 1] == 121 and p[start + 2] == 112
+                and p[start + 3] == 101:
+                return TokenKind.KwType
+            if p[start + 0] == 101 and p[start + 1] == 110 and p[start + 2] == 117
+                and p[start + 3] == 109:
+                return TokenKind.KwEnum
+            if p[start + 0] == 105 and p[start + 1] == 110 and p[start + 2] == 115
+                and p[start + 3] == 116:
+                return TokenKind.KwInst
+            if p[start + 0] == 101 and p[start + 1] == 108 and p[start + 2] == 105
+                and p[start + 3] == 102:
+                return TokenKind.KwElif
+            if p[start + 0] == 101 and p[start + 1] == 108 and p[start + 2] == 115
+                and p[start + 3] == 101:
+                return TokenKind.KwElse
+            if p[start + 0] == 119 and p[start + 1] == 105 and p[start + 2] == 116
+                and p[start + 3] == 104:
+                return TokenKind.KwWith
+            if p[start + 0] == 116 and p[start + 1] == 97 and p[start + 2] == 115
+                and p[start + 3] == 107:
+                return TokenKind.KwTask
+            if p[start + 0] == 83 and p[start + 1] == 101 and p[start + 2] == 108
+                and p[start + 3] == 102:
+                return TokenKind.KwSelf
+            if p[start + 0] == 112 and p[start + 1] == 97 and p[start + 2] == 115
+                and p[start + 3] == 115:
+                return TokenKind.KwPass
+            if p[start + 0] == 116 and p[start + 1] == 101 and p[start + 2] == 115
+                and p[start + 3] == 116:
+                return TokenKind.KwTest
+            if p[start + 0] == 116 and p[start + 1] == 114 and p[start + 2] == 117
+                and p[start + 3] == 101:
+                return TokenKind.KwTrue
+            if p[start + 0] == 109 and p[start + 1] == 97 and p[start + 2] == 107
+                and p[start + 3] == 101:
+                return TokenKind.KwMake
+        5:
+            if p[start + 0] == 99 and p[start + 1] == 111 and p[start + 2] == 110
+                and p[start + 3] == 115 and p[start + 4] == 116:
+                return TokenKind.KwConst
+            if p[start + 0] == 116 and p[start + 1] == 114 and p[start + 2] == 97
+                and p[start + 3] == 105 and p[start + 4] == 116:
+                return TokenKind.KwTrait
+            if p[start + 0] == 109 and p[start + 1] == 97 and p[start + 2] == 116
+                and p[start + 3] == 99 and p[start + 4] == 104:
+                return TokenKind.KwMatch
+            if p[start + 0] == 100 and p[start + 1] == 101 and p[start + 2] == 102
+                and p[start + 3] == 101 and p[start + 4] == 114:
+                return TokenKind.KwDefer
+            if p[start + 0] == 115 and p[start + 1] == 112 and p[start + 2] == 97
+                and p[start + 3] == 119 and p[start + 4] == 110:
+                return TokenKind.KwSpawn
+            if p[start + 0] == 119 and p[start + 1] == 104 and p[start + 2] == 101
+                and p[start + 3] == 114 and p[start + 4] == 101:
+                return TokenKind.KwWhere
+            if p[start + 0] == 98 and p[start + 1] == 114 and p[start + 2] == 101
+                and p[start + 3] == 97 and p[start + 4] == 107:
+                return TokenKind.KwBreak
+            if p[start + 0] == 102 and p[start + 1] == 97 and p[start + 2] == 108
+                and p[start + 3] == 115 and p[start + 4] == 101:
+                return TokenKind.KwFalse
+            if p[start + 0] == 97 and p[start + 1] == 108 and p[start + 2] == 108
+                and p[start + 3] == 111 and p[start + 4] == 99:
+                return TokenKind.KwAlloc
+        6:
+            if p[start + 0] == 115 and p[start + 1] == 116 and p[start + 2] == 97
+                and p[start + 3] == 116 and p[start + 4] == 105 and p[start + 5] == 99:
+                return TokenKind.KwStatic
+            if p[start + 0] == 114 and p[start + 1] == 101 and p[start + 2] == 116
+                and p[start + 3] == 117 and p[start + 4] == 114 and p[start + 5] == 110:
+                return TokenKind.KwReturn
+            if p[start + 0] == 114 and p[start + 1] == 101 and p[start + 2] == 100
+                and p[start + 3] == 117 and p[start + 4] == 99 and p[start + 5] == 101:
+                return TokenKind.KwReduce
+            if p[start + 0] == 97 and p[start + 1] == 115 and p[start + 2] == 115
+                and p[start + 3] == 101 and p[start + 4] == 114 and p[start + 5] == 116:
+                return TokenKind.KwAssert
+            if p[start + 0] == 101 and p[start + 1] == 120 and p[start + 2] == 112
+                and p[start + 3] == 111 and p[start + 4] == 114 and p[start + 5] == 116:
+                return TokenKind.KwExport
+            if p[start + 0] == 105 and p[start + 1] == 109 and p[start + 2] == 112
+                and p[start + 3] == 111 and p[start + 4] == 114 and p[start + 5] == 116:
+                return TokenKind.KwImport
+            if p[start + 0] == 101 and p[start + 1] == 120 and p[start + 2] == 116
+                and p[start + 3] == 101 and p[start + 4] == 114 and p[start + 5] == 110:
+                return TokenKind.KwExtern
+        8:
+            if p[start + 0] == 99 and p[start + 1] == 111 and p[start + 2] == 110
+                and p[start + 3] == 116 and p[start + 4] == 105 and p[start + 5] == 110
+                and p[start + 6] == 117 and p[start + 7] == 101:
+                return TokenKind.KwContinue
+            if p[start + 0] == 99 and p[start + 1] == 111 and p[start + 2] == 109
+                and p[start + 3] == 112 and p[start + 4] == 116 and p[start + 5] == 105
+                and p[start + 6] == 109 and p[start + 7] == 101:
+                return TokenKind.KwComptime
+        12:
+            if p[start + 0] == 97 and p[start + 1] == 108 and p[start + 2] == 108
+                and p[start + 3] == 111 and p[start + 4] == 99 and p[start + 5] == 95
+                and p[start + 6] == 117 and p[start + 7] == 110 and p[start + 8] == 105
+                and p[start + 9] == 110 and p[start + 10] == 105 and p[start + 11] == 116:
+                return TokenKind.KwAllocUninit
     return TokenKind.Ident
 
 fn keyword_text(kind TokenKind) str:
-    if kind == TokenKind.KwFn:
-        return "fn"
-    elif kind == TokenKind.KwPure:
-        return "pure"
-    elif kind == TokenKind.KwStatic:
-        return "static"
-    elif kind == TokenKind.KwConst:
-        return "const"
-    elif kind == TokenKind.KwType:
-        return "type"
-    elif kind == TokenKind.KwEnum:
-        return "enum"
-    elif kind == TokenKind.KwTrait:
-        return "trait"
-    elif kind == TokenKind.KwInst:
-        return "inst"
-    elif kind == TokenKind.KwReturn:
-        return "return"
-    elif kind == TokenKind.KwIf:
-        return "if"
-    elif kind == TokenKind.KwElif:
-        return "elif"
-    elif kind == TokenKind.KwElse:
-        return "else"
-    elif kind == TokenKind.KwFor:
-        return "for"
-    elif kind == TokenKind.KwIn:
-        return "in"
-    elif kind == TokenKind.KwMatch:
-        return "match"
-    elif kind == TokenKind.KwPar:
-        return "par"
-    elif kind == TokenKind.KwWith:
-        return "with"
-    elif kind == TokenKind.KwDefer:
-        return "defer"
-    elif kind == TokenKind.KwSpawn:
-        return "spawn"
-    elif kind == TokenKind.KwTask:
-        return "task"
-    elif kind == TokenKind.KwReduce:
-        return "reduce"
-    elif kind == TokenKind.KwAs:
-        return "as"
-    elif kind == TokenKind.KwWhere:
-        return "where"
-    elif kind == TokenKind.KwSelf:
-        return "Self"
-    elif kind == TokenKind.KwRef:
-        return "ref"
-    elif kind == TokenKind.KwVar:
-        return "var"
-    elif kind == TokenKind.KwBreak:
-        return "break"
-    elif kind == TokenKind.KwContinue:
-        return "continue"
-    elif kind == TokenKind.KwPass:
-        return "pass"
-    elif kind == TokenKind.KwAssert:
-        return "assert"
-    elif kind == TokenKind.KwTest:
-        return "test"
-    elif kind == TokenKind.KwUse:
-        return "use"
-    elif kind == TokenKind.KwExport:
-        return "export"
-    elif kind == TokenKind.KwImport:
-        return "import"
-    elif kind == TokenKind.KwExtern:
-        return "extern"
-    elif kind == TokenKind.KwTrue:
-        return "true"
-    elif kind == TokenKind.KwFalse:
-        return "false"
-    elif kind == TokenKind.KwAnd:
-        return "and"
-    elif kind == TokenKind.KwOr:
-        return "or"
-    elif kind == TokenKind.KwNot:
-        return "not"
-    elif kind == TokenKind.KwMake:
-        return "make"
-    elif kind == TokenKind.KwAlloc:
-        return "alloc"
-    elif kind == TokenKind.KwAllocUninit:
-        return "alloc_uninit"
-    elif kind == TokenKind.KwIs:
-        return "is"
-    elif kind == TokenKind.KwComptime:
-        return "comptime"
-    elif kind == TokenKind.Underscore:
-        return "_"
+    match kind:
+        KwFn:
+            return "fn"
+        KwPure:
+            return "pure"
+        KwStatic:
+            return "static"
+        KwConst:
+            return "const"
+        KwType:
+            return "type"
+        KwEnum:
+            return "enum"
+        KwTrait:
+            return "trait"
+        KwInst:
+            return "inst"
+        KwReturn:
+            return "return"
+        KwIf:
+            return "if"
+        KwElif:
+            return "elif"
+        KwElse:
+            return "else"
+        KwFor:
+            return "for"
+        KwIn:
+            return "in"
+        KwMatch:
+            return "match"
+        KwPar:
+            return "par"
+        KwWith:
+            return "with"
+        KwDefer:
+            return "defer"
+        KwSpawn:
+            return "spawn"
+        KwTask:
+            return "task"
+        KwReduce:
+            return "reduce"
+        KwAs:
+            return "as"
+        KwWhere:
+            return "where"
+        KwSelf:
+            return "Self"
+        KwRef:
+            return "ref"
+        KwVar:
+            return "var"
+        KwBreak:
+            return "break"
+        KwContinue:
+            return "continue"
+        KwPass:
+            return "pass"
+        KwAssert:
+            return "assert"
+        KwTest:
+            return "test"
+        KwUse:
+            return "use"
+        KwExport:
+            return "export"
+        KwImport:
+            return "import"
+        KwExtern:
+            return "extern"
+        KwTrue:
+            return "true"
+        KwFalse:
+            return "false"
+        KwAnd:
+            return "and"
+        KwOr:
+            return "or"
+        KwNot:
+            return "not"
+        KwMake:
+            return "make"
+        KwAlloc:
+            return "alloc"
+        KwAllocUninit:
+            return "alloc_uninit"
+        KwIs:
+            return "is"
+        KwComptime:
+            return "comptime"
+        Underscore:
+            return "_"
     return ""
 
 fn string(l ref Lexer):
@@ -817,28 +819,29 @@ fn string_body(l ref Lexer, out vec(u8), start i32) bool:
                 break
             var esc = peek(l)
             l.pos += 1
-            if esc == 110:
-                out.push(10)
-            elif esc == 116:
-                out.push(9)
-            elif esc == 114:
-                out.push(13)
-            elif esc == 92:
-                out.push(92)
-            elif esc == 34:
-                out.push(34)
-            elif esc == 39:
-                out.push(39)
-            elif esc == 48:
-                out.push(0)
-            elif esc == 120:
-                var h1 = peek(l)
-                var h2 = peek_at(l, 1)
-                if util.is_hex(h1) and util.is_hex(h2):
-                    out.push((util.hex_value(h1) * 16 + util.hex_value(h2)) as u8)
-                    l.pos += 2
-            else:
-                out.push(esc)
+            match esc:
+                110:
+                    out.push(10)
+                116:
+                    out.push(9)
+                114:
+                    out.push(13)
+                92:
+                    out.push(92)
+                34:
+                    out.push(34)
+                39:
+                    out.push(39)
+                48:
+                    out.push(0)
+                120:
+                    var h1 = peek(l)
+                    var h2 = peek_at(l, 1)
+                    if util.is_hex(h1) and util.is_hex(h2):
+                        out.push((util.hex_value(h1) * 16 + util.hex_value(h2)) as u8)
+                        l.pos += 2
+                _:
+                    out.push(esc)
             continue
         out.push(b)
         l.pos += 1
@@ -901,22 +904,23 @@ fn char_literal(l ref Lexer):
             l.pos += 1
             var esc = peek(l)
             l.pos += 1
-            if esc == 110:
-                value = 10
-            elif esc == 116:
-                value = 9
-            elif esc == 114:
-                value = 13
-            elif esc == 92:
-                value = 92
-            elif esc == 39:
-                value = 39
-            elif esc == 48:
-                value = 0
-            elif esc == 117:
-                value = unicode_escape(l, start)
-            else:
-                value = esc as i64
+            match esc:
+                110:
+                    value = 10
+                116:
+                    value = 9
+                114:
+                    value = 13
+                92:
+                    value = 92
+                39:
+                    value = 39
+                48:
+                    value = 0
+                117:
+                    value = unicode_escape(l, start)
+                _:
+                    value = esc as i64
         else:
             var decoded = decode_rune(l, l.pos)
             value = decoded / 1000000

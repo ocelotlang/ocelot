@@ -237,16 +237,17 @@ export fn escape_html(text str) str:
     var p = text.ptr()
     for i in range(text.len):
         var b = p[i]
-        if b == 38:
-            util.push_text(out, "&amp;")
-        elif b == 60:
-            util.push_text(out, "&lt;")
-        elif b == 62:
-            util.push_text(out, "&gt;")
-        elif b == 34:
-            util.push_text(out, "&quot;")
-        else:
-            out.push(b)
+        match b:
+            38:
+                util.push_text(out, "&amp;")
+            60:
+                util.push_text(out, "&lt;")
+            62:
+                util.push_text(out, "&gt;")
+            34:
+                util.push_text(out, "&quot;")
+            _:
+                out.push(b)
     return out.to_str()
 
 export fn escape_adoc(text str) str:
@@ -258,18 +259,19 @@ export fn js_escape(text str) str:
     var p = text.ptr()
     for i in range(text.len):
         var b = p[i]
-        if b == 34:
-            util.push_text(out, "\\\"")
-        elif b == 92:
-            util.push_text(out, "\\\\")
-        elif b == 10:
-            util.push_text(out, "\\n")
-        elif b == 13:
-            util.push_text(out, "\\r")
-        elif b == 9:
-            util.push_text(out, "\\t")
-        else:
-            out.push(b)
+        match b:
+            34:
+                util.push_text(out, "\\\"")
+            92:
+                util.push_text(out, "\\\\")
+            10:
+                util.push_text(out, "\\n")
+            13:
+                util.push_text(out, "\\r")
+            9:
+                util.push_text(out, "\\t")
+            _:
+                out.push(b)
     out.push(34)
     return out.to_str()
 
