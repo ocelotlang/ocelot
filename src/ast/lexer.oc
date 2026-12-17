@@ -15,6 +15,7 @@ export enum TokenKind:
     Float
     Str
     Rune
+    Byte
     Ident
     KwFn
     KwPure
@@ -89,6 +90,7 @@ export enum TokenKind:
     Colon
     Dot
     Ellipsis
+    DotDotEq
     Underscore
     Question
     Amp
@@ -222,6 +224,8 @@ fn run(l ref Lexer):
             string(l)
         elif b == 39:
             char_literal(l)
+        elif b == 98 and peek_at(l, 1) == 39:
+            byte_literal(l)
         elif b == 108 and peek_at(l, 1) == 34:
             long_string(l)
         elif b >= 48 and b <= 57:
@@ -300,7 +304,11 @@ fn handle_newline(l ref Lexer):
     else:
         l.pos += 1
     if l.paren_depth == 0:
-        if continues_with_dot(l) or continues_with_operator(l) or ends_with_operator(l):
+        if !last_is(l, TokenKind.Colon)
+            and (
+                continues_with_dot(l) or continues_with_operator(l)
+                or ends_with_operator(l)
+            ):
             return
         if !last_is(l, TokenKind.Newline) and !last_is(l, TokenKind.Indent):
             push_tok(l, TokenKind.Newline, start, "", 0, 0.0)
@@ -321,6 +329,8 @@ fn continues_with_operator(l ref Lexer) bool:
     if i >= l.length:
         return false
     var first = l.data[i]
+    if first == 45 and util.is_digit(peek_rel(l, i + 1)):
+        return false
     if first == 43 or first == 45 or first == 42 or first == 47 or first == 37
         or first == 38 or first == 124 or first == 94 or first == 60 or first == 62:
         return true
@@ -922,6 +932,90 @@ fn char_literal(l ref Lexer):
         )
     push_tok(l, TokenKind.Rune, start, "", value, 0.0)
 
+fn byte_literal(l ref Lexer):
+    var start = l.pos
+    l.pos += 2
+    var value i64 = -1
+    if l.pos >= l.length or peek(l) == 39 or peek(l) == 10 or peek(l) == 13:
+        diag.error(
+            l.d,
+            "E0006",
+            "byte literal must contain exactly one byte",
+            ast.Span(l.file, start, l.pos)
+        )
+    elif peek(l) == 92:
+        l.pos += 1
+        var esc = peek(l)
+        l.pos += 1
+        if esc == 110:
+            value = 10
+        elif esc == 116:
+            value = 9
+        elif esc == 114:
+            value = 13
+        elif esc == 92:
+            value = 92
+        elif esc == 39:
+            value = 39
+        elif esc == 34:
+            value = 34
+        elif esc == 48:
+            value = 0
+        elif esc == 120:
+            var h1 = peek(l)
+            var h2 = peek_at(l, 1)
+            if util.is_hex(h1) and util.is_hex(h2):
+                value = (util.hex_value(h1) * 16 + util.hex_value(h2)) as i64
+                l.pos += 2
+            else:
+                diag.error(
+                    l.d,
+                    "E0006",
+                    "invalid byte escape",
+                    ast.Span(l.file, start, l.pos)
+                )
+        elif esc < 128:
+            value = esc as i64
+        else:
+            diag.error(
+                l.d,
+                "E0006",
+                "byte literal must be ASCII",
+                ast.Span(l.file, start, l.pos)
+            )
+    else:
+        var b = peek(l)
+        if b < 128:
+            value = b as i64
+            l.pos += 1
+        else:
+            var decoded = decode_rune(l, l.pos)
+            l.pos += (decoded % 1000000) as i32
+            diag.error(
+                l.d,
+                "E0006",
+                "byte literal must be ASCII",
+                ast.Span(l.file, start, l.pos)
+            )
+    if peek(l) == 39:
+        l.pos += 1
+    else:
+        diag.error(
+            l.d,
+            "E0006",
+            "unterminated byte literal",
+            ast.Span(l.file, start, l.pos)
+        )
+    if value < 0 or value > 255:
+        diag.error(
+            l.d,
+            "E0006",
+            "byte literal is out of range",
+            ast.Span(l.file, start, l.pos)
+        )
+        value = 0
+    push_tok(l, TokenKind.Byte, start, "", value, 0.0)
+
 fn decode_rune(l ref Lexer, at i32) i64:
     var p = l.data
     var b = p[at]
@@ -1133,7 +1227,10 @@ fn punct(l ref Lexer):
         l.pos += 1
         push_tok(l, TokenKind.Colon, start, "", 0, 0.0)
     elif b == 46:
-        if peek_at(l, 1) == 46 and peek_at(l, 2) == 46:
+        if peek_at(l, 1) == 46 and peek_at(l, 2) == 61:
+            l.pos += 3
+            push_tok(l, TokenKind.DotDotEq, start, "", 0, 0.0)
+        elif peek_at(l, 1) == 46 and peek_at(l, 2) == 46:
             l.pos += 3
             push_tok(l, TokenKind.Ellipsis, start, "", 0, 0.0)
         else:

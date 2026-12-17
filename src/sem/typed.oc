@@ -140,6 +140,11 @@ export type TMatchArm:
     bindings vec(ref TBinding)
     body     vec(ref TStmt)
     span     ast.Span
+    kind     ast.PatternTag
+    lit      ref TExpr
+    lo       ref TExpr
+    hi       ref TExpr
+    alts     vec(ref TMatchArm)
 
 export type TStmt:
     tag        TStmtTag
@@ -250,7 +255,20 @@ export fn tarm_new(
     body     vec(ref TStmt),
     span     ast.Span
 ) ref TMatchArm:
-    return make TMatchArm(variant, bindings, body, span)
+    var kind = ast.PatternTag.Wildcard
+    if variant >= 0:
+        kind = ast.PatternTag.Variant
+    return make TMatchArm(
+        variant,
+        bindings,
+        body,
+        span,
+        kind,
+        0 as ref TExpr,
+        0 as ref TExpr,
+        0 as ref TExpr,
+        vec(ref TMatchArm)(0)
+    )
 
 export fn texpr_vec() vec(ref TExpr):
     return vec(ref TExpr)(0)

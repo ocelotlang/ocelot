@@ -1592,6 +1592,8 @@ fn check_expr(ctx ref FnCtx, e ref ast.Expr) ref typed.TExpr:
         return const_expr(ck, consts.cv_str(e.text), types.t_str(ck.ts), e.span)
     if e.tag == ast.ExprTag.Rune:
         return const_expr(ck, consts.cv_rune(e.rval), types.t_rune(ck.ts), e.span)
+    if e.tag == ast.ExprTag.Byte:
+        return const_expr(ck, consts.cv_int(e.rval as i64), types.t_u8(ck.ts), e.span)
     if e.tag == ast.ExprTag.Bool:
         return const_expr(ck, consts.cv_bool(e.rval != 0), types.t_bool(ck.ts), e.span)
     if e.tag == ast.ExprTag.Var:
@@ -2581,6 +2583,8 @@ fn expr_to_ty(ctx ref FnCtx, e ref ast.Expr) i32:
             diag.error(ck.d, "E0308", "integer literal is out of range", e.span)
             return types.t_value(ck.ts, 0)
         return types.t_value(ck.ts, e.ival)
+    if e.tag == ast.ExprTag.Byte:
+        return types.t_u8(ck.ts)
     if e.tag == ast.ExprTag.Call and e.a.tag == ast.ExprTag.Var:
         var name = e.a.text
         if name == "ref" or name == "ptr" or name == "vec":
@@ -4758,6 +4762,232 @@ fn check_match_arm(
     intmap_union(merged_recv, ctx.consumed_recv)
     return body
 
+fn is_literal_pattern_ty(ck ref Checker, ty i32) bool:
+    var k = types.kind(ck.ts, ty)
+    return k == types.TyKind.Int or k == types.TyKind.Float
+        or k == types.TyKind.Rune or k == types.TyKind.Bool
+        or k == types.TyKind.Str
+
+fn zero_pattern_literal(ck ref Checker, ty i32) ref consts.CVal:
+    var k = types.kind(ck.ts, ty)
+    if k == types.TyKind.Float:
+        return consts.cv_float(0.0)
+    if k == types.TyKind.Bool:
+        return consts.cv_bool(false)
+    if k == types.TyKind.Str:
+        return consts.cv_str("")
+    if k == types.TyKind.Rune:
+        return consts.cv_rune(0)
+    return consts.cv_int(0)
+
+fn check_pattern_literal(
+    ctx    ref FnCtx,
+    lit    ref ast.Expr,
+    target i32,
+    sp     ast.Span
+) ref typed.TExpr:
+    var ck = ctx.ck
+    var ty = resolve_ty(ck, target)
+    var tn = types.node(ck.ts, ty)
+    var allowed = false
+    if tn.kind == types.TyKind.Int:
+        if is_int_literal(lit):
+            var k = tn.n as types.IntKind
+            if !literal_fits_kind(k, lit):
+                diag.error(
+                    ck.d,
+                    "E0308",
+                    "integer pattern is out of range",
+                    sp
+                )
+                return const_expr(
+                    ck,
+                    zero_pattern_literal(ck, ty),
+                    ty,
+                    sp
+                )
+            allowed = true
+        elif lit != 0 as ref ast.Expr and lit.tag == ast.ExprTag.Byte:
+            allowed = tn.n == types.IntKind.U8 as i32
+    elif tn.kind == types.TyKind.Rune:
+        allowed = lit != 0 as ref ast.Expr and lit.tag == ast.ExprTag.Rune
+    elif tn.kind == types.TyKind.Float:
+        allowed = is_float_literal(lit) or is_int_literal(lit)
+    elif tn.kind == types.TyKind.Bool:
+        allowed = lit != 0 as ref ast.Expr and lit.tag == ast.ExprTag.Bool
+    elif tn.kind == types.TyKind.Str:
+        allowed = lit != 0 as ref ast.Expr and lit.tag == ast.ExprTag.Str
+    if !allowed:
+        diag.error(
+            ck.d,
+            "E0308",
+            "pattern literal does not match `" + types.display(ck.ts, ty) + "`",
+            sp
+        )
+        return const_expr(ck, zero_pattern_literal(ck, ty), ty, sp)
+    var checked = check_expr(ctx, lit)
+    if checked.cval == 0 as ref consts.CVal:
+        diag.error(ck.d, "E0327", "pattern must be a literal", sp)
+        return const_expr(ck, zero_pattern_literal(ck, ty), ty, sp)
+    return coerce(ctx, checked, ty, sp)
+
+fn range_bounds_reversed(
+    ck  ref Checker,
+    ty  i32,
+    lo  ref consts.CVal,
+    hi  ref consts.CVal
+) bool:
+    if lo == 0 as ref consts.CVal or hi == 0 as ref consts.CVal:
+        return false
+    if lo.kind != consts.CValKind.Int and lo.kind != consts.CValKind.Rune:
+        return false
+    if hi.kind != consts.CValKind.Int and hi.kind != consts.CValKind.Rune:
+        return false
+    var n = types.node(ck.ts, resolve_ty(ck, ty))
+    if n.kind == types.TyKind.Int
+        and !types.int_signed(n.n as types.IntKind):
+        return (lo.ival as u64) > (hi.ival as u64)
+    return lo.ival > hi.ival
+
+fn check_primitive_match_test(
+    ctx       ref FnCtx,
+    subject   i32,
+    pattern   ref ast.Pattern,
+    sp        ast.Span
+) ref typed.TMatchArm:
+    var ck = ctx.ck
+    var arm = typed.tarm_new(
+        -1,
+        typed.tbinding_vec(),
+        typed.tstmt_vec(),
+        pattern.span
+    )
+    if pattern.tag == ast.PatternTag.Wildcard:
+        arm.kind = ast.PatternTag.Wildcard
+        return arm
+    if pattern.tag == ast.PatternTag.Literal:
+        arm.kind = ast.PatternTag.Literal
+        arm.lit = check_pattern_literal(ctx, pattern.lit, subject, sp)
+        return arm
+    if pattern.tag == ast.PatternTag.Range:
+        arm.kind = ast.PatternTag.Range
+        var k = types.kind(ck.ts, resolve_ty(ck, subject))
+        if k != types.TyKind.Int and k != types.TyKind.Rune:
+            diag.error(
+                ck.d,
+                "E0327",
+                "range patterns require an integer or rune value",
+                sp
+            )
+        arm.lo = check_pattern_literal(ctx, pattern.lo, subject, sp)
+        arm.hi = check_pattern_literal(ctx, pattern.hi, subject, sp)
+        if range_bounds_reversed(ck, subject, arm.lo.cval, arm.hi.cval):
+            diag.error(
+                ck.d,
+                "E0327",
+                "range pattern starts after it ends",
+                sp
+            )
+        return arm
+    if pattern.tag == ast.PatternTag.Alt:
+        arm.kind = ast.PatternTag.Alt
+        for i in range(pattern.alts.len):
+            var alt = pattern.alts[i]
+            if alt.tag == ast.PatternTag.Variant:
+                diag.error(
+                    ck.d,
+                    "E0327",
+                    "variant patterns are not allowed in literal alternatives",
+                    alt.span
+                )
+                continue
+            arm.alts.push(check_primitive_match_test(ctx, subject, alt, sp))
+        return arm
+    diag.error(
+        ck.d,
+        "E0327",
+        "expected a literal, range, alternative, or `_` pattern",
+        sp
+    )
+    arm.kind = ast.PatternTag.Wildcard
+    return arm
+
+fn check_primitive_match(
+    ctx   ref FnCtx,
+    s     ref ast.Stmt,
+    value ref typed.TExpr,
+    ty    i32,
+    out   vec(ref typed.TStmt)
+):
+    var ck = ctx.ck
+    var start_joined = intmap_clone(ctx.joined)
+    var start_alias = intmap_clone(ctx.future_alias)
+    var start_send = intmap_clone(ctx.consumed_send)
+    var start_recv = intmap_clone(ctx.consumed_recv)
+    var merged_joined = intmap_clone(start_joined)
+    var merged_alias = intmap_clone(start_alias)
+    var merged_send = intmap_clone(start_send)
+    var merged_recv = intmap_clone(start_recv)
+    var arms = typed.tarm_vec()
+    for i in range(s.arms.len):
+        var ast_arm = s.arms[i]
+        if ast_arm.pattern.tag == ast.PatternTag.Wildcard:
+            push_scope(ctx)
+            var body = check_match_arm(
+                ctx,
+                ast_arm.body,
+                start_joined,
+                start_alias,
+                merged_joined,
+                merged_alias,
+                start_send,
+                start_recv,
+                merged_send,
+                merged_recv
+            )
+            pop_scope(ctx)
+            var wild = typed.tarm_new(
+                -1,
+                typed.tbinding_vec(),
+                body,
+                ast_arm.span
+            )
+            wild.kind = ast.PatternTag.Wildcard
+            arms.push(wild)
+            break
+        var match_test = check_primitive_match_test(
+            ctx,
+            ty,
+            ast_arm.pattern,
+            ast_arm.span
+        )
+        push_scope(ctx)
+        var body = check_match_arm(
+            ctx,
+            ast_arm.body,
+            start_joined,
+            start_alias,
+            merged_joined,
+            merged_alias,
+            start_send,
+            start_recv,
+            merged_send,
+            merged_recv
+        )
+        pop_scope(ctx)
+        match_test.body = body
+        match_test.span = ast_arm.span
+        arms.push(match_test)
+    ctx.joined = merged_joined
+    ctx.future_alias = merged_alias
+    ctx.consumed_send = merged_send
+    ctx.consumed_recv = merged_recv
+    var ts = typed.tstmt_base(typed.TStmtTag.Match, s.span)
+    ts.value = value
+    ts.ty = -1
+    ts.arms = arms
+    out.push(ts)
+
 fn check_match(ctx ref FnCtx, s ref ast.Stmt, out vec(ref typed.TStmt)):
     var ck = ctx.ck
     var value = check_expr(ctx, s.value)
@@ -4770,7 +5000,15 @@ fn check_match(ctx ref FnCtx, s ref ast.Stmt, out vec(ref typed.TStmt)):
         ty = n.a
         n = types.node(ck.ts, ty)
     if n.kind != types.TyKind.Enum:
-        diag.error(ck.d, "E0325", "`match` expects an enum value", s.span)
+        if is_literal_pattern_ty(ck, ty):
+            check_primitive_match(ctx, s, value, ty, out)
+            return
+        diag.error(
+            ck.d,
+            "E0325",
+            "`match` expects an enum or primitive value",
+            s.span
+        )
         return
     var start_joined = intmap_clone(ctx.joined)
     var start_alias = intmap_clone(ctx.future_alias)
@@ -4789,6 +5027,14 @@ fn check_match(ctx ref FnCtx, s ref ast.Stmt, out vec(ref typed.TStmt)):
         if arm.pattern.tag == ast.PatternTag.Wildcard:
             wildcard = arm
             break
+        if arm.pattern.tag != ast.PatternTag.Variant:
+            diag.error(
+                ck.d,
+                "E0327",
+                "enum `match` patterns must name a variant",
+                arm.pattern.span
+            )
+            continue
         var gi = -1
         for j in range(group_names.len):
             if group_names[j] == arm.pattern.name:
@@ -4824,14 +5070,6 @@ fn check_match(ctx ref FnCtx, s ref ast.Stmt, out vec(ref typed.TStmt)):
         if payload >= 0:
             if types.kind(ck.ts, resolve_ty(ck, payload)) == types.TyKind.Enum:
                 payload_is_enum = true
-        if has_nested and !payload_is_enum:
-            diag.error(
-                ck.d,
-                "E0327",
-                "nested patterns require an enum payload",
-                first.pattern.span
-            )
-            continue
         var needs_inner = has_nested or (members.len > 1 and payload_is_enum)
         if !needs_inner:
             for j in range(members.len):
@@ -6203,9 +6441,10 @@ fn fsp_typed_check_block(ck ref Checker, stmts vec(ref typed.TStmt)) bool:
                 covered = vec(bool)(ck.p.enums[s.ty].variants.len)
             for j in range(s.arms.len):
                 var arm = s.arms[j]
-                if arm.variant < 0:
+                if arm.kind == ast.PatternTag.Wildcard:
                     wildcard = true
-                elif arm.variant < covered.len:
+                elif arm.kind == ast.PatternTag.Variant
+                    and arm.variant >= 0 and arm.variant < covered.len:
                     covered[arm.variant as usize] = true
                 if !fsp_typed_check_block(ck, arm.body):
                     all_terms = false
@@ -7472,9 +7711,11 @@ fn fsp_enum_paths(
                 if s.ty >= 0 and s.ty < ck.p.enums.len:
                     covered = vec(bool)(ck.p.enums[s.ty].variants.len)
                 for j in range(s.arms.len):
-                    if s.arms[j].variant < 0:
+                    if s.arms[j].kind == ast.PatternTag.Wildcard:
                         wildcard = true
-                    elif s.arms[j].variant < covered.len:
+                    elif s.arms[j].kind == ast.PatternTag.Variant
+                        and s.arms[j].variant >= 0
+                        and s.arms[j].variant < covered.len:
                         covered[s.arms[j].variant as usize] = true
                 var exhaustive = wildcard
                 if !wildcard and covered.len > 0:

@@ -465,6 +465,25 @@ fn pattern_node(p ref ast.Pattern, color bool) ref Node:
                     names = names + tree_text(color, ",") + " "
                 names = names + name_text(color, p.names[i])
             text = text + tree_text(color, "(") + names + tree_text(color, ")")
+        if p.nested != 0 as ref ast.Pattern:
+            text = text + tree_text(color, "(")
+                + pattern_node(p.nested, color).text + tree_text(color, ")")
+        return leaf(text)
+    if p.tag == ast.PatternTag.Literal:
+        return leaf(
+            field_text(color, "literal") + " " + expr_node(p.lit, color).text
+        )
+    if p.tag == ast.PatternTag.Range:
+        return leaf(
+            field_text(color, "range") + " " + expr_node(p.lo, color).text
+            + tree_text(color, "..=") + expr_node(p.hi, color).text
+        )
+    if p.tag == ast.PatternTag.Alt:
+        var text = field_text(color, "alternatives")
+        for i in range(p.alts.len):
+            if i > 0:
+                text = text + " " + tree_text(color, "|")
+            text = text + " " + pattern_node(p.alts[i], color).text
         return leaf(text)
     return leaf(tree_text(color, "_"))
 
@@ -487,6 +506,10 @@ fn expr_node(e ref ast.Expr, color bool) ref Node:
     if e.tag == ast.ExprTag.Rune:
         return leaf(
             field_text(color, "rune") + " " + literal(color, "U+" + hex4(e.rval))
+        )
+    if e.tag == ast.ExprTag.Byte:
+        return leaf(
+            field_text(color, "byte") + " " + literal(color, byte_text(e.rval))
         )
     if e.tag == ast.ExprTag.Bool:
         var text = "false"
@@ -708,6 +731,21 @@ fn hex4(value i32) str:
             out.push(digits.ptr()[nib])
             started = true
         shift -= 4
+    return out.to_str()
+
+fn byte_text(value i32) str:
+    if value >= 32 and value < 127:
+        var out = vec(u8)(0)
+        util.push_text(out, "b'")
+        out.push(value as u8)
+        out.push(39)
+        return out.to_str()
+    var digits = "0123456789ABCDEF"
+    var out = vec(u8)(0)
+    util.push_text(out, "b'\\x")
+    out.push(digits.ptr()[(value >> 4) & 15])
+    out.push(digits.ptr()[value & 15])
+    out.push(39)
     return out.to_str()
 
 fn debug_str(s str) str:

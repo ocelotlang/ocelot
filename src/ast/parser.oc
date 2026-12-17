@@ -162,12 +162,14 @@ fn member_token_text(t ref lexer.Token) str:
         return "eof"
     if k == lexer.TokenKind.Int or k == lexer.TokenKind.Float
         or k == lexer.TokenKind.Str or k == lexer.TokenKind.Rune
-        or k == lexer.TokenKind.Ident:
+        or k == lexer.TokenKind.Byte or k == lexer.TokenKind.Ident:
         return ""
     if k == lexer.TokenKind.Dot:
         return "."
     if k == lexer.TokenKind.Ellipsis:
         return "..."
+    if k == lexer.TokenKind.DotDotEq:
+        return "..="
     if k == lexer.TokenKind.Plus:
         return "+"
     if k == lexer.TokenKind.Minus:
@@ -273,6 +275,8 @@ fn describe_tok(t ref lexer.Token) str:
         return "a string"
     if k == lexer.TokenKind.Rune:
         return "rune"
+    if k == lexer.TokenKind.Byte:
+        return "byte literal"
     if k == lexer.TokenKind.Newline:
         return "newline"
     if k == lexer.TokenKind.Indent:
@@ -1802,19 +1806,102 @@ fn parse_match(p ref Parser) ref ast.Stmt:
     stmt.arms = arms
     return stmt
 
+fn prev_span(p ref Parser) ast.Span:
+    var i = p.pos - 1
+    if i < 0:
+        return span(p)
+    var t = p.tokens[i]
+    return ast.Span(p.file, t.start, t.end)
+
 fn parse_pattern(p ref Parser) ref ast.Pattern:
+    var first = parse_range_pattern(p)
+    if !at(p, lexer.TokenKind.Pipe):
+        return first
+    var alts = ast.pattern_vec()
+    alts.push(first)
+    for eat(p, lexer.TokenKind.Pipe):
+        alts.push(parse_range_pattern(p))
+    var last = alts[alts.len - 1]
+    return ast.pattern_alt(alts, ast.span_merge(first.span, last.span))
+
+fn parse_range_pattern(p ref Parser) ref ast.Pattern:
+    var first = parse_primary_pattern(p)
+    if !eat(p, lexer.TokenKind.DotDotEq):
+        return first
+    var second = parse_primary_pattern(p)
+    if first.tag != ast.PatternTag.Literal or second.tag != ast.PatternTag.Literal:
+        error_here(p, "range pattern bounds must be literals")
+        return first
+    return ast.pattern_range(
+        first.lit,
+        second.lit,
+        ast.span_merge(first.span, second.span)
+    )
+
+fn at_literal_start(p ref Parser) bool:
+    var k = peek_kind(p)
+    return k == lexer.TokenKind.Int or k == lexer.TokenKind.Float
+        or k == lexer.TokenKind.Str or k == lexer.TokenKind.Rune
+        or k == lexer.TokenKind.Byte or k == lexer.TokenKind.KwTrue
+        or k == lexer.TokenKind.KwFalse or k == lexer.TokenKind.Minus
+
+fn parse_pattern_literal(p ref Parser) ref ast.Expr:
     var start = span(p)
+    var k = peek_kind(p)
+    if k == lexer.TokenKind.Minus:
+        bump(p)
+        var inner = parse_pattern_literal(p)
+        return ast.expr_unary(
+            ast.UnOp.Neg,
+            inner,
+            ast.span_merge(start, inner.span)
+        )
+    if k == lexer.TokenKind.Int:
+        var tok = bump(p)
+        var e = ast.expr_int(tok.ival, start)
+        e.text2 = tok.text
+        e.big = tok.big
+        return e
+    if k == lexer.TokenKind.Float:
+        var tok = bump(p)
+        return ast.expr_float(tok.fval, ast.Span(p.file, tok.start, tok.end))
+    if k == lexer.TokenKind.Str:
+        var tok = bump(p)
+        return ast.expr_str(tok.text, ast.Span(p.file, tok.start, tok.end))
+    if k == lexer.TokenKind.Rune:
+        var tok = bump(p)
+        return ast.expr_rune(tok.ival as i32, ast.Span(p.file, tok.start, tok.end))
+    if k == lexer.TokenKind.Byte:
+        var tok = bump(p)
+        return ast.expr_byte(tok.ival as i32, ast.Span(p.file, tok.start, tok.end))
+    if k == lexer.TokenKind.KwTrue:
+        bump(p)
+        return ast.expr_bool(true, start)
+    if k == lexer.TokenKind.KwFalse:
+        bump(p)
+        return ast.expr_bool(false, start)
+    error_here(p, "expected a literal pattern, found " + describe_tok(peek_tok(p)))
+    bump(p)
+    return ast.expr_int(0, start)
+
+fn parse_primary_pattern(p ref Parser) ref ast.Pattern:
+    var start = span(p)
+    if at_literal_start(p):
+        var lit = parse_pattern_literal(p)
+        return ast.pattern_literal(lit, ast.span_merge(start, lit.span))
     if eat(p, lexer.TokenKind.Underscore):
         return ast.pattern_wildcard(start)
     var t = expect_ident(p, "pattern name")
     var bindings = vec(str)(0)
     var nested = 0 as ref ast.Pattern
     if eat(p, lexer.TokenKind.LParen):
-        var nested_payload = peek_kind(p) == lexer.TokenKind.Ident
+        var nested_payload = at_literal_start(p)
+        if !nested_payload and peek_kind(p) == lexer.TokenKind.Ident
             and (
                 peek_at(p, 1) == lexer.TokenKind.Dot
                 or peek_at(p, 1) == lexer.TokenKind.LParen
-            )
+            ):
+            nested_payload = true
         if nested_payload:
             nested = parse_pattern(p)
         else:
@@ -1828,7 +1915,13 @@ fn parse_pattern(p ref Parser) ref ast.Pattern:
         expect(p, lexer.TokenKind.RParen, "`)`")
     if nested == 0 as ref ast.Pattern and eat(p, lexer.TokenKind.Dot):
         nested = parse_pattern(p)
-    return ast.pattern_new(ast.PatternTag.Variant, t.text, bindings, nested, start)
+    return ast.pattern_new(
+        ast.PatternTag.Variant,
+        t.text,
+        bindings,
+        nested,
+        ast.span_merge(start, prev_span(p))
+    )
 
 fn parse_with(p ref Parser) ref ast.Stmt:
     var start = span(p)
@@ -2218,6 +2311,9 @@ fn parse_primary(p ref Parser) ref ast.Expr:
     if k == lexer.TokenKind.Rune:
         var v = bump(p).ival as i32
         return ast.expr_rune(v, start)
+    if k == lexer.TokenKind.Byte:
+        var v = bump(p).ival as i32
+        return ast.expr_byte(v, start)
     if k == lexer.TokenKind.KwTrue:
         bump(p)
         return ast.expr_bool(true, start)

@@ -48,6 +48,7 @@ export enum ExprTag:
     Float
     Str
     Rune
+    Byte
     Bool
     Var
     Unary
@@ -115,6 +116,9 @@ export enum ItemTag:
 export enum PatternTag:
     Variant
     Wildcard
+    Literal
+    Range
+    Alt
 
 export type Expr:
     tag   ExprTag
@@ -148,6 +152,10 @@ export type Pattern:
     name   str
     names  vec(str)
     nested ref Pattern
+    lit    ref Expr
+    lo     ref Expr
+    hi     ref Expr
+    alts   vec(ref Pattern)
     span   Span
 
 export type Arm:
@@ -372,7 +380,17 @@ export fn expr_none() ref Expr:
     )
 
 export fn pattern_wildcard(span Span) ref Pattern:
-    return make Pattern(PatternTag.Wildcard, "", vec(str)(0), 0 as ref Pattern, span)
+    return make Pattern(
+        PatternTag.Wildcard,
+        "",
+        vec(str)(0),
+        0 as ref Pattern,
+        0 as ref Expr,
+        0 as ref Expr,
+        0 as ref Expr,
+        vec(ref Pattern)(0),
+        span
+    )
 
 export fn top_block_empty() ref TopBlock:
     return make TopBlock(vec(ref Item)(0), vec(ref Stmt)(0))
@@ -506,6 +524,11 @@ export fn expr_str(v str, span Span) ref Expr:
 
 export fn expr_rune(v i32, span Span) ref Expr:
     var e = expr_base(ExprTag.Rune, span)
+    e.rval = v
+    return e
+
+export fn expr_byte(v i32, span Span) ref Expr:
+    var e = expr_base(ExprTag.Byte, span)
     e.rval = v
     return e
 
@@ -763,7 +786,63 @@ export fn pattern_new(
     nested ref Pattern,
     span   Span
 ) ref Pattern:
-    return make Pattern(tag, name, names, nested, span)
+    return make Pattern(
+        tag,
+        name,
+        names,
+        nested,
+        0 as ref Expr,
+        0 as ref Expr,
+        0 as ref Expr,
+        vec(ref Pattern)(0),
+        span
+    )
+
+export fn pattern_literal(lit ref Expr, span Span) ref Pattern:
+    return make Pattern(
+        PatternTag.Literal,
+        "",
+        vec(str)(0),
+        0 as ref Pattern,
+        lit,
+        0 as ref Expr,
+        0 as ref Expr,
+        vec(ref Pattern)(0),
+        span
+    )
+
+export fn pattern_range(
+    lo   ref Expr,
+    hi   ref Expr,
+    span Span
+) ref Pattern:
+    return make Pattern(
+        PatternTag.Range,
+        "",
+        vec(str)(0),
+        0 as ref Pattern,
+        0 as ref Expr,
+        lo,
+        hi,
+        vec(ref Pattern)(0),
+        span
+    )
+
+export fn pattern_alt(
+    alts vec(ref Pattern),
+    span Span
+) ref Pattern:
+    return make Pattern(
+        PatternTag.Alt,
+        "",
+        vec(str)(0),
+        0 as ref Pattern,
+        0 as ref Expr,
+        0 as ref Expr,
+        0 as ref Expr,
+        alts,
+        span
+    )
 
 export fn expr_vec() vec(ref Expr):
     return vec(ref Expr)(0)

@@ -2405,35 +2405,129 @@ fn lower_for(b ref Builder, s ref typed.TStmt):
     switch(b, exit)
     b.env = pre
 
+fn lower_match_literal_eq(
+    b          ref Builder,
+    value_v    i32,
+    lit        ref typed.TExpr,
+    subject_ty i32
+) i32:
+    var lit_v = lower_expr(b, lit)
+    var dst = value(b, types.t_bool(b.l.ts))
+    if types.kind(b.l.ts, subject_ty) == types.TyKind.Str:
+        call_runtime(
+            b,
+            dst,
+            "oc_str_eq",
+            vec2(value_v, lit_v),
+            types.t_bool(b.l.ts)
+        )
+        return dst
+    var ci = inst_new(IrTag.Cmp)
+    ci.dst = dst
+    ci.op = ast.Op.Eq
+    ci.ty = subject_ty
+    ci.a = value_v
+    ci.b = lit_v
+    emit(b, ci)
+    return dst
+
+fn lower_match_bool_op(
+    b   ref Builder,
+    op  ast.Op,
+    lhs i32,
+    rhs i32
+) i32:
+    var dst = value(b, types.t_bool(b.l.ts))
+    var ins = inst_new(IrTag.Bin)
+    ins.dst = dst
+    ins.op = op
+    ins.ty = types.t_bool(b.l.ts)
+    ins.a = lhs
+    ins.b = rhs
+    emit(b, ins)
+    return dst
+
+fn lower_match_cond(
+    b          ref Builder,
+    value_v    i32,
+    arm        ref typed.TMatchArm,
+    subject_ty i32
+) i32:
+    if arm.kind == ast.PatternTag.Wildcard:
+        return const_value(b, consts.cv_bool(true), types.t_bool(b.l.ts))
+    if arm.kind == ast.PatternTag.Literal:
+        return lower_match_literal_eq(b, value_v, arm.lit, subject_ty)
+    if arm.kind == ast.PatternTag.Range:
+        var lo_v = lower_expr(b, arm.lo)
+        var hi_v = lower_expr(b, arm.hi)
+        var low_dst = value(b, types.t_bool(b.l.ts))
+        var low = inst_new(IrTag.Cmp)
+        low.dst = low_dst
+        low.op = ast.Op.Ge
+        low.ty = subject_ty
+        low.a = value_v
+        low.b = lo_v
+        emit(b, low)
+        var high_dst = value(b, types.t_bool(b.l.ts))
+        var high = inst_new(IrTag.Cmp)
+        high.dst = high_dst
+        high.op = ast.Op.Le
+        high.ty = subject_ty
+        high.a = value_v
+        high.b = hi_v
+        emit(b, high)
+        return lower_match_bool_op(b, ast.Op.And, low_dst, high_dst)
+    if arm.kind == ast.PatternTag.Alt:
+        var acc = -1
+        for i in range(arm.alts.len):
+            var c = lower_match_cond(b, value_v, arm.alts[i], subject_ty)
+            if acc < 0:
+                acc = c
+            else:
+                acc = lower_match_bool_op(b, ast.Op.Or, acc, c)
+        if acc < 0:
+            return const_value(b, consts.cv_bool(false), types.t_bool(b.l.ts))
+        return acc
+    return const_value(b, consts.cv_bool(false), types.t_bool(b.l.ts))
+
 fn lower_match(b ref Builder, s ref typed.TStmt):
     var value_v = lower_expr(b, s.value)
     var pre = clone_env(b.env)
     var join = new_block(b)
     var matched_wildcard = false
+    var subject_ty = s.value.ty
     for i in range(s.arms.len):
         var arm = s.arms[i]
-        if arm.variant < 0:
+        if arm.kind == ast.PatternTag.Wildcard:
             b.env = clone_env(pre)
             lower_stmts(b, arm.body)
             if !b.terminated:
                 br(b, join)
             matched_wildcard = true
             break
-        var tag = value(b, types.t_i32(b.l.ts))
-        var ti = inst_new(IrTag.EnumTag)
-        ti.dst = tag
-        ti.a = value_v
-        ti.enum_id = s.ty
-        emit(b, ti)
-        var vc = const_value(b, consts.cv_int(arm.variant as i64), types.t_i32(b.l.ts))
-        var cond = value(b, types.t_bool(b.l.ts))
-        var ci = inst_new(IrTag.Cmp)
-        ci.dst = cond
-        ci.op = ast.Op.Eq
-        ci.ty = types.t_i32(b.l.ts)
-        ci.a = tag
-        ci.b = vc
-        emit(b, ci)
+        var cond = -1
+        if arm.kind == ast.PatternTag.Variant:
+            var tag = value(b, types.t_i32(b.l.ts))
+            var ti = inst_new(IrTag.EnumTag)
+            ti.dst = tag
+            ti.a = value_v
+            ti.enum_id = s.ty
+            emit(b, ti)
+            var vc = const_value(
+                b,
+                consts.cv_int(arm.variant as i64),
+                types.t_i32(b.l.ts)
+            )
+            cond = value(b, types.t_bool(b.l.ts))
+            var ci = inst_new(IrTag.Cmp)
+            ci.dst = cond
+            ci.op = ast.Op.Eq
+            ci.ty = types.t_i32(b.l.ts)
+            ci.a = tag
+            ci.b = vc
+            emit(b, ci)
+        else:
+            cond = lower_match_cond(b, value_v, arm, subject_ty)
         var body = new_block(b)
         var next = new_block(b)
         cond_br(b, cond, body, next)

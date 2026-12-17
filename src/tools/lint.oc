@@ -16,6 +16,7 @@ extern "C" fn oc_stdio_ewrite(text str) bool :: "oc_stdio_ewrite"
 const LINT_MATCH = "L001"
 const LINT_VOID = "L002"
 const LINT_UNWRAP = "L003"
+const LINT_ELIF = "L004"
 
 type Finding:
     code    str
@@ -415,17 +416,58 @@ fn pattern_span(pattern ref ast.Pattern) ast.Span:
 fn render_pattern(pattern ref ast.Pattern, nested bool) str:
     if pattern.tag == ast.PatternTag.Wildcard:
         return "_"
-    if pattern.nested != 0 as ref ast.Pattern:
-        return pattern.name + "(" + render_pattern(pattern.nested, true) + ")"
-    if pattern.names.len == 0:
-        if nested:
-            return pattern.name + "()"
-        return pattern.name
-    return pattern.name + "(" + string.join(pattern.names, ", ") + ")"
+    if pattern.tag == ast.PatternTag.Variant:
+        if pattern.nested != 0 as ref ast.Pattern:
+            return pattern.name + "(" + render_pattern(pattern.nested, true) + ")"
+        if pattern.names.len == 0:
+            if nested:
+                return pattern.name + "()"
+            return pattern.name
+        return pattern.name + "(" + string.join(pattern.names, ", ") + ")"
+    if pattern.tag == ast.PatternTag.Literal:
+        return expr_text(pattern.lit)
+    if pattern.tag == ast.PatternTag.Range:
+        return expr_text(pattern.lo) + "..=" + expr_text(pattern.hi)
+    if pattern.tag == ast.PatternTag.Alt:
+        var text = ""
+        for i in range(pattern.alts.len):
+            if i > 0:
+                text = text + " | "
+            text = text + render_pattern(pattern.alts[i], false)
+        return text
+    return "_"
+
+fn expr_text(expr ref ast.Expr) str:
+    if expr == 0 as ref ast.Expr:
+        return ""
+    if expr.tag == ast.ExprTag.Int:
+        if expr.text2 != "":
+            return expr.text2
+        return util.int_text(expr.ival)
+    if expr.tag == ast.ExprTag.Float:
+        return "0.0"
+    if expr.tag == ast.ExprTag.Str:
+        return "\"" + expr.text + "\""
+    if expr.tag == ast.ExprTag.Rune:
+        return "'" + expr.text + "'"
+    if expr.tag == ast.ExprTag.Byte:
+        return "b'\\x" + util.int_text(expr.rval as i64) + "'"
+    if expr.tag == ast.ExprTag.Bool:
+        if expr.rval != 0:
+            return "true"
+        return "false"
+    if expr.tag == ast.ExprTag.Unary and expr.unop == ast.UnOp.Neg:
+        return "-" + expr_text(expr.a)
+    if expr.tag == ast.ExprTag.Var:
+        return expr.text
+    if expr.tag == ast.ExprTag.Member:
+        return expr_text(expr.a) + "." + expr.text
+    return ""
 
 fn expr_is_pure(expr ref ast.Expr) bool:
     if expr.tag == ast.ExprTag.Int or expr.tag == ast.ExprTag.Float
         or expr.tag == ast.ExprTag.Str or expr.tag == ast.ExprTag.Rune
+        or expr.tag == ast.ExprTag.Byte
         or expr.tag == ast.ExprTag.Bool or expr.tag == ast.ExprTag.Var:
         return true
     if expr.tag == ast.ExprTag.Unary:
@@ -641,6 +683,8 @@ fn collect_stmts(
         elif stmt.tag == ast.StmtTag.Var:
             collect_stmts(stmt.else_body, text, items, names)
         elif stmt.tag == ast.StmtTag.If or stmt.tag == ast.StmtTag.StaticIf:
+            if stmt.tag == ast.StmtTag.If:
+                collect_elif(stmt, text, items, names)
             for b in range(stmt.branches.len):
                 collect_stmts(stmt.branches[b].body, text, items, names)
             collect_stmts(stmt.else_body, text, items, names)
@@ -894,6 +938,9 @@ fn match_edit(stmt ref ast.Stmt, text str) ref Edit:
     var header_indent = -1
     var header_lines = vec(i32)(0)
     for i in range(arms.len):
+        var pat_tag = arms[i].pattern.tag
+        if pat_tag != ast.PatternTag.Variant and pat_tag != ast.PatternTag.Wildcard:
+            return 0 as ref Edit
         var span = pattern_span(arms[i].pattern)
         var pattern_line = line_of(lines, span.start)
         if pattern_line != line_of(lines, span.end - 1):
@@ -919,7 +966,7 @@ fn match_edit(stmt ref ast.Stmt, text str) ref Edit:
         if arms[i].body.len == 0:
             return 0 as ref Edit
         header_lines.push(pattern_line)
-    if variant_count == 0:
+    if variant_count == 0 or variant_count >= 3:
         return 0 as ref Edit
     if variant_count > 1 and !expr_is_pure(stmt.value):
         return 0 as ref Edit
@@ -978,6 +1025,322 @@ fn match_edit(stmt ref ast.Stmt, text str) ref Edit:
         util.push_text(out, newline)
         dedent_into(out, lines, text, body_start, body_end, unit, newline)
     var edit_start = line.start
+    var edit_end = text.len as i32
+    if end_line < lines.len as i32:
+        edit_end = lines[end_line as usize].start
+    return make Edit(edit_start, edit_end, out.to_str())
+
+fn expr_source(text str, e ref ast.Expr) str:
+    if e == 0 as ref ast.Expr:
+        return ""
+    if e.span.start < 0 or e.span.end < e.span.start
+        or e.span.end > text.len as i32:
+        return ""
+    return util.str_sub(text, e.span.start, e.span.end)
+
+fn literal_pattern_source(text str, e ref ast.Expr) str:
+    if e == 0 as ref ast.Expr:
+        return ""
+    if e.tag == ast.ExprTag.Int or e.tag == ast.ExprTag.Float
+        or e.tag == ast.ExprTag.Str or e.tag == ast.ExprTag.Rune
+        or e.tag == ast.ExprTag.Byte or e.tag == ast.ExprTag.Bool:
+        return expr_source(text, e)
+    if e.tag == ast.ExprTag.Unary and e.unop == ast.UnOp.Neg
+        and e.a != 0 as ref ast.Expr
+        and (e.a.tag == ast.ExprTag.Int or e.a.tag == ast.ExprTag.Float):
+        return expr_source(text, e)
+    return ""
+
+fn qualified_variant_name(e ref ast.Expr, names ref util.Map(i32)) str:
+    if e == 0 as ref ast.Expr or e.tag != ast.ExprTag.Member:
+        return ""
+    var cur = e
+    var last = ""
+    var depth = 0
+    for cur != 0 as ref ast.Expr and cur.tag == ast.ExprTag.Member
+        and depth < 64:
+        if depth == 0:
+            last = cur.text
+        cur = cur.a
+        depth += 1
+    if depth == 0 or cur == 0 as ref ast.Expr or cur.tag != ast.ExprTag.Var:
+        return ""
+    if cur.text == "" or util.map_has(i32)(names, cur.text):
+        return ""
+    if last.len == 0:
+        return ""
+    var first = last.ptr()[0]
+    if first < 65 or first > 90:
+        return ""
+    return last
+
+fn elif_pattern_text(
+    text  str,
+    cond  ref ast.Expr,
+    names ref util.Map(i32)
+) str:
+    if cond == 0 as ref ast.Expr or cond.tag != ast.ExprTag.Binary
+        or cond.op != ast.Op.Eq:
+        return ""
+    var lit = literal_pattern_source(text, cond.b)
+    if lit != "":
+        return lit
+    return qualified_variant_name(cond.b, names)
+
+fn collect_elif(
+    stmt  ref ast.Stmt,
+    text  str,
+    items vec(ref LintItem),
+    names ref util.Map(i32)
+):
+    var edit = elif_chain_edit(stmt, text, names)
+    if edit == 0 as ref Edit:
+        return
+    var lines = build_lines(text)
+    var pos = position(lines, stmt.span.start)
+    var finding = make Finding(
+        LINT_ELIF,
+        "long `if`/`elif` chain can be rewritten as `match`",
+        pos.open,
+        pos.close
+    )
+    items.push(make LintItem(finding, edit))
+
+fn indent_into(
+    out     vec(u8),
+    lines   vec(ref Line),
+    text    str,
+    start   i32,
+    end     i32,
+    add     i32,
+    newline str
+):
+    for index in range(start, end):
+        var line = lines[index as usize]
+        var raw = util.str_sub(text, line.start, line.end)
+        if string.trim(raw) == "":
+            util.push_text(out, newline)
+        else:
+            util.push_text(out, util.repeat(" ", add))
+            util.push_text(out, raw)
+            util.push_text(out, newline)
+
+fn chain_end(lines vec(ref Line), text str, start_line i32, indent i32) i32:
+    var end = start_line + 1
+    var index = start_line + 1
+    for index < lines.len as i32:
+        var line = lines[index as usize]
+        var raw = util.str_sub(text, line.start, line.end)
+        var trimmed = string.trim(raw)
+        if trimmed == "" or util.starts_with(trimmed, "#"):
+            index += 1
+            continue
+        if line.indent > indent:
+            end = index + 1
+            index += 1
+            continue
+        if line.indent == indent
+            and (
+                util.starts_with(trimmed, "elif ")
+                or util.starts_with(trimmed, "else:")
+            ):
+            end = index + 1
+            index += 1
+            continue
+        break
+    return end
+
+fn first_body_indent(
+    lines      vec(ref Line),
+    text       str,
+    start_line i32,
+    end_line   i32,
+    parent     i32
+) i32:
+    var index = start_line
+    for index < end_line:
+        var line = lines[index as usize]
+        var raw = util.str_sub(text, line.start, line.end)
+        if string.trim(raw) != "":
+            return line.indent - parent
+        index += 1
+    return -1
+
+fn elif_chain_edit(
+    stmt  ref ast.Stmt,
+    text  str,
+    names ref util.Map(i32)
+) ref Edit:
+    if stmt.tag != ast.StmtTag.If:
+        return 0 as ref Edit
+    var branches = stmt.branches
+    if branches.len < 3:
+        return 0 as ref Edit
+    var start = stmt.span.start
+    if start < 0 or start >= text.len as i32:
+        return 0 as ref Edit
+    var lines = build_lines(text)
+    var if_line = line_of(lines, start)
+    var if_line_info = lines[if_line as usize]
+    var if_indent = if_line_info.indent
+    if string.trim(util.str_sub(text, if_line_info.start, start)) != "":
+        return 0 as ref Edit
+    var cond0 = branches[0].cond
+    if cond0 == 0 as ref ast.Expr or cond0.tag != ast.ExprTag.Binary
+        or cond0.op != ast.Op.Eq:
+        return 0 as ref Edit
+    if !expr_is_pure(cond0.a):
+        return 0 as ref Edit
+    var subject = expr_source(text, cond0.a)
+    if subject == "":
+        return 0 as ref Edit
+    var patterns = vec(str)(0)
+    var header_lines = vec(i32)(0)
+    for i in range(branches.len):
+        var br = branches[i]
+        var cond = br.cond
+        if cond == 0 as ref ast.Expr or cond.tag != ast.ExprTag.Binary
+            or cond.op != ast.Op.Eq:
+            return 0 as ref Edit
+        if !expr_is_pure(cond.a):
+            return 0 as ref Edit
+        if expr_source(text, cond.a) != subject:
+            return 0 as ref Edit
+        var pat = elif_pattern_text(text, cond, names)
+        if pat == "":
+            return 0 as ref Edit
+        if cond.span.start < 0 or cond.span.end <= cond.span.start:
+            return 0 as ref Edit
+        var cond_line = line_of(lines, cond.span.start)
+        if cond_line != line_of(lines, cond.span.end - 1):
+            return 0 as ref Edit
+        if i == 0 and cond_line != if_line:
+            return 0 as ref Edit
+        var header = lines[cond_line as usize]
+        if header.indent != if_indent:
+            return 0 as ref Edit
+        if i == 0:
+            if string.trim(util.str_sub(text, header.start, start)) != "":
+                return 0 as ref Edit
+        else:
+            if string.trim(util.str_sub(text, header.start, cond.span.start))
+                != "elif":
+                return 0 as ref Edit
+        if cond.span.end > header.end:
+            return 0 as ref Edit
+        var rest = util.str_sub(text, cond.span.end, header.end)
+        var hash = util.str_index(rest, "#")
+        if hash >= 0:
+            rest = util.str_sub(rest, 0, hash)
+        if string.trim(rest) != ":":
+            return 0 as ref Edit
+        if i > 0 and cond_line <= header_lines[header_lines.len - 1]:
+            return 0 as ref Edit
+        patterns.push(pat)
+        header_lines.push(cond_line)
+    var end_line = chain_end(lines, text, if_line, if_indent)
+    if end_line <= if_line + 1:
+        return 0 as ref Edit
+    var else_line = -1
+    var else_comment = ""
+    var else_found = false
+    var li = header_lines[header_lines.len - 1] + 1
+    for li < end_line:
+        var line = lines[li as usize]
+        var raw = util.str_sub(text, line.start, line.end)
+        var trimmed = string.trim(raw)
+        if line.indent == if_indent and util.starts_with(trimmed, "else"):
+            var body_text = trimmed
+            var hash = util.str_index(body_text, "#")
+            if hash >= 0:
+                body_text = string.trim_end(util.str_sub(body_text, 0, hash))
+            if body_text == "else:":
+                if stmt.else_body.len == 0:
+                    return 0 as ref Edit
+                else_found = true
+                else_line = li
+                else_comment = trailing_comment(raw)
+                break
+        li += 1
+    if stmt.else_body.len > 0:
+        if !else_found:
+            return 0 as ref Edit
+    for i in range(branches.len):
+        if branches[i].body.len == 0:
+            return 0 as ref Edit
+        var body_start = header_lines[i] + 1
+        var body_end = end_line
+        if i + 1 < branches.len:
+            body_end = header_lines[i + 1]
+        elif else_line >= 0:
+            body_end = else_line
+        if body_start >= body_end:
+            return 0 as ref Edit
+    if else_line >= 0 and else_line + 1 >= end_line:
+        return 0 as ref Edit
+    var first_end = end_line
+    if branches.len > 1:
+        first_end = header_lines[1]
+    elif else_line >= 0:
+        first_end = else_line
+    var unit = first_body_indent(
+        lines,
+        text,
+        header_lines[0] + 1,
+        first_end,
+        if_indent
+    )
+    if unit <= 0:
+        return 0 as ref Edit
+    var arm_indent = if_indent + unit
+    var newline = "\n"
+    if util.str_index(text, "\r\n") >= 0:
+        newline = "\r\n"
+    var out = vec(u8)(0)
+    util.push_text(out, util.repeat(" ", if_indent))
+    util.push_text(out, "match " + subject + ":")
+    util.push_text(out, newline)
+    for i in range(branches.len):
+        util.push_text(out, util.repeat(" ", arm_indent))
+        util.push_text(out, patterns[i] + ":")
+        var header = lines[header_lines[i] as usize]
+        var header_comment = trailing_comment(
+            util.str_sub(text, header.start, header.end)
+        )
+        if header_comment != "":
+            util.push_text(out, " " + header_comment)
+        util.push_text(out, newline)
+        var body_start = header_lines[i] + 1
+        var body_end = end_line
+        if i + 1 < branches.len:
+            body_end = header_lines[i + 1]
+        elif else_line >= 0:
+            body_end = else_line
+        indent_into(
+            out,
+            lines,
+            text,
+            body_start,
+            body_end,
+            unit,
+            newline
+        )
+    if else_line >= 0:
+        util.push_text(out, util.repeat(" ", arm_indent))
+        util.push_text(out, "_:")
+        if else_comment != "":
+            util.push_text(out, " " + else_comment)
+        util.push_text(out, newline)
+        indent_into(
+            out,
+            lines,
+            text,
+            else_line + 1,
+            end_line,
+            unit,
+            newline
+        )
+    var edit_start = if_line_info.start
     var edit_end = text.len as i32
     if end_line < lines.len as i32:
         edit_end = lines[end_line as usize].start

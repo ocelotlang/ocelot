@@ -188,6 +188,9 @@ export fn t_cstr(ts ref TypeStore) i32:
 export fn t_rune(ts ref TypeStore) i32:
     return mk(ts, TyKind.Rune, 0, 0, ts.empty, 0)
 
+export fn t_u8(ts ref TypeStore) i32:
+    return t_int(ts, IntKind.U8)
+
 export fn t_int(ts ref TypeStore, k IntKind) i32:
     return mk(ts, TyKind.Int, 0, k as i32, ts.empty, 0)
 

@@ -513,6 +513,8 @@ fn eval_top_value(l ref Loader, e ref ast.Expr) ref Value:
         return make Value(2, 0, e.text, false)
     if e.tag == ast.ExprTag.Rune:
         return make Value(3, e.rval as i64, "", false)
+    if e.tag == ast.ExprTag.Byte:
+        return make Value(1, e.rval as i64, "", false)
     if e.tag == ast.ExprTag.Var:
         if e.text == "os":
             return make Value(2, 0, l.os, false)
@@ -755,6 +757,9 @@ fn define_pattern(l ref Loader, p ref ast.Pattern):
             define(l, p.names[i])
         if p.nested != 0 as ref ast.Pattern:
             define_pattern(l, p.nested)
+    elif p.tag == ast.PatternTag.Alt:
+        for i in range(p.alts.len):
+            define_pattern(l, p.alts[i])
 
 fn stmts(l ref Loader, body vec(ref ast.Stmt)):
     for i in range(body.len):

@@ -217,6 +217,14 @@ export fn format_source(text str) str:
         var tokens = vec(i32)(0)
         if !blank and !comment_only:
             tokens = by_line[index]
+            if tokens.len == 3
+                and toks[tokens[0]].kind == lexer.TokenKind.KwFor
+                and toks[tokens[1]].kind == lexer.TokenKind.KwTrue
+                and toks[tokens[2]].kind == lexer.TokenKind.Colon:
+                var trimmed = vec(i32)(0)
+                trimmed.push(tokens[0])
+                trimmed.push(tokens[2])
+                tokens = trimmed
         var leading_continuation = false
         if tokens.len > 0:
             var first = toks[tokens[0]]
@@ -310,6 +318,7 @@ fn out_blank() ref OutLine:
 fn is_atom_end(kind lexer.TokenKind) bool:
     return kind == lexer.TokenKind.Int or kind == lexer.TokenKind.Float
         or kind == lexer.TokenKind.Str or kind == lexer.TokenKind.Rune
+        or kind == lexer.TokenKind.Byte
         or kind == lexer.TokenKind.Ident or kind == lexer.TokenKind.KwSelf
         or kind == lexer.TokenKind.Underscore or kind == lexer.TokenKind.KwTrue
         or kind == lexer.TokenKind.KwFalse or kind == lexer.TokenKind.RParen
@@ -328,6 +337,24 @@ fn classify_tokens(toks vec(ref Tok)):
             or token.kind == lexer.TokenKind.Caret or token.kind == lexer.TokenKind.Tilde
             or token.kind == lexer.TokenKind.KwNot:
             token.unary = expect_operand
+            if token.kind == lexer.TokenKind.Minus and i + 1 < toks.len
+                and toks[i + 1].line == token.line
+                and (
+                    toks[i + 1].kind == lexer.TokenKind.Int
+                    or toks[i + 1].kind == lexer.TokenKind.Float
+                ):
+                if toks[i + 1].start == token.end:
+                    token.unary = true
+                else:
+                    var colon_later = false
+                    var j = i + 1
+                    for j < toks.len and toks[j].line == token.line:
+                        if toks[j].kind == lexer.TokenKind.Colon:
+                            colon_later = true
+                            break
+                        j += 1
+                    if colon_later:
+                        token.unary = true
         expect_operand = !is_atom_end(token.kind)
 
     for i in range(toks.len):
@@ -765,6 +792,10 @@ fn render_line(line ref LineInfo, toks vec(ref Tok)):
     if line.tokens.len > 0:
         var fk = toks[line.tokens[0]].kind
         path_mode = fk == lexer.TokenKind.KwUse or fk == lexer.TokenKind.KwImport
+    var omit_for_true = line.tokens.len == 3
+        and toks[line.tokens[0]].kind == lexer.TokenKind.KwFor
+        and toks[line.tokens[1]].kind == lexer.TokenKind.KwTrue
+        and toks[line.tokens[2]].kind == lexer.TokenKind.Colon
     var out = vec(u8)(0)
     var paren = 0
     var prev = -1
@@ -773,6 +804,8 @@ fn render_line(line ref LineInfo, toks vec(ref Tok)):
     for i in range(line.tokens.len):
         var id = line.tokens[i]
         var token = toks[id]
+        if omit_for_true and i == 1:
+            continue
         if prev >= 0:
             var slash = token.kind == lexer.TokenKind.Slash
                 or toks[prev].kind == lexer.TokenKind.Slash
@@ -809,6 +842,8 @@ fn space_between(toks vec(ref Tok), prev_index i32, cur_index i32) bool:
     var prev = toks[prev_index]
     var cur = toks[cur_index]
     if is_open(prev.kind) or prev.kind == lexer.TokenKind.Dot:
+        return false
+    if prev.kind == lexer.TokenKind.DotDotEq or cur.kind == lexer.TokenKind.DotDotEq:
         return false
     if prev.kind == lexer.TokenKind.RBracket and prev_index > 0
         and toks[prev_index - 1].kind == lexer.TokenKind.LBracket:
