@@ -440,23 +440,24 @@ fn quoted_text(text str) str:
     var data = text.ptr()
     for i in range(text.len):
         var c = data[i]
-        if c == 34:
-            out.push(92)
-            out.push(34)
-        elif c == 92:
-            out.push(92)
-            out.push(92)
-        elif c == 10:
-            out.push(92)
-            out.push(110)
-        elif c == 13:
-            out.push(92)
-            out.push(114)
-        elif c == 9:
-            out.push(92)
-            out.push(116)
-        else:
-            out.push(c)
+        match c:
+            34:
+                out.push(92)
+                out.push(34)
+            92:
+                out.push(92)
+                out.push(92)
+            10:
+                out.push(92)
+                out.push(110)
+            13:
+                out.push(92)
+                out.push(114)
+            9:
+                out.push(92)
+                out.push(116)
+            _:
+                out.push(c)
     out.push(34)
     return out.to_str()
 
@@ -598,18 +599,19 @@ fn parse_percent_spec(template str, start usize) Spec:
         if i >= template.len:
             return spec
         var c = data[i]
-        if c == 45:
-            spec.align = 0
-        elif c == 43:
-            spec.plus = true
-        elif c == 32:
-            spec.space = true
-        elif c == 35:
-            spec.hash = true
-        elif c == 48:
-            spec.zero = true
-        else:
-            break
+        match c:
+            45:
+                spec.align = 0
+            43:
+                spec.plus = true
+            32:
+                spec.space = true
+            35:
+                spec.hash = true
+            48:
+                spec.zero = true
+            _:
+                break
         i += 1
     for:
         if i >= template.len or !is_digit(data[i]):

@@ -518,12 +518,13 @@ fn encode_dynamic(tokens vec(Token)) Option(vec(u8)):
     for i in range(rle.symbols.len):
         var symbol = rle.symbols[i]
         write_code(bw, cl_codes[symbol as usize], cl_lengths[symbol as usize] as u32)
-        if symbol == 16:
-            write_bits(bw, rle.extra[i] as u32, 2)
-        elif symbol == 17:
-            write_bits(bw, rle.extra[i] as u32, 3)
-        elif symbol == 18:
-            write_bits(bw, rle.extra[i] as u32, 7)
+        match symbol:
+            16:
+                write_bits(bw, rle.extra[i] as u32, 2)
+            17:
+                write_bits(bw, rle.extra[i] as u32, 3)
+            18:
+                write_bits(bw, rle.extra[i] as u32, 7)
     emit_tokens(bw, tokens, lit_lengths, lit_codes, dist_lengths, dist_codes)
     align_writer(bw)
     return Some(bw.data)
@@ -638,86 +639,87 @@ fn inflate(src vec(u8), limit usize) Result(vec(u8), Err):
         var kind = read_bits(br, 2)
         if br.error:
             return Err.Message("truncated deflate stream")
-        if kind == 0:
-            var ok = inflate_stored(br, out, limit) else:
-                return Err.Message("corrupt deflate stored block")
-        elif kind == 1:
-            var ok = inflate_codes(br, out, lit, dist, limit) else:
-                return Err.Message("corrupt deflate fixed block")
-        elif kind == 2:
-            var hlit = read_bits(br, 5) as usize + 257
-            var hdist = read_bits(br, 5) as usize + 1
-            var hclen = read_bits(br, 4) as usize + 4
-            if br.error:
-                return Err.Message("truncated deflate header")
-            if hlit > 286 or hdist > 30:
-                return Err.Message("invalid deflate table sizes")
-            var order = vec(i32)[
-                16,
-                17,
-                18,
-                0,
-                8,
-                7,
-                9,
-                6,
-                10,
-                5,
-                11,
-                4,
-                12,
-                3,
-                13,
-                2,
-                14,
-                1,
-                15
-            ]
-            var cl_lengths = vec(u8)(19)
-            for i in range(hclen):
-                cl_lengths[order[i] as usize] = read_bits(br, 3) as u8
-            var cl = build_huffman(cl_lengths)
-            var lengths = vec(u8)(0)
-            var total = hlit + hdist
-            for lengths.len < total:
-                var symbol = decode_symbol(br, cl)
+        match kind:
+            0:
+                var ok = inflate_stored(br, out, limit) else:
+                    return Err.Message("corrupt deflate stored block")
+            1:
+                var ok = inflate_codes(br, out, lit, dist, limit) else:
+                    return Err.Message("corrupt deflate fixed block")
+            2:
+                var hlit = read_bits(br, 5) as usize + 257
+                var hdist = read_bits(br, 5) as usize + 1
+                var hclen = read_bits(br, 4) as usize + 4
                 if br.error:
                     return Err.Message("truncated deflate header")
-                if symbol < 0:
-                    return Err.Message("invalid deflate code length")
-                if symbol < 16:
-                    lengths.push(symbol as u8)
-                elif symbol == 16:
-                    if lengths.len == 0:
-                        return Err.Message("invalid deflate repeat")
-                    var previous = lengths[lengths.len - 1]
-                    var repeat = read_bits(br, 2) as usize + 3
-                    for i in range(repeat):
-                        lengths.push(previous)
-                elif symbol == 17:
-                    var repeat = read_bits(br, 3) as usize + 3
-                    for i in range(repeat):
-                        lengths.push(0)
-                else:
-                    var repeat = read_bits(br, 7) as usize + 11
-                    for i in range(repeat):
-                        lengths.push(0)
-                if br.error:
-                    return Err.Message("truncated deflate header")
-            if lengths.len != total:
-                return Err.Message("invalid deflate code lengths")
-            var lit_vec = vec(u8)(hlit)
-            for i in range(hlit):
-                lit_vec[i] = lengths[i]
-            var dist_vec = vec(u8)(hdist)
-            for i in range(hdist):
-                dist_vec[i] = lengths[hlit + i]
-            var lit_table = build_huffman(lit_vec)
-            var dist_table = build_huffman(dist_vec)
-            var ok = inflate_codes(br, out, lit_table, dist_table, limit) else:
-                return Err.Message("corrupt deflate dynamic block")
-        else:
-            return Err.Message("invalid deflate block type")
+                if hlit > 286 or hdist > 30:
+                    return Err.Message("invalid deflate table sizes")
+                var order = vec(i32)[
+                    16,
+                    17,
+                    18,
+                    0,
+                    8,
+                    7,
+                    9,
+                    6,
+                    10,
+                    5,
+                    11,
+                    4,
+                    12,
+                    3,
+                    13,
+                    2,
+                    14,
+                    1,
+                    15
+                ]
+                var cl_lengths = vec(u8)(19)
+                for i in range(hclen):
+                    cl_lengths[order[i] as usize] = read_bits(br, 3) as u8
+                var cl = build_huffman(cl_lengths)
+                var lengths = vec(u8)(0)
+                var total = hlit + hdist
+                for lengths.len < total:
+                    var symbol = decode_symbol(br, cl)
+                    if br.error:
+                        return Err.Message("truncated deflate header")
+                    if symbol < 0:
+                        return Err.Message("invalid deflate code length")
+                    if symbol < 16:
+                        lengths.push(symbol as u8)
+                    elif symbol == 16:
+                        if lengths.len == 0:
+                            return Err.Message("invalid deflate repeat")
+                        var previous = lengths[lengths.len - 1]
+                        var repeat = read_bits(br, 2) as usize + 3
+                        for i in range(repeat):
+                            lengths.push(previous)
+                    elif symbol == 17:
+                        var repeat = read_bits(br, 3) as usize + 3
+                        for i in range(repeat):
+                            lengths.push(0)
+                    else:
+                        var repeat = read_bits(br, 7) as usize + 11
+                        for i in range(repeat):
+                            lengths.push(0)
+                    if br.error:
+                        return Err.Message("truncated deflate header")
+                if lengths.len != total:
+                    return Err.Message("invalid deflate code lengths")
+                var lit_vec = vec(u8)(hlit)
+                for i in range(hlit):
+                    lit_vec[i] = lengths[i]
+                var dist_vec = vec(u8)(hdist)
+                for i in range(hdist):
+                    dist_vec[i] = lengths[hlit + i]
+                var lit_table = build_huffman(lit_vec)
+                var dist_table = build_huffman(dist_vec)
+                var ok = inflate_codes(br, out, lit_table, dist_table, limit) else:
+                    return Err.Message("corrupt deflate dynamic block")
+            _:
+                return Err.Message("invalid deflate block type")
         if last == 1:
             break
     if br.error:

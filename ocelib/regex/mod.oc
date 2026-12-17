@@ -365,29 +365,30 @@ fn parse_repeat(p ref Parser) Result(ref Node, Err):
     var minimum = 0
     var maximum = 0
     var quantified = false
-    if current == 42:
-        advance(p)
-        minimum = 0
-        maximum = -1
-        quantified = true
-    elif current == 43:
-        advance(p)
-        minimum = 1
-        maximum = -1
-        quantified = true
-    elif current == 63:
-        advance(p)
-        minimum = 0
-        maximum = 1
-        quantified = true
-    elif current == 123:
-        var spec = parse_spec(p)
-        if spec.bad:
-            return Err.Message("invalid repeat range")
-        if spec.ok:
-            minimum = spec.min
-            maximum = spec.max
+    match current:
+        42:
+            advance(p)
+            minimum = 0
+            maximum = -1
             quantified = true
+        43:
+            advance(p)
+            minimum = 1
+            maximum = -1
+            quantified = true
+        63:
+            advance(p)
+            minimum = 0
+            maximum = 1
+            quantified = true
+        123:
+            var spec = parse_spec(p)
+            if spec.bad:
+                return Err.Message("invalid repeat range")
+            if spec.ok:
+                minimum = spec.min
+                maximum = spec.max
+                quantified = true
     if !quantified:
         return Fine(node)
     var greedy = true

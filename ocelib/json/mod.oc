@@ -132,40 +132,41 @@ fn parse_string(p ref Parser) Result(str, Err):
                 return Err.Message("unterminated escape")
             var esc = p.data[p.pos]
             p.pos += 1
-            if esc == 34:
-                out.push(34)
-            elif esc == 92:
-                out.push(92)
-            elif esc == 47:
-                out.push(47)
-            elif esc == 98:
-                out.push(8)
-            elif esc == 102:
-                out.push(12)
-            elif esc == 110:
-                out.push(10)
-            elif esc == 114:
-                out.push(13)
-            elif esc == 116:
-                out.push(9)
-            elif esc == 117:
-                var cp = parse_hex4(p)?
-                if cp >= 0xD800 and cp <= 0xDBFF:
-                    if p.pos + 6 <= p.len and p.data[p.pos] == 92
-                        and p.data[p.pos + 1] == 117:
-                        p.pos += 2
-                        var low = parse_hex4(p)?
-                        if low >= 0xDC00 and low <= 0xDFFF:
-                            cp = 0x10000 + ((cp - 0xD800) << 10) + (low - 0xDC00)
+            match esc:
+                34:
+                    out.push(34)
+                92:
+                    out.push(92)
+                47:
+                    out.push(47)
+                98:
+                    out.push(8)
+                102:
+                    out.push(12)
+                110:
+                    out.push(10)
+                114:
+                    out.push(13)
+                116:
+                    out.push(9)
+                117:
+                    var cp = parse_hex4(p)?
+                    if cp >= 0xD800 and cp <= 0xDBFF:
+                        if p.pos + 6 <= p.len and p.data[p.pos] == 92
+                            and p.data[p.pos + 1] == 117:
+                            p.pos += 2
+                            var low = parse_hex4(p)?
+                            if low >= 0xDC00 and low <= 0xDFFF:
+                                cp = 0x10000 + ((cp - 0xD800) << 10) + (low - 0xDC00)
+                            else:
+                                cp = 0xFFFD
                         else:
                             cp = 0xFFFD
-                    else:
+                    elif cp >= 0xDC00 and cp <= 0xDFFF:
                         cp = 0xFFFD
-                elif cp >= 0xDC00 and cp <= 0xDFFF:
-                    cp = 0xFFFD
-                push_utf8(out, cp)
-            else:
-                return Err.Message("unknown escape")
+                    push_utf8(out, cp)
+                _:
+                    return Err.Message("unknown escape")
         else:
             if c < 32:
                 return Err.Message("control character in string")

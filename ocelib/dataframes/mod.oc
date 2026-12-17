@@ -1589,20 +1589,21 @@ fn binary_series(
                 av = number
             if b is Int(number):
                 bv = number
-            if kind == 0:
-                out.push(Value.Int(av + bv))
-            elif kind == 1:
-                out.push(Value.Int(av - bv))
-            elif kind == 2:
-                out.push(Value.Int(av * bv))
-            elif kind == 3:
-                if bv == 0:
-                    return Err.Message("division by zero")
-                out.push(Value.Int(av / bv))
-            else:
-                if bv == 0:
-                    return Err.Message("division by zero")
-                out.push(Value.Int(av % bv))
+            match kind:
+                0:
+                    out.push(Value.Int(av + bv))
+                1:
+                    out.push(Value.Int(av - bv))
+                2:
+                    out.push(Value.Int(av * bv))
+                3:
+                    if bv == 0:
+                        return Err.Message("division by zero")
+                    out.push(Value.Int(av / bv))
+                _:
+                    if bv == 0:
+                        return Err.Message("division by zero")
+                    out.push(Value.Int(av % bv))
         else:
             var av = 0.0
             var bv = 0.0
@@ -1614,18 +1615,19 @@ fn binary_series(
                 bv = number
             elif b is Int(number):
                 bv = number as f64
-            if kind == 0:
-                out.push(Value.Float(av + bv))
-            elif kind == 1:
-                out.push(Value.Float(av - bv))
-            elif kind == 2:
-                out.push(Value.Float(av * bv))
-            elif kind == 3:
-                if bv == 0.0:
-                    return Err.Message("division by zero")
-                out.push(Value.Float(av / bv))
-            else:
-                return Err.Message("float remainder is not supported")
+            match kind:
+                0:
+                    out.push(Value.Float(av + bv))
+                1:
+                    out.push(Value.Float(av - bv))
+                2:
+                    out.push(Value.Float(av * bv))
+                3:
+                    if bv == 0.0:
+                        return Err.Message("division by zero")
+                    out.push(Value.Float(av / bv))
+                _:
+                    return Err.Message("float remainder is not supported")
     return Fine(Series(out_name, dtype, out))
 
 export fn add_series(left Series, right Series) Result(Series, Err):

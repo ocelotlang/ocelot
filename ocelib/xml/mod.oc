@@ -587,14 +587,15 @@ export fn escape_text(text str) str:
     var raw = text.ptr()
     for i in range(text.len):
         var byte = raw[i]
-        if byte == 38:
-            append(out, "&amp;")
-        elif byte == 60:
-            append(out, "&lt;")
-        elif byte == 62:
-            append(out, "&gt;")
-        else:
-            out.push(byte)
+        match byte:
+            38:
+                append(out, "&amp;")
+            60:
+                append(out, "&lt;")
+            62:
+                append(out, "&gt;")
+            _:
+                out.push(byte)
     return out.to_str()
 
 export fn escape_attribute(text str) str:
@@ -603,18 +604,19 @@ export fn escape_attribute(text str) str:
     var raw = text.ptr()
     for i in range(text.len):
         var byte = raw[i]
-        if byte == 38:
-            append(out, "&amp;")
-        elif byte == 60:
-            append(out, "&lt;")
-        elif byte == 62:
-            append(out, "&gt;")
-        elif byte == 34:
-            append(out, "&quot;")
-        elif byte == 39:
-            append(out, "&apos;")
-        else:
-            out.push(byte)
+        match byte:
+            38:
+                append(out, "&amp;")
+            60:
+                append(out, "&lt;")
+            62:
+                append(out, "&gt;")
+            34:
+                append(out, "&quot;")
+            39:
+                append(out, "&apos;")
+            _:
+                out.push(byte)
     return out.to_str()
 
 fn render_node(node ref Node, out vec(u8)):

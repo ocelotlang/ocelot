@@ -197,18 +197,19 @@ fn parse_scalar(text str) Result(Value, Err):
             if c == 92 and i + 1 < value.len - 1:
                 i += 1
                 var esc = data[i]
-                if esc == 110:
-                    out.push(10)
-                elif esc == 116:
-                    out.push(9)
-                elif esc == 114:
-                    out.push(13)
-                elif esc == 34:
-                    out.push(34)
-                elif esc == 92:
-                    out.push(92)
-                else:
-                    out.push(esc)
+                match esc:
+                    110:
+                        out.push(10)
+                    116:
+                        out.push(9)
+                    114:
+                        out.push(13)
+                    34:
+                        out.push(34)
+                    92:
+                        out.push(92)
+                    _:
+                        out.push(esc)
             else:
                 out.push(c)
         return Fine(Value.Str(out.to_str()))
