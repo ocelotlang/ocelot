@@ -343,18 +343,9 @@ fn classify_tokens(toks vec(ref Tok)):
                     toks[i + 1].kind == lexer.TokenKind.Int
                     or toks[i + 1].kind == lexer.TokenKind.Float
                 ):
-                if toks[i + 1].start == token.end:
+                var first_on_line = i == 0 or toks[i - 1].line != token.line
+                if first_on_line:
                     token.unary = true
-                else:
-                    var colon_later = false
-                    var j = i + 1
-                    for j < toks.len and toks[j].line == token.line:
-                        if toks[j].kind == lexer.TokenKind.Colon:
-                            colon_later = true
-                            break
-                        j += 1
-                    if colon_later:
-                        token.unary = true
         expect_operand = !is_atom_end(token.kind)
 
     for i in range(toks.len):
@@ -1528,3 +1519,8 @@ fn find_comment(line str) i32:
                     return i as i32
         i += 1
     return -1
+
+test "formatter binary minus spacing":
+    assert format_source("for x in range(x - 1):\n") == "for x in range(x - 1):\n"
+    assert format_source("var value = x - 1\n") == "var value = x - 1\n"
+    assert format_source("var value = -1\n") == "var value = -1\n"
