@@ -2203,6 +2203,7 @@ struct main__mod_typed_fn_TExpr {
   int32_t var_id;
   main__mod_typed_fn_TExpr* a;
   main__mod_typed_fn_TExpr* b;
+  main__mod_typed_fn_TExpr* c;
   oc_vec* list;
   main__mod_typed_fn_TargetKind target;
   int32_t target_id;
@@ -8054,7 +8055,7 @@ static bool oc_eq_main__mod_typed_fn_TStmt(main__mod_typed_fn_TStmt a, main__mod
 }
 
 static bool oc_eq_main__mod_typed_fn_TExpr(main__mod_typed_fn_TExpr a, main__mod_typed_fn_TExpr b) {
-  return ((((((((((((((((((((((((((((true && ((a.tag) == (b.tag))) && ((a.ty) == (b.ty))) && ((a.op) == (b.op))) && ((a.unop) == (b.unop))) && (((true && ((a.span.file) == (b.span.file))) && ((a.span.start) == (b.span.start))) && ((a.span.end) == (b.span.end)))) && ((a.cval) == (b.cval))) && ((a.var_id) == (b.var_id))) && ((a.a) == (b.a))) && ((a.b) == (b.b))) && ((a.list) == (b.list))) && ((a.target) == (b.target))) && ((a.target_id) == (b.target_id))) && oc_str_eq(a.target_name, b.target_name)) && ((a.builtin) == (b.builtin))) && ((a.struct_id) == (b.struct_id))) && ((a.enum_id) == (b.enum_id))) && ((a.field) == (b.field))) && ((a.variant) == (b.variant))) && ((a.through_ref) == (b.through_ref))) && ((a.elem_ty) == (b.elem_ty))) && ((a.option_id) == (b.option_id))) && ((a.some_variant) == (b.some_variant))) && ((a.none_variant) == (b.none_variant))) && ((a.ret_enum_id) == (b.ret_enum_id))) && ((a.ret_err_variant) == (b.ret_err_variant))) && ((a.err_ty) == (b.err_ty))) && ((a.with_args) == (b.with_args))) && ((a.zero) == (b.zero)));
+  return (((((((((((((((((((((((((((((true && ((a.tag) == (b.tag))) && ((a.ty) == (b.ty))) && ((a.op) == (b.op))) && ((a.unop) == (b.unop))) && (((true && ((a.span.file) == (b.span.file))) && ((a.span.start) == (b.span.start))) && ((a.span.end) == (b.span.end)))) && ((a.cval) == (b.cval))) && ((a.var_id) == (b.var_id))) && ((a.a) == (b.a))) && ((a.b) == (b.b))) && ((a.c) == (b.c))) && ((a.list) == (b.list))) && ((a.target) == (b.target))) && ((a.target_id) == (b.target_id))) && oc_str_eq(a.target_name, b.target_name)) && ((a.builtin) == (b.builtin))) && ((a.struct_id) == (b.struct_id))) && ((a.enum_id) == (b.enum_id))) && ((a.field) == (b.field))) && ((a.variant) == (b.variant))) && ((a.through_ref) == (b.through_ref))) && ((a.elem_ty) == (b.elem_ty))) && ((a.option_id) == (b.option_id))) && ((a.some_variant) == (b.some_variant))) && ((a.none_variant) == (b.none_variant))) && ((a.ret_enum_id) == (b.ret_enum_id))) && ((a.ret_err_variant) == (b.ret_err_variant))) && ((a.err_ty) == (b.err_ty))) && ((a.with_args) == (b.with_args))) && ((a.zero) == (b.zero)));
 }
 
 static bool oc_eq_main__mod_consts_fn_CVal(main__mod_consts_fn_CVal a, main__mod_consts_fn_CVal b) {
@@ -14561,7 +14562,7 @@ static const size_t oc_off_s104[] = { offsetof(main__mod_types_fn_TyNode, list) 
 static const size_t oc_off_s105[] = { offsetof(main__mod_typed_fn_TFunction, name), offsetof(main__mod_typed_fn_TFunction, c_name), offsetof(main__mod_typed_fn_TFunction, params), offsetof(main__mod_typed_fn_TFunction, body), offsetof(main__mod_typed_fn_TFunction, generic_args) };
 static const size_t oc_off_s106[] = { offsetof(main__mod_typed_fn_TParam, name) };
 static const size_t oc_off_s107[] = { offsetof(main__mod_typed_fn_TStmt, name), offsetof(main__mod_typed_fn_TStmt, value), offsetof(main__mod_typed_fn_TStmt, unwrap), offsetof(main__mod_typed_fn_TStmt, target), offsetof(main__mod_typed_fn_TStmt, cond), offsetof(main__mod_typed_fn_TStmt, then_body), offsetof(main__mod_typed_fn_TStmt, else_body), offsetof(main__mod_typed_fn_TStmt, lo), offsetof(main__mod_typed_fn_TStmt, hi), offsetof(main__mod_typed_fn_TStmt, arms), offsetof(main__mod_typed_fn_TStmt, fsp_args) };
-static const size_t oc_off_s108[] = { offsetof(main__mod_typed_fn_TExpr, cval), offsetof(main__mod_typed_fn_TExpr, a), offsetof(main__mod_typed_fn_TExpr, b), offsetof(main__mod_typed_fn_TExpr, list), offsetof(main__mod_typed_fn_TExpr, target_name), offsetof(main__mod_typed_fn_TExpr, with_args) };
+static const size_t oc_off_s108[] = { offsetof(main__mod_typed_fn_TExpr, cval), offsetof(main__mod_typed_fn_TExpr, a), offsetof(main__mod_typed_fn_TExpr, b), offsetof(main__mod_typed_fn_TExpr, c), offsetof(main__mod_typed_fn_TExpr, list), offsetof(main__mod_typed_fn_TExpr, target_name), offsetof(main__mod_typed_fn_TExpr, with_args) };
 static const size_t oc_off_s109[] = { offsetof(main__mod_consts_fn_CVal, sval), offsetof(main__mod_consts_fn_CVal, list) };
 static const size_t oc_off_s110[] = { offsetof(main__mod_typed_fn_TUnwrap, else_body) };
 static const size_t oc_off_s111[] = { offsetof(main__mod_typed_fn_TMatchArm, bindings), offsetof(main__mod_typed_fn_TMatchArm, body), offsetof(main__mod_typed_fn_TMatchArm, lit), offsetof(main__mod_typed_fn_TMatchArm, lo), offsetof(main__mod_typed_fn_TMatchArm, hi), offsetof(main__mod_typed_fn_TMatchArm, alts) };
@@ -15209,7 +15210,7 @@ const oc_type oc_types[] = {
   { sizeof(main__mod_typed_fn_TFunction), 0, OC_OFFSETS, 5, oc_off_s105, 0 },
   { sizeof(main__mod_typed_fn_TParam), 0, OC_OFFSETS, 1, oc_off_s106, 0 },
   { sizeof(main__mod_typed_fn_TStmt), 0, OC_OFFSETS, 11, oc_off_s107, 0 },
-  { sizeof(main__mod_typed_fn_TExpr), 0, OC_OFFSETS, 6, oc_off_s108, 0 },
+  { sizeof(main__mod_typed_fn_TExpr), 0, OC_OFFSETS, 7, oc_off_s108, 0 },
   { sizeof(main__mod_consts_fn_CVal), 0, OC_OFFSETS, 2, oc_off_s109, 0 },
   { sizeof(main__mod_typed_fn_TUnwrap), 0, OC_OFFSETS, 1, oc_off_s110, 0 },
   { sizeof(main__mod_typed_fn_TMatchArm), 0, OC_OFFSETS, 6, oc_off_s111, 0 },
@@ -16480,6 +16481,10 @@ static main__mod_ast_fn_Expr* main__mod_ast_fn_expr_base(main__mod_ast_fn_ExprTa
 static main__mod_ast_fn_Expr* main__mod_ast_fn_expr_wrap(main__mod_ast_fn_ExprTag a0, main__mod_ast_fn_Expr* a1, main__mod_ast_fn_Span a2);
 static main__mod_ast_fn_Expr* main__mod_parser_fn_parse_postfix(main__mod_parser_fn_Parser* a0);
 static main__mod_ast_fn_Expr* main__mod_parser_fn_parse_primary(main__mod_parser_fn_Parser* a0);
+static main__mod_ast_fn_Expr* main__mod_parser_fn_parse_if_expr(main__mod_parser_fn_Parser* a0);
+static main__mod_ast_fn_Expr* main__mod_parser_fn_parse_if_expr_after_keyword(main__mod_parser_fn_Parser* a0, main__mod_ast_fn_Span a1);
+static main__mod_ast_fn_Expr* main__mod_ast_fn_expr_bool(bool a0, main__mod_ast_fn_Span a1);
+static main__mod_ast_fn_Expr* main__mod_ast_fn_expr_if(main__mod_ast_fn_Expr* a0, main__mod_ast_fn_Expr* a1, main__mod_ast_fn_Expr* a2, main__mod_ast_fn_Span a3);
 static oc_str main__mod_parser_fn_parse_builtin_name(main__mod_parser_fn_Parser* a0);
 static main__mod_ast_fn_Expr* main__mod_ast_fn_expr_var(oc_str a0, main__mod_ast_fn_Span a1);
 static main__mod_ast_fn_Expr* main__mod_ast_fn_expr_int(int64_t a0, main__mod_ast_fn_Span a1);
@@ -16487,7 +16492,6 @@ static main__mod_ast_fn_Expr* main__mod_ast_fn_expr_float(double a0, main__mod_a
 static main__mod_ast_fn_Expr* main__mod_ast_fn_expr_str(oc_str a0, main__mod_ast_fn_Span a1);
 static main__mod_ast_fn_Expr* main__mod_ast_fn_expr_rune(int32_t a0, main__mod_ast_fn_Span a1);
 static main__mod_ast_fn_Expr* main__mod_ast_fn_expr_byte(int32_t a0, main__mod_ast_fn_Span a1);
-static main__mod_ast_fn_Expr* main__mod_ast_fn_expr_bool(bool a0, main__mod_ast_fn_Span a1);
 static main__mod_ast_fn_Expr* main__mod_ast_fn_expr_call(main__mod_ast_fn_Expr* a0, oc_vec* a1, main__mod_ast_fn_Span a2);
 static main__mod_ast_fn_Expr* main__mod_parser_fn_parse_list(main__mod_parser_fn_Parser* a0);
 static main__mod_ast_fn_Expr* main__mod_ast_fn_expr_list(oc_vec* a0, main__mod_ast_fn_Span a1);
@@ -17152,6 +17156,8 @@ static main__mod_typed_fn_TExpr* main__mod_checker_fn_anchor_int_literal(main__m
 static main__mod_typed_fn_TExpr* main__mod_checker_fn_anchor_float_literal(main__mod_checker_fn_FnCtx* a0, main__mod_ast_fn_Expr* a1, main__mod_typed_fn_TExpr* a2, int32_t a3, main__mod_ast_fn_Span a4);
 static int32_t main__mod_types_fn_common_numeric(main__mod_types_fn_TypeStore* a0, int32_t a1, int32_t a2);
 static main__mod_types_fn_FloatKind main__mod_types_fn_float_kind(main__mod_types_fn_TypeStore* a0, int32_t a1);
+static main__mod_typed_fn_TExpr* main__mod_checker_fn_check_if_expr(main__mod_checker_fn_FnCtx* a0, main__mod_ast_fn_Expr* a1);
+static int32_t main__mod_checker_fn_if_branch_type(main__mod_checker_fn_Checker* a0, main__mod_typed_fn_TExpr* a1, main__mod_typed_fn_TExpr* a2, main__mod_ast_fn_Span a3);
 static main__mod_typed_fn_TExpr* main__mod_checker_fn_check_call(main__mod_checker_fn_FnCtx* a0, main__mod_ast_fn_Expr* a1, main__mod_ast_fn_Span a2);
 static main__mod_typed_fn_TExpr* main__mod_checker_fn_check_err_message(main__mod_checker_fn_FnCtx* a0, oc_vec* a1, main__mod_ast_fn_Span a2);
 static main__mod_typed_fn_TExpr* main__mod_checker_fn_check_enum_variant(main__mod_checker_fn_FnCtx* a0, int32_t a1, oc_str a2, oc_vec* a3, main__mod_ast_fn_Span a4, main__mod_ast_fn_Span a5);
@@ -17730,6 +17736,7 @@ static main__mod_types_fn_TyKind main__mod_ir_fn_node_kind(main__mod_ir_fn_Build
 static oc_vec* main__mod_ir_fn_vec1i(int32_t a0);
 static oc_str main__mod_ir_fn_type_suffix(main__mod_ir_fn_Builder* a0, int32_t a1);
 static void main__mod_ir_fn_emit_dst(main__mod_ir_fn_Builder* a0, main__mod_ir_fn_IrTag a1, int32_t a2);
+static int32_t main__mod_ir_fn_lower_if_expr(main__mod_ir_fn_Builder* a0, main__mod_typed_fn_TExpr* a1);
 static int32_t main__mod_ir_fn_lower_try(main__mod_ir_fn_Builder* a0, main__mod_typed_fn_TExpr* a1);
 static void main__mod_ir_fn_ret_value(main__mod_ir_fn_Builder* a0, int32_t a1);
 static int32_t main__mod_ir_fn_lower_get_option(main__mod_ir_fn_Builder* a0, main__mod_typed_fn_TExpr* a1);
@@ -18611,7 +18618,7 @@ b6:;
     goto b9;
   }
 b7:;
-  v20 = ((oc_str){ "a3c804d", 7 });
+  v20 = ((oc_str){ "f8f15e6", 7 });
   v21 = ((oc_str){ "ocelot ", 7 });
   v255 = ((oc_str){ "0.1.2", 5 });
   v22 = oc_str_concat(v21, v255);
@@ -95447,662 +95454,997 @@ static main__mod_ast_fn_Expr* main__mod_parser_fn_parse_primary(main__mod_parser
   main__mod_ast_fn_Span v1;
   main__mod_lexer_fn_TokenKind v2;
   bool v3;
-  oc_str v4;
-  main__mod_ast_fn_Span v5;
-  main__mod_ast_fn_Span v6;
-  main__mod_ast_fn_Expr* v7;
-  main__mod_lexer_fn_TokenKind v8;
-  bool v9;
-  main__mod_lexer_fn_Token* v10;
-  int64_t v11;
-  int64_t* v12;
-  main__mod_ast_fn_Expr* v13;
-  oc_str* v14;
-  oc_str v15;
-  oc_str* v16;
-  bool* v17;
-  bool v18;
-  bool* v19;
-  main__mod_lexer_fn_TokenKind v20;
+  main__mod_ast_fn_Expr* v4;
+  main__mod_lexer_fn_TokenKind v5;
+  bool v6;
+  oc_str v7;
+  main__mod_ast_fn_Span v8;
+  main__mod_ast_fn_Span v9;
+  main__mod_ast_fn_Expr* v10;
+  main__mod_lexer_fn_TokenKind v11;
+  bool v12;
+  main__mod_lexer_fn_Token* v13;
+  int64_t v14;
+  int64_t* v15;
+  main__mod_ast_fn_Expr* v16;
+  oc_str* v17;
+  oc_str v18;
+  oc_str* v19;
+  bool* v20;
   bool v21;
-  main__mod_lexer_fn_Token* v22;
-  double v23;
-  double* v24;
-  main__mod_ast_fn_Expr* v25;
-  main__mod_lexer_fn_TokenKind v26;
-  bool v27;
-  main__mod_lexer_fn_Token* v28;
-  oc_str v29;
-  oc_str* v30;
-  main__mod_ast_fn_Expr* v31;
-  main__mod_lexer_fn_TokenKind v32;
-  bool v33;
-  main__mod_lexer_fn_Token* v34;
-  int64_t v35;
-  int64_t* v36;
-  int32_t v37;
-  main__mod_ast_fn_Expr* v38;
-  main__mod_lexer_fn_TokenKind v39;
-  bool v40;
-  main__mod_lexer_fn_Token* v41;
-  int64_t v42;
-  int64_t* v43;
-  int32_t v44;
-  main__mod_ast_fn_Expr* v45;
-  main__mod_lexer_fn_TokenKind v46;
-  bool v47;
-  main__mod_lexer_fn_Token* v48;
-  bool v49;
-  main__mod_ast_fn_Expr* v50;
-  main__mod_lexer_fn_TokenKind v51;
+  bool* v22;
+  main__mod_lexer_fn_TokenKind v23;
+  bool v24;
+  main__mod_lexer_fn_Token* v25;
+  double v26;
+  double* v27;
+  main__mod_ast_fn_Expr* v28;
+  main__mod_lexer_fn_TokenKind v29;
+  bool v30;
+  main__mod_lexer_fn_Token* v31;
+  oc_str v32;
+  oc_str* v33;
+  main__mod_ast_fn_Expr* v34;
+  main__mod_lexer_fn_TokenKind v35;
+  bool v36;
+  main__mod_lexer_fn_Token* v37;
+  int64_t v38;
+  int64_t* v39;
+  int32_t v40;
+  main__mod_ast_fn_Expr* v41;
+  main__mod_lexer_fn_TokenKind v42;
+  bool v43;
+  main__mod_lexer_fn_Token* v44;
+  int64_t v45;
+  int64_t* v46;
+  int32_t v47;
+  main__mod_ast_fn_Expr* v48;
+  main__mod_lexer_fn_TokenKind v49;
+  bool v50;
+  main__mod_lexer_fn_Token* v51;
   bool v52;
-  main__mod_lexer_fn_Token* v53;
-  bool v54;
-  main__mod_ast_fn_Expr* v55;
-  main__mod_lexer_fn_TokenKind v56;
+  main__mod_ast_fn_Expr* v53;
+  main__mod_lexer_fn_TokenKind v54;
+  bool v55;
+  main__mod_lexer_fn_Token* v56;
   bool v57;
-  main__mod_lexer_fn_Token* v58;
-  main__mod_ast_fn_Expr* v59;
-  int v60;
-  oc_str v61;
+  main__mod_ast_fn_Expr* v58;
+  main__mod_lexer_fn_TokenKind v59;
+  bool v60;
+  main__mod_lexer_fn_Token* v61;
   main__mod_ast_fn_Expr* v62;
-  main__mod_ast_fn_Span v63;
-  main__mod_ast_fn_Span* v64;
-  main__mod_ast_fn_Span v65;
-  main__mod_ast_fn_Expr* v66;
-  main__mod_lexer_fn_TokenKind v67;
-  bool v68;
-  main__mod_lexer_fn_Token* v69;
-  oc_str v70;
-  oc_str* v71;
-  main__mod_ast_fn_Expr* v72;
-  main__mod_lexer_fn_TokenKind v73;
-  bool v74;
-  main__mod_lexer_fn_Token* v75;
-  oc_str v76;
-  main__mod_ast_fn_Expr* v77;
-  main__mod_lexer_fn_TokenKind v78;
-  bool v79;
-  main__mod_lexer_fn_Token* v80;
-  oc_str v81;
-  main__mod_ast_fn_Expr* v82;
-  main__mod_lexer_fn_TokenKind v83;
-  bool v84;
-  main__mod_lexer_fn_Token* v85;
+  int v63;
+  oc_str v64;
+  main__mod_ast_fn_Expr* v65;
+  main__mod_ast_fn_Span v66;
+  main__mod_ast_fn_Span* v67;
+  main__mod_ast_fn_Span v68;
+  main__mod_ast_fn_Expr* v69;
+  main__mod_lexer_fn_TokenKind v70;
+  bool v71;
+  main__mod_lexer_fn_Token* v72;
+  oc_str v73;
+  oc_str* v74;
+  main__mod_ast_fn_Expr* v75;
+  main__mod_lexer_fn_TokenKind v76;
+  bool v77;
+  main__mod_lexer_fn_Token* v78;
+  oc_str v79;
+  main__mod_ast_fn_Expr* v80;
+  main__mod_lexer_fn_TokenKind v81;
+  bool v82;
+  main__mod_lexer_fn_Token* v83;
+  oc_str v84;
+  main__mod_ast_fn_Expr* v85;
   main__mod_lexer_fn_TokenKind v86;
-  oc_str v87;
-  bool v88;
+  bool v87;
+  main__mod_lexer_fn_Token* v88;
   main__mod_lexer_fn_TokenKind v89;
-  bool v90;
-  main__mod_ast_fn_Expr* v91;
+  oc_str v90;
+  bool v91;
   main__mod_lexer_fn_TokenKind v92;
   bool v93;
   main__mod_ast_fn_Expr* v94;
   main__mod_lexer_fn_TokenKind v95;
   bool v96;
-  main__mod_lexer_fn_TokenKind v97;
-  bool v98;
+  main__mod_ast_fn_Expr* v97;
+  main__mod_lexer_fn_TokenKind v98;
   bool v99;
-  bool v100;
-  main__mod_ast_fn_Expr* v101;
-  main__mod_lexer_fn_TokenKind v102;
+  main__mod_lexer_fn_TokenKind v100;
+  bool v101;
+  bool v102;
   bool v103;
-  main__mod_lexer_fn_Token* v104;
-  main__mod_ast_fn_Expr* v105;
-  main__mod_ast_fn_ExprTag v106;
-  main__mod_ast_fn_Span v107;
-  main__mod_ast_fn_Span* v108;
-  main__mod_ast_fn_Span v109;
-  main__mod_lexer_fn_TokenKind v110;
-  bool v111;
-  main__mod_lexer_fn_TokenKind v112;
-  bool v113;
+  main__mod_ast_fn_Expr* v104;
+  main__mod_lexer_fn_TokenKind v105;
+  bool v106;
+  main__mod_lexer_fn_Token* v107;
+  main__mod_ast_fn_Expr* v108;
+  main__mod_ast_fn_ExprTag v109;
+  main__mod_ast_fn_Span v110;
+  main__mod_ast_fn_Span* v111;
+  main__mod_ast_fn_Span v112;
+  main__mod_lexer_fn_TokenKind v113;
   bool v114;
-  bool v115;
-  main__mod_lexer_fn_Token* v116;
-  main__mod_ast_fn_Expr* v117;
-  main__mod_ast_fn_ExprTag v118;
-  main__mod_ast_fn_Span v119;
-  main__mod_ast_fn_Span* v120;
-  main__mod_ast_fn_Span v121;
-  oc_str v122;
-  main__mod_lexer_fn_Token* v123;
-  oc_str v124;
+  main__mod_lexer_fn_TokenKind v115;
+  bool v116;
+  bool v117;
+  bool v118;
+  main__mod_lexer_fn_Token* v119;
+  main__mod_ast_fn_Expr* v120;
+  main__mod_ast_fn_ExprTag v121;
+  main__mod_ast_fn_Span v122;
+  main__mod_ast_fn_Span* v123;
+  main__mod_ast_fn_Span v124;
   oc_str v125;
-  int v126;
-  main__mod_lexer_fn_Token* v127;
-  bool v128;
-  main__mod_ast_fn_Expr* v129;
-  main__mod_lexer_fn_TokenKind v130;
-  main__mod_lexer_fn_TokenKind* v131;
-  uintptr_t v132;
-  oc_vec* v133;
-  main__mod_ast_fn_Expr* v134;
-  main__mod_ast_fn_Expr* v135;
-  main__mod_ast_fn_Expr** v136;
+  main__mod_lexer_fn_Token* v126;
+  oc_str v127;
+  oc_str v128;
+  int v129;
+  main__mod_lexer_fn_Token* v130;
+  bool v131;
+  main__mod_ast_fn_Expr* v132;
+  main__mod_lexer_fn_TokenKind v133;
+  main__mod_lexer_fn_TokenKind* v134;
+  uintptr_t v135;
+  oc_vec* v136;
   main__mod_ast_fn_Expr* v137;
-  main__mod_ast_fn_Expr** v138;
-  oc_str v139;
-  int v140;
+  main__mod_ast_fn_Expr* v138;
+  main__mod_ast_fn_Expr** v139;
+  main__mod_ast_fn_Expr* v140;
+  main__mod_ast_fn_Expr** v141;
+  oc_str v142;
+  int v143;
   memset((void*)&v2, 0, sizeof(v2));
-  memset((void*)&v4, 0, sizeof(v4));
-  v7 = 0;
-  memset((void*)&v8, 0, sizeof(v8));
+  v4 = 0;
+  memset((void*)&v5, 0, sizeof(v5));
+  memset((void*)&v7, 0, sizeof(v7));
   v10 = 0;
-  v12 = 0;
+  memset((void*)&v11, 0, sizeof(v11));
   v13 = 0;
-  v14 = 0;
-  memset((void*)&v15, 0, sizeof(v15));
+  v15 = 0;
   v16 = 0;
   v17 = 0;
+  memset((void*)&v18, 0, sizeof(v18));
   v19 = 0;
-  memset((void*)&v20, 0, sizeof(v20));
+  v20 = 0;
   v22 = 0;
-  v24 = 0;
+  memset((void*)&v23, 0, sizeof(v23));
   v25 = 0;
-  memset((void*)&v26, 0, sizeof(v26));
+  v27 = 0;
   v28 = 0;
   memset((void*)&v29, 0, sizeof(v29));
-  v30 = 0;
   v31 = 0;
   memset((void*)&v32, 0, sizeof(v32));
+  v33 = 0;
   v34 = 0;
-  v36 = 0;
-  v38 = 0;
-  memset((void*)&v39, 0, sizeof(v39));
+  memset((void*)&v35, 0, sizeof(v35));
+  v37 = 0;
+  v39 = 0;
   v41 = 0;
-  v43 = 0;
-  v45 = 0;
-  memset((void*)&v46, 0, sizeof(v46));
+  memset((void*)&v42, 0, sizeof(v42));
+  v44 = 0;
+  v46 = 0;
   v48 = 0;
-  v50 = 0;
-  memset((void*)&v51, 0, sizeof(v51));
+  memset((void*)&v49, 0, sizeof(v49));
+  v51 = 0;
   v53 = 0;
-  v55 = 0;
-  memset((void*)&v56, 0, sizeof(v56));
+  memset((void*)&v54, 0, sizeof(v54));
+  v56 = 0;
   v58 = 0;
-  v59 = 0;
-  memset((void*)&v61, 0, sizeof(v61));
+  memset((void*)&v59, 0, sizeof(v59));
+  v61 = 0;
   v62 = 0;
-  v64 = 0;
-  v66 = 0;
-  memset((void*)&v67, 0, sizeof(v67));
+  memset((void*)&v64, 0, sizeof(v64));
+  v65 = 0;
+  v67 = 0;
   v69 = 0;
   memset((void*)&v70, 0, sizeof(v70));
-  v71 = 0;
   v72 = 0;
   memset((void*)&v73, 0, sizeof(v73));
+  v74 = 0;
   v75 = 0;
   memset((void*)&v76, 0, sizeof(v76));
-  v77 = 0;
-  memset((void*)&v78, 0, sizeof(v78));
+  v78 = 0;
+  memset((void*)&v79, 0, sizeof(v79));
   v80 = 0;
   memset((void*)&v81, 0, sizeof(v81));
-  v82 = 0;
-  memset((void*)&v83, 0, sizeof(v83));
+  v83 = 0;
+  memset((void*)&v84, 0, sizeof(v84));
   v85 = 0;
   memset((void*)&v86, 0, sizeof(v86));
-  memset((void*)&v87, 0, sizeof(v87));
+  v88 = 0;
   memset((void*)&v89, 0, sizeof(v89));
-  v91 = 0;
+  memset((void*)&v90, 0, sizeof(v90));
   memset((void*)&v92, 0, sizeof(v92));
   v94 = 0;
   memset((void*)&v95, 0, sizeof(v95));
-  memset((void*)&v97, 0, sizeof(v97));
-  v101 = 0;
-  memset((void*)&v102, 0, sizeof(v102));
+  v97 = 0;
+  memset((void*)&v98, 0, sizeof(v98));
+  memset((void*)&v100, 0, sizeof(v100));
   v104 = 0;
-  v105 = 0;
-  memset((void*)&v106, 0, sizeof(v106));
+  memset((void*)&v105, 0, sizeof(v105));
+  v107 = 0;
   v108 = 0;
-  memset((void*)&v110, 0, sizeof(v110));
-  memset((void*)&v112, 0, sizeof(v112));
-  v116 = 0;
-  v117 = 0;
-  memset((void*)&v118, 0, sizeof(v118));
+  memset((void*)&v109, 0, sizeof(v109));
+  v111 = 0;
+  memset((void*)&v113, 0, sizeof(v113));
+  memset((void*)&v115, 0, sizeof(v115));
+  v119 = 0;
   v120 = 0;
-  memset((void*)&v122, 0, sizeof(v122));
+  memset((void*)&v121, 0, sizeof(v121));
   v123 = 0;
-  memset((void*)&v124, 0, sizeof(v124));
   memset((void*)&v125, 0, sizeof(v125));
-  v127 = 0;
-  v129 = 0;
-  memset((void*)&v130, 0, sizeof(v130));
-  v131 = 0;
-  v133 = 0;
+  v126 = 0;
+  memset((void*)&v127, 0, sizeof(v127));
+  memset((void*)&v128, 0, sizeof(v128));
+  v130 = 0;
+  v132 = 0;
+  memset((void*)&v133, 0, sizeof(v133));
   v134 = 0;
-  v135 = 0;
   v136 = 0;
   v137 = 0;
   v138 = 0;
-  memset((void*)&v139, 0, sizeof(v139));
-  oc_root_entry __oc_roots[93] = {
+  v139 = 0;
+  v140 = 0;
+  v141 = 0;
+  memset((void*)&v142, 0, sizeof(v142));
+  oc_root_entry __oc_roots[95] = {
     { (void*)&v0, OC_ROOT_REF },
     { (void*)&v2, 506 },
-    { (void*)&v4, 7 },
-    { (void*)&v7, OC_ROOT_REF },
-    { (void*)&v8, 506 },
+    { (void*)&v4, OC_ROOT_REF },
+    { (void*)&v5, 506 },
+    { (void*)&v7, 7 },
     { (void*)&v10, OC_ROOT_REF },
-    { (void*)&v12, OC_ROOT_REF },
+    { (void*)&v11, 506 },
     { (void*)&v13, OC_ROOT_REF },
-    { (void*)&v14, OC_ROOT_REF },
-    { (void*)&v15, 7 },
+    { (void*)&v15, OC_ROOT_REF },
     { (void*)&v16, OC_ROOT_REF },
     { (void*)&v17, OC_ROOT_REF },
+    { (void*)&v18, 7 },
     { (void*)&v19, OC_ROOT_REF },
-    { (void*)&v20, 506 },
+    { (void*)&v20, OC_ROOT_REF },
     { (void*)&v22, OC_ROOT_REF },
-    { (void*)&v24, OC_ROOT_REF },
+    { (void*)&v23, 506 },
     { (void*)&v25, OC_ROOT_REF },
-    { (void*)&v26, 506 },
+    { (void*)&v27, OC_ROOT_REF },
     { (void*)&v28, OC_ROOT_REF },
-    { (void*)&v29, 7 },
-    { (void*)&v30, OC_ROOT_REF },
+    { (void*)&v29, 506 },
     { (void*)&v31, OC_ROOT_REF },
-    { (void*)&v32, 506 },
+    { (void*)&v32, 7 },
+    { (void*)&v33, OC_ROOT_REF },
     { (void*)&v34, OC_ROOT_REF },
-    { (void*)&v36, OC_ROOT_REF },
-    { (void*)&v38, OC_ROOT_REF },
-    { (void*)&v39, 506 },
+    { (void*)&v35, 506 },
+    { (void*)&v37, OC_ROOT_REF },
+    { (void*)&v39, OC_ROOT_REF },
     { (void*)&v41, OC_ROOT_REF },
-    { (void*)&v43, OC_ROOT_REF },
-    { (void*)&v45, OC_ROOT_REF },
-    { (void*)&v46, 506 },
+    { (void*)&v42, 506 },
+    { (void*)&v44, OC_ROOT_REF },
+    { (void*)&v46, OC_ROOT_REF },
     { (void*)&v48, OC_ROOT_REF },
-    { (void*)&v50, OC_ROOT_REF },
-    { (void*)&v51, 506 },
+    { (void*)&v49, 506 },
+    { (void*)&v51, OC_ROOT_REF },
     { (void*)&v53, OC_ROOT_REF },
-    { (void*)&v55, OC_ROOT_REF },
-    { (void*)&v56, 506 },
+    { (void*)&v54, 506 },
+    { (void*)&v56, OC_ROOT_REF },
     { (void*)&v58, OC_ROOT_REF },
-    { (void*)&v59, OC_ROOT_REF },
-    { (void*)&v61, 7 },
+    { (void*)&v59, 506 },
+    { (void*)&v61, OC_ROOT_REF },
     { (void*)&v62, OC_ROOT_REF },
-    { (void*)&v64, OC_ROOT_REF },
-    { (void*)&v66, OC_ROOT_REF },
-    { (void*)&v67, 506 },
+    { (void*)&v64, 7 },
+    { (void*)&v65, OC_ROOT_REF },
+    { (void*)&v67, OC_ROOT_REF },
     { (void*)&v69, OC_ROOT_REF },
-    { (void*)&v70, 7 },
-    { (void*)&v71, OC_ROOT_REF },
+    { (void*)&v70, 506 },
     { (void*)&v72, OC_ROOT_REF },
-    { (void*)&v73, 506 },
+    { (void*)&v73, 7 },
+    { (void*)&v74, OC_ROOT_REF },
     { (void*)&v75, OC_ROOT_REF },
-    { (void*)&v76, 7 },
-    { (void*)&v77, OC_ROOT_REF },
-    { (void*)&v78, 506 },
+    { (void*)&v76, 506 },
+    { (void*)&v78, OC_ROOT_REF },
+    { (void*)&v79, 7 },
     { (void*)&v80, OC_ROOT_REF },
-    { (void*)&v81, 7 },
-    { (void*)&v82, OC_ROOT_REF },
-    { (void*)&v83, 506 },
+    { (void*)&v81, 506 },
+    { (void*)&v83, OC_ROOT_REF },
+    { (void*)&v84, 7 },
     { (void*)&v85, OC_ROOT_REF },
     { (void*)&v86, 506 },
-    { (void*)&v87, 7 },
+    { (void*)&v88, OC_ROOT_REF },
     { (void*)&v89, 506 },
-    { (void*)&v91, OC_ROOT_REF },
+    { (void*)&v90, 7 },
     { (void*)&v92, 506 },
     { (void*)&v94, OC_ROOT_REF },
     { (void*)&v95, 506 },
-    { (void*)&v97, 506 },
-    { (void*)&v101, OC_ROOT_REF },
-    { (void*)&v102, 506 },
+    { (void*)&v97, OC_ROOT_REF },
+    { (void*)&v98, 506 },
+    { (void*)&v100, 506 },
     { (void*)&v104, OC_ROOT_REF },
-    { (void*)&v105, OC_ROOT_REF },
-    { (void*)&v106, 510 },
+    { (void*)&v105, 506 },
+    { (void*)&v107, OC_ROOT_REF },
     { (void*)&v108, OC_ROOT_REF },
-    { (void*)&v110, 506 },
-    { (void*)&v112, 506 },
-    { (void*)&v116, OC_ROOT_REF },
-    { (void*)&v117, OC_ROOT_REF },
-    { (void*)&v118, 510 },
+    { (void*)&v109, 510 },
+    { (void*)&v111, OC_ROOT_REF },
+    { (void*)&v113, 506 },
+    { (void*)&v115, 506 },
+    { (void*)&v119, OC_ROOT_REF },
     { (void*)&v120, OC_ROOT_REF },
-    { (void*)&v122, 7 },
+    { (void*)&v121, 510 },
     { (void*)&v123, OC_ROOT_REF },
-    { (void*)&v124, 7 },
     { (void*)&v125, 7 },
-    { (void*)&v127, OC_ROOT_REF },
-    { (void*)&v129, OC_ROOT_REF },
-    { (void*)&v130, 506 },
-    { (void*)&v131, OC_ROOT_REF },
-    { (void*)&v133, OC_ROOT_REF },
+    { (void*)&v126, OC_ROOT_REF },
+    { (void*)&v127, 7 },
+    { (void*)&v128, 7 },
+    { (void*)&v130, OC_ROOT_REF },
+    { (void*)&v132, OC_ROOT_REF },
+    { (void*)&v133, 506 },
     { (void*)&v134, OC_ROOT_REF },
-    { (void*)&v135, OC_ROOT_REF },
     { (void*)&v136, OC_ROOT_REF },
     { (void*)&v137, OC_ROOT_REF },
     { (void*)&v138, OC_ROOT_REF },
-    { (void*)&v139, 7 },
+    { (void*)&v139, OC_ROOT_REF },
+    { (void*)&v140, OC_ROOT_REF },
+    { (void*)&v141, OC_ROOT_REF },
+    { (void*)&v142, 7 },
   };
   oc_root_frame __oc_rf;
-  oc_root_push(&__oc_rf, __oc_roots, 93);
+  oc_root_push(&__oc_rf, __oc_roots, 95);
   v0 = a0;
   v1 = main__mod_parser_fn_span(v0);
-  v131 = &((main__mod_parser_fn_Parser*)v0)->cur_kind;
-  v130 = *(main__mod_lexer_fn_TokenKind*)v131;
-  v2 = (main__mod_lexer_fn_TokenKind)80;
-  v3 = (v130 == v2);
+  v134 = &((main__mod_parser_fn_Parser*)v0)->cur_kind;
+  v133 = *(main__mod_lexer_fn_TokenKind*)v134;
+  v2 = (main__mod_lexer_fn_TokenKind)19;
+  v3 = (v133 == v2);
   if (v3) {
     goto b1;
   } else {
     goto b3;
   }
 b1:;
-  v4 = main__mod_parser_fn_parse_builtin_name(v0);
-  v5 = main__mod_parser_fn_span(v0);
-  v6 = main__mod_ast_fn_span_merge(v1, v5);
-  v7 = main__mod_ast_fn_expr_var(v4, v6);
+  v4 = main__mod_parser_fn_parse_if_expr(v0);
   oc_root_pop(&__oc_rf);
-  return v7;
+  return v4;
 b3:;
-  v8 = (main__mod_lexer_fn_TokenKind)4;
-  v9 = (v130 == v8);
-  if (v9) {
+  v5 = (main__mod_lexer_fn_TokenKind)80;
+  v6 = (v133 == v5);
+  if (v6) {
     goto b4;
   } else {
     goto b6;
   }
 b4:;
-  v10 = main__mod_parser_fn_bump(v0);
-  v12 = &((main__mod_lexer_fn_Token*)v10)->ival;
-  v11 = *(int64_t*)v12;
-  v13 = main__mod_ast_fn_expr_int(v11, v1);
-  v14 = &((main__mod_ast_fn_Expr*)v13)->text2;
-  v16 = &((main__mod_lexer_fn_Token*)v10)->text;
-  v15 = *(oc_str*)v16;
-  *(oc_str*)v14 = v15;
-  v17 = &((main__mod_ast_fn_Expr*)v13)->big;
-  v19 = &((main__mod_lexer_fn_Token*)v10)->big;
-  v18 = *(bool*)v19;
-  *(bool*)v17 = v18;
+  v7 = main__mod_parser_fn_parse_builtin_name(v0);
+  v8 = main__mod_parser_fn_span(v0);
+  v9 = main__mod_ast_fn_span_merge(v1, v8);
+  v10 = main__mod_ast_fn_expr_var(v7, v9);
   oc_root_pop(&__oc_rf);
-  return v13;
+  return v10;
 b6:;
-  v20 = (main__mod_lexer_fn_TokenKind)5;
-  v21 = (v130 == v20);
-  if (v21) {
+  v11 = (main__mod_lexer_fn_TokenKind)4;
+  v12 = (v133 == v11);
+  if (v12) {
     goto b7;
   } else {
     goto b9;
   }
 b7:;
-  v22 = main__mod_parser_fn_bump(v0);
-  v24 = &((main__mod_lexer_fn_Token*)v22)->fval;
-  v23 = *(double*)v24;
-  v25 = main__mod_ast_fn_expr_float(v23, v1);
+  v13 = main__mod_parser_fn_bump(v0);
+  v15 = &((main__mod_lexer_fn_Token*)v13)->ival;
+  v14 = *(int64_t*)v15;
+  v16 = main__mod_ast_fn_expr_int(v14, v1);
+  v17 = &((main__mod_ast_fn_Expr*)v16)->text2;
+  v19 = &((main__mod_lexer_fn_Token*)v13)->text;
+  v18 = *(oc_str*)v19;
+  *(oc_str*)v17 = v18;
+  v20 = &((main__mod_ast_fn_Expr*)v16)->big;
+  v22 = &((main__mod_lexer_fn_Token*)v13)->big;
+  v21 = *(bool*)v22;
+  *(bool*)v20 = v21;
   oc_root_pop(&__oc_rf);
-  return v25;
+  return v16;
 b9:;
-  v26 = (main__mod_lexer_fn_TokenKind)6;
-  v27 = (v130 == v26);
-  if (v27) {
+  v23 = (main__mod_lexer_fn_TokenKind)5;
+  v24 = (v133 == v23);
+  if (v24) {
     goto b10;
   } else {
     goto b12;
   }
 b10:;
-  v28 = main__mod_parser_fn_bump(v0);
-  v30 = &((main__mod_lexer_fn_Token*)v28)->text;
-  v29 = *(oc_str*)v30;
-  v31 = main__mod_ast_fn_expr_str(v29, v1);
+  v25 = main__mod_parser_fn_bump(v0);
+  v27 = &((main__mod_lexer_fn_Token*)v25)->fval;
+  v26 = *(double*)v27;
+  v28 = main__mod_ast_fn_expr_float(v26, v1);
   oc_root_pop(&__oc_rf);
-  return v31;
+  return v28;
 b12:;
-  v32 = (main__mod_lexer_fn_TokenKind)7;
-  v33 = (v130 == v32);
-  if (v33) {
+  v29 = (main__mod_lexer_fn_TokenKind)6;
+  v30 = (v133 == v29);
+  if (v30) {
     goto b13;
   } else {
     goto b15;
   }
 b13:;
-  v34 = main__mod_parser_fn_bump(v0);
-  v36 = &((main__mod_lexer_fn_Token*)v34)->ival;
-  v35 = *(int64_t*)v36;
-  v37 = (int32_t)v35;
-  v38 = main__mod_ast_fn_expr_rune(v37, v1);
+  v31 = main__mod_parser_fn_bump(v0);
+  v33 = &((main__mod_lexer_fn_Token*)v31)->text;
+  v32 = *(oc_str*)v33;
+  v34 = main__mod_ast_fn_expr_str(v32, v1);
   oc_root_pop(&__oc_rf);
-  return v38;
+  return v34;
 b15:;
-  v39 = (main__mod_lexer_fn_TokenKind)8;
-  v40 = (v130 == v39);
-  if (v40) {
+  v35 = (main__mod_lexer_fn_TokenKind)7;
+  v36 = (v133 == v35);
+  if (v36) {
     goto b16;
   } else {
     goto b18;
   }
 b16:;
-  v41 = main__mod_parser_fn_bump(v0);
-  v43 = &((main__mod_lexer_fn_Token*)v41)->ival;
-  v42 = *(int64_t*)v43;
-  v44 = (int32_t)v42;
-  v45 = main__mod_ast_fn_expr_byte(v44, v1);
+  v37 = main__mod_parser_fn_bump(v0);
+  v39 = &((main__mod_lexer_fn_Token*)v37)->ival;
+  v38 = *(int64_t*)v39;
+  v40 = (int32_t)v38;
+  v41 = main__mod_ast_fn_expr_rune(v40, v1);
   oc_root_pop(&__oc_rf);
-  return v45;
+  return v41;
 b18:;
-  v46 = (main__mod_lexer_fn_TokenKind)45;
-  v47 = (v130 == v46);
-  if (v47) {
+  v42 = (main__mod_lexer_fn_TokenKind)8;
+  v43 = (v133 == v42);
+  if (v43) {
     goto b19;
   } else {
     goto b21;
   }
 b19:;
-  v48 = main__mod_parser_fn_bump(v0);
-  v49 = true;
-  v50 = main__mod_ast_fn_expr_bool(v49, v1);
+  v44 = main__mod_parser_fn_bump(v0);
+  v46 = &((main__mod_lexer_fn_Token*)v44)->ival;
+  v45 = *(int64_t*)v46;
+  v47 = (int32_t)v45;
+  v48 = main__mod_ast_fn_expr_byte(v47, v1);
   oc_root_pop(&__oc_rf);
-  return v50;
+  return v48;
 b21:;
-  v51 = (main__mod_lexer_fn_TokenKind)46;
-  v52 = (v130 == v51);
-  if (v52) {
+  v49 = (main__mod_lexer_fn_TokenKind)45;
+  v50 = (v133 == v49);
+  if (v50) {
     goto b22;
   } else {
     goto b24;
   }
 b22:;
-  v53 = main__mod_parser_fn_bump(v0);
-  v54 = false;
-  v55 = main__mod_ast_fn_expr_bool(v54, v1);
+  v51 = main__mod_parser_fn_bump(v0);
+  v52 = true;
+  v53 = main__mod_ast_fn_expr_bool(v52, v1);
   oc_root_pop(&__oc_rf);
-  return v55;
+  return v53;
 b24:;
-  v56 = (main__mod_lexer_fn_TokenKind)34;
-  v57 = (v130 == v56);
-  if (v57) {
+  v54 = (main__mod_lexer_fn_TokenKind)46;
+  v55 = (v133 == v54);
+  if (v55) {
     goto b25;
   } else {
     goto b27;
   }
 b25:;
-  v58 = main__mod_parser_fn_bump(v0);
-  v59 = main__mod_parser_fn_parse_primary(v0);
-  v132 = (uintptr_t)0;
-  v133 = oc_vec_new(sizeof(main__mod_ast_fn_Expr*), 829, v132);
-  if (v133->len == v133->cap) oc_vec_push(v133, (const void *)&v59, sizeof(main__mod_ast_fn_Expr*)); else ((main__mod_ast_fn_Expr**)((char*)v133->data + OC_HEADER_SIZE))[v133->len++] = v59;
-  v61 = ((oc_str){ "ref", 3 });
-  v62 = main__mod_ast_fn_expr_var(v61, v1);
-  v64 = &((main__mod_ast_fn_Expr*)v59)->span;
-  v63 = *(main__mod_ast_fn_Span*)v64;
-  v65 = main__mod_ast_fn_span_merge(v1, v63);
-  v66 = main__mod_ast_fn_expr_call(v62, v133, v65);
+  v56 = main__mod_parser_fn_bump(v0);
+  v57 = false;
+  v58 = main__mod_ast_fn_expr_bool(v57, v1);
   oc_root_pop(&__oc_rf);
-  return v66;
+  return v58;
 b27:;
-  v67 = (main__mod_lexer_fn_TokenKind)9;
-  v68 = (v130 == v67);
-  if (v68) {
+  v59 = (main__mod_lexer_fn_TokenKind)34;
+  v60 = (v133 == v59);
+  if (v60) {
     goto b28;
   } else {
     goto b30;
   }
 b28:;
-  v69 = main__mod_parser_fn_bump(v0);
-  v71 = &((main__mod_lexer_fn_Token*)v69)->text;
-  v70 = *(oc_str*)v71;
-  v72 = main__mod_ast_fn_expr_var(v70, v1);
+  v61 = main__mod_parser_fn_bump(v0);
+  v62 = main__mod_parser_fn_parse_primary(v0);
+  v135 = (uintptr_t)0;
+  v136 = oc_vec_new(sizeof(main__mod_ast_fn_Expr*), 829, v135);
+  if (v136->len == v136->cap) oc_vec_push(v136, (const void *)&v62, sizeof(main__mod_ast_fn_Expr*)); else ((main__mod_ast_fn_Expr**)((char*)v136->data + OC_HEADER_SIZE))[v136->len++] = v62;
+  v64 = ((oc_str){ "ref", 3 });
+  v65 = main__mod_ast_fn_expr_var(v64, v1);
+  v67 = &((main__mod_ast_fn_Expr*)v62)->span;
+  v66 = *(main__mod_ast_fn_Span*)v67;
+  v68 = main__mod_ast_fn_span_merge(v1, v66);
+  v69 = main__mod_ast_fn_expr_call(v65, v136, v68);
   oc_root_pop(&__oc_rf);
-  return v72;
+  return v69;
 b30:;
-  v73 = (main__mod_lexer_fn_TokenKind)33;
-  v74 = (v130 == v73);
-  if (v74) {
+  v70 = (main__mod_lexer_fn_TokenKind)9;
+  v71 = (v133 == v70);
+  if (v71) {
     goto b31;
   } else {
     goto b33;
   }
 b31:;
-  v75 = main__mod_parser_fn_bump(v0);
-  v76 = ((oc_str){ "Self", 4 });
-  v77 = main__mod_ast_fn_expr_var(v76, v1);
+  v72 = main__mod_parser_fn_bump(v0);
+  v74 = &((main__mod_lexer_fn_Token*)v72)->text;
+  v73 = *(oc_str*)v74;
+  v75 = main__mod_ast_fn_expr_var(v73, v1);
   oc_root_pop(&__oc_rf);
-  return v77;
+  return v75;
 b33:;
-  v78 = (main__mod_lexer_fn_TokenKind)84;
-  v79 = (v130 == v78);
-  if (v79) {
+  v76 = (main__mod_lexer_fn_TokenKind)33;
+  v77 = (v133 == v76);
+  if (v77) {
     goto b34;
   } else {
     goto b36;
   }
 b34:;
-  v80 = main__mod_parser_fn_bump(v0);
-  v81 = ((oc_str){ "_", 1 });
-  v82 = main__mod_ast_fn_expr_var(v81, v1);
+  v78 = main__mod_parser_fn_bump(v0);
+  v79 = ((oc_str){ "Self", 4 });
+  v80 = main__mod_ast_fn_expr_var(v79, v1);
   oc_root_pop(&__oc_rf);
-  return v82;
+  return v80;
 b36:;
-  v83 = (main__mod_lexer_fn_TokenKind)73;
-  v84 = (v130 == v83);
-  if (v84) {
+  v81 = (main__mod_lexer_fn_TokenKind)84;
+  v82 = (v133 == v81);
+  if (v82) {
     goto b37;
   } else {
     goto b39;
   }
 b37:;
-  v85 = main__mod_parser_fn_bump(v0);
-  v134 = main__mod_parser_fn_parse_or(v0);
-  v86 = (main__mod_lexer_fn_TokenKind)74;
-  v87 = ((oc_str){ "`)`", 3 });
-  v88 = main__mod_parser_fn_expect(v0, v86, v87);
+  v83 = main__mod_parser_fn_bump(v0);
+  v84 = ((oc_str){ "_", 1 });
+  v85 = main__mod_ast_fn_expr_var(v84, v1);
   oc_root_pop(&__oc_rf);
-  return v134;
+  return v85;
 b39:;
-  v89 = (main__mod_lexer_fn_TokenKind)75;
-  v90 = (v130 == v89);
-  if (v90) {
+  v86 = (main__mod_lexer_fn_TokenKind)73;
+  v87 = (v133 == v86);
+  if (v87) {
     goto b40;
   } else {
     goto b42;
   }
 b40:;
-  v91 = main__mod_parser_fn_parse_list(v0);
+  v88 = main__mod_parser_fn_bump(v0);
+  v137 = main__mod_parser_fn_parse_or(v0);
+  v89 = (main__mod_lexer_fn_TokenKind)74;
+  v90 = ((oc_str){ "`)`", 3 });
+  v91 = main__mod_parser_fn_expect(v0, v89, v90);
   oc_root_pop(&__oc_rf);
-  return v91;
+  return v137;
 b42:;
-  v92 = (main__mod_lexer_fn_TokenKind)50;
-  v93 = (v130 == v92);
+  v92 = (main__mod_lexer_fn_TokenKind)75;
+  v93 = (v133 == v92);
   if (v93) {
     goto b43;
   } else {
     goto b45;
   }
 b43:;
-  v94 = main__mod_parser_fn_parse_make(v0);
+  v94 = main__mod_parser_fn_parse_list(v0);
   oc_root_pop(&__oc_rf);
   return v94;
 b45:;
-  v95 = (main__mod_lexer_fn_TokenKind)51;
-  v96 = (v130 == v95);
+  v95 = (main__mod_lexer_fn_TokenKind)50;
+  v96 = (v133 == v95);
   if (v96) {
-    goto b47;
-  } else {
     goto b46;
+  } else {
+    goto b48;
   }
 b46:;
-  v97 = (main__mod_lexer_fn_TokenKind)52;
-  v98 = (v130 == v97);
-  v100 = v98;
-  goto b48;
-b47:;
-  v99 = true;
-  v100 = v99;
-  goto b48;
+  v97 = main__mod_parser_fn_parse_make(v0);
+  oc_root_pop(&__oc_rf);
+  return v97;
 b48:;
-  if (v100) {
-    goto b49;
+  v98 = (main__mod_lexer_fn_TokenKind)51;
+  v99 = (v133 == v98);
+  if (v99) {
+    goto b50;
   } else {
-    goto b51;
+    goto b49;
   }
 b49:;
-  v101 = main__mod_parser_fn_parse_alloc(v0);
-  oc_root_pop(&__oc_rf);
-  return v101;
+  v100 = (main__mod_lexer_fn_TokenKind)52;
+  v101 = (v133 == v100);
+  v103 = v101;
+  goto b51;
+b50:;
+  v102 = true;
+  v103 = v102;
+  goto b51;
 b51:;
-  v102 = (main__mod_lexer_fn_TokenKind)28;
-  v103 = (v130 == v102);
   if (v103) {
     goto b52;
   } else {
     goto b54;
   }
 b52:;
-  v104 = main__mod_parser_fn_bump(v0);
-  v105 = main__mod_parser_fn_parse_unary(v0);
-  v106 = (main__mod_ast_fn_ExprTag)17;
-  v108 = &((main__mod_ast_fn_Expr*)v105)->span;
-  v107 = *(main__mod_ast_fn_Span*)v108;
-  v109 = main__mod_ast_fn_span_merge(v1, v107);
-  v135 = main__mod_ast_fn_expr_base(v106, v109);
-  v136 = &((main__mod_ast_fn_Expr*)v135)->a;
-  *(main__mod_ast_fn_Expr**)v136 = v105;
+  v104 = main__mod_parser_fn_parse_alloc(v0);
   oc_root_pop(&__oc_rf);
-  return v135;
+  return v104;
 b54:;
-  v110 = (main__mod_lexer_fn_TokenKind)12;
-  v111 = (v130 == v110);
-  if (v111) {
-    goto b56;
-  } else {
+  v105 = (main__mod_lexer_fn_TokenKind)28;
+  v106 = (v133 == v105);
+  if (v106) {
     goto b55;
+  } else {
+    goto b57;
   }
 b55:;
-  v112 = (main__mod_lexer_fn_TokenKind)54;
-  v113 = (v130 == v112);
-  v115 = v113;
-  goto b57;
-b56:;
-  v114 = true;
-  v115 = v114;
-  goto b57;
+  v107 = main__mod_parser_fn_bump(v0);
+  v108 = main__mod_parser_fn_parse_unary(v0);
+  v109 = (main__mod_ast_fn_ExprTag)17;
+  v111 = &((main__mod_ast_fn_Expr*)v108)->span;
+  v110 = *(main__mod_ast_fn_Span*)v111;
+  v112 = main__mod_ast_fn_span_merge(v1, v110);
+  v138 = main__mod_ast_fn_expr_base(v109, v112);
+  v139 = &((main__mod_ast_fn_Expr*)v138)->a;
+  *(main__mod_ast_fn_Expr**)v139 = v108;
+  oc_root_pop(&__oc_rf);
+  return v138;
 b57:;
-  if (v115) {
-    goto b58;
+  v113 = (main__mod_lexer_fn_TokenKind)12;
+  v114 = (v133 == v113);
+  if (v114) {
+    goto b59;
   } else {
-    goto b60;
+    goto b58;
   }
 b58:;
-  v116 = main__mod_parser_fn_bump(v0);
-  v117 = main__mod_parser_fn_parse_unary(v0);
-  v118 = (main__mod_ast_fn_ExprTag)18;
-  v120 = &((main__mod_ast_fn_Expr*)v117)->span;
-  v119 = *(main__mod_ast_fn_Span*)v120;
-  v121 = main__mod_ast_fn_span_merge(v1, v119);
-  v137 = main__mod_ast_fn_expr_base(v118, v121);
-  v138 = &((main__mod_ast_fn_Expr*)v137)->a;
-  *(main__mod_ast_fn_Expr**)v138 = v117;
-  oc_root_pop(&__oc_rf);
-  return v137;
+  v115 = (main__mod_lexer_fn_TokenKind)54;
+  v116 = (v133 == v115);
+  v118 = v116;
+  goto b60;
+b59:;
+  v117 = true;
+  v118 = v117;
+  goto b60;
 b60:;
-  v122 = ((oc_str){ "expected an expression, found ", 30 });
-  v123 = main__mod_parser_fn_peek_tok(v0);
-  v124 = main__mod_parser_fn_describe_tok(v123);
-  v125 = oc_str_concat(v122, v124);
-  v139 = ((oc_str){ "E0102", 5 });
-  (void)main__mod_parser_fn_error_with(v0, v139, v125);
-  v127 = main__mod_parser_fn_bump(v0);
-  v128 = false;
-  v129 = main__mod_ast_fn_expr_bool(v128, v1);
+  if (v118) {
+    goto b61;
+  } else {
+    goto b63;
+  }
+b61:;
+  v119 = main__mod_parser_fn_bump(v0);
+  v120 = main__mod_parser_fn_parse_unary(v0);
+  v121 = (main__mod_ast_fn_ExprTag)18;
+  v123 = &((main__mod_ast_fn_Expr*)v120)->span;
+  v122 = *(main__mod_ast_fn_Span*)v123;
+  v124 = main__mod_ast_fn_span_merge(v1, v122);
+  v140 = main__mod_ast_fn_expr_base(v121, v124);
+  v141 = &((main__mod_ast_fn_Expr*)v140)->a;
+  *(main__mod_ast_fn_Expr**)v141 = v120;
   oc_root_pop(&__oc_rf);
-  return v129;
+  return v140;
+b63:;
+  v125 = ((oc_str){ "expected an expression, found ", 30 });
+  v126 = main__mod_parser_fn_peek_tok(v0);
+  v127 = main__mod_parser_fn_describe_tok(v126);
+  v128 = oc_str_concat(v125, v127);
+  v142 = ((oc_str){ "E0102", 5 });
+  (void)main__mod_parser_fn_error_with(v0, v142, v128);
+  v130 = main__mod_parser_fn_bump(v0);
+  v131 = false;
+  v132 = main__mod_ast_fn_expr_bool(v131, v1);
+  oc_root_pop(&__oc_rf);
+  return v132;
+}
+
+static main__mod_ast_fn_Expr* main__mod_parser_fn_parse_if_expr(main__mod_parser_fn_Parser* a0) {
+  main__mod_parser_fn_Parser* v0;
+  main__mod_ast_fn_Span v1;
+  main__mod_lexer_fn_TokenKind v2;
+  oc_str v3;
+  bool v4;
+  main__mod_ast_fn_Expr* v5;
+  memset((void*)&v2, 0, sizeof(v2));
+  memset((void*)&v3, 0, sizeof(v3));
+  v5 = 0;
+  oc_root_entry __oc_roots[4] = {
+    { (void*)&v0, OC_ROOT_REF },
+    { (void*)&v2, 506 },
+    { (void*)&v3, 7 },
+    { (void*)&v5, OC_ROOT_REF },
+  };
+  oc_root_frame __oc_rf;
+  oc_root_push(&__oc_rf, __oc_roots, 4);
+  v0 = a0;
+  v1 = main__mod_parser_fn_span(v0);
+  v2 = (main__mod_lexer_fn_TokenKind)19;
+  v3 = ((oc_str){ "`if`", 4 });
+  v4 = main__mod_parser_fn_expect(v0, v2, v3);
+  v5 = main__mod_parser_fn_parse_if_expr_after_keyword(v0, v1);
+  oc_root_pop(&__oc_rf);
+  return v5;
+}
+
+static main__mod_ast_fn_Expr* main__mod_parser_fn_parse_if_expr_after_keyword(main__mod_parser_fn_Parser* a0, main__mod_ast_fn_Span a1) {
+  main__mod_parser_fn_Parser* v0;
+  main__mod_ast_fn_Span v1;
+  main__mod_lexer_fn_TokenKind v2;
+  oc_str v3;
+  bool v4;
+  main__mod_ast_fn_Expr* v5;
+  main__mod_ast_fn_Expr* v6;
+  main__mod_lexer_fn_TokenKind v7;
+  main__mod_ast_fn_Span v8;
+  main__mod_lexer_fn_Token* v9;
+  main__mod_ast_fn_Expr* v10;
+  main__mod_lexer_fn_TokenKind v11;
+  main__mod_lexer_fn_Token* v12;
+  main__mod_lexer_fn_TokenKind v13;
+  oc_str v14;
+  bool v15;
+  oc_str v16;
+  int v17;
+  bool v18;
+  main__mod_ast_fn_Span v19;
+  main__mod_ast_fn_Span* v20;
+  main__mod_ast_fn_Expr* v21;
+  main__mod_ast_fn_Span v22;
+  main__mod_ast_fn_Span* v23;
+  main__mod_ast_fn_Span v24;
+  main__mod_ast_fn_Expr* v25;
+  main__mod_ast_fn_Expr* v26;
+  main__mod_ast_fn_Expr* v27;
+  main__mod_lexer_fn_TokenKind v28;
+  main__mod_lexer_fn_TokenKind* v29;
+  bool v30;
+  main__mod_lexer_fn_TokenKind v31;
+  main__mod_lexer_fn_TokenKind* v32;
+  bool v33;
+  main__mod_ast_fn_Expr* v34;
+  oc_str v35;
+  int v36;
+  memset((void*)&v2, 0, sizeof(v2));
+  memset((void*)&v3, 0, sizeof(v3));
+  v5 = 0;
+  v6 = 0;
+  memset((void*)&v7, 0, sizeof(v7));
+  v9 = 0;
+  v10 = 0;
+  memset((void*)&v11, 0, sizeof(v11));
+  v12 = 0;
+  memset((void*)&v13, 0, sizeof(v13));
+  memset((void*)&v14, 0, sizeof(v14));
+  memset((void*)&v16, 0, sizeof(v16));
+  v20 = 0;
+  v21 = 0;
+  v23 = 0;
+  v25 = 0;
+  v26 = 0;
+  v27 = 0;
+  memset((void*)&v28, 0, sizeof(v28));
+  v29 = 0;
+  memset((void*)&v31, 0, sizeof(v31));
+  v32 = 0;
+  v34 = 0;
+  memset((void*)&v35, 0, sizeof(v35));
+  oc_root_entry __oc_roots[25] = {
+    { (void*)&v0, OC_ROOT_REF },
+    { (void*)&v2, 506 },
+    { (void*)&v3, 7 },
+    { (void*)&v5, OC_ROOT_REF },
+    { (void*)&v6, OC_ROOT_REF },
+    { (void*)&v7, 506 },
+    { (void*)&v9, OC_ROOT_REF },
+    { (void*)&v10, OC_ROOT_REF },
+    { (void*)&v11, 506 },
+    { (void*)&v12, OC_ROOT_REF },
+    { (void*)&v13, 506 },
+    { (void*)&v14, 7 },
+    { (void*)&v16, 7 },
+    { (void*)&v20, OC_ROOT_REF },
+    { (void*)&v21, OC_ROOT_REF },
+    { (void*)&v23, OC_ROOT_REF },
+    { (void*)&v25, OC_ROOT_REF },
+    { (void*)&v26, OC_ROOT_REF },
+    { (void*)&v27, OC_ROOT_REF },
+    { (void*)&v28, 506 },
+    { (void*)&v29, OC_ROOT_REF },
+    { (void*)&v31, 506 },
+    { (void*)&v32, OC_ROOT_REF },
+    { (void*)&v34, OC_ROOT_REF },
+    { (void*)&v35, 7 },
+  };
+  oc_root_frame __oc_rf;
+  oc_root_push(&__oc_rf, __oc_roots, 25);
+  v0 = a0;
+  v1 = a1;
+  v26 = main__mod_parser_fn_parse_or(v0);
+  v2 = (main__mod_lexer_fn_TokenKind)80;
+  v3 = ((oc_str){ "`:`", 3 });
+  v4 = main__mod_parser_fn_expect(v0, v2, v3);
+  v27 = main__mod_parser_fn_parse_or(v0);
+  v6 = (main__mod_ast_fn_Expr*)0;
+  v5 = v6;
+  v7 = (main__mod_lexer_fn_TokenKind)20;
+  v29 = &((main__mod_parser_fn_Parser*)v0)->cur_kind;
+  v28 = *(main__mod_lexer_fn_TokenKind*)v29;
+  v30 = (v28 == v7);
+  if (v30) {
+    goto b1;
+  } else {
+    goto b2;
+  }
+b1:;
+  v8 = main__mod_parser_fn_span(v0);
+  v9 = main__mod_parser_fn_bump(v0);
+  v10 = main__mod_parser_fn_parse_if_expr_after_keyword(v0, v8);
+  v5 = v10;
+  goto b3;
+b2:;
+  v11 = (main__mod_lexer_fn_TokenKind)21;
+  v32 = &((main__mod_parser_fn_Parser*)v0)->cur_kind;
+  v31 = *(main__mod_lexer_fn_TokenKind*)v32;
+  v33 = (v31 == v11);
+  if (v33) {
+    goto b4;
+  } else {
+    goto b5;
+  }
+b3:;
+  v23 = &((main__mod_ast_fn_Expr*)v5)->span;
+  v22 = *(main__mod_ast_fn_Span*)v23;
+  v24 = main__mod_ast_fn_span_merge(v1, v22);
+  v25 = main__mod_ast_fn_expr_if(v26, v27, v5, v24);
+  oc_root_pop(&__oc_rf);
+  return v25;
+b4:;
+  v12 = main__mod_parser_fn_bump(v0);
+  v13 = (main__mod_lexer_fn_TokenKind)80;
+  v14 = ((oc_str){ "`:`", 3 });
+  v15 = main__mod_parser_fn_expect(v0, v13, v14);
+  v34 = main__mod_parser_fn_parse_or(v0);
+  v5 = v34;
+  goto b3;
+b5:;
+  v16 = ((oc_str){ "`if` expression requires `else`", 31 });
+  v35 = ((oc_str){ "E0102", 5 });
+  (void)main__mod_parser_fn_error_with(v0, v35, v16);
+  v18 = false;
+  v20 = &((main__mod_ast_fn_Expr*)v27)->span;
+  v19 = *(main__mod_ast_fn_Span*)v20;
+  v21 = main__mod_ast_fn_expr_bool(v18, v19);
+  v5 = v21;
+  goto b3;
+}
+
+static main__mod_ast_fn_Expr* main__mod_ast_fn_expr_bool(bool a0, main__mod_ast_fn_Span a1) {
+  bool v0;
+  main__mod_ast_fn_Span v1;
+  int32_t v2;
+  int32_t v3;
+  int32_t v4;
+  main__mod_ast_fn_ExprTag v5;
+  main__mod_ast_fn_Op v6;
+  main__mod_ast_fn_UnOp v7;
+  oc_str v8;
+  oc_str v9;
+  main__mod_ast_fn_Expr* v10;
+  main__mod_ast_fn_Expr* v11;
+  main__mod_ast_fn_Expr* v12;
+  oc_vec* v13;
+  main__mod_ast_fn_TypeExpr* v14;
+  int64_t v15;
+  double v16;
+  bool v17;
+  main__mod_ast_fn_Expr* v18;
+  memset((void*)&v5, 0, sizeof(v5));
+  memset((void*)&v6, 0, sizeof(v6));
+  memset((void*)&v7, 0, sizeof(v7));
+  memset((void*)&v8, 0, sizeof(v8));
+  memset((void*)&v9, 0, sizeof(v9));
+  v10 = 0;
+  v11 = 0;
+  v12 = 0;
+  v13 = 0;
+  v14 = 0;
+  v18 = 0;
+  oc_root_entry __oc_roots[11] = {
+    { (void*)&v5, 510 },
+    { (void*)&v6, 511 },
+    { (void*)&v7, 512 },
+    { (void*)&v8, 7 },
+    { (void*)&v9, 7 },
+    { (void*)&v10, OC_ROOT_REF },
+    { (void*)&v11, OC_ROOT_REF },
+    { (void*)&v12, OC_ROOT_REF },
+    { (void*)&v13, OC_ROOT_REF },
+    { (void*)&v14, OC_ROOT_REF },
+    { (void*)&v18, OC_ROOT_REF },
+  };
+  oc_root_frame __oc_rf;
+  oc_root_push(&__oc_rf, __oc_roots, 11);
+  v0 = a0;
+  v1 = a1;
+  v3 = (int32_t)0;
+  v2 = v3;
+  if (v0) {
+    goto b1;
+  } else {
+    goto b3;
+  }
+b1:;
+  v4 = (int32_t)1;
+  v2 = v4;
+  goto b3;
+b3:;
+  v5 = (main__mod_ast_fn_ExprTag)5;
+  v6 = (main__mod_ast_fn_Op)0;
+  v7 = (main__mod_ast_fn_UnOp)1;
+  v8 = ((oc_str){ "", 0 });
+  v9 = ((oc_str){ "", 0 });
+  v10 = (main__mod_ast_fn_Expr*)0;
+  v11 = (main__mod_ast_fn_Expr*)0;
+  v12 = (main__mod_ast_fn_Expr*)0;
+  v13 = (oc_vec*)0;
+  v14 = (main__mod_ast_fn_TypeExpr*)0;
+  v15 = (int64_t)0ll;
+  v16 = (double)0.0;
+  v17 = false;
+  v18 = (main__mod_ast_fn_Expr*)oc_alloc(58);
+  v18->tag = v5;
+  v18->op = v6;
+  v18->unop = v7;
+  v18->text = v8;
+  v18->text2 = v9;
+  v18->a = v10;
+  v18->b = v11;
+  v18->c = v12;
+  v18->list = v13;
+  v18->ty = v14;
+  v18->ival = v15;
+  v18->fval = v16;
+  v18->rval = v2;
+  v18->big = v17;
+  v18->span = v1;
+  oc_root_pop(&__oc_rf);
+  return v18;
+}
+
+static main__mod_ast_fn_Expr* main__mod_ast_fn_expr_if(main__mod_ast_fn_Expr* a0, main__mod_ast_fn_Expr* a1, main__mod_ast_fn_Expr* a2, main__mod_ast_fn_Span a3) {
+  main__mod_ast_fn_Expr* v0;
+  main__mod_ast_fn_Expr* v1;
+  main__mod_ast_fn_Expr* v2;
+  main__mod_ast_fn_Span v3;
+  main__mod_ast_fn_ExprTag v4;
+  main__mod_ast_fn_Expr* v5;
+  main__mod_ast_fn_Expr** v6;
+  main__mod_ast_fn_Expr** v7;
+  main__mod_ast_fn_Expr** v8;
+  memset((void*)&v4, 0, sizeof(v4));
+  v5 = 0;
+  v6 = 0;
+  v7 = 0;
+  v8 = 0;
+  oc_root_entry __oc_roots[8] = {
+    { (void*)&v0, OC_ROOT_REF },
+    { (void*)&v1, OC_ROOT_REF },
+    { (void*)&v2, OC_ROOT_REF },
+    { (void*)&v4, 510 },
+    { (void*)&v5, OC_ROOT_REF },
+    { (void*)&v6, OC_ROOT_REF },
+    { (void*)&v7, OC_ROOT_REF },
+    { (void*)&v8, OC_ROOT_REF },
+  };
+  oc_root_frame __oc_rf;
+  oc_root_push(&__oc_rf, __oc_roots, 8);
+  v0 = a0;
+  v1 = a1;
+  v2 = a2;
+  v3 = a3;
+  v4 = (main__mod_ast_fn_ExprTag)21;
+  v5 = main__mod_ast_fn_expr_base(v4, v3);
+  v6 = &((main__mod_ast_fn_Expr*)v5)->a;
+  *(main__mod_ast_fn_Expr**)v6 = v0;
+  v7 = &((main__mod_ast_fn_Expr*)v5)->b;
+  *(main__mod_ast_fn_Expr**)v7 = v1;
+  v8 = &((main__mod_ast_fn_Expr*)v5)->c;
+  *(main__mod_ast_fn_Expr**)v8 = v2;
+  oc_root_pop(&__oc_rf);
+  return v5;
 }
 
 static oc_str main__mod_parser_fn_parse_builtin_name(main__mod_parser_fn_Parser* a0) {
@@ -96556,99 +96898,6 @@ static main__mod_ast_fn_Expr* main__mod_ast_fn_expr_byte(int32_t a0, main__mod_a
   *(int32_t*)v4 = v0;
   oc_root_pop(&__oc_rf);
   return v3;
-}
-
-static main__mod_ast_fn_Expr* main__mod_ast_fn_expr_bool(bool a0, main__mod_ast_fn_Span a1) {
-  bool v0;
-  main__mod_ast_fn_Span v1;
-  int32_t v2;
-  int32_t v3;
-  int32_t v4;
-  main__mod_ast_fn_ExprTag v5;
-  main__mod_ast_fn_Op v6;
-  main__mod_ast_fn_UnOp v7;
-  oc_str v8;
-  oc_str v9;
-  main__mod_ast_fn_Expr* v10;
-  main__mod_ast_fn_Expr* v11;
-  main__mod_ast_fn_Expr* v12;
-  oc_vec* v13;
-  main__mod_ast_fn_TypeExpr* v14;
-  int64_t v15;
-  double v16;
-  bool v17;
-  main__mod_ast_fn_Expr* v18;
-  memset((void*)&v5, 0, sizeof(v5));
-  memset((void*)&v6, 0, sizeof(v6));
-  memset((void*)&v7, 0, sizeof(v7));
-  memset((void*)&v8, 0, sizeof(v8));
-  memset((void*)&v9, 0, sizeof(v9));
-  v10 = 0;
-  v11 = 0;
-  v12 = 0;
-  v13 = 0;
-  v14 = 0;
-  v18 = 0;
-  oc_root_entry __oc_roots[11] = {
-    { (void*)&v5, 510 },
-    { (void*)&v6, 511 },
-    { (void*)&v7, 512 },
-    { (void*)&v8, 7 },
-    { (void*)&v9, 7 },
-    { (void*)&v10, OC_ROOT_REF },
-    { (void*)&v11, OC_ROOT_REF },
-    { (void*)&v12, OC_ROOT_REF },
-    { (void*)&v13, OC_ROOT_REF },
-    { (void*)&v14, OC_ROOT_REF },
-    { (void*)&v18, OC_ROOT_REF },
-  };
-  oc_root_frame __oc_rf;
-  oc_root_push(&__oc_rf, __oc_roots, 11);
-  v0 = a0;
-  v1 = a1;
-  v3 = (int32_t)0;
-  v2 = v3;
-  if (v0) {
-    goto b1;
-  } else {
-    goto b3;
-  }
-b1:;
-  v4 = (int32_t)1;
-  v2 = v4;
-  goto b3;
-b3:;
-  v5 = (main__mod_ast_fn_ExprTag)5;
-  v6 = (main__mod_ast_fn_Op)0;
-  v7 = (main__mod_ast_fn_UnOp)1;
-  v8 = ((oc_str){ "", 0 });
-  v9 = ((oc_str){ "", 0 });
-  v10 = (main__mod_ast_fn_Expr*)0;
-  v11 = (main__mod_ast_fn_Expr*)0;
-  v12 = (main__mod_ast_fn_Expr*)0;
-  v13 = (oc_vec*)0;
-  v14 = (main__mod_ast_fn_TypeExpr*)0;
-  v15 = (int64_t)0ll;
-  v16 = (double)0.0;
-  v17 = false;
-  v18 = (main__mod_ast_fn_Expr*)oc_alloc(58);
-  v18->tag = v5;
-  v18->op = v6;
-  v18->unop = v7;
-  v18->text = v8;
-  v18->text2 = v9;
-  v18->a = v10;
-  v18->b = v11;
-  v18->c = v12;
-  v18->list = v13;
-  v18->ty = v14;
-  v18->ival = v15;
-  v18->fval = v16;
-  v18->rval = v2;
-  v18->big = v17;
-  v18->span = v1;
-  oc_root_pop(&__oc_rf);
-  return v18;
 }
 
 static main__mod_ast_fn_Expr* main__mod_ast_fn_expr_call(main__mod_ast_fn_Expr* a0, oc_vec* a1, main__mod_ast_fn_Span a2) {
@@ -119988,57 +120237,57 @@ static main__mod_display_fn_Node* main__mod_display_fn_expr_node(main__mod_ast_f
   main__mod_display_fn_Node* v378;
   int v379;
   oc_str v380;
-  oc_str v381;
-  oc_str v382;
-  oc_str v383;
-  oc_str v384;
+  main__mod_ast_fn_ExprTag v381;
+  main__mod_ast_fn_ExprTag* v382;
+  main__mod_ast_fn_ExprTag v383;
+  bool v384;
   oc_str v385;
-  oc_str v386;
-  main__mod_display_fn_Node* v387;
-  uintptr_t v388;
-  oc_vec* v389;
-  oc_str v390;
+  main__mod_ast_fn_Expr* v386;
+  main__mod_ast_fn_Expr** v387;
+  main__mod_display_fn_Node* v388;
+  main__mod_display_fn_Node* v389;
+  int v390;
   oc_str v391;
-  oc_str v392;
-  oc_str v393;
+  main__mod_ast_fn_Expr* v392;
+  main__mod_ast_fn_Expr** v393;
   main__mod_display_fn_Node* v394;
-  uintptr_t v395;
-  oc_vec* v396;
+  main__mod_display_fn_Node* v395;
+  int v396;
   oc_str v397;
-  oc_str v398;
-  oc_str v399;
-  oc_str v400;
+  main__mod_ast_fn_Expr* v398;
+  main__mod_ast_fn_Expr** v399;
+  main__mod_display_fn_Node* v400;
   main__mod_display_fn_Node* v401;
-  uintptr_t v402;
-  oc_vec* v403;
+  int v402;
+  oc_str v403;
   oc_str v404;
   oc_str v405;
   oc_str v406;
   oc_str v407;
-  main__mod_display_fn_Node* v408;
-  uintptr_t v409;
-  oc_vec* v410;
-  oc_str v411;
-  oc_str v412;
+  oc_str v408;
+  oc_str v409;
+  main__mod_display_fn_Node* v410;
+  uintptr_t v411;
+  oc_vec* v412;
   oc_str v413;
   oc_str v414;
-  main__mod_display_fn_Node* v415;
-  uintptr_t v416;
-  oc_vec* v417;
-  oc_str v418;
-  oc_str v419;
+  oc_str v415;
+  oc_str v416;
+  main__mod_display_fn_Node* v417;
+  uintptr_t v418;
+  oc_vec* v419;
   oc_str v420;
   oc_str v421;
-  main__mod_display_fn_Node* v422;
-  uintptr_t v423;
-  oc_vec* v424;
-  oc_str v425;
-  oc_str v426;
+  oc_str v422;
+  oc_str v423;
+  main__mod_display_fn_Node* v424;
+  uintptr_t v425;
+  oc_vec* v426;
   oc_str v427;
   oc_str v428;
-  main__mod_display_fn_Node* v429;
-  uintptr_t v430;
-  oc_vec* v431;
+  oc_str v429;
+  oc_str v430;
+  main__mod_display_fn_Node* v431;
   uintptr_t v432;
   oc_vec* v433;
   oc_str v434;
@@ -120053,87 +120302,115 @@ static main__mod_display_fn_Node* main__mod_display_fn_expr_node(main__mod_ast_f
   oc_str v443;
   oc_str v444;
   main__mod_display_fn_Node* v445;
-  oc_str v446;
-  oc_str v447;
-  uintptr_t v448;
-  oc_vec* v449;
-  main__mod_display_fn_Node* v450;
+  uintptr_t v446;
+  oc_vec* v447;
+  oc_str v448;
+  oc_str v449;
+  oc_str v450;
   oc_str v451;
-  uintptr_t v452;
-  oc_vec* v453;
-  oc_str v454;
-  oc_str v455;
-  main__mod_display_fn_Node* v456;
-  uintptr_t v457;
-  oc_vec* v458;
+  main__mod_display_fn_Node* v452;
+  uintptr_t v453;
+  oc_vec* v454;
+  uintptr_t v455;
+  oc_vec* v456;
+  oc_str v457;
+  oc_str v458;
   oc_str v459;
   oc_str v460;
-  oc_str v461;
-  oc_str v462;
-  main__mod_display_fn_Node* v463;
-  uintptr_t v464;
-  oc_vec* v465;
+  main__mod_display_fn_Node* v461;
+  uintptr_t v462;
+  oc_vec* v463;
+  oc_str v464;
+  oc_str v465;
   oc_str v466;
   oc_str v467;
   main__mod_display_fn_Node* v468;
-  uintptr_t v469;
-  oc_vec* v470;
-  oc_str v471;
-  oc_str v472;
+  oc_str v469;
+  oc_str v470;
+  uintptr_t v471;
+  oc_vec* v472;
   main__mod_display_fn_Node* v473;
   oc_str v474;
-  oc_str v475;
-  uintptr_t v476;
-  oc_vec* v477;
-  main__mod_display_fn_Node* v478;
-  oc_str v479;
+  uintptr_t v475;
+  oc_vec* v476;
+  oc_str v477;
+  oc_str v478;
+  main__mod_display_fn_Node* v479;
   uintptr_t v480;
   oc_vec* v481;
   oc_str v482;
   oc_str v483;
   oc_str v484;
-  main__mod_display_fn_Node* v485;
-  oc_str v486;
-  oc_str v487;
-  uintptr_t v488;
-  oc_vec* v489;
-  main__mod_display_fn_Node* v490;
-  oc_str v491;
+  oc_str v485;
+  main__mod_display_fn_Node* v486;
+  uintptr_t v487;
+  oc_vec* v488;
+  oc_str v489;
+  oc_str v490;
+  main__mod_display_fn_Node* v491;
   uintptr_t v492;
   oc_vec* v493;
   oc_str v494;
   oc_str v495;
-  oc_str v496;
+  main__mod_display_fn_Node* v496;
   oc_str v497;
-  main__mod_display_fn_Node* v498;
+  oc_str v498;
   uintptr_t v499;
   oc_vec* v500;
-  oc_str v501;
+  main__mod_display_fn_Node* v501;
   oc_str v502;
-  main__mod_display_fn_Node* v503;
-  uintptr_t v504;
-  oc_vec* v505;
+  uintptr_t v503;
+  oc_vec* v504;
+  oc_str v505;
   oc_str v506;
   oc_str v507;
   main__mod_display_fn_Node* v508;
-  uintptr_t v509;
-  oc_vec* v510;
-  oc_str v511;
-  oc_str v512;
+  oc_str v509;
+  oc_str v510;
+  uintptr_t v511;
+  oc_vec* v512;
   main__mod_display_fn_Node* v513;
-  uintptr_t v514;
-  oc_vec* v515;
-  oc_str v516;
+  oc_str v514;
+  uintptr_t v515;
+  oc_vec* v516;
   oc_str v517;
-  main__mod_display_fn_Node* v518;
-  uintptr_t v519;
-  oc_vec* v520;
-  oc_str v521;
-  oc_str v522;
-  main__mod_display_fn_Node* v523;
-  main__mod_display_fn_Node* v524;
-  uintptr_t v525;
-  oc_vec* v526;
+  oc_str v518;
+  oc_str v519;
+  oc_str v520;
+  main__mod_display_fn_Node* v521;
+  uintptr_t v522;
+  oc_vec* v523;
+  oc_str v524;
+  oc_str v525;
+  main__mod_display_fn_Node* v526;
+  uintptr_t v527;
+  oc_vec* v528;
+  oc_str v529;
+  oc_str v530;
+  main__mod_display_fn_Node* v531;
+  uintptr_t v532;
+  oc_vec* v533;
+  oc_str v534;
+  oc_str v535;
+  main__mod_display_fn_Node* v536;
+  uintptr_t v537;
+  oc_vec* v538;
+  oc_str v539;
+  oc_str v540;
+  main__mod_display_fn_Node* v541;
+  uintptr_t v542;
+  oc_vec* v543;
+  oc_str v544;
+  oc_str v545;
+  main__mod_display_fn_Node* v546;
+  uintptr_t v547;
+  oc_vec* v548;
+  oc_str v549;
+  oc_str v550;
+  main__mod_display_fn_Node* v551;
+  main__mod_display_fn_Node* v552;
+  uintptr_t v553;
+  oc_vec* v554;
   memset((void*)&v2, 0, sizeof(v2));
   v3 = 0;
   memset((void*)&v4, 0, sizeof(v4));
@@ -120423,48 +120700,48 @@ static main__mod_display_fn_Node* main__mod_display_fn_expr_node(main__mod_ast_f
   v378 = 0;
   memset((void*)&v380, 0, sizeof(v380));
   memset((void*)&v381, 0, sizeof(v381));
-  memset((void*)&v382, 0, sizeof(v382));
+  v382 = 0;
   memset((void*)&v383, 0, sizeof(v383));
-  memset((void*)&v384, 0, sizeof(v384));
   memset((void*)&v385, 0, sizeof(v385));
-  memset((void*)&v386, 0, sizeof(v386));
+  v386 = 0;
   v387 = 0;
+  v388 = 0;
   v389 = 0;
-  memset((void*)&v390, 0, sizeof(v390));
   memset((void*)&v391, 0, sizeof(v391));
-  memset((void*)&v392, 0, sizeof(v392));
-  memset((void*)&v393, 0, sizeof(v393));
+  v392 = 0;
+  v393 = 0;
   v394 = 0;
-  v396 = 0;
+  v395 = 0;
   memset((void*)&v397, 0, sizeof(v397));
-  memset((void*)&v398, 0, sizeof(v398));
-  memset((void*)&v399, 0, sizeof(v399));
-  memset((void*)&v400, 0, sizeof(v400));
+  v398 = 0;
+  v399 = 0;
+  v400 = 0;
   v401 = 0;
-  v403 = 0;
+  memset((void*)&v403, 0, sizeof(v403));
   memset((void*)&v404, 0, sizeof(v404));
   memset((void*)&v405, 0, sizeof(v405));
   memset((void*)&v406, 0, sizeof(v406));
   memset((void*)&v407, 0, sizeof(v407));
-  v408 = 0;
+  memset((void*)&v408, 0, sizeof(v408));
+  memset((void*)&v409, 0, sizeof(v409));
   v410 = 0;
-  memset((void*)&v411, 0, sizeof(v411));
-  memset((void*)&v412, 0, sizeof(v412));
+  v412 = 0;
   memset((void*)&v413, 0, sizeof(v413));
   memset((void*)&v414, 0, sizeof(v414));
-  v415 = 0;
+  memset((void*)&v415, 0, sizeof(v415));
+  memset((void*)&v416, 0, sizeof(v416));
   v417 = 0;
-  memset((void*)&v418, 0, sizeof(v418));
-  memset((void*)&v419, 0, sizeof(v419));
+  v419 = 0;
   memset((void*)&v420, 0, sizeof(v420));
   memset((void*)&v421, 0, sizeof(v421));
-  v422 = 0;
+  memset((void*)&v422, 0, sizeof(v422));
+  memset((void*)&v423, 0, sizeof(v423));
   v424 = 0;
-  memset((void*)&v425, 0, sizeof(v425));
-  memset((void*)&v426, 0, sizeof(v426));
+  v426 = 0;
   memset((void*)&v427, 0, sizeof(v427));
   memset((void*)&v428, 0, sizeof(v428));
-  v429 = 0;
+  memset((void*)&v429, 0, sizeof(v429));
+  memset((void*)&v430, 0, sizeof(v430));
   v431 = 0;
   v433 = 0;
   memset((void*)&v434, 0, sizeof(v434));
@@ -120478,73 +120755,96 @@ static main__mod_display_fn_Node* main__mod_display_fn_expr_node(main__mod_ast_f
   memset((void*)&v443, 0, sizeof(v443));
   memset((void*)&v444, 0, sizeof(v444));
   v445 = 0;
-  memset((void*)&v446, 0, sizeof(v446));
-  memset((void*)&v447, 0, sizeof(v447));
-  v449 = 0;
-  v450 = 0;
+  v447 = 0;
+  memset((void*)&v448, 0, sizeof(v448));
+  memset((void*)&v449, 0, sizeof(v449));
+  memset((void*)&v450, 0, sizeof(v450));
   memset((void*)&v451, 0, sizeof(v451));
-  v453 = 0;
-  memset((void*)&v454, 0, sizeof(v454));
-  memset((void*)&v455, 0, sizeof(v455));
+  v452 = 0;
+  v454 = 0;
   v456 = 0;
-  v458 = 0;
+  memset((void*)&v457, 0, sizeof(v457));
+  memset((void*)&v458, 0, sizeof(v458));
   memset((void*)&v459, 0, sizeof(v459));
   memset((void*)&v460, 0, sizeof(v460));
-  memset((void*)&v461, 0, sizeof(v461));
-  memset((void*)&v462, 0, sizeof(v462));
+  v461 = 0;
   v463 = 0;
-  v465 = 0;
+  memset((void*)&v464, 0, sizeof(v464));
+  memset((void*)&v465, 0, sizeof(v465));
   memset((void*)&v466, 0, sizeof(v466));
   memset((void*)&v467, 0, sizeof(v467));
   v468 = 0;
-  v470 = 0;
-  memset((void*)&v471, 0, sizeof(v471));
-  memset((void*)&v472, 0, sizeof(v472));
+  memset((void*)&v469, 0, sizeof(v469));
+  memset((void*)&v470, 0, sizeof(v470));
+  v472 = 0;
   v473 = 0;
   memset((void*)&v474, 0, sizeof(v474));
-  memset((void*)&v475, 0, sizeof(v475));
-  v477 = 0;
-  v478 = 0;
-  memset((void*)&v479, 0, sizeof(v479));
+  v476 = 0;
+  memset((void*)&v477, 0, sizeof(v477));
+  memset((void*)&v478, 0, sizeof(v478));
+  v479 = 0;
   v481 = 0;
   memset((void*)&v482, 0, sizeof(v482));
   memset((void*)&v483, 0, sizeof(v483));
   memset((void*)&v484, 0, sizeof(v484));
-  v485 = 0;
-  memset((void*)&v486, 0, sizeof(v486));
-  memset((void*)&v487, 0, sizeof(v487));
-  v489 = 0;
-  v490 = 0;
-  memset((void*)&v491, 0, sizeof(v491));
+  memset((void*)&v485, 0, sizeof(v485));
+  v486 = 0;
+  v488 = 0;
+  memset((void*)&v489, 0, sizeof(v489));
+  memset((void*)&v490, 0, sizeof(v490));
+  v491 = 0;
   v493 = 0;
   memset((void*)&v494, 0, sizeof(v494));
   memset((void*)&v495, 0, sizeof(v495));
-  memset((void*)&v496, 0, sizeof(v496));
+  v496 = 0;
   memset((void*)&v497, 0, sizeof(v497));
-  v498 = 0;
+  memset((void*)&v498, 0, sizeof(v498));
   v500 = 0;
-  memset((void*)&v501, 0, sizeof(v501));
+  v501 = 0;
   memset((void*)&v502, 0, sizeof(v502));
-  v503 = 0;
-  v505 = 0;
+  v504 = 0;
+  memset((void*)&v505, 0, sizeof(v505));
   memset((void*)&v506, 0, sizeof(v506));
   memset((void*)&v507, 0, sizeof(v507));
   v508 = 0;
-  v510 = 0;
-  memset((void*)&v511, 0, sizeof(v511));
-  memset((void*)&v512, 0, sizeof(v512));
+  memset((void*)&v509, 0, sizeof(v509));
+  memset((void*)&v510, 0, sizeof(v510));
+  v512 = 0;
   v513 = 0;
-  v515 = 0;
-  memset((void*)&v516, 0, sizeof(v516));
+  memset((void*)&v514, 0, sizeof(v514));
+  v516 = 0;
   memset((void*)&v517, 0, sizeof(v517));
-  v518 = 0;
-  v520 = 0;
-  memset((void*)&v521, 0, sizeof(v521));
-  memset((void*)&v522, 0, sizeof(v522));
+  memset((void*)&v518, 0, sizeof(v518));
+  memset((void*)&v519, 0, sizeof(v519));
+  memset((void*)&v520, 0, sizeof(v520));
+  v521 = 0;
   v523 = 0;
-  v524 = 0;
+  memset((void*)&v524, 0, sizeof(v524));
+  memset((void*)&v525, 0, sizeof(v525));
   v526 = 0;
-  oc_root_entry __oc_roots[411] = {
+  v528 = 0;
+  memset((void*)&v529, 0, sizeof(v529));
+  memset((void*)&v530, 0, sizeof(v530));
+  v531 = 0;
+  v533 = 0;
+  memset((void*)&v534, 0, sizeof(v534));
+  memset((void*)&v535, 0, sizeof(v535));
+  v536 = 0;
+  v538 = 0;
+  memset((void*)&v539, 0, sizeof(v539));
+  memset((void*)&v540, 0, sizeof(v540));
+  v541 = 0;
+  v543 = 0;
+  memset((void*)&v544, 0, sizeof(v544));
+  memset((void*)&v545, 0, sizeof(v545));
+  v546 = 0;
+  v548 = 0;
+  memset((void*)&v549, 0, sizeof(v549));
+  memset((void*)&v550, 0, sizeof(v550));
+  v551 = 0;
+  v552 = 0;
+  v554 = 0;
+  oc_root_entry __oc_roots[434] = {
     { (void*)&v0, OC_ROOT_REF },
     { (void*)&v2, 510 },
     { (void*)&v3, OC_ROOT_REF },
@@ -120834,49 +121134,49 @@ static main__mod_display_fn_Node* main__mod_display_fn_expr_node(main__mod_ast_f
     { (void*)&v377, OC_ROOT_REF },
     { (void*)&v378, OC_ROOT_REF },
     { (void*)&v380, 7 },
-    { (void*)&v381, 7 },
-    { (void*)&v382, 7 },
-    { (void*)&v383, 7 },
-    { (void*)&v384, 7 },
+    { (void*)&v381, 510 },
+    { (void*)&v382, OC_ROOT_REF },
+    { (void*)&v383, 510 },
     { (void*)&v385, 7 },
-    { (void*)&v386, 7 },
+    { (void*)&v386, OC_ROOT_REF },
     { (void*)&v387, OC_ROOT_REF },
+    { (void*)&v388, OC_ROOT_REF },
     { (void*)&v389, OC_ROOT_REF },
-    { (void*)&v390, 7 },
     { (void*)&v391, 7 },
-    { (void*)&v392, 7 },
-    { (void*)&v393, 7 },
+    { (void*)&v392, OC_ROOT_REF },
+    { (void*)&v393, OC_ROOT_REF },
     { (void*)&v394, OC_ROOT_REF },
-    { (void*)&v396, OC_ROOT_REF },
+    { (void*)&v395, OC_ROOT_REF },
     { (void*)&v397, 7 },
-    { (void*)&v398, 7 },
-    { (void*)&v399, 7 },
-    { (void*)&v400, 7 },
+    { (void*)&v398, OC_ROOT_REF },
+    { (void*)&v399, OC_ROOT_REF },
+    { (void*)&v400, OC_ROOT_REF },
     { (void*)&v401, OC_ROOT_REF },
-    { (void*)&v403, OC_ROOT_REF },
+    { (void*)&v403, 7 },
     { (void*)&v404, 7 },
     { (void*)&v405, 7 },
     { (void*)&v406, 7 },
     { (void*)&v407, 7 },
-    { (void*)&v408, OC_ROOT_REF },
+    { (void*)&v408, 7 },
+    { (void*)&v409, 7 },
     { (void*)&v410, OC_ROOT_REF },
-    { (void*)&v411, 7 },
-    { (void*)&v412, 7 },
+    { (void*)&v412, OC_ROOT_REF },
     { (void*)&v413, 7 },
     { (void*)&v414, 7 },
-    { (void*)&v415, OC_ROOT_REF },
+    { (void*)&v415, 7 },
+    { (void*)&v416, 7 },
     { (void*)&v417, OC_ROOT_REF },
-    { (void*)&v418, 7 },
-    { (void*)&v419, 7 },
+    { (void*)&v419, OC_ROOT_REF },
     { (void*)&v420, 7 },
     { (void*)&v421, 7 },
-    { (void*)&v422, OC_ROOT_REF },
+    { (void*)&v422, 7 },
+    { (void*)&v423, 7 },
     { (void*)&v424, OC_ROOT_REF },
-    { (void*)&v425, 7 },
-    { (void*)&v426, 7 },
+    { (void*)&v426, OC_ROOT_REF },
     { (void*)&v427, 7 },
     { (void*)&v428, 7 },
-    { (void*)&v429, OC_ROOT_REF },
+    { (void*)&v429, 7 },
+    { (void*)&v430, 7 },
     { (void*)&v431, OC_ROOT_REF },
     { (void*)&v433, OC_ROOT_REF },
     { (void*)&v434, 7 },
@@ -120890,75 +121190,98 @@ static main__mod_display_fn_Node* main__mod_display_fn_expr_node(main__mod_ast_f
     { (void*)&v443, 7 },
     { (void*)&v444, 7 },
     { (void*)&v445, OC_ROOT_REF },
-    { (void*)&v446, 7 },
-    { (void*)&v447, 7 },
-    { (void*)&v449, OC_ROOT_REF },
-    { (void*)&v450, OC_ROOT_REF },
+    { (void*)&v447, OC_ROOT_REF },
+    { (void*)&v448, 7 },
+    { (void*)&v449, 7 },
+    { (void*)&v450, 7 },
     { (void*)&v451, 7 },
-    { (void*)&v453, OC_ROOT_REF },
-    { (void*)&v454, 7 },
-    { (void*)&v455, 7 },
+    { (void*)&v452, OC_ROOT_REF },
+    { (void*)&v454, OC_ROOT_REF },
     { (void*)&v456, OC_ROOT_REF },
-    { (void*)&v458, OC_ROOT_REF },
+    { (void*)&v457, 7 },
+    { (void*)&v458, 7 },
     { (void*)&v459, 7 },
     { (void*)&v460, 7 },
-    { (void*)&v461, 7 },
-    { (void*)&v462, 7 },
+    { (void*)&v461, OC_ROOT_REF },
     { (void*)&v463, OC_ROOT_REF },
-    { (void*)&v465, OC_ROOT_REF },
+    { (void*)&v464, 7 },
+    { (void*)&v465, 7 },
     { (void*)&v466, 7 },
     { (void*)&v467, 7 },
     { (void*)&v468, OC_ROOT_REF },
-    { (void*)&v470, OC_ROOT_REF },
-    { (void*)&v471, 7 },
-    { (void*)&v472, 7 },
+    { (void*)&v469, 7 },
+    { (void*)&v470, 7 },
+    { (void*)&v472, OC_ROOT_REF },
     { (void*)&v473, OC_ROOT_REF },
     { (void*)&v474, 7 },
-    { (void*)&v475, 7 },
-    { (void*)&v477, OC_ROOT_REF },
-    { (void*)&v478, OC_ROOT_REF },
-    { (void*)&v479, 7 },
+    { (void*)&v476, OC_ROOT_REF },
+    { (void*)&v477, 7 },
+    { (void*)&v478, 7 },
+    { (void*)&v479, OC_ROOT_REF },
     { (void*)&v481, OC_ROOT_REF },
     { (void*)&v482, 7 },
     { (void*)&v483, 7 },
     { (void*)&v484, 7 },
-    { (void*)&v485, OC_ROOT_REF },
-    { (void*)&v486, 7 },
-    { (void*)&v487, 7 },
-    { (void*)&v489, OC_ROOT_REF },
-    { (void*)&v490, OC_ROOT_REF },
-    { (void*)&v491, 7 },
+    { (void*)&v485, 7 },
+    { (void*)&v486, OC_ROOT_REF },
+    { (void*)&v488, OC_ROOT_REF },
+    { (void*)&v489, 7 },
+    { (void*)&v490, 7 },
+    { (void*)&v491, OC_ROOT_REF },
     { (void*)&v493, OC_ROOT_REF },
     { (void*)&v494, 7 },
     { (void*)&v495, 7 },
-    { (void*)&v496, 7 },
+    { (void*)&v496, OC_ROOT_REF },
     { (void*)&v497, 7 },
-    { (void*)&v498, OC_ROOT_REF },
+    { (void*)&v498, 7 },
     { (void*)&v500, OC_ROOT_REF },
-    { (void*)&v501, 7 },
+    { (void*)&v501, OC_ROOT_REF },
     { (void*)&v502, 7 },
-    { (void*)&v503, OC_ROOT_REF },
-    { (void*)&v505, OC_ROOT_REF },
+    { (void*)&v504, OC_ROOT_REF },
+    { (void*)&v505, 7 },
     { (void*)&v506, 7 },
     { (void*)&v507, 7 },
     { (void*)&v508, OC_ROOT_REF },
-    { (void*)&v510, OC_ROOT_REF },
-    { (void*)&v511, 7 },
-    { (void*)&v512, 7 },
+    { (void*)&v509, 7 },
+    { (void*)&v510, 7 },
+    { (void*)&v512, OC_ROOT_REF },
     { (void*)&v513, OC_ROOT_REF },
-    { (void*)&v515, OC_ROOT_REF },
-    { (void*)&v516, 7 },
+    { (void*)&v514, 7 },
+    { (void*)&v516, OC_ROOT_REF },
     { (void*)&v517, 7 },
-    { (void*)&v518, OC_ROOT_REF },
-    { (void*)&v520, OC_ROOT_REF },
-    { (void*)&v521, 7 },
-    { (void*)&v522, 7 },
+    { (void*)&v518, 7 },
+    { (void*)&v519, 7 },
+    { (void*)&v520, 7 },
+    { (void*)&v521, OC_ROOT_REF },
     { (void*)&v523, OC_ROOT_REF },
-    { (void*)&v524, OC_ROOT_REF },
+    { (void*)&v524, 7 },
+    { (void*)&v525, 7 },
     { (void*)&v526, OC_ROOT_REF },
+    { (void*)&v528, OC_ROOT_REF },
+    { (void*)&v529, 7 },
+    { (void*)&v530, 7 },
+    { (void*)&v531, OC_ROOT_REF },
+    { (void*)&v533, OC_ROOT_REF },
+    { (void*)&v534, 7 },
+    { (void*)&v535, 7 },
+    { (void*)&v536, OC_ROOT_REF },
+    { (void*)&v538, OC_ROOT_REF },
+    { (void*)&v539, 7 },
+    { (void*)&v540, 7 },
+    { (void*)&v541, OC_ROOT_REF },
+    { (void*)&v543, OC_ROOT_REF },
+    { (void*)&v544, 7 },
+    { (void*)&v545, 7 },
+    { (void*)&v546, OC_ROOT_REF },
+    { (void*)&v548, OC_ROOT_REF },
+    { (void*)&v549, 7 },
+    { (void*)&v550, 7 },
+    { (void*)&v551, OC_ROOT_REF },
+    { (void*)&v552, OC_ROOT_REF },
+    { (void*)&v554, OC_ROOT_REF },
   };
   oc_root_frame __oc_rf;
-  oc_root_push(&__oc_rf, __oc_roots, 411);
+  oc_root_push(&__oc_rf, __oc_roots, 434);
   v0 = a0;
   v1 = a1;
   v3 = &((main__mod_ast_fn_Expr*)v0)->tag;
@@ -120973,8 +121296,8 @@ static main__mod_display_fn_Node* main__mod_display_fn_expr_node(main__mod_ast_f
 b1:;
   v8 = &((main__mod_ast_fn_Expr*)v0)->ival;
   v7 = *(int64_t*)v8;
-  v382 = main__mod_util_fn_format_i64(v7);
-  v6 = v382;
+  v405 = main__mod_util_fn_format_i64(v7);
+  v6 = v405;
   v10 = &((main__mod_ast_fn_Expr*)v0)->text2;
   v9 = *(oc_str*)v10;
   v11 = ((oc_str){ "", 0 });
@@ -121012,20 +121335,20 @@ b5:;
   }
 b6:;
   v24 = ((oc_str){ "int", 3 });
-  v383 = ((oc_str){ "\x1b[94m", 5 });
-  v384 = main__mod_display_fn_paint(v1, v383, v24);
+  v406 = ((oc_str){ "\x1b[94m", 5 });
+  v407 = main__mod_display_fn_paint(v1, v406, v24);
   v25 = ((oc_str){ " ", 1 });
-  v26 = oc_str_concat(v384, v25);
-  v385 = ((oc_str){ "\x1b[32m", 5 });
-  v386 = main__mod_display_fn_paint(v1, v385, v6);
-  v27 = oc_str_concat(v26, v386);
-  v388 = (uintptr_t)0;
-  v389 = oc_vec_new(sizeof(main__mod_display_fn_Node*), 834, v388);
-  v387 = (main__mod_display_fn_Node*)oc_alloc(77);
-  v387->text = v27;
-  v387->children = v389;
+  v26 = oc_str_concat(v407, v25);
+  v408 = ((oc_str){ "\x1b[32m", 5 });
+  v409 = main__mod_display_fn_paint(v1, v408, v6);
+  v27 = oc_str_concat(v26, v409);
+  v411 = (uintptr_t)0;
+  v412 = oc_vec_new(sizeof(main__mod_display_fn_Node*), 834, v411);
+  v410 = (main__mod_display_fn_Node*)oc_alloc(77);
+  v410->text = v27;
+  v410->children = v412;
   oc_root_pop(&__oc_rf);
-  return v387;
+  return v410;
 b7:;
   v21 = &((main__mod_ast_fn_Expr*)v0)->ival;
   v20 = *(int64_t*)v21;
@@ -121035,23 +121358,23 @@ b7:;
   goto b6;
 b10:;
   v32 = ((oc_str){ "float", 5 });
-  v390 = ((oc_str){ "\x1b[94m", 5 });
-  v391 = main__mod_display_fn_paint(v1, v390, v32);
+  v413 = ((oc_str){ "\x1b[94m", 5 });
+  v414 = main__mod_display_fn_paint(v1, v413, v32);
   v33 = ((oc_str){ " ", 1 });
-  v34 = oc_str_concat(v391, v33);
+  v34 = oc_str_concat(v414, v33);
   v36 = &((main__mod_ast_fn_Expr*)v0)->fval;
   v35 = *(double*)v36;
   v37 = main__mod_display_fn_debug_float(v35);
-  v392 = ((oc_str){ "\x1b[32m", 5 });
-  v393 = main__mod_display_fn_paint(v1, v392, v37);
-  v38 = oc_str_concat(v34, v393);
-  v395 = (uintptr_t)0;
-  v396 = oc_vec_new(sizeof(main__mod_display_fn_Node*), 834, v395);
-  v394 = (main__mod_display_fn_Node*)oc_alloc(77);
-  v394->text = v38;
-  v394->children = v396;
+  v415 = ((oc_str){ "\x1b[32m", 5 });
+  v416 = main__mod_display_fn_paint(v1, v415, v37);
+  v38 = oc_str_concat(v34, v416);
+  v418 = (uintptr_t)0;
+  v419 = oc_vec_new(sizeof(main__mod_display_fn_Node*), 834, v418);
+  v417 = (main__mod_display_fn_Node*)oc_alloc(77);
+  v417->text = v38;
+  v417->children = v419;
   oc_root_pop(&__oc_rf);
-  return v394;
+  return v417;
 b12:;
   v40 = &((main__mod_ast_fn_Expr*)v0)->tag;
   v39 = *(main__mod_ast_fn_ExprTag*)v40;
@@ -121064,23 +121387,23 @@ b12:;
   }
 b13:;
   v43 = ((oc_str){ "str", 3 });
-  v397 = ((oc_str){ "\x1b[94m", 5 });
-  v398 = main__mod_display_fn_paint(v1, v397, v43);
+  v420 = ((oc_str){ "\x1b[94m", 5 });
+  v421 = main__mod_display_fn_paint(v1, v420, v43);
   v44 = ((oc_str){ " ", 1 });
-  v45 = oc_str_concat(v398, v44);
+  v45 = oc_str_concat(v421, v44);
   v47 = &((main__mod_ast_fn_Expr*)v0)->text;
   v46 = *(oc_str*)v47;
   v48 = main__mod_display_fn_debug_str(v46);
-  v399 = ((oc_str){ "\x1b[32m", 5 });
-  v400 = main__mod_display_fn_paint(v1, v399, v48);
-  v49 = oc_str_concat(v45, v400);
-  v402 = (uintptr_t)0;
-  v403 = oc_vec_new(sizeof(main__mod_display_fn_Node*), 834, v402);
-  v401 = (main__mod_display_fn_Node*)oc_alloc(77);
-  v401->text = v49;
-  v401->children = v403;
+  v422 = ((oc_str){ "\x1b[32m", 5 });
+  v423 = main__mod_display_fn_paint(v1, v422, v48);
+  v49 = oc_str_concat(v45, v423);
+  v425 = (uintptr_t)0;
+  v426 = oc_vec_new(sizeof(main__mod_display_fn_Node*), 834, v425);
+  v424 = (main__mod_display_fn_Node*)oc_alloc(77);
+  v424->text = v49;
+  v424->children = v426;
   oc_root_pop(&__oc_rf);
-  return v401;
+  return v424;
 b15:;
   v51 = &((main__mod_ast_fn_Expr*)v0)->tag;
   v50 = *(main__mod_ast_fn_ExprTag*)v51;
@@ -121093,25 +121416,25 @@ b15:;
   }
 b16:;
   v54 = ((oc_str){ "rune", 4 });
-  v404 = ((oc_str){ "\x1b[94m", 5 });
-  v405 = main__mod_display_fn_paint(v1, v404, v54);
+  v427 = ((oc_str){ "\x1b[94m", 5 });
+  v428 = main__mod_display_fn_paint(v1, v427, v54);
   v55 = ((oc_str){ " ", 1 });
-  v56 = oc_str_concat(v405, v55);
+  v56 = oc_str_concat(v428, v55);
   v57 = ((oc_str){ "U+", 2 });
   v59 = &((main__mod_ast_fn_Expr*)v0)->rval;
   v58 = *(int32_t*)v59;
   v60 = main__mod_display_fn_hex4(v58);
   v61 = oc_str_concat(v57, v60);
-  v406 = ((oc_str){ "\x1b[32m", 5 });
-  v407 = main__mod_display_fn_paint(v1, v406, v61);
-  v62 = oc_str_concat(v56, v407);
-  v409 = (uintptr_t)0;
-  v410 = oc_vec_new(sizeof(main__mod_display_fn_Node*), 834, v409);
-  v408 = (main__mod_display_fn_Node*)oc_alloc(77);
-  v408->text = v62;
-  v408->children = v410;
+  v429 = ((oc_str){ "\x1b[32m", 5 });
+  v430 = main__mod_display_fn_paint(v1, v429, v61);
+  v62 = oc_str_concat(v56, v430);
+  v432 = (uintptr_t)0;
+  v433 = oc_vec_new(sizeof(main__mod_display_fn_Node*), 834, v432);
+  v431 = (main__mod_display_fn_Node*)oc_alloc(77);
+  v431->text = v62;
+  v431->children = v433;
   oc_root_pop(&__oc_rf);
-  return v408;
+  return v431;
 b18:;
   v64 = &((main__mod_ast_fn_Expr*)v0)->tag;
   v63 = *(main__mod_ast_fn_ExprTag*)v64;
@@ -121124,23 +121447,23 @@ b18:;
   }
 b19:;
   v67 = ((oc_str){ "byte", 4 });
-  v411 = ((oc_str){ "\x1b[94m", 5 });
-  v412 = main__mod_display_fn_paint(v1, v411, v67);
+  v434 = ((oc_str){ "\x1b[94m", 5 });
+  v435 = main__mod_display_fn_paint(v1, v434, v67);
   v68 = ((oc_str){ " ", 1 });
-  v69 = oc_str_concat(v412, v68);
+  v69 = oc_str_concat(v435, v68);
   v71 = &((main__mod_ast_fn_Expr*)v0)->rval;
   v70 = *(int32_t*)v71;
   v72 = main__mod_display_fn_byte_text(v70);
-  v413 = ((oc_str){ "\x1b[32m", 5 });
-  v414 = main__mod_display_fn_paint(v1, v413, v72);
-  v73 = oc_str_concat(v69, v414);
-  v416 = (uintptr_t)0;
-  v417 = oc_vec_new(sizeof(main__mod_display_fn_Node*), 834, v416);
-  v415 = (main__mod_display_fn_Node*)oc_alloc(77);
-  v415->text = v73;
-  v415->children = v417;
+  v436 = ((oc_str){ "\x1b[32m", 5 });
+  v437 = main__mod_display_fn_paint(v1, v436, v72);
+  v73 = oc_str_concat(v69, v437);
+  v439 = (uintptr_t)0;
+  v440 = oc_vec_new(sizeof(main__mod_display_fn_Node*), 834, v439);
+  v438 = (main__mod_display_fn_Node*)oc_alloc(77);
+  v438->text = v73;
+  v438->children = v440;
   oc_root_pop(&__oc_rf);
-  return v415;
+  return v438;
 b21:;
   v75 = &((main__mod_ast_fn_Expr*)v0)->tag;
   v74 = *(main__mod_ast_fn_ExprTag*)v75;
@@ -121179,38 +121502,38 @@ b25:;
   goto b27;
 b27:;
   v85 = ((oc_str){ "bool", 4 });
-  v418 = ((oc_str){ "\x1b[94m", 5 });
-  v419 = main__mod_display_fn_paint(v1, v418, v85);
+  v441 = ((oc_str){ "\x1b[94m", 5 });
+  v442 = main__mod_display_fn_paint(v1, v441, v85);
   v86 = ((oc_str){ " ", 1 });
-  v87 = oc_str_concat(v419, v86);
-  v420 = ((oc_str){ "\x1b[32m", 5 });
-  v421 = main__mod_display_fn_paint(v1, v420, v78);
-  v88 = oc_str_concat(v87, v421);
-  v423 = (uintptr_t)0;
-  v424 = oc_vec_new(sizeof(main__mod_display_fn_Node*), 834, v423);
-  v422 = (main__mod_display_fn_Node*)oc_alloc(77);
-  v422->text = v88;
-  v422->children = v424;
+  v87 = oc_str_concat(v442, v86);
+  v443 = ((oc_str){ "\x1b[32m", 5 });
+  v444 = main__mod_display_fn_paint(v1, v443, v78);
+  v88 = oc_str_concat(v87, v444);
+  v446 = (uintptr_t)0;
+  v447 = oc_vec_new(sizeof(main__mod_display_fn_Node*), 834, v446);
+  v445 = (main__mod_display_fn_Node*)oc_alloc(77);
+  v445->text = v88;
+  v445->children = v447;
   oc_root_pop(&__oc_rf);
-  return v422;
+  return v445;
 b28:;
   v93 = ((oc_str){ "var", 3 });
-  v425 = ((oc_str){ "\x1b[94m", 5 });
-  v426 = main__mod_display_fn_paint(v1, v425, v93);
+  v448 = ((oc_str){ "\x1b[94m", 5 });
+  v449 = main__mod_display_fn_paint(v1, v448, v93);
   v94 = ((oc_str){ " ", 1 });
-  v95 = oc_str_concat(v426, v94);
+  v95 = oc_str_concat(v449, v94);
   v97 = &((main__mod_ast_fn_Expr*)v0)->text;
   v96 = *(oc_str*)v97;
-  v427 = ((oc_str){ "\x1b[1;36m", 7 });
-  v428 = main__mod_display_fn_paint(v1, v427, v96);
-  v98 = oc_str_concat(v95, v428);
-  v430 = (uintptr_t)0;
-  v431 = oc_vec_new(sizeof(main__mod_display_fn_Node*), 834, v430);
-  v429 = (main__mod_display_fn_Node*)oc_alloc(77);
-  v429->text = v98;
-  v429->children = v431;
+  v450 = ((oc_str){ "\x1b[1;36m", 7 });
+  v451 = main__mod_display_fn_paint(v1, v450, v96);
+  v98 = oc_str_concat(v95, v451);
+  v453 = (uintptr_t)0;
+  v454 = oc_vec_new(sizeof(main__mod_display_fn_Node*), 834, v453);
+  v452 = (main__mod_display_fn_Node*)oc_alloc(77);
+  v452->text = v98;
+  v452->children = v454;
   oc_root_pop(&__oc_rf);
-  return v429;
+  return v452;
 b30:;
   v100 = &((main__mod_ast_fn_Expr*)v0)->tag;
   v99 = *(main__mod_ast_fn_ExprTag*)v100;
@@ -121222,30 +121545,30 @@ b30:;
     goto b33;
   }
 b31:;
-  v432 = (uintptr_t)0;
-  v433 = oc_vec_new(sizeof(main__mod_display_fn_Node*), 834, v432);
+  v455 = (uintptr_t)0;
+  v456 = oc_vec_new(sizeof(main__mod_display_fn_Node*), 834, v455);
   v103 = ((oc_str){ "operand", 7 });
   v105 = &((main__mod_ast_fn_Expr*)v0)->a;
   v104 = *(main__mod_ast_fn_Expr**)v105;
   v106 = main__mod_display_fn_expr_node(v104, v1);
   v107 = main__mod_display_fn_labelled(v1, v103, v106);
-  if (v433->len == v433->cap) oc_vec_push(v433, (const void *)&v107, sizeof(main__mod_display_fn_Node*)); else ((main__mod_display_fn_Node**)((char*)v433->data + OC_HEADER_SIZE))[v433->len++] = v107;
+  if (v456->len == v456->cap) oc_vec_push(v456, (const void *)&v107, sizeof(main__mod_display_fn_Node*)); else ((main__mod_display_fn_Node**)((char*)v456->data + OC_HEADER_SIZE))[v456->len++] = v107;
   v109 = ((oc_str){ "unary", 5 });
-  v434 = ((oc_str){ "\x1b[94m", 5 });
-  v435 = main__mod_display_fn_paint(v1, v434, v109);
+  v457 = ((oc_str){ "\x1b[94m", 5 });
+  v458 = main__mod_display_fn_paint(v1, v457, v109);
   v110 = ((oc_str){ " ", 1 });
-  v111 = oc_str_concat(v435, v110);
+  v111 = oc_str_concat(v458, v110);
   v113 = &((main__mod_ast_fn_Expr*)v0)->unop;
   v112 = *(main__mod_ast_fn_UnOp*)v113;
   v114 = main__mod_display_fn_un_op_text(v112);
-  v436 = ((oc_str){ "\x1b[1;37m", 7 });
-  v437 = main__mod_display_fn_paint(v1, v436, v114);
-  v115 = oc_str_concat(v111, v437);
-  v438 = (main__mod_display_fn_Node*)oc_alloc(77);
-  v438->text = v115;
-  v438->children = v433;
+  v459 = ((oc_str){ "\x1b[1;37m", 7 });
+  v460 = main__mod_display_fn_paint(v1, v459, v114);
+  v115 = oc_str_concat(v111, v460);
+  v461 = (main__mod_display_fn_Node*)oc_alloc(77);
+  v461->text = v115;
+  v461->children = v456;
   oc_root_pop(&__oc_rf);
-  return v438;
+  return v461;
 b33:;
   v117 = &((main__mod_ast_fn_Expr*)v0)->tag;
   v116 = *(main__mod_ast_fn_ExprTag*)v117;
@@ -121257,36 +121580,36 @@ b33:;
     goto b36;
   }
 b34:;
-  v439 = (uintptr_t)0;
-  v440 = oc_vec_new(sizeof(main__mod_display_fn_Node*), 834, v439);
+  v462 = (uintptr_t)0;
+  v463 = oc_vec_new(sizeof(main__mod_display_fn_Node*), 834, v462);
   v120 = ((oc_str){ "lhs", 3 });
   v122 = &((main__mod_ast_fn_Expr*)v0)->a;
   v121 = *(main__mod_ast_fn_Expr**)v122;
   v123 = main__mod_display_fn_expr_node(v121, v1);
   v124 = main__mod_display_fn_labelled(v1, v120, v123);
-  if (v440->len == v440->cap) oc_vec_push(v440, (const void *)&v124, sizeof(main__mod_display_fn_Node*)); else ((main__mod_display_fn_Node**)((char*)v440->data + OC_HEADER_SIZE))[v440->len++] = v124;
+  if (v463->len == v463->cap) oc_vec_push(v463, (const void *)&v124, sizeof(main__mod_display_fn_Node*)); else ((main__mod_display_fn_Node**)((char*)v463->data + OC_HEADER_SIZE))[v463->len++] = v124;
   v126 = ((oc_str){ "rhs", 3 });
   v128 = &((main__mod_ast_fn_Expr*)v0)->b;
   v127 = *(main__mod_ast_fn_Expr**)v128;
   v129 = main__mod_display_fn_expr_node(v127, v1);
   v130 = main__mod_display_fn_labelled(v1, v126, v129);
-  if (v440->len == v440->cap) oc_vec_push(v440, (const void *)&v130, sizeof(main__mod_display_fn_Node*)); else ((main__mod_display_fn_Node**)((char*)v440->data + OC_HEADER_SIZE))[v440->len++] = v130;
+  if (v463->len == v463->cap) oc_vec_push(v463, (const void *)&v130, sizeof(main__mod_display_fn_Node*)); else ((main__mod_display_fn_Node**)((char*)v463->data + OC_HEADER_SIZE))[v463->len++] = v130;
   v132 = ((oc_str){ "binary", 6 });
-  v441 = ((oc_str){ "\x1b[94m", 5 });
-  v442 = main__mod_display_fn_paint(v1, v441, v132);
+  v464 = ((oc_str){ "\x1b[94m", 5 });
+  v465 = main__mod_display_fn_paint(v1, v464, v132);
   v133 = ((oc_str){ " ", 1 });
-  v134 = oc_str_concat(v442, v133);
+  v134 = oc_str_concat(v465, v133);
   v136 = &((main__mod_ast_fn_Expr*)v0)->op;
   v135 = *(main__mod_ast_fn_Op*)v136;
   v137 = main__mod_display_fn_bin_op_text(v135);
-  v443 = ((oc_str){ "\x1b[1;37m", 7 });
-  v444 = main__mod_display_fn_paint(v1, v443, v137);
-  v138 = oc_str_concat(v134, v444);
-  v445 = (main__mod_display_fn_Node*)oc_alloc(77);
-  v445->text = v138;
-  v445->children = v440;
+  v466 = ((oc_str){ "\x1b[1;37m", 7 });
+  v467 = main__mod_display_fn_paint(v1, v466, v137);
+  v138 = oc_str_concat(v134, v467);
+  v468 = (main__mod_display_fn_Node*)oc_alloc(77);
+  v468->text = v138;
+  v468->children = v463;
   oc_root_pop(&__oc_rf);
-  return v445;
+  return v468;
 b36:;
   v140 = &((main__mod_ast_fn_Expr*)v0)->tag;
   v139 = *(main__mod_ast_fn_ExprTag*)v140;
@@ -121299,14 +121622,14 @@ b36:;
   }
 b37:;
   v143 = ((oc_str){ "call", 4 });
-  v446 = ((oc_str){ "\x1b[94m", 5 });
-  v447 = main__mod_display_fn_paint(v1, v446, v143);
-  v448 = (uintptr_t)0;
-  v449 = oc_vec_new(sizeof(main__mod_display_fn_Node*), 834, v448);
-  v450 = (main__mod_display_fn_Node*)oc_alloc(77);
-  v450->text = v447;
-  v450->children = v449;
-  v145 = &((main__mod_display_fn_Node*)v450)->children;
+  v469 = ((oc_str){ "\x1b[94m", 5 });
+  v470 = main__mod_display_fn_paint(v1, v469, v143);
+  v471 = (uintptr_t)0;
+  v472 = oc_vec_new(sizeof(main__mod_display_fn_Node*), 834, v471);
+  v473 = (main__mod_display_fn_Node*)oc_alloc(77);
+  v473->text = v470;
+  v473->children = v472;
+  v145 = &((main__mod_display_fn_Node*)v473)->children;
   v144 = *(oc_vec**)v145;
   v146 = ((oc_str){ "callee", 6 });
   v148 = &((main__mod_ast_fn_Expr*)v0)->a;
@@ -121339,14 +121662,14 @@ b40:;
     goto b43;
   }
 b41:;
-  v160 = &((main__mod_display_fn_Node*)v450)->children;
+  v160 = &((main__mod_display_fn_Node*)v473)->children;
   v159 = *(oc_vec**)v160;
   v161 = ((oc_str){ "arg ", 4 });
   v162 = (uintptr_t)1;
   v163 = (uintptr_t)(v156 + v162);
   v164 = (int64_t)v163;
-  v451 = main__mod_util_fn_format_i64(v164);
-  v165 = oc_str_concat(v161, v451);
+  v474 = main__mod_util_fn_format_i64(v164);
+  v165 = oc_str_concat(v161, v474);
   v167 = &((main__mod_ast_fn_Expr*)v0)->list;
   v166 = *(oc_vec**)v167;
   if (v156 >= v166->len) oc_bounds_fail();
@@ -121359,30 +121682,30 @@ b41:;
   goto b40;
 b43:;
   oc_root_pop(&__oc_rf);
-  return v450;
+  return v473;
 b44:;
-  v452 = (uintptr_t)0;
-  v453 = oc_vec_new(sizeof(main__mod_display_fn_Node*), 834, v452);
+  v475 = (uintptr_t)0;
+  v476 = oc_vec_new(sizeof(main__mod_display_fn_Node*), 834, v475);
   v177 = ((oc_str){ "base", 4 });
   v179 = &((main__mod_ast_fn_Expr*)v0)->a;
   v178 = *(main__mod_ast_fn_Expr**)v179;
   v180 = main__mod_display_fn_expr_node(v178, v1);
   v181 = main__mod_display_fn_labelled(v1, v177, v180);
-  if (v453->len == v453->cap) oc_vec_push(v453, (const void *)&v181, sizeof(main__mod_display_fn_Node*)); else ((main__mod_display_fn_Node**)((char*)v453->data + OC_HEADER_SIZE))[v453->len++] = v181;
+  if (v476->len == v476->cap) oc_vec_push(v476, (const void *)&v181, sizeof(main__mod_display_fn_Node*)); else ((main__mod_display_fn_Node**)((char*)v476->data + OC_HEADER_SIZE))[v476->len++] = v181;
   v183 = ((oc_str){ "index", 5 });
   v185 = &((main__mod_ast_fn_Expr*)v0)->b;
   v184 = *(main__mod_ast_fn_Expr**)v185;
   v186 = main__mod_display_fn_expr_node(v184, v1);
   v187 = main__mod_display_fn_labelled(v1, v183, v186);
-  if (v453->len == v453->cap) oc_vec_push(v453, (const void *)&v187, sizeof(main__mod_display_fn_Node*)); else ((main__mod_display_fn_Node**)((char*)v453->data + OC_HEADER_SIZE))[v453->len++] = v187;
+  if (v476->len == v476->cap) oc_vec_push(v476, (const void *)&v187, sizeof(main__mod_display_fn_Node*)); else ((main__mod_display_fn_Node**)((char*)v476->data + OC_HEADER_SIZE))[v476->len++] = v187;
   v189 = ((oc_str){ "index", 5 });
-  v454 = ((oc_str){ "\x1b[94m", 5 });
-  v455 = main__mod_display_fn_paint(v1, v454, v189);
-  v456 = (main__mod_display_fn_Node*)oc_alloc(77);
-  v456->text = v455;
-  v456->children = v453;
+  v477 = ((oc_str){ "\x1b[94m", 5 });
+  v478 = main__mod_display_fn_paint(v1, v477, v189);
+  v479 = (main__mod_display_fn_Node*)oc_alloc(77);
+  v479->text = v478;
+  v479->children = v476;
   oc_root_pop(&__oc_rf);
-  return v456;
+  return v479;
 b46:;
   v191 = &((main__mod_ast_fn_Expr*)v0)->tag;
   v190 = *(main__mod_ast_fn_ExprTag*)v191;
@@ -121394,29 +121717,29 @@ b46:;
     goto b49;
   }
 b47:;
-  v457 = (uintptr_t)0;
-  v458 = oc_vec_new(sizeof(main__mod_display_fn_Node*), 834, v457);
+  v480 = (uintptr_t)0;
+  v481 = oc_vec_new(sizeof(main__mod_display_fn_Node*), 834, v480);
   v194 = ((oc_str){ "base", 4 });
   v196 = &((main__mod_ast_fn_Expr*)v0)->a;
   v195 = *(main__mod_ast_fn_Expr**)v196;
   v197 = main__mod_display_fn_expr_node(v195, v1);
   v198 = main__mod_display_fn_labelled(v1, v194, v197);
-  if (v458->len == v458->cap) oc_vec_push(v458, (const void *)&v198, sizeof(main__mod_display_fn_Node*)); else ((main__mod_display_fn_Node**)((char*)v458->data + OC_HEADER_SIZE))[v458->len++] = v198;
+  if (v481->len == v481->cap) oc_vec_push(v481, (const void *)&v198, sizeof(main__mod_display_fn_Node*)); else ((main__mod_display_fn_Node**)((char*)v481->data + OC_HEADER_SIZE))[v481->len++] = v198;
   v200 = ((oc_str){ "member", 6 });
-  v459 = ((oc_str){ "\x1b[94m", 5 });
-  v460 = main__mod_display_fn_paint(v1, v459, v200);
+  v482 = ((oc_str){ "\x1b[94m", 5 });
+  v483 = main__mod_display_fn_paint(v1, v482, v200);
   v201 = ((oc_str){ " ", 1 });
-  v202 = oc_str_concat(v460, v201);
+  v202 = oc_str_concat(v483, v201);
   v204 = &((main__mod_ast_fn_Expr*)v0)->text;
   v203 = *(oc_str*)v204;
-  v461 = ((oc_str){ "\x1b[1;36m", 7 });
-  v462 = main__mod_display_fn_paint(v1, v461, v203);
-  v205 = oc_str_concat(v202, v462);
-  v463 = (main__mod_display_fn_Node*)oc_alloc(77);
-  v463->text = v205;
-  v463->children = v458;
+  v484 = ((oc_str){ "\x1b[1;36m", 7 });
+  v485 = main__mod_display_fn_paint(v1, v484, v203);
+  v205 = oc_str_concat(v202, v485);
+  v486 = (main__mod_display_fn_Node*)oc_alloc(77);
+  v486->text = v205;
+  v486->children = v481;
   oc_root_pop(&__oc_rf);
-  return v463;
+  return v486;
 b49:;
   v207 = &((main__mod_ast_fn_Expr*)v0)->tag;
   v206 = *(main__mod_ast_fn_ExprTag*)v207;
@@ -121428,37 +121751,37 @@ b49:;
     goto b52;
   }
 b50:;
-  v464 = (uintptr_t)0;
-  v465 = oc_vec_new(sizeof(main__mod_display_fn_Node*), 834, v464);
+  v487 = (uintptr_t)0;
+  v488 = oc_vec_new(sizeof(main__mod_display_fn_Node*), 834, v487);
   v210 = ((oc_str){ "value", 5 });
   v212 = &((main__mod_ast_fn_Expr*)v0)->a;
   v211 = *(main__mod_ast_fn_Expr**)v212;
   v213 = main__mod_display_fn_expr_node(v211, v1);
   v214 = main__mod_display_fn_labelled(v1, v210, v213);
-  if (v465->len == v465->cap) oc_vec_push(v465, (const void *)&v214, sizeof(main__mod_display_fn_Node*)); else ((main__mod_display_fn_Node**)((char*)v465->data + OC_HEADER_SIZE))[v465->len++] = v214;
+  if (v488->len == v488->cap) oc_vec_push(v488, (const void *)&v214, sizeof(main__mod_display_fn_Node*)); else ((main__mod_display_fn_Node**)((char*)v488->data + OC_HEADER_SIZE))[v488->len++] = v214;
   v216 = ((oc_str){ "type", 4 });
-  v466 = ((oc_str){ "\x1b[94m", 5 });
-  v467 = main__mod_display_fn_paint(v1, v466, v216);
+  v489 = ((oc_str){ "\x1b[94m", 5 });
+  v490 = main__mod_display_fn_paint(v1, v489, v216);
   v217 = ((oc_str){ ": ", 2 });
-  v218 = oc_str_concat(v467, v217);
+  v218 = oc_str_concat(v490, v217);
   v220 = &((main__mod_ast_fn_Expr*)v0)->ty;
   v219 = *(main__mod_ast_fn_TypeExpr**)v220;
   v221 = main__mod_display_fn_type_text(v219, v1);
   v222 = oc_str_concat(v218, v221);
-  v469 = (uintptr_t)0;
-  v470 = oc_vec_new(sizeof(main__mod_display_fn_Node*), 834, v469);
-  v468 = (main__mod_display_fn_Node*)oc_alloc(77);
-  v468->text = v222;
-  v468->children = v470;
-  if (v465->len == v465->cap) oc_vec_push(v465, (const void *)&v468, sizeof(main__mod_display_fn_Node*)); else ((main__mod_display_fn_Node**)((char*)v465->data + OC_HEADER_SIZE))[v465->len++] = v468;
+  v492 = (uintptr_t)0;
+  v493 = oc_vec_new(sizeof(main__mod_display_fn_Node*), 834, v492);
+  v491 = (main__mod_display_fn_Node*)oc_alloc(77);
+  v491->text = v222;
+  v491->children = v493;
+  if (v488->len == v488->cap) oc_vec_push(v488, (const void *)&v491, sizeof(main__mod_display_fn_Node*)); else ((main__mod_display_fn_Node**)((char*)v488->data + OC_HEADER_SIZE))[v488->len++] = v491;
   v224 = ((oc_str){ "cast", 4 });
-  v471 = ((oc_str){ "\x1b[94m", 5 });
-  v472 = main__mod_display_fn_paint(v1, v471, v224);
-  v473 = (main__mod_display_fn_Node*)oc_alloc(77);
-  v473->text = v472;
-  v473->children = v465;
+  v494 = ((oc_str){ "\x1b[94m", 5 });
+  v495 = main__mod_display_fn_paint(v1, v494, v224);
+  v496 = (main__mod_display_fn_Node*)oc_alloc(77);
+  v496->text = v495;
+  v496->children = v488;
   oc_root_pop(&__oc_rf);
-  return v473;
+  return v496;
 b52:;
   v226 = &((main__mod_ast_fn_Expr*)v0)->tag;
   v225 = *(main__mod_ast_fn_ExprTag*)v226;
@@ -121471,19 +121794,19 @@ b52:;
   }
 b53:;
   v229 = ((oc_str){ "make", 4 });
-  v474 = ((oc_str){ "\x1b[94m", 5 });
-  v475 = main__mod_display_fn_paint(v1, v474, v229);
+  v497 = ((oc_str){ "\x1b[94m", 5 });
+  v498 = main__mod_display_fn_paint(v1, v497, v229);
   v230 = ((oc_str){ " ", 1 });
-  v231 = oc_str_concat(v475, v230);
+  v231 = oc_str_concat(v498, v230);
   v233 = &((main__mod_ast_fn_Expr*)v0)->ty;
   v232 = *(main__mod_ast_fn_TypeExpr**)v233;
   v234 = main__mod_display_fn_type_text(v232, v1);
   v235 = oc_str_concat(v231, v234);
-  v476 = (uintptr_t)0;
-  v477 = oc_vec_new(sizeof(main__mod_display_fn_Node*), 834, v476);
-  v478 = (main__mod_display_fn_Node*)oc_alloc(77);
-  v478->text = v235;
-  v478->children = v477;
+  v499 = (uintptr_t)0;
+  v500 = oc_vec_new(sizeof(main__mod_display_fn_Node*), 834, v499);
+  v501 = (main__mod_display_fn_Node*)oc_alloc(77);
+  v501->text = v235;
+  v501->children = v500;
   v236 = (uintptr_t)0;
   v238 = &((main__mod_ast_fn_Expr*)v0)->list;
   v237 = *(oc_vec**)v238;
@@ -121509,14 +121832,14 @@ b56:;
     goto b59;
   }
 b57:;
-  v244 = &((main__mod_display_fn_Node*)v478)->children;
+  v244 = &((main__mod_display_fn_Node*)v501)->children;
   v243 = *(oc_vec**)v244;
   v245 = ((oc_str){ "arg ", 4 });
   v246 = (uintptr_t)1;
   v247 = (uintptr_t)(v240 + v246);
   v248 = (int64_t)v247;
-  v479 = main__mod_util_fn_format_i64(v248);
-  v249 = oc_str_concat(v245, v479);
+  v502 = main__mod_util_fn_format_i64(v248);
+  v249 = oc_str_concat(v245, v502);
   v251 = &((main__mod_ast_fn_Expr*)v0)->list;
   v250 = *(oc_vec**)v251;
   if (v240 >= v250->len) oc_bounds_fail();
@@ -121529,10 +121852,10 @@ b57:;
   goto b56;
 b59:;
   oc_root_pop(&__oc_rf);
-  return v478;
+  return v501;
 b60:;
-  v480 = (uintptr_t)0;
-  v481 = oc_vec_new(sizeof(main__mod_display_fn_Node*), 834, v480);
+  v503 = (uintptr_t)0;
+  v504 = oc_vec_new(sizeof(main__mod_display_fn_Node*), 834, v503);
   v261 = (uintptr_t)0;
   v263 = &((main__mod_ast_fn_Expr*)v0)->list;
   v262 = *(oc_vec**)v263;
@@ -121562,42 +121885,42 @@ b64:;
   v269 = (uintptr_t)1;
   v270 = (uintptr_t)(v265 + v269);
   v271 = (int64_t)v270;
-  v482 = main__mod_util_fn_format_i64(v271);
-  v272 = oc_str_concat(v268, v482);
+  v505 = main__mod_util_fn_format_i64(v271);
+  v272 = oc_str_concat(v268, v505);
   v274 = &((main__mod_ast_fn_Expr*)v0)->list;
   v273 = *(oc_vec**)v274;
   if (v265 >= v273->len) oc_bounds_fail();
   v275 = ((main__mod_ast_fn_Expr**)((char*)v273->data + OC_HEADER_SIZE))[v265];
   v276 = main__mod_display_fn_expr_node(v275, v1);
   v277 = main__mod_display_fn_labelled(v1, v272, v276);
-  if (v481->len == v481->cap) oc_vec_push(v481, (const void *)&v277, sizeof(main__mod_display_fn_Node*)); else ((main__mod_display_fn_Node**)((char*)v481->data + OC_HEADER_SIZE))[v481->len++] = v277;
+  if (v504->len == v504->cap) oc_vec_push(v504, (const void *)&v277, sizeof(main__mod_display_fn_Node*)); else ((main__mod_display_fn_Node**)((char*)v504->data + OC_HEADER_SIZE))[v504->len++] = v277;
   v279 = (uintptr_t)(v265 + v266);
   v265 = v279;
   goto b63;
 b66:;
   v280 = ((oc_str){ "list", 4 });
-  v483 = ((oc_str){ "\x1b[94m", 5 });
-  v484 = main__mod_display_fn_paint(v1, v483, v280);
-  v485 = (main__mod_display_fn_Node*)oc_alloc(77);
-  v485->text = v484;
-  v485->children = v481;
+  v506 = ((oc_str){ "\x1b[94m", 5 });
+  v507 = main__mod_display_fn_paint(v1, v506, v280);
+  v508 = (main__mod_display_fn_Node*)oc_alloc(77);
+  v508->text = v507;
+  v508->children = v504;
   oc_root_pop(&__oc_rf);
-  return v485;
+  return v508;
 b67:;
   v285 = ((oc_str){ "vec literal", 11 });
-  v486 = ((oc_str){ "\x1b[94m", 5 });
-  v487 = main__mod_display_fn_paint(v1, v486, v285);
+  v509 = ((oc_str){ "\x1b[94m", 5 });
+  v510 = main__mod_display_fn_paint(v1, v509, v285);
   v286 = ((oc_str){ " ", 1 });
-  v287 = oc_str_concat(v487, v286);
+  v287 = oc_str_concat(v510, v286);
   v289 = &((main__mod_ast_fn_Expr*)v0)->ty;
   v288 = *(main__mod_ast_fn_TypeExpr**)v289;
   v290 = main__mod_display_fn_type_text(v288, v1);
   v291 = oc_str_concat(v287, v290);
-  v488 = (uintptr_t)0;
-  v489 = oc_vec_new(sizeof(main__mod_display_fn_Node*), 834, v488);
-  v490 = (main__mod_display_fn_Node*)oc_alloc(77);
-  v490->text = v291;
-  v490->children = v489;
+  v511 = (uintptr_t)0;
+  v512 = oc_vec_new(sizeof(main__mod_display_fn_Node*), 834, v511);
+  v513 = (main__mod_display_fn_Node*)oc_alloc(77);
+  v513->text = v291;
+  v513->children = v512;
   v292 = (uintptr_t)0;
   v294 = &((main__mod_ast_fn_Expr*)v0)->list;
   v293 = *(oc_vec**)v294;
@@ -121623,14 +121946,14 @@ b70:;
     goto b73;
   }
 b71:;
-  v300 = &((main__mod_display_fn_Node*)v490)->children;
+  v300 = &((main__mod_display_fn_Node*)v513)->children;
   v299 = *(oc_vec**)v300;
   v301 = ((oc_str){ "item ", 5 });
   v302 = (uintptr_t)1;
   v303 = (uintptr_t)(v296 + v302);
   v304 = (int64_t)v303;
-  v491 = main__mod_util_fn_format_i64(v304);
-  v305 = oc_str_concat(v301, v491);
+  v514 = main__mod_util_fn_format_i64(v304);
+  v305 = oc_str_concat(v301, v514);
   v307 = &((main__mod_ast_fn_Expr*)v0)->list;
   v306 = *(oc_vec**)v307;
   if (v296 >= v306->len) oc_bounds_fail();
@@ -121643,46 +121966,46 @@ b71:;
   goto b70;
 b73:;
   oc_root_pop(&__oc_rf);
-  return v490;
+  return v513;
 b74:;
-  v492 = (uintptr_t)0;
-  v493 = oc_vec_new(sizeof(main__mod_display_fn_Node*), 834, v492);
+  v515 = (uintptr_t)0;
+  v516 = oc_vec_new(sizeof(main__mod_display_fn_Node*), 834, v515);
   v317 = ((oc_str){ "value", 5 });
   v319 = &((main__mod_ast_fn_Expr*)v0)->a;
   v318 = *(main__mod_ast_fn_Expr**)v319;
   v320 = main__mod_display_fn_expr_node(v318, v1);
   v321 = main__mod_display_fn_labelled(v1, v317, v320);
-  if (v493->len == v493->cap) oc_vec_push(v493, (const void *)&v321, sizeof(main__mod_display_fn_Node*)); else ((main__mod_display_fn_Node**)((char*)v493->data + OC_HEADER_SIZE))[v493->len++] = v321;
+  if (v516->len == v516->cap) oc_vec_push(v516, (const void *)&v321, sizeof(main__mod_display_fn_Node*)); else ((main__mod_display_fn_Node**)((char*)v516->data + OC_HEADER_SIZE))[v516->len++] = v321;
   v323 = ((oc_str){ "binding", 7 });
-  v494 = ((oc_str){ "\x1b[94m", 5 });
-  v495 = main__mod_display_fn_paint(v1, v494, v323);
+  v517 = ((oc_str){ "\x1b[94m", 5 });
+  v518 = main__mod_display_fn_paint(v1, v517, v323);
   v324 = ((oc_str){ ": ", 2 });
-  v325 = oc_str_concat(v495, v324);
+  v325 = oc_str_concat(v518, v324);
   v327 = &((main__mod_ast_fn_Expr*)v0)->text;
   v326 = *(oc_str*)v327;
-  v496 = ((oc_str){ "\x1b[1;36m", 7 });
-  v497 = main__mod_display_fn_paint(v1, v496, v326);
-  v328 = oc_str_concat(v325, v497);
-  v499 = (uintptr_t)0;
-  v500 = oc_vec_new(sizeof(main__mod_display_fn_Node*), 834, v499);
-  v498 = (main__mod_display_fn_Node*)oc_alloc(77);
-  v498->text = v328;
-  v498->children = v500;
-  if (v493->len == v493->cap) oc_vec_push(v493, (const void *)&v498, sizeof(main__mod_display_fn_Node*)); else ((main__mod_display_fn_Node**)((char*)v493->data + OC_HEADER_SIZE))[v493->len++] = v498;
+  v519 = ((oc_str){ "\x1b[1;36m", 7 });
+  v520 = main__mod_display_fn_paint(v1, v519, v326);
+  v328 = oc_str_concat(v325, v520);
+  v522 = (uintptr_t)0;
+  v523 = oc_vec_new(sizeof(main__mod_display_fn_Node*), 834, v522);
+  v521 = (main__mod_display_fn_Node*)oc_alloc(77);
+  v521->text = v328;
+  v521->children = v523;
+  if (v516->len == v516->cap) oc_vec_push(v516, (const void *)&v521, sizeof(main__mod_display_fn_Node*)); else ((main__mod_display_fn_Node**)((char*)v516->data + OC_HEADER_SIZE))[v516->len++] = v521;
   v330 = ((oc_str){ "iter", 4 });
   v332 = &((main__mod_ast_fn_Expr*)v0)->b;
   v331 = *(main__mod_ast_fn_Expr**)v332;
   v333 = main__mod_display_fn_expr_node(v331, v1);
   v334 = main__mod_display_fn_labelled(v1, v330, v333);
-  if (v493->len == v493->cap) oc_vec_push(v493, (const void *)&v334, sizeof(main__mod_display_fn_Node*)); else ((main__mod_display_fn_Node**)((char*)v493->data + OC_HEADER_SIZE))[v493->len++] = v334;
+  if (v516->len == v516->cap) oc_vec_push(v516, (const void *)&v334, sizeof(main__mod_display_fn_Node*)); else ((main__mod_display_fn_Node**)((char*)v516->data + OC_HEADER_SIZE))[v516->len++] = v334;
   v336 = ((oc_str){ "list comp", 9 });
-  v501 = ((oc_str){ "\x1b[94m", 5 });
-  v502 = main__mod_display_fn_paint(v1, v501, v336);
-  v503 = (main__mod_display_fn_Node*)oc_alloc(77);
-  v503->text = v502;
-  v503->children = v493;
+  v524 = ((oc_str){ "\x1b[94m", 5 });
+  v525 = main__mod_display_fn_paint(v1, v524, v336);
+  v526 = (main__mod_display_fn_Node*)oc_alloc(77);
+  v526->text = v525;
+  v526->children = v516;
   oc_root_pop(&__oc_rf);
-  return v503;
+  return v526;
 b76:;
   v338 = &((main__mod_ast_fn_Expr*)v0)->tag;
   v337 = *(main__mod_ast_fn_ExprTag*)v338;
@@ -121694,22 +122017,22 @@ b76:;
     goto b79;
   }
 b77:;
-  v504 = (uintptr_t)0;
-  v505 = oc_vec_new(sizeof(main__mod_display_fn_Node*), 834, v504);
+  v527 = (uintptr_t)0;
+  v528 = oc_vec_new(sizeof(main__mod_display_fn_Node*), 834, v527);
   v341 = ((oc_str){ "body", 4 });
   v343 = &((main__mod_ast_fn_Expr*)v0)->a;
   v342 = *(main__mod_ast_fn_Expr**)v343;
   v344 = main__mod_display_fn_expr_node(v342, v1);
   v345 = main__mod_display_fn_labelled(v1, v341, v344);
-  if (v505->len == v505->cap) oc_vec_push(v505, (const void *)&v345, sizeof(main__mod_display_fn_Node*)); else ((main__mod_display_fn_Node**)((char*)v505->data + OC_HEADER_SIZE))[v505->len++] = v345;
+  if (v528->len == v528->cap) oc_vec_push(v528, (const void *)&v345, sizeof(main__mod_display_fn_Node*)); else ((main__mod_display_fn_Node**)((char*)v528->data + OC_HEADER_SIZE))[v528->len++] = v345;
   v347 = ((oc_str){ "spawn", 5 });
-  v506 = ((oc_str){ "\x1b[94m", 5 });
-  v507 = main__mod_display_fn_paint(v1, v506, v347);
-  v508 = (main__mod_display_fn_Node*)oc_alloc(77);
-  v508->text = v507;
-  v508->children = v505;
+  v529 = ((oc_str){ "\x1b[94m", 5 });
+  v530 = main__mod_display_fn_paint(v1, v529, v347);
+  v531 = (main__mod_display_fn_Node*)oc_alloc(77);
+  v531->text = v530;
+  v531->children = v528;
   oc_root_pop(&__oc_rf);
-  return v508;
+  return v531;
 b79:;
   v349 = &((main__mod_ast_fn_Expr*)v0)->tag;
   v348 = *(main__mod_ast_fn_ExprTag*)v349;
@@ -121721,22 +122044,22 @@ b79:;
     goto b82;
   }
 b80:;
-  v509 = (uintptr_t)0;
-  v510 = oc_vec_new(sizeof(main__mod_display_fn_Node*), 834, v509);
+  v532 = (uintptr_t)0;
+  v533 = oc_vec_new(sizeof(main__mod_display_fn_Node*), 834, v532);
   v352 = ((oc_str){ "body", 4 });
   v354 = &((main__mod_ast_fn_Expr*)v0)->a;
   v353 = *(main__mod_ast_fn_Expr**)v354;
   v355 = main__mod_display_fn_expr_node(v353, v1);
   v356 = main__mod_display_fn_labelled(v1, v352, v355);
-  if (v510->len == v510->cap) oc_vec_push(v510, (const void *)&v356, sizeof(main__mod_display_fn_Node*)); else ((main__mod_display_fn_Node**)((char*)v510->data + OC_HEADER_SIZE))[v510->len++] = v356;
+  if (v533->len == v533->cap) oc_vec_push(v533, (const void *)&v356, sizeof(main__mod_display_fn_Node*)); else ((main__mod_display_fn_Node**)((char*)v533->data + OC_HEADER_SIZE))[v533->len++] = v356;
   v358 = ((oc_str){ "static", 6 });
-  v511 = ((oc_str){ "\x1b[94m", 5 });
-  v512 = main__mod_display_fn_paint(v1, v511, v358);
-  v513 = (main__mod_display_fn_Node*)oc_alloc(77);
-  v513->text = v512;
-  v513->children = v510;
+  v534 = ((oc_str){ "\x1b[94m", 5 });
+  v535 = main__mod_display_fn_paint(v1, v534, v358);
+  v536 = (main__mod_display_fn_Node*)oc_alloc(77);
+  v536->text = v535;
+  v536->children = v533;
   oc_root_pop(&__oc_rf);
-  return v513;
+  return v536;
 b82:;
   v360 = &((main__mod_ast_fn_Expr*)v0)->tag;
   v359 = *(main__mod_ast_fn_ExprTag*)v360;
@@ -121748,22 +122071,22 @@ b82:;
     goto b85;
   }
 b83:;
-  v514 = (uintptr_t)0;
-  v515 = oc_vec_new(sizeof(main__mod_display_fn_Node*), 834, v514);
+  v537 = (uintptr_t)0;
+  v538 = oc_vec_new(sizeof(main__mod_display_fn_Node*), 834, v537);
   v363 = ((oc_str){ "body", 4 });
   v365 = &((main__mod_ast_fn_Expr*)v0)->a;
   v364 = *(main__mod_ast_fn_Expr**)v365;
   v366 = main__mod_display_fn_expr_node(v364, v1);
   v367 = main__mod_display_fn_labelled(v1, v363, v366);
-  if (v515->len == v515->cap) oc_vec_push(v515, (const void *)&v367, sizeof(main__mod_display_fn_Node*)); else ((main__mod_display_fn_Node**)((char*)v515->data + OC_HEADER_SIZE))[v515->len++] = v367;
+  if (v538->len == v538->cap) oc_vec_push(v538, (const void *)&v367, sizeof(main__mod_display_fn_Node*)); else ((main__mod_display_fn_Node**)((char*)v538->data + OC_HEADER_SIZE))[v538->len++] = v367;
   v369 = ((oc_str){ "try", 3 });
-  v516 = ((oc_str){ "\x1b[94m", 5 });
-  v517 = main__mod_display_fn_paint(v1, v516, v369);
-  v518 = (main__mod_display_fn_Node*)oc_alloc(77);
-  v518->text = v517;
-  v518->children = v515;
+  v539 = ((oc_str){ "\x1b[94m", 5 });
+  v540 = main__mod_display_fn_paint(v1, v539, v369);
+  v541 = (main__mod_display_fn_Node*)oc_alloc(77);
+  v541->text = v540;
+  v541->children = v538;
   oc_root_pop(&__oc_rf);
-  return v518;
+  return v541;
 b85:;
   v371 = &((main__mod_ast_fn_Expr*)v0)->tag;
   v370 = *(main__mod_ast_fn_ExprTag*)v371;
@@ -121775,31 +122098,70 @@ b85:;
     goto b88;
   }
 b86:;
-  v519 = (uintptr_t)0;
-  v520 = oc_vec_new(sizeof(main__mod_display_fn_Node*), 834, v519);
+  v542 = (uintptr_t)0;
+  v543 = oc_vec_new(sizeof(main__mod_display_fn_Node*), 834, v542);
   v374 = ((oc_str){ "body", 4 });
   v376 = &((main__mod_ast_fn_Expr*)v0)->a;
   v375 = *(main__mod_ast_fn_Expr**)v376;
   v377 = main__mod_display_fn_expr_node(v375, v1);
   v378 = main__mod_display_fn_labelled(v1, v374, v377);
-  if (v520->len == v520->cap) oc_vec_push(v520, (const void *)&v378, sizeof(main__mod_display_fn_Node*)); else ((main__mod_display_fn_Node**)((char*)v520->data + OC_HEADER_SIZE))[v520->len++] = v378;
+  if (v543->len == v543->cap) oc_vec_push(v543, (const void *)&v378, sizeof(main__mod_display_fn_Node*)); else ((main__mod_display_fn_Node**)((char*)v543->data + OC_HEADER_SIZE))[v543->len++] = v378;
   v380 = ((oc_str){ "spread", 6 });
-  v521 = ((oc_str){ "\x1b[94m", 5 });
-  v522 = main__mod_display_fn_paint(v1, v521, v380);
-  v523 = (main__mod_display_fn_Node*)oc_alloc(77);
-  v523->text = v522;
-  v523->children = v520;
+  v544 = ((oc_str){ "\x1b[94m", 5 });
+  v545 = main__mod_display_fn_paint(v1, v544, v380);
+  v546 = (main__mod_display_fn_Node*)oc_alloc(77);
+  v546->text = v545;
+  v546->children = v543;
   oc_root_pop(&__oc_rf);
-  return v523;
+  return v546;
 b88:;
-  v381 = ((oc_str){ "", 0 });
-  v525 = (uintptr_t)0;
-  v526 = oc_vec_new(sizeof(main__mod_display_fn_Node*), 834, v525);
-  v524 = (main__mod_display_fn_Node*)oc_alloc(77);
-  v524->text = v381;
-  v524->children = v526;
+  v382 = &((main__mod_ast_fn_Expr*)v0)->tag;
+  v381 = *(main__mod_ast_fn_ExprTag*)v382;
+  v383 = (main__mod_ast_fn_ExprTag)21;
+  v384 = (v381 == v383);
+  if (v384) {
+    goto b89;
+  } else {
+    goto b91;
+  }
+b89:;
+  v547 = (uintptr_t)0;
+  v548 = oc_vec_new(sizeof(main__mod_display_fn_Node*), 834, v547);
+  v385 = ((oc_str){ "cond", 4 });
+  v387 = &((main__mod_ast_fn_Expr*)v0)->a;
+  v386 = *(main__mod_ast_fn_Expr**)v387;
+  v388 = main__mod_display_fn_expr_node(v386, v1);
+  v389 = main__mod_display_fn_labelled(v1, v385, v388);
+  if (v548->len == v548->cap) oc_vec_push(v548, (const void *)&v389, sizeof(main__mod_display_fn_Node*)); else ((main__mod_display_fn_Node**)((char*)v548->data + OC_HEADER_SIZE))[v548->len++] = v389;
+  v391 = ((oc_str){ "then", 4 });
+  v393 = &((main__mod_ast_fn_Expr*)v0)->b;
+  v392 = *(main__mod_ast_fn_Expr**)v393;
+  v394 = main__mod_display_fn_expr_node(v392, v1);
+  v395 = main__mod_display_fn_labelled(v1, v391, v394);
+  if (v548->len == v548->cap) oc_vec_push(v548, (const void *)&v395, sizeof(main__mod_display_fn_Node*)); else ((main__mod_display_fn_Node**)((char*)v548->data + OC_HEADER_SIZE))[v548->len++] = v395;
+  v397 = ((oc_str){ "else", 4 });
+  v399 = &((main__mod_ast_fn_Expr*)v0)->c;
+  v398 = *(main__mod_ast_fn_Expr**)v399;
+  v400 = main__mod_display_fn_expr_node(v398, v1);
+  v401 = main__mod_display_fn_labelled(v1, v397, v400);
+  if (v548->len == v548->cap) oc_vec_push(v548, (const void *)&v401, sizeof(main__mod_display_fn_Node*)); else ((main__mod_display_fn_Node**)((char*)v548->data + OC_HEADER_SIZE))[v548->len++] = v401;
+  v403 = ((oc_str){ "if", 2 });
+  v549 = ((oc_str){ "\x1b[94m", 5 });
+  v550 = main__mod_display_fn_paint(v1, v549, v403);
+  v551 = (main__mod_display_fn_Node*)oc_alloc(77);
+  v551->text = v550;
+  v551->children = v548;
   oc_root_pop(&__oc_rf);
-  return v524;
+  return v551;
+b91:;
+  v404 = ((oc_str){ "", 0 });
+  v553 = (uintptr_t)0;
+  v554 = oc_vec_new(sizeof(main__mod_display_fn_Node*), 834, v553);
+  v552 = (main__mod_display_fn_Node*)oc_alloc(77);
+  v552->text = v404;
+  v552->children = v554;
+  oc_root_pop(&__oc_rf);
+  return v552;
 }
 
 static oc_str main__mod_util_fn_uint_text(uint64_t a0) {
@@ -131549,7 +131911,7 @@ static int32_t main__mod_doctor_fn_run(void) {
   v2 = oc_str_concat(v1, v232);
   (void)main__mod_doctor_fn_row(v0, v2);
   v4 = ((oc_str){ "ocelot commit", 13 });
-  v5 = ((oc_str){ "a3c804d", 7 });
+  v5 = ((oc_str){ "f8f15e6", 7 });
   (void)main__mod_doctor_fn_row(v4, v5);
   v7 = ((oc_str){ "build", 5 });
   v8 = main__mod_doctor_fn_build_profile();
@@ -183860,121 +184222,134 @@ static void main__mod_loader_fn_expr(main__mod_loader_fn_Loader* a0, main__mod_a
   main__mod_ast_fn_Expr* v249;
   main__mod_ast_fn_Expr** v250;
   int v251;
-  uintptr_t v252;
-  oc_vec* v253;
-  oc_vec** v254;
-  uintptr_t v255;
-  uintptr_t v256;
-  uintptr_t v257;
-  bool v258;
-  oc_vec* v259;
-  oc_vec** v260;
-  main__mod_ast_fn_Expr* v261;
-  int v262;
-  uintptr_t v263;
-  main__mod_ast_fn_ExprTag v264;
-  main__mod_ast_fn_ExprTag* v265;
-  main__mod_ast_fn_ExprTag v266;
-  bool v267;
-  main__mod_ast_fn_Expr* v268;
-  main__mod_ast_fn_Expr** v269;
-  int v270;
-  main__mod_ast_fn_Expr* v271;
-  main__mod_ast_fn_Expr** v272;
-  int v273;
-  main__mod_ast_fn_ExprTag v274;
-  main__mod_ast_fn_ExprTag* v275;
-  main__mod_ast_fn_ExprTag v276;
-  bool v277;
-  main__mod_ast_fn_Expr* v278;
-  main__mod_ast_fn_Expr** v279;
-  int v280;
-  main__mod_ast_fn_ExprTag v281;
-  main__mod_ast_fn_ExprTag* v282;
-  main__mod_ast_fn_ExprTag v283;
-  bool v284;
-  main__mod_ast_fn_Expr* v285;
-  main__mod_ast_fn_Expr** v286;
-  int v287;
-  main__mod_ast_fn_TypeExpr* v288;
-  main__mod_ast_fn_TypeExpr** v289;
-  int v290;
-  main__mod_ast_fn_ExprTag v291;
-  main__mod_ast_fn_ExprTag* v292;
-  main__mod_ast_fn_ExprTag v293;
-  bool v294;
-  main__mod_ast_fn_TypeExpr* v295;
-  main__mod_ast_fn_TypeExpr** v296;
-  int v297;
-  uintptr_t v298;
-  oc_vec* v299;
-  oc_vec** v300;
-  uintptr_t v301;
-  uintptr_t v302;
-  uintptr_t v303;
-  bool v304;
-  oc_vec* v305;
-  oc_vec** v306;
-  main__mod_ast_fn_Expr* v307;
-  int v308;
-  uintptr_t v309;
-  main__mod_ast_fn_ExprTag v310;
-  main__mod_ast_fn_ExprTag* v311;
-  main__mod_ast_fn_ExprTag v312;
-  bool v313;
+  main__mod_ast_fn_Expr* v252;
+  main__mod_ast_fn_Expr** v253;
+  int v254;
+  main__mod_ast_fn_Expr* v255;
+  main__mod_ast_fn_Expr** v256;
+  int v257;
+  main__mod_ast_fn_ExprTag v258;
+  main__mod_ast_fn_ExprTag* v259;
+  main__mod_ast_fn_ExprTag v260;
+  bool v261;
+  main__mod_ast_fn_Expr* v262;
+  main__mod_ast_fn_Expr** v263;
+  int v264;
+  uintptr_t v265;
+  oc_vec* v266;
+  oc_vec** v267;
+  uintptr_t v268;
+  uintptr_t v269;
+  uintptr_t v270;
+  bool v271;
+  oc_vec* v272;
+  oc_vec** v273;
+  main__mod_ast_fn_Expr* v274;
+  int v275;
+  uintptr_t v276;
+  main__mod_ast_fn_ExprTag v277;
+  main__mod_ast_fn_ExprTag* v278;
+  main__mod_ast_fn_ExprTag v279;
+  bool v280;
+  main__mod_ast_fn_Expr* v281;
+  main__mod_ast_fn_Expr** v282;
+  int v283;
+  main__mod_ast_fn_Expr* v284;
+  main__mod_ast_fn_Expr** v285;
+  int v286;
+  main__mod_ast_fn_ExprTag v287;
+  main__mod_ast_fn_ExprTag* v288;
+  main__mod_ast_fn_ExprTag v289;
+  bool v290;
+  main__mod_ast_fn_Expr* v291;
+  main__mod_ast_fn_Expr** v292;
+  int v293;
+  main__mod_ast_fn_ExprTag v294;
+  main__mod_ast_fn_ExprTag* v295;
+  main__mod_ast_fn_ExprTag v296;
+  bool v297;
+  main__mod_ast_fn_Expr* v298;
+  main__mod_ast_fn_Expr** v299;
+  int v300;
+  main__mod_ast_fn_TypeExpr* v301;
+  main__mod_ast_fn_TypeExpr** v302;
+  int v303;
+  main__mod_ast_fn_ExprTag v304;
+  main__mod_ast_fn_ExprTag* v305;
+  main__mod_ast_fn_ExprTag v306;
+  bool v307;
+  main__mod_ast_fn_TypeExpr* v308;
+  main__mod_ast_fn_TypeExpr** v309;
+  int v310;
+  uintptr_t v311;
+  oc_vec* v312;
+  oc_vec** v313;
   uintptr_t v314;
-  oc_vec* v315;
-  oc_vec** v316;
-  uintptr_t v317;
-  uintptr_t v318;
-  uintptr_t v319;
-  bool v320;
-  oc_vec* v321;
-  oc_vec** v322;
-  main__mod_ast_fn_Expr* v323;
-  int v324;
-  uintptr_t v325;
-  main__mod_ast_fn_ExprTag v326;
-  main__mod_ast_fn_ExprTag* v327;
-  main__mod_ast_fn_ExprTag v328;
-  bool v329;
-  main__mod_ast_fn_TypeExpr* v330;
-  main__mod_ast_fn_TypeExpr** v331;
-  int v332;
-  uintptr_t v333;
+  uintptr_t v315;
+  uintptr_t v316;
+  bool v317;
+  oc_vec* v318;
+  oc_vec** v319;
+  main__mod_ast_fn_Expr* v320;
+  int v321;
+  uintptr_t v322;
+  main__mod_ast_fn_ExprTag v323;
+  main__mod_ast_fn_ExprTag* v324;
+  main__mod_ast_fn_ExprTag v325;
+  bool v326;
+  uintptr_t v327;
+  oc_vec* v328;
+  oc_vec** v329;
+  uintptr_t v330;
+  uintptr_t v331;
+  uintptr_t v332;
+  bool v333;
   oc_vec* v334;
   oc_vec** v335;
-  uintptr_t v336;
-  uintptr_t v337;
+  main__mod_ast_fn_Expr* v336;
+  int v337;
   uintptr_t v338;
-  bool v339;
-  oc_vec* v340;
-  oc_vec** v341;
-  main__mod_ast_fn_Expr* v342;
-  int v343;
-  uintptr_t v344;
-  main__mod_ast_fn_ExprTag v345;
-  main__mod_ast_fn_ExprTag* v346;
-  main__mod_ast_fn_ExprTag v347;
-  bool v348;
-  main__mod_ast_fn_Expr* v349;
-  main__mod_ast_fn_Expr** v350;
-  int v351;
-  int v352;
-  oc_str v353;
-  oc_str* v354;
-  int v355;
-  main__mod_ast_fn_Expr* v356;
-  main__mod_ast_fn_Expr** v357;
-  int v358;
-  int v359;
-  uintptr_t v360;
-  oc_vec* v361;
-  uintptr_t v362;
-  oc_vec* v363;
-  oc_vec* v364;
-  oc_vec** v365;
-  main__mod_loader_fn_Scope* v366;
+  main__mod_ast_fn_ExprTag v339;
+  main__mod_ast_fn_ExprTag* v340;
+  main__mod_ast_fn_ExprTag v341;
+  bool v342;
+  main__mod_ast_fn_TypeExpr* v343;
+  main__mod_ast_fn_TypeExpr** v344;
+  int v345;
+  uintptr_t v346;
+  oc_vec* v347;
+  oc_vec** v348;
+  uintptr_t v349;
+  uintptr_t v350;
+  uintptr_t v351;
+  bool v352;
+  oc_vec* v353;
+  oc_vec** v354;
+  main__mod_ast_fn_Expr* v355;
+  int v356;
+  uintptr_t v357;
+  main__mod_ast_fn_ExprTag v358;
+  main__mod_ast_fn_ExprTag* v359;
+  main__mod_ast_fn_ExprTag v360;
+  bool v361;
+  main__mod_ast_fn_Expr* v362;
+  main__mod_ast_fn_Expr** v363;
+  int v364;
+  int v365;
+  oc_str v366;
+  oc_str* v367;
+  int v368;
+  main__mod_ast_fn_Expr* v369;
+  main__mod_ast_fn_Expr** v370;
+  int v371;
+  int v372;
+  uintptr_t v373;
+  oc_vec* v374;
+  uintptr_t v375;
+  oc_vec* v376;
+  oc_vec* v377;
+  oc_vec** v378;
+  main__mod_loader_fn_Scope* v379;
   memset((void*)&v2, 0, sizeof(v2));
   v3 = 0;
   memset((void*)&v4, 0, sizeof(v4));
@@ -184154,73 +184529,82 @@ static void main__mod_loader_fn_expr(main__mod_loader_fn_Loader* a0, main__mod_a
   memset((void*)&v247, 0, sizeof(v247));
   v249 = 0;
   v250 = 0;
+  v252 = 0;
   v253 = 0;
-  v254 = 0;
+  v255 = 0;
+  v256 = 0;
+  memset((void*)&v258, 0, sizeof(v258));
   v259 = 0;
-  v260 = 0;
-  v261 = 0;
-  memset((void*)&v264, 0, sizeof(v264));
-  v265 = 0;
-  memset((void*)&v266, 0, sizeof(v266));
-  v268 = 0;
-  v269 = 0;
-  v271 = 0;
+  memset((void*)&v260, 0, sizeof(v260));
+  v262 = 0;
+  v263 = 0;
+  v266 = 0;
+  v267 = 0;
   v272 = 0;
-  memset((void*)&v274, 0, sizeof(v274));
-  v275 = 0;
-  memset((void*)&v276, 0, sizeof(v276));
+  v273 = 0;
+  v274 = 0;
+  memset((void*)&v277, 0, sizeof(v277));
   v278 = 0;
-  v279 = 0;
-  memset((void*)&v281, 0, sizeof(v281));
+  memset((void*)&v279, 0, sizeof(v279));
+  v281 = 0;
   v282 = 0;
-  memset((void*)&v283, 0, sizeof(v283));
+  v284 = 0;
   v285 = 0;
-  v286 = 0;
+  memset((void*)&v287, 0, sizeof(v287));
   v288 = 0;
-  v289 = 0;
-  memset((void*)&v291, 0, sizeof(v291));
+  memset((void*)&v289, 0, sizeof(v289));
+  v291 = 0;
   v292 = 0;
-  memset((void*)&v293, 0, sizeof(v293));
+  memset((void*)&v294, 0, sizeof(v294));
   v295 = 0;
-  v296 = 0;
+  memset((void*)&v296, 0, sizeof(v296));
+  v298 = 0;
   v299 = 0;
-  v300 = 0;
+  v301 = 0;
+  v302 = 0;
+  memset((void*)&v304, 0, sizeof(v304));
   v305 = 0;
-  v306 = 0;
-  v307 = 0;
-  memset((void*)&v310, 0, sizeof(v310));
-  v311 = 0;
-  memset((void*)&v312, 0, sizeof(v312));
-  v315 = 0;
-  v316 = 0;
-  v321 = 0;
-  v322 = 0;
-  v323 = 0;
-  memset((void*)&v326, 0, sizeof(v326));
-  v327 = 0;
-  memset((void*)&v328, 0, sizeof(v328));
-  v330 = 0;
-  v331 = 0;
+  memset((void*)&v306, 0, sizeof(v306));
+  v308 = 0;
+  v309 = 0;
+  v312 = 0;
+  v313 = 0;
+  v318 = 0;
+  v319 = 0;
+  v320 = 0;
+  memset((void*)&v323, 0, sizeof(v323));
+  v324 = 0;
+  memset((void*)&v325, 0, sizeof(v325));
+  v328 = 0;
+  v329 = 0;
   v334 = 0;
   v335 = 0;
+  v336 = 0;
+  memset((void*)&v339, 0, sizeof(v339));
   v340 = 0;
-  v341 = 0;
-  v342 = 0;
-  memset((void*)&v345, 0, sizeof(v345));
-  v346 = 0;
-  memset((void*)&v347, 0, sizeof(v347));
-  v349 = 0;
-  v350 = 0;
-  memset((void*)&v353, 0, sizeof(v353));
+  memset((void*)&v341, 0, sizeof(v341));
+  v343 = 0;
+  v344 = 0;
+  v347 = 0;
+  v348 = 0;
+  v353 = 0;
   v354 = 0;
-  v356 = 0;
-  v357 = 0;
-  v361 = 0;
+  v355 = 0;
+  memset((void*)&v358, 0, sizeof(v358));
+  v359 = 0;
+  memset((void*)&v360, 0, sizeof(v360));
+  v362 = 0;
   v363 = 0;
-  v364 = 0;
-  v365 = 0;
-  v366 = 0;
-  oc_root_entry __oc_roots[247] = {
+  memset((void*)&v366, 0, sizeof(v366));
+  v367 = 0;
+  v369 = 0;
+  v370 = 0;
+  v374 = 0;
+  v376 = 0;
+  v377 = 0;
+  v378 = 0;
+  v379 = 0;
+  oc_root_entry __oc_roots[256] = {
     { (void*)&v0, OC_ROOT_REF },
     { (void*)&v1, OC_ROOT_REF },
     { (void*)&v2, 510 },
@@ -184402,75 +184786,84 @@ static void main__mod_loader_fn_expr(main__mod_loader_fn_Loader* a0, main__mod_a
     { (void*)&v247, 510 },
     { (void*)&v249, OC_ROOT_REF },
     { (void*)&v250, OC_ROOT_REF },
+    { (void*)&v252, OC_ROOT_REF },
     { (void*)&v253, OC_ROOT_REF },
-    { (void*)&v254, OC_ROOT_REF },
+    { (void*)&v255, OC_ROOT_REF },
+    { (void*)&v256, OC_ROOT_REF },
+    { (void*)&v258, 510 },
     { (void*)&v259, OC_ROOT_REF },
-    { (void*)&v260, OC_ROOT_REF },
-    { (void*)&v261, OC_ROOT_REF },
-    { (void*)&v264, 510 },
-    { (void*)&v265, OC_ROOT_REF },
-    { (void*)&v266, 510 },
-    { (void*)&v268, OC_ROOT_REF },
-    { (void*)&v269, OC_ROOT_REF },
-    { (void*)&v271, OC_ROOT_REF },
+    { (void*)&v260, 510 },
+    { (void*)&v262, OC_ROOT_REF },
+    { (void*)&v263, OC_ROOT_REF },
+    { (void*)&v266, OC_ROOT_REF },
+    { (void*)&v267, OC_ROOT_REF },
     { (void*)&v272, OC_ROOT_REF },
-    { (void*)&v274, 510 },
-    { (void*)&v275, OC_ROOT_REF },
-    { (void*)&v276, 510 },
+    { (void*)&v273, OC_ROOT_REF },
+    { (void*)&v274, OC_ROOT_REF },
+    { (void*)&v277, 510 },
     { (void*)&v278, OC_ROOT_REF },
-    { (void*)&v279, OC_ROOT_REF },
-    { (void*)&v281, 510 },
+    { (void*)&v279, 510 },
+    { (void*)&v281, OC_ROOT_REF },
     { (void*)&v282, OC_ROOT_REF },
-    { (void*)&v283, 510 },
+    { (void*)&v284, OC_ROOT_REF },
     { (void*)&v285, OC_ROOT_REF },
-    { (void*)&v286, OC_ROOT_REF },
+    { (void*)&v287, 510 },
     { (void*)&v288, OC_ROOT_REF },
-    { (void*)&v289, OC_ROOT_REF },
-    { (void*)&v291, 510 },
+    { (void*)&v289, 510 },
+    { (void*)&v291, OC_ROOT_REF },
     { (void*)&v292, OC_ROOT_REF },
-    { (void*)&v293, 510 },
+    { (void*)&v294, 510 },
     { (void*)&v295, OC_ROOT_REF },
-    { (void*)&v296, OC_ROOT_REF },
+    { (void*)&v296, 510 },
+    { (void*)&v298, OC_ROOT_REF },
     { (void*)&v299, OC_ROOT_REF },
-    { (void*)&v300, OC_ROOT_REF },
+    { (void*)&v301, OC_ROOT_REF },
+    { (void*)&v302, OC_ROOT_REF },
+    { (void*)&v304, 510 },
     { (void*)&v305, OC_ROOT_REF },
-    { (void*)&v306, OC_ROOT_REF },
-    { (void*)&v307, OC_ROOT_REF },
-    { (void*)&v310, 510 },
-    { (void*)&v311, OC_ROOT_REF },
-    { (void*)&v312, 510 },
-    { (void*)&v315, OC_ROOT_REF },
-    { (void*)&v316, OC_ROOT_REF },
-    { (void*)&v321, OC_ROOT_REF },
-    { (void*)&v322, OC_ROOT_REF },
-    { (void*)&v323, OC_ROOT_REF },
-    { (void*)&v326, 510 },
-    { (void*)&v327, OC_ROOT_REF },
-    { (void*)&v328, 510 },
-    { (void*)&v330, OC_ROOT_REF },
-    { (void*)&v331, OC_ROOT_REF },
+    { (void*)&v306, 510 },
+    { (void*)&v308, OC_ROOT_REF },
+    { (void*)&v309, OC_ROOT_REF },
+    { (void*)&v312, OC_ROOT_REF },
+    { (void*)&v313, OC_ROOT_REF },
+    { (void*)&v318, OC_ROOT_REF },
+    { (void*)&v319, OC_ROOT_REF },
+    { (void*)&v320, OC_ROOT_REF },
+    { (void*)&v323, 510 },
+    { (void*)&v324, OC_ROOT_REF },
+    { (void*)&v325, 510 },
+    { (void*)&v328, OC_ROOT_REF },
+    { (void*)&v329, OC_ROOT_REF },
     { (void*)&v334, OC_ROOT_REF },
     { (void*)&v335, OC_ROOT_REF },
+    { (void*)&v336, OC_ROOT_REF },
+    { (void*)&v339, 510 },
     { (void*)&v340, OC_ROOT_REF },
-    { (void*)&v341, OC_ROOT_REF },
-    { (void*)&v342, OC_ROOT_REF },
-    { (void*)&v345, 510 },
-    { (void*)&v346, OC_ROOT_REF },
-    { (void*)&v347, 510 },
-    { (void*)&v349, OC_ROOT_REF },
-    { (void*)&v350, OC_ROOT_REF },
-    { (void*)&v353, 7 },
+    { (void*)&v341, 510 },
+    { (void*)&v343, OC_ROOT_REF },
+    { (void*)&v344, OC_ROOT_REF },
+    { (void*)&v347, OC_ROOT_REF },
+    { (void*)&v348, OC_ROOT_REF },
+    { (void*)&v353, OC_ROOT_REF },
     { (void*)&v354, OC_ROOT_REF },
-    { (void*)&v356, OC_ROOT_REF },
-    { (void*)&v357, OC_ROOT_REF },
-    { (void*)&v361, OC_ROOT_REF },
+    { (void*)&v355, OC_ROOT_REF },
+    { (void*)&v358, 510 },
+    { (void*)&v359, OC_ROOT_REF },
+    { (void*)&v360, 510 },
+    { (void*)&v362, OC_ROOT_REF },
     { (void*)&v363, OC_ROOT_REF },
-    { (void*)&v364, OC_ROOT_REF },
-    { (void*)&v365, OC_ROOT_REF },
-    { (void*)&v366, OC_ROOT_REF },
+    { (void*)&v366, 7 },
+    { (void*)&v367, OC_ROOT_REF },
+    { (void*)&v369, OC_ROOT_REF },
+    { (void*)&v370, OC_ROOT_REF },
+    { (void*)&v374, OC_ROOT_REF },
+    { (void*)&v376, OC_ROOT_REF },
+    { (void*)&v377, OC_ROOT_REF },
+    { (void*)&v378, OC_ROOT_REF },
+    { (void*)&v379, OC_ROOT_REF },
   };
   oc_root_frame __oc_rf;
-  oc_root_push(&__oc_rf, __oc_roots, 247);
+  oc_root_push(&__oc_rf, __oc_roots, 256);
   v0 = a0;
   v1 = a1;
   v3 = &((main__mod_ast_fn_Expr*)v1)->tag;
@@ -184585,9 +184978,9 @@ b16:;
   v51 = main__mod_ast_fn_expr_var(v50, v45);
   *(main__mod_ast_fn_Expr**)v49 = v51;
   v52 = &((main__mod_ast_fn_Expr*)v1)->list;
-  v360 = (uintptr_t)0;
-  v361 = oc_vec_new(sizeof(main__mod_ast_fn_Expr*), 829, v360);
-  *(oc_vec**)v52 = v361;
+  v373 = (uintptr_t)0;
+  v374 = oc_vec_new(sizeof(main__mod_ast_fn_Expr*), 829, v373);
+  *(oc_vec**)v52 = v374;
   oc_root_pop(&__oc_rf);
   return;
 b18:;
@@ -184662,9 +185055,9 @@ b24:;
   v95 = main__mod_ast_fn_expr_var(v94, v89);
   *(main__mod_ast_fn_Expr**)v93 = v95;
   v96 = &((main__mod_ast_fn_Expr*)v1)->list;
-  v362 = (uintptr_t)0;
-  v363 = oc_vec_new(sizeof(main__mod_ast_fn_Expr*), 829, v362);
-  *(oc_vec**)v96 = v363;
+  v375 = (uintptr_t)0;
+  v376 = oc_vec_new(sizeof(main__mod_ast_fn_Expr*), 829, v375);
+  *(oc_vec**)v96 = v376;
   oc_root_pop(&__oc_rf);
   return;
 b27:;
@@ -184943,7 +185336,7 @@ b70:;
 b71:;
   v246 = &((main__mod_ast_fn_Expr*)v1)->tag;
   v245 = *(main__mod_ast_fn_ExprTag*)v246;
-  v247 = (main__mod_ast_fn_ExprTag)9;
+  v247 = (main__mod_ast_fn_ExprTag)21;
   v248 = (v245 == v247);
   if (v248) {
     goto b73;
@@ -184954,213 +185347,234 @@ b73:;
   v250 = &((main__mod_ast_fn_Expr*)v1)->a;
   v249 = *(main__mod_ast_fn_Expr**)v250;
   (void)main__mod_loader_fn_expr(v0, v249);
-  v252 = (uintptr_t)0;
-  v254 = &((main__mod_ast_fn_Expr*)v1)->list;
-  v253 = *(oc_vec**)v254;
-  v255 = v253->len;
-  v256 = v252;
-  goto b76;
+  v253 = &((main__mod_ast_fn_Expr*)v1)->b;
+  v252 = *(main__mod_ast_fn_Expr**)v253;
+  (void)main__mod_loader_fn_expr(v0, v252);
+  v256 = &((main__mod_ast_fn_Expr*)v1)->c;
+  v255 = *(main__mod_ast_fn_Expr**)v256;
+  (void)main__mod_loader_fn_expr(v0, v255);
+  goto b54;
 b74:;
-  v265 = &((main__mod_ast_fn_Expr*)v1)->tag;
-  v264 = *(main__mod_ast_fn_ExprTag*)v265;
-  v266 = (main__mod_ast_fn_ExprTag)10;
-  v267 = (v264 == v266);
-  if (v267) {
-    goto b80;
+  v259 = &((main__mod_ast_fn_Expr*)v1)->tag;
+  v258 = *(main__mod_ast_fn_ExprTag*)v259;
+  v260 = (main__mod_ast_fn_ExprTag)9;
+  v261 = (v258 == v260);
+  if (v261) {
+    goto b76;
   } else {
-    goto b81;
+    goto b77;
   }
 b76:;
-  v257 = (uintptr_t)1;
-  v258 = (v256 < v255);
-  if (v258) {
-    goto b77;
-  } else {
-    goto b54;
-  }
+  v263 = &((main__mod_ast_fn_Expr*)v1)->a;
+  v262 = *(main__mod_ast_fn_Expr**)v263;
+  (void)main__mod_loader_fn_expr(v0, v262);
+  v265 = (uintptr_t)0;
+  v267 = &((main__mod_ast_fn_Expr*)v1)->list;
+  v266 = *(oc_vec**)v267;
+  v268 = v266->len;
+  v269 = v265;
+  goto b79;
 b77:;
-  v260 = &((main__mod_ast_fn_Expr*)v1)->list;
-  v259 = *(oc_vec**)v260;
-  if (v256 >= v259->len) oc_bounds_fail();
-  v261 = ((main__mod_ast_fn_Expr**)((char*)v259->data + OC_HEADER_SIZE))[v256];
-  (void)main__mod_loader_fn_expr(v0, v261);
-  v263 = (uintptr_t)(v256 + v257);
-  v256 = v263;
-  goto b76;
-b80:;
-  v269 = &((main__mod_ast_fn_Expr*)v1)->a;
-  v268 = *(main__mod_ast_fn_Expr**)v269;
-  (void)main__mod_loader_fn_expr(v0, v268);
-  v272 = &((main__mod_ast_fn_Expr*)v1)->b;
-  v271 = *(main__mod_ast_fn_Expr**)v272;
-  (void)main__mod_loader_fn_expr(v0, v271);
-  goto b54;
-b81:;
-  v275 = &((main__mod_ast_fn_Expr*)v1)->tag;
-  v274 = *(main__mod_ast_fn_ExprTag*)v275;
-  v276 = (main__mod_ast_fn_ExprTag)11;
-  v277 = (v274 == v276);
-  if (v277) {
+  v278 = &((main__mod_ast_fn_Expr*)v1)->tag;
+  v277 = *(main__mod_ast_fn_ExprTag*)v278;
+  v279 = (main__mod_ast_fn_ExprTag)10;
+  v280 = (v277 == v279);
+  if (v280) {
     goto b83;
   } else {
     goto b84;
   }
+b79:;
+  v270 = (uintptr_t)1;
+  v271 = (v269 < v268);
+  if (v271) {
+    goto b80;
+  } else {
+    goto b54;
+  }
+b80:;
+  v273 = &((main__mod_ast_fn_Expr*)v1)->list;
+  v272 = *(oc_vec**)v273;
+  if (v269 >= v272->len) oc_bounds_fail();
+  v274 = ((main__mod_ast_fn_Expr**)((char*)v272->data + OC_HEADER_SIZE))[v269];
+  (void)main__mod_loader_fn_expr(v0, v274);
+  v276 = (uintptr_t)(v269 + v270);
+  v269 = v276;
+  goto b79;
 b83:;
-  v279 = &((main__mod_ast_fn_Expr*)v1)->a;
-  v278 = *(main__mod_ast_fn_Expr**)v279;
-  (void)main__mod_loader_fn_expr(v0, v278);
+  v282 = &((main__mod_ast_fn_Expr*)v1)->a;
+  v281 = *(main__mod_ast_fn_Expr**)v282;
+  (void)main__mod_loader_fn_expr(v0, v281);
+  v285 = &((main__mod_ast_fn_Expr*)v1)->b;
+  v284 = *(main__mod_ast_fn_Expr**)v285;
+  (void)main__mod_loader_fn_expr(v0, v284);
   goto b54;
 b84:;
-  v282 = &((main__mod_ast_fn_Expr*)v1)->tag;
-  v281 = *(main__mod_ast_fn_ExprTag*)v282;
-  v283 = (main__mod_ast_fn_ExprTag)12;
-  v284 = (v281 == v283);
-  if (v284) {
+  v288 = &((main__mod_ast_fn_Expr*)v1)->tag;
+  v287 = *(main__mod_ast_fn_ExprTag*)v288;
+  v289 = (main__mod_ast_fn_ExprTag)11;
+  v290 = (v287 == v289);
+  if (v290) {
     goto b86;
   } else {
     goto b87;
   }
 b86:;
-  v286 = &((main__mod_ast_fn_Expr*)v1)->a;
-  v285 = *(main__mod_ast_fn_Expr**)v286;
-  (void)main__mod_loader_fn_expr(v0, v285);
-  v289 = &((main__mod_ast_fn_Expr*)v1)->ty;
-  v288 = *(main__mod_ast_fn_TypeExpr**)v289;
-  (void)main__mod_loader_fn_type_expr(v0, v288);
+  v292 = &((main__mod_ast_fn_Expr*)v1)->a;
+  v291 = *(main__mod_ast_fn_Expr**)v292;
+  (void)main__mod_loader_fn_expr(v0, v291);
   goto b54;
 b87:;
-  v292 = &((main__mod_ast_fn_Expr*)v1)->tag;
-  v291 = *(main__mod_ast_fn_ExprTag*)v292;
-  v293 = (main__mod_ast_fn_ExprTag)13;
-  v294 = (v291 == v293);
-  if (v294) {
+  v295 = &((main__mod_ast_fn_Expr*)v1)->tag;
+  v294 = *(main__mod_ast_fn_ExprTag*)v295;
+  v296 = (main__mod_ast_fn_ExprTag)12;
+  v297 = (v294 == v296);
+  if (v297) {
     goto b89;
   } else {
     goto b90;
   }
 b89:;
-  v296 = &((main__mod_ast_fn_Expr*)v1)->ty;
-  v295 = *(main__mod_ast_fn_TypeExpr**)v296;
-  (void)main__mod_loader_fn_type_expr(v0, v295);
-  v298 = (uintptr_t)0;
-  v300 = &((main__mod_ast_fn_Expr*)v1)->list;
-  v299 = *(oc_vec**)v300;
-  v301 = v299->len;
-  v302 = v298;
-  goto b92;
+  v299 = &((main__mod_ast_fn_Expr*)v1)->a;
+  v298 = *(main__mod_ast_fn_Expr**)v299;
+  (void)main__mod_loader_fn_expr(v0, v298);
+  v302 = &((main__mod_ast_fn_Expr*)v1)->ty;
+  v301 = *(main__mod_ast_fn_TypeExpr**)v302;
+  (void)main__mod_loader_fn_type_expr(v0, v301);
+  goto b54;
 b90:;
-  v311 = &((main__mod_ast_fn_Expr*)v1)->tag;
-  v310 = *(main__mod_ast_fn_ExprTag*)v311;
-  v312 = (main__mod_ast_fn_ExprTag)14;
-  v313 = (v310 == v312);
-  if (v313) {
-    goto b96;
+  v305 = &((main__mod_ast_fn_Expr*)v1)->tag;
+  v304 = *(main__mod_ast_fn_ExprTag*)v305;
+  v306 = (main__mod_ast_fn_ExprTag)13;
+  v307 = (v304 == v306);
+  if (v307) {
+    goto b92;
   } else {
-    goto b97;
+    goto b93;
   }
 b92:;
-  v303 = (uintptr_t)1;
-  v304 = (v302 < v301);
-  if (v304) {
-    goto b93;
+  v309 = &((main__mod_ast_fn_Expr*)v1)->ty;
+  v308 = *(main__mod_ast_fn_TypeExpr**)v309;
+  (void)main__mod_loader_fn_type_expr(v0, v308);
+  v311 = (uintptr_t)0;
+  v313 = &((main__mod_ast_fn_Expr*)v1)->list;
+  v312 = *(oc_vec**)v313;
+  v314 = v312->len;
+  v315 = v311;
+  goto b95;
+b93:;
+  v324 = &((main__mod_ast_fn_Expr*)v1)->tag;
+  v323 = *(main__mod_ast_fn_ExprTag*)v324;
+  v325 = (main__mod_ast_fn_ExprTag)14;
+  v326 = (v323 == v325);
+  if (v326) {
+    goto b99;
+  } else {
+    goto b100;
+  }
+b95:;
+  v316 = (uintptr_t)1;
+  v317 = (v315 < v314);
+  if (v317) {
+    goto b96;
   } else {
     goto b54;
   }
-b93:;
-  v306 = &((main__mod_ast_fn_Expr*)v1)->list;
-  v305 = *(oc_vec**)v306;
-  if (v302 >= v305->len) oc_bounds_fail();
-  v307 = ((main__mod_ast_fn_Expr**)((char*)v305->data + OC_HEADER_SIZE))[v302];
-  (void)main__mod_loader_fn_expr(v0, v307);
-  v309 = (uintptr_t)(v302 + v303);
-  v302 = v309;
-  goto b92;
 b96:;
-  v314 = (uintptr_t)0;
-  v316 = &((main__mod_ast_fn_Expr*)v1)->list;
-  v315 = *(oc_vec**)v316;
-  v317 = v315->len;
-  v318 = v314;
-  goto b99;
-b97:;
-  v327 = &((main__mod_ast_fn_Expr*)v1)->tag;
-  v326 = *(main__mod_ast_fn_ExprTag*)v327;
-  v328 = (main__mod_ast_fn_ExprTag)15;
-  v329 = (v326 == v328);
-  if (v329) {
+  v319 = &((main__mod_ast_fn_Expr*)v1)->list;
+  v318 = *(oc_vec**)v319;
+  if (v315 >= v318->len) oc_bounds_fail();
+  v320 = ((main__mod_ast_fn_Expr**)((char*)v318->data + OC_HEADER_SIZE))[v315];
+  (void)main__mod_loader_fn_expr(v0, v320);
+  v322 = (uintptr_t)(v315 + v316);
+  v315 = v322;
+  goto b95;
+b99:;
+  v327 = (uintptr_t)0;
+  v329 = &((main__mod_ast_fn_Expr*)v1)->list;
+  v328 = *(oc_vec**)v329;
+  v330 = v328->len;
+  v331 = v327;
+  goto b102;
+b100:;
+  v340 = &((main__mod_ast_fn_Expr*)v1)->tag;
+  v339 = *(main__mod_ast_fn_ExprTag*)v340;
+  v341 = (main__mod_ast_fn_ExprTag)15;
+  v342 = (v339 == v341);
+  if (v342) {
+    goto b106;
+  } else {
+    goto b107;
+  }
+b102:;
+  v332 = (uintptr_t)1;
+  v333 = (v331 < v330);
+  if (v333) {
     goto b103;
   } else {
-    goto b104;
+    goto b54;
   }
-b99:;
-  v319 = (uintptr_t)1;
-  v320 = (v318 < v317);
-  if (v320) {
-    goto b100;
+b103:;
+  v335 = &((main__mod_ast_fn_Expr*)v1)->list;
+  v334 = *(oc_vec**)v335;
+  if (v331 >= v334->len) oc_bounds_fail();
+  v336 = ((main__mod_ast_fn_Expr**)((char*)v334->data + OC_HEADER_SIZE))[v331];
+  (void)main__mod_loader_fn_expr(v0, v336);
+  v338 = (uintptr_t)(v331 + v332);
+  v331 = v338;
+  goto b102;
+b106:;
+  v344 = &((main__mod_ast_fn_Expr*)v1)->ty;
+  v343 = *(main__mod_ast_fn_TypeExpr**)v344;
+  (void)main__mod_loader_fn_type_expr(v0, v343);
+  v346 = (uintptr_t)0;
+  v348 = &((main__mod_ast_fn_Expr*)v1)->list;
+  v347 = *(oc_vec**)v348;
+  v349 = v347->len;
+  v350 = v346;
+  goto b109;
+b107:;
+  v359 = &((main__mod_ast_fn_Expr*)v1)->tag;
+  v358 = *(main__mod_ast_fn_ExprTag*)v359;
+  v360 = (main__mod_ast_fn_ExprTag)16;
+  v361 = (v358 == v360);
+  if (v361) {
+    goto b113;
   } else {
     goto b54;
   }
-b100:;
-  v322 = &((main__mod_ast_fn_Expr*)v1)->list;
-  v321 = *(oc_vec**)v322;
-  if (v318 >= v321->len) oc_bounds_fail();
-  v323 = ((main__mod_ast_fn_Expr**)((char*)v321->data + OC_HEADER_SIZE))[v318];
-  (void)main__mod_loader_fn_expr(v0, v323);
-  v325 = (uintptr_t)(v318 + v319);
-  v318 = v325;
-  goto b99;
-b103:;
-  v331 = &((main__mod_ast_fn_Expr*)v1)->ty;
-  v330 = *(main__mod_ast_fn_TypeExpr**)v331;
-  (void)main__mod_loader_fn_type_expr(v0, v330);
-  v333 = (uintptr_t)0;
-  v335 = &((main__mod_ast_fn_Expr*)v1)->list;
-  v334 = *(oc_vec**)v335;
-  v336 = v334->len;
-  v337 = v333;
-  goto b106;
-b104:;
-  v346 = &((main__mod_ast_fn_Expr*)v1)->tag;
-  v345 = *(main__mod_ast_fn_ExprTag*)v346;
-  v347 = (main__mod_ast_fn_ExprTag)16;
-  v348 = (v345 == v347);
-  if (v348) {
+b109:;
+  v351 = (uintptr_t)1;
+  v352 = (v350 < v349);
+  if (v352) {
     goto b110;
   } else {
     goto b54;
   }
-b106:;
-  v338 = (uintptr_t)1;
-  v339 = (v337 < v336);
-  if (v339) {
-    goto b107;
-  } else {
-    goto b54;
-  }
-b107:;
-  v341 = &((main__mod_ast_fn_Expr*)v1)->list;
-  v340 = *(oc_vec**)v341;
-  if (v337 >= v340->len) oc_bounds_fail();
-  v342 = ((main__mod_ast_fn_Expr**)((char*)v340->data + OC_HEADER_SIZE))[v337];
-  (void)main__mod_loader_fn_expr(v0, v342);
-  v344 = (uintptr_t)(v337 + v338);
-  v337 = v344;
-  goto b106;
 b110:;
-  v350 = &((main__mod_ast_fn_Expr*)v1)->b;
-  v349 = *(main__mod_ast_fn_Expr**)v350;
-  (void)main__mod_loader_fn_expr(v0, v349);
+  v354 = &((main__mod_ast_fn_Expr*)v1)->list;
+  v353 = *(oc_vec**)v354;
+  if (v350 >= v353->len) oc_bounds_fail();
+  v355 = ((main__mod_ast_fn_Expr**)((char*)v353->data + OC_HEADER_SIZE))[v350];
+  (void)main__mod_loader_fn_expr(v0, v355);
+  v357 = (uintptr_t)(v350 + v351);
+  v350 = v357;
+  goto b109;
+b113:;
+  v363 = &((main__mod_ast_fn_Expr*)v1)->b;
+  v362 = *(main__mod_ast_fn_Expr**)v363;
+  (void)main__mod_loader_fn_expr(v0, v362);
   (void)main__mod_loader_fn_push_scope(v0);
-  v354 = &((main__mod_ast_fn_Expr*)v1)->text;
-  v353 = *(oc_str*)v354;
-  (void)main__mod_loader_fn_define(v0, v353);
-  v357 = &((main__mod_ast_fn_Expr*)v1)->a;
-  v356 = *(main__mod_ast_fn_Expr**)v357;
-  (void)main__mod_loader_fn_expr(v0, v356);
-  v365 = &((main__mod_loader_fn_Loader*)v0)->scopes;
-  v364 = *(oc_vec**)v365;
-  if (!v364->len) oc_bounds_fail();
-  v366 = ((main__mod_loader_fn_Scope**)((char*)v364->data + OC_HEADER_SIZE))[--v364->len];
+  v367 = &((main__mod_ast_fn_Expr*)v1)->text;
+  v366 = *(oc_str*)v367;
+  (void)main__mod_loader_fn_define(v0, v366);
+  v370 = &((main__mod_ast_fn_Expr*)v1)->a;
+  v369 = *(main__mod_ast_fn_Expr**)v370;
+  (void)main__mod_loader_fn_expr(v0, v369);
+  v378 = &((main__mod_loader_fn_Loader*)v0)->scopes;
+  v377 = *(oc_vec**)v378;
+  if (!v377->len) oc_bounds_fail();
+  v379 = ((main__mod_loader_fn_Scope**)((char*)v377->data + OC_HEADER_SIZE))[--v377->len];
   goto b54;
 }
 
@@ -204115,164 +204529,169 @@ static main__mod_typed_fn_TExpr* main__mod_checker_fn_check_expr(main__mod_check
   main__mod_ast_fn_ExprTag* v228;
   main__mod_ast_fn_ExprTag v229;
   bool v230;
-  main__mod_ast_fn_Span v231;
-  main__mod_ast_fn_Span* v232;
-  main__mod_typed_fn_TExpr* v233;
+  main__mod_typed_fn_TExpr* v231;
+  main__mod_ast_fn_ExprTag v232;
+  main__mod_ast_fn_ExprTag* v233;
   main__mod_ast_fn_ExprTag v234;
-  main__mod_ast_fn_ExprTag* v235;
-  main__mod_ast_fn_ExprTag v236;
-  bool v237;
-  main__mod_ast_fn_Expr* v238;
-  main__mod_ast_fn_Expr** v239;
-  main__mod_ast_fn_Expr* v240;
-  main__mod_ast_fn_Expr** v241;
-  main__mod_ast_fn_Span v242;
-  main__mod_ast_fn_Span* v243;
-  main__mod_typed_fn_TExpr* v244;
-  main__mod_ast_fn_ExprTag v245;
-  main__mod_ast_fn_ExprTag* v246;
-  main__mod_ast_fn_ExprTag v247;
-  bool v248;
-  main__mod_ast_fn_Expr* v249;
-  main__mod_ast_fn_Expr** v250;
-  oc_str v251;
-  oc_str* v252;
-  main__mod_ast_fn_Span v253;
-  main__mod_ast_fn_Span* v254;
-  main__mod_typed_fn_TExpr* v255;
-  main__mod_ast_fn_ExprTag v256;
-  main__mod_ast_fn_ExprTag* v257;
-  main__mod_ast_fn_ExprTag v258;
-  bool v259;
-  main__mod_ast_fn_TypeExpr* v260;
-  main__mod_ast_fn_TypeExpr** v261;
-  main__mod_util_fn_Map__i32* v262;
-  main__mod_util_fn_Map__i32** v263;
-  int32_t v264;
-  main__mod_ast_fn_Expr* v265;
-  main__mod_ast_fn_Expr** v266;
-  main__mod_typed_fn_TExpr* v267;
-  main__mod_typed_fn_TExprTag v268;
-  main__mod_ast_fn_Span v269;
-  main__mod_ast_fn_Span* v270;
-  main__mod_typed_fn_TExpr* v271;
-  main__mod_typed_fn_TExpr** v272;
-  main__mod_typed_fn_TExpr* v273;
-  main__mod_ast_fn_ExprTag v274;
-  main__mod_ast_fn_ExprTag* v275;
-  main__mod_ast_fn_ExprTag v276;
-  bool v277;
-  main__mod_ast_fn_TypeExpr* v278;
-  main__mod_ast_fn_TypeExpr** v279;
-  oc_vec* v280;
-  oc_vec** v281;
-  main__mod_ast_fn_Span v282;
-  main__mod_ast_fn_Span* v283;
-  main__mod_typed_fn_TExpr* v284;
-  main__mod_ast_fn_ExprTag v285;
-  main__mod_ast_fn_ExprTag* v286;
-  main__mod_ast_fn_ExprTag v287;
-  bool v288;
-  oc_vec* v289;
-  oc_vec** v290;
-  main__mod_ast_fn_Span v291;
-  main__mod_ast_fn_Span* v292;
-  main__mod_typed_fn_TExpr* v293;
-  main__mod_ast_fn_ExprTag v294;
-  main__mod_ast_fn_ExprTag* v295;
-  main__mod_ast_fn_ExprTag v296;
-  bool v297;
-  main__mod_ast_fn_TypeExpr* v298;
-  main__mod_ast_fn_TypeExpr** v299;
-  oc_vec* v300;
-  oc_vec** v301;
-  main__mod_ast_fn_Span v302;
-  main__mod_ast_fn_Span* v303;
-  main__mod_typed_fn_TExpr* v304;
-  main__mod_ast_fn_ExprTag v305;
-  main__mod_ast_fn_ExprTag* v306;
-  main__mod_ast_fn_ExprTag v307;
-  bool v308;
+  bool v235;
+  main__mod_ast_fn_Span v236;
+  main__mod_ast_fn_Span* v237;
+  main__mod_typed_fn_TExpr* v238;
+  main__mod_ast_fn_ExprTag v239;
+  main__mod_ast_fn_ExprTag* v240;
+  main__mod_ast_fn_ExprTag v241;
+  bool v242;
+  main__mod_ast_fn_Expr* v243;
+  main__mod_ast_fn_Expr** v244;
+  main__mod_ast_fn_Expr* v245;
+  main__mod_ast_fn_Expr** v246;
+  main__mod_ast_fn_Span v247;
+  main__mod_ast_fn_Span* v248;
+  main__mod_typed_fn_TExpr* v249;
+  main__mod_ast_fn_ExprTag v250;
+  main__mod_ast_fn_ExprTag* v251;
+  main__mod_ast_fn_ExprTag v252;
+  bool v253;
+  main__mod_ast_fn_Expr* v254;
+  main__mod_ast_fn_Expr** v255;
+  oc_str v256;
+  oc_str* v257;
+  main__mod_ast_fn_Span v258;
+  main__mod_ast_fn_Span* v259;
+  main__mod_typed_fn_TExpr* v260;
+  main__mod_ast_fn_ExprTag v261;
+  main__mod_ast_fn_ExprTag* v262;
+  main__mod_ast_fn_ExprTag v263;
+  bool v264;
+  main__mod_ast_fn_TypeExpr* v265;
+  main__mod_ast_fn_TypeExpr** v266;
+  main__mod_util_fn_Map__i32* v267;
+  main__mod_util_fn_Map__i32** v268;
+  int32_t v269;
+  main__mod_ast_fn_Expr* v270;
+  main__mod_ast_fn_Expr** v271;
+  main__mod_typed_fn_TExpr* v272;
+  main__mod_typed_fn_TExprTag v273;
+  main__mod_ast_fn_Span v274;
+  main__mod_ast_fn_Span* v275;
+  main__mod_typed_fn_TExpr* v276;
+  main__mod_typed_fn_TExpr** v277;
+  main__mod_typed_fn_TExpr* v278;
+  main__mod_ast_fn_ExprTag v279;
+  main__mod_ast_fn_ExprTag* v280;
+  main__mod_ast_fn_ExprTag v281;
+  bool v282;
+  main__mod_ast_fn_TypeExpr* v283;
+  main__mod_ast_fn_TypeExpr** v284;
+  oc_vec* v285;
+  oc_vec** v286;
+  main__mod_ast_fn_Span v287;
+  main__mod_ast_fn_Span* v288;
+  main__mod_typed_fn_TExpr* v289;
+  main__mod_ast_fn_ExprTag v290;
+  main__mod_ast_fn_ExprTag* v291;
+  main__mod_ast_fn_ExprTag v292;
+  bool v293;
+  oc_vec* v294;
+  oc_vec** v295;
+  main__mod_ast_fn_Span v296;
+  main__mod_ast_fn_Span* v297;
+  main__mod_typed_fn_TExpr* v298;
+  main__mod_ast_fn_ExprTag v299;
+  main__mod_ast_fn_ExprTag* v300;
+  main__mod_ast_fn_ExprTag v301;
+  bool v302;
+  main__mod_ast_fn_TypeExpr* v303;
+  main__mod_ast_fn_TypeExpr** v304;
+  oc_vec* v305;
+  oc_vec** v306;
+  main__mod_ast_fn_Span v307;
+  main__mod_ast_fn_Span* v308;
   main__mod_typed_fn_TExpr* v309;
   main__mod_ast_fn_ExprTag v310;
   main__mod_ast_fn_ExprTag* v311;
   main__mod_ast_fn_ExprTag v312;
   bool v313;
-  bool v314;
-  bool* v315;
-  main__mod_diag_fn_Diags* v316;
-  main__mod_diag_fn_Diags** v317;
-  oc_str v318;
-  oc_str v319;
-  main__mod_ast_fn_Span v320;
-  main__mod_ast_fn_Span* v321;
-  int v322;
-  main__mod_diag_fn_Diags* v323;
-  main__mod_diag_fn_Diags** v324;
-  oc_str v325;
-  int v326;
-  main__mod_diag_fn_Diags* v327;
-  main__mod_diag_fn_Diags** v328;
-  oc_str v329;
-  int v330;
-  main__mod_ast_fn_Expr* v331;
-  main__mod_ast_fn_Expr** v332;
-  main__mod_typed_fn_TExpr* v333;
-  main__mod_typed_fn_TExprTag v334;
-  main__mod_types_fn_TypeStore* v335;
-  main__mod_types_fn_TypeStore** v336;
-  int32_t v337;
-  int32_t* v338;
-  int32_t v339;
-  main__mod_ast_fn_Span v340;
-  main__mod_ast_fn_Span* v341;
-  main__mod_typed_fn_TExpr* v342;
-  main__mod_typed_fn_TExpr** v343;
-  main__mod_ast_fn_ExprTag v344;
-  main__mod_ast_fn_ExprTag* v345;
-  main__mod_ast_fn_ExprTag v346;
-  bool v347;
-  main__mod_ast_fn_Expr* v348;
-  main__mod_ast_fn_Expr** v349;
-  main__mod_typed_fn_TExpr* v350;
+  main__mod_typed_fn_TExpr* v314;
+  main__mod_ast_fn_ExprTag v315;
+  main__mod_ast_fn_ExprTag* v316;
+  main__mod_ast_fn_ExprTag v317;
+  bool v318;
+  bool v319;
+  bool* v320;
+  main__mod_diag_fn_Diags* v321;
+  main__mod_diag_fn_Diags** v322;
+  oc_str v323;
+  oc_str v324;
+  main__mod_ast_fn_Span v325;
+  main__mod_ast_fn_Span* v326;
+  int v327;
+  main__mod_diag_fn_Diags* v328;
+  main__mod_diag_fn_Diags** v329;
+  oc_str v330;
+  int v331;
+  main__mod_diag_fn_Diags* v332;
+  main__mod_diag_fn_Diags** v333;
+  oc_str v334;
+  int v335;
+  main__mod_ast_fn_Expr* v336;
+  main__mod_ast_fn_Expr** v337;
+  main__mod_typed_fn_TExpr* v338;
+  main__mod_typed_fn_TExprTag v339;
+  main__mod_types_fn_TypeStore* v340;
+  main__mod_types_fn_TypeStore** v341;
+  int32_t v342;
+  int32_t* v343;
+  int32_t v344;
+  main__mod_ast_fn_Span v345;
+  main__mod_ast_fn_Span* v346;
+  main__mod_typed_fn_TExpr* v347;
+  main__mod_typed_fn_TExpr** v348;
+  main__mod_ast_fn_ExprTag v349;
+  main__mod_ast_fn_ExprTag* v350;
   main__mod_ast_fn_ExprTag v351;
-  main__mod_ast_fn_ExprTag* v352;
-  main__mod_ast_fn_ExprTag v353;
-  bool v354;
-  main__mod_ast_fn_Expr* v355;
-  main__mod_ast_fn_Expr** v356;
-  main__mod_ast_fn_Span v357;
-  main__mod_ast_fn_Span* v358;
-  main__mod_typed_fn_TExpr* v359;
-  main__mod_ast_fn_ExprTag v360;
-  main__mod_ast_fn_ExprTag* v361;
-  main__mod_ast_fn_ExprTag v362;
-  bool v363;
-  main__mod_ast_fn_Expr* v364;
-  main__mod_ast_fn_Expr** v365;
-  main__mod_typed_fn_TExpr* v366;
-  oc_str v367;
-  oc_str v368;
-  main__mod_ast_fn_Span v369;
-  main__mod_ast_fn_Span* v370;
+  bool v352;
+  main__mod_ast_fn_Expr* v353;
+  main__mod_ast_fn_Expr** v354;
+  main__mod_typed_fn_TExpr* v355;
+  main__mod_ast_fn_ExprTag v356;
+  main__mod_ast_fn_ExprTag* v357;
+  main__mod_ast_fn_ExprTag v358;
+  bool v359;
+  main__mod_ast_fn_Expr* v360;
+  main__mod_ast_fn_Expr** v361;
+  main__mod_ast_fn_Span v362;
+  main__mod_ast_fn_Span* v363;
+  main__mod_typed_fn_TExpr* v364;
+  main__mod_ast_fn_ExprTag v365;
+  main__mod_ast_fn_ExprTag* v366;
+  main__mod_ast_fn_ExprTag v367;
+  bool v368;
+  main__mod_ast_fn_Expr* v369;
+  main__mod_ast_fn_Expr** v370;
   main__mod_typed_fn_TExpr* v371;
   oc_str v372;
   oc_str v373;
   main__mod_ast_fn_Span v374;
   main__mod_ast_fn_Span* v375;
   main__mod_typed_fn_TExpr* v376;
-  main__mod_types_fn_IntKind v377;
-  int32_t v378;
-  main__mod_types_fn_FloatKind v379;
-  int32_t v380;
-  main__mod_types_fn_IntKind v381;
-  int32_t v382;
-  main__mod_types_fn_IntKind v383;
-  int32_t v384;
-  main__mod_types_fn_IntKind v385;
-  int32_t v386;
-  main__mod_types_fn_IntKind v387;
-  int32_t v388;
+  oc_str v377;
+  oc_str v378;
+  main__mod_ast_fn_Span v379;
+  main__mod_ast_fn_Span* v380;
+  main__mod_typed_fn_TExpr* v381;
+  main__mod_types_fn_IntKind v382;
+  int32_t v383;
+  main__mod_types_fn_FloatKind v384;
+  int32_t v385;
+  main__mod_types_fn_IntKind v386;
+  int32_t v387;
+  main__mod_types_fn_IntKind v388;
+  int32_t v389;
+  main__mod_types_fn_IntKind v390;
+  int32_t v391;
+  main__mod_types_fn_IntKind v392;
+  int32_t v393;
   v2 = 0;
   v3 = 0;
   memset((void*)&v4, 0, sizeof(v4));
@@ -204437,116 +204856,116 @@ static main__mod_typed_fn_TExpr* main__mod_checker_fn_check_expr(main__mod_check
   memset((void*)&v227, 0, sizeof(v227));
   v228 = 0;
   memset((void*)&v229, 0, sizeof(v229));
-  v232 = 0;
+  v231 = 0;
+  memset((void*)&v232, 0, sizeof(v232));
   v233 = 0;
   memset((void*)&v234, 0, sizeof(v234));
-  v235 = 0;
-  memset((void*)&v236, 0, sizeof(v236));
+  v237 = 0;
   v238 = 0;
-  v239 = 0;
+  memset((void*)&v239, 0, sizeof(v239));
   v240 = 0;
-  v241 = 0;
+  memset((void*)&v241, 0, sizeof(v241));
   v243 = 0;
   v244 = 0;
-  memset((void*)&v245, 0, sizeof(v245));
+  v245 = 0;
   v246 = 0;
-  memset((void*)&v247, 0, sizeof(v247));
+  v248 = 0;
   v249 = 0;
-  v250 = 0;
-  memset((void*)&v251, 0, sizeof(v251));
-  v252 = 0;
+  memset((void*)&v250, 0, sizeof(v250));
+  v251 = 0;
+  memset((void*)&v252, 0, sizeof(v252));
   v254 = 0;
   v255 = 0;
   memset((void*)&v256, 0, sizeof(v256));
   v257 = 0;
-  memset((void*)&v258, 0, sizeof(v258));
+  v259 = 0;
   v260 = 0;
-  v261 = 0;
+  memset((void*)&v261, 0, sizeof(v261));
   v262 = 0;
-  v263 = 0;
+  memset((void*)&v263, 0, sizeof(v263));
   v265 = 0;
   v266 = 0;
   v267 = 0;
-  memset((void*)&v268, 0, sizeof(v268));
+  v268 = 0;
   v270 = 0;
   v271 = 0;
   v272 = 0;
-  v273 = 0;
-  memset((void*)&v274, 0, sizeof(v274));
+  memset((void*)&v273, 0, sizeof(v273));
   v275 = 0;
-  memset((void*)&v276, 0, sizeof(v276));
+  v276 = 0;
+  v277 = 0;
   v278 = 0;
-  v279 = 0;
+  memset((void*)&v279, 0, sizeof(v279));
   v280 = 0;
-  v281 = 0;
+  memset((void*)&v281, 0, sizeof(v281));
   v283 = 0;
   v284 = 0;
-  memset((void*)&v285, 0, sizeof(v285));
+  v285 = 0;
   v286 = 0;
-  memset((void*)&v287, 0, sizeof(v287));
+  v288 = 0;
   v289 = 0;
-  v290 = 0;
-  v292 = 0;
-  v293 = 0;
-  memset((void*)&v294, 0, sizeof(v294));
+  memset((void*)&v290, 0, sizeof(v290));
+  v291 = 0;
+  memset((void*)&v292, 0, sizeof(v292));
+  v294 = 0;
   v295 = 0;
-  memset((void*)&v296, 0, sizeof(v296));
+  v297 = 0;
   v298 = 0;
-  v299 = 0;
+  memset((void*)&v299, 0, sizeof(v299));
   v300 = 0;
-  v301 = 0;
+  memset((void*)&v301, 0, sizeof(v301));
   v303 = 0;
   v304 = 0;
-  memset((void*)&v305, 0, sizeof(v305));
+  v305 = 0;
   v306 = 0;
-  memset((void*)&v307, 0, sizeof(v307));
+  v308 = 0;
   v309 = 0;
   memset((void*)&v310, 0, sizeof(v310));
   v311 = 0;
   memset((void*)&v312, 0, sizeof(v312));
-  v315 = 0;
+  v314 = 0;
+  memset((void*)&v315, 0, sizeof(v315));
   v316 = 0;
-  v317 = 0;
-  memset((void*)&v318, 0, sizeof(v318));
-  memset((void*)&v319, 0, sizeof(v319));
+  memset((void*)&v317, 0, sizeof(v317));
+  v320 = 0;
   v321 = 0;
-  v323 = 0;
-  v324 = 0;
-  memset((void*)&v325, 0, sizeof(v325));
-  v327 = 0;
+  v322 = 0;
+  memset((void*)&v323, 0, sizeof(v323));
+  memset((void*)&v324, 0, sizeof(v324));
+  v326 = 0;
   v328 = 0;
-  memset((void*)&v329, 0, sizeof(v329));
-  v331 = 0;
+  v329 = 0;
+  memset((void*)&v330, 0, sizeof(v330));
   v332 = 0;
   v333 = 0;
   memset((void*)&v334, 0, sizeof(v334));
-  v335 = 0;
   v336 = 0;
+  v337 = 0;
   v338 = 0;
+  memset((void*)&v339, 0, sizeof(v339));
+  v340 = 0;
   v341 = 0;
-  v342 = 0;
   v343 = 0;
-  memset((void*)&v344, 0, sizeof(v344));
-  v345 = 0;
-  memset((void*)&v346, 0, sizeof(v346));
+  v346 = 0;
+  v347 = 0;
   v348 = 0;
-  v349 = 0;
+  memset((void*)&v349, 0, sizeof(v349));
   v350 = 0;
   memset((void*)&v351, 0, sizeof(v351));
-  v352 = 0;
-  memset((void*)&v353, 0, sizeof(v353));
+  v353 = 0;
+  v354 = 0;
   v355 = 0;
-  v356 = 0;
-  v358 = 0;
-  v359 = 0;
-  memset((void*)&v360, 0, sizeof(v360));
+  memset((void*)&v356, 0, sizeof(v356));
+  v357 = 0;
+  memset((void*)&v358, 0, sizeof(v358));
+  v360 = 0;
   v361 = 0;
-  memset((void*)&v362, 0, sizeof(v362));
+  v363 = 0;
   v364 = 0;
-  v365 = 0;
+  memset((void*)&v365, 0, sizeof(v365));
   v366 = 0;
   memset((void*)&v367, 0, sizeof(v367));
-  memset((void*)&v368, 0, sizeof(v368));
+  v369 = 0;
   v370 = 0;
   v371 = 0;
   memset((void*)&v372, 0, sizeof(v372));
@@ -204554,12 +204973,16 @@ static main__mod_typed_fn_TExpr* main__mod_checker_fn_check_expr(main__mod_check
   v375 = 0;
   v376 = 0;
   memset((void*)&v377, 0, sizeof(v377));
-  memset((void*)&v379, 0, sizeof(v379));
-  memset((void*)&v381, 0, sizeof(v381));
-  memset((void*)&v383, 0, sizeof(v383));
-  memset((void*)&v385, 0, sizeof(v385));
-  memset((void*)&v387, 0, sizeof(v387));
-  oc_root_entry __oc_roots[288] = {
+  memset((void*)&v378, 0, sizeof(v378));
+  v380 = 0;
+  v381 = 0;
+  memset((void*)&v382, 0, sizeof(v382));
+  memset((void*)&v384, 0, sizeof(v384));
+  memset((void*)&v386, 0, sizeof(v386));
+  memset((void*)&v388, 0, sizeof(v388));
+  memset((void*)&v390, 0, sizeof(v390));
+  memset((void*)&v392, 0, sizeof(v392));
+  oc_root_entry __oc_roots[292] = {
     { (void*)&v0, OC_ROOT_REF },
     { (void*)&v1, OC_ROOT_REF },
     { (void*)&v2, OC_ROOT_REF },
@@ -204726,131 +205149,135 @@ static main__mod_typed_fn_TExpr* main__mod_checker_fn_check_expr(main__mod_check
     { (void*)&v227, 510 },
     { (void*)&v228, OC_ROOT_REF },
     { (void*)&v229, 510 },
-    { (void*)&v232, OC_ROOT_REF },
+    { (void*)&v231, OC_ROOT_REF },
+    { (void*)&v232, 510 },
     { (void*)&v233, OC_ROOT_REF },
     { (void*)&v234, 510 },
-    { (void*)&v235, OC_ROOT_REF },
-    { (void*)&v236, 510 },
+    { (void*)&v237, OC_ROOT_REF },
     { (void*)&v238, OC_ROOT_REF },
-    { (void*)&v239, OC_ROOT_REF },
+    { (void*)&v239, 510 },
     { (void*)&v240, OC_ROOT_REF },
-    { (void*)&v241, OC_ROOT_REF },
+    { (void*)&v241, 510 },
     { (void*)&v243, OC_ROOT_REF },
     { (void*)&v244, OC_ROOT_REF },
-    { (void*)&v245, 510 },
+    { (void*)&v245, OC_ROOT_REF },
     { (void*)&v246, OC_ROOT_REF },
-    { (void*)&v247, 510 },
+    { (void*)&v248, OC_ROOT_REF },
     { (void*)&v249, OC_ROOT_REF },
-    { (void*)&v250, OC_ROOT_REF },
-    { (void*)&v251, 7 },
-    { (void*)&v252, OC_ROOT_REF },
+    { (void*)&v250, 510 },
+    { (void*)&v251, OC_ROOT_REF },
+    { (void*)&v252, 510 },
     { (void*)&v254, OC_ROOT_REF },
     { (void*)&v255, OC_ROOT_REF },
-    { (void*)&v256, 510 },
+    { (void*)&v256, 7 },
     { (void*)&v257, OC_ROOT_REF },
-    { (void*)&v258, 510 },
+    { (void*)&v259, OC_ROOT_REF },
     { (void*)&v260, OC_ROOT_REF },
-    { (void*)&v261, OC_ROOT_REF },
+    { (void*)&v261, 510 },
     { (void*)&v262, OC_ROOT_REF },
-    { (void*)&v263, OC_ROOT_REF },
+    { (void*)&v263, 510 },
     { (void*)&v265, OC_ROOT_REF },
     { (void*)&v266, OC_ROOT_REF },
     { (void*)&v267, OC_ROOT_REF },
-    { (void*)&v268, 600 },
+    { (void*)&v268, OC_ROOT_REF },
     { (void*)&v270, OC_ROOT_REF },
     { (void*)&v271, OC_ROOT_REF },
     { (void*)&v272, OC_ROOT_REF },
-    { (void*)&v273, OC_ROOT_REF },
-    { (void*)&v274, 510 },
+    { (void*)&v273, 600 },
     { (void*)&v275, OC_ROOT_REF },
-    { (void*)&v276, 510 },
+    { (void*)&v276, OC_ROOT_REF },
+    { (void*)&v277, OC_ROOT_REF },
     { (void*)&v278, OC_ROOT_REF },
-    { (void*)&v279, OC_ROOT_REF },
+    { (void*)&v279, 510 },
     { (void*)&v280, OC_ROOT_REF },
-    { (void*)&v281, OC_ROOT_REF },
+    { (void*)&v281, 510 },
     { (void*)&v283, OC_ROOT_REF },
     { (void*)&v284, OC_ROOT_REF },
-    { (void*)&v285, 510 },
+    { (void*)&v285, OC_ROOT_REF },
     { (void*)&v286, OC_ROOT_REF },
-    { (void*)&v287, 510 },
+    { (void*)&v288, OC_ROOT_REF },
     { (void*)&v289, OC_ROOT_REF },
-    { (void*)&v290, OC_ROOT_REF },
-    { (void*)&v292, OC_ROOT_REF },
-    { (void*)&v293, OC_ROOT_REF },
-    { (void*)&v294, 510 },
+    { (void*)&v290, 510 },
+    { (void*)&v291, OC_ROOT_REF },
+    { (void*)&v292, 510 },
+    { (void*)&v294, OC_ROOT_REF },
     { (void*)&v295, OC_ROOT_REF },
-    { (void*)&v296, 510 },
+    { (void*)&v297, OC_ROOT_REF },
     { (void*)&v298, OC_ROOT_REF },
-    { (void*)&v299, OC_ROOT_REF },
+    { (void*)&v299, 510 },
     { (void*)&v300, OC_ROOT_REF },
-    { (void*)&v301, OC_ROOT_REF },
+    { (void*)&v301, 510 },
     { (void*)&v303, OC_ROOT_REF },
     { (void*)&v304, OC_ROOT_REF },
-    { (void*)&v305, 510 },
+    { (void*)&v305, OC_ROOT_REF },
     { (void*)&v306, OC_ROOT_REF },
-    { (void*)&v307, 510 },
+    { (void*)&v308, OC_ROOT_REF },
     { (void*)&v309, OC_ROOT_REF },
     { (void*)&v310, 510 },
     { (void*)&v311, OC_ROOT_REF },
     { (void*)&v312, 510 },
-    { (void*)&v315, OC_ROOT_REF },
+    { (void*)&v314, OC_ROOT_REF },
+    { (void*)&v315, 510 },
     { (void*)&v316, OC_ROOT_REF },
-    { (void*)&v317, OC_ROOT_REF },
-    { (void*)&v318, 7 },
-    { (void*)&v319, 7 },
+    { (void*)&v317, 510 },
+    { (void*)&v320, OC_ROOT_REF },
     { (void*)&v321, OC_ROOT_REF },
-    { (void*)&v323, OC_ROOT_REF },
-    { (void*)&v324, OC_ROOT_REF },
-    { (void*)&v325, 7 },
-    { (void*)&v327, OC_ROOT_REF },
+    { (void*)&v322, OC_ROOT_REF },
+    { (void*)&v323, 7 },
+    { (void*)&v324, 7 },
+    { (void*)&v326, OC_ROOT_REF },
     { (void*)&v328, OC_ROOT_REF },
-    { (void*)&v329, 7 },
-    { (void*)&v331, OC_ROOT_REF },
+    { (void*)&v329, OC_ROOT_REF },
+    { (void*)&v330, 7 },
     { (void*)&v332, OC_ROOT_REF },
     { (void*)&v333, OC_ROOT_REF },
-    { (void*)&v334, 600 },
-    { (void*)&v335, OC_ROOT_REF },
+    { (void*)&v334, 7 },
     { (void*)&v336, OC_ROOT_REF },
+    { (void*)&v337, OC_ROOT_REF },
     { (void*)&v338, OC_ROOT_REF },
+    { (void*)&v339, 600 },
+    { (void*)&v340, OC_ROOT_REF },
     { (void*)&v341, OC_ROOT_REF },
-    { (void*)&v342, OC_ROOT_REF },
     { (void*)&v343, OC_ROOT_REF },
-    { (void*)&v344, 510 },
-    { (void*)&v345, OC_ROOT_REF },
-    { (void*)&v346, 510 },
+    { (void*)&v346, OC_ROOT_REF },
+    { (void*)&v347, OC_ROOT_REF },
     { (void*)&v348, OC_ROOT_REF },
-    { (void*)&v349, OC_ROOT_REF },
+    { (void*)&v349, 510 },
     { (void*)&v350, OC_ROOT_REF },
     { (void*)&v351, 510 },
-    { (void*)&v352, OC_ROOT_REF },
-    { (void*)&v353, 510 },
+    { (void*)&v353, OC_ROOT_REF },
+    { (void*)&v354, OC_ROOT_REF },
     { (void*)&v355, OC_ROOT_REF },
-    { (void*)&v356, OC_ROOT_REF },
-    { (void*)&v358, OC_ROOT_REF },
-    { (void*)&v359, OC_ROOT_REF },
-    { (void*)&v360, 510 },
+    { (void*)&v356, 510 },
+    { (void*)&v357, OC_ROOT_REF },
+    { (void*)&v358, 510 },
+    { (void*)&v360, OC_ROOT_REF },
     { (void*)&v361, OC_ROOT_REF },
-    { (void*)&v362, 510 },
+    { (void*)&v363, OC_ROOT_REF },
     { (void*)&v364, OC_ROOT_REF },
-    { (void*)&v365, OC_ROOT_REF },
+    { (void*)&v365, 510 },
     { (void*)&v366, OC_ROOT_REF },
-    { (void*)&v367, 7 },
-    { (void*)&v368, 7 },
+    { (void*)&v367, 510 },
+    { (void*)&v369, OC_ROOT_REF },
     { (void*)&v370, OC_ROOT_REF },
     { (void*)&v371, OC_ROOT_REF },
     { (void*)&v372, 7 },
     { (void*)&v373, 7 },
     { (void*)&v375, OC_ROOT_REF },
     { (void*)&v376, OC_ROOT_REF },
-    { (void*)&v377, 604 },
-    { (void*)&v379, 605 },
-    { (void*)&v381, 604 },
-    { (void*)&v383, 604 },
-    { (void*)&v385, 604 },
-    { (void*)&v387, 604 },
+    { (void*)&v377, 7 },
+    { (void*)&v378, 7 },
+    { (void*)&v380, OC_ROOT_REF },
+    { (void*)&v381, OC_ROOT_REF },
+    { (void*)&v382, 604 },
+    { (void*)&v384, 605 },
+    { (void*)&v386, 604 },
+    { (void*)&v388, 604 },
+    { (void*)&v390, 604 },
+    { (void*)&v392, 604 },
   };
   oc_root_frame __oc_rf;
-  oc_root_push(&__oc_rf, __oc_roots, 288);
+  oc_root_push(&__oc_rf, __oc_roots, 292);
   v0 = a0;
   v1 = a1;
   v3 = &((main__mod_checker_fn_FnCtx*)v0)->ck;
@@ -204894,11 +205321,11 @@ b4:;
   v18 = main__mod_consts_fn_cv_int(v17);
   v20 = &((main__mod_checker_fn_Checker*)v2)->ts;
   v19 = *(main__mod_types_fn_TypeStore**)v20;
-  v377 = (main__mod_types_fn_IntKind)3;
-  v378 = main__mod_types_fn_t_int(v19, v377);
+  v382 = (main__mod_types_fn_IntKind)3;
+  v383 = main__mod_types_fn_t_int(v19, v382);
   v22 = &((main__mod_ast_fn_Expr*)v1)->span;
   v21 = *(main__mod_ast_fn_Span*)v22;
-  v23 = main__mod_checker_fn_const_expr(v2, v18, v378, v21);
+  v23 = main__mod_checker_fn_const_expr(v2, v18, v383, v21);
   oc_root_pop(&__oc_rf);
   return v23;
 b6:;
@@ -204920,11 +205347,11 @@ b7:;
   v40 = main__mod_consts_fn_cv_float(v38);
   v42 = &((main__mod_checker_fn_Checker*)v2)->ts;
   v41 = *(main__mod_types_fn_TypeStore**)v42;
-  v379 = (main__mod_types_fn_FloatKind)1;
-  v380 = main__mod_types_fn_t_float(v41, v379);
+  v384 = (main__mod_types_fn_FloatKind)1;
+  v385 = main__mod_types_fn_t_float(v41, v384);
   v44 = &((main__mod_ast_fn_Expr*)v1)->span;
   v43 = *(main__mod_ast_fn_Span*)v44;
-  v45 = main__mod_checker_fn_const_expr(v2, v40, v380, v43);
+  v45 = main__mod_checker_fn_const_expr(v2, v40, v385, v43);
   oc_root_pop(&__oc_rf);
   return v45;
 b9:;
@@ -204988,11 +205415,11 @@ b16:;
   v79 = main__mod_consts_fn_cv_int(v78);
   v81 = &((main__mod_checker_fn_Checker*)v2)->ts;
   v80 = *(main__mod_types_fn_TypeStore**)v81;
-  v381 = (main__mod_types_fn_IntKind)4;
-  v382 = main__mod_types_fn_t_int(v80, v381);
+  v386 = (main__mod_types_fn_IntKind)4;
+  v387 = main__mod_types_fn_t_int(v80, v386);
   v83 = &((main__mod_ast_fn_Expr*)v1)->span;
   v82 = *(main__mod_ast_fn_Span*)v83;
-  v84 = main__mod_checker_fn_const_expr(v2, v79, v382, v82);
+  v84 = main__mod_checker_fn_const_expr(v2, v79, v387, v82);
   oc_root_pop(&__oc_rf);
   return v84;
 b18:;
@@ -205124,11 +205551,11 @@ b34:;
   v137 = main__mod_consts_fn_cv_int(v136);
   v139 = &((main__mod_checker_fn_Checker*)v2)->ts;
   v138 = *(main__mod_types_fn_TypeStore**)v139;
-  v383 = (main__mod_types_fn_IntKind)3;
-  v384 = main__mod_types_fn_t_int(v138, v383);
+  v388 = (main__mod_types_fn_IntKind)3;
+  v389 = main__mod_types_fn_t_int(v138, v388);
   v141 = &((main__mod_ast_fn_Expr*)v1)->span;
   v140 = *(main__mod_ast_fn_Span*)v141;
-  v142 = main__mod_checker_fn_const_expr(v2, v137, v384, v140);
+  v142 = main__mod_checker_fn_const_expr(v2, v137, v389, v140);
   oc_root_pop(&__oc_rf);
   return v142;
 b36:;
@@ -205179,11 +205606,11 @@ b40:;
   v172 = main__mod_consts_fn_cv_int(v170);
   v174 = &((main__mod_checker_fn_Checker*)v2)->ts;
   v173 = *(main__mod_types_fn_TypeStore**)v174;
-  v385 = (main__mod_types_fn_IntKind)3;
-  v386 = main__mod_types_fn_t_int(v173, v385);
+  v390 = (main__mod_types_fn_IntKind)3;
+  v391 = main__mod_types_fn_t_int(v173, v390);
   v176 = &((main__mod_ast_fn_Expr*)v1)->span;
   v175 = *(main__mod_ast_fn_Span*)v176;
-  v177 = main__mod_checker_fn_const_expr(v2, v172, v386, v175);
+  v177 = main__mod_checker_fn_const_expr(v2, v172, v391, v175);
   oc_root_pop(&__oc_rf);
   return v177;
 b42:;
@@ -205198,11 +205625,11 @@ b42:;
   v186 = main__mod_consts_fn_cv_int(v185);
   v188 = &((main__mod_checker_fn_Checker*)v2)->ts;
   v187 = *(main__mod_types_fn_TypeStore**)v188;
-  v387 = (main__mod_types_fn_IntKind)3;
-  v388 = main__mod_types_fn_t_int(v187, v387);
+  v392 = (main__mod_types_fn_IntKind)3;
+  v393 = main__mod_types_fn_t_int(v187, v392);
   v190 = &((main__mod_ast_fn_Expr*)v1)->span;
   v189 = *(main__mod_ast_fn_Span*)v190;
-  v191 = main__mod_checker_fn_const_expr(v2, v186, v388, v189);
+  v191 = main__mod_checker_fn_const_expr(v2, v186, v393, v189);
   oc_root_pop(&__oc_rf);
   return v191;
 b43:;
@@ -205240,7 +205667,7 @@ b46:;
 b48:;
   v228 = &((main__mod_ast_fn_Expr*)v1)->tag;
   v227 = *(main__mod_ast_fn_ExprTag*)v228;
-  v229 = (main__mod_ast_fn_ExprTag)9;
+  v229 = (main__mod_ast_fn_ExprTag)21;
   v230 = (v227 == v229);
   if (v230) {
     goto b49;
@@ -205248,155 +205675,155 @@ b48:;
     goto b51;
   }
 b49:;
-  v232 = &((main__mod_ast_fn_Expr*)v1)->span;
-  v231 = *(main__mod_ast_fn_Span*)v232;
-  v233 = main__mod_checker_fn_check_call(v0, v1, v231);
+  v231 = main__mod_checker_fn_check_if_expr(v0, v1);
   oc_root_pop(&__oc_rf);
-  return v233;
+  return v231;
 b51:;
-  v235 = &((main__mod_ast_fn_Expr*)v1)->tag;
-  v234 = *(main__mod_ast_fn_ExprTag*)v235;
-  v236 = (main__mod_ast_fn_ExprTag)10;
-  v237 = (v234 == v236);
-  if (v237) {
+  v233 = &((main__mod_ast_fn_Expr*)v1)->tag;
+  v232 = *(main__mod_ast_fn_ExprTag*)v233;
+  v234 = (main__mod_ast_fn_ExprTag)9;
+  v235 = (v232 == v234);
+  if (v235) {
     goto b52;
   } else {
     goto b54;
   }
 b52:;
-  v239 = &((main__mod_ast_fn_Expr*)v1)->a;
-  v238 = *(main__mod_ast_fn_Expr**)v239;
-  v241 = &((main__mod_ast_fn_Expr*)v1)->b;
-  v240 = *(main__mod_ast_fn_Expr**)v241;
-  v243 = &((main__mod_ast_fn_Expr*)v1)->span;
-  v242 = *(main__mod_ast_fn_Span*)v243;
-  v244 = main__mod_checker_fn_check_index(v0, v238, v240, v242);
+  v237 = &((main__mod_ast_fn_Expr*)v1)->span;
+  v236 = *(main__mod_ast_fn_Span*)v237;
+  v238 = main__mod_checker_fn_check_call(v0, v1, v236);
   oc_root_pop(&__oc_rf);
-  return v244;
+  return v238;
 b54:;
-  v246 = &((main__mod_ast_fn_Expr*)v1)->tag;
-  v245 = *(main__mod_ast_fn_ExprTag*)v246;
-  v247 = (main__mod_ast_fn_ExprTag)11;
-  v248 = (v245 == v247);
-  if (v248) {
+  v240 = &((main__mod_ast_fn_Expr*)v1)->tag;
+  v239 = *(main__mod_ast_fn_ExprTag*)v240;
+  v241 = (main__mod_ast_fn_ExprTag)10;
+  v242 = (v239 == v241);
+  if (v242) {
     goto b55;
   } else {
     goto b57;
   }
 b55:;
-  v250 = &((main__mod_ast_fn_Expr*)v1)->a;
-  v249 = *(main__mod_ast_fn_Expr**)v250;
-  v252 = &((main__mod_ast_fn_Expr*)v1)->text;
-  v251 = *(oc_str*)v252;
-  v254 = &((main__mod_ast_fn_Expr*)v1)->span;
-  v253 = *(main__mod_ast_fn_Span*)v254;
-  v255 = main__mod_checker_fn_check_member(v0, v249, v251, v253);
+  v244 = &((main__mod_ast_fn_Expr*)v1)->a;
+  v243 = *(main__mod_ast_fn_Expr**)v244;
+  v246 = &((main__mod_ast_fn_Expr*)v1)->b;
+  v245 = *(main__mod_ast_fn_Expr**)v246;
+  v248 = &((main__mod_ast_fn_Expr*)v1)->span;
+  v247 = *(main__mod_ast_fn_Span*)v248;
+  v249 = main__mod_checker_fn_check_index(v0, v243, v245, v247);
   oc_root_pop(&__oc_rf);
-  return v255;
+  return v249;
 b57:;
-  v257 = &((main__mod_ast_fn_Expr*)v1)->tag;
-  v256 = *(main__mod_ast_fn_ExprTag*)v257;
-  v258 = (main__mod_ast_fn_ExprTag)12;
-  v259 = (v256 == v258);
-  if (v259) {
+  v251 = &((main__mod_ast_fn_Expr*)v1)->tag;
+  v250 = *(main__mod_ast_fn_ExprTag*)v251;
+  v252 = (main__mod_ast_fn_ExprTag)11;
+  v253 = (v250 == v252);
+  if (v253) {
     goto b58;
   } else {
     goto b60;
   }
 b58:;
-  v261 = &((main__mod_ast_fn_Expr*)v1)->ty;
-  v260 = *(main__mod_ast_fn_TypeExpr**)v261;
-  v263 = &((main__mod_checker_fn_FnCtx*)v0)->subst;
-  v262 = *(main__mod_util_fn_Map__i32**)v263;
-  v264 = main__mod_checker_fn_resolve_type_expr(v2, v260, v262);
-  v266 = &((main__mod_ast_fn_Expr*)v1)->a;
-  v265 = *(main__mod_ast_fn_Expr**)v266;
-  v267 = main__mod_checker_fn_check_expr(v0, v265);
-  v268 = (main__mod_typed_fn_TExprTag)10;
-  v270 = &((main__mod_ast_fn_Expr*)v1)->span;
-  v269 = *(main__mod_ast_fn_Span*)v270;
-  v271 = main__mod_typed_fn_texpr_base(v268, v264, v269);
-  v272 = &((main__mod_typed_fn_TExpr*)v271)->a;
-  *(main__mod_typed_fn_TExpr**)v272 = v267;
-  v273 = main__mod_checker_fn_fold_expr(v2, v271);
+  v255 = &((main__mod_ast_fn_Expr*)v1)->a;
+  v254 = *(main__mod_ast_fn_Expr**)v255;
+  v257 = &((main__mod_ast_fn_Expr*)v1)->text;
+  v256 = *(oc_str*)v257;
+  v259 = &((main__mod_ast_fn_Expr*)v1)->span;
+  v258 = *(main__mod_ast_fn_Span*)v259;
+  v260 = main__mod_checker_fn_check_member(v0, v254, v256, v258);
   oc_root_pop(&__oc_rf);
-  return v273;
+  return v260;
 b60:;
-  v275 = &((main__mod_ast_fn_Expr*)v1)->tag;
-  v274 = *(main__mod_ast_fn_ExprTag*)v275;
-  v276 = (main__mod_ast_fn_ExprTag)13;
-  v277 = (v274 == v276);
-  if (v277) {
+  v262 = &((main__mod_ast_fn_Expr*)v1)->tag;
+  v261 = *(main__mod_ast_fn_ExprTag*)v262;
+  v263 = (main__mod_ast_fn_ExprTag)12;
+  v264 = (v261 == v263);
+  if (v264) {
     goto b61;
   } else {
     goto b63;
   }
 b61:;
-  v279 = &((main__mod_ast_fn_Expr*)v1)->ty;
-  v278 = *(main__mod_ast_fn_TypeExpr**)v279;
-  v281 = &((main__mod_ast_fn_Expr*)v1)->list;
-  v280 = *(oc_vec**)v281;
-  v283 = &((main__mod_ast_fn_Expr*)v1)->span;
-  v282 = *(main__mod_ast_fn_Span*)v283;
-  v284 = main__mod_checker_fn_check_make(v0, v278, v280, v282);
+  v266 = &((main__mod_ast_fn_Expr*)v1)->ty;
+  v265 = *(main__mod_ast_fn_TypeExpr**)v266;
+  v268 = &((main__mod_checker_fn_FnCtx*)v0)->subst;
+  v267 = *(main__mod_util_fn_Map__i32**)v268;
+  v269 = main__mod_checker_fn_resolve_type_expr(v2, v265, v267);
+  v271 = &((main__mod_ast_fn_Expr*)v1)->a;
+  v270 = *(main__mod_ast_fn_Expr**)v271;
+  v272 = main__mod_checker_fn_check_expr(v0, v270);
+  v273 = (main__mod_typed_fn_TExprTag)10;
+  v275 = &((main__mod_ast_fn_Expr*)v1)->span;
+  v274 = *(main__mod_ast_fn_Span*)v275;
+  v276 = main__mod_typed_fn_texpr_base(v273, v269, v274);
+  v277 = &((main__mod_typed_fn_TExpr*)v276)->a;
+  *(main__mod_typed_fn_TExpr**)v277 = v272;
+  v278 = main__mod_checker_fn_fold_expr(v2, v276);
   oc_root_pop(&__oc_rf);
-  return v284;
+  return v278;
 b63:;
-  v286 = &((main__mod_ast_fn_Expr*)v1)->tag;
-  v285 = *(main__mod_ast_fn_ExprTag*)v286;
-  v287 = (main__mod_ast_fn_ExprTag)14;
-  v288 = (v285 == v287);
-  if (v288) {
+  v280 = &((main__mod_ast_fn_Expr*)v1)->tag;
+  v279 = *(main__mod_ast_fn_ExprTag*)v280;
+  v281 = (main__mod_ast_fn_ExprTag)13;
+  v282 = (v279 == v281);
+  if (v282) {
     goto b64;
   } else {
     goto b66;
   }
 b64:;
-  v290 = &((main__mod_ast_fn_Expr*)v1)->list;
-  v289 = *(oc_vec**)v290;
-  v292 = &((main__mod_ast_fn_Expr*)v1)->span;
-  v291 = *(main__mod_ast_fn_Span*)v292;
-  v293 = main__mod_checker_fn_check_list(v0, v289, v291);
+  v284 = &((main__mod_ast_fn_Expr*)v1)->ty;
+  v283 = *(main__mod_ast_fn_TypeExpr**)v284;
+  v286 = &((main__mod_ast_fn_Expr*)v1)->list;
+  v285 = *(oc_vec**)v286;
+  v288 = &((main__mod_ast_fn_Expr*)v1)->span;
+  v287 = *(main__mod_ast_fn_Span*)v288;
+  v289 = main__mod_checker_fn_check_make(v0, v283, v285, v287);
   oc_root_pop(&__oc_rf);
-  return v293;
+  return v289;
 b66:;
-  v295 = &((main__mod_ast_fn_Expr*)v1)->tag;
-  v294 = *(main__mod_ast_fn_ExprTag*)v295;
-  v296 = (main__mod_ast_fn_ExprTag)15;
-  v297 = (v294 == v296);
-  if (v297) {
+  v291 = &((main__mod_ast_fn_Expr*)v1)->tag;
+  v290 = *(main__mod_ast_fn_ExprTag*)v291;
+  v292 = (main__mod_ast_fn_ExprTag)14;
+  v293 = (v290 == v292);
+  if (v293) {
     goto b67;
   } else {
     goto b69;
   }
 b67:;
-  v299 = &((main__mod_ast_fn_Expr*)v1)->ty;
-  v298 = *(main__mod_ast_fn_TypeExpr**)v299;
-  v301 = &((main__mod_ast_fn_Expr*)v1)->list;
-  v300 = *(oc_vec**)v301;
-  v303 = &((main__mod_ast_fn_Expr*)v1)->span;
-  v302 = *(main__mod_ast_fn_Span*)v303;
-  v304 = main__mod_checker_fn_check_vec_literal(v0, v298, v300, v302);
+  v295 = &((main__mod_ast_fn_Expr*)v1)->list;
+  v294 = *(oc_vec**)v295;
+  v297 = &((main__mod_ast_fn_Expr*)v1)->span;
+  v296 = *(main__mod_ast_fn_Span*)v297;
+  v298 = main__mod_checker_fn_check_list(v0, v294, v296);
   oc_root_pop(&__oc_rf);
-  return v304;
+  return v298;
 b69:;
-  v306 = &((main__mod_ast_fn_Expr*)v1)->tag;
-  v305 = *(main__mod_ast_fn_ExprTag*)v306;
-  v307 = (main__mod_ast_fn_ExprTag)16;
-  v308 = (v305 == v307);
-  if (v308) {
+  v300 = &((main__mod_ast_fn_Expr*)v1)->tag;
+  v299 = *(main__mod_ast_fn_ExprTag*)v300;
+  v301 = (main__mod_ast_fn_ExprTag)15;
+  v302 = (v299 == v301);
+  if (v302) {
     goto b70;
   } else {
     goto b72;
   }
 b70:;
-  v309 = main__mod_checker_fn_check_list_comp(v0, v1);
+  v304 = &((main__mod_ast_fn_Expr*)v1)->ty;
+  v303 = *(main__mod_ast_fn_TypeExpr**)v304;
+  v306 = &((main__mod_ast_fn_Expr*)v1)->list;
+  v305 = *(oc_vec**)v306;
+  v308 = &((main__mod_ast_fn_Expr*)v1)->span;
+  v307 = *(main__mod_ast_fn_Span*)v308;
+  v309 = main__mod_checker_fn_check_vec_literal(v0, v303, v305, v307);
   oc_root_pop(&__oc_rf);
   return v309;
 b72:;
   v311 = &((main__mod_ast_fn_Expr*)v1)->tag;
   v310 = *(main__mod_ast_fn_ExprTag*)v311;
-  v312 = (main__mod_ast_fn_ExprTag)17;
+  v312 = (main__mod_ast_fn_ExprTag)16;
   v313 = (v310 == v312);
   if (v313) {
     goto b73;
@@ -205404,110 +205831,124 @@ b72:;
     goto b75;
   }
 b73:;
-  v315 = &((main__mod_checker_fn_FnCtx*)v0)->is_pure;
-  v314 = *(bool*)v315;
-  if (v314) {
+  v314 = main__mod_checker_fn_check_list_comp(v0, v1);
+  oc_root_pop(&__oc_rf);
+  return v314;
+b75:;
+  v316 = &((main__mod_ast_fn_Expr*)v1)->tag;
+  v315 = *(main__mod_ast_fn_ExprTag*)v316;
+  v317 = (main__mod_ast_fn_ExprTag)17;
+  v318 = (v315 == v317);
+  if (v318) {
     goto b76;
   } else {
     goto b78;
   }
-b75:;
-  v345 = &((main__mod_ast_fn_Expr*)v1)->tag;
-  v344 = *(main__mod_ast_fn_ExprTag*)v345;
-  v346 = (main__mod_ast_fn_ExprTag)18;
-  v347 = (v344 == v346);
-  if (v347) {
+b76:;
+  v320 = &((main__mod_checker_fn_FnCtx*)v0)->is_pure;
+  v319 = *(bool*)v320;
+  if (v319) {
     goto b79;
   } else {
     goto b81;
   }
-b76:;
-  v317 = &((main__mod_checker_fn_Checker*)v2)->d;
-  v316 = *(main__mod_diag_fn_Diags**)v317;
-  v318 = ((oc_str){ "E0421", 5 });
-  v319 = ((oc_str){ "`spawn` is not allowed in a `pure` function", 43 });
-  v321 = &((main__mod_ast_fn_Expr*)v1)->span;
-  v320 = *(main__mod_ast_fn_Span*)v321;
-  (void)main__mod_diag_fn_error(v316, v318, v319, v320);
-  v324 = &((main__mod_checker_fn_Checker*)v2)->d;
-  v323 = *(main__mod_diag_fn_Diags**)v324;
-  v325 = ((oc_str){ "`pure fn` may only call other `pure` functions and may not mutate shared state", 78 });
-  (void)main__mod_diag_fn_add_note(v323, v325);
-  v328 = &((main__mod_checker_fn_Checker*)v2)->d;
-  v327 = *(main__mod_diag_fn_Diags**)v328;
-  v329 = ((oc_str){ "remove the operation, or drop `pure` from the declaration", 57 });
-  (void)main__mod_diag_fn_add_help(v327, v329);
-  goto b78;
 b78:;
-  v332 = &((main__mod_ast_fn_Expr*)v1)->a;
-  v331 = *(main__mod_ast_fn_Expr**)v332;
-  v333 = main__mod_checker_fn_check_expr(v0, v331);
-  v334 = (main__mod_typed_fn_TExprTag)51;
-  v336 = &((main__mod_checker_fn_Checker*)v2)->ts;
-  v335 = *(main__mod_types_fn_TypeStore**)v336;
-  v338 = &((main__mod_typed_fn_TExpr*)v333)->ty;
-  v337 = *(int32_t*)v338;
-  v339 = main__mod_types_fn_t_future(v335, v337);
-  v341 = &((main__mod_ast_fn_Expr*)v1)->span;
-  v340 = *(main__mod_ast_fn_Span*)v341;
-  v342 = main__mod_typed_fn_texpr_base(v334, v339, v340);
-  v343 = &((main__mod_typed_fn_TExpr*)v342)->a;
-  *(main__mod_typed_fn_TExpr**)v343 = v333;
-  oc_root_pop(&__oc_rf);
-  return v342;
-b79:;
-  v349 = &((main__mod_ast_fn_Expr*)v1)->a;
-  v348 = *(main__mod_ast_fn_Expr**)v349;
-  v350 = main__mod_checker_fn_check_expr(v0, v348);
-  oc_root_pop(&__oc_rf);
-  return v350;
-b81:;
-  v352 = &((main__mod_ast_fn_Expr*)v1)->tag;
-  v351 = *(main__mod_ast_fn_ExprTag*)v352;
-  v353 = (main__mod_ast_fn_ExprTag)19;
-  v354 = (v351 == v353);
-  if (v354) {
+  v350 = &((main__mod_ast_fn_Expr*)v1)->tag;
+  v349 = *(main__mod_ast_fn_ExprTag*)v350;
+  v351 = (main__mod_ast_fn_ExprTag)18;
+  v352 = (v349 == v351);
+  if (v352) {
     goto b82;
   } else {
     goto b84;
   }
-b82:;
-  v356 = &((main__mod_ast_fn_Expr*)v1)->a;
-  v355 = *(main__mod_ast_fn_Expr**)v356;
-  v358 = &((main__mod_ast_fn_Expr*)v1)->span;
-  v357 = *(main__mod_ast_fn_Span*)v358;
-  v359 = main__mod_checker_fn_check_try(v0, v355, v357);
+b79:;
+  v322 = &((main__mod_checker_fn_Checker*)v2)->d;
+  v321 = *(main__mod_diag_fn_Diags**)v322;
+  v323 = ((oc_str){ "E0421", 5 });
+  v324 = ((oc_str){ "`spawn` is not allowed in a `pure` function", 43 });
+  v326 = &((main__mod_ast_fn_Expr*)v1)->span;
+  v325 = *(main__mod_ast_fn_Span*)v326;
+  (void)main__mod_diag_fn_error(v321, v323, v324, v325);
+  v329 = &((main__mod_checker_fn_Checker*)v2)->d;
+  v328 = *(main__mod_diag_fn_Diags**)v329;
+  v330 = ((oc_str){ "`pure fn` may only call other `pure` functions and may not mutate shared state", 78 });
+  (void)main__mod_diag_fn_add_note(v328, v330);
+  v333 = &((main__mod_checker_fn_Checker*)v2)->d;
+  v332 = *(main__mod_diag_fn_Diags**)v333;
+  v334 = ((oc_str){ "remove the operation, or drop `pure` from the declaration", 57 });
+  (void)main__mod_diag_fn_add_help(v332, v334);
+  goto b81;
+b81:;
+  v337 = &((main__mod_ast_fn_Expr*)v1)->a;
+  v336 = *(main__mod_ast_fn_Expr**)v337;
+  v338 = main__mod_checker_fn_check_expr(v0, v336);
+  v339 = (main__mod_typed_fn_TExprTag)51;
+  v341 = &((main__mod_checker_fn_Checker*)v2)->ts;
+  v340 = *(main__mod_types_fn_TypeStore**)v341;
+  v343 = &((main__mod_typed_fn_TExpr*)v338)->ty;
+  v342 = *(int32_t*)v343;
+  v344 = main__mod_types_fn_t_future(v340, v342);
+  v346 = &((main__mod_ast_fn_Expr*)v1)->span;
+  v345 = *(main__mod_ast_fn_Span*)v346;
+  v347 = main__mod_typed_fn_texpr_base(v339, v344, v345);
+  v348 = &((main__mod_typed_fn_TExpr*)v347)->a;
+  *(main__mod_typed_fn_TExpr**)v348 = v338;
   oc_root_pop(&__oc_rf);
-  return v359;
+  return v347;
+b82:;
+  v354 = &((main__mod_ast_fn_Expr*)v1)->a;
+  v353 = *(main__mod_ast_fn_Expr**)v354;
+  v355 = main__mod_checker_fn_check_expr(v0, v353);
+  oc_root_pop(&__oc_rf);
+  return v355;
 b84:;
-  v361 = &((main__mod_ast_fn_Expr*)v1)->tag;
-  v360 = *(main__mod_ast_fn_ExprTag*)v361;
-  v362 = (main__mod_ast_fn_ExprTag)20;
-  v363 = (v360 == v362);
-  if (v363) {
+  v357 = &((main__mod_ast_fn_Expr*)v1)->tag;
+  v356 = *(main__mod_ast_fn_ExprTag*)v357;
+  v358 = (main__mod_ast_fn_ExprTag)19;
+  v359 = (v356 == v358);
+  if (v359) {
     goto b85;
   } else {
     goto b87;
   }
 b85:;
-  v365 = &((main__mod_ast_fn_Expr*)v1)->a;
-  v364 = *(main__mod_ast_fn_Expr**)v365;
-  v366 = main__mod_checker_fn_check_expr(v0, v364);
-  v367 = ((oc_str){ "E0326", 5 });
-  v368 = ((oc_str){ "`...` can only expand a variadic pack in a call argument list", 61 });
-  v370 = &((main__mod_ast_fn_Expr*)v1)->span;
-  v369 = *(main__mod_ast_fn_Span*)v370;
-  v371 = main__mod_checker_fn_error_expr(v2, v367, v368, v369);
+  v361 = &((main__mod_ast_fn_Expr*)v1)->a;
+  v360 = *(main__mod_ast_fn_Expr**)v361;
+  v363 = &((main__mod_ast_fn_Expr*)v1)->span;
+  v362 = *(main__mod_ast_fn_Span*)v363;
+  v364 = main__mod_checker_fn_check_try(v0, v360, v362);
   oc_root_pop(&__oc_rf);
-  return v371;
+  return v364;
 b87:;
+  v366 = &((main__mod_ast_fn_Expr*)v1)->tag;
+  v365 = *(main__mod_ast_fn_ExprTag*)v366;
+  v367 = (main__mod_ast_fn_ExprTag)20;
+  v368 = (v365 == v367);
+  if (v368) {
+    goto b88;
+  } else {
+    goto b90;
+  }
+b88:;
+  v370 = &((main__mod_ast_fn_Expr*)v1)->a;
+  v369 = *(main__mod_ast_fn_Expr**)v370;
+  v371 = main__mod_checker_fn_check_expr(v0, v369);
   v372 = ((oc_str){ "E0326", 5 });
-  v373 = ((oc_str){ "unsupported expression", 22 });
+  v373 = ((oc_str){ "`...` can only expand a variadic pack in a call argument list", 61 });
   v375 = &((main__mod_ast_fn_Expr*)v1)->span;
   v374 = *(main__mod_ast_fn_Span*)v375;
   v376 = main__mod_checker_fn_error_expr(v2, v372, v373, v374);
   oc_root_pop(&__oc_rf);
   return v376;
+b90:;
+  v377 = ((oc_str){ "E0326", 5 });
+  v378 = ((oc_str){ "unsupported expression", 22 });
+  v380 = &((main__mod_ast_fn_Expr*)v1)->span;
+  v379 = *(main__mod_ast_fn_Span*)v380;
+  v381 = main__mod_checker_fn_error_expr(v2, v377, v378, v379);
+  oc_root_pop(&__oc_rf);
+  return v381;
 }
 
 static main__mod_consts_fn_CVal* main__mod_consts_fn_cv_int(int64_t a0) {
@@ -205609,55 +206050,58 @@ static main__mod_typed_fn_TExpr* main__mod_typed_fn_texpr_base(main__mod_typed_f
   int32_t v6;
   main__mod_typed_fn_TExpr* v7;
   main__mod_typed_fn_TExpr* v8;
-  uintptr_t v9;
-  oc_vec* v10;
-  main__mod_typed_fn_TargetKind v11;
-  int32_t v12;
-  oc_str v13;
-  main__mod_typed_fn_Builtin v14;
-  int32_t v15;
+  main__mod_typed_fn_TExpr* v9;
+  uintptr_t v10;
+  oc_vec* v11;
+  main__mod_typed_fn_TargetKind v12;
+  int32_t v13;
+  oc_str v14;
+  main__mod_typed_fn_Builtin v15;
   int32_t v16;
   int32_t v17;
   int32_t v18;
-  bool v19;
-  int32_t v20;
+  int32_t v19;
+  bool v20;
   int32_t v21;
   int32_t v22;
   int32_t v23;
   int32_t v24;
   int32_t v25;
   int32_t v26;
-  uintptr_t v27;
-  oc_vec* v28;
-  bool v29;
-  main__mod_typed_fn_TExpr* v30;
+  int32_t v27;
+  uintptr_t v28;
+  oc_vec* v29;
+  bool v30;
+  main__mod_typed_fn_TExpr* v31;
   memset((void*)&v3, 0, sizeof(v3));
   memset((void*)&v4, 0, sizeof(v4));
   v5 = 0;
   v7 = 0;
   v8 = 0;
-  v10 = 0;
-  memset((void*)&v11, 0, sizeof(v11));
-  memset((void*)&v13, 0, sizeof(v13));
+  v9 = 0;
+  v11 = 0;
+  memset((void*)&v12, 0, sizeof(v12));
   memset((void*)&v14, 0, sizeof(v14));
-  v28 = 0;
-  v30 = 0;
-  oc_root_entry __oc_roots[12] = {
+  memset((void*)&v15, 0, sizeof(v15));
+  v29 = 0;
+  v31 = 0;
+  oc_root_entry __oc_roots[13] = {
     { (void*)&v0, 600 },
     { (void*)&v3, 511 },
     { (void*)&v4, 512 },
     { (void*)&v5, OC_ROOT_REF },
     { (void*)&v7, OC_ROOT_REF },
     { (void*)&v8, OC_ROOT_REF },
-    { (void*)&v10, OC_ROOT_REF },
-    { (void*)&v11, 602 },
-    { (void*)&v13, 7 },
-    { (void*)&v14, 603 },
-    { (void*)&v28, OC_ROOT_REF },
-    { (void*)&v30, OC_ROOT_REF },
+    { (void*)&v9, OC_ROOT_REF },
+    { (void*)&v11, OC_ROOT_REF },
+    { (void*)&v12, 602 },
+    { (void*)&v14, 7 },
+    { (void*)&v15, 603 },
+    { (void*)&v29, OC_ROOT_REF },
+    { (void*)&v31, OC_ROOT_REF },
   };
   oc_root_frame __oc_rf;
-  oc_root_push(&__oc_rf, __oc_roots, 12);
+  oc_root_push(&__oc_rf, __oc_roots, 13);
   v0 = a0;
   v1 = a1;
   v2 = a2;
@@ -205667,58 +206111,60 @@ static main__mod_typed_fn_TExpr* main__mod_typed_fn_texpr_base(main__mod_typed_f
   v6 = (int32_t)-1;
   v7 = (main__mod_typed_fn_TExpr*)0;
   v8 = (main__mod_typed_fn_TExpr*)0;
-  v9 = (uintptr_t)0;
-  v10 = oc_vec_new(sizeof(main__mod_typed_fn_TExpr*), 862, v9);
-  v11 = (main__mod_typed_fn_TargetKind)0;
-  v12 = (int32_t)-1;
-  v13 = ((oc_str){ "", 0 });
-  v14 = (main__mod_typed_fn_Builtin)0;
-  v15 = (int32_t)-1;
+  v9 = (main__mod_typed_fn_TExpr*)0;
+  v10 = (uintptr_t)0;
+  v11 = oc_vec_new(sizeof(main__mod_typed_fn_TExpr*), 862, v10);
+  v12 = (main__mod_typed_fn_TargetKind)0;
+  v13 = (int32_t)-1;
+  v14 = ((oc_str){ "", 0 });
+  v15 = (main__mod_typed_fn_Builtin)0;
   v16 = (int32_t)-1;
-  v17 = (int32_t)0;
-  v18 = (int32_t)-1;
-  v19 = false;
-  v20 = (int32_t)-1;
+  v17 = (int32_t)-1;
+  v18 = (int32_t)0;
+  v19 = (int32_t)-1;
+  v20 = false;
   v21 = (int32_t)-1;
   v22 = (int32_t)-1;
   v23 = (int32_t)-1;
   v24 = (int32_t)-1;
   v25 = (int32_t)-1;
   v26 = (int32_t)-1;
-  v27 = (uintptr_t)0;
-  v28 = oc_vec_new(sizeof(int32_t), 802, v27);
-  v29 = false;
-  v30 = (main__mod_typed_fn_TExpr*)oc_alloc(116);
-  v30->tag = v0;
-  v30->ty = v1;
-  v30->op = v3;
-  v30->unop = v4;
-  v30->span = v2;
-  v30->cval = v5;
-  v30->var_id = v6;
-  v30->a = v7;
-  v30->b = v8;
-  v30->list = v10;
-  v30->target = v11;
-  v30->target_id = v12;
-  v30->target_name = v13;
-  v30->builtin = v14;
-  v30->struct_id = v15;
-  v30->enum_id = v16;
-  v30->field = v17;
-  v30->variant = v18;
-  v30->through_ref = v19;
-  v30->elem_ty = v20;
-  v30->option_id = v21;
-  v30->some_variant = v22;
-  v30->none_variant = v23;
-  v30->ret_enum_id = v24;
-  v30->ret_err_variant = v25;
-  v30->err_ty = v26;
-  v30->with_args = v28;
-  v30->zero = v29;
+  v27 = (int32_t)-1;
+  v28 = (uintptr_t)0;
+  v29 = oc_vec_new(sizeof(int32_t), 802, v28);
+  v30 = false;
+  v31 = (main__mod_typed_fn_TExpr*)oc_alloc(116);
+  v31->tag = v0;
+  v31->ty = v1;
+  v31->op = v3;
+  v31->unop = v4;
+  v31->span = v2;
+  v31->cval = v5;
+  v31->var_id = v6;
+  v31->a = v7;
+  v31->b = v8;
+  v31->c = v9;
+  v31->list = v11;
+  v31->target = v12;
+  v31->target_id = v13;
+  v31->target_name = v14;
+  v31->builtin = v15;
+  v31->struct_id = v16;
+  v31->enum_id = v17;
+  v31->field = v18;
+  v31->variant = v19;
+  v31->through_ref = v20;
+  v31->elem_ty = v21;
+  v31->option_id = v22;
+  v31->some_variant = v23;
+  v31->none_variant = v24;
+  v31->ret_enum_id = v25;
+  v31->ret_err_variant = v26;
+  v31->err_ty = v27;
+  v31->with_args = v29;
+  v31->zero = v30;
   oc_root_pop(&__oc_rf);
-  return v30;
+  return v31;
 }
 
 static main__mod_types_fn_IntKind main__mod_checker_fn_default_literal_kind(main__mod_ast_fn_Expr* a0) {
@@ -208109,7 +208555,7 @@ static main__mod_typed_fn_TExpr* main__mod_checker_fn_error_expr(main__mod_check
   v5 = &((main__mod_checker_fn_Checker*)v0)->d;
   v4 = *(main__mod_diag_fn_Diags**)v5;
   (void)main__mod_diag_fn_error(v4, v1, v2, v3);
-  v7 = (main__mod_typed_fn_TExprTag)53;
+  v7 = (main__mod_typed_fn_TExprTag)54;
   v9 = &((main__mod_checker_fn_Checker*)v0)->ts;
   v8 = *(main__mod_types_fn_TypeStore**)v9;
   v10 = main__mod_types_fn_t_void(v8);
@@ -208156,204 +208602,208 @@ static main__mod_typed_fn_TExpr* main__mod_checker_fn_coerce(main__mod_checker_f
   main__mod_types_fn_TyKind* v34;
   main__mod_types_fn_TyKind v35;
   bool v36;
-  bool v37;
-  bool v38;
-  int32_t v39;
-  int32_t* v40;
-  int32_t v41;
-  int32_t* v42;
-  bool v43;
-  bool v44;
-  bool v45;
-  main__mod_program_fn_Program* v46;
-  main__mod_program_fn_Program** v47;
-  oc_vec* v48;
-  oc_vec** v49;
-  int32_t v50;
-  int32_t* v51;
-  uintptr_t v52;
-  main__mod_types_fn_EnumInfo* v53;
-  main__mod_program_fn_Program* v54;
-  main__mod_program_fn_Program** v55;
-  oc_vec* v56;
-  oc_vec** v57;
-  int32_t v58;
-  int32_t* v59;
-  uintptr_t v60;
-  main__mod_types_fn_EnumInfo* v61;
+  main__mod_types_fn_TyKind v37;
+  main__mod_types_fn_TyKind* v38;
+  main__mod_types_fn_TyKind v39;
+  bool v40;
+  bool v41;
+  bool v42;
+  int32_t v43;
+  int32_t* v44;
+  int32_t v45;
+  int32_t* v46;
+  bool v47;
+  bool v48;
+  bool v49;
+  main__mod_program_fn_Program* v50;
+  main__mod_program_fn_Program** v51;
+  oc_vec* v52;
+  oc_vec** v53;
+  int32_t v54;
+  int32_t* v55;
+  uintptr_t v56;
+  main__mod_types_fn_EnumInfo* v57;
+  main__mod_program_fn_Program* v58;
+  main__mod_program_fn_Program** v59;
+  oc_vec* v60;
+  oc_vec** v61;
   int32_t v62;
   int32_t* v63;
-  int32_t v64;
-  int32_t* v65;
-  bool v66;
-  main__mod_typed_fn_TExprTag v67;
-  main__mod_typed_fn_TExprTag* v68;
-  main__mod_typed_fn_TExprTag v69;
+  uintptr_t v64;
+  main__mod_types_fn_EnumInfo* v65;
+  int32_t v66;
+  int32_t* v67;
+  int32_t v68;
+  int32_t* v69;
   bool v70;
-  main__mod_typed_fn_TExpr* v71;
-  main__mod_typed_fn_TExpr* v72;
-  main__mod_typed_fn_TExpr** v73;
-  main__mod_typed_fn_TExpr* v74;
-  bool v75;
-  oc_vec* v76;
-  oc_vec** v77;
-  int32_t v78;
-  int32_t* v79;
-  uintptr_t v80;
-  main__mod_types_fn_EnumVariantInfo* v81;
+  main__mod_typed_fn_TExprTag v71;
+  main__mod_typed_fn_TExprTag* v72;
+  main__mod_typed_fn_TExprTag v73;
+  bool v74;
+  main__mod_typed_fn_TExpr* v75;
+  main__mod_typed_fn_TExpr* v76;
+  main__mod_typed_fn_TExpr** v77;
+  main__mod_typed_fn_TExpr* v78;
+  bool v79;
+  oc_vec* v80;
+  oc_vec** v81;
   int32_t v82;
   int32_t* v83;
-  int32_t v84;
-  bool v85;
-  main__mod_typed_fn_TExpr* v86;
-  main__mod_typed_fn_TExprTag v87;
-  main__mod_typed_fn_TExpr* v88;
-  int32_t* v89;
-  int32_t v90;
-  int32_t* v91;
-  int32_t* v92;
-  int32_t v93;
-  int32_t* v94;
-  main__mod_typed_fn_TExpr** v95;
-  main__mod_types_fn_TyKind v96;
-  main__mod_types_fn_TyKind* v97;
-  main__mod_types_fn_TyKind v98;
-  bool v99;
+  uintptr_t v84;
+  main__mod_types_fn_EnumVariantInfo* v85;
+  int32_t v86;
+  int32_t* v87;
+  int32_t v88;
+  bool v89;
+  main__mod_typed_fn_TExpr* v90;
+  main__mod_typed_fn_TExprTag v91;
+  main__mod_typed_fn_TExpr* v92;
+  int32_t* v93;
+  int32_t v94;
+  int32_t* v95;
+  int32_t* v96;
+  int32_t v97;
+  int32_t* v98;
+  main__mod_typed_fn_TExpr** v99;
   main__mod_types_fn_TyKind v100;
   main__mod_types_fn_TyKind* v101;
   main__mod_types_fn_TyKind v102;
   bool v103;
-  bool v104;
-  bool v105;
-  main__mod_typed_fn_TExprTag v106;
-  main__mod_typed_fn_TExpr* v107;
-  main__mod_typed_fn_TExpr** v108;
-  main__mod_types_fn_TyKind v109;
-  main__mod_types_fn_TyKind* v110;
-  main__mod_types_fn_TyKind v111;
-  bool v112;
+  main__mod_types_fn_TyKind v104;
+  main__mod_types_fn_TyKind* v105;
+  main__mod_types_fn_TyKind v106;
+  bool v107;
+  bool v108;
+  bool v109;
+  main__mod_typed_fn_TExprTag v110;
+  main__mod_typed_fn_TExpr* v111;
+  main__mod_typed_fn_TExpr** v112;
   main__mod_types_fn_TyKind v113;
   main__mod_types_fn_TyKind* v114;
   main__mod_types_fn_TyKind v115;
   bool v116;
-  bool v117;
-  bool v118;
-  main__mod_types_fn_TypeStore* v119;
-  main__mod_types_fn_TypeStore** v120;
-  int32_t v121;
-  int32_t* v122;
-  main__mod_types_fn_TyNode* v123;
-  main__mod_types_fn_TyKind v124;
-  main__mod_types_fn_TyKind* v125;
-  main__mod_types_fn_TyKind v126;
-  bool v127;
+  main__mod_types_fn_TyKind v117;
+  main__mod_types_fn_TyKind* v118;
+  main__mod_types_fn_TyKind v119;
+  bool v120;
+  bool v121;
+  bool v122;
+  main__mod_types_fn_TypeStore* v123;
+  main__mod_types_fn_TypeStore** v124;
+  int32_t v125;
+  int32_t* v126;
+  main__mod_types_fn_TyNode* v127;
   main__mod_types_fn_TyKind v128;
   main__mod_types_fn_TyKind* v129;
   main__mod_types_fn_TyKind v130;
   bool v131;
-  int32_t v132;
-  int32_t* v133;
-  int32_t v134;
+  main__mod_types_fn_TyKind v132;
+  main__mod_types_fn_TyKind* v133;
+  main__mod_types_fn_TyKind v134;
   bool v135;
   int32_t v136;
   int32_t* v137;
   int32_t v138;
   bool v139;
-  bool v140;
-  bool v141;
-  bool v142;
+  int32_t v140;
+  int32_t* v141;
+  int32_t v142;
   bool v143;
   bool v144;
   bool v145;
-  main__mod_typed_fn_TExprTag v146;
-  main__mod_typed_fn_TExpr* v147;
-  main__mod_typed_fn_TExpr** v148;
-  main__mod_types_fn_TyKind v149;
-  main__mod_types_fn_TyKind* v150;
-  main__mod_types_fn_TyKind v151;
-  bool v152;
+  bool v146;
+  bool v147;
+  bool v148;
+  bool v149;
+  main__mod_typed_fn_TExprTag v150;
+  main__mod_typed_fn_TExpr* v151;
+  main__mod_typed_fn_TExpr** v152;
   main__mod_types_fn_TyKind v153;
   main__mod_types_fn_TyKind* v154;
   main__mod_types_fn_TyKind v155;
   bool v156;
-  bool v157;
-  bool v158;
-  main__mod_types_fn_TypeStore* v159;
-  main__mod_types_fn_TypeStore** v160;
-  int32_t v161;
-  int32_t* v162;
-  main__mod_types_fn_TyNode* v163;
-  main__mod_types_fn_TyKind v164;
-  main__mod_types_fn_TyKind* v165;
-  main__mod_types_fn_TyKind v166;
-  bool v167;
-  int32_t v168;
-  int32_t* v169;
-  int32_t v170;
+  main__mod_types_fn_TyKind v157;
+  main__mod_types_fn_TyKind* v158;
+  main__mod_types_fn_TyKind v159;
+  bool v160;
+  bool v161;
+  bool v162;
+  main__mod_types_fn_TypeStore* v163;
+  main__mod_types_fn_TypeStore** v164;
+  int32_t v165;
+  int32_t* v166;
+  main__mod_types_fn_TyNode* v167;
+  main__mod_types_fn_TyKind v168;
+  main__mod_types_fn_TyKind* v169;
+  main__mod_types_fn_TyKind v170;
   bool v171;
   int32_t v172;
   int32_t* v173;
   int32_t v174;
   bool v175;
-  bool v176;
-  bool v177;
-  bool v178;
+  int32_t v176;
+  int32_t* v177;
+  int32_t v178;
   bool v179;
-  main__mod_typed_fn_TExprTag v180;
-  main__mod_typed_fn_TExpr* v181;
-  main__mod_typed_fn_TExpr** v182;
-  main__mod_types_fn_TypeStore* v183;
-  main__mod_types_fn_TypeStore** v184;
-  bool v185;
-  main__mod_types_fn_TypeStore* v186;
-  main__mod_types_fn_TypeStore** v187;
-  bool v188;
+  bool v180;
+  bool v181;
+  bool v182;
+  bool v183;
+  main__mod_typed_fn_TExprTag v184;
+  main__mod_typed_fn_TExpr* v185;
+  main__mod_typed_fn_TExpr** v186;
+  main__mod_types_fn_TypeStore* v187;
+  main__mod_types_fn_TypeStore** v188;
   bool v189;
-  bool v190;
-  main__mod_consts_fn_CVal* v191;
-  main__mod_consts_fn_CVal** v192;
-  main__mod_consts_fn_CVal* v193;
+  main__mod_types_fn_TypeStore* v190;
+  main__mod_types_fn_TypeStore** v191;
+  bool v192;
+  bool v193;
   bool v194;
   main__mod_consts_fn_CVal* v195;
   main__mod_consts_fn_CVal** v196;
   main__mod_consts_fn_CVal* v197;
-  main__mod_typed_fn_TExpr* v198;
-  main__mod_typed_fn_TExprTag v199;
-  main__mod_typed_fn_TExpr* v200;
-  main__mod_typed_fn_TExpr** v201;
-  main__mod_types_fn_TyKind v202;
-  main__mod_types_fn_TyKind* v203;
-  main__mod_types_fn_TyKind v204;
-  bool v205;
-  main__mod_diag_fn_Diags* v206;
-  main__mod_diag_fn_Diags** v207;
-  oc_str v208;
-  oc_str v209;
-  main__mod_types_fn_TypeStore* v210;
-  main__mod_types_fn_TypeStore** v211;
+  bool v198;
+  main__mod_consts_fn_CVal* v199;
+  main__mod_consts_fn_CVal** v200;
+  main__mod_consts_fn_CVal* v201;
+  main__mod_typed_fn_TExpr* v202;
+  main__mod_typed_fn_TExprTag v203;
+  main__mod_typed_fn_TExpr* v204;
+  main__mod_typed_fn_TExpr** v205;
+  main__mod_types_fn_TyKind v206;
+  main__mod_types_fn_TyKind* v207;
+  main__mod_types_fn_TyKind v208;
+  bool v209;
+  main__mod_diag_fn_Diags* v210;
+  main__mod_diag_fn_Diags** v211;
   oc_str v212;
   oc_str v213;
-  oc_str v214;
-  oc_str v215;
-  main__mod_types_fn_TypeStore* v216;
-  main__mod_types_fn_TypeStore** v217;
+  main__mod_types_fn_TypeStore* v214;
+  main__mod_types_fn_TypeStore** v215;
+  oc_str v216;
+  oc_str v217;
   oc_str v218;
   oc_str v219;
-  oc_str v220;
-  oc_str v221;
-  int v222;
-  main__mod_diag_fn_Diags* v223;
-  main__mod_diag_fn_Diags** v224;
-  main__mod_ast_fn_Span v225;
-  main__mod_ast_fn_Span* v226;
-  oc_str v227;
-  main__mod_types_fn_TypeStore* v228;
-  main__mod_types_fn_TypeStore** v229;
-  oc_str v230;
+  main__mod_types_fn_TypeStore* v220;
+  main__mod_types_fn_TypeStore** v221;
+  oc_str v222;
+  oc_str v223;
+  oc_str v224;
+  oc_str v225;
+  int v226;
+  main__mod_diag_fn_Diags* v227;
+  main__mod_diag_fn_Diags** v228;
+  main__mod_ast_fn_Span v229;
+  main__mod_ast_fn_Span* v230;
   oc_str v231;
-  oc_str v232;
-  oc_str v233;
-  int v234;
+  main__mod_types_fn_TypeStore* v232;
+  main__mod_types_fn_TypeStore** v233;
+  oc_str v234;
+  oc_str v235;
+  oc_str v236;
+  oc_str v237;
+  int v238;
   v4 = 0;
   v5 = 0;
   v7 = 0;
@@ -208376,134 +208826,137 @@ static main__mod_typed_fn_TExpr* main__mod_checker_fn_coerce(main__mod_checker_f
   memset((void*)&v33, 0, sizeof(v33));
   v34 = 0;
   memset((void*)&v35, 0, sizeof(v35));
-  v40 = 0;
-  v42 = 0;
+  memset((void*)&v37, 0, sizeof(v37));
+  v38 = 0;
+  memset((void*)&v39, 0, sizeof(v39));
+  v44 = 0;
   v46 = 0;
-  v47 = 0;
-  v48 = 0;
-  v49 = 0;
+  v50 = 0;
   v51 = 0;
+  v52 = 0;
   v53 = 0;
-  v54 = 0;
   v55 = 0;
-  v56 = 0;
   v57 = 0;
+  v58 = 0;
   v59 = 0;
+  v60 = 0;
   v61 = 0;
   v63 = 0;
   v65 = 0;
-  memset((void*)&v67, 0, sizeof(v67));
-  v68 = 0;
-  memset((void*)&v69, 0, sizeof(v69));
-  v71 = 0;
+  v67 = 0;
+  v69 = 0;
+  memset((void*)&v71, 0, sizeof(v71));
   v72 = 0;
-  v73 = 0;
-  v74 = 0;
+  memset((void*)&v73, 0, sizeof(v73));
+  v75 = 0;
   v76 = 0;
   v77 = 0;
-  v79 = 0;
+  v78 = 0;
+  v80 = 0;
   v81 = 0;
   v83 = 0;
-  v86 = 0;
-  memset((void*)&v87, 0, sizeof(v87));
-  v88 = 0;
-  v89 = 0;
-  v91 = 0;
+  v85 = 0;
+  v87 = 0;
+  v90 = 0;
+  memset((void*)&v91, 0, sizeof(v91));
   v92 = 0;
-  v94 = 0;
+  v93 = 0;
   v95 = 0;
-  memset((void*)&v96, 0, sizeof(v96));
-  v97 = 0;
-  memset((void*)&v98, 0, sizeof(v98));
+  v96 = 0;
+  v98 = 0;
+  v99 = 0;
   memset((void*)&v100, 0, sizeof(v100));
   v101 = 0;
   memset((void*)&v102, 0, sizeof(v102));
+  memset((void*)&v104, 0, sizeof(v104));
+  v105 = 0;
   memset((void*)&v106, 0, sizeof(v106));
-  v107 = 0;
-  v108 = 0;
-  memset((void*)&v109, 0, sizeof(v109));
-  v110 = 0;
-  memset((void*)&v111, 0, sizeof(v111));
+  memset((void*)&v110, 0, sizeof(v110));
+  v111 = 0;
+  v112 = 0;
   memset((void*)&v113, 0, sizeof(v113));
   v114 = 0;
   memset((void*)&v115, 0, sizeof(v115));
-  v119 = 0;
-  v120 = 0;
-  v122 = 0;
+  memset((void*)&v117, 0, sizeof(v117));
+  v118 = 0;
+  memset((void*)&v119, 0, sizeof(v119));
   v123 = 0;
-  memset((void*)&v124, 0, sizeof(v124));
-  v125 = 0;
-  memset((void*)&v126, 0, sizeof(v126));
+  v124 = 0;
+  v126 = 0;
+  v127 = 0;
   memset((void*)&v128, 0, sizeof(v128));
   v129 = 0;
   memset((void*)&v130, 0, sizeof(v130));
+  memset((void*)&v132, 0, sizeof(v132));
   v133 = 0;
+  memset((void*)&v134, 0, sizeof(v134));
   v137 = 0;
-  memset((void*)&v146, 0, sizeof(v146));
-  v147 = 0;
-  v148 = 0;
-  memset((void*)&v149, 0, sizeof(v149));
-  v150 = 0;
-  memset((void*)&v151, 0, sizeof(v151));
+  v141 = 0;
+  memset((void*)&v150, 0, sizeof(v150));
+  v151 = 0;
+  v152 = 0;
   memset((void*)&v153, 0, sizeof(v153));
   v154 = 0;
   memset((void*)&v155, 0, sizeof(v155));
-  v159 = 0;
-  v160 = 0;
-  v162 = 0;
+  memset((void*)&v157, 0, sizeof(v157));
+  v158 = 0;
+  memset((void*)&v159, 0, sizeof(v159));
   v163 = 0;
-  memset((void*)&v164, 0, sizeof(v164));
-  v165 = 0;
-  memset((void*)&v166, 0, sizeof(v166));
+  v164 = 0;
+  v166 = 0;
+  v167 = 0;
+  memset((void*)&v168, 0, sizeof(v168));
   v169 = 0;
+  memset((void*)&v170, 0, sizeof(v170));
   v173 = 0;
-  memset((void*)&v180, 0, sizeof(v180));
-  v181 = 0;
-  v182 = 0;
-  v183 = 0;
-  v184 = 0;
+  v177 = 0;
+  memset((void*)&v184, 0, sizeof(v184));
+  v185 = 0;
   v186 = 0;
   v187 = 0;
+  v188 = 0;
+  v190 = 0;
   v191 = 0;
-  v192 = 0;
-  v193 = 0;
   v195 = 0;
   v196 = 0;
   v197 = 0;
-  v198 = 0;
-  memset((void*)&v199, 0, sizeof(v199));
+  v199 = 0;
   v200 = 0;
   v201 = 0;
-  memset((void*)&v202, 0, sizeof(v202));
-  v203 = 0;
-  memset((void*)&v204, 0, sizeof(v204));
-  v206 = 0;
+  v202 = 0;
+  memset((void*)&v203, 0, sizeof(v203));
+  v204 = 0;
+  v205 = 0;
+  memset((void*)&v206, 0, sizeof(v206));
   v207 = 0;
   memset((void*)&v208, 0, sizeof(v208));
-  memset((void*)&v209, 0, sizeof(v209));
   v210 = 0;
   v211 = 0;
   memset((void*)&v212, 0, sizeof(v212));
   memset((void*)&v213, 0, sizeof(v213));
-  memset((void*)&v214, 0, sizeof(v214));
-  memset((void*)&v215, 0, sizeof(v215));
-  v216 = 0;
-  v217 = 0;
+  v214 = 0;
+  v215 = 0;
+  memset((void*)&v216, 0, sizeof(v216));
+  memset((void*)&v217, 0, sizeof(v217));
   memset((void*)&v218, 0, sizeof(v218));
   memset((void*)&v219, 0, sizeof(v219));
-  memset((void*)&v220, 0, sizeof(v220));
-  memset((void*)&v221, 0, sizeof(v221));
-  v223 = 0;
-  v224 = 0;
-  v226 = 0;
-  memset((void*)&v227, 0, sizeof(v227));
+  v220 = 0;
+  v221 = 0;
+  memset((void*)&v222, 0, sizeof(v222));
+  memset((void*)&v223, 0, sizeof(v223));
+  memset((void*)&v224, 0, sizeof(v224));
+  memset((void*)&v225, 0, sizeof(v225));
+  v227 = 0;
   v228 = 0;
-  v229 = 0;
-  memset((void*)&v230, 0, sizeof(v230));
+  v230 = 0;
   memset((void*)&v231, 0, sizeof(v231));
-  memset((void*)&v232, 0, sizeof(v232));
-  memset((void*)&v233, 0, sizeof(v233));
-  oc_root_entry __oc_roots[151] = {
+  v232 = 0;
+  v233 = 0;
+  memset((void*)&v234, 0, sizeof(v234));
+  memset((void*)&v235, 0, sizeof(v235));
+  memset((void*)&v236, 0, sizeof(v236));
+  memset((void*)&v237, 0, sizeof(v237));
+  oc_root_entry __oc_roots[154] = {
     { (void*)&v0, OC_ROOT_REF },
     { (void*)&v1, OC_ROOT_REF },
     { (void*)&v4, OC_ROOT_REF },
@@ -208528,136 +208981,139 @@ static main__mod_typed_fn_TExpr* main__mod_checker_fn_coerce(main__mod_checker_f
     { (void*)&v33, 598 },
     { (void*)&v34, OC_ROOT_REF },
     { (void*)&v35, 598 },
-    { (void*)&v40, OC_ROOT_REF },
-    { (void*)&v42, OC_ROOT_REF },
+    { (void*)&v37, 598 },
+    { (void*)&v38, OC_ROOT_REF },
+    { (void*)&v39, 598 },
+    { (void*)&v44, OC_ROOT_REF },
     { (void*)&v46, OC_ROOT_REF },
-    { (void*)&v47, OC_ROOT_REF },
-    { (void*)&v48, OC_ROOT_REF },
-    { (void*)&v49, OC_ROOT_REF },
+    { (void*)&v50, OC_ROOT_REF },
     { (void*)&v51, OC_ROOT_REF },
+    { (void*)&v52, OC_ROOT_REF },
     { (void*)&v53, OC_ROOT_REF },
-    { (void*)&v54, OC_ROOT_REF },
     { (void*)&v55, OC_ROOT_REF },
-    { (void*)&v56, OC_ROOT_REF },
     { (void*)&v57, OC_ROOT_REF },
+    { (void*)&v58, OC_ROOT_REF },
     { (void*)&v59, OC_ROOT_REF },
+    { (void*)&v60, OC_ROOT_REF },
     { (void*)&v61, OC_ROOT_REF },
     { (void*)&v63, OC_ROOT_REF },
     { (void*)&v65, OC_ROOT_REF },
-    { (void*)&v67, 600 },
-    { (void*)&v68, OC_ROOT_REF },
-    { (void*)&v69, 600 },
-    { (void*)&v71, OC_ROOT_REF },
+    { (void*)&v67, OC_ROOT_REF },
+    { (void*)&v69, OC_ROOT_REF },
+    { (void*)&v71, 600 },
     { (void*)&v72, OC_ROOT_REF },
-    { (void*)&v73, OC_ROOT_REF },
-    { (void*)&v74, OC_ROOT_REF },
+    { (void*)&v73, 600 },
+    { (void*)&v75, OC_ROOT_REF },
     { (void*)&v76, OC_ROOT_REF },
     { (void*)&v77, OC_ROOT_REF },
-    { (void*)&v79, OC_ROOT_REF },
+    { (void*)&v78, OC_ROOT_REF },
+    { (void*)&v80, OC_ROOT_REF },
     { (void*)&v81, OC_ROOT_REF },
     { (void*)&v83, OC_ROOT_REF },
-    { (void*)&v86, OC_ROOT_REF },
-    { (void*)&v87, 600 },
-    { (void*)&v88, OC_ROOT_REF },
-    { (void*)&v89, OC_ROOT_REF },
-    { (void*)&v91, OC_ROOT_REF },
+    { (void*)&v85, OC_ROOT_REF },
+    { (void*)&v87, OC_ROOT_REF },
+    { (void*)&v90, OC_ROOT_REF },
+    { (void*)&v91, 600 },
     { (void*)&v92, OC_ROOT_REF },
-    { (void*)&v94, OC_ROOT_REF },
+    { (void*)&v93, OC_ROOT_REF },
     { (void*)&v95, OC_ROOT_REF },
-    { (void*)&v96, 598 },
-    { (void*)&v97, OC_ROOT_REF },
-    { (void*)&v98, 598 },
+    { (void*)&v96, OC_ROOT_REF },
+    { (void*)&v98, OC_ROOT_REF },
+    { (void*)&v99, OC_ROOT_REF },
     { (void*)&v100, 598 },
     { (void*)&v101, OC_ROOT_REF },
     { (void*)&v102, 598 },
-    { (void*)&v106, 600 },
-    { (void*)&v107, OC_ROOT_REF },
-    { (void*)&v108, OC_ROOT_REF },
-    { (void*)&v109, 598 },
-    { (void*)&v110, OC_ROOT_REF },
-    { (void*)&v111, 598 },
+    { (void*)&v104, 598 },
+    { (void*)&v105, OC_ROOT_REF },
+    { (void*)&v106, 598 },
+    { (void*)&v110, 600 },
+    { (void*)&v111, OC_ROOT_REF },
+    { (void*)&v112, OC_ROOT_REF },
     { (void*)&v113, 598 },
     { (void*)&v114, OC_ROOT_REF },
     { (void*)&v115, 598 },
-    { (void*)&v119, OC_ROOT_REF },
-    { (void*)&v120, OC_ROOT_REF },
-    { (void*)&v122, OC_ROOT_REF },
+    { (void*)&v117, 598 },
+    { (void*)&v118, OC_ROOT_REF },
+    { (void*)&v119, 598 },
     { (void*)&v123, OC_ROOT_REF },
-    { (void*)&v124, 598 },
-    { (void*)&v125, OC_ROOT_REF },
-    { (void*)&v126, 598 },
+    { (void*)&v124, OC_ROOT_REF },
+    { (void*)&v126, OC_ROOT_REF },
+    { (void*)&v127, OC_ROOT_REF },
     { (void*)&v128, 598 },
     { (void*)&v129, OC_ROOT_REF },
     { (void*)&v130, 598 },
+    { (void*)&v132, 598 },
     { (void*)&v133, OC_ROOT_REF },
+    { (void*)&v134, 598 },
     { (void*)&v137, OC_ROOT_REF },
-    { (void*)&v146, 600 },
-    { (void*)&v147, OC_ROOT_REF },
-    { (void*)&v148, OC_ROOT_REF },
-    { (void*)&v149, 598 },
-    { (void*)&v150, OC_ROOT_REF },
-    { (void*)&v151, 598 },
+    { (void*)&v141, OC_ROOT_REF },
+    { (void*)&v150, 600 },
+    { (void*)&v151, OC_ROOT_REF },
+    { (void*)&v152, OC_ROOT_REF },
     { (void*)&v153, 598 },
     { (void*)&v154, OC_ROOT_REF },
     { (void*)&v155, 598 },
-    { (void*)&v159, OC_ROOT_REF },
-    { (void*)&v160, OC_ROOT_REF },
-    { (void*)&v162, OC_ROOT_REF },
+    { (void*)&v157, 598 },
+    { (void*)&v158, OC_ROOT_REF },
+    { (void*)&v159, 598 },
     { (void*)&v163, OC_ROOT_REF },
-    { (void*)&v164, 598 },
-    { (void*)&v165, OC_ROOT_REF },
-    { (void*)&v166, 598 },
+    { (void*)&v164, OC_ROOT_REF },
+    { (void*)&v166, OC_ROOT_REF },
+    { (void*)&v167, OC_ROOT_REF },
+    { (void*)&v168, 598 },
     { (void*)&v169, OC_ROOT_REF },
+    { (void*)&v170, 598 },
     { (void*)&v173, OC_ROOT_REF },
-    { (void*)&v180, 600 },
-    { (void*)&v181, OC_ROOT_REF },
-    { (void*)&v182, OC_ROOT_REF },
-    { (void*)&v183, OC_ROOT_REF },
-    { (void*)&v184, OC_ROOT_REF },
+    { (void*)&v177, OC_ROOT_REF },
+    { (void*)&v184, 600 },
+    { (void*)&v185, OC_ROOT_REF },
     { (void*)&v186, OC_ROOT_REF },
     { (void*)&v187, OC_ROOT_REF },
+    { (void*)&v188, OC_ROOT_REF },
+    { (void*)&v190, OC_ROOT_REF },
     { (void*)&v191, OC_ROOT_REF },
-    { (void*)&v192, OC_ROOT_REF },
-    { (void*)&v193, OC_ROOT_REF },
     { (void*)&v195, OC_ROOT_REF },
     { (void*)&v196, OC_ROOT_REF },
     { (void*)&v197, OC_ROOT_REF },
-    { (void*)&v198, OC_ROOT_REF },
-    { (void*)&v199, 600 },
+    { (void*)&v199, OC_ROOT_REF },
     { (void*)&v200, OC_ROOT_REF },
     { (void*)&v201, OC_ROOT_REF },
-    { (void*)&v202, 598 },
-    { (void*)&v203, OC_ROOT_REF },
-    { (void*)&v204, 598 },
-    { (void*)&v206, OC_ROOT_REF },
+    { (void*)&v202, OC_ROOT_REF },
+    { (void*)&v203, 600 },
+    { (void*)&v204, OC_ROOT_REF },
+    { (void*)&v205, OC_ROOT_REF },
+    { (void*)&v206, 598 },
     { (void*)&v207, OC_ROOT_REF },
-    { (void*)&v208, 7 },
-    { (void*)&v209, 7 },
+    { (void*)&v208, 598 },
     { (void*)&v210, OC_ROOT_REF },
     { (void*)&v211, OC_ROOT_REF },
     { (void*)&v212, 7 },
     { (void*)&v213, 7 },
-    { (void*)&v214, 7 },
-    { (void*)&v215, 7 },
-    { (void*)&v216, OC_ROOT_REF },
-    { (void*)&v217, OC_ROOT_REF },
+    { (void*)&v214, OC_ROOT_REF },
+    { (void*)&v215, OC_ROOT_REF },
+    { (void*)&v216, 7 },
+    { (void*)&v217, 7 },
     { (void*)&v218, 7 },
     { (void*)&v219, 7 },
-    { (void*)&v220, 7 },
-    { (void*)&v221, 7 },
-    { (void*)&v223, OC_ROOT_REF },
-    { (void*)&v224, OC_ROOT_REF },
-    { (void*)&v226, OC_ROOT_REF },
-    { (void*)&v227, 7 },
+    { (void*)&v220, OC_ROOT_REF },
+    { (void*)&v221, OC_ROOT_REF },
+    { (void*)&v222, 7 },
+    { (void*)&v223, 7 },
+    { (void*)&v224, 7 },
+    { (void*)&v225, 7 },
+    { (void*)&v227, OC_ROOT_REF },
     { (void*)&v228, OC_ROOT_REF },
-    { (void*)&v229, OC_ROOT_REF },
-    { (void*)&v230, 7 },
+    { (void*)&v230, OC_ROOT_REF },
     { (void*)&v231, 7 },
-    { (void*)&v232, 7 },
-    { (void*)&v233, 7 },
+    { (void*)&v232, OC_ROOT_REF },
+    { (void*)&v233, OC_ROOT_REF },
+    { (void*)&v234, 7 },
+    { (void*)&v235, 7 },
+    { (void*)&v236, 7 },
+    { (void*)&v237, 7 },
   };
   oc_root_frame __oc_rf;
-  oc_root_push(&__oc_rf, __oc_roots, 151);
+  oc_root_push(&__oc_rf, __oc_roots, 154);
   v0 = a0;
   v1 = a1;
   v2 = a2;
@@ -208716,443 +209172,456 @@ b7:;
 b9:;
   v30 = &((main__mod_types_fn_TyNode*)v13)->kind;
   v29 = *(main__mod_types_fn_TyKind*)v30;
-  v31 = (main__mod_types_fn_TyKind)17;
+  v31 = (main__mod_types_fn_TyKind)23;
   v32 = (v29 == v31);
   if (v32) {
     goto b10;
   } else {
-    goto b11;
+    goto b12;
   }
 b10:;
-  v34 = &((main__mod_types_fn_TyNode*)v16)->kind;
+  oc_root_pop(&__oc_rf);
+  return v1;
+b12:;
+  v34 = &((main__mod_types_fn_TyNode*)v13)->kind;
   v33 = *(main__mod_types_fn_TyKind*)v34;
   v35 = (main__mod_types_fn_TyKind)17;
   v36 = (v33 == v35);
-  v38 = v36;
-  goto b12;
-b11:;
-  v37 = false;
-  v38 = v37;
-  goto b12;
-b12:;
-  if (v38) {
+  if (v36) {
     goto b13;
   } else {
     goto b14;
   }
 b13:;
-  v40 = &((main__mod_types_fn_TyNode*)v13)->n;
-  v39 = *(int32_t*)v40;
-  v42 = &((main__mod_types_fn_TyNode*)v16)->n;
-  v41 = *(int32_t*)v42;
-  v43 = (v39 != v41);
-  v45 = v43;
+  v38 = &((main__mod_types_fn_TyNode*)v16)->kind;
+  v37 = *(main__mod_types_fn_TyKind*)v38;
+  v39 = (main__mod_types_fn_TyKind)17;
+  v40 = (v37 == v39);
+  v42 = v40;
   goto b15;
 b14:;
-  v44 = false;
-  v45 = v44;
+  v41 = false;
+  v42 = v41;
   goto b15;
 b15:;
-  if (v45) {
+  if (v42) {
     goto b16;
   } else {
-    goto b18;
+    goto b17;
   }
 b16:;
-  v47 = &((main__mod_checker_fn_Checker*)v4)->p;
-  v46 = *(main__mod_program_fn_Program**)v47;
-  v49 = &((main__mod_program_fn_Program*)v46)->enums;
-  v48 = *(oc_vec**)v49;
-  v51 = &((main__mod_types_fn_TyNode*)v13)->n;
-  v50 = *(int32_t*)v51;
-  v52 = (uintptr_t)v50;
-  if (v52 >= v48->len) oc_bounds_fail();
-  v53 = ((main__mod_types_fn_EnumInfo**)((char*)v48->data + OC_HEADER_SIZE))[v52];
-  v55 = &((main__mod_checker_fn_Checker*)v4)->p;
-  v54 = *(main__mod_program_fn_Program**)v55;
-  v57 = &((main__mod_program_fn_Program*)v54)->enums;
-  v56 = *(oc_vec**)v57;
-  v59 = &((main__mod_types_fn_TyNode*)v16)->n;
-  v58 = *(int32_t*)v59;
-  v60 = (uintptr_t)v58;
-  if (v60 >= v56->len) oc_bounds_fail();
-  v61 = ((main__mod_types_fn_EnumInfo**)((char*)v56->data + OC_HEADER_SIZE))[v60];
-  v63 = &((main__mod_types_fn_EnumInfo*)v53)->def_index;
-  v62 = *(int32_t*)v63;
-  v65 = &((main__mod_types_fn_EnumInfo*)v61)->def_index;
-  v64 = *(int32_t*)v65;
-  v66 = (v62 == v64);
-  if (v66) {
+  v44 = &((main__mod_types_fn_TyNode*)v13)->n;
+  v43 = *(int32_t*)v44;
+  v46 = &((main__mod_types_fn_TyNode*)v16)->n;
+  v45 = *(int32_t*)v46;
+  v47 = (v43 != v45);
+  v49 = v47;
+  goto b18;
+b17:;
+  v48 = false;
+  v49 = v48;
+  goto b18;
+b18:;
+  if (v49) {
     goto b19;
   } else {
-    goto b18;
-  }
-b18:;
-  v97 = &((main__mod_types_fn_TyNode*)v13)->kind;
-  v96 = *(main__mod_types_fn_TyKind*)v97;
-  v98 = (main__mod_types_fn_TyKind)2;
-  v99 = (v96 == v98);
-  if (v99) {
-    goto b31;
-  } else {
-    goto b32;
+    goto b21;
   }
 b19:;
-  v68 = &((main__mod_typed_fn_TExpr*)v1)->tag;
-  v67 = *(main__mod_typed_fn_TExprTag*)v68;
-  v69 = (main__mod_typed_fn_TExprTag)15;
-  v70 = (v67 == v69);
+  v51 = &((main__mod_checker_fn_Checker*)v4)->p;
+  v50 = *(main__mod_program_fn_Program**)v51;
+  v53 = &((main__mod_program_fn_Program*)v50)->enums;
+  v52 = *(oc_vec**)v53;
+  v55 = &((main__mod_types_fn_TyNode*)v13)->n;
+  v54 = *(int32_t*)v55;
+  v56 = (uintptr_t)v54;
+  if (v56 >= v52->len) oc_bounds_fail();
+  v57 = ((main__mod_types_fn_EnumInfo**)((char*)v52->data + OC_HEADER_SIZE))[v56];
+  v59 = &((main__mod_checker_fn_Checker*)v4)->p;
+  v58 = *(main__mod_program_fn_Program**)v59;
+  v61 = &((main__mod_program_fn_Program*)v58)->enums;
+  v60 = *(oc_vec**)v61;
+  v63 = &((main__mod_types_fn_TyNode*)v16)->n;
+  v62 = *(int32_t*)v63;
+  v64 = (uintptr_t)v62;
+  if (v64 >= v60->len) oc_bounds_fail();
+  v65 = ((main__mod_types_fn_EnumInfo**)((char*)v60->data + OC_HEADER_SIZE))[v64];
+  v67 = &((main__mod_types_fn_EnumInfo*)v57)->def_index;
+  v66 = *(int32_t*)v67;
+  v69 = &((main__mod_types_fn_EnumInfo*)v65)->def_index;
+  v68 = *(int32_t*)v69;
+  v70 = (v66 == v68);
   if (v70) {
     goto b22;
   } else {
-    goto b18;
+    goto b21;
   }
-b22:;
-  v73 = &((main__mod_typed_fn_TExpr*)v1)->a;
-  v72 = *(main__mod_typed_fn_TExpr**)v73;
-  v71 = v72;
-  v74 = (main__mod_typed_fn_TExpr*)0;
-  v75 = (v71 != v74);
-  if (v75) {
-    goto b25;
-  } else {
-    goto b27;
-  }
-b25:;
-  v77 = &((main__mod_types_fn_EnumInfo*)v61)->variants;
-  v76 = *(oc_vec**)v77;
-  v79 = &((main__mod_typed_fn_TExpr*)v1)->variant;
-  v78 = *(int32_t*)v79;
-  v80 = (uintptr_t)v78;
-  if (v80 >= v76->len) oc_bounds_fail();
-  v81 = ((main__mod_types_fn_EnumVariantInfo**)((char*)v76->data + OC_HEADER_SIZE))[v80];
-  v83 = &((main__mod_types_fn_EnumVariantInfo*)v81)->payload;
-  v82 = *(int32_t*)v83;
-  v84 = (int32_t)0;
-  v85 = (v82 >= v84);
-  if (v85) {
-    goto b28;
-  } else {
-    goto b27;
-  }
-b27:;
-  v87 = (main__mod_typed_fn_TExprTag)15;
-  v88 = main__mod_typed_fn_texpr_base(v87, v9, v3);
-  v89 = &((main__mod_typed_fn_TExpr*)v88)->enum_id;
-  v91 = &((main__mod_types_fn_TyNode*)v16)->n;
-  v90 = *(int32_t*)v91;
-  *(int32_t*)v89 = v90;
-  v92 = &((main__mod_typed_fn_TExpr*)v88)->variant;
-  v94 = &((main__mod_typed_fn_TExpr*)v1)->variant;
-  v93 = *(int32_t*)v94;
-  *(int32_t*)v92 = v93;
-  v95 = &((main__mod_typed_fn_TExpr*)v88)->a;
-  *(main__mod_typed_fn_TExpr**)v95 = v71;
-  oc_root_pop(&__oc_rf);
-  return v88;
-b28:;
-  v86 = main__mod_checker_fn_coerce(v0, v71, v82, v3);
-  v71 = v86;
-  goto b27;
-b31:;
-  v101 = &((main__mod_types_fn_TyNode*)v16)->kind;
+b21:;
+  v101 = &((main__mod_types_fn_TyNode*)v13)->kind;
   v100 = *(main__mod_types_fn_TyKind*)v101;
-  v102 = (main__mod_types_fn_TyKind)3;
+  v102 = (main__mod_types_fn_TyKind)2;
   v103 = (v100 == v102);
-  v105 = v103;
-  goto b33;
-b32:;
-  v104 = false;
-  v105 = v104;
-  goto b33;
-b33:;
-  if (v105) {
+  if (v103) {
     goto b34;
   } else {
-    goto b36;
+    goto b35;
   }
-b34:;
-  v106 = (main__mod_typed_fn_TExprTag)10;
-  v107 = main__mod_typed_fn_texpr_base(v106, v9, v3);
-  v108 = &((main__mod_typed_fn_TExpr*)v107)->a;
-  *(main__mod_typed_fn_TExpr**)v108 = v1;
+b22:;
+  v72 = &((main__mod_typed_fn_TExpr*)v1)->tag;
+  v71 = *(main__mod_typed_fn_TExprTag*)v72;
+  v73 = (main__mod_typed_fn_TExprTag)15;
+  v74 = (v71 == v73);
+  if (v74) {
+    goto b25;
+  } else {
+    goto b21;
+  }
+b25:;
+  v77 = &((main__mod_typed_fn_TExpr*)v1)->a;
+  v76 = *(main__mod_typed_fn_TExpr**)v77;
+  v75 = v76;
+  v78 = (main__mod_typed_fn_TExpr*)0;
+  v79 = (v75 != v78);
+  if (v79) {
+    goto b28;
+  } else {
+    goto b30;
+  }
+b28:;
+  v81 = &((main__mod_types_fn_EnumInfo*)v65)->variants;
+  v80 = *(oc_vec**)v81;
+  v83 = &((main__mod_typed_fn_TExpr*)v1)->variant;
+  v82 = *(int32_t*)v83;
+  v84 = (uintptr_t)v82;
+  if (v84 >= v80->len) oc_bounds_fail();
+  v85 = ((main__mod_types_fn_EnumVariantInfo**)((char*)v80->data + OC_HEADER_SIZE))[v84];
+  v87 = &((main__mod_types_fn_EnumVariantInfo*)v85)->payload;
+  v86 = *(int32_t*)v87;
+  v88 = (int32_t)0;
+  v89 = (v86 >= v88);
+  if (v89) {
+    goto b31;
+  } else {
+    goto b30;
+  }
+b30:;
+  v91 = (main__mod_typed_fn_TExprTag)15;
+  v92 = main__mod_typed_fn_texpr_base(v91, v9, v3);
+  v93 = &((main__mod_typed_fn_TExpr*)v92)->enum_id;
+  v95 = &((main__mod_types_fn_TyNode*)v16)->n;
+  v94 = *(int32_t*)v95;
+  *(int32_t*)v93 = v94;
+  v96 = &((main__mod_typed_fn_TExpr*)v92)->variant;
+  v98 = &((main__mod_typed_fn_TExpr*)v1)->variant;
+  v97 = *(int32_t*)v98;
+  *(int32_t*)v96 = v97;
+  v99 = &((main__mod_typed_fn_TExpr*)v92)->a;
+  *(main__mod_typed_fn_TExpr**)v99 = v75;
   oc_root_pop(&__oc_rf);
-  return v107;
+  return v92;
+b31:;
+  v90 = main__mod_checker_fn_coerce(v0, v75, v86, v3);
+  v75 = v90;
+  goto b30;
+b34:;
+  v105 = &((main__mod_types_fn_TyNode*)v16)->kind;
+  v104 = *(main__mod_types_fn_TyKind*)v105;
+  v106 = (main__mod_types_fn_TyKind)3;
+  v107 = (v104 == v106);
+  v109 = v107;
+  goto b36;
+b35:;
+  v108 = false;
+  v109 = v108;
+  goto b36;
 b36:;
-  v110 = &((main__mod_types_fn_TyNode*)v13)->kind;
-  v109 = *(main__mod_types_fn_TyKind*)v110;
-  v111 = (main__mod_types_fn_TyKind)2;
-  v112 = (v109 == v111);
-  if (v112) {
+  if (v109) {
     goto b37;
   } else {
-    goto b38;
+    goto b39;
   }
 b37:;
-  v114 = &((main__mod_types_fn_TyNode*)v16)->kind;
-  v113 = *(main__mod_types_fn_TyKind*)v114;
-  v115 = (main__mod_types_fn_TyKind)8;
-  v116 = (v113 == v115);
-  v118 = v116;
-  goto b39;
-b38:;
-  v117 = false;
-  v118 = v117;
-  goto b39;
+  v110 = (main__mod_typed_fn_TExprTag)10;
+  v111 = main__mod_typed_fn_texpr_base(v110, v9, v3);
+  v112 = &((main__mod_typed_fn_TExpr*)v111)->a;
+  *(main__mod_typed_fn_TExpr**)v112 = v1;
+  oc_root_pop(&__oc_rf);
+  return v111;
 b39:;
-  if (v118) {
+  v114 = &((main__mod_types_fn_TyNode*)v13)->kind;
+  v113 = *(main__mod_types_fn_TyKind*)v114;
+  v115 = (main__mod_types_fn_TyKind)2;
+  v116 = (v113 == v115);
+  if (v116) {
     goto b40;
   } else {
-    goto b42;
+    goto b41;
   }
 b40:;
-  v120 = &((main__mod_checker_fn_Checker*)v4)->ts;
-  v119 = *(main__mod_types_fn_TypeStore**)v120;
-  v122 = &((main__mod_types_fn_TyNode*)v16)->a;
-  v121 = *(int32_t*)v122;
-  v123 = main__mod_types_fn_node(v119, v121);
-  v125 = &((main__mod_types_fn_TyNode*)v123)->kind;
-  v124 = *(main__mod_types_fn_TyKind*)v125;
-  v126 = (main__mod_types_fn_TyKind)0;
-  v127 = (v124 == v126);
-  if (v127) {
-    goto b44;
-  } else {
-    goto b43;
-  }
+  v118 = &((main__mod_types_fn_TyNode*)v16)->kind;
+  v117 = *(main__mod_types_fn_TyKind*)v118;
+  v119 = (main__mod_types_fn_TyKind)8;
+  v120 = (v117 == v119);
+  v122 = v120;
+  goto b42;
+b41:;
+  v121 = false;
+  v122 = v121;
+  goto b42;
 b42:;
-  v150 = &((main__mod_types_fn_TyNode*)v13)->kind;
-  v149 = *(main__mod_types_fn_TyKind*)v150;
-  v151 = (main__mod_types_fn_TyKind)2;
-  v152 = (v149 == v151);
-  if (v152) {
-    goto b55;
+  if (v122) {
+    goto b43;
   } else {
-    goto b56;
+    goto b45;
   }
 b43:;
-  v129 = &((main__mod_types_fn_TyNode*)v123)->kind;
+  v124 = &((main__mod_checker_fn_Checker*)v4)->ts;
+  v123 = *(main__mod_types_fn_TypeStore**)v124;
+  v126 = &((main__mod_types_fn_TyNode*)v16)->a;
+  v125 = *(int32_t*)v126;
+  v127 = main__mod_types_fn_node(v123, v125);
+  v129 = &((main__mod_types_fn_TyNode*)v127)->kind;
   v128 = *(main__mod_types_fn_TyKind*)v129;
-  v130 = (main__mod_types_fn_TyKind)5;
+  v130 = (main__mod_types_fn_TyKind)0;
   v131 = (v128 == v130);
   if (v131) {
-    goto b45;
+    goto b47;
   } else {
     goto b46;
   }
-b44:;
-  v144 = true;
-  v145 = v144;
-  goto b51;
 b45:;
-  v133 = &((main__mod_types_fn_TyNode*)v123)->n;
-  v132 = *(int32_t*)v133;
-  v134 = (int32_t)0;
+  v154 = &((main__mod_types_fn_TyNode*)v13)->kind;
+  v153 = *(main__mod_types_fn_TyKind*)v154;
+  v155 = (main__mod_types_fn_TyKind)2;
+  v156 = (v153 == v155);
+  if (v156) {
+    goto b58;
+  } else {
+    goto b59;
+  }
+b46:;
+  v133 = &((main__mod_types_fn_TyNode*)v127)->kind;
+  v132 = *(main__mod_types_fn_TyKind*)v133;
+  v134 = (main__mod_types_fn_TyKind)5;
   v135 = (v132 == v134);
   if (v135) {
     goto b48;
   } else {
-    goto b47;
+    goto b49;
   }
-b46:;
-  v142 = false;
-  v143 = v142;
-  goto b50;
 b47:;
-  v137 = &((main__mod_types_fn_TyNode*)v123)->n;
-  v136 = *(int32_t*)v137;
-  v138 = (int32_t)4;
-  v139 = (v136 == v138);
-  v141 = v139;
-  goto b49;
+  v148 = true;
+  v149 = v148;
+  goto b54;
 b48:;
-  v140 = true;
-  v141 = v140;
-  goto b49;
+  v137 = &((main__mod_types_fn_TyNode*)v127)->n;
+  v136 = *(int32_t*)v137;
+  v138 = (int32_t)0;
+  v139 = (v136 == v138);
+  if (v139) {
+    goto b51;
+  } else {
+    goto b50;
+  }
 b49:;
-  v143 = v141;
-  goto b50;
+  v146 = false;
+  v147 = v146;
+  goto b53;
 b50:;
+  v141 = &((main__mod_types_fn_TyNode*)v127)->n;
+  v140 = *(int32_t*)v141;
+  v142 = (int32_t)4;
+  v143 = (v140 == v142);
   v145 = v143;
-  goto b51;
+  goto b52;
 b51:;
-  if (v145) {
-    goto b52;
-  } else {
-    goto b42;
-  }
+  v144 = true;
+  v145 = v144;
+  goto b52;
 b52:;
-  v146 = (main__mod_typed_fn_TExprTag)10;
-  v147 = main__mod_typed_fn_texpr_base(v146, v9, v3);
-  v148 = &((main__mod_typed_fn_TExpr*)v147)->a;
-  *(main__mod_typed_fn_TExpr**)v148 = v1;
-  oc_root_pop(&__oc_rf);
-  return v147;
-b55:;
-  v154 = &((main__mod_types_fn_TyNode*)v16)->kind;
-  v153 = *(main__mod_types_fn_TyKind*)v154;
-  v155 = (main__mod_types_fn_TyKind)7;
-  v156 = (v153 == v155);
-  v158 = v156;
-  goto b57;
-b56:;
-  v157 = false;
-  v158 = v157;
-  goto b57;
-b57:;
-  if (v158) {
-    goto b58;
+  v147 = v145;
+  goto b53;
+b53:;
+  v149 = v147;
+  goto b54;
+b54:;
+  if (v149) {
+    goto b55;
   } else {
-    goto b60;
+    goto b45;
   }
+b55:;
+  v150 = (main__mod_typed_fn_TExprTag)10;
+  v151 = main__mod_typed_fn_texpr_base(v150, v9, v3);
+  v152 = &((main__mod_typed_fn_TExpr*)v151)->a;
+  *(main__mod_typed_fn_TExpr**)v152 = v1;
+  oc_root_pop(&__oc_rf);
+  return v151;
 b58:;
-  v160 = &((main__mod_checker_fn_Checker*)v4)->ts;
-  v159 = *(main__mod_types_fn_TypeStore**)v160;
-  v162 = &((main__mod_types_fn_TyNode*)v16)->a;
-  v161 = *(int32_t*)v162;
-  v163 = main__mod_types_fn_node(v159, v161);
-  v165 = &((main__mod_types_fn_TyNode*)v163)->kind;
-  v164 = *(main__mod_types_fn_TyKind*)v165;
-  v166 = (main__mod_types_fn_TyKind)5;
-  v167 = (v164 == v166);
-  if (v167) {
+  v158 = &((main__mod_types_fn_TyNode*)v16)->kind;
+  v157 = *(main__mod_types_fn_TyKind*)v158;
+  v159 = (main__mod_types_fn_TyKind)7;
+  v160 = (v157 == v159);
+  v162 = v160;
+  goto b60;
+b59:;
+  v161 = false;
+  v162 = v161;
+  goto b60;
+b60:;
+  if (v162) {
     goto b61;
   } else {
-    goto b62;
-  }
-b60:;
-  v184 = &((main__mod_checker_fn_Checker*)v4)->ts;
-  v183 = *(main__mod_types_fn_TypeStore**)v184;
-  v185 = main__mod_types_fn_is_numeric(v183, v8);
-  if (v185) {
-    goto b70;
-  } else {
-    goto b71;
+    goto b63;
   }
 b61:;
-  v169 = &((main__mod_types_fn_TyNode*)v163)->n;
-  v168 = *(int32_t*)v169;
-  v170 = (int32_t)0;
+  v164 = &((main__mod_checker_fn_Checker*)v4)->ts;
+  v163 = *(main__mod_types_fn_TypeStore**)v164;
+  v166 = &((main__mod_types_fn_TyNode*)v16)->a;
+  v165 = *(int32_t*)v166;
+  v167 = main__mod_types_fn_node(v163, v165);
+  v169 = &((main__mod_types_fn_TyNode*)v167)->kind;
+  v168 = *(main__mod_types_fn_TyKind*)v169;
+  v170 = (main__mod_types_fn_TyKind)5;
   v171 = (v168 == v170);
   if (v171) {
     goto b64;
   } else {
-    goto b63;
+    goto b65;
   }
-b62:;
-  v178 = false;
-  v179 = v178;
-  goto b66;
 b63:;
-  v173 = &((main__mod_types_fn_TyNode*)v163)->n;
-  v172 = *(int32_t*)v173;
-  v174 = (int32_t)4;
-  v175 = (v172 == v174);
-  v177 = v175;
-  goto b65;
-b64:;
-  v176 = true;
-  v177 = v176;
-  goto b65;
-b65:;
-  v179 = v177;
-  goto b66;
-b66:;
-  if (v179) {
-    goto b67;
-  } else {
-    goto b60;
-  }
-b67:;
-  v180 = (main__mod_typed_fn_TExprTag)10;
-  v181 = main__mod_typed_fn_texpr_base(v180, v9, v3);
-  v182 = &((main__mod_typed_fn_TExpr*)v181)->a;
-  *(main__mod_typed_fn_TExpr**)v182 = v1;
-  oc_root_pop(&__oc_rf);
-  return v181;
-b70:;
-  v187 = &((main__mod_checker_fn_Checker*)v4)->ts;
-  v186 = *(main__mod_types_fn_TypeStore**)v187;
-  v188 = main__mod_types_fn_is_numeric(v186, v9);
-  v190 = v188;
-  goto b72;
-b71:;
-  v189 = false;
-  v190 = v189;
-  goto b72;
-b72:;
-  if (v190) {
+  v188 = &((main__mod_checker_fn_Checker*)v4)->ts;
+  v187 = *(main__mod_types_fn_TypeStore**)v188;
+  v189 = main__mod_types_fn_is_numeric(v187, v8);
+  if (v189) {
     goto b73;
   } else {
-    goto b75;
+    goto b74;
   }
+b64:;
+  v173 = &((main__mod_types_fn_TyNode*)v167)->n;
+  v172 = *(int32_t*)v173;
+  v174 = (int32_t)0;
+  v175 = (v172 == v174);
+  if (v175) {
+    goto b67;
+  } else {
+    goto b66;
+  }
+b65:;
+  v182 = false;
+  v183 = v182;
+  goto b69;
+b66:;
+  v177 = &((main__mod_types_fn_TyNode*)v167)->n;
+  v176 = *(int32_t*)v177;
+  v178 = (int32_t)4;
+  v179 = (v176 == v178);
+  v181 = v179;
+  goto b68;
+b67:;
+  v180 = true;
+  v181 = v180;
+  goto b68;
+b68:;
+  v183 = v181;
+  goto b69;
+b69:;
+  if (v183) {
+    goto b70;
+  } else {
+    goto b63;
+  }
+b70:;
+  v184 = (main__mod_typed_fn_TExprTag)10;
+  v185 = main__mod_typed_fn_texpr_base(v184, v9, v3);
+  v186 = &((main__mod_typed_fn_TExpr*)v185)->a;
+  *(main__mod_typed_fn_TExpr**)v186 = v1;
+  oc_root_pop(&__oc_rf);
+  return v185;
 b73:;
-  v192 = &((main__mod_typed_fn_TExpr*)v1)->cval;
-  v191 = *(main__mod_consts_fn_CVal**)v192;
-  v193 = (main__mod_consts_fn_CVal*)0;
-  v194 = (v191 != v193);
+  v191 = &((main__mod_checker_fn_Checker*)v4)->ts;
+  v190 = *(main__mod_types_fn_TypeStore**)v191;
+  v192 = main__mod_types_fn_is_numeric(v190, v9);
+  v194 = v192;
+  goto b75;
+b74:;
+  v193 = false;
+  v194 = v193;
+  goto b75;
+b75:;
   if (v194) {
     goto b76;
   } else {
     goto b78;
   }
-b75:;
-  v203 = &((main__mod_types_fn_TyNode*)v16)->kind;
-  v202 = *(main__mod_types_fn_TyKind*)v203;
-  v204 = (main__mod_types_fn_TyKind)23;
-  v205 = (v202 == v204);
-  if (v205) {
+b76:;
+  v196 = &((main__mod_typed_fn_TExpr*)v1)->cval;
+  v195 = *(main__mod_consts_fn_CVal**)v196;
+  v197 = (main__mod_consts_fn_CVal*)0;
+  v198 = (v195 != v197);
+  if (v198) {
     goto b79;
   } else {
     goto b81;
   }
-b76:;
-  v196 = &((main__mod_typed_fn_TExpr*)v1)->cval;
-  v195 = *(main__mod_consts_fn_CVal**)v196;
-  v197 = main__mod_checker_fn_cast_cval(v4, v195, v9);
-  v198 = main__mod_checker_fn_const_expr(v4, v197, v9, v3);
-  oc_root_pop(&__oc_rf);
-  return v198;
 b78:;
-  v199 = (main__mod_typed_fn_TExprTag)10;
-  v200 = main__mod_typed_fn_texpr_base(v199, v9, v3);
-  v201 = &((main__mod_typed_fn_TExpr*)v200)->a;
-  *(main__mod_typed_fn_TExpr**)v201 = v1;
-  oc_root_pop(&__oc_rf);
-  return v200;
+  v207 = &((main__mod_types_fn_TyNode*)v16)->kind;
+  v206 = *(main__mod_types_fn_TyKind*)v207;
+  v208 = (main__mod_types_fn_TyKind)23;
+  v209 = (v206 == v208);
+  if (v209) {
+    goto b82;
+  } else {
+    goto b84;
+  }
 b79:;
+  v200 = &((main__mod_typed_fn_TExpr*)v1)->cval;
+  v199 = *(main__mod_consts_fn_CVal**)v200;
+  v201 = main__mod_checker_fn_cast_cval(v4, v199, v9);
+  v202 = main__mod_checker_fn_const_expr(v4, v201, v9, v3);
+  oc_root_pop(&__oc_rf);
+  return v202;
+b81:;
+  v203 = (main__mod_typed_fn_TExprTag)10;
+  v204 = main__mod_typed_fn_texpr_base(v203, v9, v3);
+  v205 = &((main__mod_typed_fn_TExpr*)v204)->a;
+  *(main__mod_typed_fn_TExpr**)v205 = v1;
+  oc_root_pop(&__oc_rf);
+  return v204;
+b82:;
   oc_root_pop(&__oc_rf);
   return v1;
-b81:;
-  v207 = &((main__mod_checker_fn_Checker*)v4)->d;
-  v206 = *(main__mod_diag_fn_Diags**)v207;
-  v208 = ((oc_str){ "E0308", 5 });
-  v209 = ((oc_str){ "expected `", 10 });
-  v211 = &((main__mod_checker_fn_Checker*)v4)->ts;
-  v210 = *(main__mod_types_fn_TypeStore**)v211;
-  v212 = main__mod_types_fn_display(v210, v9);
-  v213 = oc_str_concat(v209, v212);
-  v214 = ((oc_str){ "`, found `", 10 });
-  v215 = oc_str_concat(v213, v214);
-  v217 = &((main__mod_checker_fn_Checker*)v4)->ts;
-  v216 = *(main__mod_types_fn_TypeStore**)v217;
-  v218 = main__mod_types_fn_display(v216, v8);
-  v219 = oc_str_concat(v215, v218);
-  v220 = ((oc_str){ "`", 1 });
-  v221 = oc_str_concat(v219, v220);
-  (void)main__mod_diag_fn_error(v206, v208, v221, v3);
-  v224 = &((main__mod_checker_fn_Checker*)v4)->d;
-  v223 = *(main__mod_diag_fn_Diags**)v224;
-  v226 = &((main__mod_typed_fn_TExpr*)v1)->span;
-  v225 = *(main__mod_ast_fn_Span*)v226;
-  v227 = ((oc_str){ "this is `", 9 });
-  v229 = &((main__mod_checker_fn_Checker*)v4)->ts;
-  v228 = *(main__mod_types_fn_TypeStore**)v229;
-  v230 = main__mod_types_fn_display(v228, v8);
-  v231 = oc_str_concat(v227, v230);
-  v232 = ((oc_str){ "`", 1 });
-  v233 = oc_str_concat(v231, v232);
-  (void)main__mod_diag_fn_add_label(v223, v225, v233);
+b84:;
+  v211 = &((main__mod_checker_fn_Checker*)v4)->d;
+  v210 = *(main__mod_diag_fn_Diags**)v211;
+  v212 = ((oc_str){ "E0308", 5 });
+  v213 = ((oc_str){ "expected `", 10 });
+  v215 = &((main__mod_checker_fn_Checker*)v4)->ts;
+  v214 = *(main__mod_types_fn_TypeStore**)v215;
+  v216 = main__mod_types_fn_display(v214, v9);
+  v217 = oc_str_concat(v213, v216);
+  v218 = ((oc_str){ "`, found `", 10 });
+  v219 = oc_str_concat(v217, v218);
+  v221 = &((main__mod_checker_fn_Checker*)v4)->ts;
+  v220 = *(main__mod_types_fn_TypeStore**)v221;
+  v222 = main__mod_types_fn_display(v220, v8);
+  v223 = oc_str_concat(v219, v222);
+  v224 = ((oc_str){ "`", 1 });
+  v225 = oc_str_concat(v223, v224);
+  (void)main__mod_diag_fn_error(v210, v212, v225, v3);
+  v228 = &((main__mod_checker_fn_Checker*)v4)->d;
+  v227 = *(main__mod_diag_fn_Diags**)v228;
+  v230 = &((main__mod_typed_fn_TExpr*)v1)->span;
+  v229 = *(main__mod_ast_fn_Span*)v230;
+  v231 = ((oc_str){ "this is `", 9 });
+  v233 = &((main__mod_checker_fn_Checker*)v4)->ts;
+  v232 = *(main__mod_types_fn_TypeStore**)v233;
+  v234 = main__mod_types_fn_display(v232, v8);
+  v235 = oc_str_concat(v231, v234);
+  v236 = ((oc_str){ "`", 1 });
+  v237 = oc_str_concat(v235, v236);
+  (void)main__mod_diag_fn_add_label(v227, v229, v237);
   oc_root_pop(&__oc_rf);
   return v1;
 }
@@ -222542,7 +223011,7 @@ static main__mod_typed_fn_TExpr* main__mod_checker_fn_void_expr(main__mod_checke
   oc_root_push(&__oc_rf, __oc_roots, 5);
   v0 = a0;
   v1 = a1;
-  v2 = (main__mod_typed_fn_TExprTag)53;
+  v2 = (main__mod_typed_fn_TExprTag)54;
   v4 = &((main__mod_checker_fn_Checker*)v0)->ts;
   v3 = *(main__mod_types_fn_TypeStore**)v4;
   v5 = main__mod_types_fn_t_void(v3);
@@ -223965,377 +224434,377 @@ static void main__mod_race_fn_scan_expr(main__mod_race_fn_RaceState* a0, main__m
   int v49;
   main__mod_typed_fn_TExprTag v50;
   bool v51;
-  uintptr_t v52;
-  oc_vec* v53;
-  oc_vec** v54;
-  uintptr_t v55;
-  uintptr_t v56;
-  uintptr_t v57;
-  bool v58;
-  oc_vec* v59;
-  oc_vec** v60;
-  main__mod_typed_fn_TExpr* v61;
-  int v62;
+  main__mod_typed_fn_TExpr* v52;
+  main__mod_typed_fn_TExpr** v53;
+  int v54;
+  main__mod_typed_fn_TExpr* v55;
+  main__mod_typed_fn_TExpr** v56;
+  int v57;
+  main__mod_typed_fn_TExpr* v58;
+  main__mod_typed_fn_TExpr** v59;
+  int v60;
+  main__mod_typed_fn_TExprTag v61;
+  bool v62;
   uintptr_t v63;
-  main__mod_typed_fn_TargetKind v64;
-  main__mod_typed_fn_TargetKind* v65;
-  main__mod_typed_fn_TargetKind v66;
-  bool v67;
-  int32_t v68;
-  int32_t* v69;
-  int32_t v70;
-  bool v71;
-  int32_t v72;
-  int32_t* v73;
+  oc_vec* v64;
+  oc_vec** v65;
+  uintptr_t v66;
+  uintptr_t v67;
+  uintptr_t v68;
+  bool v69;
+  oc_vec* v70;
+  oc_vec** v71;
+  main__mod_typed_fn_TExpr* v72;
+  int v73;
   uintptr_t v74;
-  main__mod_program_fn_Program* v75;
-  main__mod_program_fn_Program** v76;
-  oc_vec* v77;
-  oc_vec** v78;
-  uintptr_t v79;
-  bool v80;
-  bool v81;
+  main__mod_typed_fn_TargetKind v75;
+  main__mod_typed_fn_TargetKind* v76;
+  main__mod_typed_fn_TargetKind v77;
+  bool v78;
+  int32_t v79;
+  int32_t* v80;
+  int32_t v81;
   bool v82;
-  main__mod_program_fn_Program* v83;
-  main__mod_program_fn_Program** v84;
-  oc_vec* v85;
-  oc_vec** v86;
-  int32_t v87;
-  int32_t* v88;
-  uintptr_t v89;
-  main__mod_typed_fn_TFunction* v90;
+  int32_t v83;
+  int32_t* v84;
+  uintptr_t v85;
+  main__mod_program_fn_Program* v86;
+  main__mod_program_fn_Program** v87;
+  oc_vec* v88;
+  oc_vec** v89;
+  uintptr_t v90;
   bool v91;
-  bool* v92;
+  bool v92;
   bool v93;
-  uintptr_t v94;
-  oc_vec* v95;
-  oc_vec** v96;
-  uintptr_t v97;
-  uintptr_t v98;
-  uintptr_t v99;
-  bool v100;
-  oc_vec* v101;
-  oc_vec** v102;
-  main__mod_typed_fn_TExpr* v103;
-  main__mod_ast_fn_Span v104;
-  main__mod_ast_fn_Span* v105;
-  int v106;
-  uintptr_t v107;
-  main__mod_typed_fn_TargetKind v108;
-  main__mod_typed_fn_TargetKind* v109;
-  main__mod_typed_fn_TargetKind v110;
+  main__mod_program_fn_Program* v94;
+  main__mod_program_fn_Program** v95;
+  oc_vec* v96;
+  oc_vec** v97;
+  int32_t v98;
+  int32_t* v99;
+  uintptr_t v100;
+  main__mod_typed_fn_TFunction* v101;
+  bool v102;
+  bool* v103;
+  bool v104;
+  uintptr_t v105;
+  oc_vec* v106;
+  oc_vec** v107;
+  uintptr_t v108;
+  uintptr_t v109;
+  uintptr_t v110;
   bool v111;
-  oc_str v112;
-  oc_str* v113;
-  oc_str v114;
-  bool v115;
-  bool v116;
-  main__mod_diag_fn_Diags* v117;
-  main__mod_diag_fn_Diags** v118;
-  oc_str v119;
-  oc_str v120;
-  main__mod_ast_fn_Span v121;
-  main__mod_ast_fn_Span* v122;
-  int v123;
-  main__mod_diag_fn_Diags* v124;
-  main__mod_diag_fn_Diags** v125;
-  oc_str v126;
-  int v127;
-  main__mod_typed_fn_TExprTag v128;
-  bool v129;
-  main__mod_typed_fn_TExpr* v130;
-  main__mod_typed_fn_TExpr** v131;
-  int v132;
-  uintptr_t v133;
-  oc_vec* v134;
-  oc_vec** v135;
-  uintptr_t v136;
-  uintptr_t v137;
-  uintptr_t v138;
-  bool v139;
-  oc_vec* v140;
-  oc_vec** v141;
-  main__mod_typed_fn_TExpr* v142;
+  oc_vec* v112;
+  oc_vec** v113;
+  main__mod_typed_fn_TExpr* v114;
+  main__mod_ast_fn_Span v115;
+  main__mod_ast_fn_Span* v116;
+  int v117;
+  uintptr_t v118;
+  main__mod_typed_fn_TargetKind v119;
+  main__mod_typed_fn_TargetKind* v120;
+  main__mod_typed_fn_TargetKind v121;
+  bool v122;
+  oc_str v123;
+  oc_str* v124;
+  oc_str v125;
+  bool v126;
+  bool v127;
+  main__mod_diag_fn_Diags* v128;
+  main__mod_diag_fn_Diags** v129;
+  oc_str v130;
+  oc_str v131;
+  main__mod_ast_fn_Span v132;
+  main__mod_ast_fn_Span* v133;
+  int v134;
+  main__mod_diag_fn_Diags* v135;
+  main__mod_diag_fn_Diags** v136;
+  oc_str v137;
+  int v138;
+  main__mod_typed_fn_TExprTag v139;
+  bool v140;
+  main__mod_typed_fn_TExpr* v141;
+  main__mod_typed_fn_TExpr** v142;
   int v143;
   uintptr_t v144;
-  uintptr_t v145;
-  oc_vec* v146;
-  oc_vec** v147;
+  oc_vec* v145;
+  oc_vec** v146;
+  uintptr_t v147;
   uintptr_t v148;
   uintptr_t v149;
-  uintptr_t v150;
-  bool v151;
-  oc_vec* v152;
-  oc_vec** v153;
-  main__mod_typed_fn_TExpr* v154;
-  main__mod_ast_fn_Span v155;
-  main__mod_ast_fn_Span* v156;
-  int v157;
-  uintptr_t v158;
-  main__mod_typed_fn_TExprTag v159;
-  bool v160;
-  main__mod_typed_fn_TExprTag v161;
+  bool v150;
+  oc_vec* v151;
+  oc_vec** v152;
+  main__mod_typed_fn_TExpr* v153;
+  int v154;
+  uintptr_t v155;
+  uintptr_t v156;
+  oc_vec* v157;
+  oc_vec** v158;
+  uintptr_t v159;
+  uintptr_t v160;
+  uintptr_t v161;
   bool v162;
-  bool v163;
-  bool v164;
-  main__mod_race_fn_AccessVal* v165;
-  main__mod_race_fn_AccessVal* v166;
-  bool v167;
+  oc_vec* v163;
+  oc_vec** v164;
+  main__mod_typed_fn_TExpr* v165;
+  main__mod_ast_fn_Span v166;
+  main__mod_ast_fn_Span* v167;
   int v168;
-  main__mod_typed_fn_TExpr* v169;
-  main__mod_typed_fn_TExpr** v170;
-  int v171;
+  uintptr_t v169;
+  main__mod_typed_fn_TExprTag v170;
+  bool v171;
   main__mod_typed_fn_TExprTag v172;
   bool v173;
-  main__mod_typed_fn_TExprTag v174;
+  bool v174;
   bool v175;
-  bool v176;
-  bool v177;
-  main__mod_typed_fn_TExprTag v178;
-  bool v179;
-  bool v180;
-  bool v181;
-  main__mod_race_fn_AccessVal* v182;
-  main__mod_race_fn_AccessVal* v183;
+  main__mod_race_fn_AccessVal* v176;
+  main__mod_race_fn_AccessVal* v177;
+  bool v178;
+  int v179;
+  main__mod_typed_fn_TExpr* v180;
+  main__mod_typed_fn_TExpr** v181;
+  int v182;
+  main__mod_typed_fn_TExprTag v183;
   bool v184;
-  int v185;
-  main__mod_typed_fn_TExpr* v186;
-  main__mod_typed_fn_TExpr** v187;
-  int v188;
-  main__mod_typed_fn_TExpr* v189;
-  main__mod_typed_fn_TExpr** v190;
-  int v191;
-  main__mod_typed_fn_TExprTag v192;
-  bool v193;
-  main__mod_typed_fn_TExpr* v194;
-  main__mod_typed_fn_TExpr** v195;
+  main__mod_typed_fn_TExprTag v185;
+  bool v186;
+  bool v187;
+  bool v188;
+  main__mod_typed_fn_TExprTag v189;
+  bool v190;
+  bool v191;
+  bool v192;
+  main__mod_race_fn_AccessVal* v193;
+  main__mod_race_fn_AccessVal* v194;
+  bool v195;
   int v196;
-  main__mod_typed_fn_TExprTag v197;
-  bool v198;
-  main__mod_typed_fn_TExprTag v199;
-  bool v200;
-  bool v201;
-  bool v202;
-  uintptr_t v203;
-  oc_vec* v204;
-  oc_vec** v205;
-  uintptr_t v206;
-  uintptr_t v207;
-  uintptr_t v208;
+  main__mod_typed_fn_TExpr* v197;
+  main__mod_typed_fn_TExpr** v198;
+  int v199;
+  main__mod_typed_fn_TExpr* v200;
+  main__mod_typed_fn_TExpr** v201;
+  int v202;
+  main__mod_typed_fn_TExprTag v203;
+  bool v204;
+  main__mod_typed_fn_TExpr* v205;
+  main__mod_typed_fn_TExpr** v206;
+  int v207;
+  main__mod_typed_fn_TExprTag v208;
   bool v209;
-  oc_vec* v210;
-  oc_vec** v211;
-  main__mod_typed_fn_TExpr* v212;
-  int v213;
+  main__mod_typed_fn_TExprTag v210;
+  bool v211;
+  bool v212;
+  bool v213;
   uintptr_t v214;
-  main__mod_typed_fn_TExprTag v215;
-  bool v216;
-  main__mod_typed_fn_TExpr* v217;
-  main__mod_typed_fn_TExpr** v218;
-  int v219;
-  main__mod_typed_fn_TExprTag v220;
-  bool v221;
-  main__mod_typed_fn_TExpr* v222;
-  main__mod_typed_fn_TExpr** v223;
-  main__mod_typed_fn_TExpr* v224;
-  bool v225;
-  main__mod_typed_fn_TExpr* v226;
-  main__mod_typed_fn_TExpr** v227;
-  int v228;
-  main__mod_typed_fn_TExprTag v229;
-  bool v230;
+  oc_vec* v215;
+  oc_vec** v216;
+  uintptr_t v217;
+  uintptr_t v218;
+  uintptr_t v219;
+  bool v220;
+  oc_vec* v221;
+  oc_vec** v222;
+  main__mod_typed_fn_TExpr* v223;
+  int v224;
+  uintptr_t v225;
+  main__mod_typed_fn_TExprTag v226;
+  bool v227;
+  main__mod_typed_fn_TExpr* v228;
+  main__mod_typed_fn_TExpr** v229;
+  int v230;
   main__mod_typed_fn_TExprTag v231;
   bool v232;
-  bool v233;
-  bool v234;
+  main__mod_typed_fn_TExpr* v233;
+  main__mod_typed_fn_TExpr** v234;
   main__mod_typed_fn_TExpr* v235;
-  main__mod_typed_fn_TExpr** v236;
-  int v237;
-  main__mod_typed_fn_TExprTag v238;
-  bool v239;
-  main__mod_typed_fn_TExpr* v240;
-  main__mod_typed_fn_TExpr** v241;
-  int v242;
-  main__mod_typed_fn_TExpr* v243;
-  main__mod_typed_fn_TExpr** v244;
-  int v245;
-  main__mod_typed_fn_TExprTag v246;
-  bool v247;
-  main__mod_typed_fn_TExpr* v248;
-  main__mod_typed_fn_TExpr** v249;
-  int v250;
-  main__mod_typed_fn_TExprTag v251;
-  bool v252;
-  main__mod_typed_fn_TExpr* v253;
-  main__mod_typed_fn_TExpr** v254;
-  int v255;
-  main__mod_typed_fn_TExprTag v256;
-  bool v257;
-  uintptr_t v258;
-  oc_vec* v259;
-  oc_vec** v260;
-  uintptr_t v261;
-  uintptr_t v262;
-  uintptr_t v263;
-  bool v264;
-  oc_vec* v265;
-  oc_vec** v266;
-  main__mod_typed_fn_TExpr* v267;
-  int v268;
+  bool v236;
+  main__mod_typed_fn_TExpr* v237;
+  main__mod_typed_fn_TExpr** v238;
+  int v239;
+  main__mod_typed_fn_TExprTag v240;
+  bool v241;
+  main__mod_typed_fn_TExprTag v242;
+  bool v243;
+  bool v244;
+  bool v245;
+  main__mod_typed_fn_TExpr* v246;
+  main__mod_typed_fn_TExpr** v247;
+  int v248;
+  main__mod_typed_fn_TExprTag v249;
+  bool v250;
+  main__mod_typed_fn_TExpr* v251;
+  main__mod_typed_fn_TExpr** v252;
+  int v253;
+  main__mod_typed_fn_TExpr* v254;
+  main__mod_typed_fn_TExpr** v255;
+  int v256;
+  main__mod_typed_fn_TExprTag v257;
+  bool v258;
+  main__mod_typed_fn_TExpr* v259;
+  main__mod_typed_fn_TExpr** v260;
+  int v261;
+  main__mod_typed_fn_TExprTag v262;
+  bool v263;
+  main__mod_typed_fn_TExpr* v264;
+  main__mod_typed_fn_TExpr** v265;
+  int v266;
+  main__mod_typed_fn_TExprTag v267;
+  bool v268;
   uintptr_t v269;
-  main__mod_typed_fn_TExprTag v270;
-  bool v271;
-  main__mod_typed_fn_TExpr* v272;
-  main__mod_typed_fn_TExpr** v273;
-  int v274;
-  main__mod_typed_fn_TExpr* v275;
-  main__mod_typed_fn_TExpr** v276;
-  main__mod_ast_fn_Span v277;
-  main__mod_ast_fn_Span* v278;
-  bool v279;
-  int v280;
+  oc_vec* v270;
+  oc_vec** v271;
+  uintptr_t v272;
+  uintptr_t v273;
+  uintptr_t v274;
+  bool v275;
+  oc_vec* v276;
+  oc_vec** v277;
+  main__mod_typed_fn_TExpr* v278;
+  int v279;
+  uintptr_t v280;
   main__mod_typed_fn_TExprTag v281;
   bool v282;
-  main__mod_typed_fn_TExprTag v283;
-  bool v284;
-  bool v285;
-  bool v286;
-  main__mod_typed_fn_TExpr* v287;
-  main__mod_typed_fn_TExpr** v288;
-  main__mod_ast_fn_Span v289;
-  main__mod_ast_fn_Span* v290;
-  bool v291;
-  int v292;
-  main__mod_typed_fn_TExprTag v293;
-  bool v294;
-  main__mod_typed_fn_TExprTag v295;
+  main__mod_typed_fn_TExpr* v283;
+  main__mod_typed_fn_TExpr** v284;
+  int v285;
+  main__mod_typed_fn_TExpr* v286;
+  main__mod_typed_fn_TExpr** v287;
+  main__mod_ast_fn_Span v288;
+  main__mod_ast_fn_Span* v289;
+  bool v290;
+  int v291;
+  main__mod_typed_fn_TExprTag v292;
+  bool v293;
+  main__mod_typed_fn_TExprTag v294;
+  bool v295;
   bool v296;
-  main__mod_typed_fn_TExpr* v297;
-  main__mod_typed_fn_TExpr** v298;
-  int v299;
-  main__mod_typed_fn_TExpr* v300;
-  main__mod_typed_fn_TExpr** v301;
-  int v302;
-  main__mod_typed_fn_TExpr* v303;
-  main__mod_typed_fn_TExpr** v304;
-  main__mod_race_fn_AccessVal* v305;
-  main__mod_race_fn_AccessVal* v306;
+  bool v297;
+  main__mod_typed_fn_TExpr* v298;
+  main__mod_typed_fn_TExpr** v299;
+  main__mod_ast_fn_Span v300;
+  main__mod_ast_fn_Span* v301;
+  bool v302;
+  int v303;
+  main__mod_typed_fn_TExprTag v304;
+  bool v305;
+  main__mod_typed_fn_TExprTag v306;
   bool v307;
-  int32_t v308;
-  int32_t* v309;
-  bool v310;
-  bool v311;
-  bool v312;
-  bool v313;
-  main__mod_race_fn_AffineVal* v314;
-  main__mod_race_fn_AffineVal* v315;
-  main__mod_race_fn_AffineVal** v316;
-  main__mod_race_fn_AffineVal* v317;
+  main__mod_typed_fn_TExpr* v308;
+  main__mod_typed_fn_TExpr** v309;
+  int v310;
+  main__mod_typed_fn_TExpr* v311;
+  main__mod_typed_fn_TExpr** v312;
+  int v313;
+  main__mod_typed_fn_TExpr* v314;
+  main__mod_typed_fn_TExpr** v315;
+  main__mod_race_fn_AccessVal* v316;
+  main__mod_race_fn_AccessVal* v317;
   bool v318;
-  main__mod_typed_fn_TExpr* v319;
-  main__mod_typed_fn_TExpr** v320;
-  main__mod_race_fn_AffineVal* v321;
-  main__mod_race_fn_AffineVal* v322;
+  int32_t v319;
+  int32_t* v320;
+  bool v321;
+  bool v322;
   bool v323;
-  int64_t v324;
-  int64_t* v325;
-  int64_t v326;
-  bool v327;
-  bool v328;
+  bool v324;
+  main__mod_race_fn_AffineVal* v325;
+  main__mod_race_fn_AffineVal* v326;
+  main__mod_race_fn_AffineVal** v327;
+  main__mod_race_fn_AffineVal* v328;
   bool v329;
-  oc_vec* v330;
-  oc_vec** v331;
-  int32_t v332;
-  int32_t* v333;
-  main__mod_ast_fn_Span v334;
-  main__mod_ast_fn_Span* v335;
-  main__mod_race_fn_RaceRead* v336;
-  int v337;
-  main__mod_typed_fn_TExprTag v338;
+  main__mod_typed_fn_TExpr* v330;
+  main__mod_typed_fn_TExpr** v331;
+  main__mod_race_fn_AffineVal* v332;
+  main__mod_race_fn_AffineVal* v333;
+  bool v334;
+  int64_t v335;
+  int64_t* v336;
+  int64_t v337;
+  bool v338;
   bool v339;
-  oc_vec* v340;
-  oc_vec** v341;
-  uintptr_t v342;
-  uintptr_t v343;
-  bool v344;
-  oc_vec* v345;
-  oc_vec** v346;
-  uintptr_t v347;
-  main__mod_typed_fn_TExpr* v348;
-  int v349;
-  main__mod_typed_fn_TExpr* v350;
-  main__mod_typed_fn_TExpr** v351;
-  main__mod_typed_fn_TExpr* v352;
-  main__mod_typed_fn_TExpr** v353;
-  main__mod_ast_fn_Span v354;
-  main__mod_ast_fn_Span* v355;
-  int v356;
-  main__mod_typed_fn_TExprTag v357;
-  bool v358;
-  main__mod_typed_fn_TExprTag v359;
-  bool v360;
-  bool v361;
-  bool v362;
-  main__mod_typed_fn_TExprTag v363;
-  bool v364;
-  main__mod_typed_fn_TExpr* v365;
-  main__mod_typed_fn_TExpr** v366;
+  bool v340;
+  oc_vec* v341;
+  oc_vec** v342;
+  int32_t v343;
+  int32_t* v344;
+  main__mod_ast_fn_Span v345;
+  main__mod_ast_fn_Span* v346;
+  main__mod_race_fn_RaceRead* v347;
+  int v348;
+  main__mod_typed_fn_TExprTag v349;
+  bool v350;
+  oc_vec* v351;
+  oc_vec** v352;
+  uintptr_t v353;
+  uintptr_t v354;
+  bool v355;
+  oc_vec* v356;
+  oc_vec** v357;
+  uintptr_t v358;
+  main__mod_typed_fn_TExpr* v359;
+  int v360;
+  main__mod_typed_fn_TExpr* v361;
+  main__mod_typed_fn_TExpr** v362;
+  main__mod_typed_fn_TExpr* v363;
+  main__mod_typed_fn_TExpr** v364;
+  main__mod_ast_fn_Span v365;
+  main__mod_ast_fn_Span* v366;
   int v367;
   main__mod_typed_fn_TExprTag v368;
   bool v369;
-  main__mod_typed_fn_TExpr* v370;
-  main__mod_typed_fn_TExpr** v371;
-  int v372;
-  main__mod_typed_fn_TExprTag v373;
-  bool v374;
-  main__mod_typed_fn_TExprTag v375;
-  bool v376;
-  main__mod_typed_fn_TExpr* v377;
-  main__mod_typed_fn_TExpr** v378;
-  int v379;
-  main__mod_typed_fn_TExprTag v380;
-  bool v381;
-  main__mod_typed_fn_TExpr* v382;
-  main__mod_typed_fn_TExpr** v383;
-  int v384;
-  main__mod_typed_fn_TExprTag v385;
-  bool v386;
-  main__mod_typed_fn_TExprTag v387;
-  bool v388;
-  main__mod_typed_fn_TExpr* v389;
-  main__mod_typed_fn_TExpr** v390;
-  int v391;
-  main__mod_typed_fn_TExprTag v392;
-  bool v393;
-  main__mod_typed_fn_TExpr* v394;
-  main__mod_typed_fn_TExpr** v395;
-  int v396;
-  main__mod_typed_fn_TExprTag v397;
-  bool v398;
-  main__mod_typed_fn_TExpr* v399;
-  main__mod_typed_fn_TExpr** v400;
-  int v401;
-  main__mod_typed_fn_TExprTag v402;
-  bool v403;
-  main__mod_typed_fn_TExpr* v404;
-  main__mod_typed_fn_TExpr** v405;
-  int v406;
-  main__mod_typed_fn_TExprTag v407;
-  bool v408;
-  main__mod_typed_fn_TExprTag v409;
-  bool v410;
-  bool v411;
-  bool v412;
+  main__mod_typed_fn_TExprTag v370;
+  bool v371;
+  bool v372;
+  bool v373;
+  main__mod_typed_fn_TExprTag v374;
+  bool v375;
+  main__mod_typed_fn_TExpr* v376;
+  main__mod_typed_fn_TExpr** v377;
+  int v378;
+  main__mod_typed_fn_TExprTag v379;
+  bool v380;
+  main__mod_typed_fn_TExpr* v381;
+  main__mod_typed_fn_TExpr** v382;
+  int v383;
+  main__mod_typed_fn_TExprTag v384;
+  bool v385;
+  main__mod_typed_fn_TExprTag v386;
+  bool v387;
+  main__mod_typed_fn_TExpr* v388;
+  main__mod_typed_fn_TExpr** v389;
+  int v390;
+  main__mod_typed_fn_TExprTag v391;
+  bool v392;
+  main__mod_typed_fn_TExpr* v393;
+  main__mod_typed_fn_TExpr** v394;
+  int v395;
+  main__mod_typed_fn_TExprTag v396;
+  bool v397;
+  main__mod_typed_fn_TExprTag v398;
+  bool v399;
+  main__mod_typed_fn_TExpr* v400;
+  main__mod_typed_fn_TExpr** v401;
+  int v402;
+  main__mod_typed_fn_TExprTag v403;
+  bool v404;
+  main__mod_typed_fn_TExpr* v405;
+  main__mod_typed_fn_TExpr** v406;
+  int v407;
+  main__mod_typed_fn_TExprTag v408;
+  bool v409;
+  main__mod_typed_fn_TExpr* v410;
+  main__mod_typed_fn_TExpr** v411;
+  int v412;
   main__mod_typed_fn_TExprTag v413;
   bool v414;
-  bool v415;
-  bool v416;
-  main__mod_typed_fn_TExprTag v417;
-  bool v418;
-  main__mod_typed_fn_TExpr* v419;
-  main__mod_typed_fn_TExpr** v420;
-  int v421;
-  main__mod_typed_fn_TExprTag v422;
+  main__mod_typed_fn_TExpr* v415;
+  main__mod_typed_fn_TExpr** v416;
+  int v417;
+  main__mod_typed_fn_TExprTag v418;
+  bool v419;
+  main__mod_typed_fn_TExprTag v420;
+  bool v421;
+  bool v422;
   bool v423;
   main__mod_typed_fn_TExprTag v424;
   bool v425;
@@ -224343,55 +224812,66 @@ static void main__mod_race_fn_scan_expr(main__mod_race_fn_RaceState* a0, main__m
   bool v427;
   main__mod_typed_fn_TExprTag v428;
   bool v429;
-  bool v430;
-  bool v431;
-  main__mod_typed_fn_TExprTag v432;
-  bool v433;
-  main__mod_typed_fn_TExpr* v434;
-  main__mod_typed_fn_TExpr** v435;
-  int v436;
-  main__mod_typed_fn_TExprTag v437;
+  main__mod_typed_fn_TExpr* v430;
+  main__mod_typed_fn_TExpr** v431;
+  int v432;
+  main__mod_typed_fn_TExprTag v433;
+  bool v434;
+  main__mod_typed_fn_TExprTag v435;
+  bool v436;
+  bool v437;
   bool v438;
-  main__mod_diag_fn_Diags* v439;
-  main__mod_diag_fn_Diags** v440;
-  oc_str v441;
-  oc_str v442;
-  main__mod_ast_fn_Span v443;
-  main__mod_ast_fn_Span* v444;
-  int v445;
-  main__mod_diag_fn_Diags* v446;
-  main__mod_diag_fn_Diags** v447;
-  main__mod_ast_fn_Span v448;
-  main__mod_ast_fn_Span* v449;
-  oc_str v450;
-  int v451;
-  main__mod_diag_fn_Diags* v452;
-  main__mod_diag_fn_Diags** v453;
-  oc_str v454;
-  int v455;
-  main__mod_diag_fn_Diags* v456;
-  main__mod_diag_fn_Diags** v457;
-  oc_str v458;
-  int v459;
-  main__mod_typed_fn_TExpr* v460;
-  main__mod_typed_fn_TExpr** v461;
+  main__mod_typed_fn_TExprTag v439;
+  bool v440;
+  bool v441;
+  bool v442;
+  main__mod_typed_fn_TExprTag v443;
+  bool v444;
+  main__mod_typed_fn_TExpr* v445;
+  main__mod_typed_fn_TExpr** v446;
+  int v447;
+  main__mod_typed_fn_TExprTag v448;
+  bool v449;
+  main__mod_diag_fn_Diags* v450;
+  main__mod_diag_fn_Diags** v451;
+  oc_str v452;
+  oc_str v453;
+  main__mod_ast_fn_Span v454;
+  main__mod_ast_fn_Span* v455;
+  int v456;
+  main__mod_diag_fn_Diags* v457;
+  main__mod_diag_fn_Diags** v458;
+  main__mod_ast_fn_Span v459;
+  main__mod_ast_fn_Span* v460;
+  oc_str v461;
   int v462;
-  main__mod_typed_fn_TExprTag v463;
-  bool v464;
-  main__mod_diag_fn_Diags* v465;
-  main__mod_diag_fn_Diags** v466;
-  oc_str v467;
-  oc_str v468;
-  main__mod_ast_fn_Span v469;
-  main__mod_ast_fn_Span* v470;
-  int v471;
-  main__mod_diag_fn_Diags* v472;
-  main__mod_diag_fn_Diags** v473;
-  oc_str v474;
-  int v475;
-  main__mod_typed_fn_TExpr* v476;
-  main__mod_typed_fn_TExpr** v477;
-  int v478;
+  main__mod_diag_fn_Diags* v463;
+  main__mod_diag_fn_Diags** v464;
+  oc_str v465;
+  int v466;
+  main__mod_diag_fn_Diags* v467;
+  main__mod_diag_fn_Diags** v468;
+  oc_str v469;
+  int v470;
+  main__mod_typed_fn_TExpr* v471;
+  main__mod_typed_fn_TExpr** v472;
+  int v473;
+  main__mod_typed_fn_TExprTag v474;
+  bool v475;
+  main__mod_diag_fn_Diags* v476;
+  main__mod_diag_fn_Diags** v477;
+  oc_str v478;
+  oc_str v479;
+  main__mod_ast_fn_Span v480;
+  main__mod_ast_fn_Span* v481;
+  int v482;
+  main__mod_diag_fn_Diags* v483;
+  main__mod_diag_fn_Diags** v484;
+  oc_str v485;
+  int v486;
+  main__mod_typed_fn_TExpr* v487;
+  main__mod_typed_fn_TExpr** v488;
+  int v489;
   v2 = 0;
   memset((void*)&v4, 0, sizeof(v4));
   v5 = 0;
@@ -224415,233 +224895,240 @@ static void main__mod_race_fn_scan_expr(main__mod_race_fn_RaceState* a0, main__m
   v47 = 0;
   v48 = 0;
   memset((void*)&v50, 0, sizeof(v50));
+  v52 = 0;
   v53 = 0;
-  v54 = 0;
+  v55 = 0;
+  v56 = 0;
+  v58 = 0;
   v59 = 0;
-  v60 = 0;
-  v61 = 0;
-  memset((void*)&v64, 0, sizeof(v64));
+  memset((void*)&v61, 0, sizeof(v61));
+  v64 = 0;
   v65 = 0;
-  memset((void*)&v66, 0, sizeof(v66));
-  v69 = 0;
-  v73 = 0;
-  v75 = 0;
+  v70 = 0;
+  v71 = 0;
+  v72 = 0;
+  memset((void*)&v75, 0, sizeof(v75));
   v76 = 0;
-  v77 = 0;
-  v78 = 0;
-  v83 = 0;
+  memset((void*)&v77, 0, sizeof(v77));
+  v80 = 0;
   v84 = 0;
-  v85 = 0;
   v86 = 0;
+  v87 = 0;
   v88 = 0;
-  v90 = 0;
-  v92 = 0;
+  v89 = 0;
+  v94 = 0;
   v95 = 0;
   v96 = 0;
+  v97 = 0;
+  v99 = 0;
   v101 = 0;
-  v102 = 0;
   v103 = 0;
-  v105 = 0;
-  memset((void*)&v108, 0, sizeof(v108));
-  v109 = 0;
-  memset((void*)&v110, 0, sizeof(v110));
-  memset((void*)&v112, 0, sizeof(v112));
+  v106 = 0;
+  v107 = 0;
+  v112 = 0;
   v113 = 0;
-  memset((void*)&v114, 0, sizeof(v114));
-  v117 = 0;
-  v118 = 0;
+  v114 = 0;
+  v116 = 0;
   memset((void*)&v119, 0, sizeof(v119));
-  memset((void*)&v120, 0, sizeof(v120));
-  v122 = 0;
+  v120 = 0;
+  memset((void*)&v121, 0, sizeof(v121));
+  memset((void*)&v123, 0, sizeof(v123));
   v124 = 0;
-  v125 = 0;
-  memset((void*)&v126, 0, sizeof(v126));
-  memset((void*)&v128, 0, sizeof(v128));
-  v130 = 0;
-  v131 = 0;
-  v134 = 0;
+  memset((void*)&v125, 0, sizeof(v125));
+  v128 = 0;
+  v129 = 0;
+  memset((void*)&v130, 0, sizeof(v130));
+  memset((void*)&v131, 0, sizeof(v131));
+  v133 = 0;
   v135 = 0;
-  v140 = 0;
+  v136 = 0;
+  memset((void*)&v137, 0, sizeof(v137));
+  memset((void*)&v139, 0, sizeof(v139));
   v141 = 0;
   v142 = 0;
+  v145 = 0;
   v146 = 0;
-  v147 = 0;
+  v151 = 0;
   v152 = 0;
   v153 = 0;
-  v154 = 0;
-  v156 = 0;
-  memset((void*)&v159, 0, sizeof(v159));
-  memset((void*)&v161, 0, sizeof(v161));
+  v157 = 0;
+  v158 = 0;
+  v163 = 0;
+  v164 = 0;
   v165 = 0;
-  v166 = 0;
-  v169 = 0;
-  v170 = 0;
+  v167 = 0;
+  memset((void*)&v170, 0, sizeof(v170));
   memset((void*)&v172, 0, sizeof(v172));
-  memset((void*)&v174, 0, sizeof(v174));
-  memset((void*)&v178, 0, sizeof(v178));
-  v182 = 0;
-  v183 = 0;
-  v186 = 0;
-  v187 = 0;
-  v189 = 0;
-  v190 = 0;
-  memset((void*)&v192, 0, sizeof(v192));
+  v176 = 0;
+  v177 = 0;
+  v180 = 0;
+  v181 = 0;
+  memset((void*)&v183, 0, sizeof(v183));
+  memset((void*)&v185, 0, sizeof(v185));
+  memset((void*)&v189, 0, sizeof(v189));
+  v193 = 0;
   v194 = 0;
-  v195 = 0;
-  memset((void*)&v197, 0, sizeof(v197));
-  memset((void*)&v199, 0, sizeof(v199));
-  v204 = 0;
+  v197 = 0;
+  v198 = 0;
+  v200 = 0;
+  v201 = 0;
+  memset((void*)&v203, 0, sizeof(v203));
   v205 = 0;
-  v210 = 0;
-  v211 = 0;
-  v212 = 0;
-  memset((void*)&v215, 0, sizeof(v215));
-  v217 = 0;
-  v218 = 0;
-  memset((void*)&v220, 0, sizeof(v220));
+  v206 = 0;
+  memset((void*)&v208, 0, sizeof(v208));
+  memset((void*)&v210, 0, sizeof(v210));
+  v215 = 0;
+  v216 = 0;
+  v221 = 0;
   v222 = 0;
   v223 = 0;
-  v224 = 0;
-  v226 = 0;
-  v227 = 0;
-  memset((void*)&v229, 0, sizeof(v229));
+  memset((void*)&v226, 0, sizeof(v226));
+  v228 = 0;
+  v229 = 0;
   memset((void*)&v231, 0, sizeof(v231));
+  v233 = 0;
+  v234 = 0;
   v235 = 0;
-  v236 = 0;
-  memset((void*)&v238, 0, sizeof(v238));
-  v240 = 0;
-  v241 = 0;
-  v243 = 0;
-  v244 = 0;
-  memset((void*)&v246, 0, sizeof(v246));
-  v248 = 0;
-  v249 = 0;
-  memset((void*)&v251, 0, sizeof(v251));
-  v253 = 0;
+  v237 = 0;
+  v238 = 0;
+  memset((void*)&v240, 0, sizeof(v240));
+  memset((void*)&v242, 0, sizeof(v242));
+  v246 = 0;
+  v247 = 0;
+  memset((void*)&v249, 0, sizeof(v249));
+  v251 = 0;
+  v252 = 0;
   v254 = 0;
-  memset((void*)&v256, 0, sizeof(v256));
+  v255 = 0;
+  memset((void*)&v257, 0, sizeof(v257));
   v259 = 0;
   v260 = 0;
+  memset((void*)&v262, 0, sizeof(v262));
+  v264 = 0;
   v265 = 0;
-  v266 = 0;
-  v267 = 0;
-  memset((void*)&v270, 0, sizeof(v270));
-  v272 = 0;
-  v273 = 0;
-  v275 = 0;
+  memset((void*)&v267, 0, sizeof(v267));
+  v270 = 0;
+  v271 = 0;
   v276 = 0;
+  v277 = 0;
   v278 = 0;
   memset((void*)&v281, 0, sizeof(v281));
-  memset((void*)&v283, 0, sizeof(v283));
+  v283 = 0;
+  v284 = 0;
+  v286 = 0;
   v287 = 0;
-  v288 = 0;
-  v290 = 0;
-  memset((void*)&v293, 0, sizeof(v293));
-  memset((void*)&v295, 0, sizeof(v295));
-  v297 = 0;
+  v289 = 0;
+  memset((void*)&v292, 0, sizeof(v292));
+  memset((void*)&v294, 0, sizeof(v294));
   v298 = 0;
-  v300 = 0;
+  v299 = 0;
   v301 = 0;
-  v303 = 0;
-  v304 = 0;
-  v305 = 0;
-  v306 = 0;
+  memset((void*)&v304, 0, sizeof(v304));
+  memset((void*)&v306, 0, sizeof(v306));
+  v308 = 0;
   v309 = 0;
+  v311 = 0;
+  v312 = 0;
   v314 = 0;
   v315 = 0;
   v316 = 0;
   v317 = 0;
-  v319 = 0;
   v320 = 0;
-  v321 = 0;
-  v322 = 0;
   v325 = 0;
+  v326 = 0;
+  v327 = 0;
+  v328 = 0;
   v330 = 0;
   v331 = 0;
+  v332 = 0;
   v333 = 0;
-  v335 = 0;
   v336 = 0;
-  memset((void*)&v338, 0, sizeof(v338));
-  v340 = 0;
   v341 = 0;
-  v345 = 0;
+  v342 = 0;
+  v344 = 0;
   v346 = 0;
-  v348 = 0;
-  v350 = 0;
+  v347 = 0;
+  memset((void*)&v349, 0, sizeof(v349));
   v351 = 0;
   v352 = 0;
-  v353 = 0;
-  v355 = 0;
-  memset((void*)&v357, 0, sizeof(v357));
-  memset((void*)&v359, 0, sizeof(v359));
-  memset((void*)&v363, 0, sizeof(v363));
-  v365 = 0;
+  v356 = 0;
+  v357 = 0;
+  v359 = 0;
+  v361 = 0;
+  v362 = 0;
+  v363 = 0;
+  v364 = 0;
   v366 = 0;
   memset((void*)&v368, 0, sizeof(v368));
-  v370 = 0;
-  v371 = 0;
-  memset((void*)&v373, 0, sizeof(v373));
-  memset((void*)&v375, 0, sizeof(v375));
+  memset((void*)&v370, 0, sizeof(v370));
+  memset((void*)&v374, 0, sizeof(v374));
+  v376 = 0;
   v377 = 0;
-  v378 = 0;
-  memset((void*)&v380, 0, sizeof(v380));
+  memset((void*)&v379, 0, sizeof(v379));
+  v381 = 0;
   v382 = 0;
-  v383 = 0;
-  memset((void*)&v385, 0, sizeof(v385));
-  memset((void*)&v387, 0, sizeof(v387));
+  memset((void*)&v384, 0, sizeof(v384));
+  memset((void*)&v386, 0, sizeof(v386));
+  v388 = 0;
   v389 = 0;
-  v390 = 0;
-  memset((void*)&v392, 0, sizeof(v392));
+  memset((void*)&v391, 0, sizeof(v391));
+  v393 = 0;
   v394 = 0;
-  v395 = 0;
-  memset((void*)&v397, 0, sizeof(v397));
-  v399 = 0;
+  memset((void*)&v396, 0, sizeof(v396));
+  memset((void*)&v398, 0, sizeof(v398));
   v400 = 0;
-  memset((void*)&v402, 0, sizeof(v402));
-  v404 = 0;
+  v401 = 0;
+  memset((void*)&v403, 0, sizeof(v403));
   v405 = 0;
-  memset((void*)&v407, 0, sizeof(v407));
-  memset((void*)&v409, 0, sizeof(v409));
+  v406 = 0;
+  memset((void*)&v408, 0, sizeof(v408));
+  v410 = 0;
+  v411 = 0;
   memset((void*)&v413, 0, sizeof(v413));
-  memset((void*)&v417, 0, sizeof(v417));
-  v419 = 0;
-  v420 = 0;
-  memset((void*)&v422, 0, sizeof(v422));
+  v415 = 0;
+  v416 = 0;
+  memset((void*)&v418, 0, sizeof(v418));
+  memset((void*)&v420, 0, sizeof(v420));
   memset((void*)&v424, 0, sizeof(v424));
   memset((void*)&v428, 0, sizeof(v428));
-  memset((void*)&v432, 0, sizeof(v432));
-  v434 = 0;
-  v435 = 0;
-  memset((void*)&v437, 0, sizeof(v437));
-  v439 = 0;
-  v440 = 0;
-  memset((void*)&v441, 0, sizeof(v441));
-  memset((void*)&v442, 0, sizeof(v442));
-  v444 = 0;
+  v430 = 0;
+  v431 = 0;
+  memset((void*)&v433, 0, sizeof(v433));
+  memset((void*)&v435, 0, sizeof(v435));
+  memset((void*)&v439, 0, sizeof(v439));
+  memset((void*)&v443, 0, sizeof(v443));
+  v445 = 0;
   v446 = 0;
-  v447 = 0;
-  v449 = 0;
-  memset((void*)&v450, 0, sizeof(v450));
-  v452 = 0;
-  v453 = 0;
-  memset((void*)&v454, 0, sizeof(v454));
-  v456 = 0;
+  memset((void*)&v448, 0, sizeof(v448));
+  v450 = 0;
+  v451 = 0;
+  memset((void*)&v452, 0, sizeof(v452));
+  memset((void*)&v453, 0, sizeof(v453));
+  v455 = 0;
   v457 = 0;
-  memset((void*)&v458, 0, sizeof(v458));
+  v458 = 0;
   v460 = 0;
-  v461 = 0;
-  memset((void*)&v463, 0, sizeof(v463));
-  v465 = 0;
-  v466 = 0;
-  memset((void*)&v467, 0, sizeof(v467));
-  memset((void*)&v468, 0, sizeof(v468));
-  v470 = 0;
+  memset((void*)&v461, 0, sizeof(v461));
+  v463 = 0;
+  v464 = 0;
+  memset((void*)&v465, 0, sizeof(v465));
+  v467 = 0;
+  v468 = 0;
+  memset((void*)&v469, 0, sizeof(v469));
+  v471 = 0;
   v472 = 0;
-  v473 = 0;
   memset((void*)&v474, 0, sizeof(v474));
   v476 = 0;
   v477 = 0;
-  oc_root_entry __oc_roots[251] = {
+  memset((void*)&v478, 0, sizeof(v478));
+  memset((void*)&v479, 0, sizeof(v479));
+  v481 = 0;
+  v483 = 0;
+  v484 = 0;
+  memset((void*)&v485, 0, sizeof(v485));
+  v487 = 0;
+  v488 = 0;
+  oc_root_entry __oc_roots[258] = {
     { (void*)&v0, OC_ROOT_REF },
     { (void*)&v1, OC_ROOT_REF },
     { (void*)&v2, OC_ROOT_REF },
@@ -224667,235 +225154,242 @@ static void main__mod_race_fn_scan_expr(main__mod_race_fn_RaceState* a0, main__m
     { (void*)&v47, OC_ROOT_REF },
     { (void*)&v48, OC_ROOT_REF },
     { (void*)&v50, 600 },
+    { (void*)&v52, OC_ROOT_REF },
     { (void*)&v53, OC_ROOT_REF },
-    { (void*)&v54, OC_ROOT_REF },
+    { (void*)&v55, OC_ROOT_REF },
+    { (void*)&v56, OC_ROOT_REF },
+    { (void*)&v58, OC_ROOT_REF },
     { (void*)&v59, OC_ROOT_REF },
-    { (void*)&v60, OC_ROOT_REF },
-    { (void*)&v61, OC_ROOT_REF },
-    { (void*)&v64, 602 },
+    { (void*)&v61, 600 },
+    { (void*)&v64, OC_ROOT_REF },
     { (void*)&v65, OC_ROOT_REF },
-    { (void*)&v66, 602 },
-    { (void*)&v69, OC_ROOT_REF },
-    { (void*)&v73, OC_ROOT_REF },
-    { (void*)&v75, OC_ROOT_REF },
+    { (void*)&v70, OC_ROOT_REF },
+    { (void*)&v71, OC_ROOT_REF },
+    { (void*)&v72, OC_ROOT_REF },
+    { (void*)&v75, 602 },
     { (void*)&v76, OC_ROOT_REF },
-    { (void*)&v77, OC_ROOT_REF },
-    { (void*)&v78, OC_ROOT_REF },
-    { (void*)&v83, OC_ROOT_REF },
+    { (void*)&v77, 602 },
+    { (void*)&v80, OC_ROOT_REF },
     { (void*)&v84, OC_ROOT_REF },
-    { (void*)&v85, OC_ROOT_REF },
     { (void*)&v86, OC_ROOT_REF },
+    { (void*)&v87, OC_ROOT_REF },
     { (void*)&v88, OC_ROOT_REF },
-    { (void*)&v90, OC_ROOT_REF },
-    { (void*)&v92, OC_ROOT_REF },
+    { (void*)&v89, OC_ROOT_REF },
+    { (void*)&v94, OC_ROOT_REF },
     { (void*)&v95, OC_ROOT_REF },
     { (void*)&v96, OC_ROOT_REF },
+    { (void*)&v97, OC_ROOT_REF },
+    { (void*)&v99, OC_ROOT_REF },
     { (void*)&v101, OC_ROOT_REF },
-    { (void*)&v102, OC_ROOT_REF },
     { (void*)&v103, OC_ROOT_REF },
-    { (void*)&v105, OC_ROOT_REF },
-    { (void*)&v108, 602 },
-    { (void*)&v109, OC_ROOT_REF },
-    { (void*)&v110, 602 },
-    { (void*)&v112, 7 },
+    { (void*)&v106, OC_ROOT_REF },
+    { (void*)&v107, OC_ROOT_REF },
+    { (void*)&v112, OC_ROOT_REF },
     { (void*)&v113, OC_ROOT_REF },
-    { (void*)&v114, 7 },
-    { (void*)&v117, OC_ROOT_REF },
-    { (void*)&v118, OC_ROOT_REF },
-    { (void*)&v119, 7 },
-    { (void*)&v120, 7 },
-    { (void*)&v122, OC_ROOT_REF },
+    { (void*)&v114, OC_ROOT_REF },
+    { (void*)&v116, OC_ROOT_REF },
+    { (void*)&v119, 602 },
+    { (void*)&v120, OC_ROOT_REF },
+    { (void*)&v121, 602 },
+    { (void*)&v123, 7 },
     { (void*)&v124, OC_ROOT_REF },
-    { (void*)&v125, OC_ROOT_REF },
-    { (void*)&v126, 7 },
-    { (void*)&v128, 600 },
-    { (void*)&v130, OC_ROOT_REF },
-    { (void*)&v131, OC_ROOT_REF },
-    { (void*)&v134, OC_ROOT_REF },
+    { (void*)&v125, 7 },
+    { (void*)&v128, OC_ROOT_REF },
+    { (void*)&v129, OC_ROOT_REF },
+    { (void*)&v130, 7 },
+    { (void*)&v131, 7 },
+    { (void*)&v133, OC_ROOT_REF },
     { (void*)&v135, OC_ROOT_REF },
-    { (void*)&v140, OC_ROOT_REF },
+    { (void*)&v136, OC_ROOT_REF },
+    { (void*)&v137, 7 },
+    { (void*)&v139, 600 },
     { (void*)&v141, OC_ROOT_REF },
     { (void*)&v142, OC_ROOT_REF },
+    { (void*)&v145, OC_ROOT_REF },
     { (void*)&v146, OC_ROOT_REF },
-    { (void*)&v147, OC_ROOT_REF },
+    { (void*)&v151, OC_ROOT_REF },
     { (void*)&v152, OC_ROOT_REF },
     { (void*)&v153, OC_ROOT_REF },
-    { (void*)&v154, OC_ROOT_REF },
-    { (void*)&v156, OC_ROOT_REF },
-    { (void*)&v159, 600 },
-    { (void*)&v161, 600 },
+    { (void*)&v157, OC_ROOT_REF },
+    { (void*)&v158, OC_ROOT_REF },
+    { (void*)&v163, OC_ROOT_REF },
+    { (void*)&v164, OC_ROOT_REF },
     { (void*)&v165, OC_ROOT_REF },
-    { (void*)&v166, OC_ROOT_REF },
-    { (void*)&v169, OC_ROOT_REF },
-    { (void*)&v170, OC_ROOT_REF },
+    { (void*)&v167, OC_ROOT_REF },
+    { (void*)&v170, 600 },
     { (void*)&v172, 600 },
-    { (void*)&v174, 600 },
-    { (void*)&v178, 600 },
-    { (void*)&v182, OC_ROOT_REF },
-    { (void*)&v183, OC_ROOT_REF },
-    { (void*)&v186, OC_ROOT_REF },
-    { (void*)&v187, OC_ROOT_REF },
-    { (void*)&v189, OC_ROOT_REF },
-    { (void*)&v190, OC_ROOT_REF },
-    { (void*)&v192, 600 },
+    { (void*)&v176, OC_ROOT_REF },
+    { (void*)&v177, OC_ROOT_REF },
+    { (void*)&v180, OC_ROOT_REF },
+    { (void*)&v181, OC_ROOT_REF },
+    { (void*)&v183, 600 },
+    { (void*)&v185, 600 },
+    { (void*)&v189, 600 },
+    { (void*)&v193, OC_ROOT_REF },
     { (void*)&v194, OC_ROOT_REF },
-    { (void*)&v195, OC_ROOT_REF },
-    { (void*)&v197, 600 },
-    { (void*)&v199, 600 },
-    { (void*)&v204, OC_ROOT_REF },
+    { (void*)&v197, OC_ROOT_REF },
+    { (void*)&v198, OC_ROOT_REF },
+    { (void*)&v200, OC_ROOT_REF },
+    { (void*)&v201, OC_ROOT_REF },
+    { (void*)&v203, 600 },
     { (void*)&v205, OC_ROOT_REF },
-    { (void*)&v210, OC_ROOT_REF },
-    { (void*)&v211, OC_ROOT_REF },
-    { (void*)&v212, OC_ROOT_REF },
-    { (void*)&v215, 600 },
-    { (void*)&v217, OC_ROOT_REF },
-    { (void*)&v218, OC_ROOT_REF },
-    { (void*)&v220, 600 },
+    { (void*)&v206, OC_ROOT_REF },
+    { (void*)&v208, 600 },
+    { (void*)&v210, 600 },
+    { (void*)&v215, OC_ROOT_REF },
+    { (void*)&v216, OC_ROOT_REF },
+    { (void*)&v221, OC_ROOT_REF },
     { (void*)&v222, OC_ROOT_REF },
     { (void*)&v223, OC_ROOT_REF },
-    { (void*)&v224, OC_ROOT_REF },
-    { (void*)&v226, OC_ROOT_REF },
-    { (void*)&v227, OC_ROOT_REF },
-    { (void*)&v229, 600 },
+    { (void*)&v226, 600 },
+    { (void*)&v228, OC_ROOT_REF },
+    { (void*)&v229, OC_ROOT_REF },
     { (void*)&v231, 600 },
+    { (void*)&v233, OC_ROOT_REF },
+    { (void*)&v234, OC_ROOT_REF },
     { (void*)&v235, OC_ROOT_REF },
-    { (void*)&v236, OC_ROOT_REF },
-    { (void*)&v238, 600 },
-    { (void*)&v240, OC_ROOT_REF },
-    { (void*)&v241, OC_ROOT_REF },
-    { (void*)&v243, OC_ROOT_REF },
-    { (void*)&v244, OC_ROOT_REF },
-    { (void*)&v246, 600 },
-    { (void*)&v248, OC_ROOT_REF },
-    { (void*)&v249, OC_ROOT_REF },
-    { (void*)&v251, 600 },
-    { (void*)&v253, OC_ROOT_REF },
+    { (void*)&v237, OC_ROOT_REF },
+    { (void*)&v238, OC_ROOT_REF },
+    { (void*)&v240, 600 },
+    { (void*)&v242, 600 },
+    { (void*)&v246, OC_ROOT_REF },
+    { (void*)&v247, OC_ROOT_REF },
+    { (void*)&v249, 600 },
+    { (void*)&v251, OC_ROOT_REF },
+    { (void*)&v252, OC_ROOT_REF },
     { (void*)&v254, OC_ROOT_REF },
-    { (void*)&v256, 600 },
+    { (void*)&v255, OC_ROOT_REF },
+    { (void*)&v257, 600 },
     { (void*)&v259, OC_ROOT_REF },
     { (void*)&v260, OC_ROOT_REF },
+    { (void*)&v262, 600 },
+    { (void*)&v264, OC_ROOT_REF },
     { (void*)&v265, OC_ROOT_REF },
-    { (void*)&v266, OC_ROOT_REF },
-    { (void*)&v267, OC_ROOT_REF },
-    { (void*)&v270, 600 },
-    { (void*)&v272, OC_ROOT_REF },
-    { (void*)&v273, OC_ROOT_REF },
-    { (void*)&v275, OC_ROOT_REF },
+    { (void*)&v267, 600 },
+    { (void*)&v270, OC_ROOT_REF },
+    { (void*)&v271, OC_ROOT_REF },
     { (void*)&v276, OC_ROOT_REF },
+    { (void*)&v277, OC_ROOT_REF },
     { (void*)&v278, OC_ROOT_REF },
     { (void*)&v281, 600 },
-    { (void*)&v283, 600 },
+    { (void*)&v283, OC_ROOT_REF },
+    { (void*)&v284, OC_ROOT_REF },
+    { (void*)&v286, OC_ROOT_REF },
     { (void*)&v287, OC_ROOT_REF },
-    { (void*)&v288, OC_ROOT_REF },
-    { (void*)&v290, OC_ROOT_REF },
-    { (void*)&v293, 600 },
-    { (void*)&v295, 600 },
-    { (void*)&v297, OC_ROOT_REF },
+    { (void*)&v289, OC_ROOT_REF },
+    { (void*)&v292, 600 },
+    { (void*)&v294, 600 },
     { (void*)&v298, OC_ROOT_REF },
-    { (void*)&v300, OC_ROOT_REF },
+    { (void*)&v299, OC_ROOT_REF },
     { (void*)&v301, OC_ROOT_REF },
-    { (void*)&v303, OC_ROOT_REF },
-    { (void*)&v304, OC_ROOT_REF },
-    { (void*)&v305, OC_ROOT_REF },
-    { (void*)&v306, OC_ROOT_REF },
+    { (void*)&v304, 600 },
+    { (void*)&v306, 600 },
+    { (void*)&v308, OC_ROOT_REF },
     { (void*)&v309, OC_ROOT_REF },
+    { (void*)&v311, OC_ROOT_REF },
+    { (void*)&v312, OC_ROOT_REF },
     { (void*)&v314, OC_ROOT_REF },
     { (void*)&v315, OC_ROOT_REF },
     { (void*)&v316, OC_ROOT_REF },
     { (void*)&v317, OC_ROOT_REF },
-    { (void*)&v319, OC_ROOT_REF },
     { (void*)&v320, OC_ROOT_REF },
-    { (void*)&v321, OC_ROOT_REF },
-    { (void*)&v322, OC_ROOT_REF },
     { (void*)&v325, OC_ROOT_REF },
+    { (void*)&v326, OC_ROOT_REF },
+    { (void*)&v327, OC_ROOT_REF },
+    { (void*)&v328, OC_ROOT_REF },
     { (void*)&v330, OC_ROOT_REF },
     { (void*)&v331, OC_ROOT_REF },
+    { (void*)&v332, OC_ROOT_REF },
     { (void*)&v333, OC_ROOT_REF },
-    { (void*)&v335, OC_ROOT_REF },
     { (void*)&v336, OC_ROOT_REF },
-    { (void*)&v338, 600 },
-    { (void*)&v340, OC_ROOT_REF },
     { (void*)&v341, OC_ROOT_REF },
-    { (void*)&v345, OC_ROOT_REF },
+    { (void*)&v342, OC_ROOT_REF },
+    { (void*)&v344, OC_ROOT_REF },
     { (void*)&v346, OC_ROOT_REF },
-    { (void*)&v348, OC_ROOT_REF },
-    { (void*)&v350, OC_ROOT_REF },
+    { (void*)&v347, OC_ROOT_REF },
+    { (void*)&v349, 600 },
     { (void*)&v351, OC_ROOT_REF },
     { (void*)&v352, OC_ROOT_REF },
-    { (void*)&v353, OC_ROOT_REF },
-    { (void*)&v355, OC_ROOT_REF },
-    { (void*)&v357, 600 },
-    { (void*)&v359, 600 },
-    { (void*)&v363, 600 },
-    { (void*)&v365, OC_ROOT_REF },
+    { (void*)&v356, OC_ROOT_REF },
+    { (void*)&v357, OC_ROOT_REF },
+    { (void*)&v359, OC_ROOT_REF },
+    { (void*)&v361, OC_ROOT_REF },
+    { (void*)&v362, OC_ROOT_REF },
+    { (void*)&v363, OC_ROOT_REF },
+    { (void*)&v364, OC_ROOT_REF },
     { (void*)&v366, OC_ROOT_REF },
     { (void*)&v368, 600 },
-    { (void*)&v370, OC_ROOT_REF },
-    { (void*)&v371, OC_ROOT_REF },
-    { (void*)&v373, 600 },
-    { (void*)&v375, 600 },
+    { (void*)&v370, 600 },
+    { (void*)&v374, 600 },
+    { (void*)&v376, OC_ROOT_REF },
     { (void*)&v377, OC_ROOT_REF },
-    { (void*)&v378, OC_ROOT_REF },
-    { (void*)&v380, 600 },
+    { (void*)&v379, 600 },
+    { (void*)&v381, OC_ROOT_REF },
     { (void*)&v382, OC_ROOT_REF },
-    { (void*)&v383, OC_ROOT_REF },
-    { (void*)&v385, 600 },
-    { (void*)&v387, 600 },
+    { (void*)&v384, 600 },
+    { (void*)&v386, 600 },
+    { (void*)&v388, OC_ROOT_REF },
     { (void*)&v389, OC_ROOT_REF },
-    { (void*)&v390, OC_ROOT_REF },
-    { (void*)&v392, 600 },
+    { (void*)&v391, 600 },
+    { (void*)&v393, OC_ROOT_REF },
     { (void*)&v394, OC_ROOT_REF },
-    { (void*)&v395, OC_ROOT_REF },
-    { (void*)&v397, 600 },
-    { (void*)&v399, OC_ROOT_REF },
+    { (void*)&v396, 600 },
+    { (void*)&v398, 600 },
     { (void*)&v400, OC_ROOT_REF },
-    { (void*)&v402, 600 },
-    { (void*)&v404, OC_ROOT_REF },
+    { (void*)&v401, OC_ROOT_REF },
+    { (void*)&v403, 600 },
     { (void*)&v405, OC_ROOT_REF },
-    { (void*)&v407, 600 },
-    { (void*)&v409, 600 },
+    { (void*)&v406, OC_ROOT_REF },
+    { (void*)&v408, 600 },
+    { (void*)&v410, OC_ROOT_REF },
+    { (void*)&v411, OC_ROOT_REF },
     { (void*)&v413, 600 },
-    { (void*)&v417, 600 },
-    { (void*)&v419, OC_ROOT_REF },
-    { (void*)&v420, OC_ROOT_REF },
-    { (void*)&v422, 600 },
+    { (void*)&v415, OC_ROOT_REF },
+    { (void*)&v416, OC_ROOT_REF },
+    { (void*)&v418, 600 },
+    { (void*)&v420, 600 },
     { (void*)&v424, 600 },
     { (void*)&v428, 600 },
-    { (void*)&v432, 600 },
-    { (void*)&v434, OC_ROOT_REF },
-    { (void*)&v435, OC_ROOT_REF },
-    { (void*)&v437, 600 },
-    { (void*)&v439, OC_ROOT_REF },
-    { (void*)&v440, OC_ROOT_REF },
-    { (void*)&v441, 7 },
-    { (void*)&v442, 7 },
-    { (void*)&v444, OC_ROOT_REF },
+    { (void*)&v430, OC_ROOT_REF },
+    { (void*)&v431, OC_ROOT_REF },
+    { (void*)&v433, 600 },
+    { (void*)&v435, 600 },
+    { (void*)&v439, 600 },
+    { (void*)&v443, 600 },
+    { (void*)&v445, OC_ROOT_REF },
     { (void*)&v446, OC_ROOT_REF },
-    { (void*)&v447, OC_ROOT_REF },
-    { (void*)&v449, OC_ROOT_REF },
-    { (void*)&v450, 7 },
-    { (void*)&v452, OC_ROOT_REF },
-    { (void*)&v453, OC_ROOT_REF },
-    { (void*)&v454, 7 },
-    { (void*)&v456, OC_ROOT_REF },
+    { (void*)&v448, 600 },
+    { (void*)&v450, OC_ROOT_REF },
+    { (void*)&v451, OC_ROOT_REF },
+    { (void*)&v452, 7 },
+    { (void*)&v453, 7 },
+    { (void*)&v455, OC_ROOT_REF },
     { (void*)&v457, OC_ROOT_REF },
-    { (void*)&v458, 7 },
+    { (void*)&v458, OC_ROOT_REF },
     { (void*)&v460, OC_ROOT_REF },
-    { (void*)&v461, OC_ROOT_REF },
-    { (void*)&v463, 600 },
-    { (void*)&v465, OC_ROOT_REF },
-    { (void*)&v466, OC_ROOT_REF },
-    { (void*)&v467, 7 },
-    { (void*)&v468, 7 },
-    { (void*)&v470, OC_ROOT_REF },
+    { (void*)&v461, 7 },
+    { (void*)&v463, OC_ROOT_REF },
+    { (void*)&v464, OC_ROOT_REF },
+    { (void*)&v465, 7 },
+    { (void*)&v467, OC_ROOT_REF },
+    { (void*)&v468, OC_ROOT_REF },
+    { (void*)&v469, 7 },
+    { (void*)&v471, OC_ROOT_REF },
     { (void*)&v472, OC_ROOT_REF },
-    { (void*)&v473, OC_ROOT_REF },
-    { (void*)&v474, 7 },
+    { (void*)&v474, 600 },
     { (void*)&v476, OC_ROOT_REF },
     { (void*)&v477, OC_ROOT_REF },
+    { (void*)&v478, 7 },
+    { (void*)&v479, 7 },
+    { (void*)&v481, OC_ROOT_REF },
+    { (void*)&v483, OC_ROOT_REF },
+    { (void*)&v484, OC_ROOT_REF },
+    { (void*)&v485, 7 },
+    { (void*)&v487, OC_ROOT_REF },
+    { (void*)&v488, OC_ROOT_REF },
   };
   oc_root_frame __oc_rf;
-  oc_root_push(&__oc_rf, __oc_roots, 251);
+  oc_root_push(&__oc_rf, __oc_roots, 258);
   v0 = a0;
   v1 = a1;
   v2 = (main__mod_typed_fn_TExpr*)0;
@@ -224919,7 +225413,7 @@ b3:;
     goto b4;
   }
 b4:;
-  v8 = (main__mod_typed_fn_TExprTag)53;
+  v8 = (main__mod_typed_fn_TExprTag)54;
   v9 = (v4 == v8);
   v11 = v9;
   goto b6;
@@ -225045,7 +225539,7 @@ b29:;
   oc_root_pop(&__oc_rf);
   return;
 b31:;
-  v50 = (main__mod_typed_fn_TExprTag)5;
+  v50 = (main__mod_typed_fn_TExprTag)53;
   v51 = (v4 == v50);
   if (v51) {
     goto b32;
@@ -225053,1064 +225547,1084 @@ b31:;
     goto b34;
   }
 b32:;
-  v52 = (uintptr_t)0;
-  v54 = &((main__mod_typed_fn_TExpr*)v1)->list;
-  v53 = *(oc_vec**)v54;
-  v55 = v53->len;
-  v56 = v52;
-  goto b35;
+  v53 = &((main__mod_typed_fn_TExpr*)v1)->a;
+  v52 = *(main__mod_typed_fn_TExpr**)v53;
+  (void)main__mod_race_fn_scan_expr(v0, v52);
+  v56 = &((main__mod_typed_fn_TExpr*)v1)->b;
+  v55 = *(main__mod_typed_fn_TExpr**)v56;
+  (void)main__mod_race_fn_scan_expr(v0, v55);
+  v59 = &((main__mod_typed_fn_TExpr*)v1)->c;
+  v58 = *(main__mod_typed_fn_TExpr**)v59;
+  (void)main__mod_race_fn_scan_expr(v0, v58);
+  oc_root_pop(&__oc_rf);
+  return;
 b34:;
-  v128 = (main__mod_typed_fn_TExprTag)6;
-  v129 = (v4 == v128);
-  if (v129) {
-    goto b61;
+  v61 = (main__mod_typed_fn_TExprTag)5;
+  v62 = (v4 == v61);
+  if (v62) {
+    goto b35;
   } else {
-    goto b63;
+    goto b37;
   }
 b35:;
-  v57 = (uintptr_t)1;
-  v58 = (v56 < v55);
-  if (v58) {
-    goto b36;
+  v63 = (uintptr_t)0;
+  v65 = &((main__mod_typed_fn_TExpr*)v1)->list;
+  v64 = *(oc_vec**)v65;
+  v66 = v64->len;
+  v67 = v63;
+  goto b38;
+b37:;
+  v139 = (main__mod_typed_fn_TExprTag)6;
+  v140 = (v4 == v139);
+  if (v140) {
+    goto b64;
   } else {
-    goto b38;
+    goto b66;
   }
-b36:;
-  v60 = &((main__mod_typed_fn_TExpr*)v1)->list;
-  v59 = *(oc_vec**)v60;
-  if (v56 >= v59->len) oc_bounds_fail();
-  v61 = ((main__mod_typed_fn_TExpr**)((char*)v59->data + OC_HEADER_SIZE))[v56];
-  (void)main__mod_race_fn_scan_expr(v0, v61);
-  v63 = (uintptr_t)(v56 + v57);
-  v56 = v63;
-  goto b35;
 b38:;
-  v65 = &((main__mod_typed_fn_TExpr*)v1)->target;
-  v64 = *(main__mod_typed_fn_TargetKind*)v65;
-  v66 = (main__mod_typed_fn_TargetKind)0;
-  v67 = (v64 == v66);
-  if (v67) {
+  v68 = (uintptr_t)1;
+  v69 = (v67 < v66);
+  if (v69) {
     goto b39;
   } else {
-    goto b40;
+    goto b41;
   }
 b39:;
-  v69 = &((main__mod_typed_fn_TExpr*)v1)->target_id;
-  v68 = *(int32_t*)v69;
-  v70 = (int32_t)0;
-  v71 = (v68 >= v70);
-  if (v71) {
+  v71 = &((main__mod_typed_fn_TExpr*)v1)->list;
+  v70 = *(oc_vec**)v71;
+  if (v67 >= v70->len) oc_bounds_fail();
+  v72 = ((main__mod_typed_fn_TExpr**)((char*)v70->data + OC_HEADER_SIZE))[v67];
+  (void)main__mod_race_fn_scan_expr(v0, v72);
+  v74 = (uintptr_t)(v67 + v68);
+  v67 = v74;
+  goto b38;
+b41:;
+  v76 = &((main__mod_typed_fn_TExpr*)v1)->target;
+  v75 = *(main__mod_typed_fn_TargetKind*)v76;
+  v77 = (main__mod_typed_fn_TargetKind)0;
+  v78 = (v75 == v77);
+  if (v78) {
     goto b42;
   } else {
     goto b43;
   }
-b40:;
-  v109 = &((main__mod_typed_fn_TExpr*)v1)->target;
-  v108 = *(main__mod_typed_fn_TargetKind*)v109;
-  v110 = (main__mod_typed_fn_TargetKind)2;
-  v111 = (v108 == v110);
-  if (v111) {
-    goto b55;
-  } else {
-    goto b41;
-  }
-b41:;
-  oc_root_pop(&__oc_rf);
-  return;
 b42:;
-  v73 = &((main__mod_typed_fn_TExpr*)v1)->target_id;
-  v72 = *(int32_t*)v73;
-  v74 = (uintptr_t)v72;
-  v76 = &((main__mod_race_fn_RaceState*)v0)->p;
-  v75 = *(main__mod_program_fn_Program**)v76;
-  v78 = &((main__mod_program_fn_Program*)v75)->funcs;
-  v77 = *(oc_vec**)v78;
-  v79 = v77->len;
-  v80 = (v74 < v79);
-  v82 = v80;
-  goto b44;
-b43:;
-  v81 = false;
-  v82 = v81;
-  goto b44;
-b44:;
+  v80 = &((main__mod_typed_fn_TExpr*)v1)->target_id;
+  v79 = *(int32_t*)v80;
+  v81 = (int32_t)0;
+  v82 = (v79 >= v81);
   if (v82) {
     goto b45;
   } else {
-    goto b41;
+    goto b46;
   }
+b43:;
+  v120 = &((main__mod_typed_fn_TExpr*)v1)->target;
+  v119 = *(main__mod_typed_fn_TargetKind*)v120;
+  v121 = (main__mod_typed_fn_TargetKind)2;
+  v122 = (v119 == v121);
+  if (v122) {
+    goto b58;
+  } else {
+    goto b44;
+  }
+b44:;
+  oc_root_pop(&__oc_rf);
+  return;
 b45:;
-  v84 = &((main__mod_race_fn_RaceState*)v0)->p;
-  v83 = *(main__mod_program_fn_Program**)v84;
-  v86 = &((main__mod_program_fn_Program*)v83)->funcs;
-  v85 = *(oc_vec**)v86;
-  v88 = &((main__mod_typed_fn_TExpr*)v1)->target_id;
-  v87 = *(int32_t*)v88;
-  v89 = (uintptr_t)v87;
-  if (v89 >= v85->len) oc_bounds_fail();
-  v90 = ((main__mod_typed_fn_TFunction**)((char*)v85->data + OC_HEADER_SIZE))[v89];
-  v92 = &((main__mod_typed_fn_TFunction*)v90)->is_pure;
-  v91 = *(bool*)v92;
-  v93 = (bool)(!v91);
+  v84 = &((main__mod_typed_fn_TExpr*)v1)->target_id;
+  v83 = *(int32_t*)v84;
+  v85 = (uintptr_t)v83;
+  v87 = &((main__mod_race_fn_RaceState*)v0)->p;
+  v86 = *(main__mod_program_fn_Program**)v87;
+  v89 = &((main__mod_program_fn_Program*)v86)->funcs;
+  v88 = *(oc_vec**)v89;
+  v90 = v88->len;
+  v91 = (v85 < v90);
+  v93 = v91;
+  goto b47;
+b46:;
+  v92 = false;
+  v93 = v92;
+  goto b47;
+b47:;
   if (v93) {
     goto b48;
   } else {
-    goto b41;
+    goto b44;
   }
 b48:;
-  v94 = (uintptr_t)0;
-  v96 = &((main__mod_typed_fn_TExpr*)v1)->list;
-  v95 = *(oc_vec**)v96;
-  v97 = v95->len;
-  v98 = v94;
-  goto b51;
+  v95 = &((main__mod_race_fn_RaceState*)v0)->p;
+  v94 = *(main__mod_program_fn_Program**)v95;
+  v97 = &((main__mod_program_fn_Program*)v94)->funcs;
+  v96 = *(oc_vec**)v97;
+  v99 = &((main__mod_typed_fn_TExpr*)v1)->target_id;
+  v98 = *(int32_t*)v99;
+  v100 = (uintptr_t)v98;
+  if (v100 >= v96->len) oc_bounds_fail();
+  v101 = ((main__mod_typed_fn_TFunction**)((char*)v96->data + OC_HEADER_SIZE))[v100];
+  v103 = &((main__mod_typed_fn_TFunction*)v101)->is_pure;
+  v102 = *(bool*)v103;
+  v104 = (bool)(!v102);
+  if (v104) {
+    goto b51;
+  } else {
+    goto b44;
+  }
 b51:;
-  v99 = (uintptr_t)1;
-  v100 = (v98 < v97);
-  if (v100) {
-    goto b52;
+  v105 = (uintptr_t)0;
+  v107 = &((main__mod_typed_fn_TExpr*)v1)->list;
+  v106 = *(oc_vec**)v107;
+  v108 = v106->len;
+  v109 = v105;
+  goto b54;
+b54:;
+  v110 = (uintptr_t)1;
+  v111 = (v109 < v108);
+  if (v111) {
+    goto b55;
   } else {
-    goto b41;
+    goto b44;
   }
-b52:;
-  v102 = &((main__mod_typed_fn_TExpr*)v1)->list;
-  v101 = *(oc_vec**)v102;
-  if (v98 >= v101->len) oc_bounds_fail();
-  v103 = ((main__mod_typed_fn_TExpr**)((char*)v101->data + OC_HEADER_SIZE))[v98];
-  v105 = &((main__mod_typed_fn_TExpr*)v1)->span;
-  v104 = *(main__mod_ast_fn_Span*)v105;
-  (void)main__mod_race_fn_call_write(v0, v103, v104);
-  v107 = (uintptr_t)(v98 + v99);
-  v98 = v107;
-  goto b51;
 b55:;
-  v113 = &((main__mod_typed_fn_TExpr*)v1)->target_name;
-  v112 = *(oc_str*)v113;
-  v114 = ((oc_str){ "oc_atomic_add", 13 });
-  v115 = main__mod_util_fn_starts_with(v112, v114);
-  v116 = (bool)(!v115);
-  if (v116) {
-    goto b58;
-  } else {
-    goto b41;
-  }
+  v113 = &((main__mod_typed_fn_TExpr*)v1)->list;
+  v112 = *(oc_vec**)v113;
+  if (v109 >= v112->len) oc_bounds_fail();
+  v114 = ((main__mod_typed_fn_TExpr**)((char*)v112->data + OC_HEADER_SIZE))[v109];
+  v116 = &((main__mod_typed_fn_TExpr*)v1)->span;
+  v115 = *(main__mod_ast_fn_Span*)v116;
+  (void)main__mod_race_fn_call_write(v0, v114, v115);
+  v118 = (uintptr_t)(v109 + v110);
+  v109 = v118;
+  goto b54;
 b58:;
-  v118 = &((main__mod_race_fn_RaceState*)v0)->d;
-  v117 = *(main__mod_diag_fn_Diags**)v118;
-  v119 = ((oc_str){ "E0417", 5 });
-  v120 = ((oc_str){ "runtime or external call in a `par for` body", 44 });
-  v122 = &((main__mod_typed_fn_TExpr*)v1)->span;
-  v121 = *(main__mod_ast_fn_Span*)v122;
-  (void)main__mod_diag_fn_error(v117, v119, v120, v121);
-  v125 = &((main__mod_race_fn_RaceState*)v0)->d;
-  v124 = *(main__mod_diag_fn_Diags**)v125;
-  v126 = ((oc_str){ "the compiler cannot prove that this call is free of shared writes", 65 });
-  (void)main__mod_diag_fn_add_note(v124, v126);
-  goto b41;
+  v124 = &((main__mod_typed_fn_TExpr*)v1)->target_name;
+  v123 = *(oc_str*)v124;
+  v125 = ((oc_str){ "oc_atomic_add", 13 });
+  v126 = main__mod_util_fn_starts_with(v123, v125);
+  v127 = (bool)(!v126);
+  if (v127) {
+    goto b61;
+  } else {
+    goto b44;
+  }
 b61:;
-  v131 = &((main__mod_typed_fn_TExpr*)v1)->a;
-  v130 = *(main__mod_typed_fn_TExpr**)v131;
-  (void)main__mod_race_fn_scan_expr(v0, v130);
-  v133 = (uintptr_t)0;
-  v135 = &((main__mod_typed_fn_TExpr*)v1)->list;
-  v134 = *(oc_vec**)v135;
-  v136 = v134->len;
-  v137 = v133;
-  goto b64;
-b63:;
-  v159 = (main__mod_typed_fn_TExprTag)8;
-  v160 = (v4 == v159);
-  if (v160) {
-    goto b73;
-  } else {
-    goto b72;
-  }
+  v129 = &((main__mod_race_fn_RaceState*)v0)->d;
+  v128 = *(main__mod_diag_fn_Diags**)v129;
+  v130 = ((oc_str){ "E0417", 5 });
+  v131 = ((oc_str){ "runtime or external call in a `par for` body", 44 });
+  v133 = &((main__mod_typed_fn_TExpr*)v1)->span;
+  v132 = *(main__mod_ast_fn_Span*)v133;
+  (void)main__mod_diag_fn_error(v128, v130, v131, v132);
+  v136 = &((main__mod_race_fn_RaceState*)v0)->d;
+  v135 = *(main__mod_diag_fn_Diags**)v136;
+  v137 = ((oc_str){ "the compiler cannot prove that this call is free of shared writes", 65 });
+  (void)main__mod_diag_fn_add_note(v135, v137);
+  goto b44;
 b64:;
-  v138 = (uintptr_t)1;
-  v139 = (v137 < v136);
-  if (v139) {
-    goto b65;
+  v142 = &((main__mod_typed_fn_TExpr*)v1)->a;
+  v141 = *(main__mod_typed_fn_TExpr**)v142;
+  (void)main__mod_race_fn_scan_expr(v0, v141);
+  v144 = (uintptr_t)0;
+  v146 = &((main__mod_typed_fn_TExpr*)v1)->list;
+  v145 = *(oc_vec**)v146;
+  v147 = v145->len;
+  v148 = v144;
+  goto b67;
+b66:;
+  v170 = (main__mod_typed_fn_TExprTag)8;
+  v171 = (v4 == v170);
+  if (v171) {
+    goto b76;
   } else {
-    goto b67;
+    goto b75;
   }
-b65:;
-  v141 = &((main__mod_typed_fn_TExpr*)v1)->list;
-  v140 = *(oc_vec**)v141;
-  if (v137 >= v140->len) oc_bounds_fail();
-  v142 = ((main__mod_typed_fn_TExpr**)((char*)v140->data + OC_HEADER_SIZE))[v137];
-  (void)main__mod_race_fn_scan_expr(v0, v142);
-  v144 = (uintptr_t)(v137 + v138);
-  v137 = v144;
-  goto b64;
 b67:;
-  v145 = (uintptr_t)0;
-  v147 = &((main__mod_typed_fn_TExpr*)v1)->list;
-  v146 = *(oc_vec**)v147;
-  v148 = v146->len;
-  v149 = v145;
-  goto b68;
-b68:;
-  v150 = (uintptr_t)1;
-  v151 = (v149 < v148);
-  if (v151) {
-    goto b69;
+  v149 = (uintptr_t)1;
+  v150 = (v148 < v147);
+  if (v150) {
+    goto b68;
   } else {
-    goto b71;
+    goto b70;
   }
-b69:;
-  v153 = &((main__mod_typed_fn_TExpr*)v1)->list;
-  v152 = *(oc_vec**)v153;
-  if (v149 >= v152->len) oc_bounds_fail();
-  v154 = ((main__mod_typed_fn_TExpr**)((char*)v152->data + OC_HEADER_SIZE))[v149];
-  v156 = &((main__mod_typed_fn_TExpr*)v1)->span;
-  v155 = *(main__mod_ast_fn_Span*)v156;
-  (void)main__mod_race_fn_call_write(v0, v154, v155);
-  v158 = (uintptr_t)(v149 + v150);
-  v149 = v158;
-  goto b68;
+b68:;
+  v152 = &((main__mod_typed_fn_TExpr*)v1)->list;
+  v151 = *(oc_vec**)v152;
+  if (v148 >= v151->len) oc_bounds_fail();
+  v153 = ((main__mod_typed_fn_TExpr**)((char*)v151->data + OC_HEADER_SIZE))[v148];
+  (void)main__mod_race_fn_scan_expr(v0, v153);
+  v155 = (uintptr_t)(v148 + v149);
+  v148 = v155;
+  goto b67;
+b70:;
+  v156 = (uintptr_t)0;
+  v158 = &((main__mod_typed_fn_TExpr*)v1)->list;
+  v157 = *(oc_vec**)v158;
+  v159 = v157->len;
+  v160 = v156;
+  goto b71;
 b71:;
+  v161 = (uintptr_t)1;
+  v162 = (v160 < v159);
+  if (v162) {
+    goto b72;
+  } else {
+    goto b74;
+  }
+b72:;
+  v164 = &((main__mod_typed_fn_TExpr*)v1)->list;
+  v163 = *(oc_vec**)v164;
+  if (v160 >= v163->len) oc_bounds_fail();
+  v165 = ((main__mod_typed_fn_TExpr**)((char*)v163->data + OC_HEADER_SIZE))[v160];
+  v167 = &((main__mod_typed_fn_TExpr*)v1)->span;
+  v166 = *(main__mod_ast_fn_Span*)v167;
+  (void)main__mod_race_fn_call_write(v0, v165, v166);
+  v169 = (uintptr_t)(v160 + v161);
+  v160 = v169;
+  goto b71;
+b74:;
   oc_root_pop(&__oc_rf);
   return;
-b72:;
-  v161 = (main__mod_typed_fn_TExprTag)11;
-  v162 = (v4 == v161);
-  v164 = v162;
-  goto b74;
-b73:;
-  v163 = true;
-  v164 = v163;
-  goto b74;
-b74:;
-  if (v164) {
-    goto b75;
-  } else {
-    goto b77;
-  }
 b75:;
-  v165 = main__mod_race_fn_access_of(v0, v1);
-  v166 = (main__mod_race_fn_AccessVal*)0;
-  v167 = (v165 != v166);
-  if (v167) {
+  v172 = (main__mod_typed_fn_TExprTag)11;
+  v173 = (v4 == v172);
+  v175 = v173;
+  goto b77;
+b76:;
+  v174 = true;
+  v175 = v174;
+  goto b77;
+b77:;
+  if (v175) {
     goto b78;
   } else {
-    goto b79;
-  }
-b77:;
-  v172 = (main__mod_typed_fn_TExprTag)9;
-  v173 = (v4 == v172);
-  if (v173) {
-    goto b82;
-  } else {
-    goto b81;
+    goto b80;
   }
 b78:;
-  (void)main__mod_race_fn_record_read(v0, v1);
-  goto b80;
-b79:;
-  v170 = &((main__mod_typed_fn_TExpr*)v1)->a;
-  v169 = *(main__mod_typed_fn_TExpr**)v170;
-  (void)main__mod_race_fn_scan_expr(v0, v169);
-  goto b80;
+  v176 = main__mod_race_fn_access_of(v0, v1);
+  v177 = (main__mod_race_fn_AccessVal*)0;
+  v178 = (v176 != v177);
+  if (v178) {
+    goto b81;
+  } else {
+    goto b82;
+  }
 b80:;
-  oc_root_pop(&__oc_rf);
-  return;
-b81:;
-  v174 = (main__mod_typed_fn_TExprTag)43;
-  v175 = (v4 == v174);
-  v177 = v175;
-  goto b83;
-b82:;
-  v176 = true;
-  v177 = v176;
-  goto b83;
-b83:;
-  if (v177) {
+  v183 = (main__mod_typed_fn_TExprTag)9;
+  v184 = (v4 == v183);
+  if (v184) {
     goto b85;
   } else {
     goto b84;
   }
+b81:;
+  (void)main__mod_race_fn_record_read(v0, v1);
+  goto b83;
+b82:;
+  v181 = &((main__mod_typed_fn_TExpr*)v1)->a;
+  v180 = *(main__mod_typed_fn_TExpr**)v181;
+  (void)main__mod_race_fn_scan_expr(v0, v180);
+  goto b83;
+b83:;
+  oc_root_pop(&__oc_rf);
+  return;
 b84:;
-  v178 = (main__mod_typed_fn_TExprTag)30;
-  v179 = (v4 == v178);
-  v181 = v179;
+  v185 = (main__mod_typed_fn_TExprTag)43;
+  v186 = (v4 == v185);
+  v188 = v186;
   goto b86;
 b85:;
-  v180 = true;
-  v181 = v180;
+  v187 = true;
+  v188 = v187;
   goto b86;
 b86:;
-  if (v181) {
-    goto b87;
+  if (v188) {
+    goto b88;
   } else {
-    goto b89;
+    goto b87;
   }
 b87:;
-  v182 = main__mod_race_fn_access_of(v0, v1);
-  v183 = (main__mod_race_fn_AccessVal*)0;
-  v184 = (v182 != v183);
-  if (v184) {
+  v189 = (main__mod_typed_fn_TExprTag)30;
+  v190 = (v4 == v189);
+  v192 = v190;
+  goto b89;
+b88:;
+  v191 = true;
+  v192 = v191;
+  goto b89;
+b89:;
+  if (v192) {
     goto b90;
   } else {
-    goto b91;
-  }
-b89:;
-  v192 = (main__mod_typed_fn_TExprTag)10;
-  v193 = (v4 == v192);
-  if (v193) {
-    goto b93;
-  } else {
-    goto b95;
+    goto b92;
   }
 b90:;
-  (void)main__mod_race_fn_record_read(v0, v1);
-  goto b92;
-b91:;
-  v187 = &((main__mod_typed_fn_TExpr*)v1)->a;
-  v186 = *(main__mod_typed_fn_TExpr**)v187;
-  (void)main__mod_race_fn_scan_expr(v0, v186);
-  v190 = &((main__mod_typed_fn_TExpr*)v1)->b;
-  v189 = *(main__mod_typed_fn_TExpr**)v190;
-  (void)main__mod_race_fn_scan_expr(v0, v189);
-  goto b92;
-b92:;
-  oc_root_pop(&__oc_rf);
-  return;
-b93:;
-  v195 = &((main__mod_typed_fn_TExpr*)v1)->a;
-  v194 = *(main__mod_typed_fn_TExpr**)v195;
-  (void)main__mod_race_fn_scan_expr(v0, v194);
-  oc_root_pop(&__oc_rf);
-  return;
-b95:;
-  v197 = (main__mod_typed_fn_TExprTag)12;
-  v198 = (v4 == v197);
-  if (v198) {
-    goto b97;
+  v193 = main__mod_race_fn_access_of(v0, v1);
+  v194 = (main__mod_race_fn_AccessVal*)0;
+  v195 = (v193 != v194);
+  if (v195) {
+    goto b93;
   } else {
-    goto b96;
+    goto b94;
   }
-b96:;
-  v199 = (main__mod_typed_fn_TExprTag)13;
-  v200 = (v4 == v199);
-  v202 = v200;
-  goto b98;
-b97:;
-  v201 = true;
-  v202 = v201;
-  goto b98;
-b98:;
-  if (v202) {
-    goto b99;
+b92:;
+  v203 = (main__mod_typed_fn_TExprTag)10;
+  v204 = (v4 == v203);
+  if (v204) {
+    goto b96;
   } else {
-    goto b101;
+    goto b98;
+  }
+b93:;
+  (void)main__mod_race_fn_record_read(v0, v1);
+  goto b95;
+b94:;
+  v198 = &((main__mod_typed_fn_TExpr*)v1)->a;
+  v197 = *(main__mod_typed_fn_TExpr**)v198;
+  (void)main__mod_race_fn_scan_expr(v0, v197);
+  v201 = &((main__mod_typed_fn_TExpr*)v1)->b;
+  v200 = *(main__mod_typed_fn_TExpr**)v201;
+  (void)main__mod_race_fn_scan_expr(v0, v200);
+  goto b95;
+b95:;
+  oc_root_pop(&__oc_rf);
+  return;
+b96:;
+  v206 = &((main__mod_typed_fn_TExpr*)v1)->a;
+  v205 = *(main__mod_typed_fn_TExpr**)v206;
+  (void)main__mod_race_fn_scan_expr(v0, v205);
+  oc_root_pop(&__oc_rf);
+  return;
+b98:;
+  v208 = (main__mod_typed_fn_TExprTag)12;
+  v209 = (v4 == v208);
+  if (v209) {
+    goto b100;
+  } else {
+    goto b99;
   }
 b99:;
-  v203 = (uintptr_t)0;
-  v205 = &((main__mod_typed_fn_TExpr*)v1)->list;
-  v204 = *(oc_vec**)v205;
-  v206 = v204->len;
-  v207 = v203;
-  goto b102;
+  v210 = (main__mod_typed_fn_TExprTag)13;
+  v211 = (v4 == v210);
+  v213 = v211;
+  goto b101;
+b100:;
+  v212 = true;
+  v213 = v212;
+  goto b101;
 b101:;
-  v215 = (main__mod_typed_fn_TExprTag)14;
-  v216 = (v4 == v215);
-  if (v216) {
-    goto b106;
+  if (v213) {
+    goto b102;
   } else {
-    goto b108;
+    goto b104;
   }
 b102:;
-  v208 = (uintptr_t)1;
-  v209 = (v207 < v206);
-  if (v209) {
-    goto b103;
-  } else {
-    goto b105;
-  }
-b103:;
-  v211 = &((main__mod_typed_fn_TExpr*)v1)->list;
-  v210 = *(oc_vec**)v211;
-  if (v207 >= v210->len) oc_bounds_fail();
-  v212 = ((main__mod_typed_fn_TExpr**)((char*)v210->data + OC_HEADER_SIZE))[v207];
-  (void)main__mod_race_fn_scan_expr(v0, v212);
-  v214 = (uintptr_t)(v207 + v208);
-  v207 = v214;
-  goto b102;
-b105:;
-  oc_root_pop(&__oc_rf);
-  return;
-b106:;
-  v218 = &((main__mod_typed_fn_TExpr*)v1)->a;
-  v217 = *(main__mod_typed_fn_TExpr**)v218;
-  (void)main__mod_race_fn_scan_expr(v0, v217);
-  oc_root_pop(&__oc_rf);
-  return;
-b108:;
-  v220 = (main__mod_typed_fn_TExprTag)15;
-  v221 = (v4 == v220);
-  if (v221) {
+  v214 = (uintptr_t)0;
+  v216 = &((main__mod_typed_fn_TExpr*)v1)->list;
+  v215 = *(oc_vec**)v216;
+  v217 = v215->len;
+  v218 = v214;
+  goto b105;
+b104:;
+  v226 = (main__mod_typed_fn_TExprTag)14;
+  v227 = (v4 == v226);
+  if (v227) {
     goto b109;
   } else {
     goto b111;
   }
+b105:;
+  v219 = (uintptr_t)1;
+  v220 = (v218 < v217);
+  if (v220) {
+    goto b106;
+  } else {
+    goto b108;
+  }
+b106:;
+  v222 = &((main__mod_typed_fn_TExpr*)v1)->list;
+  v221 = *(oc_vec**)v222;
+  if (v218 >= v221->len) oc_bounds_fail();
+  v223 = ((main__mod_typed_fn_TExpr**)((char*)v221->data + OC_HEADER_SIZE))[v218];
+  (void)main__mod_race_fn_scan_expr(v0, v223);
+  v225 = (uintptr_t)(v218 + v219);
+  v218 = v225;
+  goto b105;
+b108:;
+  oc_root_pop(&__oc_rf);
+  return;
 b109:;
-  v223 = &((main__mod_typed_fn_TExpr*)v1)->a;
-  v222 = *(main__mod_typed_fn_TExpr**)v223;
-  v224 = (main__mod_typed_fn_TExpr*)0;
-  v225 = (v222 != v224);
-  if (v225) {
+  v229 = &((main__mod_typed_fn_TExpr*)v1)->a;
+  v228 = *(main__mod_typed_fn_TExpr**)v229;
+  (void)main__mod_race_fn_scan_expr(v0, v228);
+  oc_root_pop(&__oc_rf);
+  return;
+b111:;
+  v231 = (main__mod_typed_fn_TExprTag)15;
+  v232 = (v4 == v231);
+  if (v232) {
     goto b112;
   } else {
     goto b114;
   }
-b111:;
-  v229 = (main__mod_typed_fn_TExprTag)16;
-  v230 = (v4 == v229);
-  if (v230) {
-    goto b116;
-  } else {
-    goto b115;
-  }
 b112:;
-  v227 = &((main__mod_typed_fn_TExpr*)v1)->a;
-  v226 = *(main__mod_typed_fn_TExpr**)v227;
-  (void)main__mod_race_fn_scan_expr(v0, v226);
-  goto b114;
+  v234 = &((main__mod_typed_fn_TExpr*)v1)->a;
+  v233 = *(main__mod_typed_fn_TExpr**)v234;
+  v235 = (main__mod_typed_fn_TExpr*)0;
+  v236 = (v233 != v235);
+  if (v236) {
+    goto b115;
+  } else {
+    goto b117;
+  }
 b114:;
-  oc_root_pop(&__oc_rf);
-  return;
+  v240 = (main__mod_typed_fn_TExprTag)16;
+  v241 = (v4 == v240);
+  if (v241) {
+    goto b119;
+  } else {
+    goto b118;
+  }
 b115:;
-  v231 = (main__mod_typed_fn_TExprTag)17;
-  v232 = (v4 == v231);
-  v234 = v232;
-  goto b117;
-b116:;
-  v233 = true;
-  v234 = v233;
+  v238 = &((main__mod_typed_fn_TExpr*)v1)->a;
+  v237 = *(main__mod_typed_fn_TExpr**)v238;
+  (void)main__mod_race_fn_scan_expr(v0, v237);
   goto b117;
 b117:;
-  if (v234) {
-    goto b118;
-  } else {
-    goto b120;
-  }
-b118:;
-  v236 = &((main__mod_typed_fn_TExpr*)v1)->a;
-  v235 = *(main__mod_typed_fn_TExpr**)v236;
-  (void)main__mod_race_fn_scan_expr(v0, v235);
   oc_root_pop(&__oc_rf);
   return;
+b118:;
+  v242 = (main__mod_typed_fn_TExprTag)17;
+  v243 = (v4 == v242);
+  v245 = v243;
+  goto b120;
+b119:;
+  v244 = true;
+  v245 = v244;
+  goto b120;
 b120:;
-  v238 = (main__mod_typed_fn_TExprTag)18;
-  v239 = (v4 == v238);
-  if (v239) {
+  if (v245) {
     goto b121;
   } else {
     goto b123;
   }
 b121:;
-  v241 = &((main__mod_typed_fn_TExpr*)v1)->a;
-  v240 = *(main__mod_typed_fn_TExpr**)v241;
-  (void)main__mod_race_fn_scan_expr(v0, v240);
-  v244 = &((main__mod_typed_fn_TExpr*)v1)->b;
-  v243 = *(main__mod_typed_fn_TExpr**)v244;
-  (void)main__mod_race_fn_scan_expr(v0, v243);
+  v247 = &((main__mod_typed_fn_TExpr*)v1)->a;
+  v246 = *(main__mod_typed_fn_TExpr**)v247;
+  (void)main__mod_race_fn_scan_expr(v0, v246);
   oc_root_pop(&__oc_rf);
   return;
 b123:;
-  v246 = (main__mod_typed_fn_TExprTag)19;
-  v247 = (v4 == v246);
-  if (v247) {
+  v249 = (main__mod_typed_fn_TExprTag)18;
+  v250 = (v4 == v249);
+  if (v250) {
     goto b124;
   } else {
     goto b126;
   }
 b124:;
-  v249 = &((main__mod_typed_fn_TExpr*)v1)->a;
-  v248 = *(main__mod_typed_fn_TExpr**)v249;
-  (void)main__mod_race_fn_scan_expr(v0, v248);
+  v252 = &((main__mod_typed_fn_TExpr*)v1)->a;
+  v251 = *(main__mod_typed_fn_TExpr**)v252;
+  (void)main__mod_race_fn_scan_expr(v0, v251);
+  v255 = &((main__mod_typed_fn_TExpr*)v1)->b;
+  v254 = *(main__mod_typed_fn_TExpr**)v255;
+  (void)main__mod_race_fn_scan_expr(v0, v254);
   oc_root_pop(&__oc_rf);
   return;
 b126:;
-  v251 = (main__mod_typed_fn_TExprTag)20;
-  v252 = (v4 == v251);
-  if (v252) {
+  v257 = (main__mod_typed_fn_TExprTag)19;
+  v258 = (v4 == v257);
+  if (v258) {
     goto b127;
   } else {
     goto b129;
   }
 b127:;
-  v254 = &((main__mod_typed_fn_TExpr*)v1)->a;
-  v253 = *(main__mod_typed_fn_TExpr**)v254;
-  (void)main__mod_race_fn_scan_expr(v0, v253);
+  v260 = &((main__mod_typed_fn_TExpr*)v1)->a;
+  v259 = *(main__mod_typed_fn_TExpr**)v260;
+  (void)main__mod_race_fn_scan_expr(v0, v259);
   oc_root_pop(&__oc_rf);
   return;
 b129:;
-  v256 = (main__mod_typed_fn_TExprTag)21;
-  v257 = (v4 == v256);
-  if (v257) {
+  v262 = (main__mod_typed_fn_TExprTag)20;
+  v263 = (v4 == v262);
+  if (v263) {
     goto b130;
   } else {
     goto b132;
   }
 b130:;
-  v258 = (uintptr_t)0;
-  v260 = &((main__mod_typed_fn_TExpr*)v1)->list;
-  v259 = *(oc_vec**)v260;
-  v261 = v259->len;
-  v262 = v258;
-  goto b133;
+  v265 = &((main__mod_typed_fn_TExpr*)v1)->a;
+  v264 = *(main__mod_typed_fn_TExpr**)v265;
+  (void)main__mod_race_fn_scan_expr(v0, v264);
+  oc_root_pop(&__oc_rf);
+  return;
 b132:;
-  v270 = (main__mod_typed_fn_TExprTag)22;
-  v271 = (v4 == v270);
-  if (v271) {
+  v267 = (main__mod_typed_fn_TExprTag)21;
+  v268 = (v4 == v267);
+  if (v268) {
+    goto b133;
+  } else {
+    goto b135;
+  }
+b133:;
+  v269 = (uintptr_t)0;
+  v271 = &((main__mod_typed_fn_TExpr*)v1)->list;
+  v270 = *(oc_vec**)v271;
+  v272 = v270->len;
+  v273 = v269;
+  goto b136;
+b135:;
+  v281 = (main__mod_typed_fn_TExprTag)22;
+  v282 = (v4 == v281);
+  if (v282) {
+    goto b140;
+  } else {
+    goto b142;
+  }
+b136:;
+  v274 = (uintptr_t)1;
+  v275 = (v273 < v272);
+  if (v275) {
     goto b137;
   } else {
     goto b139;
   }
-b133:;
-  v263 = (uintptr_t)1;
-  v264 = (v262 < v261);
-  if (v264) {
-    goto b134;
-  } else {
-    goto b136;
-  }
-b134:;
-  v266 = &((main__mod_typed_fn_TExpr*)v1)->list;
-  v265 = *(oc_vec**)v266;
-  if (v262 >= v265->len) oc_bounds_fail();
-  v267 = ((main__mod_typed_fn_TExpr**)((char*)v265->data + OC_HEADER_SIZE))[v262];
-  (void)main__mod_race_fn_scan_expr(v0, v267);
-  v269 = (uintptr_t)(v262 + v263);
-  v262 = v269;
-  goto b133;
-b136:;
-  oc_root_pop(&__oc_rf);
-  return;
 b137:;
-  v273 = &((main__mod_typed_fn_TExpr*)v1)->b;
-  v272 = *(main__mod_typed_fn_TExpr**)v273;
-  (void)main__mod_race_fn_scan_expr(v0, v272);
-  v276 = &((main__mod_typed_fn_TExpr*)v1)->a;
-  v275 = *(main__mod_typed_fn_TExpr**)v276;
-  v278 = &((main__mod_typed_fn_TExpr*)v1)->span;
-  v277 = *(main__mod_ast_fn_Span*)v278;
-  v279 = true;
-  (void)main__mod_race_fn_write_place(v0, v275, v277, v279);
+  v277 = &((main__mod_typed_fn_TExpr*)v1)->list;
+  v276 = *(oc_vec**)v277;
+  if (v273 >= v276->len) oc_bounds_fail();
+  v278 = ((main__mod_typed_fn_TExpr**)((char*)v276->data + OC_HEADER_SIZE))[v273];
+  (void)main__mod_race_fn_scan_expr(v0, v278);
+  v280 = (uintptr_t)(v273 + v274);
+  v273 = v280;
+  goto b136;
+b139:;
   oc_root_pop(&__oc_rf);
   return;
-b139:;
-  v281 = (main__mod_typed_fn_TExprTag)23;
-  v282 = (v4 == v281);
-  if (v282) {
-    goto b141;
-  } else {
-    goto b140;
-  }
 b140:;
-  v283 = (main__mod_typed_fn_TExprTag)27;
-  v284 = (v4 == v283);
-  v286 = v284;
-  goto b142;
-b141:;
-  v285 = true;
-  v286 = v285;
-  goto b142;
+  v284 = &((main__mod_typed_fn_TExpr*)v1)->b;
+  v283 = *(main__mod_typed_fn_TExpr**)v284;
+  (void)main__mod_race_fn_scan_expr(v0, v283);
+  v287 = &((main__mod_typed_fn_TExpr*)v1)->a;
+  v286 = *(main__mod_typed_fn_TExpr**)v287;
+  v289 = &((main__mod_typed_fn_TExpr*)v1)->span;
+  v288 = *(main__mod_ast_fn_Span*)v289;
+  v290 = true;
+  (void)main__mod_race_fn_write_place(v0, v286, v288, v290);
+  oc_root_pop(&__oc_rf);
+  return;
 b142:;
-  if (v286) {
-    goto b143;
+  v292 = (main__mod_typed_fn_TExprTag)23;
+  v293 = (v4 == v292);
+  if (v293) {
+    goto b144;
   } else {
-    goto b145;
+    goto b143;
   }
 b143:;
-  v288 = &((main__mod_typed_fn_TExpr*)v1)->a;
-  v287 = *(main__mod_typed_fn_TExpr**)v288;
-  v290 = &((main__mod_typed_fn_TExpr*)v1)->span;
-  v289 = *(main__mod_ast_fn_Span*)v290;
-  v291 = true;
-  (void)main__mod_race_fn_write_place(v0, v287, v289, v291);
-  oc_root_pop(&__oc_rf);
-  return;
+  v294 = (main__mod_typed_fn_TExprTag)27;
+  v295 = (v4 == v294);
+  v297 = v295;
+  goto b145;
+b144:;
+  v296 = true;
+  v297 = v296;
+  goto b145;
 b145:;
-  v293 = (main__mod_typed_fn_TExprTag)24;
-  v294 = (v4 == v293);
-  if (v294) {
+  if (v297) {
     goto b146;
   } else {
     goto b148;
   }
 b146:;
+  v299 = &((main__mod_typed_fn_TExpr*)v1)->a;
+  v298 = *(main__mod_typed_fn_TExpr**)v299;
+  v301 = &((main__mod_typed_fn_TExpr*)v1)->span;
+  v300 = *(main__mod_ast_fn_Span*)v301;
+  v302 = true;
+  (void)main__mod_race_fn_write_place(v0, v298, v300, v302);
   oc_root_pop(&__oc_rf);
   return;
 b148:;
-  v295 = (main__mod_typed_fn_TExprTag)25;
-  v296 = (v4 == v295);
-  if (v296) {
+  v304 = (main__mod_typed_fn_TExprTag)24;
+  v305 = (v4 == v304);
+  if (v305) {
     goto b149;
   } else {
     goto b151;
   }
 b149:;
-  v298 = &((main__mod_typed_fn_TExpr*)v1)->a;
-  v297 = *(main__mod_typed_fn_TExpr**)v298;
-  (void)main__mod_race_fn_index_reads(v0, v297);
-  v301 = &((main__mod_typed_fn_TExpr*)v1)->b;
-  v300 = *(main__mod_typed_fn_TExpr**)v301;
-  (void)main__mod_race_fn_scan_expr(v0, v300);
-  v304 = &((main__mod_typed_fn_TExpr*)v1)->a;
-  v303 = *(main__mod_typed_fn_TExpr**)v304;
-  v305 = main__mod_race_fn_resolved_access(v0, v303);
-  v306 = (main__mod_race_fn_AccessVal*)0;
-  v307 = (v305 != v306);
+  oc_root_pop(&__oc_rf);
+  return;
+b151:;
+  v306 = (main__mod_typed_fn_TExprTag)25;
+  v307 = (v4 == v306);
   if (v307) {
     goto b152;
   } else {
-    goto b153;
-  }
-b151:;
-  v338 = (main__mod_typed_fn_TExprTag)26;
-  v339 = (v4 == v338);
-  if (v339) {
-    goto b167;
-  } else {
-    goto b169;
+    goto b154;
   }
 b152:;
-  v309 = &((main__mod_race_fn_AccessVal*)v305)->root;
-  v308 = *(int32_t*)v309;
-  v310 = main__mod_race_fn_is_safe_root(v0, v308);
-  v311 = (bool)(!v310);
-  v313 = v311;
-  goto b154;
-b153:;
-  v312 = false;
-  v313 = v312;
-  goto b154;
-b154:;
-  if (v313) {
+  v309 = &((main__mod_typed_fn_TExpr*)v1)->a;
+  v308 = *(main__mod_typed_fn_TExpr**)v309;
+  (void)main__mod_race_fn_index_reads(v0, v308);
+  v312 = &((main__mod_typed_fn_TExpr*)v1)->b;
+  v311 = *(main__mod_typed_fn_TExpr**)v312;
+  (void)main__mod_race_fn_scan_expr(v0, v311);
+  v315 = &((main__mod_typed_fn_TExpr*)v1)->a;
+  v314 = *(main__mod_typed_fn_TExpr**)v315;
+  v316 = main__mod_race_fn_resolved_access(v0, v314);
+  v317 = (main__mod_race_fn_AccessVal*)0;
+  v318 = (v316 != v317);
+  if (v318) {
     goto b155;
   } else {
-    goto b157;
+    goto b156;
   }
-b155:;
-  v316 = &((main__mod_race_fn_AccessVal*)v305)->affine;
-  v315 = *(main__mod_race_fn_AffineVal**)v316;
-  v314 = v315;
-  v317 = (main__mod_race_fn_AffineVal*)0;
-  v318 = (v314 == v317);
-  if (v318) {
-    goto b158;
-  } else {
-    goto b160;
-  }
-b157:;
-  oc_root_pop(&__oc_rf);
-  return;
-b158:;
-  v320 = &((main__mod_typed_fn_TExpr*)v1)->b;
-  v319 = *(main__mod_typed_fn_TExpr**)v320;
-  v321 = main__mod_race_fn_affine_of(v0, v319);
-  v322 = (main__mod_race_fn_AffineVal*)0;
-  v323 = (v321 != v322);
-  if (v323) {
-    goto b161;
-  } else {
-    goto b162;
-  }
-b160:;
-  v331 = &((main__mod_race_fn_RaceState*)v0)->reads;
-  v330 = *(oc_vec**)v331;
-  v333 = &((main__mod_race_fn_AccessVal*)v305)->root;
-  v332 = *(int32_t*)v333;
-  v335 = &((main__mod_typed_fn_TExpr*)v1)->span;
-  v334 = *(main__mod_ast_fn_Span*)v335;
-  v336 = (main__mod_race_fn_RaceRead*)oc_alloc(142);
-  v336->root = v332;
-  v336->affine = v314;
-  v336->span = v334;
-  if (v330->len == v330->cap) oc_vec_push(v330, (const void *)&v336, sizeof(main__mod_race_fn_RaceRead*)); else ((main__mod_race_fn_RaceRead**)((char*)v330->data + OC_HEADER_SIZE))[v330->len++] = v336;
-  goto b157;
-b161:;
-  v325 = &((main__mod_race_fn_AffineVal*)v321)->slope;
-  v324 = *(int64_t*)v325;
-  v326 = (int64_t)0ll;
-  v327 = (v324 != v326);
-  v329 = v327;
-  goto b163;
-b162:;
-  v328 = false;
-  v329 = v328;
-  goto b163;
-b163:;
-  if (v329) {
-    goto b164;
-  } else {
-    goto b160;
-  }
-b164:;
-  v314 = v321;
-  goto b160;
-b167:;
-  v341 = &((main__mod_typed_fn_TExpr*)v1)->list;
-  v340 = *(oc_vec**)v341;
-  v342 = v340->len;
-  v343 = (uintptr_t)0;
-  v344 = (v342 > v343);
-  if (v344) {
+b154:;
+  v349 = (main__mod_typed_fn_TExprTag)26;
+  v350 = (v4 == v349);
+  if (v350) {
     goto b170;
   } else {
     goto b172;
   }
-b169:;
-  v357 = (main__mod_typed_fn_TExprTag)28;
-  v358 = (v4 == v357);
-  if (v358) {
-    goto b174;
+b155:;
+  v320 = &((main__mod_race_fn_AccessVal*)v316)->root;
+  v319 = *(int32_t*)v320;
+  v321 = main__mod_race_fn_is_safe_root(v0, v319);
+  v322 = (bool)(!v321);
+  v324 = v322;
+  goto b157;
+b156:;
+  v323 = false;
+  v324 = v323;
+  goto b157;
+b157:;
+  if (v324) {
+    goto b158;
   } else {
-    goto b173;
+    goto b160;
   }
-b170:;
-  v346 = &((main__mod_typed_fn_TExpr*)v1)->list;
-  v345 = *(oc_vec**)v346;
-  v347 = (uintptr_t)0;
-  if (v347 >= v345->len) oc_bounds_fail();
-  v348 = ((main__mod_typed_fn_TExpr**)((char*)v345->data + OC_HEADER_SIZE))[v347];
-  (void)main__mod_race_fn_scan_expr(v0, v348);
-  goto b172;
-b172:;
-  v351 = &((main__mod_typed_fn_TExpr*)v1)->a;
-  v350 = *(main__mod_typed_fn_TExpr**)v351;
-  v353 = &((main__mod_typed_fn_TExpr*)v1)->b;
-  v352 = *(main__mod_typed_fn_TExpr**)v353;
-  v355 = &((main__mod_typed_fn_TExpr*)v1)->span;
-  v354 = *(main__mod_ast_fn_Span*)v355;
-  (void)main__mod_race_fn_write_indexed(v0, v350, v352, v354);
+b158:;
+  v327 = &((main__mod_race_fn_AccessVal*)v316)->affine;
+  v326 = *(main__mod_race_fn_AffineVal**)v327;
+  v325 = v326;
+  v328 = (main__mod_race_fn_AffineVal*)0;
+  v329 = (v325 == v328);
+  if (v329) {
+    goto b161;
+  } else {
+    goto b163;
+  }
+b160:;
   oc_root_pop(&__oc_rf);
   return;
+b161:;
+  v331 = &((main__mod_typed_fn_TExpr*)v1)->b;
+  v330 = *(main__mod_typed_fn_TExpr**)v331;
+  v332 = main__mod_race_fn_affine_of(v0, v330);
+  v333 = (main__mod_race_fn_AffineVal*)0;
+  v334 = (v332 != v333);
+  if (v334) {
+    goto b164;
+  } else {
+    goto b165;
+  }
+b163:;
+  v342 = &((main__mod_race_fn_RaceState*)v0)->reads;
+  v341 = *(oc_vec**)v342;
+  v344 = &((main__mod_race_fn_AccessVal*)v316)->root;
+  v343 = *(int32_t*)v344;
+  v346 = &((main__mod_typed_fn_TExpr*)v1)->span;
+  v345 = *(main__mod_ast_fn_Span*)v346;
+  v347 = (main__mod_race_fn_RaceRead*)oc_alloc(142);
+  v347->root = v343;
+  v347->affine = v325;
+  v347->span = v345;
+  if (v341->len == v341->cap) oc_vec_push(v341, (const void *)&v347, sizeof(main__mod_race_fn_RaceRead*)); else ((main__mod_race_fn_RaceRead**)((char*)v341->data + OC_HEADER_SIZE))[v341->len++] = v347;
+  goto b160;
+b164:;
+  v336 = &((main__mod_race_fn_AffineVal*)v332)->slope;
+  v335 = *(int64_t*)v336;
+  v337 = (int64_t)0ll;
+  v338 = (v335 != v337);
+  v340 = v338;
+  goto b166;
+b165:;
+  v339 = false;
+  v340 = v339;
+  goto b166;
+b166:;
+  if (v340) {
+    goto b167;
+  } else {
+    goto b163;
+  }
+b167:;
+  v325 = v332;
+  goto b163;
+b170:;
+  v352 = &((main__mod_typed_fn_TExpr*)v1)->list;
+  v351 = *(oc_vec**)v352;
+  v353 = v351->len;
+  v354 = (uintptr_t)0;
+  v355 = (v353 > v354);
+  if (v355) {
+    goto b173;
+  } else {
+    goto b175;
+  }
+b172:;
+  v368 = (main__mod_typed_fn_TExprTag)28;
+  v369 = (v4 == v368);
+  if (v369) {
+    goto b177;
+  } else {
+    goto b176;
+  }
 b173:;
-  v359 = (main__mod_typed_fn_TExprTag)29;
-  v360 = (v4 == v359);
-  v362 = v360;
-  goto b175;
-b174:;
-  v361 = true;
-  v362 = v361;
+  v357 = &((main__mod_typed_fn_TExpr*)v1)->list;
+  v356 = *(oc_vec**)v357;
+  v358 = (uintptr_t)0;
+  if (v358 >= v356->len) oc_bounds_fail();
+  v359 = ((main__mod_typed_fn_TExpr**)((char*)v356->data + OC_HEADER_SIZE))[v358];
+  (void)main__mod_race_fn_scan_expr(v0, v359);
   goto b175;
 b175:;
-  if (v362) {
-    goto b176;
-  } else {
-    goto b178;
-  }
-b176:;
+  v362 = &((main__mod_typed_fn_TExpr*)v1)->a;
+  v361 = *(main__mod_typed_fn_TExpr**)v362;
+  v364 = &((main__mod_typed_fn_TExpr*)v1)->b;
+  v363 = *(main__mod_typed_fn_TExpr**)v364;
+  v366 = &((main__mod_typed_fn_TExpr*)v1)->span;
+  v365 = *(main__mod_ast_fn_Span*)v366;
+  (void)main__mod_race_fn_write_indexed(v0, v361, v363, v365);
   oc_root_pop(&__oc_rf);
   return;
+b176:;
+  v370 = (main__mod_typed_fn_TExprTag)29;
+  v371 = (v4 == v370);
+  v373 = v371;
+  goto b178;
+b177:;
+  v372 = true;
+  v373 = v372;
+  goto b178;
 b178:;
-  v363 = (main__mod_typed_fn_TExprTag)31;
-  v364 = (v4 == v363);
-  if (v364) {
+  if (v373) {
     goto b179;
   } else {
     goto b181;
   }
 b179:;
-  v366 = &((main__mod_typed_fn_TExpr*)v1)->a;
-  v365 = *(main__mod_typed_fn_TExpr**)v366;
-  (void)main__mod_race_fn_scan_expr(v0, v365);
   oc_root_pop(&__oc_rf);
   return;
 b181:;
-  v368 = (main__mod_typed_fn_TExprTag)32;
-  v369 = (v4 == v368);
-  if (v369) {
+  v374 = (main__mod_typed_fn_TExprTag)31;
+  v375 = (v4 == v374);
+  if (v375) {
     goto b182;
   } else {
     goto b184;
   }
 b182:;
-  v371 = &((main__mod_typed_fn_TExpr*)v1)->a;
-  v370 = *(main__mod_typed_fn_TExpr**)v371;
-  (void)main__mod_race_fn_scan_expr(v0, v370);
+  v377 = &((main__mod_typed_fn_TExpr*)v1)->a;
+  v376 = *(main__mod_typed_fn_TExpr**)v377;
+  (void)main__mod_race_fn_scan_expr(v0, v376);
   oc_root_pop(&__oc_rf);
   return;
 b184:;
-  v373 = (main__mod_typed_fn_TExprTag)33;
-  v374 = (v4 == v373);
-  if (v374) {
+  v379 = (main__mod_typed_fn_TExprTag)32;
+  v380 = (v4 == v379);
+  if (v380) {
     goto b185;
   } else {
     goto b187;
   }
 b185:;
+  v382 = &((main__mod_typed_fn_TExpr*)v1)->a;
+  v381 = *(main__mod_typed_fn_TExpr**)v382;
+  (void)main__mod_race_fn_scan_expr(v0, v381);
   oc_root_pop(&__oc_rf);
   return;
 b187:;
-  v375 = (main__mod_typed_fn_TExprTag)34;
-  v376 = (v4 == v375);
-  if (v376) {
+  v384 = (main__mod_typed_fn_TExprTag)33;
+  v385 = (v4 == v384);
+  if (v385) {
     goto b188;
   } else {
     goto b190;
   }
 b188:;
-  v378 = &((main__mod_typed_fn_TExpr*)v1)->b;
-  v377 = *(main__mod_typed_fn_TExpr**)v378;
-  (void)main__mod_race_fn_scan_expr(v0, v377);
   oc_root_pop(&__oc_rf);
   return;
 b190:;
-  v380 = (main__mod_typed_fn_TExprTag)35;
-  v381 = (v4 == v380);
-  if (v381) {
+  v386 = (main__mod_typed_fn_TExprTag)34;
+  v387 = (v4 == v386);
+  if (v387) {
     goto b191;
   } else {
     goto b193;
   }
 b191:;
-  v383 = &((main__mod_typed_fn_TExpr*)v1)->a;
-  v382 = *(main__mod_typed_fn_TExpr**)v383;
-  (void)main__mod_race_fn_scan_expr(v0, v382);
+  v389 = &((main__mod_typed_fn_TExpr*)v1)->b;
+  v388 = *(main__mod_typed_fn_TExpr**)v389;
+  (void)main__mod_race_fn_scan_expr(v0, v388);
   oc_root_pop(&__oc_rf);
   return;
 b193:;
-  v385 = (main__mod_typed_fn_TExprTag)36;
-  v386 = (v4 == v385);
-  if (v386) {
+  v391 = (main__mod_typed_fn_TExprTag)35;
+  v392 = (v4 == v391);
+  if (v392) {
     goto b194;
   } else {
     goto b196;
   }
 b194:;
+  v394 = &((main__mod_typed_fn_TExpr*)v1)->a;
+  v393 = *(main__mod_typed_fn_TExpr**)v394;
+  (void)main__mod_race_fn_scan_expr(v0, v393);
   oc_root_pop(&__oc_rf);
   return;
 b196:;
-  v387 = (main__mod_typed_fn_TExprTag)37;
-  v388 = (v4 == v387);
-  if (v388) {
+  v396 = (main__mod_typed_fn_TExprTag)36;
+  v397 = (v4 == v396);
+  if (v397) {
     goto b197;
   } else {
     goto b199;
   }
 b197:;
-  v390 = &((main__mod_typed_fn_TExpr*)v1)->b;
-  v389 = *(main__mod_typed_fn_TExpr**)v390;
-  (void)main__mod_race_fn_scan_expr(v0, v389);
   oc_root_pop(&__oc_rf);
   return;
 b199:;
-  v392 = (main__mod_typed_fn_TExprTag)38;
-  v393 = (v4 == v392);
-  if (v393) {
+  v398 = (main__mod_typed_fn_TExprTag)37;
+  v399 = (v4 == v398);
+  if (v399) {
     goto b200;
   } else {
     goto b202;
   }
 b200:;
-  v395 = &((main__mod_typed_fn_TExpr*)v1)->b;
-  v394 = *(main__mod_typed_fn_TExpr**)v395;
-  (void)main__mod_race_fn_scan_expr(v0, v394);
+  v401 = &((main__mod_typed_fn_TExpr*)v1)->b;
+  v400 = *(main__mod_typed_fn_TExpr**)v401;
+  (void)main__mod_race_fn_scan_expr(v0, v400);
   oc_root_pop(&__oc_rf);
   return;
 b202:;
-  v397 = (main__mod_typed_fn_TExprTag)39;
-  v398 = (v4 == v397);
-  if (v398) {
+  v403 = (main__mod_typed_fn_TExprTag)38;
+  v404 = (v4 == v403);
+  if (v404) {
     goto b203;
   } else {
     goto b205;
   }
 b203:;
-  v400 = &((main__mod_typed_fn_TExpr*)v1)->a;
-  v399 = *(main__mod_typed_fn_TExpr**)v400;
-  (void)main__mod_race_fn_scan_expr(v0, v399);
+  v406 = &((main__mod_typed_fn_TExpr*)v1)->b;
+  v405 = *(main__mod_typed_fn_TExpr**)v406;
+  (void)main__mod_race_fn_scan_expr(v0, v405);
   oc_root_pop(&__oc_rf);
   return;
 b205:;
-  v402 = (main__mod_typed_fn_TExprTag)40;
-  v403 = (v4 == v402);
-  if (v403) {
+  v408 = (main__mod_typed_fn_TExprTag)39;
+  v409 = (v4 == v408);
+  if (v409) {
     goto b206;
   } else {
     goto b208;
   }
 b206:;
-  v405 = &((main__mod_typed_fn_TExpr*)v1)->b;
-  v404 = *(main__mod_typed_fn_TExpr**)v405;
-  (void)main__mod_race_fn_scan_expr(v0, v404);
+  v411 = &((main__mod_typed_fn_TExpr*)v1)->a;
+  v410 = *(main__mod_typed_fn_TExpr**)v411;
+  (void)main__mod_race_fn_scan_expr(v0, v410);
   oc_root_pop(&__oc_rf);
   return;
 b208:;
-  v407 = (main__mod_typed_fn_TExprTag)41;
-  v408 = (v4 == v407);
-  if (v408) {
-    goto b210;
-  } else {
+  v413 = (main__mod_typed_fn_TExprTag)40;
+  v414 = (v4 == v413);
+  if (v414) {
     goto b209;
+  } else {
+    goto b211;
   }
 b209:;
-  v409 = (main__mod_typed_fn_TExprTag)48;
-  v410 = (v4 == v409);
-  v412 = v410;
-  goto b211;
-b210:;
-  v411 = true;
-  v412 = v411;
-  goto b211;
+  v416 = &((main__mod_typed_fn_TExpr*)v1)->b;
+  v415 = *(main__mod_typed_fn_TExpr**)v416;
+  (void)main__mod_race_fn_scan_expr(v0, v415);
+  oc_root_pop(&__oc_rf);
+  return;
 b211:;
-  if (v412) {
+  v418 = (main__mod_typed_fn_TExprTag)41;
+  v419 = (v4 == v418);
+  if (v419) {
     goto b213;
   } else {
     goto b212;
   }
 b212:;
-  v413 = (main__mod_typed_fn_TExprTag)49;
-  v414 = (v4 == v413);
-  v416 = v414;
+  v420 = (main__mod_typed_fn_TExprTag)48;
+  v421 = (v4 == v420);
+  v423 = v421;
   goto b214;
 b213:;
-  v415 = true;
-  v416 = v415;
+  v422 = true;
+  v423 = v422;
   goto b214;
 b214:;
-  if (v416) {
-    goto b215;
+  if (v423) {
+    goto b216;
   } else {
-    goto b217;
+    goto b215;
   }
 b215:;
-  oc_root_pop(&__oc_rf);
-  return;
+  v424 = (main__mod_typed_fn_TExprTag)49;
+  v425 = (v4 == v424);
+  v427 = v425;
+  goto b217;
+b216:;
+  v426 = true;
+  v427 = v426;
+  goto b217;
 b217:;
-  v417 = (main__mod_typed_fn_TExprTag)42;
-  v418 = (v4 == v417);
-  if (v418) {
+  if (v427) {
     goto b218;
   } else {
     goto b220;
   }
 b218:;
-  v420 = &((main__mod_typed_fn_TExpr*)v1)->a;
-  v419 = *(main__mod_typed_fn_TExpr**)v420;
-  (void)main__mod_race_fn_scan_expr(v0, v419);
   oc_root_pop(&__oc_rf);
   return;
 b220:;
-  v422 = (main__mod_typed_fn_TExprTag)44;
-  v423 = (v4 == v422);
-  if (v423) {
-    goto b222;
-  } else {
+  v428 = (main__mod_typed_fn_TExprTag)42;
+  v429 = (v4 == v428);
+  if (v429) {
     goto b221;
+  } else {
+    goto b223;
   }
 b221:;
-  v424 = (main__mod_typed_fn_TExprTag)45;
-  v425 = (v4 == v424);
-  v427 = v425;
-  goto b223;
-b222:;
-  v426 = true;
-  v427 = v426;
-  goto b223;
+  v431 = &((main__mod_typed_fn_TExpr*)v1)->a;
+  v430 = *(main__mod_typed_fn_TExpr**)v431;
+  (void)main__mod_race_fn_scan_expr(v0, v430);
+  oc_root_pop(&__oc_rf);
+  return;
 b223:;
-  if (v427) {
+  v433 = (main__mod_typed_fn_TExprTag)44;
+  v434 = (v4 == v433);
+  if (v434) {
     goto b225;
   } else {
     goto b224;
   }
 b224:;
-  v428 = (main__mod_typed_fn_TExprTag)46;
-  v429 = (v4 == v428);
-  v431 = v429;
+  v435 = (main__mod_typed_fn_TExprTag)45;
+  v436 = (v4 == v435);
+  v438 = v436;
   goto b226;
 b225:;
-  v430 = true;
-  v431 = v430;
+  v437 = true;
+  v438 = v437;
   goto b226;
 b226:;
-  if (v431) {
-    goto b227;
+  if (v438) {
+    goto b228;
   } else {
-    goto b229;
+    goto b227;
   }
 b227:;
-  oc_root_pop(&__oc_rf);
-  return;
+  v439 = (main__mod_typed_fn_TExprTag)46;
+  v440 = (v4 == v439);
+  v442 = v440;
+  goto b229;
+b228:;
+  v441 = true;
+  v442 = v441;
+  goto b229;
 b229:;
-  v432 = (main__mod_typed_fn_TExprTag)47;
-  v433 = (v4 == v432);
-  if (v433) {
+  if (v442) {
     goto b230;
   } else {
     goto b232;
   }
 b230:;
-  v435 = &((main__mod_typed_fn_TExpr*)v1)->a;
-  v434 = *(main__mod_typed_fn_TExpr**)v435;
-  (void)main__mod_race_fn_scan_expr(v0, v434);
   oc_root_pop(&__oc_rf);
   return;
 b232:;
-  v437 = (main__mod_typed_fn_TExprTag)51;
-  v438 = (v4 == v437);
-  if (v438) {
+  v443 = (main__mod_typed_fn_TExprTag)47;
+  v444 = (v4 == v443);
+  if (v444) {
     goto b233;
   } else {
     goto b235;
   }
 b233:;
-  v440 = &((main__mod_race_fn_RaceState*)v0)->d;
-  v439 = *(main__mod_diag_fn_Diags**)v440;
-  v441 = ((oc_str){ "E0414", 5 });
-  v442 = ((oc_str){ "`spawn` is not allowed inside a parallel loop", 45 });
-  v444 = &((main__mod_typed_fn_TExpr*)v1)->span;
-  v443 = *(main__mod_ast_fn_Span*)v444;
-  (void)main__mod_diag_fn_error(v439, v441, v442, v443);
-  v447 = &((main__mod_race_fn_RaceState*)v0)->d;
-  v446 = *(main__mod_diag_fn_Diags**)v447;
-  v449 = &((main__mod_typed_fn_TExpr*)v1)->span;
-  v448 = *(main__mod_ast_fn_Span*)v449;
-  v450 = ((oc_str){ "this task is created by every iteration", 39 });
-  (void)main__mod_diag_fn_add_label(v446, v448, v450);
-  v453 = &((main__mod_race_fn_RaceState*)v0)->d;
-  v452 = *(main__mod_diag_fn_Diags**)v453;
-  v454 = ((oc_str){ "a spawned task inside `par for` creates unbounded nested parallelism", 68 });
-  (void)main__mod_diag_fn_add_note(v452, v454);
-  v457 = &((main__mod_race_fn_RaceState*)v0)->d;
-  v456 = *(main__mod_diag_fn_Diags**)v457;
-  v458 = ((oc_str){ "move the `spawn` outside the loop", 33 });
-  (void)main__mod_diag_fn_add_help(v456, v458);
-  v461 = &((main__mod_typed_fn_TExpr*)v1)->a;
-  v460 = *(main__mod_typed_fn_TExpr**)v461;
-  (void)main__mod_race_fn_scan_expr(v0, v460);
+  v446 = &((main__mod_typed_fn_TExpr*)v1)->a;
+  v445 = *(main__mod_typed_fn_TExpr**)v446;
+  (void)main__mod_race_fn_scan_expr(v0, v445);
   oc_root_pop(&__oc_rf);
   return;
 b235:;
-  v463 = (main__mod_typed_fn_TExprTag)52;
-  v464 = (v4 == v463);
-  if (v464) {
+  v448 = (main__mod_typed_fn_TExprTag)51;
+  v449 = (v4 == v448);
+  if (v449) {
     goto b236;
   } else {
     goto b238;
   }
 b236:;
-  v466 = &((main__mod_race_fn_RaceState*)v0)->d;
-  v465 = *(main__mod_diag_fn_Diags**)v466;
-  v467 = ((oc_str){ "E0415", 5 });
-  v468 = ((oc_str){ "`join` is not allowed inside a parallel loop", 44 });
-  v470 = &((main__mod_typed_fn_TExpr*)v1)->span;
-  v469 = *(main__mod_ast_fn_Span*)v470;
-  (void)main__mod_diag_fn_error(v465, v467, v468, v469);
-  v473 = &((main__mod_race_fn_RaceState*)v0)->d;
-  v472 = *(main__mod_diag_fn_Diags**)v473;
-  v474 = ((oc_str){ "joining a future from several iterations is a shared read", 57 });
-  (void)main__mod_diag_fn_add_note(v472, v474);
-  v477 = &((main__mod_typed_fn_TExpr*)v1)->a;
-  v476 = *(main__mod_typed_fn_TExpr**)v477;
-  (void)main__mod_race_fn_scan_expr(v0, v476);
+  v451 = &((main__mod_race_fn_RaceState*)v0)->d;
+  v450 = *(main__mod_diag_fn_Diags**)v451;
+  v452 = ((oc_str){ "E0414", 5 });
+  v453 = ((oc_str){ "`spawn` is not allowed inside a parallel loop", 45 });
+  v455 = &((main__mod_typed_fn_TExpr*)v1)->span;
+  v454 = *(main__mod_ast_fn_Span*)v455;
+  (void)main__mod_diag_fn_error(v450, v452, v453, v454);
+  v458 = &((main__mod_race_fn_RaceState*)v0)->d;
+  v457 = *(main__mod_diag_fn_Diags**)v458;
+  v460 = &((main__mod_typed_fn_TExpr*)v1)->span;
+  v459 = *(main__mod_ast_fn_Span*)v460;
+  v461 = ((oc_str){ "this task is created by every iteration", 39 });
+  (void)main__mod_diag_fn_add_label(v457, v459, v461);
+  v464 = &((main__mod_race_fn_RaceState*)v0)->d;
+  v463 = *(main__mod_diag_fn_Diags**)v464;
+  v465 = ((oc_str){ "a spawned task inside `par for` creates unbounded nested parallelism", 68 });
+  (void)main__mod_diag_fn_add_note(v463, v465);
+  v468 = &((main__mod_race_fn_RaceState*)v0)->d;
+  v467 = *(main__mod_diag_fn_Diags**)v468;
+  v469 = ((oc_str){ "move the `spawn` outside the loop", 33 });
+  (void)main__mod_diag_fn_add_help(v467, v469);
+  v472 = &((main__mod_typed_fn_TExpr*)v1)->a;
+  v471 = *(main__mod_typed_fn_TExpr**)v472;
+  (void)main__mod_race_fn_scan_expr(v0, v471);
   oc_root_pop(&__oc_rf);
   return;
 b238:;
+  v474 = (main__mod_typed_fn_TExprTag)52;
+  v475 = (v4 == v474);
+  if (v475) {
+    goto b239;
+  } else {
+    goto b241;
+  }
+b239:;
+  v477 = &((main__mod_race_fn_RaceState*)v0)->d;
+  v476 = *(main__mod_diag_fn_Diags**)v477;
+  v478 = ((oc_str){ "E0415", 5 });
+  v479 = ((oc_str){ "`join` is not allowed inside a parallel loop", 44 });
+  v481 = &((main__mod_typed_fn_TExpr*)v1)->span;
+  v480 = *(main__mod_ast_fn_Span*)v481;
+  (void)main__mod_diag_fn_error(v476, v478, v479, v480);
+  v484 = &((main__mod_race_fn_RaceState*)v0)->d;
+  v483 = *(main__mod_diag_fn_Diags**)v484;
+  v485 = ((oc_str){ "joining a future from several iterations is a shared read", 57 });
+  (void)main__mod_diag_fn_add_note(v483, v485);
+  v488 = &((main__mod_typed_fn_TExpr*)v1)->a;
+  v487 = *(main__mod_typed_fn_TExpr**)v488;
+  (void)main__mod_race_fn_scan_expr(v0, v487);
+  oc_root_pop(&__oc_rf);
+  return;
+b241:;
   oc_root_pop(&__oc_rf);
   return;
 }
@@ -237062,12 +237576,36 @@ static main__mod_consts_fn_CVal* main__mod_checker_fn_interp_expr(main__mod_chec
   main__mod_typed_fn_TExprTag* v293;
   main__mod_typed_fn_TExprTag v294;
   bool v295;
-  main__mod_consts_fn_CVal* v296;
-  main__mod_consts_fn_CVal* v297;
-  uintptr_t v298;
-  oc_vec* v299;
-  uintptr_t v300;
-  oc_vec* v301;
+  main__mod_typed_fn_TExpr* v296;
+  main__mod_typed_fn_TExpr** v297;
+  main__mod_consts_fn_CVal* v298;
+  main__mod_consts_fn_CVal* v299;
+  bool v300;
+  main__mod_consts_fn_CValKind v301;
+  main__mod_consts_fn_CValKind* v302;
+  main__mod_consts_fn_CValKind v303;
+  bool v304;
+  bool v305;
+  bool v306;
+  main__mod_consts_fn_CVal* v307;
+  bool v308;
+  bool* v309;
+  main__mod_typed_fn_TExpr* v310;
+  main__mod_typed_fn_TExpr** v311;
+  main__mod_consts_fn_CVal* v312;
+  main__mod_typed_fn_TExpr* v313;
+  main__mod_typed_fn_TExpr** v314;
+  main__mod_consts_fn_CVal* v315;
+  main__mod_typed_fn_TExprTag v316;
+  main__mod_typed_fn_TExprTag* v317;
+  main__mod_typed_fn_TExprTag v318;
+  bool v319;
+  main__mod_consts_fn_CVal* v320;
+  main__mod_consts_fn_CVal* v321;
+  uintptr_t v322;
+  oc_vec* v323;
+  uintptr_t v324;
+  oc_vec* v325;
   v3 = 0;
   v4 = 0;
   v5 = 0;
@@ -237257,9 +237795,27 @@ static main__mod_consts_fn_CVal* main__mod_checker_fn_interp_expr(main__mod_chec
   memset((void*)&v294, 0, sizeof(v294));
   v296 = 0;
   v297 = 0;
+  v298 = 0;
   v299 = 0;
-  v301 = 0;
-  oc_root_entry __oc_roots[194] = {
+  memset((void*)&v301, 0, sizeof(v301));
+  v302 = 0;
+  memset((void*)&v303, 0, sizeof(v303));
+  v307 = 0;
+  v309 = 0;
+  v310 = 0;
+  v311 = 0;
+  v312 = 0;
+  v313 = 0;
+  v314 = 0;
+  v315 = 0;
+  memset((void*)&v316, 0, sizeof(v316));
+  v317 = 0;
+  memset((void*)&v318, 0, sizeof(v318));
+  v320 = 0;
+  v321 = 0;
+  v323 = 0;
+  v325 = 0;
+  oc_root_entry __oc_roots[212] = {
     { (void*)&v0, OC_ROOT_REF },
     { (void*)&v1, OC_ROOT_REF },
     { (void*)&v2, OC_ROOT_REF },
@@ -237452,11 +238008,29 @@ static main__mod_consts_fn_CVal* main__mod_checker_fn_interp_expr(main__mod_chec
     { (void*)&v294, 600 },
     { (void*)&v296, OC_ROOT_REF },
     { (void*)&v297, OC_ROOT_REF },
+    { (void*)&v298, OC_ROOT_REF },
     { (void*)&v299, OC_ROOT_REF },
-    { (void*)&v301, OC_ROOT_REF },
+    { (void*)&v301, 601 },
+    { (void*)&v302, OC_ROOT_REF },
+    { (void*)&v303, 601 },
+    { (void*)&v307, OC_ROOT_REF },
+    { (void*)&v309, OC_ROOT_REF },
+    { (void*)&v310, OC_ROOT_REF },
+    { (void*)&v311, OC_ROOT_REF },
+    { (void*)&v312, OC_ROOT_REF },
+    { (void*)&v313, OC_ROOT_REF },
+    { (void*)&v314, OC_ROOT_REF },
+    { (void*)&v315, OC_ROOT_REF },
+    { (void*)&v316, 600 },
+    { (void*)&v317, OC_ROOT_REF },
+    { (void*)&v318, 600 },
+    { (void*)&v320, OC_ROOT_REF },
+    { (void*)&v321, OC_ROOT_REF },
+    { (void*)&v323, OC_ROOT_REF },
+    { (void*)&v325, OC_ROOT_REF },
   };
   oc_root_frame __oc_rf;
-  oc_root_push(&__oc_rf, __oc_roots, 194);
+  oc_root_push(&__oc_rf, __oc_roots, 212);
   v0 = a0;
   v1 = a1;
   v2 = a2;
@@ -237948,8 +238522,8 @@ b87:;
   oc_root_pop(&__oc_rf);
   return v201;
 b88:;
-  v298 = (uintptr_t)0;
-  v299 = oc_vec_new(sizeof(main__mod_consts_fn_CVal*), 856, v298);
+  v322 = (uintptr_t)0;
+  v323 = oc_vec_new(sizeof(main__mod_consts_fn_CVal*), 856, v322);
   v206 = (uintptr_t)0;
   v208 = &((main__mod_typed_fn_TExpr*)v1)->list;
   v207 = *(oc_vec**)v208;
@@ -238001,7 +238575,7 @@ b95:;
   oc_root_pop(&__oc_rf);
   return v216;
 b97:;
-  if (v299->len == v299->cap) oc_vec_push(v299, (const void *)&v216, sizeof(main__mod_consts_fn_CVal*)); else ((main__mod_consts_fn_CVal**)((char*)v299->data + OC_HEADER_SIZE))[v299->len++] = v216;
+  if (v323->len == v323->cap) oc_vec_push(v323, (const void *)&v216, sizeof(main__mod_consts_fn_CVal*)); else ((main__mod_consts_fn_CVal**)((char*)v323->data + OC_HEADER_SIZE))[v323->len++] = v216;
   v220 = (uintptr_t)(v210 + v211);
   v210 = v220;
   goto b91;
@@ -238052,7 +238626,7 @@ b106:;
   v237 = *(main__mod_typed_fn_Builtin*)v238;
   v240 = &((main__mod_typed_fn_TExpr*)v1)->ty;
   v239 = *(int32_t*)v240;
-  v241 = main__mod_checker_fn_interp_builtin(v0, v237, v299, v239);
+  v241 = main__mod_checker_fn_interp_builtin(v0, v237, v323, v239);
   oc_root_pop(&__oc_rf);
   return v241;
 b107:;
@@ -238088,7 +238662,7 @@ b110:;
 b112:;
   v258 = &((main__mod_typed_fn_TExpr*)v1)->target_id;
   v257 = *(int32_t*)v258;
-  v259 = main__mod_checker_fn_interp_call(v0, v257, v299, v2);
+  v259 = main__mod_checker_fn_interp_call(v0, v257, v323, v2);
   oc_root_pop(&__oc_rf);
   return v259;
 b113:;
@@ -238115,8 +238689,8 @@ b118:;
   oc_root_pop(&__oc_rf);
   return v271;
 b119:;
-  v300 = (uintptr_t)0;
-  v301 = oc_vec_new(sizeof(main__mod_consts_fn_CVal*), 856, v300);
+  v324 = (uintptr_t)0;
+  v325 = oc_vec_new(sizeof(main__mod_consts_fn_CVal*), 856, v324);
   v276 = (uintptr_t)0;
   v278 = &((main__mod_typed_fn_TExpr*)v1)->list;
   v277 = *(oc_vec**)v278;
@@ -238155,25 +238729,87 @@ b123:;
     goto b128;
   }
 b125:;
-  v291 = main__mod_consts_fn_cv_list(v301);
+  v291 = main__mod_consts_fn_cv_list(v325);
   oc_root_pop(&__oc_rf);
   return v291;
 b126:;
   oc_root_pop(&__oc_rf);
   return v286;
 b128:;
-  if (v301->len == v301->cap) oc_vec_push(v301, (const void *)&v286, sizeof(main__mod_consts_fn_CVal*)); else ((main__mod_consts_fn_CVal**)((char*)v301->data + OC_HEADER_SIZE))[v301->len++] = v286;
+  if (v325->len == v325->cap) oc_vec_push(v325, (const void *)&v286, sizeof(main__mod_consts_fn_CVal*)); else ((main__mod_consts_fn_CVal**)((char*)v325->data + OC_HEADER_SIZE))[v325->len++] = v286;
   v290 = (uintptr_t)(v280 + v281);
   v280 = v290;
   goto b122;
 b129:;
-  v296 = main__mod_consts_fn_cv_unit();
-  oc_root_pop(&__oc_rf);
-  return v296;
+  v297 = &((main__mod_typed_fn_TExpr*)v1)->a;
+  v296 = *(main__mod_typed_fn_TExpr**)v297;
+  v298 = main__mod_checker_fn_interp_expr(v0, v296, v2);
+  v299 = (main__mod_consts_fn_CVal*)0;
+  v300 = (v298 == v299);
+  if (v300) {
+    goto b133;
+  } else {
+    goto b132;
+  }
 b131:;
-  v297 = (main__mod_consts_fn_CVal*)0;
+  v317 = &((main__mod_typed_fn_TExpr*)v1)->tag;
+  v316 = *(main__mod_typed_fn_TExprTag*)v317;
+  v318 = (main__mod_typed_fn_TExprTag)54;
+  v319 = (v316 == v318);
+  if (v319) {
+    goto b141;
+  } else {
+    goto b143;
+  }
+b132:;
+  v302 = &((main__mod_consts_fn_CVal*)v298)->kind;
+  v301 = *(main__mod_consts_fn_CValKind*)v302;
+  v303 = (main__mod_consts_fn_CValKind)2;
+  v304 = (v301 != v303);
+  v306 = v304;
+  goto b134;
+b133:;
+  v305 = true;
+  v306 = v305;
+  goto b134;
+b134:;
+  if (v306) {
+    goto b135;
+  } else {
+    goto b137;
+  }
+b135:;
+  v307 = (main__mod_consts_fn_CVal*)0;
   oc_root_pop(&__oc_rf);
-  return v297;
+  return v307;
+b137:;
+  v309 = &((main__mod_consts_fn_CVal*)v298)->bval;
+  v308 = *(bool*)v309;
+  if (v308) {
+    goto b138;
+  } else {
+    goto b140;
+  }
+b138:;
+  v311 = &((main__mod_typed_fn_TExpr*)v1)->b;
+  v310 = *(main__mod_typed_fn_TExpr**)v311;
+  v312 = main__mod_checker_fn_interp_expr(v0, v310, v2);
+  oc_root_pop(&__oc_rf);
+  return v312;
+b140:;
+  v314 = &((main__mod_typed_fn_TExpr*)v1)->c;
+  v313 = *(main__mod_typed_fn_TExpr**)v314;
+  v315 = main__mod_checker_fn_interp_expr(v0, v313, v2);
+  oc_root_pop(&__oc_rf);
+  return v315;
+b141:;
+  v320 = main__mod_consts_fn_cv_unit();
+  oc_root_pop(&__oc_rf);
+  return v320;
+b143:;
+  v321 = (main__mod_consts_fn_CVal*)0;
+  oc_root_pop(&__oc_rf);
+  return v321;
 }
 
 static int64_t main__mod_checker_fn_normalize_int(main__mod_checker_fn_Checker* a0, int32_t a1, int64_t a2) {
@@ -247427,6 +248063,471 @@ static main__mod_types_fn_FloatKind main__mod_types_fn_float_kind(main__mod_type
   v5 = (main__mod_types_fn_FloatKind)v3;
   oc_root_pop(&__oc_rf);
   return v5;
+}
+
+static main__mod_typed_fn_TExpr* main__mod_checker_fn_check_if_expr(main__mod_checker_fn_FnCtx* a0, main__mod_ast_fn_Expr* a1) {
+  main__mod_checker_fn_FnCtx* v0;
+  main__mod_ast_fn_Expr* v1;
+  main__mod_checker_fn_Checker* v2;
+  main__mod_checker_fn_Checker** v3;
+  main__mod_ast_fn_Expr* v4;
+  main__mod_ast_fn_Expr** v5;
+  main__mod_typed_fn_TExpr* v6;
+  main__mod_types_fn_TypeStore* v7;
+  main__mod_types_fn_TypeStore** v8;
+  int32_t v9;
+  main__mod_ast_fn_Expr* v10;
+  main__mod_ast_fn_Expr** v11;
+  main__mod_ast_fn_Span v12;
+  main__mod_ast_fn_Span* v13;
+  main__mod_typed_fn_TExpr* v14;
+  main__mod_typed_fn_TExpr* v15;
+  main__mod_ast_fn_Expr* v16;
+  main__mod_ast_fn_Expr** v17;
+  main__mod_typed_fn_TExpr* v18;
+  main__mod_typed_fn_TExpr* v19;
+  main__mod_ast_fn_Expr* v20;
+  main__mod_ast_fn_Expr** v21;
+  main__mod_typed_fn_TExpr* v22;
+  main__mod_ast_fn_Span v23;
+  main__mod_ast_fn_Span* v24;
+  int32_t v25;
+  main__mod_ast_fn_Expr* v26;
+  main__mod_ast_fn_Expr** v27;
+  main__mod_ast_fn_Span v28;
+  main__mod_ast_fn_Span* v29;
+  main__mod_typed_fn_TExpr* v30;
+  main__mod_ast_fn_Expr* v31;
+  main__mod_ast_fn_Expr** v32;
+  main__mod_ast_fn_Span v33;
+  main__mod_ast_fn_Span* v34;
+  main__mod_typed_fn_TExpr* v35;
+  main__mod_typed_fn_TExprTag v36;
+  main__mod_ast_fn_Span v37;
+  main__mod_ast_fn_Span* v38;
+  main__mod_typed_fn_TExpr* v39;
+  main__mod_typed_fn_TExpr** v40;
+  main__mod_typed_fn_TExpr** v41;
+  main__mod_typed_fn_TExpr** v42;
+  main__mod_typed_fn_TExpr* v43;
+  v2 = 0;
+  v3 = 0;
+  v4 = 0;
+  v5 = 0;
+  v6 = 0;
+  v7 = 0;
+  v8 = 0;
+  v10 = 0;
+  v11 = 0;
+  v13 = 0;
+  v14 = 0;
+  v15 = 0;
+  v16 = 0;
+  v17 = 0;
+  v18 = 0;
+  v19 = 0;
+  v20 = 0;
+  v21 = 0;
+  v22 = 0;
+  v24 = 0;
+  v26 = 0;
+  v27 = 0;
+  v29 = 0;
+  v30 = 0;
+  v31 = 0;
+  v32 = 0;
+  v34 = 0;
+  v35 = 0;
+  memset((void*)&v36, 0, sizeof(v36));
+  v38 = 0;
+  v39 = 0;
+  v40 = 0;
+  v41 = 0;
+  v42 = 0;
+  v43 = 0;
+  oc_root_entry __oc_roots[37] = {
+    { (void*)&v0, OC_ROOT_REF },
+    { (void*)&v1, OC_ROOT_REF },
+    { (void*)&v2, OC_ROOT_REF },
+    { (void*)&v3, OC_ROOT_REF },
+    { (void*)&v4, OC_ROOT_REF },
+    { (void*)&v5, OC_ROOT_REF },
+    { (void*)&v6, OC_ROOT_REF },
+    { (void*)&v7, OC_ROOT_REF },
+    { (void*)&v8, OC_ROOT_REF },
+    { (void*)&v10, OC_ROOT_REF },
+    { (void*)&v11, OC_ROOT_REF },
+    { (void*)&v13, OC_ROOT_REF },
+    { (void*)&v14, OC_ROOT_REF },
+    { (void*)&v15, OC_ROOT_REF },
+    { (void*)&v16, OC_ROOT_REF },
+    { (void*)&v17, OC_ROOT_REF },
+    { (void*)&v18, OC_ROOT_REF },
+    { (void*)&v19, OC_ROOT_REF },
+    { (void*)&v20, OC_ROOT_REF },
+    { (void*)&v21, OC_ROOT_REF },
+    { (void*)&v22, OC_ROOT_REF },
+    { (void*)&v24, OC_ROOT_REF },
+    { (void*)&v26, OC_ROOT_REF },
+    { (void*)&v27, OC_ROOT_REF },
+    { (void*)&v29, OC_ROOT_REF },
+    { (void*)&v30, OC_ROOT_REF },
+    { (void*)&v31, OC_ROOT_REF },
+    { (void*)&v32, OC_ROOT_REF },
+    { (void*)&v34, OC_ROOT_REF },
+    { (void*)&v35, OC_ROOT_REF },
+    { (void*)&v36, 600 },
+    { (void*)&v38, OC_ROOT_REF },
+    { (void*)&v39, OC_ROOT_REF },
+    { (void*)&v40, OC_ROOT_REF },
+    { (void*)&v41, OC_ROOT_REF },
+    { (void*)&v42, OC_ROOT_REF },
+    { (void*)&v43, OC_ROOT_REF },
+  };
+  oc_root_frame __oc_rf;
+  oc_root_push(&__oc_rf, __oc_roots, 37);
+  v0 = a0;
+  v1 = a1;
+  v3 = &((main__mod_checker_fn_FnCtx*)v0)->ck;
+  v2 = *(main__mod_checker_fn_Checker**)v3;
+  v5 = &((main__mod_ast_fn_Expr*)v1)->a;
+  v4 = *(main__mod_ast_fn_Expr**)v5;
+  v6 = main__mod_checker_fn_check_expr(v0, v4);
+  v8 = &((main__mod_checker_fn_Checker*)v2)->ts;
+  v7 = *(main__mod_types_fn_TypeStore**)v8;
+  v9 = main__mod_types_fn_t_bool(v7);
+  v11 = &((main__mod_ast_fn_Expr*)v1)->a;
+  v10 = *(main__mod_ast_fn_Expr**)v11;
+  v13 = &((main__mod_ast_fn_Expr*)v10)->span;
+  v12 = *(main__mod_ast_fn_Span*)v13;
+  v14 = main__mod_checker_fn_coerce(v0, v6, v9, v12);
+  v17 = &((main__mod_ast_fn_Expr*)v1)->b;
+  v16 = *(main__mod_ast_fn_Expr**)v17;
+  v18 = main__mod_checker_fn_check_expr(v0, v16);
+  v15 = v18;
+  v21 = &((main__mod_ast_fn_Expr*)v1)->c;
+  v20 = *(main__mod_ast_fn_Expr**)v21;
+  v22 = main__mod_checker_fn_check_expr(v0, v20);
+  v19 = v22;
+  v24 = &((main__mod_ast_fn_Expr*)v1)->span;
+  v23 = *(main__mod_ast_fn_Span*)v24;
+  v25 = main__mod_checker_fn_if_branch_type(v2, v15, v19, v23);
+  v27 = &((main__mod_ast_fn_Expr*)v1)->b;
+  v26 = *(main__mod_ast_fn_Expr**)v27;
+  v29 = &((main__mod_ast_fn_Expr*)v26)->span;
+  v28 = *(main__mod_ast_fn_Span*)v29;
+  v30 = main__mod_checker_fn_coerce(v0, v15, v25, v28);
+  v15 = v30;
+  v32 = &((main__mod_ast_fn_Expr*)v1)->c;
+  v31 = *(main__mod_ast_fn_Expr**)v32;
+  v34 = &((main__mod_ast_fn_Expr*)v31)->span;
+  v33 = *(main__mod_ast_fn_Span*)v34;
+  v35 = main__mod_checker_fn_coerce(v0, v19, v25, v33);
+  v19 = v35;
+  v36 = (main__mod_typed_fn_TExprTag)53;
+  v38 = &((main__mod_ast_fn_Expr*)v1)->span;
+  v37 = *(main__mod_ast_fn_Span*)v38;
+  v39 = main__mod_typed_fn_texpr_base(v36, v25, v37);
+  v40 = &((main__mod_typed_fn_TExpr*)v39)->a;
+  *(main__mod_typed_fn_TExpr**)v40 = v14;
+  v41 = &((main__mod_typed_fn_TExpr*)v39)->b;
+  *(main__mod_typed_fn_TExpr**)v41 = v15;
+  v42 = &((main__mod_typed_fn_TExpr*)v39)->c;
+  *(main__mod_typed_fn_TExpr**)v42 = v19;
+  v43 = main__mod_checker_fn_fold_expr(v2, v39);
+  oc_root_pop(&__oc_rf);
+  return v43;
+}
+
+static int32_t main__mod_checker_fn_if_branch_type(main__mod_checker_fn_Checker* a0, main__mod_typed_fn_TExpr* a1, main__mod_typed_fn_TExpr* a2, main__mod_ast_fn_Span a3) {
+  main__mod_checker_fn_Checker* v0;
+  main__mod_typed_fn_TExpr* v1;
+  main__mod_typed_fn_TExpr* v2;
+  main__mod_ast_fn_Span v3;
+  int32_t v4;
+  int32_t* v5;
+  int32_t v6;
+  int32_t v7;
+  int32_t* v8;
+  int32_t v9;
+  main__mod_types_fn_TypeStore* v10;
+  main__mod_types_fn_TypeStore** v11;
+  main__mod_types_fn_TypeStore* v12;
+  main__mod_types_fn_TypeStore** v13;
+  main__mod_types_fn_TyKind v14;
+  bool v15;
+  main__mod_types_fn_TyKind v16;
+  bool v17;
+  bool v18;
+  main__mod_types_fn_TyKind v19;
+  bool v20;
+  bool v21;
+  int32_t v22;
+  main__mod_types_fn_TyKind v23;
+  bool v24;
+  bool v25;
+  int32_t v26;
+  main__mod_types_fn_TypeStore* v27;
+  main__mod_types_fn_TypeStore** v28;
+  bool v29;
+  main__mod_types_fn_TypeStore* v30;
+  main__mod_types_fn_TypeStore** v31;
+  bool v32;
+  bool v33;
+  bool v34;
+  main__mod_types_fn_TypeStore* v35;
+  main__mod_types_fn_TypeStore** v36;
+  int32_t v37;
+  main__mod_types_fn_TyKind v38;
+  bool v39;
+  main__mod_types_fn_TyKind v40;
+  bool v41;
+  bool v42;
+  bool v43;
+  main__mod_types_fn_TyKind v44;
+  bool v45;
+  main__mod_types_fn_TyKind v46;
+  bool v47;
+  bool v48;
+  bool v49;
+  bool v50;
+  bool v51;
+  bool v52;
+  int32_t v53;
+  main__mod_types_fn_TyNode* v54;
+  main__mod_types_fn_TyKind v55;
+  main__mod_types_fn_TyKind* v56;
+  main__mod_types_fn_TyNode* v57;
+  main__mod_types_fn_TyKind v58;
+  main__mod_types_fn_TyKind* v59;
+  v5 = 0;
+  v8 = 0;
+  v10 = 0;
+  v11 = 0;
+  v12 = 0;
+  v13 = 0;
+  memset((void*)&v14, 0, sizeof(v14));
+  memset((void*)&v16, 0, sizeof(v16));
+  memset((void*)&v19, 0, sizeof(v19));
+  memset((void*)&v23, 0, sizeof(v23));
+  v27 = 0;
+  v28 = 0;
+  v30 = 0;
+  v31 = 0;
+  v35 = 0;
+  v36 = 0;
+  memset((void*)&v38, 0, sizeof(v38));
+  memset((void*)&v40, 0, sizeof(v40));
+  memset((void*)&v44, 0, sizeof(v44));
+  memset((void*)&v46, 0, sizeof(v46));
+  v54 = 0;
+  memset((void*)&v55, 0, sizeof(v55));
+  v56 = 0;
+  v57 = 0;
+  memset((void*)&v58, 0, sizeof(v58));
+  v59 = 0;
+  oc_root_entry __oc_roots[29] = {
+    { (void*)&v0, OC_ROOT_REF },
+    { (void*)&v1, OC_ROOT_REF },
+    { (void*)&v2, OC_ROOT_REF },
+    { (void*)&v5, OC_ROOT_REF },
+    { (void*)&v8, OC_ROOT_REF },
+    { (void*)&v10, OC_ROOT_REF },
+    { (void*)&v11, OC_ROOT_REF },
+    { (void*)&v12, OC_ROOT_REF },
+    { (void*)&v13, OC_ROOT_REF },
+    { (void*)&v14, 598 },
+    { (void*)&v16, 598 },
+    { (void*)&v19, 598 },
+    { (void*)&v23, 598 },
+    { (void*)&v27, OC_ROOT_REF },
+    { (void*)&v28, OC_ROOT_REF },
+    { (void*)&v30, OC_ROOT_REF },
+    { (void*)&v31, OC_ROOT_REF },
+    { (void*)&v35, OC_ROOT_REF },
+    { (void*)&v36, OC_ROOT_REF },
+    { (void*)&v38, 598 },
+    { (void*)&v40, 598 },
+    { (void*)&v44, 598 },
+    { (void*)&v46, 598 },
+    { (void*)&v54, OC_ROOT_REF },
+    { (void*)&v55, 598 },
+    { (void*)&v56, OC_ROOT_REF },
+    { (void*)&v57, OC_ROOT_REF },
+    { (void*)&v58, 598 },
+    { (void*)&v59, OC_ROOT_REF },
+  };
+  oc_root_frame __oc_rf;
+  oc_root_push(&__oc_rf, __oc_roots, 29);
+  v0 = a0;
+  v1 = a1;
+  v2 = a2;
+  v3 = a3;
+  v5 = &((main__mod_typed_fn_TExpr*)v1)->ty;
+  v4 = *(int32_t*)v5;
+  v6 = main__mod_checker_fn_resolve_ty(v0, v4);
+  v8 = &((main__mod_typed_fn_TExpr*)v2)->ty;
+  v7 = *(int32_t*)v8;
+  v9 = main__mod_checker_fn_resolve_ty(v0, v7);
+  v11 = &((main__mod_checker_fn_Checker*)v0)->ts;
+  v10 = *(main__mod_types_fn_TypeStore**)v11;
+  v54 = main__mod_types_fn_node(v10, v6);
+  v56 = &((main__mod_types_fn_TyNode*)v54)->kind;
+  v55 = *(main__mod_types_fn_TyKind*)v56;
+  v13 = &((main__mod_checker_fn_Checker*)v0)->ts;
+  v12 = *(main__mod_types_fn_TypeStore**)v13;
+  v57 = main__mod_types_fn_node(v12, v9);
+  v59 = &((main__mod_types_fn_TyNode*)v57)->kind;
+  v58 = *(main__mod_types_fn_TyKind*)v59;
+  v14 = (main__mod_types_fn_TyKind)23;
+  v15 = (v55 == v14);
+  if (v15) {
+    goto b1;
+  } else {
+    goto b3;
+  }
+b1:;
+  oc_root_pop(&__oc_rf);
+  return v9;
+b3:;
+  v16 = (main__mod_types_fn_TyKind)23;
+  v17 = (v58 == v16);
+  if (v17) {
+    goto b4;
+  } else {
+    goto b6;
+  }
+b4:;
+  oc_root_pop(&__oc_rf);
+  return v6;
+b6:;
+  v18 = (v6 == v9);
+  if (v18) {
+    goto b7;
+  } else {
+    goto b9;
+  }
+b7:;
+  oc_root_pop(&__oc_rf);
+  return v6;
+b9:;
+  v19 = (main__mod_types_fn_TyKind)22;
+  v20 = (v55 == v19);
+  if (v20) {
+    goto b10;
+  } else {
+    goto b12;
+  }
+b10:;
+  v21 = main__mod_checker_fn_unify(v0, v6, v9, v3);
+  v22 = main__mod_checker_fn_resolve_ty(v0, v6);
+  oc_root_pop(&__oc_rf);
+  return v22;
+b12:;
+  v23 = (main__mod_types_fn_TyKind)22;
+  v24 = (v58 == v23);
+  if (v24) {
+    goto b13;
+  } else {
+    goto b15;
+  }
+b13:;
+  v25 = main__mod_checker_fn_unify(v0, v9, v6, v3);
+  v26 = main__mod_checker_fn_resolve_ty(v0, v9);
+  oc_root_pop(&__oc_rf);
+  return v26;
+b15:;
+  v28 = &((main__mod_checker_fn_Checker*)v0)->ts;
+  v27 = *(main__mod_types_fn_TypeStore**)v28;
+  v29 = main__mod_types_fn_is_numeric(v27, v6);
+  if (v29) {
+    goto b16;
+  } else {
+    goto b17;
+  }
+b16:;
+  v31 = &((main__mod_checker_fn_Checker*)v0)->ts;
+  v30 = *(main__mod_types_fn_TypeStore**)v31;
+  v32 = main__mod_types_fn_is_numeric(v30, v9);
+  v34 = v32;
+  goto b18;
+b17:;
+  v33 = false;
+  v34 = v33;
+  goto b18;
+b18:;
+  if (v34) {
+    goto b19;
+  } else {
+    goto b21;
+  }
+b19:;
+  v36 = &((main__mod_checker_fn_Checker*)v0)->ts;
+  v35 = *(main__mod_types_fn_TypeStore**)v36;
+  v37 = main__mod_types_fn_common_numeric(v35, v6, v9);
+  oc_root_pop(&__oc_rf);
+  return v37;
+b21:;
+  v38 = (main__mod_types_fn_TyKind)16;
+  v39 = (v55 == v38);
+  if (v39) {
+    goto b22;
+  } else {
+    goto b23;
+  }
+b22:;
+  v40 = (main__mod_types_fn_TyKind)16;
+  v41 = (v58 == v40);
+  v43 = v41;
+  goto b24;
+b23:;
+  v42 = false;
+  v43 = v42;
+  goto b24;
+b24:;
+  if (v43) {
+    goto b26;
+  } else {
+    goto b25;
+  }
+b25:;
+  v44 = (main__mod_types_fn_TyKind)17;
+  v45 = (v55 == v44);
+  if (v45) {
+    goto b27;
+  } else {
+    goto b28;
+  }
+b26:;
+  v50 = true;
+  v51 = v50;
+  goto b30;
+b27:;
+  v46 = (main__mod_types_fn_TyKind)17;
+  v47 = (v58 == v46);
+  v49 = v47;
+  goto b29;
+b28:;
+  v48 = false;
+  v49 = v48;
+  goto b29;
+b29:;
+  v51 = v49;
+  goto b30;
+b30:;
+  if (v51) {
+    goto b31;
+  } else {
+    goto b33;
+  }
+b31:;
+  v52 = main__mod_checker_fn_unify(v0, v6, v9, v3);
+  v53 = main__mod_checker_fn_resolve_ty(v0, v6);
+  oc_root_pop(&__oc_rf);
+  return v53;
+b33:;
+  oc_root_pop(&__oc_rf);
+  return v6;
 }
 
 static main__mod_typed_fn_TExpr* main__mod_checker_fn_check_call(main__mod_checker_fn_FnCtx* a0, main__mod_ast_fn_Expr* a1, main__mod_ast_fn_Span a2) {
@@ -303183,24 +304284,27 @@ static void main__mod_checker_fn_future_scan_expr(main__mod_checker_fn_Checker* 
   main__mod_typed_fn_TExpr* v50;
   main__mod_typed_fn_TExpr** v51;
   int v52;
-  uintptr_t v53;
-  oc_vec* v54;
-  oc_vec** v55;
+  main__mod_typed_fn_TExpr* v53;
+  main__mod_typed_fn_TExpr** v54;
+  int v55;
   uintptr_t v56;
-  uintptr_t v57;
-  uintptr_t v58;
-  bool v59;
-  oc_vec* v60;
-  oc_vec** v61;
-  main__mod_typed_fn_TExpr* v62;
-  int v63;
-  uintptr_t v64;
-  oc_vec* v65;
-  oc_vec** v66;
-  int v67;
+  oc_vec* v57;
+  oc_vec** v58;
+  uintptr_t v59;
+  uintptr_t v60;
+  uintptr_t v61;
+  bool v62;
+  oc_vec* v63;
+  oc_vec** v64;
+  main__mod_typed_fn_TExpr* v65;
+  int v66;
+  uintptr_t v67;
   oc_vec* v68;
   oc_vec** v69;
   int v70;
+  oc_vec* v71;
+  oc_vec** v72;
+  int v73;
   v3 = 0;
   memset((void*)&v5, 0, sizeof(v5));
   v6 = 0;
@@ -303232,16 +304336,18 @@ static void main__mod_checker_fn_future_scan_expr(main__mod_checker_fn_Checker* 
   v48 = 0;
   v50 = 0;
   v51 = 0;
+  v53 = 0;
   v54 = 0;
-  v55 = 0;
-  v60 = 0;
-  v61 = 0;
-  v62 = 0;
+  v57 = 0;
+  v58 = 0;
+  v63 = 0;
+  v64 = 0;
   v65 = 0;
-  v66 = 0;
   v68 = 0;
   v69 = 0;
-  oc_root_entry __oc_roots[43] = {
+  v71 = 0;
+  v72 = 0;
+  oc_root_entry __oc_roots[45] = {
     { (void*)&v0, OC_ROOT_REF },
     { (void*)&v1, OC_ROOT_REF },
     { (void*)&v2, OC_ROOT_REF },
@@ -303276,18 +304382,20 @@ static void main__mod_checker_fn_future_scan_expr(main__mod_checker_fn_Checker* 
     { (void*)&v48, OC_ROOT_REF },
     { (void*)&v50, OC_ROOT_REF },
     { (void*)&v51, OC_ROOT_REF },
+    { (void*)&v53, OC_ROOT_REF },
     { (void*)&v54, OC_ROOT_REF },
-    { (void*)&v55, OC_ROOT_REF },
-    { (void*)&v60, OC_ROOT_REF },
-    { (void*)&v61, OC_ROOT_REF },
-    { (void*)&v62, OC_ROOT_REF },
+    { (void*)&v57, OC_ROOT_REF },
+    { (void*)&v58, OC_ROOT_REF },
+    { (void*)&v63, OC_ROOT_REF },
+    { (void*)&v64, OC_ROOT_REF },
     { (void*)&v65, OC_ROOT_REF },
-    { (void*)&v66, OC_ROOT_REF },
     { (void*)&v68, OC_ROOT_REF },
     { (void*)&v69, OC_ROOT_REF },
+    { (void*)&v71, OC_ROOT_REF },
+    { (void*)&v72, OC_ROOT_REF },
   };
   oc_root_frame __oc_rf;
-  oc_root_push(&__oc_rf, __oc_roots, 43);
+  oc_root_push(&__oc_rf, __oc_roots, 45);
   v0 = a0;
   v1 = a1;
   v2 = a2;
@@ -303355,9 +304463,9 @@ b9:;
   oc_root_pop(&__oc_rf);
   return;
 b10:;
-  v66 = &((main__mod_checker_fn_FutureFlow*)v2)->unjoined;
-  v65 = *(oc_vec**)v66;
-  (void)main__mod_checker_fn_future_list_remove(v65, v21);
+  v69 = &((main__mod_checker_fn_FutureFlow*)v2)->unjoined;
+  v68 = *(oc_vec**)v69;
+  (void)main__mod_checker_fn_future_list_remove(v68, v21);
   goto b12;
 b12:;
   oc_root_pop(&__oc_rf);
@@ -303386,9 +304494,9 @@ b15:;
     goto b21;
   }
 b16:;
-  v69 = &((main__mod_checker_fn_FutureFlow*)v2)->unjoined;
-  v68 = *(oc_vec**)v69;
-  (void)main__mod_checker_fn_future_list_remove(v68, v36);
+  v72 = &((main__mod_checker_fn_FutureFlow*)v2)->unjoined;
+  v71 = *(oc_vec**)v72;
+  (void)main__mod_checker_fn_future_list_remove(v71, v36);
   goto b18;
 b18:;
   oc_root_pop(&__oc_rf);
@@ -303406,28 +304514,31 @@ b21:;
   v51 = &((main__mod_typed_fn_TExpr*)v1)->b;
   v50 = *(main__mod_typed_fn_TExpr**)v51;
   (void)main__mod_checker_fn_future_scan_expr(v0, v50, v2);
-  v53 = (uintptr_t)0;
-  v55 = &((main__mod_typed_fn_TExpr*)v1)->list;
-  v54 = *(oc_vec**)v55;
-  v56 = v54->len;
-  v57 = v53;
+  v54 = &((main__mod_typed_fn_TExpr*)v1)->c;
+  v53 = *(main__mod_typed_fn_TExpr**)v54;
+  (void)main__mod_checker_fn_future_scan_expr(v0, v53, v2);
+  v56 = (uintptr_t)0;
+  v58 = &((main__mod_typed_fn_TExpr*)v1)->list;
+  v57 = *(oc_vec**)v58;
+  v59 = v57->len;
+  v60 = v56;
   goto b22;
 b22:;
-  v58 = (uintptr_t)1;
-  v59 = (v57 < v56);
-  if (v59) {
+  v61 = (uintptr_t)1;
+  v62 = (v60 < v59);
+  if (v62) {
     goto b23;
   } else {
     goto b25;
   }
 b23:;
-  v61 = &((main__mod_typed_fn_TExpr*)v1)->list;
-  v60 = *(oc_vec**)v61;
-  if (v57 >= v60->len) oc_bounds_fail();
-  v62 = ((main__mod_typed_fn_TExpr**)((char*)v60->data + OC_HEADER_SIZE))[v57];
-  (void)main__mod_checker_fn_future_scan_expr(v0, v62, v2);
-  v64 = (uintptr_t)(v57 + v58);
-  v57 = v64;
+  v64 = &((main__mod_typed_fn_TExpr*)v1)->list;
+  v63 = *(oc_vec**)v64;
+  if (v60 >= v63->len) oc_bounds_fail();
+  v65 = ((main__mod_typed_fn_TExpr**)((char*)v63->data + OC_HEADER_SIZE))[v60];
+  (void)main__mod_checker_fn_future_scan_expr(v0, v65, v2);
+  v67 = (uintptr_t)(v60 + v61);
+  v60 = v67;
   goto b22;
 b25:;
   oc_root_pop(&__oc_rf);
@@ -307724,111 +308835,122 @@ static void main__mod_lsp_fn_walk_typed_expr(main__mod_typed_fn_TExpr* a0, main_
   int v268;
   main__mod_typed_fn_TExprTag v269;
   bool v270;
-  main__mod_typed_fn_TExprTag v271;
-  bool v272;
-  bool v273;
-  bool v274;
-  main__mod_typed_fn_TExprTag v275;
-  bool v276;
-  bool v277;
-  bool v278;
-  main__mod_typed_fn_TExprTag v279;
-  bool v280;
+  main__mod_typed_fn_TExpr* v271;
+  main__mod_typed_fn_TExpr** v272;
+  int v273;
+  main__mod_typed_fn_TExpr* v274;
+  main__mod_typed_fn_TExpr** v275;
+  int v276;
+  main__mod_typed_fn_TExpr* v277;
+  main__mod_typed_fn_TExpr** v278;
+  int v279;
+  main__mod_typed_fn_TExprTag v280;
   bool v281;
-  bool v282;
-  main__mod_typed_fn_TExprTag v283;
+  main__mod_typed_fn_TExprTag v282;
+  bool v283;
   bool v284;
   bool v285;
-  bool v286;
-  main__mod_typed_fn_TExprTag v287;
+  main__mod_typed_fn_TExprTag v286;
+  bool v287;
   bool v288;
   bool v289;
-  bool v290;
-  main__mod_typed_fn_TExprTag v291;
+  main__mod_typed_fn_TExprTag v290;
+  bool v291;
   bool v292;
   bool v293;
-  bool v294;
-  main__mod_typed_fn_TExprTag v295;
+  main__mod_typed_fn_TExprTag v294;
+  bool v295;
   bool v296;
   bool v297;
-  bool v298;
-  main__mod_typed_fn_TExprTag v299;
+  main__mod_typed_fn_TExprTag v298;
+  bool v299;
   bool v300;
   bool v301;
-  bool v302;
-  main__mod_typed_fn_TExpr* v303;
-  main__mod_typed_fn_TExpr** v304;
-  int v305;
-  main__mod_typed_fn_TExpr* v306;
-  main__mod_typed_fn_TExpr** v307;
-  int v308;
-  main__mod_typed_fn_TExprTag v309;
-  bool v310;
-  main__mod_typed_fn_TExprTag v311;
+  main__mod_typed_fn_TExprTag v302;
+  bool v303;
+  bool v304;
+  bool v305;
+  main__mod_typed_fn_TExprTag v306;
+  bool v307;
+  bool v308;
+  bool v309;
+  main__mod_typed_fn_TExprTag v310;
+  bool v311;
   bool v312;
   bool v313;
-  bool v314;
-  uintptr_t v315;
-  oc_vec* v316;
-  oc_vec** v317;
-  uintptr_t v318;
-  uintptr_t v319;
-  uintptr_t v320;
+  main__mod_typed_fn_TExpr* v314;
+  main__mod_typed_fn_TExpr** v315;
+  int v316;
+  main__mod_typed_fn_TExpr* v317;
+  main__mod_typed_fn_TExpr** v318;
+  int v319;
+  main__mod_typed_fn_TExprTag v320;
   bool v321;
-  oc_vec* v322;
-  oc_vec** v323;
-  main__mod_typed_fn_TExpr* v324;
-  int v325;
+  main__mod_typed_fn_TExprTag v322;
+  bool v323;
+  bool v324;
+  bool v325;
   uintptr_t v326;
-  main__mod_typed_fn_TExprTag v327;
-  bool v328;
-  main__mod_typed_fn_TExpr* v329;
-  main__mod_typed_fn_TExpr** v330;
-  main__mod_typed_fn_TExpr* v331;
+  oc_vec* v327;
+  oc_vec** v328;
+  uintptr_t v329;
+  uintptr_t v330;
+  uintptr_t v331;
   bool v332;
-  main__mod_typed_fn_TExpr* v333;
-  main__mod_typed_fn_TExpr** v334;
-  int v335;
-  main__mod_typed_fn_TExprTag v336;
-  bool v337;
-  main__mod_typed_fn_TExpr* v338;
-  main__mod_typed_fn_TExpr** v339;
-  int v340;
-  main__mod_typed_fn_TExpr* v341;
-  main__mod_typed_fn_TExpr** v342;
-  int v343;
-  main__mod_typed_fn_TExprTag v344;
-  bool v345;
-  main__mod_typed_fn_TExpr* v346;
-  main__mod_typed_fn_TExpr** v347;
-  int v348;
+  oc_vec* v333;
+  oc_vec** v334;
+  main__mod_typed_fn_TExpr* v335;
+  int v336;
+  uintptr_t v337;
+  main__mod_typed_fn_TExprTag v338;
+  bool v339;
+  main__mod_typed_fn_TExpr* v340;
+  main__mod_typed_fn_TExpr** v341;
+  main__mod_typed_fn_TExpr* v342;
+  bool v343;
+  main__mod_typed_fn_TExpr* v344;
+  main__mod_typed_fn_TExpr** v345;
+  int v346;
+  main__mod_typed_fn_TExprTag v347;
+  bool v348;
   main__mod_typed_fn_TExpr* v349;
   main__mod_typed_fn_TExpr** v350;
   int v351;
-  oc_vec* v352;
-  oc_vec** v353;
-  uintptr_t v354;
-  uintptr_t v355;
+  main__mod_typed_fn_TExpr* v352;
+  main__mod_typed_fn_TExpr** v353;
+  int v354;
+  main__mod_typed_fn_TExprTag v355;
   bool v356;
-  oc_vec* v357;
-  oc_vec** v358;
-  uintptr_t v359;
+  main__mod_typed_fn_TExpr* v357;
+  main__mod_typed_fn_TExpr** v358;
+  int v359;
   main__mod_typed_fn_TExpr* v360;
-  int v361;
-  main__mod_typed_fn_TExprTag v362;
-  bool v363;
-  main__mod_typed_fn_TExpr* v364;
-  main__mod_typed_fn_TExpr** v365;
-  int v366;
-  main__mod_typed_fn_TExpr* v367;
-  main__mod_typed_fn_TExpr** v368;
-  int v369;
-  main__mod_types_fn_TyNode* v370;
-  main__mod_types_fn_TyKind v371;
-  main__mod_types_fn_TyKind* v372;
-  main__mod_util_fn_IntMap* v373;
-  main__mod_util_fn_IntMap** v374;
-  int32_t v375;
+  main__mod_typed_fn_TExpr** v361;
+  int v362;
+  oc_vec* v363;
+  oc_vec** v364;
+  uintptr_t v365;
+  uintptr_t v366;
+  bool v367;
+  oc_vec* v368;
+  oc_vec** v369;
+  uintptr_t v370;
+  main__mod_typed_fn_TExpr* v371;
+  int v372;
+  main__mod_typed_fn_TExprTag v373;
+  bool v374;
+  main__mod_typed_fn_TExpr* v375;
+  main__mod_typed_fn_TExpr** v376;
+  int v377;
+  main__mod_typed_fn_TExpr* v378;
+  main__mod_typed_fn_TExpr** v379;
+  int v380;
+  main__mod_types_fn_TyNode* v381;
+  main__mod_types_fn_TyKind v382;
+  main__mod_types_fn_TyKind* v383;
+  main__mod_util_fn_IntMap* v384;
+  main__mod_util_fn_IntMap** v385;
+  int32_t v386;
   v3 = 0;
   v5 = 0;
   v6 = 0;
@@ -307944,57 +309066,64 @@ static void main__mod_lsp_fn_walk_typed_expr(main__mod_typed_fn_TExpr* a0, main_
   v266 = 0;
   v267 = 0;
   memset((void*)&v269, 0, sizeof(v269));
-  memset((void*)&v271, 0, sizeof(v271));
-  memset((void*)&v275, 0, sizeof(v275));
-  memset((void*)&v279, 0, sizeof(v279));
-  memset((void*)&v283, 0, sizeof(v283));
-  memset((void*)&v287, 0, sizeof(v287));
-  memset((void*)&v291, 0, sizeof(v291));
-  memset((void*)&v295, 0, sizeof(v295));
-  memset((void*)&v299, 0, sizeof(v299));
-  v303 = 0;
-  v304 = 0;
-  v306 = 0;
-  v307 = 0;
-  memset((void*)&v309, 0, sizeof(v309));
-  memset((void*)&v311, 0, sizeof(v311));
-  v316 = 0;
+  v271 = 0;
+  v272 = 0;
+  v274 = 0;
+  v275 = 0;
+  v277 = 0;
+  v278 = 0;
+  memset((void*)&v280, 0, sizeof(v280));
+  memset((void*)&v282, 0, sizeof(v282));
+  memset((void*)&v286, 0, sizeof(v286));
+  memset((void*)&v290, 0, sizeof(v290));
+  memset((void*)&v294, 0, sizeof(v294));
+  memset((void*)&v298, 0, sizeof(v298));
+  memset((void*)&v302, 0, sizeof(v302));
+  memset((void*)&v306, 0, sizeof(v306));
+  memset((void*)&v310, 0, sizeof(v310));
+  v314 = 0;
+  v315 = 0;
   v317 = 0;
-  v322 = 0;
-  v323 = 0;
-  v324 = 0;
-  memset((void*)&v327, 0, sizeof(v327));
-  v329 = 0;
-  v330 = 0;
-  v331 = 0;
+  v318 = 0;
+  memset((void*)&v320, 0, sizeof(v320));
+  memset((void*)&v322, 0, sizeof(v322));
+  v327 = 0;
+  v328 = 0;
   v333 = 0;
   v334 = 0;
-  memset((void*)&v336, 0, sizeof(v336));
-  v338 = 0;
-  v339 = 0;
+  v335 = 0;
+  memset((void*)&v338, 0, sizeof(v338));
+  v340 = 0;
   v341 = 0;
   v342 = 0;
-  memset((void*)&v344, 0, sizeof(v344));
-  v346 = 0;
-  v347 = 0;
+  v344 = 0;
+  v345 = 0;
+  memset((void*)&v347, 0, sizeof(v347));
   v349 = 0;
   v350 = 0;
   v352 = 0;
   v353 = 0;
+  memset((void*)&v355, 0, sizeof(v355));
   v357 = 0;
   v358 = 0;
   v360 = 0;
-  memset((void*)&v362, 0, sizeof(v362));
+  v361 = 0;
+  v363 = 0;
   v364 = 0;
-  v365 = 0;
-  v367 = 0;
   v368 = 0;
-  v370 = 0;
-  memset((void*)&v371, 0, sizeof(v371));
-  v372 = 0;
-  v373 = 0;
-  v374 = 0;
-  oc_root_entry __oc_roots[168] = {
+  v369 = 0;
+  v371 = 0;
+  memset((void*)&v373, 0, sizeof(v373));
+  v375 = 0;
+  v376 = 0;
+  v378 = 0;
+  v379 = 0;
+  v381 = 0;
+  memset((void*)&v382, 0, sizeof(v382));
+  v383 = 0;
+  v384 = 0;
+  v385 = 0;
+  oc_root_entry __oc_roots[175] = {
     { (void*)&v0, OC_ROOT_REF },
     { (void*)&v1, OC_ROOT_REF },
     { (void*)&v2, OC_ROOT_REF },
@@ -308113,59 +309242,66 @@ static void main__mod_lsp_fn_walk_typed_expr(main__mod_typed_fn_TExpr* a0, main_
     { (void*)&v266, OC_ROOT_REF },
     { (void*)&v267, OC_ROOT_REF },
     { (void*)&v269, 600 },
-    { (void*)&v271, 600 },
-    { (void*)&v275, 600 },
-    { (void*)&v279, 600 },
-    { (void*)&v283, 600 },
-    { (void*)&v287, 600 },
-    { (void*)&v291, 600 },
-    { (void*)&v295, 600 },
-    { (void*)&v299, 600 },
-    { (void*)&v303, OC_ROOT_REF },
-    { (void*)&v304, OC_ROOT_REF },
-    { (void*)&v306, OC_ROOT_REF },
-    { (void*)&v307, OC_ROOT_REF },
-    { (void*)&v309, 600 },
-    { (void*)&v311, 600 },
-    { (void*)&v316, OC_ROOT_REF },
+    { (void*)&v271, OC_ROOT_REF },
+    { (void*)&v272, OC_ROOT_REF },
+    { (void*)&v274, OC_ROOT_REF },
+    { (void*)&v275, OC_ROOT_REF },
+    { (void*)&v277, OC_ROOT_REF },
+    { (void*)&v278, OC_ROOT_REF },
+    { (void*)&v280, 600 },
+    { (void*)&v282, 600 },
+    { (void*)&v286, 600 },
+    { (void*)&v290, 600 },
+    { (void*)&v294, 600 },
+    { (void*)&v298, 600 },
+    { (void*)&v302, 600 },
+    { (void*)&v306, 600 },
+    { (void*)&v310, 600 },
+    { (void*)&v314, OC_ROOT_REF },
+    { (void*)&v315, OC_ROOT_REF },
     { (void*)&v317, OC_ROOT_REF },
-    { (void*)&v322, OC_ROOT_REF },
-    { (void*)&v323, OC_ROOT_REF },
-    { (void*)&v324, OC_ROOT_REF },
-    { (void*)&v327, 600 },
-    { (void*)&v329, OC_ROOT_REF },
-    { (void*)&v330, OC_ROOT_REF },
-    { (void*)&v331, OC_ROOT_REF },
+    { (void*)&v318, OC_ROOT_REF },
+    { (void*)&v320, 600 },
+    { (void*)&v322, 600 },
+    { (void*)&v327, OC_ROOT_REF },
+    { (void*)&v328, OC_ROOT_REF },
     { (void*)&v333, OC_ROOT_REF },
     { (void*)&v334, OC_ROOT_REF },
-    { (void*)&v336, 600 },
-    { (void*)&v338, OC_ROOT_REF },
-    { (void*)&v339, OC_ROOT_REF },
+    { (void*)&v335, OC_ROOT_REF },
+    { (void*)&v338, 600 },
+    { (void*)&v340, OC_ROOT_REF },
     { (void*)&v341, OC_ROOT_REF },
     { (void*)&v342, OC_ROOT_REF },
-    { (void*)&v344, 600 },
-    { (void*)&v346, OC_ROOT_REF },
-    { (void*)&v347, OC_ROOT_REF },
+    { (void*)&v344, OC_ROOT_REF },
+    { (void*)&v345, OC_ROOT_REF },
+    { (void*)&v347, 600 },
     { (void*)&v349, OC_ROOT_REF },
     { (void*)&v350, OC_ROOT_REF },
     { (void*)&v352, OC_ROOT_REF },
     { (void*)&v353, OC_ROOT_REF },
+    { (void*)&v355, 600 },
     { (void*)&v357, OC_ROOT_REF },
     { (void*)&v358, OC_ROOT_REF },
     { (void*)&v360, OC_ROOT_REF },
-    { (void*)&v362, 600 },
+    { (void*)&v361, OC_ROOT_REF },
+    { (void*)&v363, OC_ROOT_REF },
     { (void*)&v364, OC_ROOT_REF },
-    { (void*)&v365, OC_ROOT_REF },
-    { (void*)&v367, OC_ROOT_REF },
     { (void*)&v368, OC_ROOT_REF },
-    { (void*)&v370, OC_ROOT_REF },
-    { (void*)&v371, 598 },
-    { (void*)&v372, OC_ROOT_REF },
-    { (void*)&v373, OC_ROOT_REF },
-    { (void*)&v374, OC_ROOT_REF },
+    { (void*)&v369, OC_ROOT_REF },
+    { (void*)&v371, OC_ROOT_REF },
+    { (void*)&v373, 600 },
+    { (void*)&v375, OC_ROOT_REF },
+    { (void*)&v376, OC_ROOT_REF },
+    { (void*)&v378, OC_ROOT_REF },
+    { (void*)&v379, OC_ROOT_REF },
+    { (void*)&v381, OC_ROOT_REF },
+    { (void*)&v382, 598 },
+    { (void*)&v383, OC_ROOT_REF },
+    { (void*)&v384, OC_ROOT_REF },
+    { (void*)&v385, OC_ROOT_REF },
   };
   oc_root_frame __oc_rf;
-  oc_root_push(&__oc_rf, __oc_roots, 168);
+  oc_root_push(&__oc_rf, __oc_roots, 175);
   v0 = a0;
   v1 = a1;
   v2 = a2;
@@ -308184,11 +309320,11 @@ b3:;
   v5 = *(main__mod_types_fn_TypeStore**)v6;
   v8 = &((main__mod_typed_fn_TExpr*)v0)->ty;
   v7 = *(int32_t*)v8;
-  v370 = main__mod_types_fn_node(v5, v7);
-  v372 = &((main__mod_types_fn_TyNode*)v370)->kind;
-  v371 = *(main__mod_types_fn_TyKind*)v372;
+  v381 = main__mod_types_fn_node(v5, v7);
+  v383 = &((main__mod_types_fn_TyNode*)v381)->kind;
+  v382 = *(main__mod_types_fn_TyKind*)v383;
   v9 = (main__mod_types_fn_TyKind)22;
-  v10 = (v371 != v9);
+  v10 = (v382 != v9);
   if (v10) {
     goto b4;
   } else {
@@ -308196,7 +309332,7 @@ b3:;
   }
 b4:;
   v11 = (main__mod_types_fn_TyKind)23;
-  v12 = (v371 != v11);
+  v12 = (v382 != v11);
   v14 = v12;
   goto b6;
 b5:;
@@ -308238,9 +309374,9 @@ b10:;
   v32 = main__mod_lsp_fn_index_var_name(v2, v30);
   v34 = &((main__mod_typed_fn_TExpr*)v0)->var_id;
   v33 = *(int32_t*)v34;
-  v374 = &((main__mod_lsp_fn_TypedIndex*)v2)->vars_ty;
-  v373 = *(main__mod_util_fn_IntMap**)v374;
-  v375 = main__mod_util_fn_imap_get(v373, v33);
+  v385 = &((main__mod_lsp_fn_TypedIndex*)v2)->vars_ty;
+  v384 = *(main__mod_util_fn_IntMap**)v385;
+  v386 = main__mod_util_fn_imap_get(v384, v33);
   v35 = ((oc_str){ "", 0 });
   v36 = oc_str_eq(v32, v35);
   v37 = (bool)(!v36);
@@ -308259,7 +309395,7 @@ b12:;
   }
 b13:;
   v38 = (int32_t)0;
-  v39 = (v375 >= v38);
+  v39 = (v386 >= v38);
   v41 = v39;
   goto b15;
 b14:;
@@ -308281,7 +309417,7 @@ b16:;
   v47 = oc_str_concat(v45, v46);
   v49 = &((main__mod_program_fn_Program*)v1)->ts;
   v48 = *(main__mod_types_fn_TypeStore**)v49;
-  v50 = main__mod_lsp_fn_ty_text(v48, v375, v1);
+  v50 = main__mod_lsp_fn_ty_text(v48, v386, v1);
   v51 = oc_str_concat(v47, v50);
   v52 = ((oc_str){ "\n```", 4 });
   v53 = oc_str_concat(v51, v52);
@@ -308914,289 +310050,309 @@ b135:;
   oc_root_pop(&__oc_rf);
   return;
 b137:;
-  v269 = (main__mod_typed_fn_TExprTag)4;
+  v269 = (main__mod_typed_fn_TExprTag)53;
   v270 = (v26 == v269);
   if (v270) {
-    goto b139;
-  } else {
     goto b138;
+  } else {
+    goto b140;
   }
 b138:;
-  v271 = (main__mod_typed_fn_TExprTag)9;
-  v272 = (v26 == v271);
-  v274 = v272;
-  goto b140;
-b139:;
-  v273 = true;
-  v274 = v273;
-  goto b140;
+  v272 = &((main__mod_typed_fn_TExpr*)v0)->a;
+  v271 = *(main__mod_typed_fn_TExpr**)v272;
+  (void)main__mod_lsp_fn_walk_typed_expr(v271, v1, v2);
+  v275 = &((main__mod_typed_fn_TExpr*)v0)->b;
+  v274 = *(main__mod_typed_fn_TExpr**)v275;
+  (void)main__mod_lsp_fn_walk_typed_expr(v274, v1, v2);
+  v278 = &((main__mod_typed_fn_TExpr*)v0)->c;
+  v277 = *(main__mod_typed_fn_TExpr**)v278;
+  (void)main__mod_lsp_fn_walk_typed_expr(v277, v1, v2);
+  oc_root_pop(&__oc_rf);
+  return;
 b140:;
-  if (v274) {
+  v280 = (main__mod_typed_fn_TExprTag)4;
+  v281 = (v26 == v280);
+  if (v281) {
     goto b142;
   } else {
     goto b141;
   }
 b141:;
-  v275 = (main__mod_typed_fn_TExprTag)18;
-  v276 = (v26 == v275);
-  v278 = v276;
+  v282 = (main__mod_typed_fn_TExprTag)9;
+  v283 = (v26 == v282);
+  v285 = v283;
   goto b143;
 b142:;
-  v277 = true;
-  v278 = v277;
+  v284 = true;
+  v285 = v284;
   goto b143;
 b143:;
-  if (v278) {
+  if (v285) {
     goto b145;
   } else {
     goto b144;
   }
 b144:;
-  v279 = (main__mod_typed_fn_TExprTag)25;
-  v280 = (v26 == v279);
-  v282 = v280;
+  v286 = (main__mod_typed_fn_TExprTag)18;
+  v287 = (v26 == v286);
+  v289 = v287;
   goto b146;
 b145:;
-  v281 = true;
-  v282 = v281;
+  v288 = true;
+  v289 = v288;
   goto b146;
 b146:;
-  if (v282) {
+  if (v289) {
     goto b148;
   } else {
     goto b147;
   }
 b147:;
-  v283 = (main__mod_typed_fn_TExprTag)30;
-  v284 = (v26 == v283);
-  v286 = v284;
+  v290 = (main__mod_typed_fn_TExprTag)25;
+  v291 = (v26 == v290);
+  v293 = v291;
   goto b149;
 b148:;
-  v285 = true;
-  v286 = v285;
+  v292 = true;
+  v293 = v292;
   goto b149;
 b149:;
-  if (v286) {
+  if (v293) {
     goto b151;
   } else {
     goto b150;
   }
 b150:;
-  v287 = (main__mod_typed_fn_TExprTag)34;
-  v288 = (v26 == v287);
-  v290 = v288;
+  v294 = (main__mod_typed_fn_TExprTag)30;
+  v295 = (v26 == v294);
+  v297 = v295;
   goto b152;
 b151:;
-  v289 = true;
-  v290 = v289;
+  v296 = true;
+  v297 = v296;
   goto b152;
 b152:;
-  if (v290) {
+  if (v297) {
     goto b154;
   } else {
     goto b153;
   }
 b153:;
-  v291 = (main__mod_typed_fn_TExprTag)37;
-  v292 = (v26 == v291);
-  v294 = v292;
+  v298 = (main__mod_typed_fn_TExprTag)34;
+  v299 = (v26 == v298);
+  v301 = v299;
   goto b155;
 b154:;
-  v293 = true;
-  v294 = v293;
+  v300 = true;
+  v301 = v300;
   goto b155;
 b155:;
-  if (v294) {
+  if (v301) {
     goto b157;
   } else {
     goto b156;
   }
 b156:;
-  v295 = (main__mod_typed_fn_TExprTag)40;
-  v296 = (v26 == v295);
-  v298 = v296;
+  v302 = (main__mod_typed_fn_TExprTag)37;
+  v303 = (v26 == v302);
+  v305 = v303;
   goto b158;
 b157:;
-  v297 = true;
-  v298 = v297;
+  v304 = true;
+  v305 = v304;
   goto b158;
 b158:;
-  if (v298) {
+  if (v305) {
     goto b160;
   } else {
     goto b159;
   }
 b159:;
-  v299 = (main__mod_typed_fn_TExprTag)43;
-  v300 = (v26 == v299);
-  v302 = v300;
+  v306 = (main__mod_typed_fn_TExprTag)40;
+  v307 = (v26 == v306);
+  v309 = v307;
   goto b161;
 b160:;
-  v301 = true;
-  v302 = v301;
+  v308 = true;
+  v309 = v308;
   goto b161;
 b161:;
-  if (v302) {
-    goto b162;
+  if (v309) {
+    goto b163;
   } else {
-    goto b164;
+    goto b162;
   }
 b162:;
-  v304 = &((main__mod_typed_fn_TExpr*)v0)->a;
-  v303 = *(main__mod_typed_fn_TExpr**)v304;
-  (void)main__mod_lsp_fn_walk_typed_expr(v303, v1, v2);
-  v307 = &((main__mod_typed_fn_TExpr*)v0)->b;
-  v306 = *(main__mod_typed_fn_TExpr**)v307;
-  (void)main__mod_lsp_fn_walk_typed_expr(v306, v1, v2);
-  oc_root_pop(&__oc_rf);
-  return;
+  v310 = (main__mod_typed_fn_TExprTag)43;
+  v311 = (v26 == v310);
+  v313 = v311;
+  goto b164;
+b163:;
+  v312 = true;
+  v313 = v312;
+  goto b164;
 b164:;
-  v309 = (main__mod_typed_fn_TExprTag)5;
-  v310 = (v26 == v309);
-  if (v310) {
-    goto b166;
-  } else {
+  if (v313) {
     goto b165;
+  } else {
+    goto b167;
   }
 b165:;
-  v311 = (main__mod_typed_fn_TExprTag)6;
-  v312 = (v26 == v311);
-  v314 = v312;
-  goto b167;
-b166:;
-  v313 = true;
-  v314 = v313;
-  goto b167;
-b167:;
-  if (v314) {
-    goto b168;
-  } else {
-    goto b170;
-  }
-b168:;
-  v315 = (uintptr_t)0;
-  v317 = &((main__mod_typed_fn_TExpr*)v0)->list;
-  v316 = *(oc_vec**)v317;
-  v318 = v316->len;
-  v319 = v315;
-  goto b171;
-b170:;
-  v327 = (main__mod_typed_fn_TExprTag)15;
-  v328 = (v26 == v327);
-  if (v328) {
-    goto b175;
-  } else {
-    goto b177;
-  }
-b171:;
-  v320 = (uintptr_t)1;
-  v321 = (v319 < v318);
-  if (v321) {
-    goto b172;
-  } else {
-    goto b174;
-  }
-b172:;
-  v323 = &((main__mod_typed_fn_TExpr*)v0)->list;
-  v322 = *(oc_vec**)v323;
-  if (v319 >= v322->len) oc_bounds_fail();
-  v324 = ((main__mod_typed_fn_TExpr**)((char*)v322->data + OC_HEADER_SIZE))[v319];
-  (void)main__mod_lsp_fn_walk_typed_expr(v324, v1, v2);
-  v326 = (uintptr_t)(v319 + v320);
-  v319 = v326;
-  goto b171;
-b174:;
+  v315 = &((main__mod_typed_fn_TExpr*)v0)->a;
+  v314 = *(main__mod_typed_fn_TExpr**)v315;
+  (void)main__mod_lsp_fn_walk_typed_expr(v314, v1, v2);
+  v318 = &((main__mod_typed_fn_TExpr*)v0)->b;
+  v317 = *(main__mod_typed_fn_TExpr**)v318;
+  (void)main__mod_lsp_fn_walk_typed_expr(v317, v1, v2);
   oc_root_pop(&__oc_rf);
   return;
-b175:;
-  v330 = &((main__mod_typed_fn_TExpr*)v0)->a;
-  v329 = *(main__mod_typed_fn_TExpr**)v330;
-  v331 = (main__mod_typed_fn_TExpr*)0;
-  v332 = (v329 != v331);
-  if (v332) {
+b167:;
+  v320 = (main__mod_typed_fn_TExprTag)5;
+  v321 = (v26 == v320);
+  if (v321) {
+    goto b169;
+  } else {
+    goto b168;
+  }
+b168:;
+  v322 = (main__mod_typed_fn_TExprTag)6;
+  v323 = (v26 == v322);
+  v325 = v323;
+  goto b170;
+b169:;
+  v324 = true;
+  v325 = v324;
+  goto b170;
+b170:;
+  if (v325) {
+    goto b171;
+  } else {
+    goto b173;
+  }
+b171:;
+  v326 = (uintptr_t)0;
+  v328 = &((main__mod_typed_fn_TExpr*)v0)->list;
+  v327 = *(oc_vec**)v328;
+  v329 = v327->len;
+  v330 = v326;
+  goto b174;
+b173:;
+  v338 = (main__mod_typed_fn_TExprTag)15;
+  v339 = (v26 == v338);
+  if (v339) {
     goto b178;
   } else {
     goto b180;
   }
+b174:;
+  v331 = (uintptr_t)1;
+  v332 = (v330 < v329);
+  if (v332) {
+    goto b175;
+  } else {
+    goto b177;
+  }
+b175:;
+  v334 = &((main__mod_typed_fn_TExpr*)v0)->list;
+  v333 = *(oc_vec**)v334;
+  if (v330 >= v333->len) oc_bounds_fail();
+  v335 = ((main__mod_typed_fn_TExpr**)((char*)v333->data + OC_HEADER_SIZE))[v330];
+  (void)main__mod_lsp_fn_walk_typed_expr(v335, v1, v2);
+  v337 = (uintptr_t)(v330 + v331);
+  v330 = v337;
+  goto b174;
 b177:;
-  v336 = (main__mod_typed_fn_TExprTag)22;
-  v337 = (v26 == v336);
-  if (v337) {
+  oc_root_pop(&__oc_rf);
+  return;
+b178:;
+  v341 = &((main__mod_typed_fn_TExpr*)v0)->a;
+  v340 = *(main__mod_typed_fn_TExpr**)v341;
+  v342 = (main__mod_typed_fn_TExpr*)0;
+  v343 = (v340 != v342);
+  if (v343) {
     goto b181;
   } else {
     goto b183;
   }
-b178:;
-  v334 = &((main__mod_typed_fn_TExpr*)v0)->a;
-  v333 = *(main__mod_typed_fn_TExpr**)v334;
-  (void)main__mod_lsp_fn_walk_typed_expr(v333, v1, v2);
-  goto b180;
 b180:;
-  oc_root_pop(&__oc_rf);
-  return;
-b181:;
-  v339 = &((main__mod_typed_fn_TExpr*)v0)->a;
-  v338 = *(main__mod_typed_fn_TExpr**)v339;
-  (void)main__mod_lsp_fn_walk_typed_expr(v338, v1, v2);
-  v342 = &((main__mod_typed_fn_TExpr*)v0)->b;
-  v341 = *(main__mod_typed_fn_TExpr**)v342;
-  (void)main__mod_lsp_fn_walk_typed_expr(v341, v1, v2);
-  oc_root_pop(&__oc_rf);
-  return;
-b183:;
-  v344 = (main__mod_typed_fn_TExprTag)26;
-  v345 = (v26 == v344);
-  if (v345) {
+  v347 = (main__mod_typed_fn_TExprTag)22;
+  v348 = (v26 == v347);
+  if (v348) {
     goto b184;
   } else {
     goto b186;
   }
+b181:;
+  v345 = &((main__mod_typed_fn_TExpr*)v0)->a;
+  v344 = *(main__mod_typed_fn_TExpr**)v345;
+  (void)main__mod_lsp_fn_walk_typed_expr(v344, v1, v2);
+  goto b183;
+b183:;
+  oc_root_pop(&__oc_rf);
+  return;
 b184:;
-  v347 = &((main__mod_typed_fn_TExpr*)v0)->a;
-  v346 = *(main__mod_typed_fn_TExpr**)v347;
-  (void)main__mod_lsp_fn_walk_typed_expr(v346, v1, v2);
-  v350 = &((main__mod_typed_fn_TExpr*)v0)->b;
+  v350 = &((main__mod_typed_fn_TExpr*)v0)->a;
   v349 = *(main__mod_typed_fn_TExpr**)v350;
   (void)main__mod_lsp_fn_walk_typed_expr(v349, v1, v2);
-  v353 = &((main__mod_typed_fn_TExpr*)v0)->list;
-  v352 = *(oc_vec**)v353;
-  v354 = v352->len;
-  v355 = (uintptr_t)0;
-  v356 = (v354 > v355);
+  v353 = &((main__mod_typed_fn_TExpr*)v0)->b;
+  v352 = *(main__mod_typed_fn_TExpr**)v353;
+  (void)main__mod_lsp_fn_walk_typed_expr(v352, v1, v2);
+  oc_root_pop(&__oc_rf);
+  return;
+b186:;
+  v355 = (main__mod_typed_fn_TExprTag)26;
+  v356 = (v26 == v355);
   if (v356) {
     goto b187;
   } else {
     goto b189;
   }
-b186:;
-  v362 = (main__mod_typed_fn_TExprTag)38;
-  v363 = (v26 == v362);
-  if (v363) {
+b187:;
+  v358 = &((main__mod_typed_fn_TExpr*)v0)->a;
+  v357 = *(main__mod_typed_fn_TExpr**)v358;
+  (void)main__mod_lsp_fn_walk_typed_expr(v357, v1, v2);
+  v361 = &((main__mod_typed_fn_TExpr*)v0)->b;
+  v360 = *(main__mod_typed_fn_TExpr**)v361;
+  (void)main__mod_lsp_fn_walk_typed_expr(v360, v1, v2);
+  v364 = &((main__mod_typed_fn_TExpr*)v0)->list;
+  v363 = *(oc_vec**)v364;
+  v365 = v363->len;
+  v366 = (uintptr_t)0;
+  v367 = (v365 > v366);
+  if (v367) {
     goto b190;
   } else {
     goto b192;
   }
-b187:;
-  v358 = &((main__mod_typed_fn_TExpr*)v0)->list;
-  v357 = *(oc_vec**)v358;
-  v359 = (uintptr_t)0;
-  if (v359 >= v357->len) oc_bounds_fail();
-  v360 = ((main__mod_typed_fn_TExpr**)((char*)v357->data + OC_HEADER_SIZE))[v359];
-  (void)main__mod_lsp_fn_walk_typed_expr(v360, v1, v2);
-  goto b189;
 b189:;
-  oc_root_pop(&__oc_rf);
-  return;
+  v373 = (main__mod_typed_fn_TExprTag)38;
+  v374 = (v26 == v373);
+  if (v374) {
+    goto b193;
+  } else {
+    goto b195;
+  }
 b190:;
-  v365 = &((main__mod_typed_fn_TExpr*)v0)->a;
-  v364 = *(main__mod_typed_fn_TExpr**)v365;
-  (void)main__mod_lsp_fn_walk_typed_expr(v364, v1, v2);
-  v368 = &((main__mod_typed_fn_TExpr*)v0)->b;
-  v367 = *(main__mod_typed_fn_TExpr**)v368;
-  (void)main__mod_lsp_fn_walk_typed_expr(v367, v1, v2);
+  v369 = &((main__mod_typed_fn_TExpr*)v0)->list;
+  v368 = *(oc_vec**)v369;
+  v370 = (uintptr_t)0;
+  if (v370 >= v368->len) oc_bounds_fail();
+  v371 = ((main__mod_typed_fn_TExpr**)((char*)v368->data + OC_HEADER_SIZE))[v370];
+  (void)main__mod_lsp_fn_walk_typed_expr(v371, v1, v2);
+  goto b192;
+b192:;
   oc_root_pop(&__oc_rf);
   return;
-b192:;
+b193:;
+  v376 = &((main__mod_typed_fn_TExpr*)v0)->a;
+  v375 = *(main__mod_typed_fn_TExpr**)v376;
+  (void)main__mod_lsp_fn_walk_typed_expr(v375, v1, v2);
+  v379 = &((main__mod_typed_fn_TExpr*)v0)->b;
+  v378 = *(main__mod_typed_fn_TExpr**)v379;
+  (void)main__mod_lsp_fn_walk_typed_expr(v378, v1, v2);
+  oc_root_pop(&__oc_rf);
+  return;
+b195:;
   oc_root_pop(&__oc_rf);
   return;
 }
@@ -342631,60 +343787,75 @@ static main__mod_lsp_fn_SpanRef* main__mod_lsp_fn_find_expression_in_expr(main__
   main__mod_lsp_fn_SpanRef* v74;
   bool v75;
   bool* v76;
-  uintptr_t v77;
-  oc_vec* v78;
-  oc_vec** v79;
-  uintptr_t v80;
-  uintptr_t v81;
-  uintptr_t v82;
-  bool v83;
-  oc_vec* v84;
-  oc_vec** v85;
-  main__mod_ast_fn_Expr* v86;
-  main__mod_lsp_fn_SpanRef* v87;
-  bool v88;
-  bool* v89;
-  uintptr_t v90;
-  main__mod_ast_fn_ExprTag v91;
-  bool v92;
-  main__mod_ast_fn_ExprTag v93;
-  bool v94;
-  bool v95;
-  bool v96;
-  main__mod_ast_fn_ExprTag v97;
+  main__mod_ast_fn_Expr* v77;
+  main__mod_ast_fn_Expr** v78;
+  main__mod_lsp_fn_SpanRef* v79;
+  bool v80;
+  bool* v81;
+  main__mod_ast_fn_Expr* v82;
+  main__mod_ast_fn_Expr** v83;
+  main__mod_lsp_fn_SpanRef* v84;
+  main__mod_ast_fn_ExprTag v85;
+  bool v86;
+  main__mod_ast_fn_Expr* v87;
+  main__mod_ast_fn_Expr** v88;
+  main__mod_lsp_fn_SpanRef* v89;
+  bool v90;
+  bool* v91;
+  uintptr_t v92;
+  oc_vec* v93;
+  oc_vec** v94;
+  uintptr_t v95;
+  uintptr_t v96;
+  uintptr_t v97;
   bool v98;
-  bool v99;
-  bool v100;
-  uintptr_t v101;
-  oc_vec* v102;
-  oc_vec** v103;
-  uintptr_t v104;
+  oc_vec* v99;
+  oc_vec** v100;
+  main__mod_ast_fn_Expr* v101;
+  main__mod_lsp_fn_SpanRef* v102;
+  bool v103;
+  bool* v104;
   uintptr_t v105;
-  uintptr_t v106;
+  main__mod_ast_fn_ExprTag v106;
   bool v107;
-  oc_vec* v108;
-  oc_vec** v109;
-  main__mod_ast_fn_Expr* v110;
-  main__mod_lsp_fn_SpanRef* v111;
-  bool v112;
-  bool* v113;
-  uintptr_t v114;
-  main__mod_ast_fn_ExprTag v115;
-  bool v116;
-  main__mod_ast_fn_Expr* v117;
-  main__mod_ast_fn_Expr** v118;
-  main__mod_lsp_fn_SpanRef* v119;
-  bool v120;
-  bool* v121;
-  main__mod_ast_fn_Expr* v122;
-  main__mod_ast_fn_Expr** v123;
-  main__mod_lsp_fn_SpanRef* v124;
-  bool v125;
-  int32_t v126;
-  int32_t v127;
-  int32_t v128;
-  main__mod_ast_fn_Span v129;
-  main__mod_lsp_fn_SpanRef* v130;
+  main__mod_ast_fn_ExprTag v108;
+  bool v109;
+  bool v110;
+  bool v111;
+  main__mod_ast_fn_ExprTag v112;
+  bool v113;
+  bool v114;
+  bool v115;
+  uintptr_t v116;
+  oc_vec* v117;
+  oc_vec** v118;
+  uintptr_t v119;
+  uintptr_t v120;
+  uintptr_t v121;
+  bool v122;
+  oc_vec* v123;
+  oc_vec** v124;
+  main__mod_ast_fn_Expr* v125;
+  main__mod_lsp_fn_SpanRef* v126;
+  bool v127;
+  bool* v128;
+  uintptr_t v129;
+  main__mod_ast_fn_ExprTag v130;
+  bool v131;
+  main__mod_ast_fn_Expr* v132;
+  main__mod_ast_fn_Expr** v133;
+  main__mod_lsp_fn_SpanRef* v134;
+  bool v135;
+  bool* v136;
+  main__mod_ast_fn_Expr* v137;
+  main__mod_ast_fn_Expr** v138;
+  main__mod_lsp_fn_SpanRef* v139;
+  bool v140;
+  int32_t v141;
+  int32_t v142;
+  int32_t v143;
+  main__mod_ast_fn_Span v144;
+  main__mod_lsp_fn_SpanRef* v145;
   v3 = 0;
   v10 = 0;
   v12 = 0;
@@ -342717,33 +343888,45 @@ static main__mod_lsp_fn_SpanRef* main__mod_lsp_fn_find_expression_in_expr(main__
   v73 = 0;
   v74 = 0;
   v76 = 0;
+  v77 = 0;
   v78 = 0;
   v79 = 0;
+  v81 = 0;
+  v82 = 0;
+  v83 = 0;
   v84 = 0;
-  v85 = 0;
-  v86 = 0;
+  memset((void*)&v85, 0, sizeof(v85));
   v87 = 0;
+  v88 = 0;
   v89 = 0;
-  memset((void*)&v91, 0, sizeof(v91));
-  memset((void*)&v93, 0, sizeof(v93));
-  memset((void*)&v97, 0, sizeof(v97));
+  v91 = 0;
+  v93 = 0;
+  v94 = 0;
+  v99 = 0;
+  v100 = 0;
+  v101 = 0;
   v102 = 0;
-  v103 = 0;
-  v108 = 0;
-  v109 = 0;
-  v110 = 0;
-  v111 = 0;
-  v113 = 0;
-  memset((void*)&v115, 0, sizeof(v115));
+  v104 = 0;
+  memset((void*)&v106, 0, sizeof(v106));
+  memset((void*)&v108, 0, sizeof(v108));
+  memset((void*)&v112, 0, sizeof(v112));
   v117 = 0;
   v118 = 0;
-  v119 = 0;
-  v121 = 0;
-  v122 = 0;
   v123 = 0;
   v124 = 0;
-  v130 = 0;
-  oc_root_entry __oc_roots[59] = {
+  v125 = 0;
+  v126 = 0;
+  v128 = 0;
+  memset((void*)&v130, 0, sizeof(v130));
+  v132 = 0;
+  v133 = 0;
+  v134 = 0;
+  v136 = 0;
+  v137 = 0;
+  v138 = 0;
+  v139 = 0;
+  v145 = 0;
+  oc_root_entry __oc_roots[71] = {
     { (void*)&v0, OC_ROOT_REF },
     { (void*)&v3, OC_ROOT_REF },
     { (void*)&v10, OC_ROOT_REF },
@@ -342777,35 +343960,47 @@ static main__mod_lsp_fn_SpanRef* main__mod_lsp_fn_find_expression_in_expr(main__
     { (void*)&v73, OC_ROOT_REF },
     { (void*)&v74, OC_ROOT_REF },
     { (void*)&v76, OC_ROOT_REF },
+    { (void*)&v77, OC_ROOT_REF },
     { (void*)&v78, OC_ROOT_REF },
     { (void*)&v79, OC_ROOT_REF },
+    { (void*)&v81, OC_ROOT_REF },
+    { (void*)&v82, OC_ROOT_REF },
+    { (void*)&v83, OC_ROOT_REF },
     { (void*)&v84, OC_ROOT_REF },
-    { (void*)&v85, OC_ROOT_REF },
-    { (void*)&v86, OC_ROOT_REF },
+    { (void*)&v85, 510 },
     { (void*)&v87, OC_ROOT_REF },
+    { (void*)&v88, OC_ROOT_REF },
     { (void*)&v89, OC_ROOT_REF },
-    { (void*)&v91, 510 },
-    { (void*)&v93, 510 },
-    { (void*)&v97, 510 },
+    { (void*)&v91, OC_ROOT_REF },
+    { (void*)&v93, OC_ROOT_REF },
+    { (void*)&v94, OC_ROOT_REF },
+    { (void*)&v99, OC_ROOT_REF },
+    { (void*)&v100, OC_ROOT_REF },
+    { (void*)&v101, OC_ROOT_REF },
     { (void*)&v102, OC_ROOT_REF },
-    { (void*)&v103, OC_ROOT_REF },
-    { (void*)&v108, OC_ROOT_REF },
-    { (void*)&v109, OC_ROOT_REF },
-    { (void*)&v110, OC_ROOT_REF },
-    { (void*)&v111, OC_ROOT_REF },
-    { (void*)&v113, OC_ROOT_REF },
-    { (void*)&v115, 510 },
+    { (void*)&v104, OC_ROOT_REF },
+    { (void*)&v106, 510 },
+    { (void*)&v108, 510 },
+    { (void*)&v112, 510 },
     { (void*)&v117, OC_ROOT_REF },
     { (void*)&v118, OC_ROOT_REF },
-    { (void*)&v119, OC_ROOT_REF },
-    { (void*)&v121, OC_ROOT_REF },
-    { (void*)&v122, OC_ROOT_REF },
     { (void*)&v123, OC_ROOT_REF },
     { (void*)&v124, OC_ROOT_REF },
-    { (void*)&v130, OC_ROOT_REF },
+    { (void*)&v125, OC_ROOT_REF },
+    { (void*)&v126, OC_ROOT_REF },
+    { (void*)&v128, OC_ROOT_REF },
+    { (void*)&v130, 510 },
+    { (void*)&v132, OC_ROOT_REF },
+    { (void*)&v133, OC_ROOT_REF },
+    { (void*)&v134, OC_ROOT_REF },
+    { (void*)&v136, OC_ROOT_REF },
+    { (void*)&v137, OC_ROOT_REF },
+    { (void*)&v138, OC_ROOT_REF },
+    { (void*)&v139, OC_ROOT_REF },
+    { (void*)&v145, OC_ROOT_REF },
   };
   oc_root_frame __oc_rf;
-  oc_root_push(&__oc_rf, __oc_roots, 59);
+  oc_root_push(&__oc_rf, __oc_roots, 71);
   v0 = a0;
   v1 = a1;
   v2 = a2;
@@ -343006,7 +344201,7 @@ b34:;
     goto b39;
   }
 b36:;
-  v70 = (main__mod_ast_fn_ExprTag)9;
+  v70 = (main__mod_ast_fn_ExprTag)21;
   v71 = (v25 == v70);
   if (v71) {
     goto b40;
@@ -343034,157 +344229,199 @@ b40:;
     goto b45;
   }
 b42:;
-  v91 = (main__mod_ast_fn_ExprTag)13;
-  v92 = (v25 == v91);
-  if (v92) {
-    goto b54;
+  v85 = (main__mod_ast_fn_ExprTag)9;
+  v86 = (v25 == v85);
+  if (v86) {
+    goto b49;
   } else {
-    goto b53;
+    goto b51;
   }
 b43:;
   oc_root_pop(&__oc_rf);
   return v74;
 b45:;
-  v77 = (uintptr_t)0;
-  v79 = &((main__mod_ast_fn_Expr*)v0)->list;
-  v78 = *(oc_vec**)v79;
-  v80 = v78->len;
-  v81 = v77;
-  goto b46;
-b46:;
-  v82 = (uintptr_t)1;
-  v83 = (v81 < v80);
-  if (v83) {
-    goto b47;
-  } else {
-    goto b42;
-  }
-b47:;
-  v85 = &((main__mod_ast_fn_Expr*)v0)->list;
-  v84 = *(oc_vec**)v85;
-  if (v81 >= v84->len) oc_bounds_fail();
-  v86 = ((main__mod_ast_fn_Expr**)((char*)v84->data + OC_HEADER_SIZE))[v81];
-  v87 = main__mod_lsp_fn_find_expression_in_expr(v86, v1, v2);
-  v89 = &((main__mod_lsp_fn_SpanRef*)v87)->found;
-  v88 = *(bool*)v89;
-  if (v88) {
-    goto b50;
+  v78 = &((main__mod_ast_fn_Expr*)v0)->b;
+  v77 = *(main__mod_ast_fn_Expr**)v78;
+  v79 = main__mod_lsp_fn_find_expression_in_expr(v77, v1, v2);
+  v81 = &((main__mod_lsp_fn_SpanRef*)v79)->found;
+  v80 = *(bool*)v81;
+  if (v80) {
+    goto b46;
   } else {
     goto b48;
   }
-b48:;
-  v90 = (uintptr_t)(v81 + v82);
-  v81 = v90;
-  goto b46;
-b50:;
+b46:;
   oc_root_pop(&__oc_rf);
-  return v87;
-b53:;
-  v93 = (main__mod_ast_fn_ExprTag)14;
-  v94 = (v25 == v93);
-  v96 = v94;
-  goto b55;
-b54:;
-  v95 = true;
-  v96 = v95;
-  goto b55;
-b55:;
-  if (v96) {
-    goto b57;
+  return v79;
+b48:;
+  v83 = &((main__mod_ast_fn_Expr*)v0)->c;
+  v82 = *(main__mod_ast_fn_Expr**)v83;
+  v84 = main__mod_lsp_fn_find_expression_in_expr(v82, v1, v2);
+  oc_root_pop(&__oc_rf);
+  return v84;
+b49:;
+  v88 = &((main__mod_ast_fn_Expr*)v0)->a;
+  v87 = *(main__mod_ast_fn_Expr**)v88;
+  v89 = main__mod_lsp_fn_find_expression_in_expr(v87, v1, v2);
+  v91 = &((main__mod_lsp_fn_SpanRef*)v89)->found;
+  v90 = *(bool*)v91;
+  if (v90) {
+    goto b52;
   } else {
-    goto b56;
+    goto b54;
   }
-b56:;
-  v97 = (main__mod_ast_fn_ExprTag)15;
-  v98 = (v25 == v97);
-  v100 = v98;
-  goto b58;
-b57:;
-  v99 = true;
-  v100 = v99;
-  goto b58;
-b58:;
-  if (v100) {
-    goto b59;
-  } else {
-    goto b61;
-  }
-b59:;
-  v101 = (uintptr_t)0;
-  v103 = &((main__mod_ast_fn_Expr*)v0)->list;
-  v102 = *(oc_vec**)v103;
-  v104 = v102->len;
-  v105 = v101;
-  goto b62;
-b61:;
-  v115 = (main__mod_ast_fn_ExprTag)16;
-  v116 = (v25 == v115);
-  if (v116) {
-    goto b69;
-  } else {
-    goto b71;
-  }
-b62:;
-  v106 = (uintptr_t)1;
-  v107 = (v105 < v104);
+b51:;
+  v106 = (main__mod_ast_fn_ExprTag)13;
+  v107 = (v25 == v106);
   if (v107) {
     goto b63;
   } else {
-    goto b61;
+    goto b62;
   }
+b52:;
+  oc_root_pop(&__oc_rf);
+  return v89;
+b54:;
+  v92 = (uintptr_t)0;
+  v94 = &((main__mod_ast_fn_Expr*)v0)->list;
+  v93 = *(oc_vec**)v94;
+  v95 = v93->len;
+  v96 = v92;
+  goto b55;
+b55:;
+  v97 = (uintptr_t)1;
+  v98 = (v96 < v95);
+  if (v98) {
+    goto b56;
+  } else {
+    goto b51;
+  }
+b56:;
+  v100 = &((main__mod_ast_fn_Expr*)v0)->list;
+  v99 = *(oc_vec**)v100;
+  if (v96 >= v99->len) oc_bounds_fail();
+  v101 = ((main__mod_ast_fn_Expr**)((char*)v99->data + OC_HEADER_SIZE))[v96];
+  v102 = main__mod_lsp_fn_find_expression_in_expr(v101, v1, v2);
+  v104 = &((main__mod_lsp_fn_SpanRef*)v102)->found;
+  v103 = *(bool*)v104;
+  if (v103) {
+    goto b59;
+  } else {
+    goto b57;
+  }
+b57:;
+  v105 = (uintptr_t)(v96 + v97);
+  v96 = v105;
+  goto b55;
+b59:;
+  oc_root_pop(&__oc_rf);
+  return v102;
+b62:;
+  v108 = (main__mod_ast_fn_ExprTag)14;
+  v109 = (v25 == v108);
+  v111 = v109;
+  goto b64;
 b63:;
-  v109 = &((main__mod_ast_fn_Expr*)v0)->list;
-  v108 = *(oc_vec**)v109;
-  if (v105 >= v108->len) oc_bounds_fail();
-  v110 = ((main__mod_ast_fn_Expr**)((char*)v108->data + OC_HEADER_SIZE))[v105];
-  v111 = main__mod_lsp_fn_find_expression_in_expr(v110, v1, v2);
-  v113 = &((main__mod_lsp_fn_SpanRef*)v111)->found;
-  v112 = *(bool*)v113;
-  if (v112) {
+  v110 = true;
+  v111 = v110;
+  goto b64;
+b64:;
+  if (v111) {
     goto b66;
   } else {
-    goto b64;
+    goto b65;
   }
-b64:;
-  v114 = (uintptr_t)(v105 + v106);
-  v105 = v114;
-  goto b62;
+b65:;
+  v112 = (main__mod_ast_fn_ExprTag)15;
+  v113 = (v25 == v112);
+  v115 = v113;
+  goto b67;
 b66:;
-  oc_root_pop(&__oc_rf);
-  return v111;
-b69:;
-  v118 = &((main__mod_ast_fn_Expr*)v0)->a;
-  v117 = *(main__mod_ast_fn_Expr**)v118;
-  v119 = main__mod_lsp_fn_find_expression_in_expr(v117, v1, v2);
-  v121 = &((main__mod_lsp_fn_SpanRef*)v119)->found;
-  v120 = *(bool*)v121;
-  if (v120) {
-    goto b72;
+  v114 = true;
+  v115 = v114;
+  goto b67;
+b67:;
+  if (v115) {
+    goto b68;
   } else {
-    goto b74;
+    goto b70;
+  }
+b68:;
+  v116 = (uintptr_t)0;
+  v118 = &((main__mod_ast_fn_Expr*)v0)->list;
+  v117 = *(oc_vec**)v118;
+  v119 = v117->len;
+  v120 = v116;
+  goto b71;
+b70:;
+  v130 = (main__mod_ast_fn_ExprTag)16;
+  v131 = (v25 == v130);
+  if (v131) {
+    goto b78;
+  } else {
+    goto b80;
   }
 b71:;
-  v125 = false;
-  v126 = (int32_t)0;
-  v127 = (int32_t)0;
-  v128 = (int32_t)0;
-  v129.file = v126;
-  v129.start = v127;
-  v129.end = v128;
-  v130 = (main__mod_lsp_fn_SpanRef*)oc_alloc(167);
-  v130->found = v125;
-  v130->span = v129;
-  oc_root_pop(&__oc_rf);
-  return v130;
+  v121 = (uintptr_t)1;
+  v122 = (v120 < v119);
+  if (v122) {
+    goto b72;
+  } else {
+    goto b70;
+  }
 b72:;
+  v124 = &((main__mod_ast_fn_Expr*)v0)->list;
+  v123 = *(oc_vec**)v124;
+  if (v120 >= v123->len) oc_bounds_fail();
+  v125 = ((main__mod_ast_fn_Expr**)((char*)v123->data + OC_HEADER_SIZE))[v120];
+  v126 = main__mod_lsp_fn_find_expression_in_expr(v125, v1, v2);
+  v128 = &((main__mod_lsp_fn_SpanRef*)v126)->found;
+  v127 = *(bool*)v128;
+  if (v127) {
+    goto b75;
+  } else {
+    goto b73;
+  }
+b73:;
+  v129 = (uintptr_t)(v120 + v121);
+  v120 = v129;
+  goto b71;
+b75:;
   oc_root_pop(&__oc_rf);
-  return v119;
-b74:;
-  v123 = &((main__mod_ast_fn_Expr*)v0)->b;
-  v122 = *(main__mod_ast_fn_Expr**)v123;
-  v124 = main__mod_lsp_fn_find_expression_in_expr(v122, v1, v2);
+  return v126;
+b78:;
+  v133 = &((main__mod_ast_fn_Expr*)v0)->a;
+  v132 = *(main__mod_ast_fn_Expr**)v133;
+  v134 = main__mod_lsp_fn_find_expression_in_expr(v132, v1, v2);
+  v136 = &((main__mod_lsp_fn_SpanRef*)v134)->found;
+  v135 = *(bool*)v136;
+  if (v135) {
+    goto b81;
+  } else {
+    goto b83;
+  }
+b80:;
+  v140 = false;
+  v141 = (int32_t)0;
+  v142 = (int32_t)0;
+  v143 = (int32_t)0;
+  v144.file = v141;
+  v144.start = v142;
+  v144.end = v143;
+  v145 = (main__mod_lsp_fn_SpanRef*)oc_alloc(167);
+  v145->found = v140;
+  v145->span = v144;
   oc_root_pop(&__oc_rf);
-  return v124;
+  return v145;
+b81:;
+  oc_root_pop(&__oc_rf);
+  return v134;
+b83:;
+  v138 = &((main__mod_ast_fn_Expr*)v0)->b;
+  v137 = *(main__mod_ast_fn_Expr**)v138;
+  v139 = main__mod_lsp_fn_find_expression_in_expr(v137, v1, v2);
+  oc_root_pop(&__oc_rf);
+  return v139;
 }
 
 static oc_str main__mod_lsp_fn_expression_body(oc_str a0) {
@@ -384608,7 +385845,24 @@ static bool main__mod_lint_fn_expr_is_pure(main__mod_ast_fn_Expr* a0) {
   main__mod_ast_fn_Expr* v84;
   main__mod_ast_fn_Expr** v85;
   bool v86;
-  bool v87;
+  main__mod_ast_fn_ExprTag v87;
+  main__mod_ast_fn_ExprTag* v88;
+  main__mod_ast_fn_ExprTag v89;
+  bool v90;
+  main__mod_ast_fn_Expr* v91;
+  main__mod_ast_fn_Expr** v92;
+  bool v93;
+  main__mod_ast_fn_Expr* v94;
+  main__mod_ast_fn_Expr** v95;
+  bool v96;
+  bool v97;
+  bool v98;
+  main__mod_ast_fn_Expr* v99;
+  main__mod_ast_fn_Expr** v100;
+  bool v101;
+  bool v102;
+  bool v103;
+  bool v104;
   memset((void*)&v1, 0, sizeof(v1));
   v2 = 0;
   memset((void*)&v3, 0, sizeof(v3));
@@ -384659,7 +385913,16 @@ static bool main__mod_lint_fn_expr_is_pure(main__mod_ast_fn_Expr* a0) {
   memset((void*)&v82, 0, sizeof(v82));
   v84 = 0;
   v85 = 0;
-  oc_root_entry __oc_roots[51] = {
+  memset((void*)&v87, 0, sizeof(v87));
+  v88 = 0;
+  memset((void*)&v89, 0, sizeof(v89));
+  v91 = 0;
+  v92 = 0;
+  v94 = 0;
+  v95 = 0;
+  v99 = 0;
+  v100 = 0;
+  oc_root_entry __oc_roots[60] = {
     { (void*)&v0, OC_ROOT_REF },
     { (void*)&v1, 510 },
     { (void*)&v2, OC_ROOT_REF },
@@ -384711,9 +385974,18 @@ static bool main__mod_lint_fn_expr_is_pure(main__mod_ast_fn_Expr* a0) {
     { (void*)&v82, 510 },
     { (void*)&v84, OC_ROOT_REF },
     { (void*)&v85, OC_ROOT_REF },
+    { (void*)&v87, 510 },
+    { (void*)&v88, OC_ROOT_REF },
+    { (void*)&v89, 510 },
+    { (void*)&v91, OC_ROOT_REF },
+    { (void*)&v92, OC_ROOT_REF },
+    { (void*)&v94, OC_ROOT_REF },
+    { (void*)&v95, OC_ROOT_REF },
+    { (void*)&v99, OC_ROOT_REF },
+    { (void*)&v100, OC_ROOT_REF },
   };
   oc_root_frame __oc_rf;
-  oc_root_push(&__oc_rf, __oc_roots, 51);
+  oc_root_push(&__oc_rf, __oc_roots, 60);
   v0 = a0;
   v2 = &((main__mod_ast_fn_Expr*)v0)->tag;
   v1 = *(main__mod_ast_fn_ExprTag*)v2;
@@ -384943,9 +386215,57 @@ b40:;
   oc_root_pop(&__oc_rf);
   return v86;
 b42:;
-  v87 = false;
+  v88 = &((main__mod_ast_fn_Expr*)v0)->tag;
+  v87 = *(main__mod_ast_fn_ExprTag*)v88;
+  v89 = (main__mod_ast_fn_ExprTag)21;
+  v90 = (v87 == v89);
+  if (v90) {
+    goto b43;
+  } else {
+    goto b45;
+  }
+b43:;
+  v92 = &((main__mod_ast_fn_Expr*)v0)->a;
+  v91 = *(main__mod_ast_fn_Expr**)v92;
+  v93 = main__mod_lint_fn_expr_is_pure(v91);
+  if (v93) {
+    goto b46;
+  } else {
+    goto b47;
+  }
+b45:;
+  v104 = false;
   oc_root_pop(&__oc_rf);
-  return v87;
+  return v104;
+b46:;
+  v95 = &((main__mod_ast_fn_Expr*)v0)->b;
+  v94 = *(main__mod_ast_fn_Expr**)v95;
+  v96 = main__mod_lint_fn_expr_is_pure(v94);
+  v98 = v96;
+  goto b48;
+b47:;
+  v97 = false;
+  v98 = v97;
+  goto b48;
+b48:;
+  if (v98) {
+    goto b49;
+  } else {
+    goto b50;
+  }
+b49:;
+  v100 = &((main__mod_ast_fn_Expr*)v0)->c;
+  v99 = *(main__mod_ast_fn_Expr**)v100;
+  v101 = main__mod_lint_fn_expr_is_pure(v99);
+  v103 = v101;
+  goto b51;
+b50:;
+  v102 = false;
+  v103 = v102;
+  goto b51;
+b51:;
+  oc_root_pop(&__oc_rf);
+  return v103;
 }
 
 static oc_str main__mod_lint_fn_expr_source(oc_str a0, main__mod_ast_fn_Expr* a1) {
@@ -422937,444 +424257,449 @@ static int32_t main__mod_ir_fn_lower_expr(main__mod_ir_fn_Builder* a0, main__mod
   main__mod_typed_fn_TExprTag* v1244;
   main__mod_typed_fn_TExprTag v1245;
   bool v1246;
-  main__mod_typed_fn_TExpr* v1247;
-  main__mod_typed_fn_TExpr** v1248;
-  int32_t v1249;
-  int32_t v1250;
-  int32_t* v1251;
-  int32_t v1252;
-  main__mod_ir_fn_IrTag v1253;
-  main__mod_ir_fn_Inst* v1254;
-  int32_t* v1255;
+  int32_t v1247;
+  main__mod_typed_fn_TExprTag v1248;
+  main__mod_typed_fn_TExprTag* v1249;
+  main__mod_typed_fn_TExprTag v1250;
+  bool v1251;
+  main__mod_typed_fn_TExpr* v1252;
+  main__mod_typed_fn_TExpr** v1253;
+  int32_t v1254;
+  int32_t v1255;
   int32_t* v1256;
-  int32_t* v1257;
-  int32_t v1258;
-  int32_t* v1259;
-  int v1260;
-  main__mod_typed_fn_TExprTag v1261;
-  main__mod_typed_fn_TExprTag* v1262;
-  main__mod_typed_fn_TExprTag v1263;
-  bool v1264;
-  oc_vec* v1265;
-  oc_vec** v1266;
-  uintptr_t v1267;
-  int64_t v1268;
-  main__mod_consts_fn_CVal* v1269;
-  main__mod_ir_fn_Lowerer* v1270;
-  main__mod_ir_fn_Lowerer** v1271;
-  main__mod_types_fn_TypeStore* v1272;
-  main__mod_types_fn_TypeStore** v1273;
-  int32_t v1274;
-  int32_t v1275;
-  int32_t* v1276;
-  int32_t v1277;
-  main__mod_ir_fn_IrTag v1278;
-  main__mod_ir_fn_Inst* v1279;
-  int32_t* v1280;
+  int32_t v1257;
+  main__mod_ir_fn_IrTag v1258;
+  main__mod_ir_fn_Inst* v1259;
+  int32_t* v1260;
+  int32_t* v1261;
+  int32_t* v1262;
+  int32_t v1263;
+  int32_t* v1264;
+  int v1265;
+  main__mod_typed_fn_TExprTag v1266;
+  main__mod_typed_fn_TExprTag* v1267;
+  main__mod_typed_fn_TExprTag v1268;
+  bool v1269;
+  oc_vec* v1270;
+  oc_vec** v1271;
+  uintptr_t v1272;
+  int64_t v1273;
+  main__mod_consts_fn_CVal* v1274;
+  main__mod_ir_fn_Lowerer* v1275;
+  main__mod_ir_fn_Lowerer** v1276;
+  main__mod_types_fn_TypeStore* v1277;
+  main__mod_types_fn_TypeStore** v1278;
+  int32_t v1279;
+  int32_t v1280;
   int32_t* v1281;
-  int32_t* v1282;
-  int32_t v1283;
-  int32_t* v1284;
-  int v1285;
-  uintptr_t v1286;
-  oc_vec* v1287;
-  oc_vec** v1288;
-  uintptr_t v1289;
-  uintptr_t v1290;
+  int32_t v1282;
+  main__mod_ir_fn_IrTag v1283;
+  main__mod_ir_fn_Inst* v1284;
+  int32_t* v1285;
+  int32_t* v1286;
+  int32_t* v1287;
+  int32_t v1288;
+  int32_t* v1289;
+  int v1290;
   uintptr_t v1291;
-  bool v1292;
-  oc_vec* v1293;
-  oc_vec** v1294;
-  main__mod_typed_fn_TExpr* v1295;
-  int32_t v1296;
-  int64_t v1297;
-  main__mod_consts_fn_CVal* v1298;
-  main__mod_ir_fn_Lowerer* v1299;
-  main__mod_ir_fn_Lowerer** v1300;
-  main__mod_types_fn_TypeStore* v1301;
-  main__mod_types_fn_TypeStore** v1302;
-  int32_t v1303;
-  main__mod_ir_fn_IrTag v1304;
-  main__mod_ir_fn_Inst* v1305;
-  int32_t* v1306;
-  int32_t* v1307;
-  int32_t* v1308;
-  int32_t* v1309;
-  int32_t v1310;
+  oc_vec* v1292;
+  oc_vec** v1293;
+  uintptr_t v1294;
+  uintptr_t v1295;
+  uintptr_t v1296;
+  bool v1297;
+  oc_vec* v1298;
+  oc_vec** v1299;
+  main__mod_typed_fn_TExpr* v1300;
+  int32_t v1301;
+  int64_t v1302;
+  main__mod_consts_fn_CVal* v1303;
+  main__mod_ir_fn_Lowerer* v1304;
+  main__mod_ir_fn_Lowerer** v1305;
+  main__mod_types_fn_TypeStore* v1306;
+  main__mod_types_fn_TypeStore** v1307;
+  int32_t v1308;
+  main__mod_ir_fn_IrTag v1309;
+  main__mod_ir_fn_Inst* v1310;
   int32_t* v1311;
-  int v1312;
-  uintptr_t v1313;
-  main__mod_typed_fn_TExprTag v1314;
-  main__mod_typed_fn_TExprTag* v1315;
-  main__mod_typed_fn_TExprTag v1316;
-  bool v1317;
-  main__mod_typed_fn_TExpr* v1318;
-  main__mod_typed_fn_TExpr** v1319;
-  int32_t v1320;
-  main__mod_typed_fn_TExpr* v1321;
-  main__mod_typed_fn_TExpr** v1322;
-  int32_t v1323;
-  main__mod_ir_fn_IrTag v1324;
-  main__mod_ir_fn_Inst* v1325;
-  int32_t* v1326;
-  int32_t* v1327;
-  int32_t* v1328;
-  int32_t v1329;
-  int32_t* v1330;
-  int v1331;
-  main__mod_consts_fn_CVal* v1332;
-  main__mod_ir_fn_Lowerer* v1333;
-  main__mod_ir_fn_Lowerer** v1334;
-  main__mod_types_fn_TypeStore* v1335;
-  main__mod_types_fn_TypeStore** v1336;
-  int32_t v1337;
-  int32_t v1338;
-  main__mod_typed_fn_TExprTag v1339;
-  main__mod_typed_fn_TExprTag* v1340;
-  main__mod_typed_fn_TExprTag v1341;
-  bool v1342;
-  main__mod_typed_fn_TExpr* v1343;
-  main__mod_typed_fn_TExpr** v1344;
-  int32_t v1345;
-  int32_t v1346;
-  int32_t* v1347;
-  int32_t v1348;
-  main__mod_ir_fn_IrTag v1349;
-  main__mod_ir_fn_Inst* v1350;
-  int32_t* v1351;
+  int32_t* v1312;
+  int32_t* v1313;
+  int32_t* v1314;
+  int32_t v1315;
+  int32_t* v1316;
+  int v1317;
+  uintptr_t v1318;
+  main__mod_typed_fn_TExprTag v1319;
+  main__mod_typed_fn_TExprTag* v1320;
+  main__mod_typed_fn_TExprTag v1321;
+  bool v1322;
+  main__mod_typed_fn_TExpr* v1323;
+  main__mod_typed_fn_TExpr** v1324;
+  int32_t v1325;
+  main__mod_typed_fn_TExpr* v1326;
+  main__mod_typed_fn_TExpr** v1327;
+  int32_t v1328;
+  main__mod_ir_fn_IrTag v1329;
+  main__mod_ir_fn_Inst* v1330;
+  int32_t* v1331;
+  int32_t* v1332;
+  int32_t* v1333;
+  int32_t v1334;
+  int32_t* v1335;
+  int v1336;
+  main__mod_consts_fn_CVal* v1337;
+  main__mod_ir_fn_Lowerer* v1338;
+  main__mod_ir_fn_Lowerer** v1339;
+  main__mod_types_fn_TypeStore* v1340;
+  main__mod_types_fn_TypeStore** v1341;
+  int32_t v1342;
+  int32_t v1343;
+  main__mod_typed_fn_TExprTag v1344;
+  main__mod_typed_fn_TExprTag* v1345;
+  main__mod_typed_fn_TExprTag v1346;
+  bool v1347;
+  main__mod_typed_fn_TExpr* v1348;
+  main__mod_typed_fn_TExpr** v1349;
+  int32_t v1350;
+  int32_t v1351;
   int32_t* v1352;
-  int32_t* v1353;
-  int32_t v1354;
-  int32_t* v1355;
-  int v1356;
-  main__mod_typed_fn_TExprTag v1357;
-  main__mod_typed_fn_TExprTag* v1358;
-  main__mod_typed_fn_TExprTag v1359;
-  bool v1360;
-  main__mod_typed_fn_TExpr* v1361;
-  main__mod_typed_fn_TExpr** v1362;
-  int32_t v1363;
-  int32_t v1364;
-  int32_t* v1365;
-  int32_t v1366;
-  main__mod_ir_fn_IrTag v1367;
-  int v1368;
-  main__mod_typed_fn_TExprTag v1369;
-  main__mod_typed_fn_TExprTag* v1370;
-  main__mod_typed_fn_TExprTag v1371;
-  bool v1372;
-  main__mod_typed_fn_TExpr* v1373;
-  main__mod_typed_fn_TExpr** v1374;
-  int32_t v1375;
-  main__mod_typed_fn_TExpr* v1376;
-  main__mod_typed_fn_TExpr** v1377;
-  int32_t v1378;
-  int32_t v1379;
-  int32_t* v1380;
-  int32_t v1381;
-  main__mod_ir_fn_IrTag v1382;
-  main__mod_ir_fn_Inst* v1383;
-  int32_t* v1384;
+  int32_t v1353;
+  main__mod_ir_fn_IrTag v1354;
+  main__mod_ir_fn_Inst* v1355;
+  int32_t* v1356;
+  int32_t* v1357;
+  int32_t* v1358;
+  int32_t v1359;
+  int32_t* v1360;
+  int v1361;
+  main__mod_typed_fn_TExprTag v1362;
+  main__mod_typed_fn_TExprTag* v1363;
+  main__mod_typed_fn_TExprTag v1364;
+  bool v1365;
+  main__mod_typed_fn_TExpr* v1366;
+  main__mod_typed_fn_TExpr** v1367;
+  int32_t v1368;
+  int32_t v1369;
+  int32_t* v1370;
+  int32_t v1371;
+  main__mod_ir_fn_IrTag v1372;
+  int v1373;
+  main__mod_typed_fn_TExprTag v1374;
+  main__mod_typed_fn_TExprTag* v1375;
+  main__mod_typed_fn_TExprTag v1376;
+  bool v1377;
+  main__mod_typed_fn_TExpr* v1378;
+  main__mod_typed_fn_TExpr** v1379;
+  int32_t v1380;
+  main__mod_typed_fn_TExpr* v1381;
+  main__mod_typed_fn_TExpr** v1382;
+  int32_t v1383;
+  int32_t v1384;
   int32_t* v1385;
-  int32_t* v1386;
-  int32_t* v1387;
-  int32_t v1388;
+  int32_t v1386;
+  main__mod_ir_fn_IrTag v1387;
+  main__mod_ir_fn_Inst* v1388;
   int32_t* v1389;
-  int v1390;
-  main__mod_typed_fn_TExprTag v1391;
-  main__mod_typed_fn_TExprTag* v1392;
-  main__mod_typed_fn_TExprTag v1393;
-  bool v1394;
-  main__mod_typed_fn_TExpr* v1395;
-  main__mod_typed_fn_TExpr** v1396;
-  int32_t v1397;
-  main__mod_typed_fn_TExpr* v1398;
-  main__mod_typed_fn_TExpr** v1399;
-  int32_t v1400;
-  oc_vec* v1401;
-  oc_vec** v1402;
-  uintptr_t v1403;
-  main__mod_typed_fn_TExpr* v1404;
+  int32_t* v1390;
+  int32_t* v1391;
+  int32_t* v1392;
+  int32_t v1393;
+  int32_t* v1394;
+  int v1395;
+  main__mod_typed_fn_TExprTag v1396;
+  main__mod_typed_fn_TExprTag* v1397;
+  main__mod_typed_fn_TExprTag v1398;
+  bool v1399;
+  main__mod_typed_fn_TExpr* v1400;
+  main__mod_typed_fn_TExpr** v1401;
+  int32_t v1402;
+  main__mod_typed_fn_TExpr* v1403;
+  main__mod_typed_fn_TExpr** v1404;
   int32_t v1405;
-  main__mod_ir_fn_IrTag v1406;
-  main__mod_ir_fn_Inst* v1407;
-  int32_t* v1408;
-  int32_t* v1409;
-  int32_t* v1410;
-  int32_t* v1411;
-  int32_t v1412;
+  oc_vec* v1406;
+  oc_vec** v1407;
+  uintptr_t v1408;
+  main__mod_typed_fn_TExpr* v1409;
+  int32_t v1410;
+  main__mod_ir_fn_IrTag v1411;
+  main__mod_ir_fn_Inst* v1412;
   int32_t* v1413;
-  int v1414;
-  main__mod_consts_fn_CVal* v1415;
-  main__mod_ir_fn_Lowerer* v1416;
-  main__mod_ir_fn_Lowerer** v1417;
-  main__mod_types_fn_TypeStore* v1418;
-  main__mod_types_fn_TypeStore** v1419;
-  int32_t v1420;
-  int32_t v1421;
-  main__mod_typed_fn_TExprTag v1422;
-  main__mod_typed_fn_TExprTag* v1423;
-  main__mod_typed_fn_TExprTag v1424;
-  bool v1425;
-  main__mod_typed_fn_TExpr* v1426;
-  main__mod_typed_fn_TExpr** v1427;
-  int32_t v1428;
-  main__mod_ir_fn_IrTag v1429;
-  main__mod_ir_fn_Inst* v1430;
-  int32_t* v1431;
-  int v1432;
-  main__mod_consts_fn_CVal* v1433;
-  main__mod_ir_fn_Lowerer* v1434;
-  main__mod_ir_fn_Lowerer** v1435;
-  main__mod_types_fn_TypeStore* v1436;
-  main__mod_types_fn_TypeStore** v1437;
-  int32_t v1438;
-  int32_t v1439;
-  main__mod_typed_fn_TExprTag v1440;
-  main__mod_typed_fn_TExprTag* v1441;
-  main__mod_typed_fn_TExprTag v1442;
-  bool v1443;
+  int32_t* v1414;
+  int32_t* v1415;
+  int32_t* v1416;
+  int32_t v1417;
+  int32_t* v1418;
+  int v1419;
+  main__mod_consts_fn_CVal* v1420;
+  main__mod_ir_fn_Lowerer* v1421;
+  main__mod_ir_fn_Lowerer** v1422;
+  main__mod_types_fn_TypeStore* v1423;
+  main__mod_types_fn_TypeStore** v1424;
+  int32_t v1425;
+  int32_t v1426;
+  main__mod_typed_fn_TExprTag v1427;
+  main__mod_typed_fn_TExprTag* v1428;
+  main__mod_typed_fn_TExprTag v1429;
+  bool v1430;
+  main__mod_typed_fn_TExpr* v1431;
+  main__mod_typed_fn_TExpr** v1432;
+  int32_t v1433;
+  main__mod_ir_fn_IrTag v1434;
+  main__mod_ir_fn_Inst* v1435;
+  int32_t* v1436;
+  int v1437;
+  main__mod_consts_fn_CVal* v1438;
+  main__mod_ir_fn_Lowerer* v1439;
+  main__mod_ir_fn_Lowerer** v1440;
+  main__mod_types_fn_TypeStore* v1441;
+  main__mod_types_fn_TypeStore** v1442;
+  int32_t v1443;
   int32_t v1444;
-  int32_t* v1445;
-  int32_t v1446;
-  main__mod_ir_fn_IrTag v1447;
-  main__mod_ir_fn_Inst* v1448;
-  int32_t* v1449;
+  main__mod_typed_fn_TExprTag v1445;
+  main__mod_typed_fn_TExprTag* v1446;
+  main__mod_typed_fn_TExprTag v1447;
+  bool v1448;
+  int32_t v1449;
   int32_t* v1450;
   int32_t v1451;
-  int32_t* v1452;
-  int v1453;
-  main__mod_ir_fn_Lowerer* v1454;
-  main__mod_ir_fn_Lowerer** v1455;
-  main__mod_types_fn_TypeStore* v1456;
-  main__mod_types_fn_TypeStore** v1457;
-  int32_t v1458;
-  int32_t* v1459;
-  main__mod_types_fn_TyNode* v1460;
-  int32_t v1461;
-  int32_t* v1462;
-  uintptr_t v1463;
-  oc_vec* v1464;
-  oc_vec** v1465;
-  uintptr_t v1466;
-  uintptr_t v1467;
+  main__mod_ir_fn_IrTag v1452;
+  main__mod_ir_fn_Inst* v1453;
+  int32_t* v1454;
+  int32_t* v1455;
+  int32_t v1456;
+  int32_t* v1457;
+  int v1458;
+  main__mod_ir_fn_Lowerer* v1459;
+  main__mod_ir_fn_Lowerer** v1460;
+  main__mod_types_fn_TypeStore* v1461;
+  main__mod_types_fn_TypeStore** v1462;
+  int32_t v1463;
+  int32_t* v1464;
+  main__mod_types_fn_TyNode* v1465;
+  int32_t v1466;
+  int32_t* v1467;
   uintptr_t v1468;
-  bool v1469;
-  oc_vec* v1470;
-  oc_vec** v1471;
-  main__mod_typed_fn_TExpr* v1472;
-  int32_t v1473;
-  int64_t v1474;
-  main__mod_consts_fn_CVal* v1475;
-  main__mod_ir_fn_Lowerer* v1476;
-  main__mod_ir_fn_Lowerer** v1477;
-  main__mod_types_fn_TypeStore* v1478;
-  main__mod_types_fn_TypeStore** v1479;
-  int32_t v1480;
+  oc_vec* v1469;
+  oc_vec** v1470;
+  uintptr_t v1471;
+  uintptr_t v1472;
+  uintptr_t v1473;
+  bool v1474;
+  oc_vec* v1475;
+  oc_vec** v1476;
+  main__mod_typed_fn_TExpr* v1477;
+  int32_t v1478;
+  int64_t v1479;
+  main__mod_consts_fn_CVal* v1480;
   main__mod_ir_fn_Lowerer* v1481;
   main__mod_ir_fn_Lowerer** v1482;
   main__mod_types_fn_TypeStore* v1483;
   main__mod_types_fn_TypeStore** v1484;
   int32_t v1485;
-  int32_t v1486;
-  main__mod_ir_fn_IrTag v1487;
-  main__mod_ir_fn_Inst* v1488;
-  int32_t* v1489;
-  int32_t* v1490;
-  int32_t* v1491;
-  int32_t* v1492;
-  int v1493;
-  main__mod_ir_fn_IrTag v1494;
-  main__mod_ir_fn_Inst* v1495;
+  main__mod_ir_fn_Lowerer* v1486;
+  main__mod_ir_fn_Lowerer** v1487;
+  main__mod_types_fn_TypeStore* v1488;
+  main__mod_types_fn_TypeStore** v1489;
+  int32_t v1490;
+  int32_t v1491;
+  main__mod_ir_fn_IrTag v1492;
+  main__mod_ir_fn_Inst* v1493;
+  int32_t* v1494;
+  int32_t* v1495;
   int32_t* v1496;
   int32_t* v1497;
-  int32_t* v1498;
-  int v1499;
-  uintptr_t v1500;
-  main__mod_typed_fn_TExprTag v1501;
-  main__mod_typed_fn_TExprTag* v1502;
-  main__mod_typed_fn_TExprTag v1503;
-  bool v1504;
-  main__mod_typed_fn_TExpr* v1505;
-  main__mod_typed_fn_TExpr** v1506;
-  int32_t v1507;
-  int32_t* v1508;
-  int32_t v1509;
-  main__mod_typed_fn_TExprTag v1510;
-  main__mod_typed_fn_TExprTag* v1511;
-  main__mod_typed_fn_TExprTag v1512;
-  bool v1513;
-  main__mod_typed_fn_TExpr* v1514;
-  main__mod_typed_fn_TExpr** v1515;
-  int32_t v1516;
-  int32_t v1517;
-  int32_t* v1518;
-  main__mod_ir_fn_Lowerer* v1519;
-  main__mod_ir_fn_Lowerer** v1520;
-  main__mod_types_fn_TypeStore* v1521;
-  main__mod_types_fn_TypeStore** v1522;
-  int32_t v1523;
-  bool v1524;
-  main__mod_ir_fn_IrTag v1525;
-  main__mod_ir_fn_Inst* v1526;
-  int32_t* v1527;
-  int32_t* v1528;
-  main__mod_ir_fn_Lowerer* v1529;
-  main__mod_ir_fn_Lowerer** v1530;
-  main__mod_types_fn_TypeStore* v1531;
-  main__mod_types_fn_TypeStore** v1532;
-  int32_t v1533;
-  int v1534;
-  main__mod_consts_fn_CVal* v1535;
-  main__mod_ir_fn_Lowerer* v1536;
-  main__mod_ir_fn_Lowerer** v1537;
-  main__mod_types_fn_TypeStore* v1538;
-  main__mod_types_fn_TypeStore** v1539;
-  int32_t v1540;
-  int32_t v1541;
-  int32_t v1542;
-  int32_t* v1543;
-  int32_t v1544;
-  main__mod_ir_fn_IrTag v1545;
-  main__mod_ir_fn_Inst* v1546;
-  int32_t* v1547;
+  int v1498;
+  main__mod_ir_fn_IrTag v1499;
+  main__mod_ir_fn_Inst* v1500;
+  int32_t* v1501;
+  int32_t* v1502;
+  int32_t* v1503;
+  int v1504;
+  uintptr_t v1505;
+  main__mod_typed_fn_TExprTag v1506;
+  main__mod_typed_fn_TExprTag* v1507;
+  main__mod_typed_fn_TExprTag v1508;
+  bool v1509;
+  main__mod_typed_fn_TExpr* v1510;
+  main__mod_typed_fn_TExpr** v1511;
+  int32_t v1512;
+  int32_t* v1513;
+  int32_t v1514;
+  main__mod_typed_fn_TExprTag v1515;
+  main__mod_typed_fn_TExprTag* v1516;
+  main__mod_typed_fn_TExprTag v1517;
+  bool v1518;
+  main__mod_typed_fn_TExpr* v1519;
+  main__mod_typed_fn_TExpr** v1520;
+  int32_t v1521;
+  int32_t v1522;
+  int32_t* v1523;
+  main__mod_ir_fn_Lowerer* v1524;
+  main__mod_ir_fn_Lowerer** v1525;
+  main__mod_types_fn_TypeStore* v1526;
+  main__mod_types_fn_TypeStore** v1527;
+  int32_t v1528;
+  bool v1529;
+  main__mod_ir_fn_IrTag v1530;
+  main__mod_ir_fn_Inst* v1531;
+  int32_t* v1532;
+  int32_t* v1533;
+  main__mod_ir_fn_Lowerer* v1534;
+  main__mod_ir_fn_Lowerer** v1535;
+  main__mod_types_fn_TypeStore* v1536;
+  main__mod_types_fn_TypeStore** v1537;
+  int32_t v1538;
+  int v1539;
+  main__mod_consts_fn_CVal* v1540;
+  main__mod_ir_fn_Lowerer* v1541;
+  main__mod_ir_fn_Lowerer** v1542;
+  main__mod_types_fn_TypeStore* v1543;
+  main__mod_types_fn_TypeStore** v1544;
+  int32_t v1545;
+  int32_t v1546;
+  int32_t v1547;
   int32_t* v1548;
-  int32_t* v1549;
-  int32_t v1550;
-  int32_t* v1551;
-  int v1552;
-  main__mod_typed_fn_TExprTag v1553;
-  main__mod_typed_fn_TExprTag* v1554;
-  main__mod_typed_fn_TExprTag v1555;
-  bool v1556;
-  main__mod_consts_fn_CVal* v1557;
-  main__mod_ir_fn_Lowerer* v1558;
-  main__mod_ir_fn_Lowerer** v1559;
-  main__mod_types_fn_TypeStore* v1560;
-  main__mod_types_fn_TypeStore** v1561;
-  int32_t v1562;
-  int32_t v1563;
-  main__mod_typed_fn_TExprTag v1564;
-  main__mod_typed_fn_TExprTag* v1565;
-  main__mod_typed_fn_TExprTag v1566;
-  bool v1567;
-  main__mod_typed_fn_TExpr* v1568;
-  main__mod_typed_fn_TExpr** v1569;
-  int32_t v1570;
-  int32_t v1571;
-  int32_t* v1572;
-  int32_t v1573;
-  main__mod_ir_fn_IrTag v1574;
-  main__mod_ir_fn_Inst* v1575;
-  int32_t* v1576;
+  int32_t v1549;
+  main__mod_ir_fn_IrTag v1550;
+  main__mod_ir_fn_Inst* v1551;
+  int32_t* v1552;
+  int32_t* v1553;
+  int32_t* v1554;
+  int32_t v1555;
+  int32_t* v1556;
+  int v1557;
+  main__mod_typed_fn_TExprTag v1558;
+  main__mod_typed_fn_TExprTag* v1559;
+  main__mod_typed_fn_TExprTag v1560;
+  bool v1561;
+  main__mod_consts_fn_CVal* v1562;
+  main__mod_ir_fn_Lowerer* v1563;
+  main__mod_ir_fn_Lowerer** v1564;
+  main__mod_types_fn_TypeStore* v1565;
+  main__mod_types_fn_TypeStore** v1566;
+  int32_t v1567;
+  int32_t v1568;
+  main__mod_typed_fn_TExprTag v1569;
+  main__mod_typed_fn_TExprTag* v1570;
+  main__mod_typed_fn_TExprTag v1571;
+  bool v1572;
+  main__mod_typed_fn_TExpr* v1573;
+  main__mod_typed_fn_TExpr** v1574;
+  int32_t v1575;
+  int32_t v1576;
   int32_t* v1577;
-  int32_t* v1578;
-  main__mod_typed_fn_TExpr* v1579;
-  main__mod_typed_fn_TExpr** v1580;
-  int32_t v1581;
+  int32_t v1578;
+  main__mod_ir_fn_IrTag v1579;
+  main__mod_ir_fn_Inst* v1580;
+  int32_t* v1581;
   int32_t* v1582;
   int32_t* v1583;
-  int32_t v1584;
-  int32_t* v1585;
-  int v1586;
-  main__mod_typed_fn_TExprTag v1587;
-  main__mod_typed_fn_TExprTag* v1588;
-  main__mod_typed_fn_TExprTag v1589;
-  bool v1590;
-  uintptr_t v1591;
-  oc_vec* v1592;
-  uintptr_t v1593;
-  oc_vec* v1594;
-  oc_vec** v1595;
+  main__mod_typed_fn_TExpr* v1584;
+  main__mod_typed_fn_TExpr** v1585;
+  int32_t v1586;
+  int32_t* v1587;
+  int32_t* v1588;
+  int32_t v1589;
+  int32_t* v1590;
+  int v1591;
+  main__mod_typed_fn_TExprTag v1592;
+  main__mod_typed_fn_TExprTag* v1593;
+  main__mod_typed_fn_TExprTag v1594;
+  bool v1595;
   uintptr_t v1596;
-  uintptr_t v1597;
+  oc_vec* v1597;
   uintptr_t v1598;
-  bool v1599;
-  oc_vec* v1600;
-  oc_vec** v1601;
-  main__mod_typed_fn_TExpr* v1602;
-  int32_t v1603;
-  int v1604;
-  uintptr_t v1605;
-  int32_t v1606;
-  int32_t* v1607;
+  oc_vec* v1599;
+  oc_vec** v1600;
+  uintptr_t v1601;
+  uintptr_t v1602;
+  uintptr_t v1603;
+  bool v1604;
+  oc_vec* v1605;
+  oc_vec** v1606;
+  main__mod_typed_fn_TExpr* v1607;
   int32_t v1608;
-  main__mod_ir_fn_IrTag v1609;
-  main__mod_ir_fn_Inst* v1610;
-  int32_t* v1611;
+  int v1609;
+  uintptr_t v1610;
+  int32_t v1611;
   int32_t* v1612;
   int32_t v1613;
-  int32_t* v1614;
-  oc_vec** v1615;
-  int v1616;
-  main__mod_typed_fn_TExprTag v1617;
-  main__mod_typed_fn_TExprTag* v1618;
-  main__mod_typed_fn_TExprTag v1619;
-  bool v1620;
-  uintptr_t v1621;
-  oc_vec* v1622;
-  uintptr_t v1623;
-  oc_vec* v1624;
-  oc_vec** v1625;
+  main__mod_ir_fn_IrTag v1614;
+  main__mod_ir_fn_Inst* v1615;
+  int32_t* v1616;
+  int32_t* v1617;
+  int32_t v1618;
+  int32_t* v1619;
+  oc_vec** v1620;
+  int v1621;
+  main__mod_typed_fn_TExprTag v1622;
+  main__mod_typed_fn_TExprTag* v1623;
+  main__mod_typed_fn_TExprTag v1624;
+  bool v1625;
   uintptr_t v1626;
-  uintptr_t v1627;
+  oc_vec* v1627;
   uintptr_t v1628;
-  bool v1629;
-  oc_vec* v1630;
-  oc_vec** v1631;
-  main__mod_typed_fn_TExpr* v1632;
-  int32_t v1633;
-  int v1634;
-  uintptr_t v1635;
-  int32_t v1636;
-  int32_t* v1637;
+  oc_vec* v1629;
+  oc_vec** v1630;
+  uintptr_t v1631;
+  uintptr_t v1632;
+  uintptr_t v1633;
+  bool v1634;
+  oc_vec* v1635;
+  oc_vec** v1636;
+  main__mod_typed_fn_TExpr* v1637;
   int32_t v1638;
-  main__mod_ir_fn_IrTag v1639;
-  main__mod_ir_fn_Inst* v1640;
-  int32_t* v1641;
+  int v1639;
+  uintptr_t v1640;
+  int32_t v1641;
   int32_t* v1642;
   int32_t v1643;
-  int32_t* v1644;
-  oc_vec** v1645;
-  int v1646;
-  main__mod_typed_fn_TExprTag v1647;
-  main__mod_typed_fn_TExprTag* v1648;
-  main__mod_typed_fn_TExprTag v1649;
-  bool v1650;
-  main__mod_typed_fn_TExpr* v1651;
-  main__mod_typed_fn_TExpr** v1652;
-  int32_t v1653;
-  int32_t v1654;
-  int32_t* v1655;
-  int32_t v1656;
-  main__mod_ir_fn_IrTag v1657;
-  main__mod_ir_fn_Inst* v1658;
-  int32_t* v1659;
+  main__mod_ir_fn_IrTag v1644;
+  main__mod_ir_fn_Inst* v1645;
+  int32_t* v1646;
+  int32_t* v1647;
+  int32_t v1648;
+  int32_t* v1649;
+  oc_vec** v1650;
+  int v1651;
+  main__mod_typed_fn_TExprTag v1652;
+  main__mod_typed_fn_TExprTag* v1653;
+  main__mod_typed_fn_TExprTag v1654;
+  bool v1655;
+  main__mod_typed_fn_TExpr* v1656;
+  main__mod_typed_fn_TExpr** v1657;
+  int32_t v1658;
+  int32_t v1659;
   int32_t* v1660;
-  int32_t* v1661;
-  int32_t v1662;
-  int32_t* v1663;
-  int v1664;
-  int32_t v1665;
+  int32_t v1661;
+  main__mod_ir_fn_IrTag v1662;
+  main__mod_ir_fn_Inst* v1663;
+  int32_t* v1664;
+  int32_t* v1665;
   int32_t* v1666;
   int32_t v1667;
-  int32_t v1668;
-  main__mod_types_fn_IntKind v1669;
+  int32_t* v1668;
+  int v1669;
   int32_t v1670;
-  main__mod_types_fn_IntKind v1671;
+  int32_t* v1671;
   int32_t v1672;
-  main__mod_types_fn_IntKind v1673;
-  int32_t v1674;
-  main__mod_types_fn_IntKind v1675;
-  int32_t v1676;
-  main__mod_types_fn_IntKind v1677;
-  int32_t v1678;
-  main__mod_types_fn_IntKind v1679;
-  int32_t v1680;
-  main__mod_types_fn_IntKind v1681;
-  int32_t v1682;
-  main__mod_types_fn_IntKind v1683;
-  int32_t v1684;
+  int32_t v1673;
+  main__mod_types_fn_IntKind v1674;
+  int32_t v1675;
+  main__mod_types_fn_IntKind v1676;
+  int32_t v1677;
+  main__mod_types_fn_IntKind v1678;
+  int32_t v1679;
+  main__mod_types_fn_IntKind v1680;
+  int32_t v1681;
+  main__mod_types_fn_IntKind v1682;
+  int32_t v1683;
+  main__mod_types_fn_IntKind v1684;
+  int32_t v1685;
+  main__mod_types_fn_IntKind v1686;
+  int32_t v1687;
+  main__mod_types_fn_IntKind v1688;
+  int32_t v1689;
   v2 = 0;
   v3 = 0;
   v4 = 0;
@@ -424204,291 +425529,294 @@ static int32_t main__mod_ir_fn_lower_expr(main__mod_ir_fn_Builder* a0, main__mod
   memset((void*)&v1243, 0, sizeof(v1243));
   v1244 = 0;
   memset((void*)&v1245, 0, sizeof(v1245));
-  v1247 = 0;
-  v1248 = 0;
-  v1251 = 0;
-  memset((void*)&v1253, 0, sizeof(v1253));
-  v1254 = 0;
-  v1255 = 0;
+  memset((void*)&v1248, 0, sizeof(v1248));
+  v1249 = 0;
+  memset((void*)&v1250, 0, sizeof(v1250));
+  v1252 = 0;
+  v1253 = 0;
   v1256 = 0;
-  v1257 = 0;
+  memset((void*)&v1258, 0, sizeof(v1258));
   v1259 = 0;
-  memset((void*)&v1261, 0, sizeof(v1261));
+  v1260 = 0;
+  v1261 = 0;
   v1262 = 0;
-  memset((void*)&v1263, 0, sizeof(v1263));
-  v1265 = 0;
-  v1266 = 0;
-  v1269 = 0;
+  v1264 = 0;
+  memset((void*)&v1266, 0, sizeof(v1266));
+  v1267 = 0;
+  memset((void*)&v1268, 0, sizeof(v1268));
   v1270 = 0;
   v1271 = 0;
-  v1272 = 0;
-  v1273 = 0;
+  v1274 = 0;
+  v1275 = 0;
   v1276 = 0;
-  memset((void*)&v1278, 0, sizeof(v1278));
-  v1279 = 0;
-  v1280 = 0;
+  v1277 = 0;
+  v1278 = 0;
   v1281 = 0;
-  v1282 = 0;
+  memset((void*)&v1283, 0, sizeof(v1283));
   v1284 = 0;
+  v1285 = 0;
+  v1286 = 0;
   v1287 = 0;
-  v1288 = 0;
+  v1289 = 0;
+  v1292 = 0;
   v1293 = 0;
-  v1294 = 0;
-  v1295 = 0;
   v1298 = 0;
   v1299 = 0;
   v1300 = 0;
-  v1301 = 0;
-  v1302 = 0;
-  memset((void*)&v1304, 0, sizeof(v1304));
+  v1303 = 0;
+  v1304 = 0;
   v1305 = 0;
   v1306 = 0;
   v1307 = 0;
-  v1308 = 0;
-  v1309 = 0;
+  memset((void*)&v1309, 0, sizeof(v1309));
+  v1310 = 0;
   v1311 = 0;
-  memset((void*)&v1314, 0, sizeof(v1314));
-  v1315 = 0;
-  memset((void*)&v1316, 0, sizeof(v1316));
-  v1318 = 0;
-  v1319 = 0;
-  v1321 = 0;
-  v1322 = 0;
-  memset((void*)&v1324, 0, sizeof(v1324));
-  v1325 = 0;
+  v1312 = 0;
+  v1313 = 0;
+  v1314 = 0;
+  v1316 = 0;
+  memset((void*)&v1319, 0, sizeof(v1319));
+  v1320 = 0;
+  memset((void*)&v1321, 0, sizeof(v1321));
+  v1323 = 0;
+  v1324 = 0;
   v1326 = 0;
   v1327 = 0;
-  v1328 = 0;
+  memset((void*)&v1329, 0, sizeof(v1329));
   v1330 = 0;
+  v1331 = 0;
   v1332 = 0;
   v1333 = 0;
-  v1334 = 0;
   v1335 = 0;
-  v1336 = 0;
-  memset((void*)&v1339, 0, sizeof(v1339));
+  v1337 = 0;
+  v1338 = 0;
+  v1339 = 0;
   v1340 = 0;
-  memset((void*)&v1341, 0, sizeof(v1341));
-  v1343 = 0;
-  v1344 = 0;
-  v1347 = 0;
-  memset((void*)&v1349, 0, sizeof(v1349));
-  v1350 = 0;
-  v1351 = 0;
+  v1341 = 0;
+  memset((void*)&v1344, 0, sizeof(v1344));
+  v1345 = 0;
+  memset((void*)&v1346, 0, sizeof(v1346));
+  v1348 = 0;
+  v1349 = 0;
   v1352 = 0;
-  v1353 = 0;
+  memset((void*)&v1354, 0, sizeof(v1354));
   v1355 = 0;
-  memset((void*)&v1357, 0, sizeof(v1357));
+  v1356 = 0;
+  v1357 = 0;
   v1358 = 0;
-  memset((void*)&v1359, 0, sizeof(v1359));
-  v1361 = 0;
-  v1362 = 0;
-  v1365 = 0;
-  memset((void*)&v1367, 0, sizeof(v1367));
-  memset((void*)&v1369, 0, sizeof(v1369));
+  v1360 = 0;
+  memset((void*)&v1362, 0, sizeof(v1362));
+  v1363 = 0;
+  memset((void*)&v1364, 0, sizeof(v1364));
+  v1366 = 0;
+  v1367 = 0;
   v1370 = 0;
-  memset((void*)&v1371, 0, sizeof(v1371));
-  v1373 = 0;
-  v1374 = 0;
-  v1376 = 0;
-  v1377 = 0;
-  v1380 = 0;
-  memset((void*)&v1382, 0, sizeof(v1382));
-  v1383 = 0;
-  v1384 = 0;
+  memset((void*)&v1372, 0, sizeof(v1372));
+  memset((void*)&v1374, 0, sizeof(v1374));
+  v1375 = 0;
+  memset((void*)&v1376, 0, sizeof(v1376));
+  v1378 = 0;
+  v1379 = 0;
+  v1381 = 0;
+  v1382 = 0;
   v1385 = 0;
-  v1386 = 0;
-  v1387 = 0;
+  memset((void*)&v1387, 0, sizeof(v1387));
+  v1388 = 0;
   v1389 = 0;
-  memset((void*)&v1391, 0, sizeof(v1391));
+  v1390 = 0;
+  v1391 = 0;
   v1392 = 0;
-  memset((void*)&v1393, 0, sizeof(v1393));
-  v1395 = 0;
-  v1396 = 0;
-  v1398 = 0;
-  v1399 = 0;
+  v1394 = 0;
+  memset((void*)&v1396, 0, sizeof(v1396));
+  v1397 = 0;
+  memset((void*)&v1398, 0, sizeof(v1398));
+  v1400 = 0;
   v1401 = 0;
-  v1402 = 0;
+  v1403 = 0;
   v1404 = 0;
-  memset((void*)&v1406, 0, sizeof(v1406));
+  v1406 = 0;
   v1407 = 0;
-  v1408 = 0;
   v1409 = 0;
-  v1410 = 0;
-  v1411 = 0;
+  memset((void*)&v1411, 0, sizeof(v1411));
+  v1412 = 0;
   v1413 = 0;
+  v1414 = 0;
   v1415 = 0;
   v1416 = 0;
-  v1417 = 0;
   v1418 = 0;
-  v1419 = 0;
-  memset((void*)&v1422, 0, sizeof(v1422));
+  v1420 = 0;
+  v1421 = 0;
+  v1422 = 0;
   v1423 = 0;
-  memset((void*)&v1424, 0, sizeof(v1424));
-  v1426 = 0;
-  v1427 = 0;
+  v1424 = 0;
+  memset((void*)&v1427, 0, sizeof(v1427));
+  v1428 = 0;
   memset((void*)&v1429, 0, sizeof(v1429));
-  v1430 = 0;
   v1431 = 0;
-  v1433 = 0;
-  v1434 = 0;
+  v1432 = 0;
+  memset((void*)&v1434, 0, sizeof(v1434));
   v1435 = 0;
   v1436 = 0;
-  v1437 = 0;
-  memset((void*)&v1440, 0, sizeof(v1440));
+  v1438 = 0;
+  v1439 = 0;
+  v1440 = 0;
   v1441 = 0;
-  memset((void*)&v1442, 0, sizeof(v1442));
-  v1445 = 0;
+  v1442 = 0;
+  memset((void*)&v1445, 0, sizeof(v1445));
+  v1446 = 0;
   memset((void*)&v1447, 0, sizeof(v1447));
-  v1448 = 0;
-  v1449 = 0;
   v1450 = 0;
-  v1452 = 0;
+  memset((void*)&v1452, 0, sizeof(v1452));
+  v1453 = 0;
   v1454 = 0;
   v1455 = 0;
-  v1456 = 0;
   v1457 = 0;
   v1459 = 0;
   v1460 = 0;
+  v1461 = 0;
   v1462 = 0;
   v1464 = 0;
   v1465 = 0;
+  v1467 = 0;
+  v1469 = 0;
   v1470 = 0;
-  v1471 = 0;
-  v1472 = 0;
   v1475 = 0;
   v1476 = 0;
   v1477 = 0;
-  v1478 = 0;
-  v1479 = 0;
+  v1480 = 0;
   v1481 = 0;
   v1482 = 0;
   v1483 = 0;
   v1484 = 0;
-  memset((void*)&v1487, 0, sizeof(v1487));
+  v1486 = 0;
+  v1487 = 0;
   v1488 = 0;
   v1489 = 0;
-  v1490 = 0;
-  v1491 = 0;
-  v1492 = 0;
-  memset((void*)&v1494, 0, sizeof(v1494));
+  memset((void*)&v1492, 0, sizeof(v1492));
+  v1493 = 0;
+  v1494 = 0;
   v1495 = 0;
   v1496 = 0;
   v1497 = 0;
-  v1498 = 0;
-  memset((void*)&v1501, 0, sizeof(v1501));
+  memset((void*)&v1499, 0, sizeof(v1499));
+  v1500 = 0;
+  v1501 = 0;
   v1502 = 0;
-  memset((void*)&v1503, 0, sizeof(v1503));
-  v1505 = 0;
-  v1506 = 0;
-  v1508 = 0;
-  memset((void*)&v1510, 0, sizeof(v1510));
+  v1503 = 0;
+  memset((void*)&v1506, 0, sizeof(v1506));
+  v1507 = 0;
+  memset((void*)&v1508, 0, sizeof(v1508));
+  v1510 = 0;
   v1511 = 0;
-  memset((void*)&v1512, 0, sizeof(v1512));
-  v1514 = 0;
-  v1515 = 0;
-  v1518 = 0;
+  v1513 = 0;
+  memset((void*)&v1515, 0, sizeof(v1515));
+  v1516 = 0;
+  memset((void*)&v1517, 0, sizeof(v1517));
   v1519 = 0;
   v1520 = 0;
-  v1521 = 0;
-  v1522 = 0;
-  memset((void*)&v1525, 0, sizeof(v1525));
+  v1523 = 0;
+  v1524 = 0;
+  v1525 = 0;
   v1526 = 0;
   v1527 = 0;
-  v1528 = 0;
-  v1529 = 0;
-  v1530 = 0;
+  memset((void*)&v1530, 0, sizeof(v1530));
   v1531 = 0;
   v1532 = 0;
+  v1533 = 0;
+  v1534 = 0;
   v1535 = 0;
   v1536 = 0;
   v1537 = 0;
-  v1538 = 0;
-  v1539 = 0;
+  v1540 = 0;
+  v1541 = 0;
+  v1542 = 0;
   v1543 = 0;
-  memset((void*)&v1545, 0, sizeof(v1545));
-  v1546 = 0;
-  v1547 = 0;
+  v1544 = 0;
   v1548 = 0;
-  v1549 = 0;
+  memset((void*)&v1550, 0, sizeof(v1550));
   v1551 = 0;
-  memset((void*)&v1553, 0, sizeof(v1553));
+  v1552 = 0;
+  v1553 = 0;
   v1554 = 0;
-  memset((void*)&v1555, 0, sizeof(v1555));
-  v1557 = 0;
-  v1558 = 0;
+  v1556 = 0;
+  memset((void*)&v1558, 0, sizeof(v1558));
   v1559 = 0;
-  v1560 = 0;
-  v1561 = 0;
-  memset((void*)&v1564, 0, sizeof(v1564));
+  memset((void*)&v1560, 0, sizeof(v1560));
+  v1562 = 0;
+  v1563 = 0;
+  v1564 = 0;
   v1565 = 0;
-  memset((void*)&v1566, 0, sizeof(v1566));
-  v1568 = 0;
-  v1569 = 0;
-  v1572 = 0;
-  memset((void*)&v1574, 0, sizeof(v1574));
-  v1575 = 0;
-  v1576 = 0;
+  v1566 = 0;
+  memset((void*)&v1569, 0, sizeof(v1569));
+  v1570 = 0;
+  memset((void*)&v1571, 0, sizeof(v1571));
+  v1573 = 0;
+  v1574 = 0;
   v1577 = 0;
-  v1578 = 0;
-  v1579 = 0;
+  memset((void*)&v1579, 0, sizeof(v1579));
   v1580 = 0;
+  v1581 = 0;
   v1582 = 0;
   v1583 = 0;
+  v1584 = 0;
   v1585 = 0;
-  memset((void*)&v1587, 0, sizeof(v1587));
+  v1587 = 0;
   v1588 = 0;
-  memset((void*)&v1589, 0, sizeof(v1589));
-  v1592 = 0;
-  v1594 = 0;
-  v1595 = 0;
+  v1590 = 0;
+  memset((void*)&v1592, 0, sizeof(v1592));
+  v1593 = 0;
+  memset((void*)&v1594, 0, sizeof(v1594));
+  v1597 = 0;
+  v1599 = 0;
   v1600 = 0;
-  v1601 = 0;
-  v1602 = 0;
+  v1605 = 0;
+  v1606 = 0;
   v1607 = 0;
-  memset((void*)&v1609, 0, sizeof(v1609));
-  v1610 = 0;
-  v1611 = 0;
   v1612 = 0;
-  v1614 = 0;
+  memset((void*)&v1614, 0, sizeof(v1614));
   v1615 = 0;
-  memset((void*)&v1617, 0, sizeof(v1617));
-  v1618 = 0;
-  memset((void*)&v1619, 0, sizeof(v1619));
-  v1622 = 0;
-  v1624 = 0;
-  v1625 = 0;
+  v1616 = 0;
+  v1617 = 0;
+  v1619 = 0;
+  v1620 = 0;
+  memset((void*)&v1622, 0, sizeof(v1622));
+  v1623 = 0;
+  memset((void*)&v1624, 0, sizeof(v1624));
+  v1627 = 0;
+  v1629 = 0;
   v1630 = 0;
-  v1631 = 0;
-  v1632 = 0;
+  v1635 = 0;
+  v1636 = 0;
   v1637 = 0;
-  memset((void*)&v1639, 0, sizeof(v1639));
-  v1640 = 0;
-  v1641 = 0;
   v1642 = 0;
-  v1644 = 0;
+  memset((void*)&v1644, 0, sizeof(v1644));
   v1645 = 0;
-  memset((void*)&v1647, 0, sizeof(v1647));
-  v1648 = 0;
-  memset((void*)&v1649, 0, sizeof(v1649));
-  v1651 = 0;
-  v1652 = 0;
-  v1655 = 0;
-  memset((void*)&v1657, 0, sizeof(v1657));
-  v1658 = 0;
-  v1659 = 0;
+  v1646 = 0;
+  v1647 = 0;
+  v1649 = 0;
+  v1650 = 0;
+  memset((void*)&v1652, 0, sizeof(v1652));
+  v1653 = 0;
+  memset((void*)&v1654, 0, sizeof(v1654));
+  v1656 = 0;
+  v1657 = 0;
   v1660 = 0;
-  v1661 = 0;
+  memset((void*)&v1662, 0, sizeof(v1662));
   v1663 = 0;
+  v1664 = 0;
+  v1665 = 0;
   v1666 = 0;
-  memset((void*)&v1669, 0, sizeof(v1669));
-  memset((void*)&v1671, 0, sizeof(v1671));
-  memset((void*)&v1673, 0, sizeof(v1673));
-  memset((void*)&v1675, 0, sizeof(v1675));
-  memset((void*)&v1677, 0, sizeof(v1677));
-  memset((void*)&v1679, 0, sizeof(v1679));
-  memset((void*)&v1681, 0, sizeof(v1681));
-  memset((void*)&v1683, 0, sizeof(v1683));
-  oc_root_entry __oc_roots[1115] = {
+  v1668 = 0;
+  v1671 = 0;
+  memset((void*)&v1674, 0, sizeof(v1674));
+  memset((void*)&v1676, 0, sizeof(v1676));
+  memset((void*)&v1678, 0, sizeof(v1678));
+  memset((void*)&v1680, 0, sizeof(v1680));
+  memset((void*)&v1682, 0, sizeof(v1682));
+  memset((void*)&v1684, 0, sizeof(v1684));
+  memset((void*)&v1686, 0, sizeof(v1686));
+  memset((void*)&v1688, 0, sizeof(v1688));
+  oc_root_entry __oc_roots[1118] = {
     { (void*)&v0, OC_ROOT_REF },
     { (void*)&v1, OC_ROOT_REF },
     { (void*)&v2, OC_ROOT_REF },
@@ -425320,293 +426648,296 @@ static int32_t main__mod_ir_fn_lower_expr(main__mod_ir_fn_Builder* a0, main__mod
     { (void*)&v1243, 600 },
     { (void*)&v1244, OC_ROOT_REF },
     { (void*)&v1245, 600 },
-    { (void*)&v1247, OC_ROOT_REF },
-    { (void*)&v1248, OC_ROOT_REF },
-    { (void*)&v1251, OC_ROOT_REF },
-    { (void*)&v1253, 756 },
-    { (void*)&v1254, OC_ROOT_REF },
-    { (void*)&v1255, OC_ROOT_REF },
+    { (void*)&v1248, 600 },
+    { (void*)&v1249, OC_ROOT_REF },
+    { (void*)&v1250, 600 },
+    { (void*)&v1252, OC_ROOT_REF },
+    { (void*)&v1253, OC_ROOT_REF },
     { (void*)&v1256, OC_ROOT_REF },
-    { (void*)&v1257, OC_ROOT_REF },
+    { (void*)&v1258, 756 },
     { (void*)&v1259, OC_ROOT_REF },
-    { (void*)&v1261, 600 },
+    { (void*)&v1260, OC_ROOT_REF },
+    { (void*)&v1261, OC_ROOT_REF },
     { (void*)&v1262, OC_ROOT_REF },
-    { (void*)&v1263, 600 },
-    { (void*)&v1265, OC_ROOT_REF },
-    { (void*)&v1266, OC_ROOT_REF },
-    { (void*)&v1269, OC_ROOT_REF },
+    { (void*)&v1264, OC_ROOT_REF },
+    { (void*)&v1266, 600 },
+    { (void*)&v1267, OC_ROOT_REF },
+    { (void*)&v1268, 600 },
     { (void*)&v1270, OC_ROOT_REF },
     { (void*)&v1271, OC_ROOT_REF },
-    { (void*)&v1272, OC_ROOT_REF },
-    { (void*)&v1273, OC_ROOT_REF },
+    { (void*)&v1274, OC_ROOT_REF },
+    { (void*)&v1275, OC_ROOT_REF },
     { (void*)&v1276, OC_ROOT_REF },
-    { (void*)&v1278, 756 },
-    { (void*)&v1279, OC_ROOT_REF },
-    { (void*)&v1280, OC_ROOT_REF },
+    { (void*)&v1277, OC_ROOT_REF },
+    { (void*)&v1278, OC_ROOT_REF },
     { (void*)&v1281, OC_ROOT_REF },
-    { (void*)&v1282, OC_ROOT_REF },
+    { (void*)&v1283, 756 },
     { (void*)&v1284, OC_ROOT_REF },
+    { (void*)&v1285, OC_ROOT_REF },
+    { (void*)&v1286, OC_ROOT_REF },
     { (void*)&v1287, OC_ROOT_REF },
-    { (void*)&v1288, OC_ROOT_REF },
+    { (void*)&v1289, OC_ROOT_REF },
+    { (void*)&v1292, OC_ROOT_REF },
     { (void*)&v1293, OC_ROOT_REF },
-    { (void*)&v1294, OC_ROOT_REF },
-    { (void*)&v1295, OC_ROOT_REF },
     { (void*)&v1298, OC_ROOT_REF },
     { (void*)&v1299, OC_ROOT_REF },
     { (void*)&v1300, OC_ROOT_REF },
-    { (void*)&v1301, OC_ROOT_REF },
-    { (void*)&v1302, OC_ROOT_REF },
-    { (void*)&v1304, 756 },
+    { (void*)&v1303, OC_ROOT_REF },
+    { (void*)&v1304, OC_ROOT_REF },
     { (void*)&v1305, OC_ROOT_REF },
     { (void*)&v1306, OC_ROOT_REF },
     { (void*)&v1307, OC_ROOT_REF },
-    { (void*)&v1308, OC_ROOT_REF },
-    { (void*)&v1309, OC_ROOT_REF },
+    { (void*)&v1309, 756 },
+    { (void*)&v1310, OC_ROOT_REF },
     { (void*)&v1311, OC_ROOT_REF },
-    { (void*)&v1314, 600 },
-    { (void*)&v1315, OC_ROOT_REF },
-    { (void*)&v1316, 600 },
-    { (void*)&v1318, OC_ROOT_REF },
-    { (void*)&v1319, OC_ROOT_REF },
-    { (void*)&v1321, OC_ROOT_REF },
-    { (void*)&v1322, OC_ROOT_REF },
-    { (void*)&v1324, 756 },
-    { (void*)&v1325, OC_ROOT_REF },
+    { (void*)&v1312, OC_ROOT_REF },
+    { (void*)&v1313, OC_ROOT_REF },
+    { (void*)&v1314, OC_ROOT_REF },
+    { (void*)&v1316, OC_ROOT_REF },
+    { (void*)&v1319, 600 },
+    { (void*)&v1320, OC_ROOT_REF },
+    { (void*)&v1321, 600 },
+    { (void*)&v1323, OC_ROOT_REF },
+    { (void*)&v1324, OC_ROOT_REF },
     { (void*)&v1326, OC_ROOT_REF },
     { (void*)&v1327, OC_ROOT_REF },
-    { (void*)&v1328, OC_ROOT_REF },
+    { (void*)&v1329, 756 },
     { (void*)&v1330, OC_ROOT_REF },
+    { (void*)&v1331, OC_ROOT_REF },
     { (void*)&v1332, OC_ROOT_REF },
     { (void*)&v1333, OC_ROOT_REF },
-    { (void*)&v1334, OC_ROOT_REF },
     { (void*)&v1335, OC_ROOT_REF },
-    { (void*)&v1336, OC_ROOT_REF },
-    { (void*)&v1339, 600 },
+    { (void*)&v1337, OC_ROOT_REF },
+    { (void*)&v1338, OC_ROOT_REF },
+    { (void*)&v1339, OC_ROOT_REF },
     { (void*)&v1340, OC_ROOT_REF },
-    { (void*)&v1341, 600 },
-    { (void*)&v1343, OC_ROOT_REF },
-    { (void*)&v1344, OC_ROOT_REF },
-    { (void*)&v1347, OC_ROOT_REF },
-    { (void*)&v1349, 756 },
-    { (void*)&v1350, OC_ROOT_REF },
-    { (void*)&v1351, OC_ROOT_REF },
+    { (void*)&v1341, OC_ROOT_REF },
+    { (void*)&v1344, 600 },
+    { (void*)&v1345, OC_ROOT_REF },
+    { (void*)&v1346, 600 },
+    { (void*)&v1348, OC_ROOT_REF },
+    { (void*)&v1349, OC_ROOT_REF },
     { (void*)&v1352, OC_ROOT_REF },
-    { (void*)&v1353, OC_ROOT_REF },
+    { (void*)&v1354, 756 },
     { (void*)&v1355, OC_ROOT_REF },
-    { (void*)&v1357, 600 },
+    { (void*)&v1356, OC_ROOT_REF },
+    { (void*)&v1357, OC_ROOT_REF },
     { (void*)&v1358, OC_ROOT_REF },
-    { (void*)&v1359, 600 },
-    { (void*)&v1361, OC_ROOT_REF },
-    { (void*)&v1362, OC_ROOT_REF },
-    { (void*)&v1365, OC_ROOT_REF },
-    { (void*)&v1367, 756 },
-    { (void*)&v1369, 600 },
+    { (void*)&v1360, OC_ROOT_REF },
+    { (void*)&v1362, 600 },
+    { (void*)&v1363, OC_ROOT_REF },
+    { (void*)&v1364, 600 },
+    { (void*)&v1366, OC_ROOT_REF },
+    { (void*)&v1367, OC_ROOT_REF },
     { (void*)&v1370, OC_ROOT_REF },
-    { (void*)&v1371, 600 },
-    { (void*)&v1373, OC_ROOT_REF },
-    { (void*)&v1374, OC_ROOT_REF },
-    { (void*)&v1376, OC_ROOT_REF },
-    { (void*)&v1377, OC_ROOT_REF },
-    { (void*)&v1380, OC_ROOT_REF },
-    { (void*)&v1382, 756 },
-    { (void*)&v1383, OC_ROOT_REF },
-    { (void*)&v1384, OC_ROOT_REF },
+    { (void*)&v1372, 756 },
+    { (void*)&v1374, 600 },
+    { (void*)&v1375, OC_ROOT_REF },
+    { (void*)&v1376, 600 },
+    { (void*)&v1378, OC_ROOT_REF },
+    { (void*)&v1379, OC_ROOT_REF },
+    { (void*)&v1381, OC_ROOT_REF },
+    { (void*)&v1382, OC_ROOT_REF },
     { (void*)&v1385, OC_ROOT_REF },
-    { (void*)&v1386, OC_ROOT_REF },
-    { (void*)&v1387, OC_ROOT_REF },
+    { (void*)&v1387, 756 },
+    { (void*)&v1388, OC_ROOT_REF },
     { (void*)&v1389, OC_ROOT_REF },
-    { (void*)&v1391, 600 },
+    { (void*)&v1390, OC_ROOT_REF },
+    { (void*)&v1391, OC_ROOT_REF },
     { (void*)&v1392, OC_ROOT_REF },
-    { (void*)&v1393, 600 },
-    { (void*)&v1395, OC_ROOT_REF },
-    { (void*)&v1396, OC_ROOT_REF },
-    { (void*)&v1398, OC_ROOT_REF },
-    { (void*)&v1399, OC_ROOT_REF },
+    { (void*)&v1394, OC_ROOT_REF },
+    { (void*)&v1396, 600 },
+    { (void*)&v1397, OC_ROOT_REF },
+    { (void*)&v1398, 600 },
+    { (void*)&v1400, OC_ROOT_REF },
     { (void*)&v1401, OC_ROOT_REF },
-    { (void*)&v1402, OC_ROOT_REF },
+    { (void*)&v1403, OC_ROOT_REF },
     { (void*)&v1404, OC_ROOT_REF },
-    { (void*)&v1406, 756 },
+    { (void*)&v1406, OC_ROOT_REF },
     { (void*)&v1407, OC_ROOT_REF },
-    { (void*)&v1408, OC_ROOT_REF },
     { (void*)&v1409, OC_ROOT_REF },
-    { (void*)&v1410, OC_ROOT_REF },
-    { (void*)&v1411, OC_ROOT_REF },
+    { (void*)&v1411, 756 },
+    { (void*)&v1412, OC_ROOT_REF },
     { (void*)&v1413, OC_ROOT_REF },
+    { (void*)&v1414, OC_ROOT_REF },
     { (void*)&v1415, OC_ROOT_REF },
     { (void*)&v1416, OC_ROOT_REF },
-    { (void*)&v1417, OC_ROOT_REF },
     { (void*)&v1418, OC_ROOT_REF },
-    { (void*)&v1419, OC_ROOT_REF },
-    { (void*)&v1422, 600 },
+    { (void*)&v1420, OC_ROOT_REF },
+    { (void*)&v1421, OC_ROOT_REF },
+    { (void*)&v1422, OC_ROOT_REF },
     { (void*)&v1423, OC_ROOT_REF },
-    { (void*)&v1424, 600 },
-    { (void*)&v1426, OC_ROOT_REF },
-    { (void*)&v1427, OC_ROOT_REF },
-    { (void*)&v1429, 756 },
-    { (void*)&v1430, OC_ROOT_REF },
+    { (void*)&v1424, OC_ROOT_REF },
+    { (void*)&v1427, 600 },
+    { (void*)&v1428, OC_ROOT_REF },
+    { (void*)&v1429, 600 },
     { (void*)&v1431, OC_ROOT_REF },
-    { (void*)&v1433, OC_ROOT_REF },
-    { (void*)&v1434, OC_ROOT_REF },
+    { (void*)&v1432, OC_ROOT_REF },
+    { (void*)&v1434, 756 },
     { (void*)&v1435, OC_ROOT_REF },
     { (void*)&v1436, OC_ROOT_REF },
-    { (void*)&v1437, OC_ROOT_REF },
-    { (void*)&v1440, 600 },
+    { (void*)&v1438, OC_ROOT_REF },
+    { (void*)&v1439, OC_ROOT_REF },
+    { (void*)&v1440, OC_ROOT_REF },
     { (void*)&v1441, OC_ROOT_REF },
-    { (void*)&v1442, 600 },
-    { (void*)&v1445, OC_ROOT_REF },
-    { (void*)&v1447, 756 },
-    { (void*)&v1448, OC_ROOT_REF },
-    { (void*)&v1449, OC_ROOT_REF },
+    { (void*)&v1442, OC_ROOT_REF },
+    { (void*)&v1445, 600 },
+    { (void*)&v1446, OC_ROOT_REF },
+    { (void*)&v1447, 600 },
     { (void*)&v1450, OC_ROOT_REF },
-    { (void*)&v1452, OC_ROOT_REF },
+    { (void*)&v1452, 756 },
+    { (void*)&v1453, OC_ROOT_REF },
     { (void*)&v1454, OC_ROOT_REF },
     { (void*)&v1455, OC_ROOT_REF },
-    { (void*)&v1456, OC_ROOT_REF },
     { (void*)&v1457, OC_ROOT_REF },
     { (void*)&v1459, OC_ROOT_REF },
     { (void*)&v1460, OC_ROOT_REF },
+    { (void*)&v1461, OC_ROOT_REF },
     { (void*)&v1462, OC_ROOT_REF },
     { (void*)&v1464, OC_ROOT_REF },
     { (void*)&v1465, OC_ROOT_REF },
+    { (void*)&v1467, OC_ROOT_REF },
+    { (void*)&v1469, OC_ROOT_REF },
     { (void*)&v1470, OC_ROOT_REF },
-    { (void*)&v1471, OC_ROOT_REF },
-    { (void*)&v1472, OC_ROOT_REF },
     { (void*)&v1475, OC_ROOT_REF },
     { (void*)&v1476, OC_ROOT_REF },
     { (void*)&v1477, OC_ROOT_REF },
-    { (void*)&v1478, OC_ROOT_REF },
-    { (void*)&v1479, OC_ROOT_REF },
+    { (void*)&v1480, OC_ROOT_REF },
     { (void*)&v1481, OC_ROOT_REF },
     { (void*)&v1482, OC_ROOT_REF },
     { (void*)&v1483, OC_ROOT_REF },
     { (void*)&v1484, OC_ROOT_REF },
-    { (void*)&v1487, 756 },
+    { (void*)&v1486, OC_ROOT_REF },
+    { (void*)&v1487, OC_ROOT_REF },
     { (void*)&v1488, OC_ROOT_REF },
     { (void*)&v1489, OC_ROOT_REF },
-    { (void*)&v1490, OC_ROOT_REF },
-    { (void*)&v1491, OC_ROOT_REF },
-    { (void*)&v1492, OC_ROOT_REF },
-    { (void*)&v1494, 756 },
+    { (void*)&v1492, 756 },
+    { (void*)&v1493, OC_ROOT_REF },
+    { (void*)&v1494, OC_ROOT_REF },
     { (void*)&v1495, OC_ROOT_REF },
     { (void*)&v1496, OC_ROOT_REF },
     { (void*)&v1497, OC_ROOT_REF },
-    { (void*)&v1498, OC_ROOT_REF },
-    { (void*)&v1501, 600 },
+    { (void*)&v1499, 756 },
+    { (void*)&v1500, OC_ROOT_REF },
+    { (void*)&v1501, OC_ROOT_REF },
     { (void*)&v1502, OC_ROOT_REF },
-    { (void*)&v1503, 600 },
-    { (void*)&v1505, OC_ROOT_REF },
-    { (void*)&v1506, OC_ROOT_REF },
-    { (void*)&v1508, OC_ROOT_REF },
-    { (void*)&v1510, 600 },
+    { (void*)&v1503, OC_ROOT_REF },
+    { (void*)&v1506, 600 },
+    { (void*)&v1507, OC_ROOT_REF },
+    { (void*)&v1508, 600 },
+    { (void*)&v1510, OC_ROOT_REF },
     { (void*)&v1511, OC_ROOT_REF },
-    { (void*)&v1512, 600 },
-    { (void*)&v1514, OC_ROOT_REF },
-    { (void*)&v1515, OC_ROOT_REF },
-    { (void*)&v1518, OC_ROOT_REF },
+    { (void*)&v1513, OC_ROOT_REF },
+    { (void*)&v1515, 600 },
+    { (void*)&v1516, OC_ROOT_REF },
+    { (void*)&v1517, 600 },
     { (void*)&v1519, OC_ROOT_REF },
     { (void*)&v1520, OC_ROOT_REF },
-    { (void*)&v1521, OC_ROOT_REF },
-    { (void*)&v1522, OC_ROOT_REF },
-    { (void*)&v1525, 756 },
+    { (void*)&v1523, OC_ROOT_REF },
+    { (void*)&v1524, OC_ROOT_REF },
+    { (void*)&v1525, OC_ROOT_REF },
     { (void*)&v1526, OC_ROOT_REF },
     { (void*)&v1527, OC_ROOT_REF },
-    { (void*)&v1528, OC_ROOT_REF },
-    { (void*)&v1529, OC_ROOT_REF },
-    { (void*)&v1530, OC_ROOT_REF },
+    { (void*)&v1530, 756 },
     { (void*)&v1531, OC_ROOT_REF },
     { (void*)&v1532, OC_ROOT_REF },
+    { (void*)&v1533, OC_ROOT_REF },
+    { (void*)&v1534, OC_ROOT_REF },
     { (void*)&v1535, OC_ROOT_REF },
     { (void*)&v1536, OC_ROOT_REF },
     { (void*)&v1537, OC_ROOT_REF },
-    { (void*)&v1538, OC_ROOT_REF },
-    { (void*)&v1539, OC_ROOT_REF },
+    { (void*)&v1540, OC_ROOT_REF },
+    { (void*)&v1541, OC_ROOT_REF },
+    { (void*)&v1542, OC_ROOT_REF },
     { (void*)&v1543, OC_ROOT_REF },
-    { (void*)&v1545, 756 },
-    { (void*)&v1546, OC_ROOT_REF },
-    { (void*)&v1547, OC_ROOT_REF },
+    { (void*)&v1544, OC_ROOT_REF },
     { (void*)&v1548, OC_ROOT_REF },
-    { (void*)&v1549, OC_ROOT_REF },
+    { (void*)&v1550, 756 },
     { (void*)&v1551, OC_ROOT_REF },
-    { (void*)&v1553, 600 },
+    { (void*)&v1552, OC_ROOT_REF },
+    { (void*)&v1553, OC_ROOT_REF },
     { (void*)&v1554, OC_ROOT_REF },
-    { (void*)&v1555, 600 },
-    { (void*)&v1557, OC_ROOT_REF },
-    { (void*)&v1558, OC_ROOT_REF },
+    { (void*)&v1556, OC_ROOT_REF },
+    { (void*)&v1558, 600 },
     { (void*)&v1559, OC_ROOT_REF },
-    { (void*)&v1560, OC_ROOT_REF },
-    { (void*)&v1561, OC_ROOT_REF },
-    { (void*)&v1564, 600 },
+    { (void*)&v1560, 600 },
+    { (void*)&v1562, OC_ROOT_REF },
+    { (void*)&v1563, OC_ROOT_REF },
+    { (void*)&v1564, OC_ROOT_REF },
     { (void*)&v1565, OC_ROOT_REF },
-    { (void*)&v1566, 600 },
-    { (void*)&v1568, OC_ROOT_REF },
-    { (void*)&v1569, OC_ROOT_REF },
-    { (void*)&v1572, OC_ROOT_REF },
-    { (void*)&v1574, 756 },
-    { (void*)&v1575, OC_ROOT_REF },
-    { (void*)&v1576, OC_ROOT_REF },
+    { (void*)&v1566, OC_ROOT_REF },
+    { (void*)&v1569, 600 },
+    { (void*)&v1570, OC_ROOT_REF },
+    { (void*)&v1571, 600 },
+    { (void*)&v1573, OC_ROOT_REF },
+    { (void*)&v1574, OC_ROOT_REF },
     { (void*)&v1577, OC_ROOT_REF },
-    { (void*)&v1578, OC_ROOT_REF },
-    { (void*)&v1579, OC_ROOT_REF },
+    { (void*)&v1579, 756 },
     { (void*)&v1580, OC_ROOT_REF },
+    { (void*)&v1581, OC_ROOT_REF },
     { (void*)&v1582, OC_ROOT_REF },
     { (void*)&v1583, OC_ROOT_REF },
+    { (void*)&v1584, OC_ROOT_REF },
     { (void*)&v1585, OC_ROOT_REF },
-    { (void*)&v1587, 600 },
+    { (void*)&v1587, OC_ROOT_REF },
     { (void*)&v1588, OC_ROOT_REF },
-    { (void*)&v1589, 600 },
-    { (void*)&v1592, OC_ROOT_REF },
-    { (void*)&v1594, OC_ROOT_REF },
-    { (void*)&v1595, OC_ROOT_REF },
+    { (void*)&v1590, OC_ROOT_REF },
+    { (void*)&v1592, 600 },
+    { (void*)&v1593, OC_ROOT_REF },
+    { (void*)&v1594, 600 },
+    { (void*)&v1597, OC_ROOT_REF },
+    { (void*)&v1599, OC_ROOT_REF },
     { (void*)&v1600, OC_ROOT_REF },
-    { (void*)&v1601, OC_ROOT_REF },
-    { (void*)&v1602, OC_ROOT_REF },
+    { (void*)&v1605, OC_ROOT_REF },
+    { (void*)&v1606, OC_ROOT_REF },
     { (void*)&v1607, OC_ROOT_REF },
-    { (void*)&v1609, 756 },
-    { (void*)&v1610, OC_ROOT_REF },
-    { (void*)&v1611, OC_ROOT_REF },
     { (void*)&v1612, OC_ROOT_REF },
-    { (void*)&v1614, OC_ROOT_REF },
+    { (void*)&v1614, 756 },
     { (void*)&v1615, OC_ROOT_REF },
-    { (void*)&v1617, 600 },
-    { (void*)&v1618, OC_ROOT_REF },
-    { (void*)&v1619, 600 },
-    { (void*)&v1622, OC_ROOT_REF },
-    { (void*)&v1624, OC_ROOT_REF },
-    { (void*)&v1625, OC_ROOT_REF },
+    { (void*)&v1616, OC_ROOT_REF },
+    { (void*)&v1617, OC_ROOT_REF },
+    { (void*)&v1619, OC_ROOT_REF },
+    { (void*)&v1620, OC_ROOT_REF },
+    { (void*)&v1622, 600 },
+    { (void*)&v1623, OC_ROOT_REF },
+    { (void*)&v1624, 600 },
+    { (void*)&v1627, OC_ROOT_REF },
+    { (void*)&v1629, OC_ROOT_REF },
     { (void*)&v1630, OC_ROOT_REF },
-    { (void*)&v1631, OC_ROOT_REF },
-    { (void*)&v1632, OC_ROOT_REF },
+    { (void*)&v1635, OC_ROOT_REF },
+    { (void*)&v1636, OC_ROOT_REF },
     { (void*)&v1637, OC_ROOT_REF },
-    { (void*)&v1639, 756 },
-    { (void*)&v1640, OC_ROOT_REF },
-    { (void*)&v1641, OC_ROOT_REF },
     { (void*)&v1642, OC_ROOT_REF },
-    { (void*)&v1644, OC_ROOT_REF },
+    { (void*)&v1644, 756 },
     { (void*)&v1645, OC_ROOT_REF },
-    { (void*)&v1647, 600 },
-    { (void*)&v1648, OC_ROOT_REF },
-    { (void*)&v1649, 600 },
-    { (void*)&v1651, OC_ROOT_REF },
-    { (void*)&v1652, OC_ROOT_REF },
-    { (void*)&v1655, OC_ROOT_REF },
-    { (void*)&v1657, 756 },
-    { (void*)&v1658, OC_ROOT_REF },
-    { (void*)&v1659, OC_ROOT_REF },
+    { (void*)&v1646, OC_ROOT_REF },
+    { (void*)&v1647, OC_ROOT_REF },
+    { (void*)&v1649, OC_ROOT_REF },
+    { (void*)&v1650, OC_ROOT_REF },
+    { (void*)&v1652, 600 },
+    { (void*)&v1653, OC_ROOT_REF },
+    { (void*)&v1654, 600 },
+    { (void*)&v1656, OC_ROOT_REF },
+    { (void*)&v1657, OC_ROOT_REF },
     { (void*)&v1660, OC_ROOT_REF },
-    { (void*)&v1661, OC_ROOT_REF },
+    { (void*)&v1662, 756 },
     { (void*)&v1663, OC_ROOT_REF },
+    { (void*)&v1664, OC_ROOT_REF },
+    { (void*)&v1665, OC_ROOT_REF },
     { (void*)&v1666, OC_ROOT_REF },
-    { (void*)&v1669, 604 },
-    { (void*)&v1671, 604 },
-    { (void*)&v1673, 604 },
-    { (void*)&v1675, 604 },
-    { (void*)&v1677, 604 },
-    { (void*)&v1679, 604 },
-    { (void*)&v1681, 604 },
-    { (void*)&v1683, 604 },
+    { (void*)&v1668, OC_ROOT_REF },
+    { (void*)&v1671, OC_ROOT_REF },
+    { (void*)&v1674, 604 },
+    { (void*)&v1676, 604 },
+    { (void*)&v1678, 604 },
+    { (void*)&v1680, 604 },
+    { (void*)&v1682, 604 },
+    { (void*)&v1684, 604 },
+    { (void*)&v1686, 604 },
+    { (void*)&v1688, 604 },
   };
   oc_root_frame __oc_rf;
-  oc_root_push(&__oc_rf, __oc_roots, 1115);
+  oc_root_push(&__oc_rf, __oc_roots, 1118);
   v0 = a0;
   v1 = a1;
   v3 = &((main__mod_typed_fn_TExpr*)v1)->cval;
@@ -425742,9 +427073,9 @@ b22:;
   v59 = *(main__mod_util_fn_IntMap**)v60;
   v62 = &((main__mod_typed_fn_TExpr*)v1)->var_id;
   v61 = *(int32_t*)v62;
-  v1668 = main__mod_util_fn_imap_get(v59, v61);
+  v1673 = main__mod_util_fn_imap_get(v59, v61);
   oc_root_pop(&__oc_rf);
-  return v1668;
+  return v1673;
 b24:;
   v64 = &((main__mod_typed_fn_TExpr*)v1)->tag;
   v63 = *(main__mod_typed_fn_TExprTag*)v64;
@@ -426100,27 +427431,27 @@ b70:;
   v241 = *(main__mod_ir_fn_Lowerer**)v242;
   v244 = &((main__mod_ir_fn_Lowerer*)v241)->ts;
   v243 = *(main__mod_types_fn_TypeStore**)v244;
-  v1669 = (main__mod_types_fn_IntKind)2;
-  v1670 = main__mod_types_fn_t_int(v243, v1669);
-  v245 = main__mod_ir_fn_value(v0, v1670);
+  v1674 = (main__mod_types_fn_IntKind)2;
+  v1675 = main__mod_types_fn_t_int(v243, v1674);
+  v245 = main__mod_ir_fn_value(v0, v1675);
   v246 = ((oc_str){ "oc_str_cmp", 10 });
   v247 = main__mod_ir_fn_vec2(v114, v117);
   v249 = &((main__mod_ir_fn_Builder*)v0)->l;
   v248 = *(main__mod_ir_fn_Lowerer**)v249;
   v251 = &((main__mod_ir_fn_Lowerer*)v248)->ts;
   v250 = *(main__mod_types_fn_TypeStore**)v251;
-  v1671 = (main__mod_types_fn_IntKind)2;
-  v1672 = main__mod_types_fn_t_int(v250, v1671);
-  (void)main__mod_ir_fn_call_runtime(v0, v245, v246, v247, v1672);
+  v1676 = (main__mod_types_fn_IntKind)2;
+  v1677 = main__mod_types_fn_t_int(v250, v1676);
+  (void)main__mod_ir_fn_call_runtime(v0, v245, v246, v247, v1677);
   v253 = (int64_t)0ll;
   v254 = main__mod_consts_fn_cv_int(v253);
   v256 = &((main__mod_ir_fn_Builder*)v0)->l;
   v255 = *(main__mod_ir_fn_Lowerer**)v256;
   v258 = &((main__mod_ir_fn_Lowerer*)v255)->ts;
   v257 = *(main__mod_types_fn_TypeStore**)v258;
-  v1673 = (main__mod_types_fn_IntKind)2;
-  v1674 = main__mod_types_fn_t_int(v257, v1673);
-  v259 = main__mod_ir_fn_const_value(v0, v254, v1674);
+  v1678 = (main__mod_types_fn_IntKind)2;
+  v1679 = main__mod_types_fn_t_int(v257, v1678);
+  v259 = main__mod_ir_fn_const_value(v0, v254, v1679);
   v261 = &((main__mod_ir_fn_Builder*)v0)->l;
   v260 = *(main__mod_ir_fn_Lowerer**)v261;
   v263 = &((main__mod_ir_fn_Lowerer*)v260)->ts;
@@ -426140,9 +427471,9 @@ b70:;
   v273 = *(main__mod_ir_fn_Lowerer**)v274;
   v276 = &((main__mod_ir_fn_Lowerer*)v273)->ts;
   v275 = *(main__mod_types_fn_TypeStore**)v276;
-  v1675 = (main__mod_types_fn_IntKind)2;
-  v1676 = main__mod_types_fn_t_int(v275, v1675);
-  *(int32_t*)v272 = v1676;
+  v1680 = (main__mod_types_fn_IntKind)2;
+  v1681 = main__mod_types_fn_t_int(v275, v1680);
+  *(int32_t*)v272 = v1681;
   v277 = &((main__mod_ir_fn_Inst*)v267)->a;
   *(int32_t*)v277 = v245;
   v278 = &((main__mod_ir_fn_Inst*)v267)->b;
@@ -426989,9 +428320,9 @@ b168:;
   v755 = *(main__mod_ir_fn_Lowerer**)v756;
   v758 = &((main__mod_ir_fn_Lowerer*)v755)->ts;
   v757 = *(main__mod_types_fn_TypeStore**)v758;
-  v1677 = (main__mod_types_fn_IntKind)9;
-  v1678 = main__mod_types_fn_t_int(v757, v1677);
-  (void)main__mod_ir_fn_call_runtime(v0, v752, v753, v754, v1678);
+  v1682 = (main__mod_types_fn_IntKind)9;
+  v1683 = main__mod_types_fn_t_int(v757, v1682);
+  (void)main__mod_ir_fn_call_runtime(v0, v752, v753, v754, v1683);
   oc_root_pop(&__oc_rf);
   return v752;
 b170:;
@@ -427753,7 +429084,7 @@ b237:;
 b239:;
   v1234 = &((main__mod_typed_fn_TExpr*)v1)->tag;
   v1233 = *(main__mod_typed_fn_TExprTag*)v1234;
-  v1235 = (main__mod_typed_fn_TExprTag)19;
+  v1235 = (main__mod_typed_fn_TExprTag)53;
   v1236 = (v1233 == v1235);
   if (v1236) {
     goto b240;
@@ -427761,13 +429092,13 @@ b239:;
     goto b242;
   }
 b240:;
-  v1237 = main__mod_ir_fn_lower_try(v0, v1);
+  v1237 = main__mod_ir_fn_lower_if_expr(v0, v1);
   oc_root_pop(&__oc_rf);
   return v1237;
 b242:;
   v1239 = &((main__mod_typed_fn_TExpr*)v1)->tag;
   v1238 = *(main__mod_typed_fn_TExprTag*)v1239;
-  v1240 = (main__mod_typed_fn_TExprTag)18;
+  v1240 = (main__mod_typed_fn_TExprTag)19;
   v1241 = (v1238 == v1240);
   if (v1241) {
     goto b243;
@@ -427775,13 +429106,13 @@ b242:;
     goto b245;
   }
 b243:;
-  v1242 = main__mod_ir_fn_lower_get_option(v0, v1);
+  v1242 = main__mod_ir_fn_lower_try(v0, v1);
   oc_root_pop(&__oc_rf);
   return v1242;
 b245:;
   v1244 = &((main__mod_typed_fn_TExpr*)v1)->tag;
   v1243 = *(main__mod_typed_fn_TExprTag*)v1244;
-  v1245 = (main__mod_typed_fn_TExprTag)20;
+  v1245 = (main__mod_typed_fn_TExprTag)18;
   v1246 = (v1243 == v1245);
   if (v1246) {
     goto b246;
@@ -427789,683 +429120,697 @@ b245:;
     goto b248;
   }
 b246:;
-  v1248 = &((main__mod_typed_fn_TExpr*)v1)->a;
-  v1247 = *(main__mod_typed_fn_TExpr**)v1248;
-  v1249 = main__mod_ir_fn_lower_expr(v0, v1247);
-  v1251 = &((main__mod_typed_fn_TExpr*)v1)->ty;
-  v1250 = *(int32_t*)v1251;
-  v1252 = main__mod_ir_fn_value(v0, v1250);
-  v1253 = (main__mod_ir_fn_IrTag)47;
-  v1254 = main__mod_ir_fn_inst_new(v1253);
-  v1255 = &((main__mod_ir_fn_Inst*)v1254)->dst;
-  *(int32_t*)v1255 = v1252;
-  v1256 = &((main__mod_ir_fn_Inst*)v1254)->a;
-  *(int32_t*)v1256 = v1249;
-  v1257 = &((main__mod_ir_fn_Inst*)v1254)->elem_ty;
-  v1259 = &((main__mod_typed_fn_TExpr*)v1)->elem_ty;
-  v1258 = *(int32_t*)v1259;
-  *(int32_t*)v1257 = v1258;
-  (void)main__mod_ir_fn_emit(v0, v1254);
+  v1247 = main__mod_ir_fn_lower_get_option(v0, v1);
   oc_root_pop(&__oc_rf);
-  return v1252;
+  return v1247;
 b248:;
-  v1262 = &((main__mod_typed_fn_TExpr*)v1)->tag;
-  v1261 = *(main__mod_typed_fn_TExprTag*)v1262;
-  v1263 = (main__mod_typed_fn_TExprTag)21;
-  v1264 = (v1261 == v1263);
-  if (v1264) {
+  v1249 = &((main__mod_typed_fn_TExpr*)v1)->tag;
+  v1248 = *(main__mod_typed_fn_TExprTag*)v1249;
+  v1250 = (main__mod_typed_fn_TExprTag)20;
+  v1251 = (v1248 == v1250);
+  if (v1251) {
     goto b249;
   } else {
     goto b251;
   }
 b249:;
-  v1266 = &((main__mod_typed_fn_TExpr*)v1)->list;
-  v1265 = *(oc_vec**)v1266;
-  v1267 = v1265->len;
-  v1268 = (int64_t)v1267;
-  v1269 = main__mod_consts_fn_cv_int(v1268);
-  v1271 = &((main__mod_ir_fn_Builder*)v0)->l;
-  v1270 = *(main__mod_ir_fn_Lowerer**)v1271;
-  v1273 = &((main__mod_ir_fn_Lowerer*)v1270)->ts;
-  v1272 = *(main__mod_types_fn_TypeStore**)v1273;
-  v1679 = (main__mod_types_fn_IntKind)9;
-  v1680 = main__mod_types_fn_t_int(v1272, v1679);
-  v1274 = main__mod_ir_fn_const_value(v0, v1269, v1680);
-  v1276 = &((main__mod_typed_fn_TExpr*)v1)->ty;
-  v1275 = *(int32_t*)v1276;
-  v1277 = main__mod_ir_fn_value(v0, v1275);
-  v1278 = (main__mod_ir_fn_IrTag)47;
-  v1279 = main__mod_ir_fn_inst_new(v1278);
-  v1280 = &((main__mod_ir_fn_Inst*)v1279)->dst;
-  *(int32_t*)v1280 = v1277;
-  v1281 = &((main__mod_ir_fn_Inst*)v1279)->a;
-  *(int32_t*)v1281 = v1274;
-  v1282 = &((main__mod_ir_fn_Inst*)v1279)->elem_ty;
-  v1284 = &((main__mod_typed_fn_TExpr*)v1)->elem_ty;
-  v1283 = *(int32_t*)v1284;
-  *(int32_t*)v1282 = v1283;
-  (void)main__mod_ir_fn_emit(v0, v1279);
-  v1286 = (uintptr_t)0;
-  v1288 = &((main__mod_typed_fn_TExpr*)v1)->list;
-  v1287 = *(oc_vec**)v1288;
-  v1289 = v1287->len;
-  v1290 = v1286;
-  goto b252;
+  v1253 = &((main__mod_typed_fn_TExpr*)v1)->a;
+  v1252 = *(main__mod_typed_fn_TExpr**)v1253;
+  v1254 = main__mod_ir_fn_lower_expr(v0, v1252);
+  v1256 = &((main__mod_typed_fn_TExpr*)v1)->ty;
+  v1255 = *(int32_t*)v1256;
+  v1257 = main__mod_ir_fn_value(v0, v1255);
+  v1258 = (main__mod_ir_fn_IrTag)47;
+  v1259 = main__mod_ir_fn_inst_new(v1258);
+  v1260 = &((main__mod_ir_fn_Inst*)v1259)->dst;
+  *(int32_t*)v1260 = v1257;
+  v1261 = &((main__mod_ir_fn_Inst*)v1259)->a;
+  *(int32_t*)v1261 = v1254;
+  v1262 = &((main__mod_ir_fn_Inst*)v1259)->elem_ty;
+  v1264 = &((main__mod_typed_fn_TExpr*)v1)->elem_ty;
+  v1263 = *(int32_t*)v1264;
+  *(int32_t*)v1262 = v1263;
+  (void)main__mod_ir_fn_emit(v0, v1259);
+  oc_root_pop(&__oc_rf);
+  return v1257;
 b251:;
-  v1315 = &((main__mod_typed_fn_TExpr*)v1)->tag;
-  v1314 = *(main__mod_typed_fn_TExprTag*)v1315;
-  v1316 = (main__mod_typed_fn_TExprTag)22;
-  v1317 = (v1314 == v1316);
-  if (v1317) {
-    goto b256;
+  v1267 = &((main__mod_typed_fn_TExpr*)v1)->tag;
+  v1266 = *(main__mod_typed_fn_TExprTag*)v1267;
+  v1268 = (main__mod_typed_fn_TExprTag)21;
+  v1269 = (v1266 == v1268);
+  if (v1269) {
+    goto b252;
   } else {
-    goto b258;
+    goto b254;
   }
 b252:;
-  v1291 = (uintptr_t)1;
-  v1292 = (v1290 < v1289);
-  if (v1292) {
-    goto b253;
-  } else {
-    goto b255;
-  }
-b253:;
-  v1294 = &((main__mod_typed_fn_TExpr*)v1)->list;
-  v1293 = *(oc_vec**)v1294;
-  if (v1290 >= v1293->len) oc_bounds_fail();
-  v1295 = ((main__mod_typed_fn_TExpr**)((char*)v1293->data + OC_HEADER_SIZE))[v1290];
-  v1296 = main__mod_ir_fn_lower_expr(v0, v1295);
-  v1297 = (int64_t)v1290;
-  v1298 = main__mod_consts_fn_cv_int(v1297);
-  v1300 = &((main__mod_ir_fn_Builder*)v0)->l;
-  v1299 = *(main__mod_ir_fn_Lowerer**)v1300;
-  v1302 = &((main__mod_ir_fn_Lowerer*)v1299)->ts;
-  v1301 = *(main__mod_types_fn_TypeStore**)v1302;
-  v1681 = (main__mod_types_fn_IntKind)9;
-  v1682 = main__mod_types_fn_t_int(v1301, v1681);
-  v1303 = main__mod_ir_fn_const_value(v0, v1298, v1682);
-  v1304 = (main__mod_ir_fn_IrTag)52;
-  v1305 = main__mod_ir_fn_inst_new(v1304);
-  v1306 = &((main__mod_ir_fn_Inst*)v1305)->a;
-  *(int32_t*)v1306 = v1277;
-  v1307 = &((main__mod_ir_fn_Inst*)v1305)->b;
-  *(int32_t*)v1307 = v1303;
-  v1308 = &((main__mod_ir_fn_Inst*)v1305)->c;
-  *(int32_t*)v1308 = v1296;
-  v1309 = &((main__mod_ir_fn_Inst*)v1305)->elem_ty;
-  v1311 = &((main__mod_typed_fn_TExpr*)v1)->elem_ty;
-  v1310 = *(int32_t*)v1311;
-  *(int32_t*)v1309 = v1310;
-  (void)main__mod_ir_fn_emit(v0, v1305);
-  v1313 = (uintptr_t)(v1290 + v1291);
-  v1290 = v1313;
-  goto b252;
-b255:;
-  oc_root_pop(&__oc_rf);
-  return v1277;
-b256:;
-  v1319 = &((main__mod_typed_fn_TExpr*)v1)->a;
-  v1318 = *(main__mod_typed_fn_TExpr**)v1319;
-  v1320 = main__mod_ir_fn_lower_expr(v0, v1318);
-  v1322 = &((main__mod_typed_fn_TExpr*)v1)->b;
-  v1321 = *(main__mod_typed_fn_TExpr**)v1322;
-  v1323 = main__mod_ir_fn_lower_expr(v0, v1321);
-  v1324 = (main__mod_ir_fn_IrTag)48;
-  v1325 = main__mod_ir_fn_inst_new(v1324);
-  v1326 = &((main__mod_ir_fn_Inst*)v1325)->a;
-  *(int32_t*)v1326 = v1320;
-  v1327 = &((main__mod_ir_fn_Inst*)v1325)->b;
-  *(int32_t*)v1327 = v1323;
-  v1328 = &((main__mod_ir_fn_Inst*)v1325)->elem_ty;
-  v1330 = &((main__mod_typed_fn_TExpr*)v1)->elem_ty;
-  v1329 = *(int32_t*)v1330;
-  *(int32_t*)v1328 = v1329;
-  (void)main__mod_ir_fn_emit(v0, v1325);
-  v1332 = main__mod_consts_fn_cv_unit();
-  v1334 = &((main__mod_ir_fn_Builder*)v0)->l;
-  v1333 = *(main__mod_ir_fn_Lowerer**)v1334;
-  v1336 = &((main__mod_ir_fn_Lowerer*)v1333)->ts;
-  v1335 = *(main__mod_types_fn_TypeStore**)v1336;
-  v1337 = main__mod_types_fn_t_void(v1335);
-  v1338 = main__mod_ir_fn_const_value(v0, v1332, v1337);
-  oc_root_pop(&__oc_rf);
-  return v1338;
-b258:;
-  v1340 = &((main__mod_typed_fn_TExpr*)v1)->tag;
-  v1339 = *(main__mod_typed_fn_TExprTag*)v1340;
-  v1341 = (main__mod_typed_fn_TExprTag)23;
-  v1342 = (v1339 == v1341);
-  if (v1342) {
+  v1271 = &((main__mod_typed_fn_TExpr*)v1)->list;
+  v1270 = *(oc_vec**)v1271;
+  v1272 = v1270->len;
+  v1273 = (int64_t)v1272;
+  v1274 = main__mod_consts_fn_cv_int(v1273);
+  v1276 = &((main__mod_ir_fn_Builder*)v0)->l;
+  v1275 = *(main__mod_ir_fn_Lowerer**)v1276;
+  v1278 = &((main__mod_ir_fn_Lowerer*)v1275)->ts;
+  v1277 = *(main__mod_types_fn_TypeStore**)v1278;
+  v1684 = (main__mod_types_fn_IntKind)9;
+  v1685 = main__mod_types_fn_t_int(v1277, v1684);
+  v1279 = main__mod_ir_fn_const_value(v0, v1274, v1685);
+  v1281 = &((main__mod_typed_fn_TExpr*)v1)->ty;
+  v1280 = *(int32_t*)v1281;
+  v1282 = main__mod_ir_fn_value(v0, v1280);
+  v1283 = (main__mod_ir_fn_IrTag)47;
+  v1284 = main__mod_ir_fn_inst_new(v1283);
+  v1285 = &((main__mod_ir_fn_Inst*)v1284)->dst;
+  *(int32_t*)v1285 = v1282;
+  v1286 = &((main__mod_ir_fn_Inst*)v1284)->a;
+  *(int32_t*)v1286 = v1279;
+  v1287 = &((main__mod_ir_fn_Inst*)v1284)->elem_ty;
+  v1289 = &((main__mod_typed_fn_TExpr*)v1)->elem_ty;
+  v1288 = *(int32_t*)v1289;
+  *(int32_t*)v1287 = v1288;
+  (void)main__mod_ir_fn_emit(v0, v1284);
+  v1291 = (uintptr_t)0;
+  v1293 = &((main__mod_typed_fn_TExpr*)v1)->list;
+  v1292 = *(oc_vec**)v1293;
+  v1294 = v1292->len;
+  v1295 = v1291;
+  goto b255;
+b254:;
+  v1320 = &((main__mod_typed_fn_TExpr*)v1)->tag;
+  v1319 = *(main__mod_typed_fn_TExprTag*)v1320;
+  v1321 = (main__mod_typed_fn_TExprTag)22;
+  v1322 = (v1319 == v1321);
+  if (v1322) {
     goto b259;
   } else {
     goto b261;
   }
-b259:;
-  v1344 = &((main__mod_typed_fn_TExpr*)v1)->a;
-  v1343 = *(main__mod_typed_fn_TExpr**)v1344;
-  v1345 = main__mod_ir_fn_lower_expr(v0, v1343);
-  v1347 = &((main__mod_typed_fn_TExpr*)v1)->ty;
-  v1346 = *(int32_t*)v1347;
-  v1348 = main__mod_ir_fn_value(v0, v1346);
-  v1349 = (main__mod_ir_fn_IrTag)49;
-  v1350 = main__mod_ir_fn_inst_new(v1349);
-  v1351 = &((main__mod_ir_fn_Inst*)v1350)->dst;
-  *(int32_t*)v1351 = v1348;
-  v1352 = &((main__mod_ir_fn_Inst*)v1350)->a;
-  *(int32_t*)v1352 = v1345;
-  v1353 = &((main__mod_ir_fn_Inst*)v1350)->elem_ty;
-  v1355 = &((main__mod_typed_fn_TExpr*)v1)->elem_ty;
-  v1354 = *(int32_t*)v1355;
-  *(int32_t*)v1353 = v1354;
-  (void)main__mod_ir_fn_emit(v0, v1350);
+b255:;
+  v1296 = (uintptr_t)1;
+  v1297 = (v1295 < v1294);
+  if (v1297) {
+    goto b256;
+  } else {
+    goto b258;
+  }
+b256:;
+  v1299 = &((main__mod_typed_fn_TExpr*)v1)->list;
+  v1298 = *(oc_vec**)v1299;
+  if (v1295 >= v1298->len) oc_bounds_fail();
+  v1300 = ((main__mod_typed_fn_TExpr**)((char*)v1298->data + OC_HEADER_SIZE))[v1295];
+  v1301 = main__mod_ir_fn_lower_expr(v0, v1300);
+  v1302 = (int64_t)v1295;
+  v1303 = main__mod_consts_fn_cv_int(v1302);
+  v1305 = &((main__mod_ir_fn_Builder*)v0)->l;
+  v1304 = *(main__mod_ir_fn_Lowerer**)v1305;
+  v1307 = &((main__mod_ir_fn_Lowerer*)v1304)->ts;
+  v1306 = *(main__mod_types_fn_TypeStore**)v1307;
+  v1686 = (main__mod_types_fn_IntKind)9;
+  v1687 = main__mod_types_fn_t_int(v1306, v1686);
+  v1308 = main__mod_ir_fn_const_value(v0, v1303, v1687);
+  v1309 = (main__mod_ir_fn_IrTag)52;
+  v1310 = main__mod_ir_fn_inst_new(v1309);
+  v1311 = &((main__mod_ir_fn_Inst*)v1310)->a;
+  *(int32_t*)v1311 = v1282;
+  v1312 = &((main__mod_ir_fn_Inst*)v1310)->b;
+  *(int32_t*)v1312 = v1308;
+  v1313 = &((main__mod_ir_fn_Inst*)v1310)->c;
+  *(int32_t*)v1313 = v1301;
+  v1314 = &((main__mod_ir_fn_Inst*)v1310)->elem_ty;
+  v1316 = &((main__mod_typed_fn_TExpr*)v1)->elem_ty;
+  v1315 = *(int32_t*)v1316;
+  *(int32_t*)v1314 = v1315;
+  (void)main__mod_ir_fn_emit(v0, v1310);
+  v1318 = (uintptr_t)(v1295 + v1296);
+  v1295 = v1318;
+  goto b255;
+b258:;
   oc_root_pop(&__oc_rf);
-  return v1348;
+  return v1282;
+b259:;
+  v1324 = &((main__mod_typed_fn_TExpr*)v1)->a;
+  v1323 = *(main__mod_typed_fn_TExpr**)v1324;
+  v1325 = main__mod_ir_fn_lower_expr(v0, v1323);
+  v1327 = &((main__mod_typed_fn_TExpr*)v1)->b;
+  v1326 = *(main__mod_typed_fn_TExpr**)v1327;
+  v1328 = main__mod_ir_fn_lower_expr(v0, v1326);
+  v1329 = (main__mod_ir_fn_IrTag)48;
+  v1330 = main__mod_ir_fn_inst_new(v1329);
+  v1331 = &((main__mod_ir_fn_Inst*)v1330)->a;
+  *(int32_t*)v1331 = v1325;
+  v1332 = &((main__mod_ir_fn_Inst*)v1330)->b;
+  *(int32_t*)v1332 = v1328;
+  v1333 = &((main__mod_ir_fn_Inst*)v1330)->elem_ty;
+  v1335 = &((main__mod_typed_fn_TExpr*)v1)->elem_ty;
+  v1334 = *(int32_t*)v1335;
+  *(int32_t*)v1333 = v1334;
+  (void)main__mod_ir_fn_emit(v0, v1330);
+  v1337 = main__mod_consts_fn_cv_unit();
+  v1339 = &((main__mod_ir_fn_Builder*)v0)->l;
+  v1338 = *(main__mod_ir_fn_Lowerer**)v1339;
+  v1341 = &((main__mod_ir_fn_Lowerer*)v1338)->ts;
+  v1340 = *(main__mod_types_fn_TypeStore**)v1341;
+  v1342 = main__mod_types_fn_t_void(v1340);
+  v1343 = main__mod_ir_fn_const_value(v0, v1337, v1342);
+  oc_root_pop(&__oc_rf);
+  return v1343;
 b261:;
-  v1358 = &((main__mod_typed_fn_TExpr*)v1)->tag;
-  v1357 = *(main__mod_typed_fn_TExprTag*)v1358;
-  v1359 = (main__mod_typed_fn_TExprTag)24;
-  v1360 = (v1357 == v1359);
-  if (v1360) {
+  v1345 = &((main__mod_typed_fn_TExpr*)v1)->tag;
+  v1344 = *(main__mod_typed_fn_TExprTag*)v1345;
+  v1346 = (main__mod_typed_fn_TExprTag)23;
+  v1347 = (v1344 == v1346);
+  if (v1347) {
     goto b262;
   } else {
     goto b264;
   }
 b262:;
-  v1362 = &((main__mod_typed_fn_TExpr*)v1)->a;
-  v1361 = *(main__mod_typed_fn_TExpr**)v1362;
-  v1363 = main__mod_ir_fn_lower_expr(v0, v1361);
-  v1365 = &((main__mod_typed_fn_TExpr*)v1)->ty;
-  v1364 = *(int32_t*)v1365;
-  v1366 = main__mod_ir_fn_value(v0, v1364);
-  v1367 = (main__mod_ir_fn_IrTag)50;
-  (void)main__mod_ir_fn_emit_dst_a(v0, v1367, v1366, v1363);
+  v1349 = &((main__mod_typed_fn_TExpr*)v1)->a;
+  v1348 = *(main__mod_typed_fn_TExpr**)v1349;
+  v1350 = main__mod_ir_fn_lower_expr(v0, v1348);
+  v1352 = &((main__mod_typed_fn_TExpr*)v1)->ty;
+  v1351 = *(int32_t*)v1352;
+  v1353 = main__mod_ir_fn_value(v0, v1351);
+  v1354 = (main__mod_ir_fn_IrTag)49;
+  v1355 = main__mod_ir_fn_inst_new(v1354);
+  v1356 = &((main__mod_ir_fn_Inst*)v1355)->dst;
+  *(int32_t*)v1356 = v1353;
+  v1357 = &((main__mod_ir_fn_Inst*)v1355)->a;
+  *(int32_t*)v1357 = v1350;
+  v1358 = &((main__mod_ir_fn_Inst*)v1355)->elem_ty;
+  v1360 = &((main__mod_typed_fn_TExpr*)v1)->elem_ty;
+  v1359 = *(int32_t*)v1360;
+  *(int32_t*)v1358 = v1359;
+  (void)main__mod_ir_fn_emit(v0, v1355);
   oc_root_pop(&__oc_rf);
-  return v1366;
+  return v1353;
 b264:;
-  v1370 = &((main__mod_typed_fn_TExpr*)v1)->tag;
-  v1369 = *(main__mod_typed_fn_TExprTag*)v1370;
-  v1371 = (main__mod_typed_fn_TExprTag)25;
-  v1372 = (v1369 == v1371);
-  if (v1372) {
+  v1363 = &((main__mod_typed_fn_TExpr*)v1)->tag;
+  v1362 = *(main__mod_typed_fn_TExprTag*)v1363;
+  v1364 = (main__mod_typed_fn_TExprTag)24;
+  v1365 = (v1362 == v1364);
+  if (v1365) {
     goto b265;
   } else {
     goto b267;
   }
 b265:;
-  v1374 = &((main__mod_typed_fn_TExpr*)v1)->a;
-  v1373 = *(main__mod_typed_fn_TExpr**)v1374;
-  v1375 = main__mod_ir_fn_lower_expr(v0, v1373);
-  v1377 = &((main__mod_typed_fn_TExpr*)v1)->b;
-  v1376 = *(main__mod_typed_fn_TExpr**)v1377;
-  v1378 = main__mod_ir_fn_lower_expr(v0, v1376);
-  v1380 = &((main__mod_typed_fn_TExpr*)v1)->ty;
-  v1379 = *(int32_t*)v1380;
-  v1381 = main__mod_ir_fn_value(v0, v1379);
-  v1382 = (main__mod_ir_fn_IrTag)51;
-  v1383 = main__mod_ir_fn_inst_new(v1382);
-  v1384 = &((main__mod_ir_fn_Inst*)v1383)->dst;
-  *(int32_t*)v1384 = v1381;
-  v1385 = &((main__mod_ir_fn_Inst*)v1383)->a;
-  *(int32_t*)v1385 = v1375;
-  v1386 = &((main__mod_ir_fn_Inst*)v1383)->b;
-  *(int32_t*)v1386 = v1378;
-  v1387 = &((main__mod_ir_fn_Inst*)v1383)->elem_ty;
-  v1389 = &((main__mod_typed_fn_TExpr*)v1)->elem_ty;
-  v1388 = *(int32_t*)v1389;
-  *(int32_t*)v1387 = v1388;
-  (void)main__mod_ir_fn_emit(v0, v1383);
+  v1367 = &((main__mod_typed_fn_TExpr*)v1)->a;
+  v1366 = *(main__mod_typed_fn_TExpr**)v1367;
+  v1368 = main__mod_ir_fn_lower_expr(v0, v1366);
+  v1370 = &((main__mod_typed_fn_TExpr*)v1)->ty;
+  v1369 = *(int32_t*)v1370;
+  v1371 = main__mod_ir_fn_value(v0, v1369);
+  v1372 = (main__mod_ir_fn_IrTag)50;
+  (void)main__mod_ir_fn_emit_dst_a(v0, v1372, v1371, v1368);
   oc_root_pop(&__oc_rf);
-  return v1381;
+  return v1371;
 b267:;
-  v1392 = &((main__mod_typed_fn_TExpr*)v1)->tag;
-  v1391 = *(main__mod_typed_fn_TExprTag*)v1392;
-  v1393 = (main__mod_typed_fn_TExprTag)26;
-  v1394 = (v1391 == v1393);
-  if (v1394) {
+  v1375 = &((main__mod_typed_fn_TExpr*)v1)->tag;
+  v1374 = *(main__mod_typed_fn_TExprTag*)v1375;
+  v1376 = (main__mod_typed_fn_TExprTag)25;
+  v1377 = (v1374 == v1376);
+  if (v1377) {
     goto b268;
   } else {
     goto b270;
   }
 b268:;
-  v1396 = &((main__mod_typed_fn_TExpr*)v1)->a;
-  v1395 = *(main__mod_typed_fn_TExpr**)v1396;
-  v1397 = main__mod_ir_fn_lower_expr(v0, v1395);
-  v1399 = &((main__mod_typed_fn_TExpr*)v1)->b;
-  v1398 = *(main__mod_typed_fn_TExpr**)v1399;
-  v1400 = main__mod_ir_fn_lower_expr(v0, v1398);
-  v1402 = &((main__mod_typed_fn_TExpr*)v1)->list;
-  v1401 = *(oc_vec**)v1402;
-  v1403 = (uintptr_t)0;
-  if (v1403 >= v1401->len) oc_bounds_fail();
-  v1404 = ((main__mod_typed_fn_TExpr**)((char*)v1401->data + OC_HEADER_SIZE))[v1403];
-  v1405 = main__mod_ir_fn_lower_expr(v0, v1404);
-  v1406 = (main__mod_ir_fn_IrTag)52;
-  v1407 = main__mod_ir_fn_inst_new(v1406);
-  v1408 = &((main__mod_ir_fn_Inst*)v1407)->a;
-  *(int32_t*)v1408 = v1397;
-  v1409 = &((main__mod_ir_fn_Inst*)v1407)->b;
-  *(int32_t*)v1409 = v1400;
-  v1410 = &((main__mod_ir_fn_Inst*)v1407)->c;
-  *(int32_t*)v1410 = v1405;
-  v1411 = &((main__mod_ir_fn_Inst*)v1407)->elem_ty;
-  v1413 = &((main__mod_typed_fn_TExpr*)v1)->elem_ty;
-  v1412 = *(int32_t*)v1413;
-  *(int32_t*)v1411 = v1412;
-  (void)main__mod_ir_fn_emit(v0, v1407);
-  v1415 = main__mod_consts_fn_cv_unit();
-  v1417 = &((main__mod_ir_fn_Builder*)v0)->l;
-  v1416 = *(main__mod_ir_fn_Lowerer**)v1417;
-  v1419 = &((main__mod_ir_fn_Lowerer*)v1416)->ts;
-  v1418 = *(main__mod_types_fn_TypeStore**)v1419;
-  v1420 = main__mod_types_fn_t_void(v1418);
-  v1421 = main__mod_ir_fn_const_value(v0, v1415, v1420);
+  v1379 = &((main__mod_typed_fn_TExpr*)v1)->a;
+  v1378 = *(main__mod_typed_fn_TExpr**)v1379;
+  v1380 = main__mod_ir_fn_lower_expr(v0, v1378);
+  v1382 = &((main__mod_typed_fn_TExpr*)v1)->b;
+  v1381 = *(main__mod_typed_fn_TExpr**)v1382;
+  v1383 = main__mod_ir_fn_lower_expr(v0, v1381);
+  v1385 = &((main__mod_typed_fn_TExpr*)v1)->ty;
+  v1384 = *(int32_t*)v1385;
+  v1386 = main__mod_ir_fn_value(v0, v1384);
+  v1387 = (main__mod_ir_fn_IrTag)51;
+  v1388 = main__mod_ir_fn_inst_new(v1387);
+  v1389 = &((main__mod_ir_fn_Inst*)v1388)->dst;
+  *(int32_t*)v1389 = v1386;
+  v1390 = &((main__mod_ir_fn_Inst*)v1388)->a;
+  *(int32_t*)v1390 = v1380;
+  v1391 = &((main__mod_ir_fn_Inst*)v1388)->b;
+  *(int32_t*)v1391 = v1383;
+  v1392 = &((main__mod_ir_fn_Inst*)v1388)->elem_ty;
+  v1394 = &((main__mod_typed_fn_TExpr*)v1)->elem_ty;
+  v1393 = *(int32_t*)v1394;
+  *(int32_t*)v1392 = v1393;
+  (void)main__mod_ir_fn_emit(v0, v1388);
   oc_root_pop(&__oc_rf);
-  return v1421;
+  return v1386;
 b270:;
-  v1423 = &((main__mod_typed_fn_TExpr*)v1)->tag;
-  v1422 = *(main__mod_typed_fn_TExprTag*)v1423;
-  v1424 = (main__mod_typed_fn_TExprTag)27;
-  v1425 = (v1422 == v1424);
-  if (v1425) {
+  v1397 = &((main__mod_typed_fn_TExpr*)v1)->tag;
+  v1396 = *(main__mod_typed_fn_TExprTag*)v1397;
+  v1398 = (main__mod_typed_fn_TExprTag)26;
+  v1399 = (v1396 == v1398);
+  if (v1399) {
     goto b271;
   } else {
     goto b273;
   }
 b271:;
-  v1427 = &((main__mod_typed_fn_TExpr*)v1)->a;
-  v1426 = *(main__mod_typed_fn_TExpr**)v1427;
-  v1428 = main__mod_ir_fn_lower_expr(v0, v1426);
-  v1429 = (main__mod_ir_fn_IrTag)53;
-  v1430 = main__mod_ir_fn_inst_new(v1429);
-  v1431 = &((main__mod_ir_fn_Inst*)v1430)->a;
-  *(int32_t*)v1431 = v1428;
-  (void)main__mod_ir_fn_emit(v0, v1430);
-  v1433 = main__mod_consts_fn_cv_unit();
-  v1435 = &((main__mod_ir_fn_Builder*)v0)->l;
-  v1434 = *(main__mod_ir_fn_Lowerer**)v1435;
-  v1437 = &((main__mod_ir_fn_Lowerer*)v1434)->ts;
-  v1436 = *(main__mod_types_fn_TypeStore**)v1437;
-  v1438 = main__mod_types_fn_t_void(v1436);
-  v1439 = main__mod_ir_fn_const_value(v0, v1433, v1438);
+  v1401 = &((main__mod_typed_fn_TExpr*)v1)->a;
+  v1400 = *(main__mod_typed_fn_TExpr**)v1401;
+  v1402 = main__mod_ir_fn_lower_expr(v0, v1400);
+  v1404 = &((main__mod_typed_fn_TExpr*)v1)->b;
+  v1403 = *(main__mod_typed_fn_TExpr**)v1404;
+  v1405 = main__mod_ir_fn_lower_expr(v0, v1403);
+  v1407 = &((main__mod_typed_fn_TExpr*)v1)->list;
+  v1406 = *(oc_vec**)v1407;
+  v1408 = (uintptr_t)0;
+  if (v1408 >= v1406->len) oc_bounds_fail();
+  v1409 = ((main__mod_typed_fn_TExpr**)((char*)v1406->data + OC_HEADER_SIZE))[v1408];
+  v1410 = main__mod_ir_fn_lower_expr(v0, v1409);
+  v1411 = (main__mod_ir_fn_IrTag)52;
+  v1412 = main__mod_ir_fn_inst_new(v1411);
+  v1413 = &((main__mod_ir_fn_Inst*)v1412)->a;
+  *(int32_t*)v1413 = v1402;
+  v1414 = &((main__mod_ir_fn_Inst*)v1412)->b;
+  *(int32_t*)v1414 = v1405;
+  v1415 = &((main__mod_ir_fn_Inst*)v1412)->c;
+  *(int32_t*)v1415 = v1410;
+  v1416 = &((main__mod_ir_fn_Inst*)v1412)->elem_ty;
+  v1418 = &((main__mod_typed_fn_TExpr*)v1)->elem_ty;
+  v1417 = *(int32_t*)v1418;
+  *(int32_t*)v1416 = v1417;
+  (void)main__mod_ir_fn_emit(v0, v1412);
+  v1420 = main__mod_consts_fn_cv_unit();
+  v1422 = &((main__mod_ir_fn_Builder*)v0)->l;
+  v1421 = *(main__mod_ir_fn_Lowerer**)v1422;
+  v1424 = &((main__mod_ir_fn_Lowerer*)v1421)->ts;
+  v1423 = *(main__mod_types_fn_TypeStore**)v1424;
+  v1425 = main__mod_types_fn_t_void(v1423);
+  v1426 = main__mod_ir_fn_const_value(v0, v1420, v1425);
   oc_root_pop(&__oc_rf);
-  return v1439;
+  return v1426;
 b273:;
-  v1441 = &((main__mod_typed_fn_TExpr*)v1)->tag;
-  v1440 = *(main__mod_typed_fn_TExprTag*)v1441;
-  v1442 = (main__mod_typed_fn_TExprTag)50;
-  v1443 = (v1440 == v1442);
-  if (v1443) {
+  v1428 = &((main__mod_typed_fn_TExpr*)v1)->tag;
+  v1427 = *(main__mod_typed_fn_TExprTag*)v1428;
+  v1429 = (main__mod_typed_fn_TExprTag)27;
+  v1430 = (v1427 == v1429);
+  if (v1430) {
     goto b274;
   } else {
     goto b276;
   }
 b274:;
-  v1445 = &((main__mod_typed_fn_TExpr*)v1)->ty;
-  v1444 = *(int32_t*)v1445;
-  v1446 = main__mod_ir_fn_value(v0, v1444);
-  v1447 = (main__mod_ir_fn_IrTag)9;
-  v1448 = main__mod_ir_fn_inst_new(v1447);
-  v1449 = &((main__mod_ir_fn_Inst*)v1448)->dst;
-  *(int32_t*)v1449 = v1446;
-  v1450 = &((main__mod_ir_fn_Inst*)v1448)->ty;
-  v1452 = &((main__mod_typed_fn_TExpr*)v1)->ty;
-  v1451 = *(int32_t*)v1452;
-  *(int32_t*)v1450 = v1451;
-  (void)main__mod_ir_fn_emit(v0, v1448);
-  v1455 = &((main__mod_ir_fn_Builder*)v0)->l;
-  v1454 = *(main__mod_ir_fn_Lowerer**)v1455;
-  v1457 = &((main__mod_ir_fn_Lowerer*)v1454)->ts;
-  v1456 = *(main__mod_types_fn_TypeStore**)v1457;
-  v1459 = &((main__mod_typed_fn_TExpr*)v1)->ty;
-  v1458 = *(int32_t*)v1459;
-  v1460 = main__mod_types_fn_node(v1456, v1458);
-  v1462 = &((main__mod_types_fn_TyNode*)v1460)->a;
-  v1461 = *(int32_t*)v1462;
-  v1463 = (uintptr_t)0;
-  v1465 = &((main__mod_typed_fn_TExpr*)v1)->list;
-  v1464 = *(oc_vec**)v1465;
-  v1466 = v1464->len;
-  v1467 = v1463;
-  goto b277;
+  v1432 = &((main__mod_typed_fn_TExpr*)v1)->a;
+  v1431 = *(main__mod_typed_fn_TExpr**)v1432;
+  v1433 = main__mod_ir_fn_lower_expr(v0, v1431);
+  v1434 = (main__mod_ir_fn_IrTag)53;
+  v1435 = main__mod_ir_fn_inst_new(v1434);
+  v1436 = &((main__mod_ir_fn_Inst*)v1435)->a;
+  *(int32_t*)v1436 = v1433;
+  (void)main__mod_ir_fn_emit(v0, v1435);
+  v1438 = main__mod_consts_fn_cv_unit();
+  v1440 = &((main__mod_ir_fn_Builder*)v0)->l;
+  v1439 = *(main__mod_ir_fn_Lowerer**)v1440;
+  v1442 = &((main__mod_ir_fn_Lowerer*)v1439)->ts;
+  v1441 = *(main__mod_types_fn_TypeStore**)v1442;
+  v1443 = main__mod_types_fn_t_void(v1441);
+  v1444 = main__mod_ir_fn_const_value(v0, v1438, v1443);
+  oc_root_pop(&__oc_rf);
+  return v1444;
 b276:;
-  v1502 = &((main__mod_typed_fn_TExpr*)v1)->tag;
-  v1501 = *(main__mod_typed_fn_TExprTag*)v1502;
-  v1503 = (main__mod_typed_fn_TExprTag)51;
-  v1504 = (v1501 == v1503);
-  if (v1504) {
-    goto b281;
+  v1446 = &((main__mod_typed_fn_TExpr*)v1)->tag;
+  v1445 = *(main__mod_typed_fn_TExprTag*)v1446;
+  v1447 = (main__mod_typed_fn_TExprTag)50;
+  v1448 = (v1445 == v1447);
+  if (v1448) {
+    goto b277;
   } else {
-    goto b283;
+    goto b279;
   }
 b277:;
-  v1468 = (uintptr_t)1;
-  v1469 = (v1467 < v1466);
-  if (v1469) {
-    goto b278;
-  } else {
-    goto b280;
-  }
-b278:;
-  v1471 = &((main__mod_typed_fn_TExpr*)v1)->list;
-  v1470 = *(oc_vec**)v1471;
-  if (v1467 >= v1470->len) oc_bounds_fail();
-  v1472 = ((main__mod_typed_fn_TExpr**)((char*)v1470->data + OC_HEADER_SIZE))[v1467];
-  v1473 = main__mod_ir_fn_lower_expr(v0, v1472);
-  v1474 = (int64_t)v1467;
-  v1475 = main__mod_consts_fn_cv_int(v1474);
-  v1477 = &((main__mod_ir_fn_Builder*)v0)->l;
-  v1476 = *(main__mod_ir_fn_Lowerer**)v1477;
-  v1479 = &((main__mod_ir_fn_Lowerer*)v1476)->ts;
-  v1478 = *(main__mod_types_fn_TypeStore**)v1479;
-  v1683 = (main__mod_types_fn_IntKind)9;
-  v1684 = main__mod_types_fn_t_int(v1478, v1683);
-  v1480 = main__mod_ir_fn_const_value(v0, v1475, v1684);
-  v1482 = &((main__mod_ir_fn_Builder*)v0)->l;
-  v1481 = *(main__mod_ir_fn_Lowerer**)v1482;
-  v1484 = &((main__mod_ir_fn_Lowerer*)v1481)->ts;
-  v1483 = *(main__mod_types_fn_TypeStore**)v1484;
-  v1485 = main__mod_types_fn_t_ptr(v1483, v1461);
-  v1486 = main__mod_ir_fn_value(v0, v1485);
-  v1487 = (main__mod_ir_fn_IrTag)14;
-  v1488 = main__mod_ir_fn_inst_new(v1487);
-  v1489 = &((main__mod_ir_fn_Inst*)v1488)->dst;
-  *(int32_t*)v1489 = v1486;
-  v1490 = &((main__mod_ir_fn_Inst*)v1488)->a;
-  *(int32_t*)v1490 = v1446;
-  v1491 = &((main__mod_ir_fn_Inst*)v1488)->b;
-  *(int32_t*)v1491 = v1480;
-  v1492 = &((main__mod_ir_fn_Inst*)v1488)->elem_ty;
-  *(int32_t*)v1492 = v1461;
-  (void)main__mod_ir_fn_emit(v0, v1488);
-  v1494 = (main__mod_ir_fn_IrTag)11;
-  v1495 = main__mod_ir_fn_inst_new(v1494);
-  v1496 = &((main__mod_ir_fn_Inst*)v1495)->a;
-  *(int32_t*)v1496 = v1486;
-  v1497 = &((main__mod_ir_fn_Inst*)v1495)->b;
-  *(int32_t*)v1497 = v1473;
-  v1498 = &((main__mod_ir_fn_Inst*)v1495)->ty;
-  *(int32_t*)v1498 = v1461;
-  (void)main__mod_ir_fn_emit(v0, v1495);
-  v1500 = (uintptr_t)(v1467 + v1468);
-  v1467 = v1500;
-  goto b277;
-b280:;
-  oc_root_pop(&__oc_rf);
-  return v1446;
-b281:;
-  v1506 = &((main__mod_typed_fn_TExpr*)v1)->a;
-  v1505 = *(main__mod_typed_fn_TExpr**)v1506;
-  v1508 = &((main__mod_typed_fn_TExpr*)v1)->ty;
-  v1507 = *(int32_t*)v1508;
-  v1509 = main__mod_ir_fn_lower_spawn(v0, v1505, v1507);
-  oc_root_pop(&__oc_rf);
-  return v1509;
-b283:;
-  v1511 = &((main__mod_typed_fn_TExpr*)v1)->tag;
-  v1510 = *(main__mod_typed_fn_TExprTag*)v1511;
-  v1512 = (main__mod_typed_fn_TExprTag)52;
-  v1513 = (v1510 == v1512);
-  if (v1513) {
+  v1450 = &((main__mod_typed_fn_TExpr*)v1)->ty;
+  v1449 = *(int32_t*)v1450;
+  v1451 = main__mod_ir_fn_value(v0, v1449);
+  v1452 = (main__mod_ir_fn_IrTag)9;
+  v1453 = main__mod_ir_fn_inst_new(v1452);
+  v1454 = &((main__mod_ir_fn_Inst*)v1453)->dst;
+  *(int32_t*)v1454 = v1451;
+  v1455 = &((main__mod_ir_fn_Inst*)v1453)->ty;
+  v1457 = &((main__mod_typed_fn_TExpr*)v1)->ty;
+  v1456 = *(int32_t*)v1457;
+  *(int32_t*)v1455 = v1456;
+  (void)main__mod_ir_fn_emit(v0, v1453);
+  v1460 = &((main__mod_ir_fn_Builder*)v0)->l;
+  v1459 = *(main__mod_ir_fn_Lowerer**)v1460;
+  v1462 = &((main__mod_ir_fn_Lowerer*)v1459)->ts;
+  v1461 = *(main__mod_types_fn_TypeStore**)v1462;
+  v1464 = &((main__mod_typed_fn_TExpr*)v1)->ty;
+  v1463 = *(int32_t*)v1464;
+  v1465 = main__mod_types_fn_node(v1461, v1463);
+  v1467 = &((main__mod_types_fn_TyNode*)v1465)->a;
+  v1466 = *(int32_t*)v1467;
+  v1468 = (uintptr_t)0;
+  v1470 = &((main__mod_typed_fn_TExpr*)v1)->list;
+  v1469 = *(oc_vec**)v1470;
+  v1471 = v1469->len;
+  v1472 = v1468;
+  goto b280;
+b279:;
+  v1507 = &((main__mod_typed_fn_TExpr*)v1)->tag;
+  v1506 = *(main__mod_typed_fn_TExprTag*)v1507;
+  v1508 = (main__mod_typed_fn_TExprTag)51;
+  v1509 = (v1506 == v1508);
+  if (v1509) {
     goto b284;
   } else {
     goto b286;
   }
+b280:;
+  v1473 = (uintptr_t)1;
+  v1474 = (v1472 < v1471);
+  if (v1474) {
+    goto b281;
+  } else {
+    goto b283;
+  }
+b281:;
+  v1476 = &((main__mod_typed_fn_TExpr*)v1)->list;
+  v1475 = *(oc_vec**)v1476;
+  if (v1472 >= v1475->len) oc_bounds_fail();
+  v1477 = ((main__mod_typed_fn_TExpr**)((char*)v1475->data + OC_HEADER_SIZE))[v1472];
+  v1478 = main__mod_ir_fn_lower_expr(v0, v1477);
+  v1479 = (int64_t)v1472;
+  v1480 = main__mod_consts_fn_cv_int(v1479);
+  v1482 = &((main__mod_ir_fn_Builder*)v0)->l;
+  v1481 = *(main__mod_ir_fn_Lowerer**)v1482;
+  v1484 = &((main__mod_ir_fn_Lowerer*)v1481)->ts;
+  v1483 = *(main__mod_types_fn_TypeStore**)v1484;
+  v1688 = (main__mod_types_fn_IntKind)9;
+  v1689 = main__mod_types_fn_t_int(v1483, v1688);
+  v1485 = main__mod_ir_fn_const_value(v0, v1480, v1689);
+  v1487 = &((main__mod_ir_fn_Builder*)v0)->l;
+  v1486 = *(main__mod_ir_fn_Lowerer**)v1487;
+  v1489 = &((main__mod_ir_fn_Lowerer*)v1486)->ts;
+  v1488 = *(main__mod_types_fn_TypeStore**)v1489;
+  v1490 = main__mod_types_fn_t_ptr(v1488, v1466);
+  v1491 = main__mod_ir_fn_value(v0, v1490);
+  v1492 = (main__mod_ir_fn_IrTag)14;
+  v1493 = main__mod_ir_fn_inst_new(v1492);
+  v1494 = &((main__mod_ir_fn_Inst*)v1493)->dst;
+  *(int32_t*)v1494 = v1491;
+  v1495 = &((main__mod_ir_fn_Inst*)v1493)->a;
+  *(int32_t*)v1495 = v1451;
+  v1496 = &((main__mod_ir_fn_Inst*)v1493)->b;
+  *(int32_t*)v1496 = v1485;
+  v1497 = &((main__mod_ir_fn_Inst*)v1493)->elem_ty;
+  *(int32_t*)v1497 = v1466;
+  (void)main__mod_ir_fn_emit(v0, v1493);
+  v1499 = (main__mod_ir_fn_IrTag)11;
+  v1500 = main__mod_ir_fn_inst_new(v1499);
+  v1501 = &((main__mod_ir_fn_Inst*)v1500)->a;
+  *(int32_t*)v1501 = v1491;
+  v1502 = &((main__mod_ir_fn_Inst*)v1500)->b;
+  *(int32_t*)v1502 = v1478;
+  v1503 = &((main__mod_ir_fn_Inst*)v1500)->ty;
+  *(int32_t*)v1503 = v1466;
+  (void)main__mod_ir_fn_emit(v0, v1500);
+  v1505 = (uintptr_t)(v1472 + v1473);
+  v1472 = v1505;
+  goto b280;
+b283:;
+  oc_root_pop(&__oc_rf);
+  return v1451;
 b284:;
-  v1515 = &((main__mod_typed_fn_TExpr*)v1)->a;
-  v1514 = *(main__mod_typed_fn_TExpr**)v1515;
-  v1516 = main__mod_ir_fn_lower_expr(v0, v1514);
-  v1518 = &((main__mod_typed_fn_TExpr*)v1)->ty;
-  v1517 = *(int32_t*)v1518;
-  v1520 = &((main__mod_ir_fn_Builder*)v0)->l;
-  v1519 = *(main__mod_ir_fn_Lowerer**)v1520;
-  v1522 = &((main__mod_ir_fn_Lowerer*)v1519)->ts;
-  v1521 = *(main__mod_types_fn_TypeStore**)v1522;
-  v1523 = main__mod_types_fn_t_void(v1521);
-  v1524 = (v1517 == v1523);
-  if (v1524) {
+  v1511 = &((main__mod_typed_fn_TExpr*)v1)->a;
+  v1510 = *(main__mod_typed_fn_TExpr**)v1511;
+  v1513 = &((main__mod_typed_fn_TExpr*)v1)->ty;
+  v1512 = *(int32_t*)v1513;
+  v1514 = main__mod_ir_fn_lower_spawn(v0, v1510, v1512);
+  oc_root_pop(&__oc_rf);
+  return v1514;
+b286:;
+  v1516 = &((main__mod_typed_fn_TExpr*)v1)->tag;
+  v1515 = *(main__mod_typed_fn_TExprTag*)v1516;
+  v1517 = (main__mod_typed_fn_TExprTag)52;
+  v1518 = (v1515 == v1517);
+  if (v1518) {
     goto b287;
   } else {
     goto b289;
   }
-b286:;
-  v1554 = &((main__mod_typed_fn_TExpr*)v1)->tag;
-  v1553 = *(main__mod_typed_fn_TExprTag*)v1554;
-  v1555 = (main__mod_typed_fn_TExprTag)53;
-  v1556 = (v1553 == v1555);
-  if (v1556) {
+b287:;
+  v1520 = &((main__mod_typed_fn_TExpr*)v1)->a;
+  v1519 = *(main__mod_typed_fn_TExpr**)v1520;
+  v1521 = main__mod_ir_fn_lower_expr(v0, v1519);
+  v1523 = &((main__mod_typed_fn_TExpr*)v1)->ty;
+  v1522 = *(int32_t*)v1523;
+  v1525 = &((main__mod_ir_fn_Builder*)v0)->l;
+  v1524 = *(main__mod_ir_fn_Lowerer**)v1525;
+  v1527 = &((main__mod_ir_fn_Lowerer*)v1524)->ts;
+  v1526 = *(main__mod_types_fn_TypeStore**)v1527;
+  v1528 = main__mod_types_fn_t_void(v1526);
+  v1529 = (v1522 == v1528);
+  if (v1529) {
     goto b290;
   } else {
     goto b292;
   }
-b287:;
-  v1525 = (main__mod_ir_fn_IrTag)59;
-  v1526 = main__mod_ir_fn_inst_new(v1525);
-  v1527 = &((main__mod_ir_fn_Inst*)v1526)->a;
-  *(int32_t*)v1527 = v1516;
-  v1528 = &((main__mod_ir_fn_Inst*)v1526)->ty;
-  v1530 = &((main__mod_ir_fn_Builder*)v0)->l;
-  v1529 = *(main__mod_ir_fn_Lowerer**)v1530;
-  v1532 = &((main__mod_ir_fn_Lowerer*)v1529)->ts;
-  v1531 = *(main__mod_types_fn_TypeStore**)v1532;
-  v1533 = main__mod_types_fn_t_void(v1531);
-  *(int32_t*)v1528 = v1533;
-  (void)main__mod_ir_fn_emit(v0, v1526);
-  v1535 = main__mod_consts_fn_cv_unit();
-  v1537 = &((main__mod_ir_fn_Builder*)v0)->l;
-  v1536 = *(main__mod_ir_fn_Lowerer**)v1537;
-  v1539 = &((main__mod_ir_fn_Lowerer*)v1536)->ts;
-  v1538 = *(main__mod_types_fn_TypeStore**)v1539;
-  v1540 = main__mod_types_fn_t_void(v1538);
-  v1541 = main__mod_ir_fn_const_value(v0, v1535, v1540);
-  oc_root_pop(&__oc_rf);
-  return v1541;
 b289:;
-  v1543 = &((main__mod_typed_fn_TExpr*)v1)->ty;
-  v1542 = *(int32_t*)v1543;
-  v1544 = main__mod_ir_fn_value(v0, v1542);
-  v1545 = (main__mod_ir_fn_IrTag)59;
-  v1546 = main__mod_ir_fn_inst_new(v1545);
-  v1547 = &((main__mod_ir_fn_Inst*)v1546)->dst;
-  *(int32_t*)v1547 = v1544;
-  v1548 = &((main__mod_ir_fn_Inst*)v1546)->a;
-  *(int32_t*)v1548 = v1516;
-  v1549 = &((main__mod_ir_fn_Inst*)v1546)->ty;
-  v1551 = &((main__mod_typed_fn_TExpr*)v1)->ty;
-  v1550 = *(int32_t*)v1551;
-  *(int32_t*)v1549 = v1550;
-  (void)main__mod_ir_fn_emit(v0, v1546);
-  oc_root_pop(&__oc_rf);
-  return v1544;
-b290:;
-  v1557 = main__mod_consts_fn_cv_unit();
-  v1559 = &((main__mod_ir_fn_Builder*)v0)->l;
-  v1558 = *(main__mod_ir_fn_Lowerer**)v1559;
-  v1561 = &((main__mod_ir_fn_Lowerer*)v1558)->ts;
-  v1560 = *(main__mod_types_fn_TypeStore**)v1561;
-  v1562 = main__mod_types_fn_t_void(v1560);
-  v1563 = main__mod_ir_fn_const_value(v0, v1557, v1562);
-  oc_root_pop(&__oc_rf);
-  return v1563;
-b292:;
-  v1565 = &((main__mod_typed_fn_TExpr*)v1)->tag;
-  v1564 = *(main__mod_typed_fn_TExprTag*)v1565;
-  v1566 = (main__mod_typed_fn_TExprTag)10;
-  v1567 = (v1564 == v1566);
-  if (v1567) {
+  v1559 = &((main__mod_typed_fn_TExpr*)v1)->tag;
+  v1558 = *(main__mod_typed_fn_TExprTag*)v1559;
+  v1560 = (main__mod_typed_fn_TExprTag)54;
+  v1561 = (v1558 == v1560);
+  if (v1561) {
     goto b293;
   } else {
     goto b295;
   }
-b293:;
-  v1569 = &((main__mod_typed_fn_TExpr*)v1)->a;
-  v1568 = *(main__mod_typed_fn_TExpr**)v1569;
-  v1570 = main__mod_ir_fn_lower_expr(v0, v1568);
-  v1572 = &((main__mod_typed_fn_TExpr*)v1)->ty;
-  v1571 = *(int32_t*)v1572;
-  v1573 = main__mod_ir_fn_value(v0, v1571);
-  v1574 = (main__mod_ir_fn_IrTag)5;
-  v1575 = main__mod_ir_fn_inst_new(v1574);
-  v1576 = &((main__mod_ir_fn_Inst*)v1575)->dst;
-  *(int32_t*)v1576 = v1573;
-  v1577 = &((main__mod_ir_fn_Inst*)v1575)->a;
-  *(int32_t*)v1577 = v1570;
-  v1578 = &((main__mod_ir_fn_Inst*)v1575)->from;
-  v1580 = &((main__mod_typed_fn_TExpr*)v1)->a;
-  v1579 = *(main__mod_typed_fn_TExpr**)v1580;
-  v1582 = &((main__mod_typed_fn_TExpr*)v1579)->ty;
-  v1581 = *(int32_t*)v1582;
-  *(int32_t*)v1578 = v1581;
-  v1583 = &((main__mod_ir_fn_Inst*)v1575)->to;
-  v1585 = &((main__mod_typed_fn_TExpr*)v1)->ty;
-  v1584 = *(int32_t*)v1585;
-  *(int32_t*)v1583 = v1584;
-  (void)main__mod_ir_fn_emit(v0, v1575);
+b290:;
+  v1530 = (main__mod_ir_fn_IrTag)59;
+  v1531 = main__mod_ir_fn_inst_new(v1530);
+  v1532 = &((main__mod_ir_fn_Inst*)v1531)->a;
+  *(int32_t*)v1532 = v1521;
+  v1533 = &((main__mod_ir_fn_Inst*)v1531)->ty;
+  v1535 = &((main__mod_ir_fn_Builder*)v0)->l;
+  v1534 = *(main__mod_ir_fn_Lowerer**)v1535;
+  v1537 = &((main__mod_ir_fn_Lowerer*)v1534)->ts;
+  v1536 = *(main__mod_types_fn_TypeStore**)v1537;
+  v1538 = main__mod_types_fn_t_void(v1536);
+  *(int32_t*)v1533 = v1538;
+  (void)main__mod_ir_fn_emit(v0, v1531);
+  v1540 = main__mod_consts_fn_cv_unit();
+  v1542 = &((main__mod_ir_fn_Builder*)v0)->l;
+  v1541 = *(main__mod_ir_fn_Lowerer**)v1542;
+  v1544 = &((main__mod_ir_fn_Lowerer*)v1541)->ts;
+  v1543 = *(main__mod_types_fn_TypeStore**)v1544;
+  v1545 = main__mod_types_fn_t_void(v1543);
+  v1546 = main__mod_ir_fn_const_value(v0, v1540, v1545);
   oc_root_pop(&__oc_rf);
-  return v1573;
+  return v1546;
+b292:;
+  v1548 = &((main__mod_typed_fn_TExpr*)v1)->ty;
+  v1547 = *(int32_t*)v1548;
+  v1549 = main__mod_ir_fn_value(v0, v1547);
+  v1550 = (main__mod_ir_fn_IrTag)59;
+  v1551 = main__mod_ir_fn_inst_new(v1550);
+  v1552 = &((main__mod_ir_fn_Inst*)v1551)->dst;
+  *(int32_t*)v1552 = v1549;
+  v1553 = &((main__mod_ir_fn_Inst*)v1551)->a;
+  *(int32_t*)v1553 = v1521;
+  v1554 = &((main__mod_ir_fn_Inst*)v1551)->ty;
+  v1556 = &((main__mod_typed_fn_TExpr*)v1)->ty;
+  v1555 = *(int32_t*)v1556;
+  *(int32_t*)v1554 = v1555;
+  (void)main__mod_ir_fn_emit(v0, v1551);
+  oc_root_pop(&__oc_rf);
+  return v1549;
+b293:;
+  v1562 = main__mod_consts_fn_cv_unit();
+  v1564 = &((main__mod_ir_fn_Builder*)v0)->l;
+  v1563 = *(main__mod_ir_fn_Lowerer**)v1564;
+  v1566 = &((main__mod_ir_fn_Lowerer*)v1563)->ts;
+  v1565 = *(main__mod_types_fn_TypeStore**)v1566;
+  v1567 = main__mod_types_fn_t_void(v1565);
+  v1568 = main__mod_ir_fn_const_value(v0, v1562, v1567);
+  oc_root_pop(&__oc_rf);
+  return v1568;
 b295:;
-  v1588 = &((main__mod_typed_fn_TExpr*)v1)->tag;
-  v1587 = *(main__mod_typed_fn_TExprTag*)v1588;
-  v1589 = (main__mod_typed_fn_TExprTag)12;
-  v1590 = (v1587 == v1589);
-  if (v1590) {
+  v1570 = &((main__mod_typed_fn_TExpr*)v1)->tag;
+  v1569 = *(main__mod_typed_fn_TExprTag*)v1570;
+  v1571 = (main__mod_typed_fn_TExprTag)10;
+  v1572 = (v1569 == v1571);
+  if (v1572) {
     goto b296;
   } else {
     goto b298;
   }
 b296:;
-  v1591 = (uintptr_t)0;
-  v1592 = oc_vec_new(sizeof(int32_t), 802, v1591);
-  v1593 = (uintptr_t)0;
-  v1595 = &((main__mod_typed_fn_TExpr*)v1)->list;
-  v1594 = *(oc_vec**)v1595;
-  v1596 = v1594->len;
-  v1597 = v1593;
-  goto b299;
+  v1574 = &((main__mod_typed_fn_TExpr*)v1)->a;
+  v1573 = *(main__mod_typed_fn_TExpr**)v1574;
+  v1575 = main__mod_ir_fn_lower_expr(v0, v1573);
+  v1577 = &((main__mod_typed_fn_TExpr*)v1)->ty;
+  v1576 = *(int32_t*)v1577;
+  v1578 = main__mod_ir_fn_value(v0, v1576);
+  v1579 = (main__mod_ir_fn_IrTag)5;
+  v1580 = main__mod_ir_fn_inst_new(v1579);
+  v1581 = &((main__mod_ir_fn_Inst*)v1580)->dst;
+  *(int32_t*)v1581 = v1578;
+  v1582 = &((main__mod_ir_fn_Inst*)v1580)->a;
+  *(int32_t*)v1582 = v1575;
+  v1583 = &((main__mod_ir_fn_Inst*)v1580)->from;
+  v1585 = &((main__mod_typed_fn_TExpr*)v1)->a;
+  v1584 = *(main__mod_typed_fn_TExpr**)v1585;
+  v1587 = &((main__mod_typed_fn_TExpr*)v1584)->ty;
+  v1586 = *(int32_t*)v1587;
+  *(int32_t*)v1583 = v1586;
+  v1588 = &((main__mod_ir_fn_Inst*)v1580)->to;
+  v1590 = &((main__mod_typed_fn_TExpr*)v1)->ty;
+  v1589 = *(int32_t*)v1590;
+  *(int32_t*)v1588 = v1589;
+  (void)main__mod_ir_fn_emit(v0, v1580);
+  oc_root_pop(&__oc_rf);
+  return v1578;
 b298:;
-  v1618 = &((main__mod_typed_fn_TExpr*)v1)->tag;
-  v1617 = *(main__mod_typed_fn_TExprTag*)v1618;
-  v1619 = (main__mod_typed_fn_TExprTag)13;
-  v1620 = (v1617 == v1619);
-  if (v1620) {
+  v1593 = &((main__mod_typed_fn_TExpr*)v1)->tag;
+  v1592 = *(main__mod_typed_fn_TExprTag*)v1593;
+  v1594 = (main__mod_typed_fn_TExprTag)12;
+  v1595 = (v1592 == v1594);
+  if (v1595) {
+    goto b299;
+  } else {
+    goto b301;
+  }
+b299:;
+  v1596 = (uintptr_t)0;
+  v1597 = oc_vec_new(sizeof(int32_t), 802, v1596);
+  v1598 = (uintptr_t)0;
+  v1600 = &((main__mod_typed_fn_TExpr*)v1)->list;
+  v1599 = *(oc_vec**)v1600;
+  v1601 = v1599->len;
+  v1602 = v1598;
+  goto b302;
+b301:;
+  v1623 = &((main__mod_typed_fn_TExpr*)v1)->tag;
+  v1622 = *(main__mod_typed_fn_TExprTag*)v1623;
+  v1624 = (main__mod_typed_fn_TExprTag)13;
+  v1625 = (v1622 == v1624);
+  if (v1625) {
+    goto b306;
+  } else {
+    goto b308;
+  }
+b302:;
+  v1603 = (uintptr_t)1;
+  v1604 = (v1602 < v1601);
+  if (v1604) {
     goto b303;
   } else {
     goto b305;
   }
-b299:;
-  v1598 = (uintptr_t)1;
-  v1599 = (v1597 < v1596);
-  if (v1599) {
-    goto b300;
-  } else {
-    goto b302;
-  }
-b300:;
-  v1601 = &((main__mod_typed_fn_TExpr*)v1)->list;
-  v1600 = *(oc_vec**)v1601;
-  if (v1597 >= v1600->len) oc_bounds_fail();
-  v1602 = ((main__mod_typed_fn_TExpr**)((char*)v1600->data + OC_HEADER_SIZE))[v1597];
-  v1603 = main__mod_ir_fn_lower_expr(v0, v1602);
-  if (v1592->len == v1592->cap) oc_vec_push(v1592, (const void *)&v1603, sizeof(int32_t)); else ((int32_t*)((char*)v1592->data + OC_HEADER_SIZE))[v1592->len++] = v1603;
-  v1605 = (uintptr_t)(v1597 + v1598);
-  v1597 = v1605;
-  goto b299;
-b302:;
-  v1607 = &((main__mod_typed_fn_TExpr*)v1)->ty;
-  v1606 = *(int32_t*)v1607;
-  v1608 = main__mod_ir_fn_value(v0, v1606);
-  v1609 = (main__mod_ir_fn_IrTag)15;
-  v1610 = main__mod_ir_fn_inst_new(v1609);
-  v1611 = &((main__mod_ir_fn_Inst*)v1610)->dst;
-  *(int32_t*)v1611 = v1608;
-  v1612 = &((main__mod_ir_fn_Inst*)v1610)->struct_id;
-  v1614 = &((main__mod_typed_fn_TExpr*)v1)->struct_id;
-  v1613 = *(int32_t*)v1614;
-  *(int32_t*)v1612 = v1613;
-  v1615 = &((main__mod_ir_fn_Inst*)v1610)->list;
-  *(oc_vec**)v1615 = v1592;
-  (void)main__mod_ir_fn_emit(v0, v1610);
-  oc_root_pop(&__oc_rf);
-  return v1608;
 b303:;
-  v1621 = (uintptr_t)0;
-  v1622 = oc_vec_new(sizeof(int32_t), 802, v1621);
-  v1623 = (uintptr_t)0;
-  v1625 = &((main__mod_typed_fn_TExpr*)v1)->list;
-  v1624 = *(oc_vec**)v1625;
-  v1626 = v1624->len;
-  v1627 = v1623;
-  goto b306;
+  v1606 = &((main__mod_typed_fn_TExpr*)v1)->list;
+  v1605 = *(oc_vec**)v1606;
+  if (v1602 >= v1605->len) oc_bounds_fail();
+  v1607 = ((main__mod_typed_fn_TExpr**)((char*)v1605->data + OC_HEADER_SIZE))[v1602];
+  v1608 = main__mod_ir_fn_lower_expr(v0, v1607);
+  if (v1597->len == v1597->cap) oc_vec_push(v1597, (const void *)&v1608, sizeof(int32_t)); else ((int32_t*)((char*)v1597->data + OC_HEADER_SIZE))[v1597->len++] = v1608;
+  v1610 = (uintptr_t)(v1602 + v1603);
+  v1602 = v1610;
+  goto b302;
 b305:;
-  v1648 = &((main__mod_typed_fn_TExpr*)v1)->tag;
-  v1647 = *(main__mod_typed_fn_TExprTag*)v1648;
-  v1649 = (main__mod_typed_fn_TExprTag)11;
-  v1650 = (v1647 == v1649);
-  if (v1650) {
+  v1612 = &((main__mod_typed_fn_TExpr*)v1)->ty;
+  v1611 = *(int32_t*)v1612;
+  v1613 = main__mod_ir_fn_value(v0, v1611);
+  v1614 = (main__mod_ir_fn_IrTag)15;
+  v1615 = main__mod_ir_fn_inst_new(v1614);
+  v1616 = &((main__mod_ir_fn_Inst*)v1615)->dst;
+  *(int32_t*)v1616 = v1613;
+  v1617 = &((main__mod_ir_fn_Inst*)v1615)->struct_id;
+  v1619 = &((main__mod_typed_fn_TExpr*)v1)->struct_id;
+  v1618 = *(int32_t*)v1619;
+  *(int32_t*)v1617 = v1618;
+  v1620 = &((main__mod_ir_fn_Inst*)v1615)->list;
+  *(oc_vec**)v1620 = v1597;
+  (void)main__mod_ir_fn_emit(v0, v1615);
+  oc_root_pop(&__oc_rf);
+  return v1613;
+b306:;
+  v1626 = (uintptr_t)0;
+  v1627 = oc_vec_new(sizeof(int32_t), 802, v1626);
+  v1628 = (uintptr_t)0;
+  v1630 = &((main__mod_typed_fn_TExpr*)v1)->list;
+  v1629 = *(oc_vec**)v1630;
+  v1631 = v1629->len;
+  v1632 = v1628;
+  goto b309;
+b308:;
+  v1653 = &((main__mod_typed_fn_TExpr*)v1)->tag;
+  v1652 = *(main__mod_typed_fn_TExprTag*)v1653;
+  v1654 = (main__mod_typed_fn_TExprTag)11;
+  v1655 = (v1652 == v1654);
+  if (v1655) {
+    goto b313;
+  } else {
+    goto b315;
+  }
+b309:;
+  v1633 = (uintptr_t)1;
+  v1634 = (v1632 < v1631);
+  if (v1634) {
     goto b310;
   } else {
     goto b312;
   }
-b306:;
-  v1628 = (uintptr_t)1;
-  v1629 = (v1627 < v1626);
-  if (v1629) {
-    goto b307;
-  } else {
-    goto b309;
-  }
-b307:;
-  v1631 = &((main__mod_typed_fn_TExpr*)v1)->list;
-  v1630 = *(oc_vec**)v1631;
-  if (v1627 >= v1630->len) oc_bounds_fail();
-  v1632 = ((main__mod_typed_fn_TExpr**)((char*)v1630->data + OC_HEADER_SIZE))[v1627];
-  v1633 = main__mod_ir_fn_lower_expr(v0, v1632);
-  if (v1622->len == v1622->cap) oc_vec_push(v1622, (const void *)&v1633, sizeof(int32_t)); else ((int32_t*)((char*)v1622->data + OC_HEADER_SIZE))[v1622->len++] = v1633;
-  v1635 = (uintptr_t)(v1627 + v1628);
-  v1627 = v1635;
-  goto b306;
-b309:;
-  v1637 = &((main__mod_typed_fn_TExpr*)v1)->ty;
-  v1636 = *(int32_t*)v1637;
-  v1638 = main__mod_ir_fn_value(v0, v1636);
-  v1639 = (main__mod_ir_fn_IrTag)16;
-  v1640 = main__mod_ir_fn_inst_new(v1639);
-  v1641 = &((main__mod_ir_fn_Inst*)v1640)->dst;
-  *(int32_t*)v1641 = v1638;
-  v1642 = &((main__mod_ir_fn_Inst*)v1640)->struct_id;
-  v1644 = &((main__mod_typed_fn_TExpr*)v1)->struct_id;
-  v1643 = *(int32_t*)v1644;
-  *(int32_t*)v1642 = v1643;
-  v1645 = &((main__mod_ir_fn_Inst*)v1640)->list;
-  *(oc_vec**)v1645 = v1622;
-  (void)main__mod_ir_fn_emit(v0, v1640);
-  oc_root_pop(&__oc_rf);
-  return v1638;
 b310:;
-  v1652 = &((main__mod_typed_fn_TExpr*)v1)->a;
-  v1651 = *(main__mod_typed_fn_TExpr**)v1652;
-  v1653 = main__mod_ir_fn_lower_expr(v0, v1651);
-  v1655 = &((main__mod_typed_fn_TExpr*)v1)->ty;
-  v1654 = *(int32_t*)v1655;
-  v1656 = main__mod_ir_fn_value(v0, v1654);
-  v1657 = (main__mod_ir_fn_IrTag)10;
-  v1658 = main__mod_ir_fn_inst_new(v1657);
-  v1659 = &((main__mod_ir_fn_Inst*)v1658)->dst;
-  *(int32_t*)v1659 = v1656;
-  v1660 = &((main__mod_ir_fn_Inst*)v1658)->a;
-  *(int32_t*)v1660 = v1653;
-  v1661 = &((main__mod_ir_fn_Inst*)v1658)->ty;
-  v1663 = &((main__mod_typed_fn_TExpr*)v1)->ty;
-  v1662 = *(int32_t*)v1663;
-  *(int32_t*)v1661 = v1662;
-  (void)main__mod_ir_fn_emit(v0, v1658);
-  oc_root_pop(&__oc_rf);
-  return v1656;
+  v1636 = &((main__mod_typed_fn_TExpr*)v1)->list;
+  v1635 = *(oc_vec**)v1636;
+  if (v1632 >= v1635->len) oc_bounds_fail();
+  v1637 = ((main__mod_typed_fn_TExpr**)((char*)v1635->data + OC_HEADER_SIZE))[v1632];
+  v1638 = main__mod_ir_fn_lower_expr(v0, v1637);
+  if (v1627->len == v1627->cap) oc_vec_push(v1627, (const void *)&v1638, sizeof(int32_t)); else ((int32_t*)((char*)v1627->data + OC_HEADER_SIZE))[v1627->len++] = v1638;
+  v1640 = (uintptr_t)(v1632 + v1633);
+  v1632 = v1640;
+  goto b309;
 b312:;
-  v1666 = &((main__mod_typed_fn_TExpr*)v1)->ty;
-  v1665 = *(int32_t*)v1666;
-  v1667 = main__mod_ir_fn_zero(v0, v1665);
+  v1642 = &((main__mod_typed_fn_TExpr*)v1)->ty;
+  v1641 = *(int32_t*)v1642;
+  v1643 = main__mod_ir_fn_value(v0, v1641);
+  v1644 = (main__mod_ir_fn_IrTag)16;
+  v1645 = main__mod_ir_fn_inst_new(v1644);
+  v1646 = &((main__mod_ir_fn_Inst*)v1645)->dst;
+  *(int32_t*)v1646 = v1643;
+  v1647 = &((main__mod_ir_fn_Inst*)v1645)->struct_id;
+  v1649 = &((main__mod_typed_fn_TExpr*)v1)->struct_id;
+  v1648 = *(int32_t*)v1649;
+  *(int32_t*)v1647 = v1648;
+  v1650 = &((main__mod_ir_fn_Inst*)v1645)->list;
+  *(oc_vec**)v1650 = v1627;
+  (void)main__mod_ir_fn_emit(v0, v1645);
   oc_root_pop(&__oc_rf);
-  return v1667;
+  return v1643;
+b313:;
+  v1657 = &((main__mod_typed_fn_TExpr*)v1)->a;
+  v1656 = *(main__mod_typed_fn_TExpr**)v1657;
+  v1658 = main__mod_ir_fn_lower_expr(v0, v1656);
+  v1660 = &((main__mod_typed_fn_TExpr*)v1)->ty;
+  v1659 = *(int32_t*)v1660;
+  v1661 = main__mod_ir_fn_value(v0, v1659);
+  v1662 = (main__mod_ir_fn_IrTag)10;
+  v1663 = main__mod_ir_fn_inst_new(v1662);
+  v1664 = &((main__mod_ir_fn_Inst*)v1663)->dst;
+  *(int32_t*)v1664 = v1661;
+  v1665 = &((main__mod_ir_fn_Inst*)v1663)->a;
+  *(int32_t*)v1665 = v1658;
+  v1666 = &((main__mod_ir_fn_Inst*)v1663)->ty;
+  v1668 = &((main__mod_typed_fn_TExpr*)v1)->ty;
+  v1667 = *(int32_t*)v1668;
+  *(int32_t*)v1666 = v1667;
+  (void)main__mod_ir_fn_emit(v0, v1663);
+  oc_root_pop(&__oc_rf);
+  return v1661;
+b315:;
+  v1671 = &((main__mod_typed_fn_TExpr*)v1)->ty;
+  v1670 = *(int32_t*)v1671;
+  v1672 = main__mod_ir_fn_zero(v0, v1670);
+  oc_root_pop(&__oc_rf);
+  return v1672;
 }
 
 static int32_t main__mod_ir_fn_lower_const_list(main__mod_ir_fn_Builder* a0, oc_vec* a1, int32_t a2) {
@@ -430852,6 +432197,276 @@ static void main__mod_ir_fn_emit_dst(main__mod_ir_fn_Builder* a0, main__mod_ir_f
   (void)main__mod_ir_fn_emit(v0, v3);
   oc_root_pop(&__oc_rf);
   return;
+}
+
+static int32_t main__mod_ir_fn_lower_if_expr(main__mod_ir_fn_Builder* a0, main__mod_typed_fn_TExpr* a1) {
+  main__mod_ir_fn_Builder* v0;
+  main__mod_typed_fn_TExpr* v1;
+  main__mod_typed_fn_TExpr* v2;
+  main__mod_typed_fn_TExpr** v3;
+  int32_t v4;
+  main__mod_util_fn_IntMap* v5;
+  main__mod_util_fn_IntMap** v6;
+  main__mod_util_fn_IntMap* v7;
+  int32_t v8;
+  int32_t v9;
+  int32_t v10;
+  int v11;
+  int32_t v12;
+  int32_t* v13;
+  main__mod_ir_fn_Lowerer* v14;
+  main__mod_ir_fn_Lowerer** v15;
+  main__mod_types_fn_TypeStore* v16;
+  main__mod_types_fn_TypeStore** v17;
+  int32_t v18;
+  bool v19;
+  int32_t v20;
+  int32_t v21;
+  bool v22;
+  int32_t v23;
+  int32_t* v24;
+  int32_t v25;
+  int v26;
+  main__mod_util_fn_IntMap** v27;
+  main__mod_util_fn_IntMap* v28;
+  main__mod_typed_fn_TExpr* v29;
+  main__mod_typed_fn_TExpr** v30;
+  int32_t v31;
+  bool v32;
+  bool* v33;
+  bool v34;
+  bool v35;
+  int v36;
+  int v37;
+  int v38;
+  main__mod_util_fn_IntMap** v39;
+  main__mod_util_fn_IntMap* v40;
+  main__mod_typed_fn_TExpr* v41;
+  main__mod_typed_fn_TExpr** v42;
+  int32_t v43;
+  bool v44;
+  bool* v45;
+  bool v46;
+  bool v47;
+  int v48;
+  int v49;
+  int v50;
+  main__mod_util_fn_IntMap** v51;
+  bool v52;
+  bool v53;
+  bool v54;
+  bool v55;
+  bool* v56;
+  bool v57;
+  main__mod_consts_fn_CVal* v58;
+  main__mod_ir_fn_Lowerer* v59;
+  main__mod_ir_fn_Lowerer** v60;
+  main__mod_types_fn_TypeStore* v61;
+  main__mod_types_fn_TypeStore** v62;
+  int32_t v63;
+  int32_t v64;
+  v2 = 0;
+  v3 = 0;
+  v5 = 0;
+  v6 = 0;
+  v7 = 0;
+  v13 = 0;
+  v14 = 0;
+  v15 = 0;
+  v16 = 0;
+  v17 = 0;
+  v24 = 0;
+  v27 = 0;
+  v28 = 0;
+  v29 = 0;
+  v30 = 0;
+  v33 = 0;
+  v39 = 0;
+  v40 = 0;
+  v41 = 0;
+  v42 = 0;
+  v45 = 0;
+  v51 = 0;
+  v56 = 0;
+  v58 = 0;
+  v59 = 0;
+  v60 = 0;
+  v61 = 0;
+  v62 = 0;
+  oc_root_entry __oc_roots[30] = {
+    { (void*)&v0, OC_ROOT_REF },
+    { (void*)&v1, OC_ROOT_REF },
+    { (void*)&v2, OC_ROOT_REF },
+    { (void*)&v3, OC_ROOT_REF },
+    { (void*)&v5, OC_ROOT_REF },
+    { (void*)&v6, OC_ROOT_REF },
+    { (void*)&v7, OC_ROOT_REF },
+    { (void*)&v13, OC_ROOT_REF },
+    { (void*)&v14, OC_ROOT_REF },
+    { (void*)&v15, OC_ROOT_REF },
+    { (void*)&v16, OC_ROOT_REF },
+    { (void*)&v17, OC_ROOT_REF },
+    { (void*)&v24, OC_ROOT_REF },
+    { (void*)&v27, OC_ROOT_REF },
+    { (void*)&v28, OC_ROOT_REF },
+    { (void*)&v29, OC_ROOT_REF },
+    { (void*)&v30, OC_ROOT_REF },
+    { (void*)&v33, OC_ROOT_REF },
+    { (void*)&v39, OC_ROOT_REF },
+    { (void*)&v40, OC_ROOT_REF },
+    { (void*)&v41, OC_ROOT_REF },
+    { (void*)&v42, OC_ROOT_REF },
+    { (void*)&v45, OC_ROOT_REF },
+    { (void*)&v51, OC_ROOT_REF },
+    { (void*)&v56, OC_ROOT_REF },
+    { (void*)&v58, OC_ROOT_REF },
+    { (void*)&v59, OC_ROOT_REF },
+    { (void*)&v60, OC_ROOT_REF },
+    { (void*)&v61, OC_ROOT_REF },
+    { (void*)&v62, OC_ROOT_REF },
+  };
+  oc_root_frame __oc_rf;
+  oc_root_push(&__oc_rf, __oc_roots, 30);
+  v0 = a0;
+  v1 = a1;
+  v3 = &((main__mod_typed_fn_TExpr*)v1)->a;
+  v2 = *(main__mod_typed_fn_TExpr**)v3;
+  v4 = main__mod_ir_fn_lower_expr(v0, v2);
+  v6 = &((main__mod_ir_fn_Builder*)v0)->env;
+  v5 = *(main__mod_util_fn_IntMap**)v6;
+  v7 = main__mod_ir_fn_clone_env(v5);
+  v8 = main__mod_ir_fn_new_block(v0);
+  v9 = main__mod_ir_fn_new_block(v0);
+  v10 = main__mod_ir_fn_new_block(v0);
+  (void)main__mod_ir_fn_cond_br(v0, v4, v8, v9);
+  v13 = &((main__mod_typed_fn_TExpr*)v1)->ty;
+  v12 = *(int32_t*)v13;
+  v15 = &((main__mod_ir_fn_Builder*)v0)->l;
+  v14 = *(main__mod_ir_fn_Lowerer**)v15;
+  v17 = &((main__mod_ir_fn_Lowerer*)v14)->ts;
+  v16 = *(main__mod_types_fn_TypeStore**)v17;
+  v18 = main__mod_types_fn_t_void(v16);
+  v19 = (v12 == v18);
+  v21 = (int32_t)-1;
+  v20 = v21;
+  v22 = (bool)(!v19);
+  if (v22) {
+    goto b1;
+  } else {
+    goto b3;
+  }
+b1:;
+  v24 = &((main__mod_typed_fn_TExpr*)v1)->ty;
+  v23 = *(int32_t*)v24;
+  v25 = main__mod_ir_fn_value(v0, v23);
+  v20 = v25;
+  goto b3;
+b3:;
+  (void)main__mod_ir_fn_switch(v0, v8);
+  v27 = &((main__mod_ir_fn_Builder*)v0)->env;
+  v28 = main__mod_ir_fn_clone_env(v7);
+  *(main__mod_util_fn_IntMap**)v27 = v28;
+  v30 = &((main__mod_typed_fn_TExpr*)v1)->b;
+  v29 = *(main__mod_typed_fn_TExpr**)v30;
+  v31 = main__mod_ir_fn_lower_expr(v0, v29);
+  v33 = &((main__mod_ir_fn_Builder*)v0)->terminated;
+  v32 = *(bool*)v33;
+  v34 = (bool)(!v32);
+  if (v34) {
+    goto b4;
+  } else {
+    goto b6;
+  }
+b4:;
+  v35 = (bool)(!v19);
+  if (v35) {
+    goto b7;
+  } else {
+    goto b9;
+  }
+b6:;
+  (void)main__mod_ir_fn_switch(v0, v9);
+  v39 = &((main__mod_ir_fn_Builder*)v0)->env;
+  v40 = main__mod_ir_fn_clone_env(v7);
+  *(main__mod_util_fn_IntMap**)v39 = v40;
+  v42 = &((main__mod_typed_fn_TExpr*)v1)->c;
+  v41 = *(main__mod_typed_fn_TExpr**)v42;
+  v43 = main__mod_ir_fn_lower_expr(v0, v41);
+  v45 = &((main__mod_ir_fn_Builder*)v0)->terminated;
+  v44 = *(bool*)v45;
+  v46 = (bool)(!v44);
+  if (v46) {
+    goto b10;
+  } else {
+    goto b12;
+  }
+b7:;
+  (void)main__mod_ir_fn_copy_to(v0, v20, v31);
+  goto b9;
+b9:;
+  (void)main__mod_ir_fn_br(v0, v10);
+  goto b6;
+b10:;
+  v47 = (bool)(!v19);
+  if (v47) {
+    goto b13;
+  } else {
+    goto b15;
+  }
+b12:;
+  (void)main__mod_ir_fn_switch(v0, v10);
+  v51 = &((main__mod_ir_fn_Builder*)v0)->env;
+  *(main__mod_util_fn_IntMap**)v51 = v7;
+  v52 = (bool)(!v34);
+  if (v52) {
+    goto b16;
+  } else {
+    goto b17;
+  }
+b13:;
+  (void)main__mod_ir_fn_copy_to(v0, v20, v43);
+  goto b15;
+b15:;
+  (void)main__mod_ir_fn_br(v0, v10);
+  goto b12;
+b16:;
+  v53 = (bool)(!v46);
+  v55 = v53;
+  goto b18;
+b17:;
+  v54 = false;
+  v55 = v54;
+  goto b18;
+b18:;
+  if (v55) {
+    goto b19;
+  } else {
+    goto b21;
+  }
+b19:;
+  v56 = &((main__mod_ir_fn_Builder*)v0)->terminated;
+  v57 = true;
+  *(bool*)v56 = v57;
+  goto b21;
+b21:;
+  if (v19) {
+    goto b22;
+  } else {
+    goto b24;
+  }
+b22:;
+  v58 = main__mod_consts_fn_cv_unit();
+  v60 = &((main__mod_ir_fn_Builder*)v0)->l;
+  v59 = *(main__mod_ir_fn_Lowerer**)v60;
+  v62 = &((main__mod_ir_fn_Lowerer*)v59)->ts;
+  v61 = *(main__mod_types_fn_TypeStore**)v62;
+  v63 = main__mod_types_fn_t_void(v61);
+  v64 = main__mod_ir_fn_const_value(v0, v58, v63);
+  oc_root_pop(&__oc_rf);
+  return v64;
+b24:;
+  oc_root_pop(&__oc_rf);
+  return v20;
 }
 
 static int32_t main__mod_ir_fn_lower_try(main__mod_ir_fn_Builder* a0, main__mod_typed_fn_TExpr* a1) {
