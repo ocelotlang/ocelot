@@ -2,6 +2,7 @@
 ##
 ## SPDX-License-Identifier: GPL-3.0-only
 ## (C) Navid Momtahen - 2026
+
 fn rotl8(value u8, count u32) u8:
     ## Rotates an 8-bit value to the left.
     var v = value as u32

@@ -53,10 +53,12 @@ export type TyNode:
     value i64
 
 export type TypeStore:
-    nodes       vec(ref TyNode)
-    infer_count i32
-    buckets     vec(i32)
-    empty       vec(i32)
+    nodes         vec(ref TyNode)
+    infer_count   i32
+    buckets       vec(i32)
+    empty         vec(i32)
+    struct_labels vec(str)
+    enum_labels   vec(str)
 
 export type FieldInfo:
     name  str
@@ -99,7 +101,38 @@ export type ExternInfo:
     span     ast.Span
 
 export fn ts_new() ref TypeStore:
-    return make TypeStore(vec(ref TyNode)(0), 0, vec(i32)(256), vec(i32)(0))
+    return make TypeStore(
+        vec(ref TyNode)(0),
+        0,
+        vec(i32)(256),
+        vec(i32)(0),
+        vec(str)(0),
+        vec(str)(0)
+    )
+
+export fn set_struct_label(ts ref TypeStore, id i32, label str):
+    if id < 0:
+        return
+    for ts.struct_labels.len <= id:
+        ts.struct_labels.push("")
+    ts.struct_labels[id] = label
+
+export fn set_enum_label(ts ref TypeStore, id i32, label str):
+    if id < 0:
+        return
+    for ts.enum_labels.len <= id:
+        ts.enum_labels.push("")
+    ts.enum_labels[id] = label
+
+export fn type_label(ts ref TypeStore, name str, args vec(i32)) str:
+    if args.len == 0:
+        return name
+    var out = name + "("
+    for i in range(args.len):
+        if i > 0:
+            out = out + ", "
+        out = out + display(ts, args[i])
+    return out + ")"
 
 fn ty_hash(kind TyKind, a i32, n i32, list vec(i32), value i64) i32:
     var h u64 = 1469598103934665603
@@ -509,9 +542,13 @@ export fn display(ts ref TypeStore, ty i32) str:
             out = out + display(ts, n.list[i])
         return out + ") " + display(ts, n.a)
     if n.kind == TyKind.Struct:
-        return "struct#" + util.int_text(n.n as i64)
+        if n.n >= 0 and n.n < ts.struct_labels.len and ts.struct_labels[n.n] != "":
+            return ts.struct_labels[n.n]
+        return "struct"
     if n.kind == TyKind.Enum:
-        return "enum#" + util.int_text(n.n as i64)
+        if n.n >= 0 and n.n < ts.enum_labels.len and ts.enum_labels[n.n] != "":
+            return ts.enum_labels[n.n]
+        return "enum"
     if n.kind == TyKind.Array:
         return "[" + display(ts, n.a) + "; " + util.int_text(n.n as i64) + "]"
     if n.kind == TyKind.Tuple:
@@ -526,7 +563,7 @@ export fn display(ts ref TypeStore, ty i32) str:
     if n.kind == TyKind.Value:
         return util.int_text(n.value)
     if n.kind == TyKind.Infer:
-        return "?" + util.int_text(n.n as i64)
+        return "_"
     return "never"
 
 export fn sanitize(name str) str:

@@ -2,6 +2,7 @@
 ##
 ## SPDX-License-Identifier: GPL-3.0-only
 ## (C) Navid Momtahen - 2026
+
 fn bytes_of(text str) vec(u8):
     ## Copies the bytes of a string.
     var out = vec(u8)(0)

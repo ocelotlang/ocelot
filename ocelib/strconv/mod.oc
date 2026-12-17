@@ -1,0 +1,916 @@
+## Number, collection, and custom-value string conversion.
+##
+## SPDX-License-Identifier: GPL-3.0-only
+## (C) Navid Momtahen - 2026
+
+## Binds the external `snprintf` function.
+extern "C" fn snprintf(buf ptr(u8), n usize, fmt cstr, ...) i32 :: "snprintf"
+## Binds the external `oc_strtod` function.
+extern "C" fn strtod(s str) f64 :: "oc_strtod"
+## Binds the external `oc_f64_is_nan` function.
+extern "C" fn oc_f64_is_nan(v f64) i32 :: "oc_f64_is_nan"
+## Binds the external `oc_f64_is_inf` function.
+extern "C" fn oc_f64_is_inf(v f64) i32 :: "oc_f64_is_inf"
+
+export trait ToString:
+    ## Types that can be converted to text.
+    ##
+    ## Implement this trait for your own structs, enums, or reference types,
+    ## then use `to_string` or `stringify` to render them. Generic instances
+    ## for `vec(T)`, slices, `Option(T)`, and `Result(T, E)` compose recursively.
+    fn to_string(value Self) str
+
+fn push_text(out vec(u8), text str):
+    ## Appends all bytes of `text` to `out`.
+    var data = text.ptr()
+    for i in range(text.len):
+        out.push(data[i])
+
+fn append_text(out vec(u8), text str):
+    ## Appends `text` without an intermediate allocation.
+    push_text(out, text)
+
+fn rune_text(value rune) str:
+    ## Encodes a rune as UTF-8 text.
+    var cp = value as u32
+    var out = vec(u8)(4)
+    out.clear()
+    if cp < 0x80:
+        out.push(cp as u8)
+    elif cp < 0x800:
+        out.push((0xC0 | (cp >> 6)) as u8)
+        out.push((0x80 | (cp & 0x3F)) as u8)
+    elif cp < 0x10000:
+        out.push((0xE0 | (cp >> 12)) as u8)
+        out.push((0x80 | ((cp >> 6) & 0x3F)) as u8)
+        out.push((0x80 | (cp & 0x3F)) as u8)
+    elif cp <= 0x10FFFF:
+        out.push((0xF0 | (cp >> 18)) as u8)
+        out.push((0x80 | ((cp >> 12) & 0x3F)) as u8)
+        out.push((0x80 | ((cp >> 6) & 0x3F)) as u8)
+        out.push((0x80 | (cp & 0x3F)) as u8)
+    else:
+        out.push(0xEF)
+        out.push(0xBF)
+        out.push(0xBD)
+    return out.to_str()
+
+fn normalized_base(base i32) i32:
+    ## Falls back to decimal for unsupported bases.
+    if base < 2 or base > 36:
+        return 10
+    return base
+
+fn digit_text(digit u32, uppercase bool) u8:
+    ## Returns the ASCII digit for a value in `0..35`.
+    if digit < 10:
+        return (48 + digit) as u8
+    if uppercase:
+        return (55 + digit) as u8
+    return (87 + digit) as u8
+
+fn format_unsigned(value u64, base i32, uppercase bool) str:
+    ## Formats an unsigned integer with the given normalized base.
+    if value == 0:
+        return "0"
+    var digits = vec(u8)(64)
+    digits.clear()
+    var current = value
+    var radix = base as u64
+    for:
+        if current == 0:
+            break
+        digits.push(digit_text((current % radix) as u32, uppercase))
+        current = current / radix
+    var out = vec(u8)(digits.len)
+    out.clear()
+    var i = digits.len
+    for:
+        if i == 0:
+            break
+        i -= 1
+        out.push(digits[i])
+    return out.to_str()
+
+fn format_signed(value i64, base i32, uppercase bool) str:
+    ## Formats a signed integer with the given normalized base.
+    var magnitude u64 = 0
+    var negative = value < 0
+    if negative:
+        magnitude = 0 as u64 - (value as u64)
+    else:
+        magnitude = value as u64
+    var text = format_unsigned(magnitude, base, uppercase)
+    if negative:
+        return "-" + text
+    return text
+
+export fn format_uint(value u64, base i32) str:
+    ## Formats an unsigned integer in bases `2..36` using lowercase digits.
+    return format_unsigned(value, normalized_base(base), false)
+
+export fn format_uint_upper(value u64, base i32) str:
+    ## Formats an unsigned integer in bases `2..36` using uppercase digits.
+    return format_unsigned(value, normalized_base(base), true)
+
+export fn format_int(value i64, base i32) str:
+    ## Formats a signed integer in bases `2..36` using lowercase digits.
+    return format_signed(value, normalized_base(base), false)
+
+export fn format_int_upper(value i64, base i32) str:
+    ## Formats a signed integer in bases `2..36` using uppercase digits.
+    return format_signed(value, normalized_base(base), true)
+
+export fn format_uint_base(value u64, base i32, uppercase bool) str:
+    ## Formats an unsigned integer with explicit case selection.
+    return format_unsigned(value, normalized_base(base), uppercase)
+
+export fn format_int_base(value i64, base i32, uppercase bool) str:
+    ## Formats a signed integer with explicit case selection.
+    return format_signed(value, normalized_base(base), uppercase)
+
+export fn int(value i64) str:
+    ## Formats a signed integer in decimal.
+    return format_signed(value, 10, false)
+
+export fn uint(value u64) str:
+    ## Formats an unsigned integer in decimal.
+    return format_unsigned(value, 10, false)
+
+export fn itoa(value i64) str:
+    ## Formats a signed integer in decimal.
+    return int(value)
+
+export fn utoa(value u64) str:
+    ## Formats an unsigned integer in decimal.
+    return uint(value)
+
+export fn bin(value i64) str:
+    ## Formats a signed integer in binary.
+    return format_signed(value, 2, false)
+
+export fn oct(value i64) str:
+    ## Formats a signed integer in octal.
+    return format_signed(value, 8, false)
+
+export fn hex(value i64) str:
+    ## Formats a signed integer in lowercase hexadecimal.
+    return format_signed(value, 16, false)
+
+export fn hex_upper(value i64) str:
+    ## Formats a signed integer in uppercase hexadecimal.
+    return format_signed(value, 16, true)
+
+export fn bin_uint(value u64) str:
+    ## Formats an unsigned integer in binary.
+    return format_unsigned(value, 2, false)
+
+export fn oct_uint(value u64) str:
+    ## Formats an unsigned integer in octal.
+    return format_unsigned(value, 8, false)
+
+export fn hex_uint(value u64) str:
+    ## Formats an unsigned integer in lowercase hexadecimal.
+    return format_unsigned(value, 16, false)
+
+export fn hex_uint_upper(value u64) str:
+    ## Formats an unsigned integer in uppercase hexadecimal.
+    return format_unsigned(value, 16, true)
+
+fn float_is_special(value f64) bool:
+    ## Reports whether a float is NaN or infinite.
+    return oc_f64_is_nan(value) != 0 or oc_f64_is_inf(value) != 0
+
+fn float_special_text(value f64) str:
+    ## Returns the text form of a NaN or infinite float.
+    if oc_f64_is_nan(value) != 0:
+        return "nan"
+    var direction = oc_f64_is_inf(value)
+    if direction < 0:
+        return "-inf"
+    if direction > 0:
+        return "inf"
+    return "0"
+
+fn snprintf_float(fmt str, precision i32, value f64) str:
+    ## Formats a finite float using a C `printf` conversion and precision.
+    var n = snprintf(0 as ptr(u8), 0, fmt, precision, value)
+    if n <= 0:
+        return ""
+    var out = vec(u8)((n as usize) + 1)
+    out.clear()
+    for i in range(n as usize):
+        out.push(0)
+    snprintf(out.ptr(), (n as usize) + 1, fmt, precision, value)
+    return out.to_str()
+
+fn expand_scientific(text str) str:
+    ## Expands modest scientific notation into plain decimal notation.
+    var data = text.ptr()
+    var epos = text.len
+    for i in range(text.len):
+        if data[i] == 101 or data[i] == 69:
+            epos = i
+            break
+    if epos == text.len:
+        return text
+    var exponent i32 = 0
+    var sign i32 = 1
+    var j = epos + 1
+    if j < text.len:
+        if data[j] == 45:
+            sign = 0 - 1
+            j += 1
+        elif data[j] == 43:
+            j += 1
+    for:
+        if j >= text.len or data[j] < 48 or data[j] > 57:
+            break
+        exponent = exponent * 10 + ((data[j] - 48) as i32)
+        j += 1
+    exponent = exponent * sign
+    if exponent < -4 or exponent >= 17:
+        return text
+    var start usize = 0
+    var negative = false
+    if data[0] == 45:
+        negative = true
+        start = 1
+    elif data[0] == 43:
+        start = 1
+    var digits = vec(u8)(0)
+    var point usize = 0
+    var seen_point = false
+    for i in range(start, epos):
+        if data[i] == 46:
+            seen_point = true
+            point = digits.len
+        else:
+            digits.push(data[i])
+    if !seen_point:
+        point = digits.len
+    var new_point = (point as i32) + exponent
+    var out = vec(u8)(0)
+    if negative:
+        out.push(45)
+    if new_point <= 0:
+        out.push(48)
+        out.push(46)
+        var zeros = (0 - new_point) as usize
+        for i in range(zeros):
+            out.push(48)
+        for i in range(digits.len):
+            out.push(digits[i])
+    elif (new_point as usize) >= digits.len:
+        for i in range(digits.len):
+            out.push(digits[i])
+        var zeros = (new_point as usize) - digits.len
+        for i in range(zeros):
+            out.push(48)
+    else:
+        var split = new_point as usize
+        for i in range(split):
+            out.push(digits[i])
+        out.push(46)
+        for i in range(split, digits.len):
+            out.push(digits[i])
+    return out.to_str()
+
+fn shortest_f64(value f64) str:
+    ## Returns the shortest decimal text that round-trips to `value`.
+    if float_is_special(value):
+        return float_special_text(value)
+    var precision = 1
+    var text = ""
+    for:
+        if precision > 17:
+            break
+        text = snprintf_float("%.*g", precision, value)
+        if strtod(text) == value:
+            break
+        precision += 1
+    if precision > 17:
+        text = snprintf_float("%.*g", 17, value)
+    return expand_scientific(text)
+
+fn shortest_f32(value f32) str:
+    ## Returns the shortest decimal text that round-trips to an `f32`.
+    var wide = value as f64
+    if float_is_special(wide):
+        return float_special_text(wide)
+    var precision = 1
+    var text = ""
+    for:
+        if precision > 9:
+            break
+        text = snprintf_float("%.*g", precision, wide)
+        if (strtod(text) as f32) == value:
+            break
+        precision += 1
+    if precision > 9:
+        text = snprintf_float("%.*g", 9, wide)
+    return expand_scientific(text)
+
+export fn float(value f64) str:
+    ## Formats a float using the shortest round-tripping decimal form.
+    return shortest_f64(value)
+
+export fn float32(value f32) str:
+    ## Formats a 32-bit float using the shortest round-tripping decimal form.
+    return shortest_f32(value)
+
+export fn ftoa(value f64) str:
+    ## Formats a float using the shortest round-tripping decimal form.
+    return shortest_f64(value)
+
+export fn format_float(value f64, precision i32) str:
+    ## Formats a float in fixed-point notation with `precision` digits after
+    ## the decimal point. A negative precision uses the shortest form.
+    if precision < 0:
+        return float(value)
+    var digits = precision
+    if digits > 350:
+        digits = 350
+    return snprintf_float("%.*f", digits, value)
+
+export fn format_float_exp(value f64, precision i32) str:
+    ## Formats a float in scientific notation with `precision` digits after
+    ## the decimal point. A negative precision uses the shortest form.
+    if precision < 0:
+        return float(value)
+    var digits = precision
+    if digits > 350:
+        digits = 350
+    return snprintf_float("%.*e", digits, value)
+
+export fn format_float_general(value f64, precision i32) str:
+    ## Formats a float with `precision` significant digits using `%g`
+    ## rules. A negative precision uses the shortest form.
+    if precision < 0:
+        return float(value)
+    var digits = precision
+    if digits > 350:
+        digits = 350
+    return snprintf_float("%.*g", digits, value)
+
+export fn boolean(value bool) str:
+    ## Formats a boolean as `true` or `false`.
+    if value:
+        return "true"
+    return "false"
+
+export fn bool_text(value bool) str:
+    ## Formats a boolean as `true` or `false`.
+    return boolean(value)
+
+export fn character(value rune) str:
+    ## Encodes a rune as UTF-8 text.
+    return rune_text(value)
+
+export fn string(value str) str:
+    ## Returns text unchanged.
+    return value
+
+export fn append_value(T)(out vec(u8), value T) where T: ToString:
+    ## Appends the rendered form of `value` to a byte vector.
+    append_text(out, value.to_string())
+
+export fn to_string(T)(value T) str where T: ToString:
+    ## Converts any value implementing `ToString` to text.
+    return value.to_string()
+
+export fn stringify(T)(value T) str where T: ToString:
+    ## Converts any value implementing `ToString` to text.
+    return value.to_string()
+
+export fn to_text(T)(value T) str where T: ToString:
+    ## Converts any value implementing `ToString` to text.
+    return value.to_string()
+
+inst ToString of i8:
+    fn to_string(value i8) str:
+        ## Formats the value.
+        return int(value as i64)
+
+inst ToString of i16:
+    fn to_string(value i16) str:
+        ## Formats the value.
+        return int(value as i64)
+
+inst ToString of i32:
+    fn to_string(value i32) str:
+        ## Formats the value.
+        return int(value as i64)
+
+inst ToString of i64:
+    fn to_string(value i64) str:
+        ## Formats the value.
+        return int(value)
+
+inst ToString of isize:
+    fn to_string(value isize) str:
+        ## Formats the value.
+        return int(value as i64)
+
+inst ToString of u8:
+    fn to_string(value u8) str:
+        ## Formats the value.
+        return uint(value as u64)
+
+inst ToString of u16:
+    fn to_string(value u16) str:
+        ## Formats the value.
+        return uint(value as u64)
+
+inst ToString of u32:
+    fn to_string(value u32) str:
+        ## Formats the value.
+        return uint(value as u64)
+
+inst ToString of u64:
+    fn to_string(value u64) str:
+        ## Formats the value.
+        return uint(value)
+
+inst ToString of usize:
+    fn to_string(value usize) str:
+        ## Formats the value.
+        return uint(value as u64)
+
+inst ToString of f32:
+    fn to_string(value f32) str:
+        ## Formats the value.
+        return float32(value)
+
+inst ToString of f64:
+    fn to_string(value f64) str:
+        ## Formats the value.
+        return float(value)
+
+inst ToString of bool:
+    fn to_string(value bool) str:
+        ## Formats the value.
+        return boolean(value)
+
+inst ToString of rune:
+    fn to_string(value rune) str:
+        ## Formats the value.
+        return character(value)
+
+inst ToString of str:
+    fn to_string(value str) str:
+        ## Returns the text unchanged.
+        return value
+
+inst ToString of Err:
+    fn to_string(value Err) str:
+        ## Returns the error message.
+        if value is Message(text):
+            return text
+        return ""
+
+inst ToString of vec(T) where T: ToString:
+    fn to_string(values Self) str:
+        ## Renders the vector as `[a, b, c]`.
+        var out = vec(u8)(0)
+        out.push(91)
+        for i in range(values.len):
+            if i > 0:
+                out.push(44)
+                out.push(32)
+            append_value(out, values[i])
+        out.push(93)
+        return out.to_str()
+
+inst ToString of []T where T: ToString:
+    fn to_string(values Self) str:
+        ## Renders the slice as `[a, b, c]`.
+        var out = vec(u8)(0)
+        out.push(91)
+        for i in range(values.len):
+            if i > 0:
+                out.push(44)
+                out.push(32)
+            append_value(out, values[i])
+        out.push(93)
+        return out.to_str()
+
+inst ToString of Option(T) where T: ToString:
+    fn to_string(value Self) str:
+        ## Renders `Some(x)` or `None`.
+        if value is Some(inner):
+            return "Some(" + inner.to_string() + ")"
+        elif value is None:
+            return "None"
+        return ""
+
+inst ToString of Result(T, E) where T: ToString, E: ToString:
+    fn to_string(value Self) str:
+        ## Renders `Fine(x)` or `Err(e)`.
+        if value is Fine(inner):
+            return "Fine(" + inner.to_string() + ")"
+        elif value is Err(error):
+            return "Err(" + error.to_string() + ")"
+        return ""
+
+fn digit_value(byte u8) i32:
+    ## Returns the numeric value of an ASCII digit or letter, or -1.
+    if byte >= 48 and byte <= 57:
+        return (byte - 48) as i32
+    if byte >= 97 and byte <= 122:
+        return (byte - 87) as i32
+    if byte >= 65 and byte <= 90:
+        return (byte - 55) as i32
+    return -1
+
+export fn parse_int(text str, base i32) Result(i64, Err):
+    ## Parses a signed integer in bases `2..36`. Base `0` accepts `0x`, `0b`,
+    ## and `0o` prefixes.
+    if text.len == 0:
+        return Err.Message("empty integer")
+    var data = text.ptr()
+    var i usize = 0
+    var negative = false
+    if data[0] == 45:
+        negative = true
+        i = 1
+    elif data[0] == 43:
+        i = 1
+    if i >= text.len:
+        return Err.Message("invalid integer")
+    var radix = base
+    if radix == 0:
+        radix = 10
+        if i + 1 < text.len and data[i] == 48:
+            var prefix = data[i + 1]
+            if prefix == 120 or prefix == 88:
+                radix = 16
+                i += 2
+            elif prefix == 98 or prefix == 66:
+                radix = 2
+                i += 2
+            elif prefix == 111 or prefix == 79:
+                radix = 8
+                i += 2
+    elif radix < 2 or radix > 36:
+        return Err.Message("invalid base")
+    if i >= text.len:
+        return Err.Message("invalid integer")
+    var limit u64 = 9223372036854775807
+    if negative:
+        limit = 9223372036854775808
+    var value u64 = 0
+    var digits = 0
+    for:
+        if i >= text.len:
+            break
+        var digit = digit_value(data[i])
+        if digit < 0 or digit >= radix:
+            return Err.Message("invalid integer")
+        var amount = digit as u64
+        if value > (limit - amount) / (radix as u64):
+            return Err.Message("integer overflow")
+        value = value * (radix as u64) + amount
+        digits += 1
+        i += 1
+    if digits == 0:
+        return Err.Message("invalid integer")
+    if negative:
+        if value == 9223372036854775808:
+            return Fine(0 - 9223372036854775807 - 1)
+        return Fine(0 - (value as i64))
+    return Fine(value as i64)
+
+export fn parse_uint(text str, base i32) Result(u64, Err):
+    ## Parses an unsigned integer in bases `2..36`. Base `0` accepts `0x`,
+    ## `0b`, and `0o` prefixes.
+    if text.len == 0:
+        return Err.Message("empty integer")
+    var data = text.ptr()
+    var i usize = 0
+    if data[0] == 43:
+        i = 1
+    elif data[0] == 45:
+        return Err.Message("invalid integer")
+    if i >= text.len:
+        return Err.Message("invalid integer")
+    var radix = base
+    if radix == 0:
+        radix = 10
+        if i + 1 < text.len and data[i] == 48:
+            var prefix = data[i + 1]
+            if prefix == 120 or prefix == 88:
+                radix = 16
+                i += 2
+            elif prefix == 98 or prefix == 66:
+                radix = 2
+                i += 2
+            elif prefix == 111 or prefix == 79:
+                radix = 8
+                i += 2
+    elif radix < 2 or radix > 36:
+        return Err.Message("invalid base")
+    if i >= text.len:
+        return Err.Message("invalid integer")
+    var limit u64 = 18446744073709551615
+    var value u64 = 0
+    var digits = 0
+    for:
+        if i >= text.len:
+            break
+        var digit = digit_value(data[i])
+        if digit < 0 or digit >= radix:
+            return Err.Message("invalid integer")
+        var amount = digit as u64
+        if value > (limit - amount) / (radix as u64):
+            return Err.Message("integer overflow")
+        value = value * (radix as u64) + amount
+        digits += 1
+        i += 1
+    if digits == 0:
+        return Err.Message("invalid integer")
+    return Fine(value)
+
+export fn parse_f64(text str) Result(f64, Err):
+    ## Parses a decimal floating-point number.
+    if text.len == 0:
+        return Err.Message("empty float")
+    var data = text.ptr()
+    var i usize = 0
+    if data[0] == 45 or data[0] == 43:
+        i = 1
+    var digits = 0
+    for:
+        if i >= text.len or data[i] < 48 or data[i] > 57:
+            break
+        digits += 1
+        i += 1
+    if i < text.len and data[i] == 46:
+        i += 1
+        for:
+            if i >= text.len or data[i] < 48 or data[i] > 57:
+                break
+            digits += 1
+            i += 1
+    if digits == 0:
+        return Err.Message("invalid float")
+    if i < text.len and (data[i] == 101 or data[i] == 69):
+        i += 1
+        if i < text.len and (data[i] == 43 or data[i] == 45):
+            i += 1
+        var exponent_digits = 0
+        for:
+            if i >= text.len or data[i] < 48 or data[i] > 57:
+                break
+            exponent_digits += 1
+            i += 1
+        if exponent_digits == 0:
+            return Err.Message("invalid float")
+    if i != text.len:
+        return Err.Message("invalid float")
+    return Fine(strtod(text))
+
+export fn parse_i64(text str) Result(i64, Err):
+    ## Parses a decimal signed integer.
+    return parse_int(text, 10)
+
+export fn parse_u64(text str) Result(u64, Err):
+    ## Parses a decimal unsigned integer.
+    return parse_uint(text, 10)
+
+export fn parse_float(text str) Result(f64, Err):
+    ## Parses a decimal floating-point number.
+    return parse_f64(text)
+
+test "strconv integer formatting":
+    assert int(0) == "0"
+    assert int(42) == "42"
+    assert int(0 - 42) == "-42"
+    assert int(9223372036854775807) == "9223372036854775807"
+    assert int(0 - 9223372036854775807 - 1) == "-9223372036854775808"
+    assert uint(0) == "0"
+    assert uint(18446744073709551615) == "18446744073709551615"
+    assert itoa(7) == "7"
+    assert utoa(7) == "7"
+    assert format_int(255, 16) == "ff"
+    assert format_int_upper(255, 16) == "FF"
+    assert format_int(0 - 255, 16) == "-ff"
+    assert format_uint(255, 2) == "11111111"
+    assert format_uint(255, 8) == "377"
+    assert format_uint(36, 36) == "10"
+    assert format_uint(35, 36) == "z"
+    assert format_uint_upper(35, 36) == "Z"
+    assert format_int_base(255, 16, true) == "FF"
+    assert format_uint_base(255, 16, true) == "FF"
+    assert format_int(255, 1) == "255"
+    assert format_int(255, 37) == "255"
+    assert bin(5) == "101"
+    assert bin(0 - 5) == "-101"
+    assert oct(8) == "10"
+    assert hex(255) == "ff"
+    assert hex(0 - 255) == "-ff"
+    assert hex_upper(255) == "FF"
+    assert bin_uint(5) == "101"
+    assert oct_uint(8) == "10"
+    assert hex_uint(255) == "ff"
+    assert hex_uint_upper(255) == "FF"
+    assert hex_uint(18446744073709551615) == "ffffffffffffffff"
+
+test "strconv float formatting":
+    assert float(0.0) == "0"
+    assert float(1.5) == "1.5"
+    assert float(0.0 - 1.5) == "-1.5"
+    assert float(3.14) == "3.14"
+    assert float(0.1) == "0.1"
+    assert float(100.0) == "100"
+    assert float(1200.0) == "1200"
+    assert float(0.0001) == "0.0001"
+    assert float(0.00001) == "1e-05"
+    assert ftoa(2.5) == "2.5"
+    assert float32(1.2 as f32) == "1.2"
+    assert format_float(3.14159, 2) == "3.14"
+    assert format_float(1.5, 0) == "2"
+    assert format_float(1.5, -1) == "1.5"
+    assert format_float_exp(1234.5, 2) == "1.23e+03"
+    assert format_float_general(1234.5, 3) == "1.23e+03"
+    assert format_float_general(1.5, 6) == "1.5"
+    var zero = 0.0
+    assert float(1.0 / zero) == "inf"
+    assert float(0.0 - 1.0 / zero) == "-inf"
+    assert float(zero / zero) == "nan"
+
+test "strconv basic conversions":
+    assert boolean(true) == "true"
+    assert boolean(false) == "false"
+    assert bool_text(true) == "true"
+    assert character('A') == "A"
+    assert character('é') == "é"
+    assert character('€') == "€"
+    assert character('𝄞') == "𝄞"
+    assert string("hello") == "hello"
+
+test "strconv built-in trait instances":
+    assert to_string(7) == "7"
+    assert stringify(0 - 7) == "-7"
+    assert to_text(3.5) == "3.5"
+    assert stringify(true) == "true"
+    assert to_string('x') == "x"
+    assert to_string("text") == "text"
+    var small i8 = 0 - 8
+    var medium i16 = 16
+    var word i32 = 0 - 32
+    var big i64 = 64
+    var isz isize = 1
+    var byte u8 = 8
+    var half u16 = 16
+    var quad u32 = 32
+    var ubig u64 = 64
+    var usz usize = 2
+    var f32v f32 = 1.5
+    assert to_string(small) == "-8"
+    assert to_string(medium) == "16"
+    assert to_string(word) == "-32"
+    assert to_string(big) == "64"
+    assert to_string(isz) == "1"
+    assert to_string(byte) == "8"
+    assert to_string(half) == "16"
+    assert to_string(quad) == "32"
+    assert to_string(ubig) == "64"
+    assert to_string(usz) == "2"
+    assert to_string(f32v) == "1.5"
+
+test "strconv collections and options":
+    var numbers = vec(i32)[1, 2, 3]
+    assert to_string(numbers) == "[1, 2, 3]"
+    assert stringify(vec(i32)(0)) == "[]"
+    var view = numbers.slice()
+    assert to_string(view) == "[1, 2, 3]"
+    var words = vec(str)["a", "b"]
+    assert to_string(words) == "[a, b]"
+    var nested = vec(vec(i32))(0)
+    nested.push(vec(i32)[1, 2])
+    nested.push(vec(i32)(0))
+    assert to_string(nested) == "[[1, 2], []]"
+    var some Option(i32) = Some(4)
+    var none Option(i32) = None
+    assert to_string(some) == "Some(4)"
+    assert to_string(none) == "None"
+    var fine Result(i32, Err) = Fine(9)
+    var failed Result(i32, Err) = Err.Message("bad")
+    assert to_string(fine) == "Fine(9)"
+    assert to_string(failed) == "Err(bad)"
+    if failed is Err(error):
+        assert to_string(error) == "bad"
+    else:
+        assert false
+    var out = vec(u8)(0)
+    append_value(out, some)
+    append_text(out, "!")
+    assert out.to_str() == "Some(4)!"
+
+type Point:
+    x i32
+    y i32
+
+inst ToString of Point:
+    fn to_string(point Point) str:
+        ## Formats a point.
+        return "(" + to_string(point.x) + ", " + to_string(point.y) + ")"
+
+enum Shape:
+    Circle(i32)
+    Label(str)
+
+inst ToString of Shape:
+    fn to_string(shape Shape) str:
+        ## Formats a shape.
+        if shape is Circle(radius):
+            return "Circle(" + to_string(radius) + ")"
+        elif shape is Label(label):
+            return "Label(\"" + label + "\")"
+        return "Shape"
+
+test "strconv custom types":
+    var point = Point(3, 4)
+    assert to_string(point) == "(3, 4)"
+    assert stringify(point) == "(3, 4)"
+    var list = vec(Point)(0)
+    list.push(point)
+    list.push(Point(0, 0))
+    assert to_string(list) == "[(3, 4), (0, 0)]"
+    var shape = Shape.Circle(5)
+    assert to_string(shape) == "Circle(5)"
+    var label = Shape.Label("hi")
+    assert to_string(label) == "Label(\"hi\")"
+    var maybe Option(Point) = Some(point)
+    assert to_string(maybe) == "Some((3, 4))"
+
+test "strconv parsing":
+    var value = parse_int("ff", 16) else:
+        assert false
+    assert value == 255
+    var value = parse_int("-101", 2) else:
+        assert false
+    assert value == 0 - 5
+    var value = parse_int("+42", 10) else:
+        assert false
+    assert value == 42
+    var value = parse_int("0x10", 0) else:
+        assert false
+    assert value == 16
+    var value = parse_int("0b101", 0) else:
+        assert false
+    assert value == 5
+    var value = parse_int("0o17", 0) else:
+        assert false
+    assert value == 15
+    var value = parse_int("-9223372036854775808", 10) else:
+        assert false
+    assert value == 0 - 9223372036854775807 - 1
+    match parse_int("9223372036854775808", 10):
+        Fine(_):
+            assert false
+        Err(_):
+            assert true
+    match parse_int("zz", 10):
+        Fine(_):
+            assert false
+        Err(_):
+            assert true
+    match parse_int("", 10):
+        Fine(_):
+            assert false
+        Err(_):
+            assert true
+    match parse_int("1", 1):
+        Fine(_):
+            assert false
+        Err(_):
+            assert true
+    var unsigned = parse_uint("ffffffffffffffff", 16) else:
+        assert false
+    assert unsigned == 18446744073709551615
+    var unsigned = parse_u64("42") else:
+        assert false
+    assert unsigned == 42
+    match parse_uint("-1", 10):
+        Fine(_):
+            assert false
+        Err(_):
+            assert true
+    match parse_uint("18446744073709551616", 10):
+        Fine(_):
+            assert false
+        Err(_):
+            assert true
+    var real = parse_f64("-2.5e2") else:
+        assert false
+    assert real == 0.0 - 250.0
+    var real = parse_float(".5") else:
+        assert false
+    assert real == 0.5
+    match parse_f64("1.5x"):
+        Fine(_):
+            assert false
+        Err(_):
+            assert true

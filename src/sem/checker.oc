@@ -846,6 +846,7 @@ fn instantiate_struct(ck ref Checker, def_idx i32, args vec(i32)) i32:
             def.span
         )
     )
+    types.set_struct_label(ck.ts, id, types.type_label(ck.ts, def.name, args))
     ck.struct_inst_defs.push(def_idx)
     ck.struct_inst_args.push(args)
     ck.struct_inst_ids.push(id)
@@ -890,6 +891,7 @@ fn instantiate_enum(ck ref Checker, def_idx i32, args vec(i32)) i32:
             def.span
         )
     )
+    types.set_enum_label(ck.ts, id, types.type_label(ck.ts, def.name, args))
     ck.enum_inst_defs.push(def_idx)
     ck.enum_inst_args.push(args)
     ck.enum_inst_ids.push(id)
