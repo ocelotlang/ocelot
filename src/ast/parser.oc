@@ -293,7 +293,7 @@ fn skip_newlines(p ref Parser):
 
 fn parse_module(p ref Parser) ref ast.Module:
     var m = ast.module_new()
-    for true:
+    for:
         skip_newlines(p)
         if at(p, lexer.TokenKind.Eof):
             break
@@ -395,7 +395,7 @@ fn parse_item_core(p ref Parser) ref ast.Item:
         var exported = false
         var is_pure = false
         var is_static = false
-        for true:
+        for:
             if at(p, lexer.TokenKind.KwExport) and !exported:
                 bump(p)
                 exported = true
@@ -449,7 +449,7 @@ fn parse_extern_items(p ref Parser, exported bool, out vec(ref ast.Item)):
         skip_newlines(p)
         if !expect(p, lexer.TokenKind.Indent, "indented extern block"):
             return
-        for true:
+        for:
             skip_newlines(p)
             if at(p, lexer.TokenKind.Dedent) or at(p, lexer.TokenKind.Eof):
                 break
@@ -537,7 +537,7 @@ fn parse_top_block(p ref Parser) ref ast.TopBlock:
     skip_newlines(p)
     if !expect(p, lexer.TokenKind.Indent, "indented block"):
         return block
-    for true:
+    for:
         skip_newlines(p)
         if at(p, lexer.TokenKind.Dedent) or at(p, lexer.TokenKind.Eof):
             break
@@ -551,7 +551,7 @@ fn parse_top_block(p ref Parser) ref ast.TopBlock:
 
 fn skip_statement(p ref Parser):
     var depth = 0
-    for true:
+    for:
         var k = peek_kind(p)
         if k == lexer.TokenKind.Eof:
             break
@@ -615,7 +615,7 @@ fn parse_bulk_const(p ref Parser, out vec(ref ast.Item), exported bool):
     skip_newlines(p)
     if !expect(p, lexer.TokenKind.Indent, "indented `const` block"):
         return
-    for true:
+    for:
         skip_newlines(p)
         if at(p, lexer.TokenKind.Dedent) or at(p, lexer.TokenKind.Eof):
             break
@@ -644,7 +644,7 @@ fn parse_use(p ref Parser) ref ast.Item:
             if parts[i].len > 0:
                 path.push(parts[i])
     else:
-        for true:
+        for:
             path.push(expect_module_part(p))
             if !eat(p, lexer.TokenKind.Slash):
                 break
@@ -681,7 +681,7 @@ fn parse_struct(p ref Parser, exported bool) ref ast.Item:
     expect(p, lexer.TokenKind.Newline, "newline")
     expect(p, lexer.TokenKind.Indent, "indented type body")
     var fields = ast.field_vec()
-    for true:
+    for:
         skip_newlines(p)
         if at(p, lexer.TokenKind.Dedent) or at(p, lexer.TokenKind.Eof):
             break
@@ -712,7 +712,7 @@ fn parse_enum(p ref Parser, exported bool) ref ast.Item:
     expect(p, lexer.TokenKind.Newline, "newline")
     expect(p, lexer.TokenKind.Indent, "indented enum body")
     var variants = ast.variant_vec()
-    for true:
+    for:
         skip_newlines(p)
         if at(p, lexer.TokenKind.Dedent) or at(p, lexer.TokenKind.Eof):
             break
@@ -746,7 +746,7 @@ fn parse_trait(p ref Parser, exported bool) ref ast.Item:
     expect(p, lexer.TokenKind.Newline, "newline")
     expect(p, lexer.TokenKind.Indent, "indented trait body")
     var methods = ast.item_vec()
-    for true:
+    for:
         skip_newlines(p)
         if at(p, lexer.TokenKind.Dedent) or at(p, lexer.TokenKind.Eof):
             break
@@ -757,7 +757,7 @@ fn parse_trait(p ref Parser, exported bool) ref ast.Item:
         var mstart = span(p)
         var is_pure = false
         var is_static = false
-        for true:
+        for:
             if eat(p, lexer.TokenKind.KwPure):
                 is_pure = true
             elif eat(p, lexer.TokenKind.KwStatic):
@@ -800,7 +800,7 @@ fn parse_inst(p ref Parser) ref ast.Item:
     expect(p, lexer.TokenKind.Newline, "newline")
     expect(p, lexer.TokenKind.Indent, "indented instance body")
     var methods = ast.item_vec()
-    for true:
+    for:
         skip_newlines(p)
         if at(p, lexer.TokenKind.Dedent) or at(p, lexer.TokenKind.Eof):
             break
@@ -811,7 +811,7 @@ fn parse_inst(p ref Parser) ref ast.Item:
         var mstart = span(p)
         var is_pure = false
         var is_static = false
-        for true:
+        for:
             if eat(p, lexer.TokenKind.KwPure):
                 is_pure = true
             elif eat(p, lexer.TokenKind.KwStatic):
@@ -953,7 +953,7 @@ fn parse_generic_group(p ref Parser) vec(ref ast.GenericParam):
 
 fn parse_where_clauses(p ref Parser) vec(ref ast.WhereClause):
     var out = ast.where_vec()
-    for true:
+    for:
         var t = expect_ident(p, "type parameter")
         eat(p, lexer.TokenKind.Ellipsis)
         expect(p, lexer.TokenKind.Colon, "`:`")
@@ -998,7 +998,7 @@ fn parse_indented_block(p ref Parser) vec(ref ast.Stmt):
     return stmts
 
 fn parse_stmt_loop(p ref Parser, stmts vec(ref ast.Stmt)):
-    for true:
+    for:
         skip_newlines(p)
         if at(p, lexer.TokenKind.Dedent) or at(p, lexer.TokenKind.Eof):
             break
@@ -1057,7 +1057,7 @@ fn parse_on_clause(p ref Parser) ref ast.WaitClause:
     skip_newlines(p)
     var arms = ast.on_arm_vec()
     if expect(p, lexer.TokenKind.Indent, "indented `on` arms"):
-        for true:
+        for:
             skip_newlines(p)
             if at(p, lexer.TokenKind.Dedent) or at(p, lexer.TokenKind.Eof):
                 break
@@ -1155,7 +1155,7 @@ fn parse_state_decl(p ref Parser) ref ast.StateDecl:
         or at_word(p, "after"):
         is_waiting = true
     if is_waiting:
-        for true:
+        for:
             skip_newlines(p)
             if at(p, lexer.TokenKind.Dedent) or at(p, lexer.TokenKind.Eof):
                 break
@@ -1179,7 +1179,7 @@ fn parse_state_decl(p ref Parser) ref ast.StateDecl:
     else:
         var saved = p.allow_transitions
         p.allow_transitions = true
-        for true:
+        for:
             skip_newlines(p)
             if at(p, lexer.TokenKind.Dedent) or at(p, lexer.TokenKind.Eof):
                 break
@@ -1232,7 +1232,7 @@ fn parse_pro(p ref Parser) ref ast.Item:
     if !expect(p, lexer.TokenKind.Newline, "newline") or
         !expect(p, lexer.TokenKind.Indent, "indented process body"):
         return item
-    for true:
+    for:
         skip_newlines(p)
         if at(p, lexer.TokenKind.Dedent) or at(p, lexer.TokenKind.Eof):
             break
@@ -1259,7 +1259,7 @@ fn parse_link_block(p ref Parser) vec(ref ast.LinkDecl):
     skip_newlines(p)
     if !expect(p, lexer.TokenKind.Indent, "indented `link` block"):
         return out
-    for true:
+    for:
         skip_newlines(p)
         if at(p, lexer.TokenKind.Dedent) or at(p, lexer.TokenKind.Eof):
             break
@@ -1302,7 +1302,7 @@ fn parse_run_block(p ref Parser) vec(ref ast.RunDecl):
     skip_newlines(p)
     if !expect(p, lexer.TokenKind.Indent, "indented `run` block"):
         return out
-    for true:
+    for:
         skip_newlines(p)
         if at(p, lexer.TokenKind.Dedent) or at(p, lexer.TokenKind.Eof):
             break
@@ -1334,7 +1334,7 @@ fn parse_check_block(p ref Parser) vec(ref ast.CheckDecl):
     skip_newlines(p)
     if !expect(p, lexer.TokenKind.Indent, "indented `check` block"):
         return out
-    for true:
+    for:
         skip_newlines(p)
         if at(p, lexer.TokenKind.Dedent) or at(p, lexer.TokenKind.Eof):
             break
@@ -1375,7 +1375,7 @@ fn parse_group(p ref Parser) ref ast.Item:
     if !expect(p, lexer.TokenKind.Newline, "newline") or
         !expect(p, lexer.TokenKind.Indent, "indented group body"):
         return item
-    for true:
+    for:
         skip_newlines(p)
         if at(p, lexer.TokenKind.Dedent) or at(p, lexer.TokenKind.Eof):
             break
@@ -1440,7 +1440,7 @@ fn parse_bulk_var(p ref Parser, out vec(ref ast.Stmt)):
     skip_newlines(p)
     if !expect(p, lexer.TokenKind.Indent, "indented `var` block"):
         return
-    for true:
+    for:
         skip_newlines(p)
         if at(p, lexer.TokenKind.Dedent) or at(p, lexer.TokenKind.Eof):
             break
@@ -1635,7 +1635,7 @@ fn parse_if(p ref Parser, is_static bool) ref ast.Stmt:
     var branches = ast.branch_vec()
     var patterns = ast.pattern_vec()
     var cond = parse_expr(p)
-    for true:
+    for:
         var value = cond
         var pat = 0 as ref ast.Pattern
         if !is_static:
@@ -1787,7 +1787,7 @@ fn parse_match(p ref Parser) ref ast.Stmt:
         return stmt
     skip_newlines(p)
     if expect(p, lexer.TokenKind.Indent, "indented match body"):
-        for true:
+        for:
             skip_newlines(p)
             if at(p, lexer.TokenKind.Dedent) or at(p, lexer.TokenKind.Eof):
                 break
@@ -1927,7 +1927,7 @@ fn parse_with(p ref Parser) ref ast.Stmt:
     var start = span(p)
     expect(p, lexer.TokenKind.KwWith, "`with`")
     var lock = parse_primary(p)
-    for true:
+    for:
         var k = peek_kind(p)
         match k:
             LParen:
@@ -2086,7 +2086,7 @@ fn parse_and(p ref Parser) ref ast.Expr:
 
 fn parse_cmp(p ref Parser) ref ast.Expr:
     var lhs = parse_bitor(p)
-    for true:
+    for:
         var op = ast.Op.Eq
         var found = true
         if at(p, lexer.TokenKind.EqEq):
@@ -2138,7 +2138,7 @@ fn parse_bitand(p ref Parser) ref ast.Expr:
 
 fn parse_shift(p ref Parser) ref ast.Expr:
     var lhs = parse_add(p)
-    for true:
+    for:
         var op = ast.Op.Shl
         var found = true
         if at(p, lexer.TokenKind.Shl):
@@ -2156,7 +2156,7 @@ fn parse_shift(p ref Parser) ref ast.Expr:
 
 fn parse_add(p ref Parser) ref ast.Expr:
     var lhs = parse_mul(p)
-    for true:
+    for:
         var op = ast.Op.Add
         var found = true
         if at(p, lexer.TokenKind.Plus):
@@ -2174,7 +2174,7 @@ fn parse_add(p ref Parser) ref ast.Expr:
 
 fn parse_mul(p ref Parser) ref ast.Expr:
     var lhs = parse_unary(p)
-    for true:
+    for:
         var op = ast.Op.Mul
         var found = true
         if at(p, lexer.TokenKind.Star):
@@ -2219,7 +2219,7 @@ fn parse_unary(p ref Parser) ref ast.Expr:
 
 fn parse_postfix(p ref Parser) ref ast.Expr:
     var e = parse_primary(p)
-    for true:
+    for:
         var k = peek_kind(p)
         match k:
             LParen:
@@ -2273,7 +2273,7 @@ fn parse_postfix(p ref Parser) ref ast.Expr:
 fn parse_builtin_name(p ref Parser) str:
     var name = ":"
     expect(p, lexer.TokenKind.Colon, "`:`")
-    for true:
+    for:
         var part = ""
         if peek_kind(p) == lexer.TokenKind.Ident:
             part = bump(p).text
@@ -2416,7 +2416,7 @@ fn expr_as_type(e ref ast.Expr) ref ast.TypeExpr:
     return 0 as ref ast.TypeExpr
 
 fn skip_bracket_trivia(p ref Parser):
-    for true:
+    for:
         var k = peek_kind(p)
         if k == lexer.TokenKind.Newline or k == lexer.TokenKind.Indent
             or k == lexer.TokenKind.Dedent:
@@ -2430,7 +2430,7 @@ fn parse_vector_values(p ref Parser) ref ExprList:
     skip_bracket_trivia(p)
     var values = ast.expr_vec()
     if !eat(p, lexer.TokenKind.RBracket):
-        for true:
+        for:
             skip_bracket_trivia(p)
             values.push(parse_expr(p))
             skip_bracket_trivia(p)
@@ -2547,7 +2547,7 @@ fn parse_annotations(p ref Parser) ref Annotations:
     for at(p, lexer.TokenKind.LBracket):
         bump(p)
         var expect_name = true
-        for true:
+        for:
             if at(p, lexer.TokenKind.RBracket):
                 if expect_name and anns.any:
                     break
@@ -2634,14 +2634,14 @@ fn error_at(p ref Parser, sp ast.Span, message str):
 
 fn starts_item(p ref Parser) bool:
     var i = 0
-    for true:
+    for:
         if peek_at(p, i) != lexer.TokenKind.LBracket:
             break
         i += 1
         if peek_at(p, i) != lexer.TokenKind.Ident:
             return false
         i += 1
-        for true:
+        for:
             var k = peek_at(p, i)
             if k == lexer.TokenKind.RBracket:
                 i += 1
@@ -2667,7 +2667,7 @@ fn starts_item(p ref Parser) bool:
         return true
     if kind == lexer.TokenKind.KwPure or kind == lexer.TokenKind.KwStatic:
         i += 1
-        for true:
+        for:
             var k = peek_at(p, i)
             if k == lexer.TokenKind.KwPure or k == lexer.TokenKind.KwStatic
                 or k == lexer.TokenKind.KwExport:

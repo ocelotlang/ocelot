@@ -135,7 +135,7 @@ export fn run() i32:
     var server = make Server(
         vec(ref Document)(0), "", vec(ref DepEntry)(0), false, false
     )
-    for true:
+    for:
         var body = read_message() else:
             break
         var parsed = json.parse(body)
@@ -157,7 +157,7 @@ export fn run() i32:
 
 fn read_message() Option(str):
     var content_length = -1
-    for true:
+    for:
         var line = stdio.read_line() else:
             return None
         if line == "" and content_length < 0:
@@ -1624,7 +1624,7 @@ fn dotted_name(text str, start i32, end i32) str:
     var p = text.ptr()
     var n = text.len as i32
     var left = start
-    for true:
+    for:
         var cursor = left
         for cursor > 0 and (p[cursor - 1] == 32 or p[cursor - 1] == 9):
             cursor -= 1
@@ -1640,7 +1640,7 @@ fn dotted_name(text str, start i32, end i32) str:
             break
         left = part_start
     var right = end
-    for true:
+    for:
         var cursor = right
         for cursor < n and (p[cursor] == 32 or p[cursor] == 9):
             cursor += 1
@@ -2291,7 +2291,13 @@ fn local_definition(
             TopIf:
                 for j in range(item.branches.len):
                     if block_contains_stmts(item.branches[j].block.stmts, text, offset):
-                        local_in_stmts(item.branches[j].block.stmts, text, offset, name, best)
+                        local_in_stmts(
+                            item.branches[j].block.stmts,
+                            text,
+                            offset,
+                            name,
+                            best
+                        )
                 if item.else_block != 0 as ref ast.TopBlock:
                     if block_contains_stmts(item.else_block.stmts, text, offset):
                         local_in_stmts(item.else_block.stmts, text, offset, name, best)
@@ -3528,7 +3534,7 @@ fn unique_function_name(module ref ast.Module, base str) str:
     if !exists:
         return base
     var index = 2
-    for true:
+    for:
         var candidate = base + util.int_text(index as i64)
         var used = false
         for i in range(names.len):

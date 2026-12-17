@@ -860,7 +860,7 @@ fn long_string(l ref Lexer):
         )
         push_tok(l, TokenKind.Str, start, out.to_str(), 0, 0.0)
         return
-    for true:
+    for:
         if l.pos >= l.length:
             break
         var b = peek(l)

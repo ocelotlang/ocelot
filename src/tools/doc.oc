@@ -206,7 +206,7 @@ fn classify_body_line(p ptr(u8), line_end i32, scan i32) i32:
     if scan >= line_end or !is_ident_start_byte(p[scan]):
         return 0
     var i = scan
-    for true:
+    for:
         if i >= line_end or !is_ident_start_byte(p[i]):
             return 0
         var wend = doc_word_from(p, i, line_end)
@@ -647,7 +647,7 @@ fn doc_lex_next(lx ref DocLex):
                 lx.start = lx.pos
                 lx.end = lx.pos
                 return
-    for true:
+    for:
         if lx.pos >= length:
             return
         var b = p[lx.pos]
@@ -838,7 +838,7 @@ fn dt_parse_annotation_group(lx ref DocLex, names vec(str)) bool:
 
 fn dt_parse_annotations(lx ref DocLex) str:
     var names = vec(str)(0)
-    for true:
+    for:
         dt_skip_newlines(lx)
         if !dt_char(lx, 91):
             break
@@ -858,7 +858,7 @@ fn dt_parse_annotations(lx ref DocLex) str:
     return "[" + string.join(names, ", ") + "] "
 
 fn dt_skip_line(lx ref DocLex) bool:
-    for true:
+    for:
         if lx.kind == DocTokKind.Eof:
             return true
         if lx.kind == DocTokKind.Newline:
@@ -978,7 +978,7 @@ fn dt_parse_where(lx ref DocLex) str:
         return ""
     doc_lex_next(lx)
     var first = true
-    for true:
+    for:
         if lx.kind != DocTokKind.Ident:
             return "<error>"
         var param = dt_text(lx)
@@ -1256,7 +1256,7 @@ fn dt_parse_methods(
     if lx.kind != DocTokKind.Indent:
         return false
     doc_lex_next(lx)
-    for true:
+    for:
         dt_skip_newlines(lx)
         if lx.kind == DocTokKind.Dedent:
             doc_lex_next(lx)
@@ -1267,7 +1267,7 @@ fn dt_parse_methods(
         var is_pure = false
         var is_static = false
         var is_inline = false
-        for true:
+        for:
             if dt_word(lx, "pure"):
                 is_pure = true
                 doc_lex_next(lx)
@@ -1331,7 +1331,7 @@ fn dt_parse_struct(
     var names = vec(str)(0)
     var values = vec(str)(0)
     var body_first = 0
-    for true:
+    for:
         dt_skip_newlines(lx)
         if lx.kind == DocTokKind.Dedent:
             doc_lex_next(lx)
@@ -1407,7 +1407,7 @@ fn dt_parse_enum(
     var names = vec(str)(0)
     var values = vec(str)(0)
     var body_first = 0
-    for true:
+    for:
         dt_skip_newlines(lx)
         if lx.kind == DocTokKind.Dedent:
             doc_lex_next(lx)
@@ -1691,7 +1691,7 @@ fn dt_parse_top(fast ref DocFast, out_items vec(ref DocItem)) bool:
     var is_pure = false
     var is_static = false
     var is_inline = false
-    for true:
+    for:
         if dt_word(lx, "export"):
             exported = true
             doc_lex_next(lx)
@@ -1751,7 +1751,7 @@ fn doc_parse_fast(
         vec(u8)(0),
         vec(u8)(0)
     )
-    for true:
+    for:
         if !dt_parse_top(fast, out_items):
             return false
         if lx.kind == DocTokKind.Eof:
@@ -2174,7 +2174,14 @@ fn build_items(
                 var children = vec(ref DocItem)(0)
                 for m in range(item.methods.len):
                     children.push(
-                        function_item(item.methods[m], false, text, line_index, c, headers)
+                        function_item(
+                            item.methods[m],
+                            false,
+                            text,
+                            line_index,
+                            c,
+                            headers
+                        )
                     )
                 var signature = "inst " + item.name2 + " of " + type_text(item.ty)
                 var where_part = where_text(item.where_clauses)

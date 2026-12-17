@@ -587,10 +587,10 @@ export fn expr_wrap(tag ExprTag, inner ref Expr, span Span) ref Expr:
     return e
 
 export fn expr_if(
-    cond ref Expr,
+    cond       ref Expr,
     then_value ref Expr,
     else_value ref Expr,
-    span Span
+    span       Span
 ) ref Expr:
     var e = expr_base(ExprTag.If, span)
     e.a = cond

@@ -4294,7 +4294,12 @@ fn check_stmt(ctx ref FnCtx, s ref ast.Stmt, out vec(ref typed.TStmt)):
             for i in range(else_body.len):
                 out.push(else_body[i])
         While:
-            var cond = coerce(ctx, check_expr(ctx, s.cond), types.t_bool(ck.ts), s.cond.span)
+            var cond = coerce(
+                ctx,
+                check_expr(ctx, s.cond),
+                types.t_bool(ck.ts),
+                s.cond.span
+            )
             ctx.loop_depth += 1
             var body = check_block(ctx, s.body)
             ctx.loop_depth -= 1
@@ -4328,7 +4333,12 @@ fn check_stmt(ctx ref FnCtx, s ref ast.Stmt, out vec(ref typed.TStmt)):
             if r.lo.cval == 0 as ref consts.CVal or r.hi.cval == 0 as ref consts.CVal
                 or r.lo.cval.kind != consts.CValKind.Int
                 or r.hi.cval.kind != consts.CValKind.Int:
-                diag.error(ck.d, "E0902", "`static for` requires a constant range", s.span)
+                diag.error(
+                    ck.d,
+                    "E0902",
+                    "`static for` requires a constant range",
+                    s.span
+                )
                 return
             var lo = r.lo.cval.ival
             var hi = r.hi.cval.ival
@@ -4504,7 +4514,12 @@ fn check_stmt(ctx ref FnCtx, s ref ast.Stmt, out vec(ref typed.TStmt)):
         Match:
             check_match(ctx, s, out)
         Assert:
-            var cond = coerce(ctx, check_expr(ctx, s.cond), types.t_bool(ck.ts), s.cond.span)
+            var cond = coerce(
+                ctx,
+                check_expr(ctx, s.cond),
+                types.t_bool(ck.ts),
+                s.cond.span
+            )
             var ts = typed.tstmt_base(typed.TStmtTag.Assert, s.span)
             ts.cond = cond
             out.push(ts)
@@ -4885,10 +4900,10 @@ fn check_pattern_literal(
     return coerce(ctx, checked, ty, sp)
 
 fn range_bounds_reversed(
-    ck  ref Checker,
-    ty  i32,
-    lo  ref consts.CVal,
-    hi  ref consts.CVal
+    ck ref Checker,
+    ty i32,
+    lo ref consts.CVal,
+    hi ref consts.CVal
 ) bool:
     if lo == 0 as ref consts.CVal or hi == 0 as ref consts.CVal:
         return false
@@ -4903,10 +4918,10 @@ fn range_bounds_reversed(
     return lo.ival > hi.ival
 
 fn check_primitive_match_test(
-    ctx       ref FnCtx,
-    subject   i32,
-    pattern   ref ast.Pattern,
-    sp        ast.Span
+    ctx     ref FnCtx,
+    subject i32,
+    pattern ref ast.Pattern,
+    sp      ast.Span
 ) ref typed.TMatchArm:
     var ck = ctx.ck
     var arm = typed.tarm_new(
@@ -5785,7 +5800,7 @@ fn interp_body(ck ref Checker, body vec(ref typed.TStmt), env ref CEnv) ref Eval
             if inner.failed or inner.done:
                 return inner
         elif s.tag == typed.TStmtTag.While:
-            for true:
+            for:
                 if env.fuel.left <= 0:
                     return make EvalOut(false, true, 0 as ref consts.CVal)
                 env.fuel.left -= 1

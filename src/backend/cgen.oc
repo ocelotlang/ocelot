@@ -861,13 +861,15 @@ fn emit_inst(ctx ref Context, f ref ir.Function, ins ref ir.Inst):
         Const:
             line(
                 ctx,
-                "  v" + util.int_text(ins.dst as i64) + " = " + const_c(ctx, ins.cval, ins.ty)
+                "  v" + util.int_text(ins.dst as i64) + " = "
+                + const_c(ctx, ins.cval, ins.ty)
                 + ";"
             )
         Copy:
             line(
                 ctx,
-                "  v" + util.int_text(ins.dst as i64) + " = v" + util.int_text(ins.a as i64)
+                "  v" + util.int_text(ins.dst as i64) + " = v"
+                + util.int_text(ins.a as i64)
                 + ";"
             )
         Bin:
@@ -930,7 +932,8 @@ fn emit_inst(ctx ref Context, f ref ir.Function, ins ref ir.Inst):
                 op = "~"
             line(
                 ctx,
-                "  v" + util.int_text(ins.dst as i64) + " = (" + c_type(ctx, ins.ty) + ")("
+                "  v" + util.int_text(ins.dst as i64) + " = (" + c_type(ctx, ins.ty)
+                + ")("
                 + op + "v" + util.int_text(ins.a as i64) + ");"
             )
         Cast:
@@ -1024,13 +1027,15 @@ fn emit_inst(ctx ref Context, f ref ir.Function, ins ref ir.Inst):
         Load:
             line(
                 ctx,
-                "  v" + util.int_text(ins.dst as i64) + " = *(" + c_type(ctx, ins.ty) + "*)v"
+                "  v" + util.int_text(ins.dst as i64) + " = *(" + c_type(ctx, ins.ty)
+                + "*)v"
                 + util.int_text(ins.a as i64) + ";"
             )
         Store:
             line(
                 ctx,
-                "  *(" + c_type(ctx, ins.ty) + "*)v" + util.int_text(ins.a as i64) + " = v"
+                "  *(" + c_type(ctx, ins.ty) + "*)v" + util.int_text(ins.a as i64)
+                + " = v"
                 + util.int_text(ins.b as i64) + ";"
             )
         FieldPtr:
@@ -1044,14 +1049,17 @@ fn emit_inst(ctx ref Context, f ref ir.Function, ins ref ir.Inst):
             var s = p.structs[ins.struct_id]
             line(
                 ctx,
-                "  v" + util.int_text(ins.dst as i64) + " = v" + util.int_text(ins.a as i64)
+                "  v" + util.int_text(ins.dst as i64) + " = v"
+                + util.int_text(ins.a as i64)
                 + "." + s.fields[ins.field].name + ";"
             )
         ElemPtr:
             line(
                 ctx,
-                "  v" + util.int_text(ins.dst as i64) + " = &((" + c_type(ctx, ins.elem_ty)
-                + "*)v" + util.int_text(ins.a as i64) + ")[v" + util.int_text(ins.b as i64)
+                "  v" + util.int_text(ins.dst as i64) + " = &(("
+                + c_type(ctx, ins.elem_ty)
+                + "*)v" + util.int_text(ins.a as i64) + ")[v"
+                + util.int_text(ins.b as i64)
                 + "];"
             )
         StructNew:
@@ -1059,7 +1067,8 @@ fn emit_inst(ctx ref Context, f ref ir.Function, ins ref ir.Inst):
             for i in range(ins.list.len):
                 line(
                     ctx,
-                    "  v" + util.int_text(ins.dst as i64) + "." + s.fields[i].name + " = v"
+                    "  v" + util.int_text(ins.dst as i64) + "." + s.fields[i].name
+                    + " = v"
                     + util.int_text(ins.list[i] as i64) + ";"
                 )
         NewStruct:
@@ -1072,7 +1081,8 @@ fn emit_inst(ctx ref Context, f ref ir.Function, ins ref ir.Inst):
             for i in range(ins.list.len):
                 line(
                     ctx,
-                    "  v" + util.int_text(ins.dst as i64) + "->" + s.fields[i].name + " = v"
+                    "  v" + util.int_text(ins.dst as i64) + "->" + s.fields[i].name
+                    + " = v"
                     + util.int_text(ins.list[i] as i64) + ";"
                 )
         NewEnum:
@@ -1084,14 +1094,16 @@ fn emit_inst(ctx ref Context, f ref ir.Function, ins ref ir.Inst):
             )
             line(
                 ctx,
-                "  *v" + util.int_text(ins.dst as i64) + " = v" + util.int_text(ins.a as i64)
+                "  *v" + util.int_text(ins.dst as i64) + " = v"
+                + util.int_text(ins.a as i64)
                 + ";"
             )
         SliceNew:
             line(
                 ctx,
                 "  v" + util.int_text(ins.dst as i64) + " = oc_slice_new(v"
-                + util.int_text(ins.a as i64) + ", sizeof(" + c_type(ctx, ins.elem_ty) + "));"
+                + util.int_text(ins.a as i64) + ", sizeof(" + c_type(ctx, ins.elem_ty)
+                + "));"
             )
         SliceLen:
             line(
@@ -1118,7 +1130,8 @@ fn emit_inst(ctx ref Context, f ref ir.Function, ins ref ir.Inst):
             line(
                 ctx,
                 "  v" + util.int_text(ins.dst as i64) + " = oc_atomic_new("
-                + util.int_text(table_elem_id(ctx.table, ins.elem_ty) as i64) + ", sizeof("
+                + util.int_text(table_elem_id(ctx.table, ins.elem_ty) as i64)
+                + ", sizeof("
                 + c_type(ctx, ins.elem_ty) + "), (const void *)&v"
                 + util.int_text(ins.a as i64) + ");"
             )
@@ -1140,7 +1153,8 @@ fn emit_inst(ctx ref Context, f ref ir.Function, ins ref ir.Inst):
             line(
                 ctx,
                 "  v" + util.int_text(ins.dst as i64) + " = oc_lock_new("
-                + util.int_text(table_elem_id(ctx.table, ins.elem_ty) as i64) + ", sizeof("
+                + util.int_text(table_elem_id(ctx.table, ins.elem_ty) as i64)
+                + ", sizeof("
                 + c_type(ctx, ins.elem_ty) + "), (const void *)&v"
                 + util.int_text(ins.a as i64) + ");"
             )
@@ -1155,7 +1169,8 @@ fn emit_inst(ctx ref Context, f ref ir.Function, ins ref ir.Inst):
             line(
                 ctx,
                 "  oc_lock_set(v" + util.int_text(ins.a as i64) + ", (const void *)&v"
-                + util.int_text(ins.b as i64) + ", sizeof(" + c_type(ctx, ins.elem_ty) + "));"
+                + util.int_text(ins.b as i64) + ", sizeof(" + c_type(ctx, ins.elem_ty)
+                + "));"
             )
         LockEnter:
             line(ctx, "  oc_lock_enter(v" + util.int_text(ins.a as i64) + ");")
@@ -1170,7 +1185,8 @@ fn emit_inst(ctx ref Context, f ref ir.Function, ins ref ir.Inst):
             line(
                 ctx,
                 "  oc_lock_write(v" + util.int_text(ins.a as i64) + ", (const void *)&v"
-                + util.int_text(ins.b as i64) + ", sizeof(" + c_type(ctx, ins.elem_ty) + "));"
+                + util.int_text(ins.b as i64) + ", sizeof(" + c_type(ctx, ins.elem_ty)
+                + "));"
             )
         LockLeave:
             line(ctx, "  oc_lock_leave(v" + util.int_text(ins.a as i64) + ");")
@@ -1178,14 +1194,16 @@ fn emit_inst(ctx ref Context, f ref ir.Function, ins ref ir.Inst):
             line(
                 ctx,
                 "  v" + util.int_text(ins.dst as i64) + " = oc_chan_new(v"
-                + util.int_text(ins.a as i64) + ", sizeof(" + c_type(ctx, ins.elem_ty) + "), "
+                + util.int_text(ins.a as i64) + ", sizeof(" + c_type(ctx, ins.elem_ty)
+                + "), "
                 + util.int_text(table_elem_id(ctx.table, ins.elem_ty) as i64) + ");"
             )
         ChanSend:
             line(
                 ctx,
                 "  oc_chan_send(v" + util.int_text(ins.a as i64) + ", (const void *)&v"
-                + util.int_text(ins.b as i64) + ", sizeof(" + c_type(ctx, ins.elem_ty) + "));"
+                + util.int_text(ins.b as i64) + ", sizeof(" + c_type(ctx, ins.elem_ty)
+                + "));"
             )
         ChanRecv:
             line(
@@ -1208,7 +1226,8 @@ fn emit_inst(ctx ref Context, f ref ir.Function, ins ref ir.Inst):
                 ctx,
                 "  v" + util.int_text(ins.dst as i64) + " = oc_chan_try_send(v"
                 + util.int_text(ins.a as i64) + ", (const void *)&v"
-                + util.int_text(ins.b as i64) + ", sizeof(" + c_type(ctx, ins.elem_ty) + "));"
+                + util.int_text(ins.b as i64) + ", sizeof(" + c_type(ctx, ins.elem_ty)
+                + "));"
             )
         ChanTryRecv:
             line(
@@ -1220,7 +1239,8 @@ fn emit_inst(ctx ref Context, f ref ir.Function, ins ref ir.Inst):
                 ctx,
                 "  v" + util.int_text(ins.dst as i64) + " = oc_chan_try_recv(v"
                 + util.int_text(ins.a as i64) + ", (void *)&v"
-                + util.int_text(ins.b as i64) + ", sizeof(" + c_type(ctx, ins.elem_ty) + "));"
+                + util.int_text(ins.b as i64) + ", sizeof(" + c_type(ctx, ins.elem_ty)
+                + "));"
             )
         BufAlloc:
             line(
@@ -1228,7 +1248,8 @@ fn emit_inst(ctx ref Context, f ref ir.Function, ins ref ir.Inst):
                 "  v" + util.int_text(ins.dst as i64) + " = ("
                 + c_type(ctx, types.t_ref(p.ts, ins.elem_ty)) + ")oc_mem_alloc("
                 + util.int_text(table_elem_id(ctx.table, ins.elem_ty) as i64) + ", v"
-                + util.int_text(ins.a as i64) + ", sizeof(" + c_type(ctx, ins.elem_ty) + "), "
+                + util.int_text(ins.a as i64) + ", sizeof(" + c_type(ctx, ins.elem_ty)
+                + "), "
                 + flag(ins.zero) + ");"
             )
         BufPtr:
@@ -1309,7 +1330,8 @@ fn emit_inst(ctx ref Context, f ref ir.Function, ins ref ir.Inst):
         EnumPayload:
             line(
                 ctx,
-                "  v" + util.int_text(ins.dst as i64) + " = v" + util.int_text(ins.a as i64)
+                "  v" + util.int_text(ins.dst as i64) + " = v"
+                + util.int_text(ins.a as i64)
                 + ".value.v" + util.int_text(ins.variant as i64) + ";"
             )
         VectorNew:
@@ -1342,7 +1364,8 @@ fn emit_inst(ctx ref Context, f ref ir.Function, ins ref ir.Inst):
                 ctx,
                 "  v" + util.int_text(ins.dst as i64) + " = ((" + et
                 + "*)((char*)v" + util.int_text(ins.a as i64)
-                + "->data + OC_HEADER_SIZE))[--v" + util.int_text(ins.a as i64) + "->len];"
+                + "->data + OC_HEADER_SIZE))[--v" + util.int_text(ins.a as i64)
+                + "->len];"
             )
         VectorLen:
             line(
@@ -1410,7 +1433,8 @@ fn emit_inst(ctx ref Context, f ref ir.Function, ins ref ir.Inst):
                 line(
                     ctx,
                     "  ((" + et + "*)((char*)v" + util.int_text(ins.a as i64)
-                    + "->data + OC_HEADER_SIZE))[v" + util.int_text(ins.b as i64) + "] = v"
+                    + "->data + OC_HEADER_SIZE))[v" + util.int_text(ins.b as i64)
+                    + "] = v"
                     + util.int_text(ins.c as i64) + ";"
                 )
         VectorClear:
@@ -1419,8 +1443,10 @@ fn emit_inst(ctx ref Context, f ref ir.Function, ins ref ir.Inst):
             var loc = span_path_line_col(ctx, ins.span)
             line(
                 ctx,
-                "  oc_assert(v" + util.int_text(ins.a as i64) + ", " + escape_string(loc.path)
-                + ", " + util.int_text(loc.line as i64) + ", " + util.int_text(loc.col as i64)
+                "  oc_assert(v" + util.int_text(ins.a as i64) + ", "
+                + escape_string(loc.path)
+                + ", " + util.int_text(loc.line as i64) + ", "
+                + util.int_text(loc.col as i64)
                 + ");"
             )
         Safepoint:
@@ -1455,7 +1481,10 @@ fn emit_inst(ctx ref Context, f ref ir.Function, ins ref ir.Inst):
                     + "));"
                 )
             else:
-                line(ctx, "  oc_future_join(v" + util.int_text(ins.a as i64) + ", NULL, 0);")
+                line(
+                    ctx,
+                    "  oc_future_join(v" + util.int_text(ins.a as i64) + ", NULL, 0);"
+                )
         FutureReady:
             var size = "0"
             if ins.ty != types.t_void(p.ts):
@@ -1465,7 +1494,8 @@ fn emit_inst(ctx ref Context, f ref ir.Function, ins ref ir.Inst):
                 root = "0"
             line(
                 ctx,
-                "  v" + util.int_text(ins.dst as i64) + " = oc_future_ready((const void *)&v"
+                "  v" + util.int_text(ins.dst as i64)
+                + " = oc_future_ready((const void *)&v"
                 + util.int_text(ins.a as i64) + ", " + size + ", " + root + ");"
             )
         ParReduce:
