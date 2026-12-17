@@ -1,0 +1,358 @@
+## AVL self-balancing binary search tree.
+##
+## SPDX-License-Identifier: GPL-3.0-only
+## (C) Navid Momtahen - 2026
+
+export type Node(T):
+    ## Represents a `Node` value.
+    value  T
+    left   Option(ref Node(T))
+    right  Option(ref Node(T))
+    height i32
+
+export type Tree(T):
+    ## Represents a `Tree` value.
+    root  Option(ref Node(T))
+    count usize
+
+export fn new(T)() ref Tree(T):
+    ## Creates an empty AVL tree.
+    return make Tree(T)(None, 0)
+
+export fn len(T)(tree ref Tree(T)) usize:
+    ## Returns the number of elements.
+    return tree.count
+
+export fn is_empty(T)(tree ref Tree(T)) bool:
+    ## Reports whether the tree has no elements.
+    return tree.count == 0
+
+export fn clear(T)(tree ref Tree(T)):
+    ## Removes all elements.
+    tree.root = None
+    tree.count = 0
+
+fn node_height(T)(node Option(ref Node(T))) i32:
+    ## Returns the stored height of a node, or zero for an empty subtree.
+    if node is Some(n):
+        return n.height
+    elif node is None:
+        return 0
+
+fn update_height(T)(node ref Node(T)):
+    ## Recomputes a node's height from its children.
+    var left = node_height(node.left)
+    var right = node_height(node.right)
+    if left > right:
+        node.height = left + 1
+    else:
+        node.height = right + 1
+
+fn balance_factor(T)(node ref Node(T)) i32:
+    ## Returns left height minus right height.
+    return node_height(node.left) - node_height(node.right)
+
+fn rotate_right(T)(y ref Node(T)) ref Node(T):
+    ## Performs a right rotation at `y`.
+    var x = y.left else:
+        return y
+    var middle = x.right
+    x.right = Some(y)
+    y.left = middle
+    update_height(y)
+    update_height(x)
+    return x
+
+fn rotate_left(T)(x ref Node(T)) ref Node(T):
+    ## Performs a left rotation at `x`.
+    var y = x.right else:
+        return x
+    var middle = y.left
+    y.left = Some(x)
+    x.right = middle
+    update_height(x)
+    update_height(y)
+    return y
+
+fn rebalance(T)(node ref Node(T)) ref Node(T):
+    ## Restores AVL balance after modifying a child.
+    update_height(node)
+    var factor = balance_factor(node)
+    if factor > 1:
+        if node.left is Some(left):
+            if balance_factor(left) < 0:
+                node.left = Some(rotate_left(left))
+        return rotate_right(node)
+    if factor < 0 - 1:
+        if node.right is Some(right):
+            if balance_factor(right) > 0:
+                node.right = Some(rotate_right(right))
+        return rotate_left(node)
+    return node
+
+fn contains_node(
+    T,
+    F
+)(root Option(ref Node(T)), value T, less F) bool where F: fn(T, T) bool:
+    ## Reports whether `value` is present below `root`.
+    if root is None:
+        return false
+    elif root is Some(node):
+        if less(value, node.value):
+            return contains_node(node.left, value, less)
+        if less(node.value, value):
+            return contains_node(node.right, value, less)
+        return true
+
+export fn contains(T, F)(tree ref Tree(T), value T, less F) bool where F: fn(T, T) bool:
+    ## Reports whether the value is present.
+    return contains_node(tree.root, value, less)
+
+fn insert_node(
+    T,
+    F
+)(root Option(ref Node(T)), value T, less F) Option(ref Node(T)) where F: fn(T, T) bool:
+    ## Inserts a value into the subtree and rebalances it.
+    if root is None:
+        return Some(make Node(value, None, None, 1))
+    elif root is Some(node):
+        if less(value, node.value):
+            node.left = insert_node(node.left, value, less)
+        elif less(node.value, value):
+            node.right = insert_node(node.right, value, less)
+        else:
+            return root
+        return Some(rebalance(node))
+
+export fn insert(T, F)(tree ref Tree(T), value T, less F) bool where F: fn(T, T) bool:
+    ## Inserts a value, returning false when it already exists.
+    if contains_node(tree.root, value, less):
+        return false
+    tree.root = insert_node(tree.root, value, less)
+    tree.count += 1
+    return true
+
+fn min_node(T)(root Option(ref Node(T))) Option(ref Node(T)):
+    ## Returns the minimum node in a non-empty subtree.
+    var current = root
+    for:
+        if current is Some(node):
+            if node.left is Some(left):
+                current = Some(left)
+            elif node.left is None:
+                return Some(node)
+        elif current is None:
+            return None
+
+fn max_node(T)(root Option(ref Node(T))) Option(ref Node(T)):
+    ## Returns the maximum node in a non-empty subtree.
+    var current = root
+    for:
+        if current is Some(node):
+            if node.right is Some(right):
+                current = Some(right)
+            elif node.right is None:
+                return Some(node)
+        elif current is None:
+            return None
+
+fn remove_node(
+    T,
+    F
+)(root Option(ref Node(T)), value T, less F) Option(ref Node(T)) where F: fn(T, T) bool:
+    ## Removes a value from the subtree and rebalances it.
+    if root is None:
+        return None
+    elif root is Some(node):
+        if less(value, node.value):
+            node.left = remove_node(node.left, value, less)
+        elif less(node.value, value):
+            node.right = remove_node(node.right, value, less)
+        else:
+            if node.left is None:
+                return node.right
+            if node.right is None:
+                return node.left
+            var successor = min_node(node.right) else:
+                return Some(node)
+            node.value = successor.value
+            node.right = remove_node(node.right, successor.value, less)
+        return Some(rebalance(node))
+
+export fn remove(T, F)(tree ref Tree(T), value T, less F) bool where F: fn(T, T) bool:
+    ## Removes the requested value, returning false when absent.
+    if !contains_node(tree.root, value, less):
+        return false
+    tree.root = remove_node(tree.root, value, less)
+    tree.count -= 1
+    return true
+
+export fn min(T)(tree ref Tree(T), default T) T:
+    ## Returns the smallest value, or `default` when empty.
+    var node = min_node(tree.root) else:
+        return default
+    return node.value
+
+export fn max(T)(tree ref Tree(T), default T) T:
+    ## Returns the largest value, or `default` when empty.
+    var node = max_node(tree.root) else:
+        return default
+    return node.value
+
+fn collect_into(T)(node Option(ref Node(T)), out vec(T)) vec(T):
+    ## Collects values in sorted order.
+    if node is Some(n):
+        var result = collect_into(n.left, out)
+        result.push(n.value)
+        result = collect_into(n.right, result)
+        return result
+    elif node is None:
+        return out
+
+export fn to_vec(T)(tree ref Tree(T)) vec(T):
+    ## Returns the elements in sorted order.
+    return collect_into(tree.root, vec(T)(0))
+
+fn height_node(T)(node Option(ref Node(T))) usize:
+    ## Returns the recursion height of a subtree.
+    if node is Some(n):
+        var left = height_node(n.left)
+        var right = height_node(n.right)
+        if left > right:
+            return left + 1
+        return right + 1
+    elif node is None:
+        return 0
+
+export fn height(T)(tree ref Tree(T)) usize:
+    ## Returns the tree height.
+    return height_node(tree.root)
+
+fn balanced_node(T)(node Option(ref Node(T))) bool:
+    ## Reports whether every subtree satisfies the AVL balance condition.
+    if node is Some(n):
+        var factor = balance_factor(n)
+        if factor < 0 - 1 or factor > 1:
+            return false
+        return balanced_node(n.left) and balanced_node(n.right)
+    elif node is None:
+        return true
+    return true
+
+export fn is_balanced(T)(tree ref Tree(T)) bool:
+    ## Reports whether the tree satisfies the AVL balance invariant.
+    return balanced_node(tree.root)
+
+export fn from_vec(T, F)(items vec(T), less F) ref Tree(T) where F: fn(T, T) bool:
+    ## Builds a tree by inserting each item.
+    var tree = new(T)()
+    for i in range(items.len):
+        insert(tree, items[i], less)
+    return tree
+
+fn avl_test_less(a i32, b i32) bool:
+    ## Orders integers for tests.
+    return a < b
+
+test "avl operations":
+    var tree = new(i32)()
+    assert insert(tree, 5, avl_test_less)
+    assert insert(tree, 3, avl_test_less)
+    assert insert(tree, 8, avl_test_less)
+    assert insert(tree, 1, avl_test_less)
+    assert !insert(tree, 3, avl_test_less)
+    assert len(tree) == 4
+    assert contains(tree, 3, avl_test_less)
+    assert !contains(tree, 7, avl_test_less)
+    assert min(tree, 0) == 1
+    assert max(tree, 0) == 8
+    assert to_vec(tree)[0] == 1
+    assert to_vec(tree)[3] == 8
+    assert height(tree) == 3
+    assert is_balanced(tree)
+    assert remove(tree, 3, avl_test_less)
+    assert !contains(tree, 3, avl_test_less)
+    assert is_balanced(tree)
+    var other = from_vec(to_vec(tree), avl_test_less)
+    assert len(other) == len(tree)
+    clear(tree)
+    assert is_empty(tree)
+    assert height(tree) == 0
+
+test "avl stays balanced in sorted insertion order":
+    var tree = new(i32)()
+    for i in range(1, 201):
+        assert insert(tree, i, avl_test_less)
+    assert len(tree) == 200
+    assert is_balanced(tree)
+    assert height(tree) <= 12
+    assert min(tree, 0) == 1
+    assert max(tree, 0) == 200
+    var values = to_vec(tree)
+    for i in range(values.len):
+        assert values[i] == (i + 1) as i32
+    assert !insert(tree, 100, avl_test_less)
+    assert len(tree) == 200
+
+test "avl removal rebalances":
+    var tree = from_vec(vec(i32)[1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15],
+        avl_test_less)
+    assert is_balanced(tree)
+    assert remove(tree, 15, avl_test_less)
+    assert remove(tree, 1, avl_test_less)
+    assert remove(tree, 8, avl_test_less)
+    assert !remove(tree, 8, avl_test_less)
+    assert is_balanced(tree)
+    assert len(tree) == 12
+    var values = to_vec(tree)
+    assert values[0] == 2
+    assert values[values.len - 1] == 14
+    for i in range(1, values.len):
+        assert values[i - 1] < values[i]
+    for i in range(2, 15):
+        if i != 8:
+            assert contains(tree, i, avl_test_less)
+    for i in range(2, 15):
+        if i != 8:
+            assert remove(tree, i, avl_test_less)
+            assert is_balanced(tree)
+    assert is_empty(tree)
+    assert len(tree) == 0
+    assert min(tree, 42) == 42
+    assert max(tree, 42) == 42
+
+test "avl edge cases":
+    var empty = new(i32)()
+    assert is_empty(empty)
+    assert len(empty) == 0
+    assert !contains(empty, 1, avl_test_less)
+    assert !remove(empty, 1, avl_test_less)
+    assert to_vec(empty).len == 0
+    assert height(empty) == 0
+    assert is_balanced(empty)
+
+    var leaf = new(i32)()
+    insert(leaf, 1, avl_test_less)
+    assert remove(leaf, 1, avl_test_less)
+    assert is_empty(leaf)
+    assert to_vec(leaf).len == 0
+
+    var left_heavy = from_vec(vec(i32)[3, 2, 1], avl_test_less)
+    assert to_vec(left_heavy)[0] == 1
+    assert to_vec(left_heavy)[2] == 3
+    assert height(left_heavy) == 2
+    assert is_balanced(left_heavy)
+
+    var right_heavy = from_vec(vec(i32)[1, 2, 3], avl_test_less)
+    assert to_vec(right_heavy)[0] == 1
+    assert to_vec(right_heavy)[2] == 3
+    assert height(right_heavy) == 2
+    assert is_balanced(right_heavy)
+
+    var duplicates = from_vec(vec(i32)[4, 4, 4, 2, 2, 6], avl_test_less)
+    assert len(duplicates) == 3
+    assert is_balanced(duplicates)
+    clear(duplicates)
+    assert is_empty(duplicates)
+    assert min(duplicates, 0) == 0
+    assert max(duplicates, 0) == 0
