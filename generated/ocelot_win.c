@@ -18616,7 +18616,7 @@ b6:;
     goto b9;
   }
 b7:;
-  v20 = ((oc_str){ "da09130", 7 });
+  v20 = ((oc_str){ "9a2d439", 7 });
   v21 = ((oc_str){ "ocelot ", 7 });
   v255 = ((oc_str){ "0.1.2", 5 });
   v22 = oc_str_concat(v21, v255);
@@ -131760,7 +131760,7 @@ static int32_t main__mod_doctor_fn_run(void) {
   v2 = oc_str_concat(v1, v232);
   (void)main__mod_doctor_fn_row(v0, v2);
   v4 = ((oc_str){ "ocelot commit", 13 });
-  v5 = ((oc_str){ "da09130", 7 });
+  v5 = ((oc_str){ "9a2d439", 7 });
   (void)main__mod_doctor_fn_row(v4, v5);
   v7 = ((oc_str){ "build", 5 });
   v8 = main__mod_doctor_fn_build_profile();
@@ -346495,58 +346495,58 @@ static void main__mod_format_fn_classify_tokens(oc_vec* a0) {
   bool v73;
   bool v74;
   bool v75;
-  uintptr_t v76;
+  bool v76;
   uintptr_t v77;
-  main__mod_format_fn_Tok* v78;
-  int32_t v79;
-  int32_t* v80;
-  int32_t v81;
-  int32_t* v82;
-  bool v83;
-  bool* v84;
-  bool v85;
+  bool v78;
+  uintptr_t v79;
+  uintptr_t v80;
+  main__mod_format_fn_Tok* v81;
+  int32_t v82;
+  int32_t* v83;
+  int32_t v84;
+  int32_t* v85;
   bool v86;
   bool v87;
-  uintptr_t v88;
-  uintptr_t v89;
-  uintptr_t v90;
-  uintptr_t v91;
-  bool v92;
-  main__mod_format_fn_Tok* v93;
-  int32_t v94;
-  int32_t* v95;
-  int32_t v96;
-  int32_t* v97;
-  bool v98;
-  bool v99;
+  bool v88;
+  bool* v89;
+  bool v90;
+  main__mod_lexer_fn_TokenKind v91;
+  main__mod_lexer_fn_TokenKind* v92;
+  bool v93;
+  bool v94;
+  uintptr_t v95;
+  uintptr_t v96;
+  uintptr_t v97;
+  uintptr_t v98;
+  uintptr_t v99;
   bool v100;
   main__mod_format_fn_Tok* v101;
   main__mod_lexer_fn_TokenKind v102;
   main__mod_lexer_fn_TokenKind* v103;
   main__mod_lexer_fn_TokenKind v104;
   bool v105;
-  bool v106;
-  uintptr_t v107;
+  int32_t v106;
+  int32_t v107;
   uintptr_t v108;
-  bool* v109;
-  bool v110;
-  main__mod_lexer_fn_TokenKind v111;
-  main__mod_lexer_fn_TokenKind* v112;
-  bool v113;
-  bool v114;
-  uintptr_t v115;
-  uintptr_t v116;
-  uintptr_t v117;
-  uintptr_t v118;
-  uintptr_t v119;
+  bool v109;
+  uintptr_t v110;
+  uintptr_t v111;
+  main__mod_format_fn_Tok* v112;
+  int32_t v113;
+  int32_t* v114;
+  main__mod_format_fn_Tok* v115;
+  int32_t v116;
+  int32_t* v117;
+  bool v118;
+  bool v119;
   bool v120;
-  main__mod_format_fn_Tok* v121;
-  main__mod_lexer_fn_TokenKind v122;
-  main__mod_lexer_fn_TokenKind* v123;
-  main__mod_lexer_fn_TokenKind v124;
-  bool v125;
-  int32_t v126;
-  int32_t v127;
+  uintptr_t v121;
+  uintptr_t v122;
+  int32_t v123;
+  int32_t v124;
+  int32_t v125;
+  uintptr_t v126;
+  uintptr_t v127;
   uintptr_t v128;
   bool v129;
   uintptr_t v130;
@@ -346563,109 +346563,89 @@ static void main__mod_format_fn_classify_tokens(oc_vec* a0) {
   uintptr_t v141;
   uintptr_t v142;
   int32_t v143;
-  int32_t v144;
-  int32_t v145;
-  uintptr_t v146;
-  uintptr_t v147;
+  main__mod_format_fn_ColonRole v144;
+  main__mod_format_fn_ColonRole v145;
+  int32_t v146;
+  bool v147;
   uintptr_t v148;
-  bool v149;
-  uintptr_t v150;
-  uintptr_t v151;
-  main__mod_format_fn_Tok* v152;
-  int32_t v153;
-  int32_t* v154;
+  main__mod_format_fn_Tok* v149;
+  main__mod_lexer_fn_TokenKind v150;
+  main__mod_lexer_fn_TokenKind* v151;
+  main__mod_lexer_fn_TokenKind v152;
+  bool v153;
+  uintptr_t v154;
   main__mod_format_fn_Tok* v155;
-  int32_t v156;
-  int32_t* v157;
-  bool v158;
+  main__mod_format_fn_ColonRole v156;
+  main__mod_format_fn_ColonRole* v157;
+  main__mod_format_fn_ColonRole v158;
   bool v159;
   bool v160;
-  uintptr_t v161;
-  uintptr_t v162;
+  bool v161;
+  main__mod_format_fn_ColonRole v162;
   int32_t v163;
-  main__mod_format_fn_ColonRole v164;
-  main__mod_format_fn_ColonRole v165;
-  int32_t v166;
-  bool v167;
-  uintptr_t v168;
-  main__mod_format_fn_Tok* v169;
-  main__mod_lexer_fn_TokenKind v170;
-  main__mod_lexer_fn_TokenKind* v171;
-  main__mod_lexer_fn_TokenKind v172;
-  bool v173;
+  bool v164;
+  uintptr_t v165;
+  main__mod_format_fn_Tok* v166;
+  main__mod_lexer_fn_TokenKind v167;
+  main__mod_lexer_fn_TokenKind* v168;
+  main__mod_lexer_fn_TokenKind v169;
+  bool v170;
+  bool v171;
+  bool v172;
+  main__mod_format_fn_ColonRole v173;
   uintptr_t v174;
   main__mod_format_fn_Tok* v175;
-  main__mod_format_fn_ColonRole v176;
-  main__mod_format_fn_ColonRole* v177;
-  main__mod_format_fn_ColonRole v178;
+  main__mod_lexer_fn_TokenKind v176;
+  main__mod_lexer_fn_TokenKind* v177;
+  main__mod_lexer_fn_TokenKind v178;
   bool v179;
-  bool v180;
-  bool v181;
-  main__mod_format_fn_ColonRole v182;
-  int32_t v183;
-  bool v184;
-  uintptr_t v185;
-  main__mod_format_fn_Tok* v186;
-  main__mod_lexer_fn_TokenKind v187;
-  main__mod_lexer_fn_TokenKind* v188;
-  main__mod_lexer_fn_TokenKind v189;
+  main__mod_format_fn_ColonRole v180;
+  int32_t v181;
+  bool v182;
+  main__mod_format_fn_Tok* v183;
+  int32_t v184;
+  int32_t* v185;
+  uintptr_t v186;
+  main__mod_format_fn_Tok* v187;
+  int32_t v188;
+  int32_t* v189;
   bool v190;
-  bool v191;
-  bool v192;
-  main__mod_format_fn_ColonRole v193;
-  uintptr_t v194;
-  main__mod_format_fn_Tok* v195;
-  main__mod_lexer_fn_TokenKind v196;
-  main__mod_lexer_fn_TokenKind* v197;
-  main__mod_lexer_fn_TokenKind v198;
-  bool v199;
-  main__mod_format_fn_ColonRole v200;
-  int32_t v201;
-  bool v202;
+  uintptr_t v191;
+  main__mod_format_fn_Tok* v192;
+  main__mod_lexer_fn_TokenKind v193;
+  main__mod_lexer_fn_TokenKind* v194;
+  bool v195;
+  bool v196;
+  bool v197;
+  bool v198;
+  main__mod_format_fn_ColonRole v199;
+  int32_t v200;
+  bool v201;
+  uintptr_t v202;
   main__mod_format_fn_Tok* v203;
-  int32_t v204;
-  int32_t* v205;
-  uintptr_t v206;
-  main__mod_format_fn_Tok* v207;
-  int32_t v208;
-  int32_t* v209;
-  bool v210;
-  uintptr_t v211;
-  main__mod_format_fn_Tok* v212;
-  main__mod_lexer_fn_TokenKind v213;
-  main__mod_lexer_fn_TokenKind* v214;
-  bool v215;
-  bool v216;
-  bool v217;
-  bool v218;
-  main__mod_format_fn_ColonRole v219;
-  int32_t v220;
+  main__mod_lexer_fn_TokenKind v204;
+  main__mod_lexer_fn_TokenKind* v205;
+  main__mod_lexer_fn_TokenKind v206;
+  bool v207;
+  bool v208;
+  bool v209;
+  main__mod_format_fn_ColonRole v210;
+  int32_t v211;
+  bool v212;
+  main__mod_format_fn_Tok* v213;
+  int32_t v214;
+  int32_t* v215;
+  uintptr_t v216;
+  main__mod_format_fn_Tok* v217;
+  int32_t v218;
+  int32_t* v219;
+  bool v220;
   bool v221;
-  uintptr_t v222;
-  main__mod_format_fn_Tok* v223;
-  main__mod_lexer_fn_TokenKind v224;
-  main__mod_lexer_fn_TokenKind* v225;
-  main__mod_lexer_fn_TokenKind v226;
-  bool v227;
-  bool v228;
-  bool v229;
-  main__mod_format_fn_ColonRole v230;
-  int32_t v231;
-  bool v232;
-  main__mod_format_fn_Tok* v233;
-  int32_t v234;
-  int32_t* v235;
-  uintptr_t v236;
-  main__mod_format_fn_Tok* v237;
-  int32_t v238;
-  int32_t* v239;
-  bool v240;
-  bool v241;
-  bool v242;
-  main__mod_format_fn_ColonRole v243;
-  main__mod_format_fn_Tok* v244;
-  main__mod_format_fn_ColonRole* v245;
-  uintptr_t v246;
+  bool v222;
+  main__mod_format_fn_ColonRole v223;
+  main__mod_format_fn_Tok* v224;
+  main__mod_format_fn_ColonRole* v225;
+  uintptr_t v226;
   v8 = 0;
   memset((void*)&v9, 0, sizeof(v9));
   v10 = 0;
@@ -346697,74 +346677,66 @@ static void main__mod_format_fn_classify_tokens(oc_vec* a0) {
   memset((void*)&v68, 0, sizeof(v68));
   v69 = 0;
   memset((void*)&v70, 0, sizeof(v70));
-  v78 = 0;
-  v80 = 0;
-  v82 = 0;
-  v84 = 0;
-  v93 = 0;
-  v95 = 0;
-  v97 = 0;
+  v81 = 0;
+  v83 = 0;
+  v85 = 0;
+  v89 = 0;
+  memset((void*)&v91, 0, sizeof(v91));
+  v92 = 0;
   v101 = 0;
   memset((void*)&v102, 0, sizeof(v102));
   v103 = 0;
   memset((void*)&v104, 0, sizeof(v104));
-  v109 = 0;
-  memset((void*)&v111, 0, sizeof(v111));
   v112 = 0;
-  v121 = 0;
-  memset((void*)&v122, 0, sizeof(v122));
-  v123 = 0;
-  memset((void*)&v124, 0, sizeof(v124));
+  v114 = 0;
+  v115 = 0;
+  v117 = 0;
   v132 = 0;
   v134 = 0;
   v135 = 0;
   v137 = 0;
-  v152 = 0;
-  v154 = 0;
+  memset((void*)&v144, 0, sizeof(v144));
+  memset((void*)&v145, 0, sizeof(v145));
+  v149 = 0;
+  memset((void*)&v150, 0, sizeof(v150));
+  v151 = 0;
+  memset((void*)&v152, 0, sizeof(v152));
   v155 = 0;
+  memset((void*)&v156, 0, sizeof(v156));
   v157 = 0;
-  memset((void*)&v164, 0, sizeof(v164));
-  memset((void*)&v165, 0, sizeof(v165));
-  v169 = 0;
-  memset((void*)&v170, 0, sizeof(v170));
-  v171 = 0;
-  memset((void*)&v172, 0, sizeof(v172));
+  memset((void*)&v158, 0, sizeof(v158));
+  memset((void*)&v162, 0, sizeof(v162));
+  v166 = 0;
+  memset((void*)&v167, 0, sizeof(v167));
+  v168 = 0;
+  memset((void*)&v169, 0, sizeof(v169));
+  memset((void*)&v173, 0, sizeof(v173));
   v175 = 0;
   memset((void*)&v176, 0, sizeof(v176));
   v177 = 0;
   memset((void*)&v178, 0, sizeof(v178));
-  memset((void*)&v182, 0, sizeof(v182));
-  v186 = 0;
-  memset((void*)&v187, 0, sizeof(v187));
-  v188 = 0;
-  memset((void*)&v189, 0, sizeof(v189));
+  memset((void*)&v180, 0, sizeof(v180));
+  v183 = 0;
+  v185 = 0;
+  v187 = 0;
+  v189 = 0;
+  v192 = 0;
   memset((void*)&v193, 0, sizeof(v193));
-  v195 = 0;
-  memset((void*)&v196, 0, sizeof(v196));
-  v197 = 0;
-  memset((void*)&v198, 0, sizeof(v198));
-  memset((void*)&v200, 0, sizeof(v200));
+  v194 = 0;
+  memset((void*)&v199, 0, sizeof(v199));
   v203 = 0;
+  memset((void*)&v204, 0, sizeof(v204));
   v205 = 0;
-  v207 = 0;
-  v209 = 0;
-  v212 = 0;
-  memset((void*)&v213, 0, sizeof(v213));
-  v214 = 0;
-  memset((void*)&v219, 0, sizeof(v219));
-  v223 = 0;
-  memset((void*)&v224, 0, sizeof(v224));
+  memset((void*)&v206, 0, sizeof(v206));
+  memset((void*)&v210, 0, sizeof(v210));
+  v213 = 0;
+  v215 = 0;
+  v217 = 0;
+  v219 = 0;
+  memset((void*)&v223, 0, sizeof(v223));
+  v224 = 0;
   v225 = 0;
-  memset((void*)&v226, 0, sizeof(v226));
-  memset((void*)&v230, 0, sizeof(v230));
-  v233 = 0;
-  v235 = 0;
-  v237 = 0;
-  v239 = 0;
-  memset((void*)&v243, 0, sizeof(v243));
-  v244 = 0;
-  v245 = 0;
-  oc_root_entry __oc_roots[99] = {
+  oc_root_entry __oc_roots[91] = {
     { (void*)&v0, OC_ROOT_REF },
     { (void*)&v8, OC_ROOT_REF },
     { (void*)&v9, 506 },
@@ -346797,76 +346769,68 @@ static void main__mod_format_fn_classify_tokens(oc_vec* a0) {
     { (void*)&v68, 506 },
     { (void*)&v69, OC_ROOT_REF },
     { (void*)&v70, 506 },
-    { (void*)&v78, OC_ROOT_REF },
-    { (void*)&v80, OC_ROOT_REF },
-    { (void*)&v82, OC_ROOT_REF },
-    { (void*)&v84, OC_ROOT_REF },
-    { (void*)&v93, OC_ROOT_REF },
-    { (void*)&v95, OC_ROOT_REF },
-    { (void*)&v97, OC_ROOT_REF },
+    { (void*)&v81, OC_ROOT_REF },
+    { (void*)&v83, OC_ROOT_REF },
+    { (void*)&v85, OC_ROOT_REF },
+    { (void*)&v89, OC_ROOT_REF },
+    { (void*)&v91, 506 },
+    { (void*)&v92, OC_ROOT_REF },
     { (void*)&v101, OC_ROOT_REF },
     { (void*)&v102, 506 },
     { (void*)&v103, OC_ROOT_REF },
     { (void*)&v104, 506 },
-    { (void*)&v109, OC_ROOT_REF },
-    { (void*)&v111, 506 },
     { (void*)&v112, OC_ROOT_REF },
-    { (void*)&v121, OC_ROOT_REF },
-    { (void*)&v122, 506 },
-    { (void*)&v123, OC_ROOT_REF },
-    { (void*)&v124, 506 },
+    { (void*)&v114, OC_ROOT_REF },
+    { (void*)&v115, OC_ROOT_REF },
+    { (void*)&v117, OC_ROOT_REF },
     { (void*)&v132, OC_ROOT_REF },
     { (void*)&v134, OC_ROOT_REF },
     { (void*)&v135, OC_ROOT_REF },
     { (void*)&v137, OC_ROOT_REF },
-    { (void*)&v152, OC_ROOT_REF },
-    { (void*)&v154, OC_ROOT_REF },
+    { (void*)&v144, 621 },
+    { (void*)&v145, 621 },
+    { (void*)&v149, OC_ROOT_REF },
+    { (void*)&v150, 506 },
+    { (void*)&v151, OC_ROOT_REF },
+    { (void*)&v152, 506 },
     { (void*)&v155, OC_ROOT_REF },
+    { (void*)&v156, 621 },
     { (void*)&v157, OC_ROOT_REF },
-    { (void*)&v164, 621 },
-    { (void*)&v165, 621 },
-    { (void*)&v169, OC_ROOT_REF },
-    { (void*)&v170, 506 },
-    { (void*)&v171, OC_ROOT_REF },
-    { (void*)&v172, 506 },
+    { (void*)&v158, 621 },
+    { (void*)&v162, 621 },
+    { (void*)&v166, OC_ROOT_REF },
+    { (void*)&v167, 506 },
+    { (void*)&v168, OC_ROOT_REF },
+    { (void*)&v169, 506 },
+    { (void*)&v173, 621 },
     { (void*)&v175, OC_ROOT_REF },
-    { (void*)&v176, 621 },
+    { (void*)&v176, 506 },
     { (void*)&v177, OC_ROOT_REF },
-    { (void*)&v178, 621 },
-    { (void*)&v182, 621 },
-    { (void*)&v186, OC_ROOT_REF },
-    { (void*)&v187, 506 },
-    { (void*)&v188, OC_ROOT_REF },
-    { (void*)&v189, 506 },
-    { (void*)&v193, 621 },
-    { (void*)&v195, OC_ROOT_REF },
-    { (void*)&v196, 506 },
-    { (void*)&v197, OC_ROOT_REF },
-    { (void*)&v198, 506 },
-    { (void*)&v200, 621 },
+    { (void*)&v178, 506 },
+    { (void*)&v180, 621 },
+    { (void*)&v183, OC_ROOT_REF },
+    { (void*)&v185, OC_ROOT_REF },
+    { (void*)&v187, OC_ROOT_REF },
+    { (void*)&v189, OC_ROOT_REF },
+    { (void*)&v192, OC_ROOT_REF },
+    { (void*)&v193, 506 },
+    { (void*)&v194, OC_ROOT_REF },
+    { (void*)&v199, 621 },
     { (void*)&v203, OC_ROOT_REF },
+    { (void*)&v204, 506 },
     { (void*)&v205, OC_ROOT_REF },
-    { (void*)&v207, OC_ROOT_REF },
-    { (void*)&v209, OC_ROOT_REF },
-    { (void*)&v212, OC_ROOT_REF },
-    { (void*)&v213, 506 },
-    { (void*)&v214, OC_ROOT_REF },
-    { (void*)&v219, 621 },
-    { (void*)&v223, OC_ROOT_REF },
-    { (void*)&v224, 506 },
+    { (void*)&v206, 506 },
+    { (void*)&v210, 621 },
+    { (void*)&v213, OC_ROOT_REF },
+    { (void*)&v215, OC_ROOT_REF },
+    { (void*)&v217, OC_ROOT_REF },
+    { (void*)&v219, OC_ROOT_REF },
+    { (void*)&v223, 621 },
+    { (void*)&v224, OC_ROOT_REF },
     { (void*)&v225, OC_ROOT_REF },
-    { (void*)&v226, 506 },
-    { (void*)&v230, 621 },
-    { (void*)&v233, OC_ROOT_REF },
-    { (void*)&v235, OC_ROOT_REF },
-    { (void*)&v237, OC_ROOT_REF },
-    { (void*)&v239, OC_ROOT_REF },
-    { (void*)&v243, 621 },
-    { (void*)&v244, OC_ROOT_REF },
-    { (void*)&v245, OC_ROOT_REF },
   };
   oc_root_frame __oc_rf;
-  oc_root_push(&__oc_rf, __oc_roots, 99);
+  oc_root_push(&__oc_rf, __oc_roots, 91);
   v0 = a0;
   v2 = true;
   v1 = v2;
@@ -346895,10 +346859,10 @@ b2:;
     goto b5;
   }
 b4:;
-  v116 = (uintptr_t)0;
-  v117 = v0->len;
-  v118 = v116;
-  goto b50;
+  v96 = (uintptr_t)0;
+  v97 = v0->len;
+  v98 = v96;
+  goto b41;
 b5:;
   v14 = &((main__mod_format_fn_Tok*)v8)->kind;
   v13 = *(main__mod_lexer_fn_TokenKind*)v14;
@@ -346980,13 +346944,13 @@ b17:;
     goto b21;
   }
 b19:;
-  v112 = &((main__mod_format_fn_Tok*)v8)->kind;
-  v111 = *(main__mod_lexer_fn_TokenKind*)v112;
-  v113 = main__mod_format_fn_is_atom_end(v111);
-  v114 = (bool)(!v113);
-  v1 = v114;
-  v115 = (uintptr_t)(v5 + v6);
-  v5 = v115;
+  v92 = &((main__mod_format_fn_Tok*)v8)->kind;
+  v91 = *(main__mod_lexer_fn_TokenKind*)v92;
+  v93 = main__mod_format_fn_is_atom_end(v91);
+  v94 = (bool)(!v93);
+  v1 = v94;
+  v95 = (uintptr_t)(v5 + v6);
+  v5 = v95;
   goto b1;
 b20:;
   v42 = (uintptr_t)1;
@@ -347070,418 +347034,367 @@ b31:;
     goto b19;
   }
 b32:;
-  v76 = (uintptr_t)1;
-  v77 = (uintptr_t)(v5 + v76);
-  if (v77 >= v0->len) oc_bounds_fail();
-  v78 = ((main__mod_format_fn_Tok**)((char*)v0->data + OC_HEADER_SIZE))[v77];
-  v80 = &((main__mod_format_fn_Tok*)v78)->start;
-  v79 = *(int32_t*)v80;
-  v82 = &((main__mod_format_fn_Tok*)v8)->end;
-  v81 = *(int32_t*)v82;
-  v83 = (v79 == v81);
-  if (v83) {
-    goto b35;
-  } else {
+  v77 = (uintptr_t)0;
+  v78 = (v5 == v77);
+  if (v78) {
     goto b36;
+  } else {
+    goto b35;
   }
 b35:;
-  v84 = &((main__mod_format_fn_Tok*)v8)->unary;
-  v85 = true;
-  *(bool*)v84 = v85;
-  goto b19;
+  v79 = (uintptr_t)1;
+  v80 = (uintptr_t)(v5 - v79);
+  if (v80 >= v0->len) oc_bounds_fail();
+  v81 = ((main__mod_format_fn_Tok**)((char*)v0->data + OC_HEADER_SIZE))[v80];
+  v83 = &((main__mod_format_fn_Tok*)v81)->line;
+  v82 = *(int32_t*)v83;
+  v85 = &((main__mod_format_fn_Tok*)v8)->line;
+  v84 = *(int32_t*)v85;
+  v86 = (v82 != v84);
+  v88 = v86;
+  goto b37;
 b36:;
-  v87 = false;
-  v86 = v87;
-  v89 = (uintptr_t)1;
-  v90 = (uintptr_t)(v5 + v89);
-  v88 = v90;
-  goto b38;
-b38:;
-  v91 = v0->len;
-  v92 = (v88 < v91);
-  if (v92) {
-    goto b41;
-  } else {
-    goto b42;
-  }
-b39:;
-  if (v88 >= v0->len) oc_bounds_fail();
-  v101 = ((main__mod_format_fn_Tok**)((char*)v0->data + OC_HEADER_SIZE))[v88];
-  v103 = &((main__mod_format_fn_Tok*)v101)->kind;
-  v102 = *(main__mod_lexer_fn_TokenKind*)v103;
-  v104 = (main__mod_lexer_fn_TokenKind)80;
-  v105 = (v102 == v104);
-  if (v105) {
-    goto b44;
-  } else {
-    goto b46;
-  }
-b40:;
-  if (v86) {
-    goto b47;
+  v87 = true;
+  v88 = v87;
+  goto b37;
+b37:;
+  v76 = v88;
+  if (v76) {
+    goto b38;
   } else {
     goto b19;
   }
-b41:;
-  if (v88 >= v0->len) oc_bounds_fail();
-  v93 = ((main__mod_format_fn_Tok**)((char*)v0->data + OC_HEADER_SIZE))[v88];
-  v95 = &((main__mod_format_fn_Tok*)v93)->line;
-  v94 = *(int32_t*)v95;
-  v97 = &((main__mod_format_fn_Tok*)v8)->line;
-  v96 = *(int32_t*)v97;
-  v98 = (v94 == v96);
-  v100 = v98;
-  goto b43;
-b42:;
-  v99 = false;
-  v100 = v99;
-  goto b43;
-b43:;
-  if (v100) {
-    goto b39;
-  } else {
-    goto b40;
-  }
-b44:;
-  v106 = true;
-  v86 = v106;
-  goto b40;
-b46:;
-  v107 = (uintptr_t)1;
-  v108 = (uintptr_t)(v88 + v107);
-  v88 = v108;
-  goto b38;
-b47:;
-  v109 = &((main__mod_format_fn_Tok*)v8)->unary;
-  v110 = true;
-  *(bool*)v109 = v110;
+b38:;
+  v89 = &((main__mod_format_fn_Tok*)v8)->unary;
+  v90 = true;
+  *(bool*)v89 = v90;
   goto b19;
+b41:;
+  v99 = (uintptr_t)1;
+  v100 = (v98 < v97);
+  if (v100) {
+    goto b42;
+  } else {
+    goto b44;
+  }
+b42:;
+  if (v98 >= v0->len) oc_bounds_fail();
+  v101 = ((main__mod_format_fn_Tok**)((char*)v0->data + OC_HEADER_SIZE))[v98];
+  v103 = &((main__mod_format_fn_Tok*)v101)->kind;
+  v102 = *(main__mod_lexer_fn_TokenKind*)v103;
+  v104 = (main__mod_lexer_fn_TokenKind)80;
+  v105 = (v102 != v104);
+  if (v105) {
+    goto b43;
+  } else {
+    goto b47;
+  }
+b43:;
+  v226 = (uintptr_t)(v98 + v99);
+  v98 = v226;
+  goto b41;
+b44:;
+  oc_root_pop(&__oc_rf);
+  return;
+b47:;
+  v107 = (int32_t)-1;
+  v106 = v107;
+  v108 = (uintptr_t)0;
+  v109 = (v98 > v108);
+  if (v109) {
+    goto b48;
+  } else {
+    goto b49;
+  }
+b48:;
+  v110 = (uintptr_t)1;
+  v111 = (uintptr_t)(v98 - v110);
+  if (v111 >= v0->len) oc_bounds_fail();
+  v112 = ((main__mod_format_fn_Tok**)((char*)v0->data + OC_HEADER_SIZE))[v111];
+  v114 = &((main__mod_format_fn_Tok*)v112)->line;
+  v113 = *(int32_t*)v114;
+  if (v98 >= v0->len) oc_bounds_fail();
+  v115 = ((main__mod_format_fn_Tok**)((char*)v0->data + OC_HEADER_SIZE))[v98];
+  v117 = &((main__mod_format_fn_Tok*)v115)->line;
+  v116 = *(int32_t*)v117;
+  v118 = (v113 == v116);
+  v120 = v118;
+  goto b50;
+b49:;
+  v119 = false;
+  v120 = v119;
+  goto b50;
 b50:;
-  v119 = (uintptr_t)1;
-  v120 = (v118 < v117);
   if (v120) {
     goto b51;
   } else {
     goto b53;
   }
 b51:;
-  if (v118 >= v0->len) oc_bounds_fail();
-  v121 = ((main__mod_format_fn_Tok**)((char*)v0->data + OC_HEADER_SIZE))[v118];
-  v123 = &((main__mod_format_fn_Tok*)v121)->kind;
-  v122 = *(main__mod_lexer_fn_TokenKind*)v123;
-  v124 = (main__mod_lexer_fn_TokenKind)80;
-  v125 = (v122 != v124);
-  if (v125) {
-    goto b52;
-  } else {
-    goto b56;
-  }
-b52:;
-  v246 = (uintptr_t)(v118 + v119);
-  v118 = v246;
-  goto b50;
+  v121 = (uintptr_t)1;
+  v122 = (uintptr_t)(v98 - v121);
+  v123 = (int32_t)v122;
+  v106 = v123;
+  goto b53;
 b53:;
-  oc_root_pop(&__oc_rf);
-  return;
-b56:;
-  v127 = (int32_t)-1;
-  v126 = v127;
-  v128 = (uintptr_t)0;
-  v129 = (v118 > v128);
+  v125 = (int32_t)-1;
+  v124 = v125;
+  v126 = (uintptr_t)1;
+  v127 = (uintptr_t)(v98 + v126);
+  v128 = v0->len;
+  v129 = (v127 < v128);
   if (v129) {
-    goto b57;
+    goto b54;
   } else {
-    goto b58;
+    goto b55;
   }
-b57:;
+b54:;
   v130 = (uintptr_t)1;
-  v131 = (uintptr_t)(v118 - v130);
+  v131 = (uintptr_t)(v98 + v130);
   if (v131 >= v0->len) oc_bounds_fail();
   v132 = ((main__mod_format_fn_Tok**)((char*)v0->data + OC_HEADER_SIZE))[v131];
   v134 = &((main__mod_format_fn_Tok*)v132)->line;
   v133 = *(int32_t*)v134;
-  if (v118 >= v0->len) oc_bounds_fail();
-  v135 = ((main__mod_format_fn_Tok**)((char*)v0->data + OC_HEADER_SIZE))[v118];
+  if (v98 >= v0->len) oc_bounds_fail();
+  v135 = ((main__mod_format_fn_Tok**)((char*)v0->data + OC_HEADER_SIZE))[v98];
   v137 = &((main__mod_format_fn_Tok*)v135)->line;
   v136 = *(int32_t*)v137;
   v138 = (v133 == v136);
   v140 = v138;
-  goto b59;
-b58:;
+  goto b56;
+b55:;
   v139 = false;
   v140 = v139;
+  goto b56;
+b56:;
+  if (v140) {
+    goto b57;
+  } else {
+    goto b59;
+  }
+b57:;
+  v141 = (uintptr_t)1;
+  v142 = (uintptr_t)(v98 + v141);
+  v143 = (int32_t)v142;
+  v124 = v143;
   goto b59;
 b59:;
-  if (v140) {
+  v145 = (main__mod_format_fn_ColonRole)0;
+  v144 = v145;
+  v146 = (int32_t)0;
+  v147 = (v106 >= v146);
+  if (v147) {
     goto b60;
   } else {
-    goto b62;
+    goto b61;
   }
 b60:;
-  v141 = (uintptr_t)1;
-  v142 = (uintptr_t)(v118 - v141);
-  v143 = (int32_t)v142;
-  v126 = v143;
-  goto b62;
-b62:;
-  v145 = (int32_t)-1;
-  v144 = v145;
-  v146 = (uintptr_t)1;
-  v147 = (uintptr_t)(v118 + v146);
-  v148 = v0->len;
-  v149 = (v147 < v148);
-  if (v149) {
+  v148 = (uintptr_t)v106;
+  if (v148 >= v0->len) oc_bounds_fail();
+  v149 = ((main__mod_format_fn_Tok**)((char*)v0->data + OC_HEADER_SIZE))[v148];
+  v151 = &((main__mod_format_fn_Tok*)v149)->kind;
+  v150 = *(main__mod_lexer_fn_TokenKind*)v151;
+  v152 = (main__mod_lexer_fn_TokenKind)80;
+  v153 = (v150 == v152);
+  if (v153) {
     goto b63;
   } else {
     goto b64;
   }
+b61:;
+  v200 = (int32_t)0;
+  v201 = (v124 >= v200);
+  if (v201) {
+    goto b87;
+  } else {
+    goto b88;
+  }
+b62:;
+  if (v98 >= v0->len) oc_bounds_fail();
+  v224 = ((main__mod_format_fn_Tok**)((char*)v0->data + OC_HEADER_SIZE))[v98];
+  v225 = &((main__mod_format_fn_Tok*)v224)->colon;
+  *(main__mod_format_fn_ColonRole*)v225 = v144;
+  goto b43;
 b63:;
-  v150 = (uintptr_t)1;
-  v151 = (uintptr_t)(v118 + v150);
-  if (v151 >= v0->len) oc_bounds_fail();
-  v152 = ((main__mod_format_fn_Tok**)((char*)v0->data + OC_HEADER_SIZE))[v151];
-  v154 = &((main__mod_format_fn_Tok*)v152)->line;
-  v153 = *(int32_t*)v154;
-  if (v118 >= v0->len) oc_bounds_fail();
-  v155 = ((main__mod_format_fn_Tok**)((char*)v0->data + OC_HEADER_SIZE))[v118];
-  v157 = &((main__mod_format_fn_Tok*)v155)->line;
-  v156 = *(int32_t*)v157;
-  v158 = (v153 == v156);
-  v160 = v158;
+  v154 = (uintptr_t)v106;
+  if (v154 >= v0->len) oc_bounds_fail();
+  v155 = ((main__mod_format_fn_Tok**)((char*)v0->data + OC_HEADER_SIZE))[v154];
+  v157 = &((main__mod_format_fn_Tok*)v155)->colon;
+  v156 = *(main__mod_format_fn_ColonRole*)v157;
+  v158 = (main__mod_format_fn_ColonRole)2;
+  v159 = (v156 == v158);
+  v161 = v159;
   goto b65;
 b64:;
-  v159 = false;
-  v160 = v159;
+  v160 = false;
+  v161 = v160;
   goto b65;
 b65:;
-  if (v160) {
+  if (v161) {
     goto b66;
   } else {
-    goto b68;
+    goto b67;
   }
 b66:;
-  v161 = (uintptr_t)1;
-  v162 = (uintptr_t)(v118 + v161);
-  v163 = (int32_t)v162;
-  v144 = v163;
-  goto b68;
-b68:;
-  v165 = (main__mod_format_fn_ColonRole)0;
-  v164 = v165;
-  v166 = (int32_t)0;
-  v167 = (v126 >= v166);
-  if (v167) {
+  v162 = (main__mod_format_fn_ColonRole)3;
+  v144 = v162;
+  goto b62;
+b67:;
+  v163 = (int32_t)0;
+  v164 = (v124 >= v163);
+  if (v164) {
     goto b69;
   } else {
     goto b70;
   }
 b69:;
-  v168 = (uintptr_t)v126;
-  if (v168 >= v0->len) oc_bounds_fail();
-  v169 = ((main__mod_format_fn_Tok**)((char*)v0->data + OC_HEADER_SIZE))[v168];
-  v171 = &((main__mod_format_fn_Tok*)v169)->kind;
-  v170 = *(main__mod_lexer_fn_TokenKind*)v171;
-  v172 = (main__mod_lexer_fn_TokenKind)80;
-  v173 = (v170 == v172);
-  if (v173) {
+  v165 = (uintptr_t)v124;
+  if (v165 >= v0->len) oc_bounds_fail();
+  v166 = ((main__mod_format_fn_Tok**)((char*)v0->data + OC_HEADER_SIZE))[v165];
+  v168 = &((main__mod_format_fn_Tok*)v166)->kind;
+  v167 = *(main__mod_lexer_fn_TokenKind*)v168;
+  v169 = (main__mod_lexer_fn_TokenKind)80;
+  v170 = (v167 == v169);
+  v172 = v170;
+  goto b71;
+b70:;
+  v171 = false;
+  v172 = v171;
+  goto b71;
+b71:;
+  if (v172) {
     goto b72;
   } else {
     goto b73;
   }
-b70:;
-  v220 = (int32_t)0;
-  v221 = (v144 >= v220);
-  if (v221) {
-    goto b96;
-  } else {
-    goto b97;
-  }
-b71:;
-  if (v118 >= v0->len) oc_bounds_fail();
-  v244 = ((main__mod_format_fn_Tok**)((char*)v0->data + OC_HEADER_SIZE))[v118];
-  v245 = &((main__mod_format_fn_Tok*)v244)->colon;
-  *(main__mod_format_fn_ColonRole*)v245 = v164;
-  goto b52;
 b72:;
-  v174 = (uintptr_t)v126;
+  v173 = (main__mod_format_fn_ColonRole)2;
+  v144 = v173;
+  goto b62;
+b73:;
+  v174 = (uintptr_t)v106;
   if (v174 >= v0->len) oc_bounds_fail();
   v175 = ((main__mod_format_fn_Tok**)((char*)v0->data + OC_HEADER_SIZE))[v174];
-  v177 = &((main__mod_format_fn_Tok*)v175)->colon;
-  v176 = *(main__mod_format_fn_ColonRole*)v177;
-  v178 = (main__mod_format_fn_ColonRole)2;
+  v177 = &((main__mod_format_fn_Tok*)v175)->kind;
+  v176 = *(main__mod_lexer_fn_TokenKind*)v177;
+  v178 = (main__mod_lexer_fn_TokenKind)29;
   v179 = (v176 == v178);
-  v181 = v179;
-  goto b74;
-b73:;
-  v180 = false;
-  v181 = v180;
-  goto b74;
-b74:;
-  if (v181) {
+  if (v179) {
     goto b75;
   } else {
     goto b76;
   }
 b75:;
-  v182 = (main__mod_format_fn_ColonRole)3;
-  v164 = v182;
-  goto b71;
+  v180 = (main__mod_format_fn_ColonRole)4;
+  v144 = v180;
+  goto b62;
 b76:;
-  v183 = (int32_t)0;
-  v184 = (v144 >= v183);
-  if (v184) {
+  v181 = (int32_t)0;
+  v182 = (v124 >= v181);
+  if (v182) {
     goto b78;
   } else {
-    goto b79;
+    goto b62;
   }
 b78:;
-  v185 = (uintptr_t)v144;
-  if (v185 >= v0->len) oc_bounds_fail();
-  v186 = ((main__mod_format_fn_Tok**)((char*)v0->data + OC_HEADER_SIZE))[v185];
-  v188 = &((main__mod_format_fn_Tok*)v186)->kind;
-  v187 = *(main__mod_lexer_fn_TokenKind*)v188;
-  v189 = (main__mod_lexer_fn_TokenKind)80;
-  v190 = (v187 == v189);
-  v192 = v190;
-  goto b80;
-b79:;
-  v191 = false;
-  v192 = v191;
-  goto b80;
-b80:;
-  if (v192) {
+  if (v98 >= v0->len) oc_bounds_fail();
+  v183 = ((main__mod_format_fn_Tok**)((char*)v0->data + OC_HEADER_SIZE))[v98];
+  v185 = &((main__mod_format_fn_Tok*)v183)->end;
+  v184 = *(int32_t*)v185;
+  v186 = (uintptr_t)v124;
+  if (v186 >= v0->len) oc_bounds_fail();
+  v187 = ((main__mod_format_fn_Tok**)((char*)v0->data + OC_HEADER_SIZE))[v186];
+  v189 = &((main__mod_format_fn_Tok*)v187)->start;
+  v188 = *(int32_t*)v189;
+  v190 = (v184 == v188);
+  if (v190) {
     goto b81;
   } else {
     goto b82;
   }
 b81:;
-  v193 = (main__mod_format_fn_ColonRole)2;
-  v164 = v193;
-  goto b71;
+  v191 = (uintptr_t)v106;
+  if (v191 >= v0->len) oc_bounds_fail();
+  v192 = ((main__mod_format_fn_Tok**)((char*)v0->data + OC_HEADER_SIZE))[v191];
+  v194 = &((main__mod_format_fn_Tok*)v192)->kind;
+  v193 = *(main__mod_lexer_fn_TokenKind*)v194;
+  v195 = main__mod_format_fn_is_atom_end(v193);
+  v196 = (bool)(!v195);
+  v198 = v196;
+  goto b83;
 b82:;
-  v194 = (uintptr_t)v126;
-  if (v194 >= v0->len) oc_bounds_fail();
-  v195 = ((main__mod_format_fn_Tok**)((char*)v0->data + OC_HEADER_SIZE))[v194];
-  v197 = &((main__mod_format_fn_Tok*)v195)->kind;
-  v196 = *(main__mod_lexer_fn_TokenKind*)v197;
-  v198 = (main__mod_lexer_fn_TokenKind)29;
-  v199 = (v196 == v198);
-  if (v199) {
+  v197 = false;
+  v198 = v197;
+  goto b83;
+b83:;
+  if (v198) {
     goto b84;
   } else {
-    goto b85;
+    goto b62;
   }
 b84:;
-  v200 = (main__mod_format_fn_ColonRole)4;
-  v164 = v200;
-  goto b71;
-b85:;
-  v201 = (int32_t)0;
-  v202 = (v144 >= v201);
-  if (v202) {
-    goto b87;
-  } else {
-    goto b71;
-  }
+  v199 = (main__mod_format_fn_ColonRole)1;
+  v144 = v199;
+  goto b62;
 b87:;
-  if (v118 >= v0->len) oc_bounds_fail();
-  v203 = ((main__mod_format_fn_Tok**)((char*)v0->data + OC_HEADER_SIZE))[v118];
-  v205 = &((main__mod_format_fn_Tok*)v203)->end;
-  v204 = *(int32_t*)v205;
-  v206 = (uintptr_t)v144;
-  if (v206 >= v0->len) oc_bounds_fail();
-  v207 = ((main__mod_format_fn_Tok**)((char*)v0->data + OC_HEADER_SIZE))[v206];
-  v209 = &((main__mod_format_fn_Tok*)v207)->start;
-  v208 = *(int32_t*)v209;
-  v210 = (v204 == v208);
-  if (v210) {
+  v202 = (uintptr_t)v124;
+  if (v202 >= v0->len) oc_bounds_fail();
+  v203 = ((main__mod_format_fn_Tok**)((char*)v0->data + OC_HEADER_SIZE))[v202];
+  v205 = &((main__mod_format_fn_Tok*)v203)->kind;
+  v204 = *(main__mod_lexer_fn_TokenKind*)v205;
+  v206 = (main__mod_lexer_fn_TokenKind)80;
+  v207 = (v204 == v206);
+  v209 = v207;
+  goto b89;
+b88:;
+  v208 = false;
+  v209 = v208;
+  goto b89;
+b89:;
+  if (v209) {
     goto b90;
   } else {
     goto b91;
   }
 b90:;
-  v211 = (uintptr_t)v126;
-  if (v211 >= v0->len) oc_bounds_fail();
-  v212 = ((main__mod_format_fn_Tok**)((char*)v0->data + OC_HEADER_SIZE))[v211];
-  v214 = &((main__mod_format_fn_Tok*)v212)->kind;
-  v213 = *(main__mod_lexer_fn_TokenKind*)v214;
-  v215 = main__mod_format_fn_is_atom_end(v213);
-  v216 = (bool)(!v215);
-  v218 = v216;
-  goto b92;
+  v210 = (main__mod_format_fn_ColonRole)2;
+  v144 = v210;
+  goto b62;
 b91:;
-  v217 = false;
-  v218 = v217;
-  goto b92;
-b92:;
-  if (v218) {
+  v211 = (int32_t)0;
+  v212 = (v124 >= v211);
+  if (v212) {
     goto b93;
   } else {
-    goto b71;
+    goto b94;
   }
 b93:;
-  v219 = (main__mod_format_fn_ColonRole)1;
-  v164 = v219;
-  goto b71;
+  if (v98 >= v0->len) oc_bounds_fail();
+  v213 = ((main__mod_format_fn_Tok**)((char*)v0->data + OC_HEADER_SIZE))[v98];
+  v215 = &((main__mod_format_fn_Tok*)v213)->end;
+  v214 = *(int32_t*)v215;
+  v216 = (uintptr_t)v124;
+  if (v216 >= v0->len) oc_bounds_fail();
+  v217 = ((main__mod_format_fn_Tok**)((char*)v0->data + OC_HEADER_SIZE))[v216];
+  v219 = &((main__mod_format_fn_Tok*)v217)->start;
+  v218 = *(int32_t*)v219;
+  v220 = (v214 == v218);
+  v222 = v220;
+  goto b95;
+b94:;
+  v221 = false;
+  v222 = v221;
+  goto b95;
+b95:;
+  if (v222) {
+    goto b96;
+  } else {
+    goto b62;
+  }
 b96:;
-  v222 = (uintptr_t)v144;
-  if (v222 >= v0->len) oc_bounds_fail();
-  v223 = ((main__mod_format_fn_Tok**)((char*)v0->data + OC_HEADER_SIZE))[v222];
-  v225 = &((main__mod_format_fn_Tok*)v223)->kind;
-  v224 = *(main__mod_lexer_fn_TokenKind*)v225;
-  v226 = (main__mod_lexer_fn_TokenKind)80;
-  v227 = (v224 == v226);
-  v229 = v227;
-  goto b98;
-b97:;
-  v228 = false;
-  v229 = v228;
-  goto b98;
-b98:;
-  if (v229) {
-    goto b99;
-  } else {
-    goto b100;
-  }
-b99:;
-  v230 = (main__mod_format_fn_ColonRole)2;
-  v164 = v230;
-  goto b71;
-b100:;
-  v231 = (int32_t)0;
-  v232 = (v144 >= v231);
-  if (v232) {
-    goto b102;
-  } else {
-    goto b103;
-  }
-b102:;
-  if (v118 >= v0->len) oc_bounds_fail();
-  v233 = ((main__mod_format_fn_Tok**)((char*)v0->data + OC_HEADER_SIZE))[v118];
-  v235 = &((main__mod_format_fn_Tok*)v233)->end;
-  v234 = *(int32_t*)v235;
-  v236 = (uintptr_t)v144;
-  if (v236 >= v0->len) oc_bounds_fail();
-  v237 = ((main__mod_format_fn_Tok**)((char*)v0->data + OC_HEADER_SIZE))[v236];
-  v239 = &((main__mod_format_fn_Tok*)v237)->start;
-  v238 = *(int32_t*)v239;
-  v240 = (v234 == v238);
-  v242 = v240;
-  goto b104;
-b103:;
-  v241 = false;
-  v242 = v241;
-  goto b104;
-b104:;
-  if (v242) {
-    goto b105;
-  } else {
-    goto b71;
-  }
-b105:;
-  v243 = (main__mod_format_fn_ColonRole)1;
-  v164 = v243;
-  goto b71;
+  v223 = (main__mod_format_fn_ColonRole)1;
+  v144 = v223;
+  goto b62;
 }
 
 static bool main__mod_format_fn_is_atom_end(main__mod_lexer_fn_TokenKind a0) {
