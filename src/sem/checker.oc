@@ -3391,16 +3391,9 @@ fn check_method(
             out.target_name = "oc_vec_ptr"
             out.list.push(base)
             return out
-        if name == "to_str":
+        if name == "to_str" and vec_elem == types.t_int(ck.ts, types.IntKind.U8):
             if args.len != 0:
                 return error_expr(ck, "E0316", "`to_str` takes no arguments", sp)
-            if vec_elem != types.t_int(ck.ts, types.IntKind.U8):
-                return error_expr(
-                    ck,
-                    "E0316",
-                    "`to_str` is only available on `vec(u8)`",
-                    sp
-                )
             var out = typed.texpr_base(typed.TExprTag.Call, types.t_str(ck.ts), sp)
             out.target = typed.TargetKind.Runtime
             out.target_name = "oc_vec_u8_to_str"

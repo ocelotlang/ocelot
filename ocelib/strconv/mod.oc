@@ -16,9 +16,9 @@ export trait ToString:
     ## Types that can be converted to text.
     ##
     ## Implement this trait for your own structs, enums, or reference types,
-    ## then use `to_string` or `stringify` to render them. Generic instances
+    ## then use `to_str` or `stringify` to render them. Generic instances
     ## for `vec(T)`, slices, `Option(T)`, and `Result(T, E)` compose recursively.
-    fn to_string(value Self) str
+    fn to_str(value Self) str
 
 fn push_text(out vec(u8), text str):
     ## Appends all bytes of `text` to `out`.
@@ -373,104 +373,104 @@ export fn string(value str) str:
 
 export fn append_value(T)(out vec(u8), value T) where T: ToString:
     ## Appends the rendered form of `value` to a byte vector.
-    append_text(out, value.to_string())
+    append_text(out, value.to_str())
 
-export fn to_string(T)(value T) str where T: ToString:
+export fn to_str(T)(value T) str where T: ToString:
     ## Converts any value implementing `ToString` to text.
-    return value.to_string()
+    return value.to_str()
 
 export fn stringify(T)(value T) str where T: ToString:
     ## Converts any value implementing `ToString` to text.
-    return value.to_string()
+    return value.to_str()
 
 export fn to_text(T)(value T) str where T: ToString:
     ## Converts any value implementing `ToString` to text.
-    return value.to_string()
+    return value.to_str()
 
 inst ToString of i8:
-    fn to_string(value i8) str:
+    fn to_str(value i8) str:
         ## Formats the value.
         return int(value as i64)
 
 inst ToString of i16:
-    fn to_string(value i16) str:
+    fn to_str(value i16) str:
         ## Formats the value.
         return int(value as i64)
 
 inst ToString of i32:
-    fn to_string(value i32) str:
+    fn to_str(value i32) str:
         ## Formats the value.
         return int(value as i64)
 
 inst ToString of i64:
-    fn to_string(value i64) str:
+    fn to_str(value i64) str:
         ## Formats the value.
         return int(value)
 
 inst ToString of isize:
-    fn to_string(value isize) str:
+    fn to_str(value isize) str:
         ## Formats the value.
         return int(value as i64)
 
 inst ToString of u8:
-    fn to_string(value u8) str:
+    fn to_str(value u8) str:
         ## Formats the value.
         return uint(value as u64)
 
 inst ToString of u16:
-    fn to_string(value u16) str:
+    fn to_str(value u16) str:
         ## Formats the value.
         return uint(value as u64)
 
 inst ToString of u32:
-    fn to_string(value u32) str:
+    fn to_str(value u32) str:
         ## Formats the value.
         return uint(value as u64)
 
 inst ToString of u64:
-    fn to_string(value u64) str:
+    fn to_str(value u64) str:
         ## Formats the value.
         return uint(value)
 
 inst ToString of usize:
-    fn to_string(value usize) str:
+    fn to_str(value usize) str:
         ## Formats the value.
         return uint(value as u64)
 
 inst ToString of f32:
-    fn to_string(value f32) str:
+    fn to_str(value f32) str:
         ## Formats the value.
         return float32(value)
 
 inst ToString of f64:
-    fn to_string(value f64) str:
+    fn to_str(value f64) str:
         ## Formats the value.
         return float(value)
 
 inst ToString of bool:
-    fn to_string(value bool) str:
+    fn to_str(value bool) str:
         ## Formats the value.
         return boolean(value)
 
 inst ToString of rune:
-    fn to_string(value rune) str:
+    fn to_str(value rune) str:
         ## Formats the value.
         return character(value)
 
 inst ToString of str:
-    fn to_string(value str) str:
+    fn to_str(value str) str:
         ## Returns the text unchanged.
         return value
 
 inst ToString of Err:
-    fn to_string(value Err) str:
+    fn to_str(value Err) str:
         ## Returns the error message.
         if value is Message(text):
             return text
         return ""
 
 inst ToString of vec(T) where T: ToString:
-    fn to_string(values Self) str:
+    fn to_str(values Self) str:
         ## Renders the vector as `[a, b, c]`.
         var out = vec(u8)(0)
         out.push(91)
@@ -483,7 +483,7 @@ inst ToString of vec(T) where T: ToString:
         return out.to_str()
 
 inst ToString of []T where T: ToString:
-    fn to_string(values Self) str:
+    fn to_str(values Self) str:
         ## Renders the slice as `[a, b, c]`.
         var out = vec(u8)(0)
         out.push(91)
@@ -496,21 +496,21 @@ inst ToString of []T where T: ToString:
         return out.to_str()
 
 inst ToString of Option(T) where T: ToString:
-    fn to_string(value Self) str:
+    fn to_str(value Self) str:
         ## Renders `Some(x)` or `None`.
         if value is Some(inner):
-            return "Some(" + inner.to_string() + ")"
+            return "Some(" + inner.to_str() + ")"
         elif value is None:
             return "None"
         return ""
 
 inst ToString of Result(T, E) where T: ToString, E: ToString:
-    fn to_string(value Self) str:
+    fn to_str(value Self) str:
         ## Renders `Fine(x)` or `Err(e)`.
         if value is Fine(inner):
-            return "Fine(" + inner.to_string() + ")"
+            return "Fine(" + inner.to_str() + ")"
         elif value is Err(error):
-            return "Err(" + error.to_string() + ")"
+            return "Err(" + error.to_str() + ")"
         return ""
 
 fn digit_value(byte u8) i32:
@@ -750,12 +750,12 @@ test "strconv basic conversions":
     assert string("hello") == "hello"
 
 test "strconv built-in trait instances":
-    assert to_string(7) == "7"
+    assert to_str(7) == "7"
     assert stringify(0 - 7) == "-7"
     assert to_text(3.5) == "3.5"
     assert stringify(true) == "true"
-    assert to_string('x') == "x"
-    assert to_string("text") == "text"
+    assert to_str('x') == "x"
+    assert to_str("text") == "text"
     var small i8 = 0 - 8
     var medium i16 = 16
     var word i32 = 0 - 32
@@ -767,40 +767,40 @@ test "strconv built-in trait instances":
     var ubig u64 = 64
     var usz usize = 2
     var f32v f32 = 1.5
-    assert to_string(small) == "-8"
-    assert to_string(medium) == "16"
-    assert to_string(word) == "-32"
-    assert to_string(big) == "64"
-    assert to_string(isz) == "1"
-    assert to_string(byte) == "8"
-    assert to_string(half) == "16"
-    assert to_string(quad) == "32"
-    assert to_string(ubig) == "64"
-    assert to_string(usz) == "2"
-    assert to_string(f32v) == "1.5"
+    assert to_str(small) == "-8"
+    assert to_str(medium) == "16"
+    assert to_str(word) == "-32"
+    assert to_str(big) == "64"
+    assert to_str(isz) == "1"
+    assert to_str(byte) == "8"
+    assert to_str(half) == "16"
+    assert to_str(quad) == "32"
+    assert to_str(ubig) == "64"
+    assert to_str(usz) == "2"
+    assert to_str(f32v) == "1.5"
 
 test "strconv collections and options":
     var numbers = vec(i32)[1, 2, 3]
-    assert to_string(numbers) == "[1, 2, 3]"
+    assert to_str(numbers) == "[1, 2, 3]"
     assert stringify(vec(i32)(0)) == "[]"
     var view = numbers.slice()
-    assert to_string(view) == "[1, 2, 3]"
+    assert to_str(view) == "[1, 2, 3]"
     var words = vec(str)["a", "b"]
-    assert to_string(words) == "[a, b]"
+    assert to_str(words) == "[a, b]"
     var nested = vec(vec(i32))(0)
     nested.push(vec(i32)[1, 2])
     nested.push(vec(i32)(0))
-    assert to_string(nested) == "[[1, 2], []]"
+    assert to_str(nested) == "[[1, 2], []]"
     var some Option(i32) = Some(4)
     var none Option(i32) = None
-    assert to_string(some) == "Some(4)"
-    assert to_string(none) == "None"
+    assert to_str(some) == "Some(4)"
+    assert to_str(none) == "None"
     var fine Result(i32, Err) = Fine(9)
     var failed Result(i32, Err) = Err.Message("bad")
-    assert to_string(fine) == "Fine(9)"
-    assert to_string(failed) == "Err(bad)"
+    assert to_str(fine) == "Fine(9)"
+    assert to_str(failed) == "Err(bad)"
     if failed is Err(error):
-        assert to_string(error) == "bad"
+        assert to_str(error) == "bad"
     else:
         assert false
     var out = vec(u8)(0)
@@ -813,37 +813,37 @@ type Point:
     y i32
 
 inst ToString of Point:
-    fn to_string(point Point) str:
+    fn to_str(point Point) str:
         ## Formats a point.
-        return "(" + to_string(point.x) + ", " + to_string(point.y) + ")"
+        return "(" + to_str(point.x) + ", " + to_str(point.y) + ")"
 
 enum Shape:
     Circle(i32)
     Label(str)
 
 inst ToString of Shape:
-    fn to_string(shape Shape) str:
+    fn to_str(shape Shape) str:
         ## Formats a shape.
         if shape is Circle(radius):
-            return "Circle(" + to_string(radius) + ")"
+            return "Circle(" + to_str(radius) + ")"
         elif shape is Label(label):
             return "Label(\"" + label + "\")"
         return "Shape"
 
 test "strconv custom types":
     var point = Point(3, 4)
-    assert to_string(point) == "(3, 4)"
+    assert to_str(point) == "(3, 4)"
     assert stringify(point) == "(3, 4)"
     var list = vec(Point)(0)
     list.push(point)
     list.push(Point(0, 0))
-    assert to_string(list) == "[(3, 4), (0, 0)]"
+    assert to_str(list) == "[(3, 4), (0, 0)]"
     var shape = Shape.Circle(5)
-    assert to_string(shape) == "Circle(5)"
+    assert to_str(shape) == "Circle(5)"
     var label = Shape.Label("hi")
-    assert to_string(label) == "Label(\"hi\")"
+    assert to_str(label) == "Label(\"hi\")"
     var maybe Option(Point) = Some(point)
-    assert to_string(maybe) == "Some((3, 4))"
+    assert to_str(maybe) == "Some((3, 4))"
 
 test "strconv parsing":
     var value = parse_int("ff", 16) else:
