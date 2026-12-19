@@ -34,7 +34,7 @@ Functional features:
 use std/seq
 
 var fruits = vec(str)["apple", "banana", "cherry", "kiwi", "mango"]
-var ffiltr = seq.filter(fruits, (x str) => "a" in x)
+var ffiltr = seq.filter(fruits, (x) => "a" in x)
 
 for f in ffiltr:
     print(f)
