@@ -34,18 +34,67 @@ type Desc:
 type TypeTable:
     descs       vec(ref Desc)
     str_id      i32
-    struct_base i32
-    enum_base   i32
+    struct_desc vec(i32)
+    enum_desc   vec(i32)
+    eq_struct   vec(bool)
+    eq_enum     vec(bool)
+
+type UsedTypes:
+    structs      vec(bool)
+    enums        vec(bool)
+    seen_types   ref util.IntMap
+    seen_structs ref util.IntMap
+    seen_enums   ref util.IntMap
+
+type EqUse:
+    structs      vec(bool)
+    enums        vec(bool)
+    seen_structs ref util.IntMap
+    seen_enums   ref util.IntMap
 
 type Output:
     buf vec(u8)
 
+export type CSplit:
+    header  str
+    support str
+    chunks  vec(str)
+
 type Context:
-    p     ref program.Program
-    table ref TypeTable
-    paths vec(str)
-    texts vec(str)
-    out   ref Output
+    p            ref program.Program
+    table        ref TypeTable
+    paths        vec(str)
+    texts        vec(str)
+    out          ref Output
+    struct_names vec(str)
+    enum_names   vec(str)
+    fn_names     vec(str)
+    fn_old       vec(str)
+    split        bool
+
+fn new_context(
+    p            ref program.Program,
+    table        ref TypeTable,
+    paths        vec(str),
+    texts        vec(str),
+    struct_names vec(str),
+    enum_names   vec(str),
+    fn_names     vec(str),
+    fn_old       vec(str),
+    split        bool
+) ref Context:
+    return make Context(
+        p,
+        table,
+        paths,
+        texts,
+        make Output(vec(u8)(0)),
+        struct_names,
+        enum_names,
+        fn_names,
+        fn_old,
+        split
+    )
 
 export fn emit_c(
     p       ref program.Program,
@@ -55,7 +104,156 @@ export fn emit_c(
     profile bool
 ) str:
     var table = build_table(p, m)
-    var ctx = make Context(p, table, paths, texts, make Output(vec(u8)(0)))
+    var struct_names = vec(str)(0)
+    for i in range(p.structs.len):
+        struct_names.push("oc_s" + util.int_text(i as i64))
+    var enum_names = vec(str)(0)
+    for i in range(p.enums.len):
+        enum_names.push("oc_e" + util.int_text(i as i64))
+    var fn_names = vec(str)(0)
+    var fn_old = vec(str)(0)
+    for i in range(m.funcs.len):
+        fn_names.push("oc_f" + util.int_text(i as i64))
+        fn_old.push(m.funcs[i].c_name)
+    var ctx = new_context(
+        p,
+        table,
+        paths,
+        texts,
+        struct_names,
+        enum_names,
+        fn_names,
+        fn_old,
+        false
+    )
+    emit_prelude(ctx)
+    emit_types(ctx)
+    emit_eq_helpers(ctx)
+    emit_descriptors(ctx)
+    emit_externs(ctx)
+    emit_prototypes(ctx, m)
+    if profile:
+        line(ctx, "static const char *const oc_prof_names[] = {")
+        for i in range(m.funcs.len):
+            line(ctx, "  " + escape_string(m.funcs[i].name) + ",")
+        line(ctx, "};")
+        line(ctx, "")
+    for i in range(m.funcs.len):
+        emit_function(ctx, m.funcs[i], i as i32, profile)
+        line(ctx, "")
+    emit_main(ctx, m, profile)
+    return ctx.out.buf.to_str()
+
+export fn no_split() ref CSplit:
+    return make CSplit("", "", vec(str)(0))
+
+export fn emit_c_split(
+    p           ref program.Program,
+    m           ref ir.IrModule,
+    paths       vec(str),
+    texts       vec(str),
+    profile     bool,
+    chunk_count i32
+) ref CSplit:
+    for i in range(m.funcs.len):
+        if m.funcs[i].is_inline:
+            return make CSplit("", "", vec(str)(0))
+    var table = build_table(p, m)
+    var struct_names = vec(str)(0)
+    for i in range(p.structs.len):
+        struct_names.push("oc_s" + util.int_text(i as i64))
+    var enum_names = vec(str)(0)
+    for i in range(p.enums.len):
+        enum_names.push("oc_e" + util.int_text(i as i64))
+    var fn_names = vec(str)(0)
+    var fn_old = vec(str)(0)
+    for i in range(m.funcs.len):
+        fn_names.push("oc_f" + util.int_text(i as i64))
+        fn_old.push(m.funcs[i].c_name)
+    var header = new_context(
+        p,
+        table,
+        paths,
+        texts,
+        struct_names,
+        enum_names,
+        fn_names,
+        fn_old,
+        true
+    )
+    emit_prelude(header)
+    emit_types(header)
+    emit_eq_helpers(header)
+    emit_externs(header)
+    emit_prototypes(header, m)
+    if profile:
+        line(header, "static const char *const oc_prof_names[] = {")
+        for i in range(m.funcs.len):
+            line(header, "  " + escape_string(m.funcs[i].name) + ",")
+        line(header, "};")
+        line(header, "")
+    var support = new_context(
+        p,
+        table,
+        paths,
+        texts,
+        struct_names,
+        enum_names,
+        fn_names,
+        fn_old,
+        true
+    )
+    line(support, "#include \"program.h\"")
+    line(support, "")
+    emit_descriptors(support)
+    var nchunks = chunk_count
+    if nchunks < 1:
+        nchunks = 1
+    if m.funcs.len > 0 and nchunks > m.funcs.len:
+        nchunks = m.funcs.len as i32
+    var assign = vec(i32)(m.funcs.len)
+    var costs = vec(i64)(nchunks)
+    for i in range(m.funcs.len):
+        var f = m.funcs[i]
+        var cost i64 = 1
+        for bi in range(f.blocks.len):
+            cost = cost + f.blocks[bi].insts.len as i64 + 2
+        var best = 0
+        for c in range(1, nchunks):
+            if costs[c] < costs[best]:
+                best = c
+        assign[i] = best
+        costs[best] = costs[best] + cost
+    var chunks = vec(str)(0)
+    for c in range(nchunks):
+        var cctx = new_context(
+            p,
+            table,
+            paths,
+            texts,
+            struct_names,
+            enum_names,
+            fn_names,
+            fn_old,
+            true
+        )
+        line(cctx, "#include \"program.h\"")
+        line(cctx, "")
+        for i in range(m.funcs.len):
+            if assign[i] == c:
+                emit_function(cctx, m.funcs[i], i as i32, profile)
+                line(cctx, "")
+        if c == 0:
+            emit_main(cctx, m, profile)
+            line(cctx, "")
+        chunks.push(cctx.out.buf.to_str())
+    return make CSplit(
+        header.out.buf.to_str(),
+        support.out.buf.to_str(),
+        chunks
+    )
+
+fn emit_prelude(ctx ref Context):
     line(ctx, "#include <stdint.h>")
     line(ctx, "#include <stdbool.h>")
     line(ctx, "#include <stddef.h>")
@@ -76,6 +274,12 @@ export fn emit_c(
     line(ctx, "#define OC_NOINLINE")
     line(ctx, "#endif")
     line(ctx, "")
+    line(ctx, "#if defined(__GNUC__) || defined(__clang__)")
+    line(ctx, "#define OC_LOCAL __attribute__((visibility(\"hidden\")))")
+    line(ctx, "#else")
+    line(ctx, "#define OC_LOCAL")
+    line(ctx, "#endif")
+    line(ctx, "")
     line(ctx, "#if defined(_WIN32) && defined(__GNUC__)")
     line(ctx, "#define OC_ABI_STDCALL __attribute__((stdcall))")
     line(ctx, "#elif defined(_WIN32)")
@@ -84,22 +288,6 @@ export fn emit_c(
     line(ctx, "#define OC_ABI_STDCALL")
     line(ctx, "#endif")
     line(ctx, "")
-    emit_types(ctx)
-    emit_eq_helpers(ctx)
-    emit_descriptors(ctx)
-    emit_externs(ctx)
-    emit_prototypes(ctx, m)
-    if profile:
-        line(ctx, "static const char *const oc_prof_names[] = {")
-        for i in range(m.funcs.len):
-            line(ctx, "  " + escape_string(m.funcs[i].name) + ",")
-        line(ctx, "};")
-        line(ctx, "")
-    for i in range(m.funcs.len):
-        emit_function(ctx, m.funcs[i], i as i32, profile)
-        line(ctx, "")
-    emit_main(ctx, m, profile)
-    return ctx.out.buf.to_str()
 
 fn push(ctx ref Context, text str):
     util.push_text(ctx.out.buf, text)
@@ -107,6 +295,33 @@ fn push(ctx ref Context, text str):
 fn line(ctx ref Context, text str):
     util.push_text(ctx.out.buf, text)
     ctx.out.buf.push(10)
+
+fn struct_name(ctx ref Context, id i32) str:
+    if id >= 0 and id < ctx.struct_names.len:
+        return ctx.struct_names[id]
+    return "oc_s0"
+
+fn enum_name(ctx ref Context, id i32) str:
+    if id >= 0 and id < ctx.enum_names.len:
+        return ctx.enum_names[id]
+    return "oc_e0"
+
+fn fn_name(ctx ref Context, id i32) str:
+    if id >= 0 and id < ctx.fn_names.len:
+        return ctx.fn_names[id]
+    return "oc_f0"
+
+fn fn_name_old(ctx ref Context, old str) str:
+    for i in range(ctx.fn_old.len):
+        if ctx.fn_old[i] == old:
+            return ctx.fn_names[i]
+    return old
+
+fn eq_struct_name(ctx ref Context, id i32) str:
+    return "oc_eq_" + struct_name(ctx, id)
+
+fn eq_enum_name(ctx ref Context, id i32) str:
+    return "oc_eq_" + enum_name(ctx, id)
 
 fn desc_new(kind DescKind, ty i32, n i32) ref Desc:
     return make Desc(kind, ty, n)
@@ -118,8 +333,206 @@ fn find_desc(table ref TypeTable, kind DescKind, ty i32, n i32) i32:
             return i as i32
     return -1
 
+fn mark_type(
+    used ref UsedTypes,
+    p    ref program.Program,
+    ty   i32
+):
+    if ty < 0 or ty >= p.ts.nodes.len:
+        return
+    if util.imap_has(used.seen_types, ty):
+        return
+    util.imap_set(used.seen_types, ty, 1)
+    var n = types.node(p.ts, ty)
+    match n.kind:
+        Struct:
+            mark_struct(used, p, n.n)
+        Enum:
+            mark_enum(used, p, n.n)
+        Ref:
+            mark_type(used, p, n.a)
+        Ptr:
+            mark_type(used, p, n.a)
+        Vector:
+            mark_type(used, p, n.a)
+        Future:
+            mark_type(used, p, n.a)
+        Slice:
+            mark_type(used, p, n.a)
+        Chan:
+            mark_type(used, p, n.a)
+        Atomic:
+            mark_type(used, p, n.a)
+        Lock:
+            mark_type(used, p, n.a)
+        Fn:
+            for i in range(n.list.len):
+                mark_type(used, p, n.list[i])
+            mark_type(used, p, n.a)
+        Array:
+            mark_type(used, p, n.a)
+        Tuple:
+            for i in range(n.list.len):
+                mark_type(used, p, n.list[i])
+        _:
+            pass
+
+fn mark_struct(
+    used ref UsedTypes,
+    p    ref program.Program,
+    id   i32
+):
+    if id < 0 or id >= p.structs.len:
+        return
+    if util.imap_has(used.seen_structs, id):
+        return
+    util.imap_set(used.seen_structs, id, 1)
+    used.structs[id] = true
+    var s = p.structs[id]
+    for i in range(s.fields.len):
+        mark_type(used, p, s.fields[i].ty)
+
+fn mark_enum(
+    used ref UsedTypes,
+    p    ref program.Program,
+    id   i32
+):
+    if id < 0 or id >= p.enums.len:
+        return
+    if util.imap_has(used.seen_enums, id):
+        return
+    util.imap_set(used.seen_enums, id, 1)
+    used.enums[id] = true
+    var e = p.enums[id]
+    for i in range(e.variants.len):
+        if e.variants[i].payload >= 0:
+            mark_type(used, p, e.variants[i].payload)
+
+fn collect_used_types(p ref program.Program, m ref ir.IrModule) ref UsedTypes:
+    var used = make UsedTypes(
+        vec(bool)(p.structs.len),
+        vec(bool)(p.enums.len),
+        util.imap_new(),
+        util.imap_new(),
+        util.imap_new()
+    )
+    for i in range(p.externs.len):
+        var ext = p.externs[i]
+        mark_type(used, p, ext.ret)
+        for j in range(ext.params.len):
+            mark_type(used, p, ext.params[j])
+    for i in range(m.funcs.len):
+        var f = m.funcs[i]
+        mark_type(used, p, f.ret)
+        for j in range(f.params.len):
+            mark_type(used, p, f.params[j])
+        for j in range(f.value_tys.len):
+            mark_type(used, p, f.value_tys[j])
+        for bi in range(f.blocks.len):
+            var block = f.blocks[bi]
+            for ii in range(block.insts.len):
+                var ins = block.insts[ii]
+                mark_type(used, p, ins.ty)
+                mark_type(used, p, ins.from)
+                mark_type(used, p, ins.to)
+                mark_type(used, p, ins.elem_ty)
+                mark_type(used, p, ins.ret)
+                if ins.struct_id >= 0:
+                    mark_struct(used, p, ins.struct_id)
+                if ins.enum_id >= 0:
+                    mark_enum(used, p, ins.enum_id)
+                if ins.option_id >= 0:
+                    mark_enum(used, p, ins.option_id)
+    return used
+
+fn scan_eq_struct(
+    need ref EqUse,
+    p   ref program.Program,
+    id  i32
+):
+    if id < 0 or id >= p.structs.len:
+        return
+    if util.imap_has(need.seen_structs, id):
+        return
+    util.imap_set(need.seen_structs, id, 1)
+    var s = p.structs[id]
+    for i in range(s.fields.len):
+        scan_eq_type(need, p, s.fields[i].ty)
+
+fn mark_eq_struct(
+    need ref EqUse,
+    p   ref program.Program,
+    id  i32
+):
+    if id < 0 or id >= p.structs.len:
+        return
+    need.structs[id] = true
+    scan_eq_struct(need, p, id)
+
+fn mark_eq_enum(
+    need ref EqUse,
+    p   ref program.Program,
+    id  i32
+):
+    if id < 0 or id >= p.enums.len:
+        return
+    need.enums[id] = true
+    if util.imap_has(need.seen_enums, id):
+        return
+    util.imap_set(need.seen_enums, id, 1)
+    var e = p.enums[id]
+    for i in range(e.variants.len):
+        if e.variants[i].payload >= 0:
+            scan_eq_type(need, p, e.variants[i].payload)
+
+fn scan_eq_type(
+    need ref EqUse,
+    p   ref program.Program,
+    ty  i32
+):
+    if ty < 0 or ty >= p.ts.nodes.len:
+        return
+    var n = types.node(p.ts, ty)
+    if n.kind == types.TyKind.Struct:
+        scan_eq_struct(need, p, n.n)
+    elif n.kind == types.TyKind.Enum and enum_has_payload(p.enums[n.n]):
+        mark_eq_enum(need, p, n.n)
+
+fn collect_eq_use(p ref program.Program, m ref ir.IrModule) ref EqUse:
+    var need = make EqUse(
+        vec(bool)(p.structs.len),
+        vec(bool)(p.enums.len),
+        util.imap_new(),
+        util.imap_new()
+    )
+    for i in range(m.funcs.len):
+        var f = m.funcs[i]
+        for bi in range(f.blocks.len):
+            var block = f.blocks[bi]
+            for ii in range(block.insts.len):
+                var ins = block.insts[ii]
+                if ins.tag != ir.IrTag.Cmp:
+                    continue
+                if ins.op != ast.Op.Eq and ins.op != ast.Op.Ne:
+                    continue
+                var n = types.node(p.ts, ins.ty)
+                if n.kind == types.TyKind.Enum and enum_has_payload(p.enums[n.n]):
+                    mark_eq_enum(need, p, n.n)
+                elif n.kind == types.TyKind.Struct:
+                    mark_eq_struct(need, p, n.n)
+    return need
+
 fn build_table(p ref program.Program, m ref ir.IrModule) ref TypeTable:
-    var table = make TypeTable(vec(ref Desc)(0), 0, 0, 0)
+    var used = collect_used_types(p, m)
+    var eq_use = collect_eq_use(p, m)
+    var table = make TypeTable(
+        vec(ref Desc)(0),
+        0,
+        vec(i32)(p.structs.len),
+        vec(i32)(p.enums.len),
+        eq_use.structs,
+        eq_use.enums
+    )
     table.descs.push(desc_new(DescKind.Dummy, -1, 0))
     table.descs.push(desc_new(DescKind.Vector, -1, 0))
     table.descs.push(desc_new(DescKind.Slice, -1, 0))
@@ -129,12 +542,14 @@ fn build_table(p ref program.Program, m ref ir.IrModule) ref TypeTable:
     table.descs.push(desc_new(DescKind.Chan, -1, 0))
     table.descs.push(desc_new(DescKind.Str, -1, 0))
     table.str_id = table.descs.len as i32 - 1
-    table.struct_base = table.descs.len as i32
     for i in range(p.structs.len):
-        table.descs.push(desc_new(DescKind.Struct, i, 0))
-    table.enum_base = table.descs.len as i32
+        if used.structs[i]:
+            table.struct_desc[i] = table.descs.len as i32
+            table.descs.push(desc_new(DescKind.Struct, i, 0))
     for i in range(p.enums.len):
-        table.descs.push(desc_new(DescKind.Enum, i, 0))
+        if used.enums[i]:
+            table.enum_desc[i] = table.descs.len as i32
+            table.descs.push(desc_new(DescKind.Enum, i, 0))
     var elems = vec(i32)(0)
     for i in range(m.funcs.len):
         var f = m.funcs[i]
@@ -168,10 +583,14 @@ fn add_unique(items vec(i32), value i32):
     items.push(value)
 
 fn table_struct_id(table ref TypeTable, id i32) i32:
-    return table.struct_base + id
+    if id < 0 or id >= table.struct_desc.len:
+        return 0
+    return table.struct_desc[id]
 
 fn table_enum_id(table ref TypeTable, id i32) i32:
-    return table.enum_base + id
+    if id < 0 or id >= table.enum_desc.len:
+        return 0
+    return table.enum_desc[id]
 
 fn table_elem_id(table ref TypeTable, ty i32) i32:
     for i in range(table.descs.len):
@@ -196,29 +615,33 @@ fn enum_has_payload(e ref types.EnumInfo) bool:
 fn emit_types(ctx ref Context):
     var p = ctx.p
     for i in range(p.structs.len):
-        line(
-            ctx,
-            "typedef struct " + p.structs[i].c_name + " " + p.structs[i].c_name + ";"
-        )
+        if ctx.table.struct_desc[i] == 0:
+            continue
+        var name = struct_name(ctx, i as i32)
+        line(ctx, "typedef struct " + name + " " + name + ";")
     for i in range(p.enums.len):
+        if ctx.table.enum_desc[i] == 0:
+            continue
         var e = p.enums[i]
+        var name = enum_name(ctx, i as i32)
         if enum_has_payload(e):
-            line(ctx, "typedef struct " + e.c_name + " " + e.c_name + ";")
+            line(ctx, "typedef struct " + name + " " + name + ";")
         else:
-            line(ctx, "typedef int32_t " + e.c_name + ";")
+            line(ctx, "typedef int32_t " + name + ";")
     line(ctx, "")
     var state = util.imap_new()
     var order = vec(i32)(0)
     for i in range(p.structs.len):
-        visit_type_rec(ctx, i, state, order)
+        if ctx.table.struct_desc[i] != 0:
+            visit_type_rec(ctx, i, state, order)
     for i in range(p.enums.len):
-        if enum_has_payload(p.enums[i]):
+        if ctx.table.enum_desc[i] != 0 and enum_has_payload(p.enums[i]):
             visit_type_rec(ctx, 1000000 + i, state, order)
     for k in range(order.len):
         var rec = order[k]
         if rec >= 1000000:
             var e = p.enums[rec - 1000000]
-            line(ctx, "struct " + e.c_name + " {")
+            line(ctx, "struct " + enum_name(ctx, rec - 1000000) + " {")
             line(ctx, "  int32_t tag;")
             line(ctx, "  union {")
             for j in range(e.variants.len):
@@ -232,7 +655,7 @@ fn emit_types(ctx ref Context):
             line(ctx, "};")
         else:
             var s = p.structs[rec]
-            line(ctx, "struct " + s.c_name + " {")
+            line(ctx, "struct " + struct_name(ctx, rec) + " {")
             line(ctx, "  uint64_t __oc_header;")
             for j in range(s.fields.len):
                 line(
@@ -280,9 +703,9 @@ fn direct_ty_deps(ctx ref Context, ty i32, out vec(i32)):
 fn eq_helper_name(ctx ref Context, ty i32) str:
     var n = types.node(ctx.p.ts, ty)
     if n.kind == types.TyKind.Struct:
-        return "oc_eq_" + ctx.p.structs[n.n].c_name
+        return eq_struct_name(ctx, n.n)
     if n.kind == types.TyKind.Enum:
-        return "oc_eq_" + ctx.p.enums[n.n].c_name
+        return eq_enum_name(ctx, n.n)
     return ""
 
 fn eq_expr(ctx ref Context, ty i32, left str, right str) str:
@@ -304,7 +727,7 @@ fn eq_expr(ctx ref Context, ty i32, left str, right str) str:
     if n.kind == types.TyKind.Enum:
         var e = ctx.p.enums[n.n]
         if enum_has_payload(e):
-            return "oc_eq_" + e.c_name + "(" + left + ", " + right + ")"
+            return eq_enum_name(ctx, n.n) + "(" + left + ", " + right + ")"
         return "((" + left + ") == (" + right + "))"
     if n.kind == types.TyKind.Ref or n.kind == types.TyKind.Ptr
         or n.kind == types.TyKind.Vector or n.kind == types.TyKind.Slice
@@ -318,31 +741,39 @@ fn eq_expr(ctx ref Context, ty i32, left str, right str) str:
 fn emit_eq_helpers(ctx ref Context):
     var any = false
     for i in range(ctx.p.structs.len):
-        var s = ctx.p.structs[i]
+        if ctx.table.struct_desc[i] == 0 or !ctx.table.eq_struct[i]:
+            continue
+        var name = struct_name(ctx, i as i32)
+        var eq = eq_struct_name(ctx, i as i32)
         line(
             ctx,
-            "static bool oc_eq_" + s.c_name + "(" + s.c_name + " a, "
-            + s.c_name + " b);"
+            "static bool " + eq + "(" + name + " a, " + name + " b);"
         )
         any = true
     for i in range(ctx.p.enums.len):
+        if ctx.table.enum_desc[i] == 0 or !ctx.table.eq_enum[i]:
+            continue
         var e = ctx.p.enums[i]
         if enum_has_payload(e):
+            var name = enum_name(ctx, i as i32)
+            var eq = eq_enum_name(ctx, i as i32)
             line(
                 ctx,
-                "static bool oc_eq_" + e.c_name + "(" + e.c_name + " a, "
-                + e.c_name + " b);"
+                "static bool " + eq + "(" + name + " a, " + name + " b);"
             )
             any = true
     if !any:
         return
     line(ctx, "")
     for i in range(ctx.p.structs.len):
+        if ctx.table.struct_desc[i] == 0 or !ctx.table.eq_struct[i]:
+            continue
         var s = ctx.p.structs[i]
+        var name = struct_name(ctx, i as i32)
+        var eq = eq_struct_name(ctx, i as i32)
         line(
             ctx,
-            "static bool oc_eq_" + s.c_name + "(" + s.c_name + " a, "
-            + s.c_name + " b) {"
+            "static bool " + eq + "(" + name + " a, " + name + " b) {"
         )
         var expr = "true"
         for j in range(s.fields.len):
@@ -357,13 +788,16 @@ fn emit_eq_helpers(ctx ref Context):
         line(ctx, "}")
         line(ctx, "")
     for i in range(ctx.p.enums.len):
+        if ctx.table.enum_desc[i] == 0 or !ctx.table.eq_enum[i]:
+            continue
         var e = ctx.p.enums[i]
         if !enum_has_payload(e):
             continue
+        var name = enum_name(ctx, i as i32)
+        var eq = eq_enum_name(ctx, i as i32)
         line(
             ctx,
-            "static bool oc_eq_" + e.c_name + "(" + e.c_name + " a, "
-            + e.c_name + " b) {"
+            "static bool " + eq + "(" + name + " a, " + name + " b) {"
         )
         line(ctx, "  if (a.tag != b.tag) return false;")
         line(ctx, "  switch (a.tag) {")
@@ -396,13 +830,16 @@ fn emit_descriptors(ctx ref Context):
     line(ctx, "static const size_t oc_off_chan[] = { offsetof(oc_chan, data) };")
     line(ctx, "static const size_t oc_off_str[] = { offsetof(oc_str, ptr) };")
     for i in range(p.structs.len):
+        if ctx.table.struct_desc[i] == 0:
+            continue
         var s = p.structs[i]
         var offsets = vec(str)(0)
         for j in range(s.fields.len):
             collect_offsets(
                 ctx,
                 s.fields[j].ty,
-                "offsetof(" + s.c_name + ", " + s.fields[j].name + ")",
+                "offsetof(" + struct_name(ctx, i as i32) + ", "
+                + s.fields[j].name + ")",
                 offsets
             )
         if offsets.len > 0:
@@ -414,6 +851,8 @@ fn emit_descriptors(ctx ref Context):
                 text = text + offsets[k]
             line(ctx, text + " };")
     for i in range(p.enums.len):
+        if ctx.table.enum_desc[i] == 0:
+            continue
         var e = p.enums[i]
         if !enum_has_payload(e):
             continue
@@ -423,7 +862,8 @@ fn emit_descriptors(ctx ref Context):
                 collect_offsets(
                     ctx,
                     e.variants[j].payload,
-                    "offsetof(" + e.c_name + ", value.v" + util.int_text(j as i64) + ")",
+                    "offsetof(" + enum_name(ctx, i as i32) + ", value.v"
+                    + util.int_text(j as i64) + ")",
                     offsets
                 )
         if offsets.len > 0:
@@ -496,31 +936,33 @@ fn emit_struct_desc(ctx ref Context, sid i32):
     for i in range(s.fields.len):
         if types.contains_refs(ctx.p.ts, s.fields[i].ty, ctx.p.structs, ctx.p.enums):
             has_refs = true
+    var name = struct_name(ctx, sid)
     if has_refs:
         var offsets = vec(str)(0)
         for i in range(s.fields.len):
             collect_offsets(
                 ctx,
                 s.fields[i].ty,
-                "offsetof(" + s.c_name + ", " + s.fields[i].name + ")",
+                "offsetof(" + name + ", " + s.fields[i].name + ")",
                 offsets
             )
         if offsets.len > 0:
             line(
                 ctx,
-                "  { sizeof(" + s.c_name + "), 0, OC_OFFSETS, "
+                "  { sizeof(" + name + "), 0, OC_OFFSETS, "
                 + util.int_text(offsets.len as i64) + ", oc_off_s"
                 + util.int_text(sid as i64) + ", 0 },"
             )
         else:
-            line(ctx, "  { sizeof(" + s.c_name + "), 0, OC_NOSCAN, 0, NULL, 0 },")
+            line(ctx, "  { sizeof(" + name + "), 0, OC_NOSCAN, 0, NULL, 0 },")
     else:
-        line(ctx, "  { sizeof(" + s.c_name + "), 0, OC_NOSCAN, 0, NULL, 0 },")
+        line(ctx, "  { sizeof(" + name + "), 0, OC_NOSCAN, 0, NULL, 0 },")
 
 fn emit_enum_desc(ctx ref Context, eid i32):
     var e = ctx.p.enums[eid]
+    var name = enum_name(ctx, eid)
     if !enum_has_payload(e):
-        line(ctx, "  { sizeof(" + e.c_name + "), 0, OC_NOSCAN, 0, NULL, 0 },")
+        line(ctx, "  { sizeof(" + name + "), 0, OC_NOSCAN, 0, NULL, 0 },")
         return
     var offsets = vec(str)(0)
     for i in range(e.variants.len):
@@ -528,18 +970,18 @@ fn emit_enum_desc(ctx ref Context, eid i32):
             collect_offsets(
                 ctx,
                 e.variants[i].payload,
-                "offsetof(" + e.c_name + ", value.v" + util.int_text(i as i64) + ")",
+                "offsetof(" + name + ", value.v" + util.int_text(i as i64) + ")",
                 offsets
             )
     if offsets.len > 0:
         line(
             ctx,
-            "  { sizeof(" + e.c_name + "), 0, OC_OFFSETS, "
+            "  { sizeof(" + name + "), 0, OC_OFFSETS, "
             + util.int_text(offsets.len as i64) + ", oc_off_e"
             + util.int_text(eid as i64) + ", 0 },"
         )
     else:
-        line(ctx, "  { sizeof(" + e.c_name + "), 0, OC_NOSCAN, 0, NULL, 0 },")
+        line(ctx, "  { sizeof(" + name + "), 0, OC_NOSCAN, 0, NULL, 0 },")
 
 fn emit_elem_desc(ctx ref Context, ty i32):
     var k = types.kind(ctx.p.ts, ty)
@@ -557,26 +999,26 @@ fn emit_elem_desc(ctx ref Context, ty i32):
         line(ctx, "  { 0, sizeof(const char*), OC_NOSCAN, 0, NULL, 0 },")
     elif k == types.TyKind.Struct:
         var sid = types.node(ctx.p.ts, ty).n
-        var s = ctx.p.structs[sid]
+        var name = struct_name(ctx, sid)
         if types.contains_refs(ctx.p.ts, ty, ctx.p.structs, ctx.p.enums):
             line(
                 ctx,
-                "  { 0, sizeof(" + s.c_name + "), OC_OBJARRAY, 0, NULL, "
+                "  { 0, sizeof(" + name + "), OC_OBJARRAY, 0, NULL, "
                 + util.int_text(table_struct_id(ctx.table, sid) as i64) + " },"
             )
         else:
-            line(ctx, "  { 0, sizeof(" + s.c_name + "), OC_NOSCAN, 0, NULL, 0 },")
+            line(ctx, "  { 0, sizeof(" + name + "), OC_NOSCAN, 0, NULL, 0 },")
     elif k == types.TyKind.Enum:
         var eid = types.node(ctx.p.ts, ty).n
-        var e = ctx.p.enums[eid]
+        var name = enum_name(ctx, eid)
         if types.contains_refs(ctx.p.ts, ty, ctx.p.structs, ctx.p.enums):
             line(
                 ctx,
-                "  { 0, sizeof(" + e.c_name + "), OC_OBJARRAY, 0, NULL, "
+                "  { 0, sizeof(" + name + "), OC_OBJARRAY, 0, NULL, "
                 + util.int_text(table_enum_id(ctx.table, eid) as i64) + " },"
             )
         else:
-            line(ctx, "  { 0, sizeof(" + e.c_name + "), OC_NOSCAN, 0, NULL, 0 },")
+            line(ctx, "  { 0, sizeof(" + name + "), OC_NOSCAN, 0, NULL, 0 },")
     elif k == types.TyKind.Array:
         var n = types.node(ctx.p.ts, ty).n
         line(
@@ -622,22 +1064,26 @@ fn collect_offsets(ctx ref Context, ty i32, base str, out vec(str)):
         or k == types.TyKind.Atomic or k == types.TyKind.Lock:
         out.push(base)
     elif k == types.TyKind.Struct:
-        var s = ctx.p.structs[types.node(ctx.p.ts, ty).n]
+        var sid = types.node(ctx.p.ts, ty).n
+        var s = ctx.p.structs[sid]
+        var name = struct_name(ctx, sid)
         for i in range(s.fields.len):
             collect_offsets(
                 ctx,
                 s.fields[i].ty,
-                "(offsetof(" + s.c_name + ", " + s.fields[i].name + ") + " + base + ")",
+                "(offsetof(" + name + ", " + s.fields[i].name + ") + " + base + ")",
                 out
             )
     elif k == types.TyKind.Enum:
-        var e = ctx.p.enums[types.node(ctx.p.ts, ty).n]
+        var eid = types.node(ctx.p.ts, ty).n
+        var e = ctx.p.enums[eid]
+        var name = enum_name(ctx, eid)
         for i in range(e.variants.len):
             if e.variants[i].payload >= 0:
                 collect_offsets(
                     ctx,
                     e.variants[i].payload,
-                    "(offsetof(" + e.c_name + ", value.v" + util.int_text(i as i64)
+                    "(offsetof(" + name + ", value.v" + util.int_text(i as i64)
                     + ") + " + base + ")",
                     out
                 )
@@ -678,11 +1124,20 @@ fn emit_prototypes(ctx ref Context, m ref ir.IrModule):
         if params == "":
             params = "void"
         var qualifier = "static "
+        if ctx.split:
+            qualifier = "OC_LOCAL "
         if f.is_inline:
             qualifier = "OC_INLINE "
         elif f.is_noinline:
-            qualifier = "OC_NOINLINE static "
-        line(ctx, qualifier + c_type(ctx, f.ret) + " " + f.c_name + "(" + params + ");")
+            if ctx.split:
+                qualifier = "OC_LOCAL OC_NOINLINE "
+            else:
+                qualifier = "OC_NOINLINE static "
+        line(
+            ctx,
+            qualifier + c_type(ctx, f.ret) + " " + fn_name(ctx, i as i32) + "("
+            + params + ");"
+        )
     line(ctx, "")
 
 fn emit_function(ctx ref Context, f ref ir.Function, func_id i32, profile bool):
@@ -695,21 +1150,20 @@ fn emit_function(ctx ref Context, f ref ir.Function, func_id i32, profile bool):
     if params == "":
         params = "void"
     var qualifier = "static "
+    if ctx.split:
+        qualifier = "OC_LOCAL "
     if f.is_inline:
         qualifier = "OC_INLINE "
     elif f.is_noinline:
-        qualifier = "OC_NOINLINE static "
-    line(ctx, qualifier + c_type(ctx, f.ret) + " " + f.c_name + "(" + params + ") {")
-    for i in range(f.next_value):
-        var ty = f.value_tys[i]
-        if ty == types.t_void(ctx.p.ts):
-            line(ctx, "  int v" + util.int_text(i as i64) + ";")
+        if ctx.split:
+            qualifier = "OC_LOCAL OC_NOINLINE "
         else:
-            line(
-                ctx,
-                "  " + declare_type(ctx, ty) + " v" + util.int_text(i as i64)
-                + ";"
-            )
+            qualifier = "OC_NOINLINE static "
+    line(
+        ctx,
+        qualifier + c_type(ctx, f.ret) + " " + fn_name(ctx, func_id) + "(" + params
+        + ") {"
+    )
     var array_allocas = util.imap_new()
     for i in range(f.blocks.len):
         var block = f.blocks[i]
@@ -719,31 +1173,11 @@ fn emit_function(ctx ref Context, f ref ir.Function, func_id i32, profile bool):
                 var ty = ins.ty
                 if types.kind(ctx.p.ts, ty) == types.TyKind.Array:
                     util.imap_set(array_allocas, ins.dst, 1)
-                    var elem = types.node(ctx.p.ts, ty).a
-                    var n = types.node(ctx.p.ts, ty).n
-                    line(
-                        ctx,
-                        "  " + c_type(ctx, elem) + " slot" + util.int_text(ins.dst as i64)
-                        + "[" + util.int_text(max1(n) as i64) + "];"
-                    )
-                    line(
-                        ctx,
-                        "  v" + util.int_text(ins.dst as i64) + " = slot"
-                        + util.int_text(ins.dst as i64) + ";"
-                    )
-                    if types.contains_refs(ctx.p.ts, elem, ctx.p.structs, ctx.p.enums):
-                        line(
-                            ctx,
-                            "  memset((void*)slot" + util.int_text(ins.dst as i64)
-                            + ", 0, sizeof(slot" + util.int_text(ins.dst as i64) + "));"
-                        )
-                else:
-                    line(
-                        ctx,
-                        "  " + c_type(ctx, ty) + " slot" + util.int_text(ins.dst as i64)
-                        + ";"
-                    )
     var roots = vec(i32)(0)
+    var root_set = util.imap_new()
+    var param_set = util.imap_new()
+    for i in range(f.params.len):
+        util.imap_set(param_set, f.params[i], 1)
     for i in range(f.next_value):
         var ty = f.value_tys[i]
         if types.kind(ctx.p.ts, ty) == types.TyKind.Array
@@ -751,26 +1185,53 @@ fn emit_function(ctx ref Context, f ref ir.Function, func_id i32, profile bool):
             continue
         if root_type_id(ctx, ty) != "":
             roots.push(i)
-    var has_roots = roots.len > 0
-    if has_roots:
-        for i in range(roots.len):
-            var vid = roots[i]
-            var ty = f.value_tys[vid]
-            var is_param = false
-            for j in range(f.params.len):
-                if f.params[j] == vid:
-                    is_param = true
-            if !is_param and types.kind(ctx.p.ts, ty) != types.TyKind.Array:
-                if types.kind(ctx.p.ts, ty) == types.TyKind.Struct
-                    or types.kind(ctx.p.ts, ty) == types.TyKind.Enum
-                    or types.kind(ctx.p.ts, ty) == types.TyKind.Str:
+            util.imap_set(root_set, i, 1)
+    for i in range(f.next_value):
+        var ty = f.value_tys[i]
+        if ty == types.t_void(ctx.p.ts):
+            line(ctx, "  int v" + util.int_text(i as i64) + ";")
+        else:
+            var decl = "  " + declare_type(ctx, ty) + " v"
+                + util.int_text(i as i64)
+            var k = types.kind(ctx.p.ts, ty)
+            if util.imap_has(root_set, i) and !util.imap_has(param_set, i)
+                and k != types.TyKind.Array:
+                if k == types.TyKind.Struct or k == types.TyKind.Enum
+                    or k == types.TyKind.Str:
+                    decl = decl + " = {0};"
+                else:
+                    decl = decl + " = 0;"
+            else:
+                decl = decl + ";"
+            line(ctx, decl)
+    for i in range(f.blocks.len):
+        var block = f.blocks[i]
+        for j in range(block.insts.len):
+            var ins = block.insts[j]
+            if ins.tag == ir.IrTag.Alloca:
+                var ty = ins.ty
+                if types.kind(ctx.p.ts, ty) == types.TyKind.Array:
+                    var elem = types.node(ctx.p.ts, ty).a
+                    var n = types.node(ctx.p.ts, ty).n
+                    var slot = "  " + c_type(ctx, elem) + " slot"
+                        + util.int_text(ins.dst as i64) + "["
+                        + util.int_text(max1(n) as i64) + "]"
+                    if types.contains_refs(ctx.p.ts, elem, ctx.p.structs, ctx.p.enums):
+                        slot = slot + " = {0}"
+                    line(ctx, slot + ";")
                     line(
                         ctx,
-                        "  memset((void*)&v" + util.int_text(vid as i64)
-                        + ", 0, sizeof(v" + util.int_text(vid as i64) + "));"
+                        "  v" + util.int_text(ins.dst as i64) + " = slot"
+                        + util.int_text(ins.dst as i64) + ";"
                     )
                 else:
-                    line(ctx, "  v" + util.int_text(vid as i64) + " = 0;")
+                    line(
+                        ctx,
+                        "  " + c_type(ctx, ty) + " slot" + util.int_text(ins.dst as i64)
+                        + ";"
+                    )
+    var has_roots = roots.len > 0
+    if has_roots:
         line(
             ctx,
             "  oc_root_entry __oc_roots[" + util.int_text(maxlen(roots.len) as i64)
@@ -831,11 +1292,15 @@ fn emit_term(
         Br:
             line(ctx, "  goto b" + util.int_text(term.target as i64) + ";")
         CondBr:
-            line(ctx, "  if (v" + util.int_text(term.cond as i64) + ") {")
-            line(ctx, "    goto b" + util.int_text(term.then_target as i64) + ";")
-            line(ctx, "  } else {")
-            line(ctx, "    goto b" + util.int_text(term.else_target as i64) + ";")
-            line(ctx, "  }")
+            if term.then_target == term.else_target:
+                line(ctx, "  goto b" + util.int_text(term.then_target as i64) + ";")
+            else:
+                line(
+                    ctx,
+                    "  if (v" + util.int_text(term.cond as i64) + ") goto b"
+                    + util.int_text(term.then_target as i64) + ";"
+                )
+                line(ctx, "  goto b" + util.int_text(term.else_target as i64) + ";")
         Ret:
             if profile:
                 line(
@@ -852,6 +1317,137 @@ fn emit_term(
             line(ctx, "  __builtin_unreachable();")
 
 fn emit_inst(ctx ref Context, f ref ir.Function, ins ref ir.Inst):
+    match ins.tag:
+        Const:
+            emit_inst_scalar(ctx, f, ins)
+        Copy:
+            emit_inst_scalar(ctx, f, ins)
+        Bin:
+            emit_inst_scalar(ctx, f, ins)
+        Cmp:
+            emit_inst_scalar(ctx, f, ins)
+        Un:
+            emit_inst_scalar(ctx, f, ins)
+        Cast:
+            emit_inst_scalar(ctx, f, ins)
+        Call:
+            emit_inst_scalar(ctx, f, ins)
+        CallIndirect:
+            emit_inst_scalar(ctx, f, ins)
+        FnAddr:
+            emit_inst_scalar(ctx, f, ins)
+        Alloca:
+            emit_inst_scalar(ctx, f, ins)
+        Load:
+            emit_inst_scalar(ctx, f, ins)
+        Store:
+            emit_inst_scalar(ctx, f, ins)
+        FieldPtr:
+            emit_inst_agg(ctx, f, ins)
+        FieldGet:
+            emit_inst_agg(ctx, f, ins)
+        ElemPtr:
+            emit_inst_agg(ctx, f, ins)
+        StructNew:
+            emit_inst_agg(ctx, f, ins)
+        NewStruct:
+            emit_inst_agg(ctx, f, ins)
+        NewEnum:
+            emit_inst_agg(ctx, f, ins)
+        SliceNew:
+            emit_inst_rt(ctx, f, ins)
+        SliceLen:
+            emit_inst_rt(ctx, f, ins)
+        SlicePtr:
+            emit_inst_rt(ctx, f, ins)
+        AtomicNew:
+            emit_inst_rt(ctx, f, ins)
+        AtomicLoad:
+            emit_inst_rt(ctx, f, ins)
+        AtomicStore:
+            emit_inst_rt(ctx, f, ins)
+        LockNew:
+            emit_inst_rt(ctx, f, ins)
+        LockGet:
+            emit_inst_rt(ctx, f, ins)
+        LockSet:
+            emit_inst_rt(ctx, f, ins)
+        LockEnter:
+            emit_inst_rt(ctx, f, ins)
+        LockRead:
+            emit_inst_rt(ctx, f, ins)
+        LockWrite:
+            emit_inst_rt(ctx, f, ins)
+        LockLeave:
+            emit_inst_rt(ctx, f, ins)
+        ChanNew:
+            emit_inst_rt(ctx, f, ins)
+        ChanSend:
+            emit_inst_rt(ctx, f, ins)
+        ChanRecv:
+            emit_inst_rt(ctx, f, ins)
+        ChanTrySend:
+            emit_inst_rt(ctx, f, ins)
+        ChanTryRecv:
+            emit_inst_rt(ctx, f, ins)
+        BufAlloc:
+            emit_inst_rt(ctx, f, ins)
+        BufPtr:
+            emit_inst_rt(ctx, f, ins)
+        BufLen:
+            emit_inst_rt(ctx, f, ins)
+        IoArgv:
+            emit_inst_rt(ctx, f, ins)
+        IoStdin:
+            emit_inst_rt(ctx, f, ins)
+        IoFile:
+            emit_inst_rt(ctx, f, ins)
+        ChanClose:
+            emit_inst_rt(ctx, f, ins)
+        ChanLen:
+            emit_inst_rt(ctx, f, ins)
+        EnumNew:
+            emit_inst_agg(ctx, f, ins)
+        EnumTag:
+            emit_inst_agg(ctx, f, ins)
+        EnumPayload:
+            emit_inst_agg(ctx, f, ins)
+        VectorNew:
+            emit_inst_vec(ctx, f, ins)
+        VectorPush:
+            emit_inst_vec(ctx, f, ins)
+        VectorPop:
+            emit_inst_vec(ctx, f, ins)
+        VectorLen:
+            emit_inst_vec(ctx, f, ins)
+        VectorGet:
+            emit_inst_vec(ctx, f, ins)
+        VectorSet:
+            emit_inst_vec(ctx, f, ins)
+        VectorClear:
+            emit_inst_vec(ctx, f, ins)
+        VectorData:
+            emit_inst_vec(ctx, f, ins)
+        Assert:
+            emit_inst_scalar(ctx, f, ins)
+        Safepoint:
+            emit_inst_scalar(ctx, f, ins)
+        Spawn:
+            emit_inst_par(ctx, f, ins)
+        FutureSet:
+            emit_inst_par(ctx, f, ins)
+        FutureJoin:
+            emit_inst_par(ctx, f, ins)
+        FutureReady:
+            emit_inst_par(ctx, f, ins)
+        ParReduce:
+            emit_inst_par(ctx, f, ins)
+        ParFor:
+            emit_inst_par(ctx, f, ins)
+        _:
+            pass
+
+fn emit_inst_scalar(ctx ref Context, f ref ir.Function, ins ref ir.Inst):
     var p = ctx.p
     match ins.tag:
         Const:
@@ -901,9 +1497,9 @@ fn emit_inst(ctx ref Context, f ref ir.Function, ins ref ir.Inst):
             if ins.op == ast.Op.Eq or ins.op == ast.Op.Ne:
                 var tn = types.node(ctx.p.ts, ins.ty)
                 if tn.kind == types.TyKind.Enum and enum_has_payload(ctx.p.enums[tn.n]):
-                    eq_helper = "oc_eq_" + ctx.p.enums[tn.n].c_name
+                    eq_helper = eq_enum_name(ctx, tn.n)
                 elif tn.kind == types.TyKind.Struct:
-                    eq_helper = "oc_eq_" + ctx.p.structs[tn.n].c_name
+                    eq_helper = eq_struct_name(ctx, tn.n)
             if eq_helper != "":
                 var eq_call = eq_helper + "(v" + util.int_text(ins.a as i64) + ", v"
                     + util.int_text(ins.b as i64) + ")"
@@ -969,7 +1565,7 @@ fn emit_inst(ctx ref Context, f ref ir.Function, ins ref ir.Inst):
                 return
             var name = ins.target_name
             if ins.target == typed.TargetKind.Fn:
-                name = p.funcs[ins.target_id].c_name
+                name = fn_name(ctx, ins.target_id)
             elif ins.target == typed.TargetKind.Builtin:
                 name = "oc_unimplemented"
             var args = ""
@@ -1005,7 +1601,7 @@ fn emit_inst(ctx ref Context, f ref ir.Function, ins ref ir.Inst):
             line(
                 ctx,
                 "  v" + util.int_text(ins.dst as i64) + " = (oc_fnptr)"
-                + p.funcs[ins.target_id].c_name + ";"
+                + fn_name(ctx, ins.target_id) + ";"
             )
         Alloca:
             if types.kind(ctx.p.ts, ins.ty) == types.TyKind.Array:
@@ -1034,11 +1630,30 @@ fn emit_inst(ctx ref Context, f ref ir.Function, ins ref ir.Inst):
                 + " = v"
                 + util.int_text(ins.b as i64) + ";"
             )
+        Assert:
+            var loc = span_path_line_col(ctx, ins.span)
+            line(
+                ctx,
+                "  oc_assert(v" + util.int_text(ins.a as i64) + ", "
+                + escape_string(loc.path)
+                + ", " + util.int_text(loc.line as i64) + ", "
+                + util.int_text(loc.col as i64)
+                + ");"
+            )
+        Safepoint:
+            line(ctx, "  if (oc_gc_pending) oc_safepoint();")
+        _:
+            pass
+
+fn emit_inst_agg(ctx ref Context, f ref ir.Function, ins ref ir.Inst):
+    var p = ctx.p
+    match ins.tag:
         FieldPtr:
             var s = p.structs[ins.struct_id]
             line(
                 ctx,
-                "  v" + util.int_text(ins.dst as i64) + " = &((" + s.c_name + "*)v"
+                "  v" + util.int_text(ins.dst as i64) + " = &(("
+                + struct_name(ctx, ins.struct_id) + "*)v"
                 + util.int_text(ins.a as i64) + ")->" + s.fields[ins.field].name + ";"
             )
         FieldGet:
@@ -1071,7 +1686,8 @@ fn emit_inst(ctx ref Context, f ref ir.Function, ins ref ir.Inst):
             var s = p.structs[ins.struct_id]
             line(
                 ctx,
-                "  v" + util.int_text(ins.dst as i64) + " = (" + s.c_name + "*)oc_alloc("
+                "  v" + util.int_text(ins.dst as i64) + " = ("
+                + struct_name(ctx, ins.struct_id) + "*)oc_alloc("
                 + util.int_text(table_struct_id(ctx.table, ins.struct_id) as i64) + ");"
             )
             for i in range(ins.list.len):
@@ -1082,10 +1698,10 @@ fn emit_inst(ctx ref Context, f ref ir.Function, ins ref ir.Inst):
                     + util.int_text(ins.list[i] as i64) + ";"
                 )
         NewEnum:
-            var e = p.enums[ins.enum_id]
             line(
                 ctx,
-                "  v" + util.int_text(ins.dst as i64) + " = (" + e.c_name + "*)oc_alloc("
+                "  v" + util.int_text(ins.dst as i64) + " = ("
+                + enum_name(ctx, ins.enum_id) + "*)oc_alloc("
                 + util.int_text(table_enum_id(ctx.table, ins.enum_id) as i64) + ");"
             )
             line(
@@ -1094,6 +1710,59 @@ fn emit_inst(ctx ref Context, f ref ir.Function, ins ref ir.Inst):
                 + util.int_text(ins.a as i64)
                 + ";"
             )
+        EnumNew:
+            var e = p.enums[ins.enum_id]
+            if enum_has_payload(e):
+                line(
+                    ctx,
+                    "  memset((void*)&v" + util.int_text(ins.dst as i64) + ", 0, sizeof(v"
+                    + util.int_text(ins.dst as i64) + "));"
+                )
+                line(
+                    ctx,
+                    "  v" + util.int_text(ins.dst as i64) + ".tag = "
+                    + util.int_text(ins.variant as i64) + ";"
+                )
+                if ins.a >= 0:
+                    line(
+                        ctx,
+                        "  v" + util.int_text(ins.dst as i64) + ".value.v"
+                        + util.int_text(ins.variant as i64) + " = v"
+                        + util.int_text(ins.a as i64) + ";"
+                    )
+            else:
+                line(
+                    ctx,
+                    "  v" + util.int_text(ins.dst as i64) + " = "
+                    + util.int_text(ins.variant as i64) + ";"
+                )
+        EnumTag:
+            var e = p.enums[ins.enum_id]
+            if enum_has_payload(e):
+                line(
+                    ctx,
+                    "  v" + util.int_text(ins.dst as i64) + " = v"
+                    + util.int_text(ins.a as i64) + ".tag;"
+                )
+            else:
+                line(
+                    ctx,
+                    "  v" + util.int_text(ins.dst as i64) + " = v"
+                    + util.int_text(ins.a as i64) + ";"
+                )
+        EnumPayload:
+            line(
+                ctx,
+                "  v" + util.int_text(ins.dst as i64) + " = v"
+                + util.int_text(ins.a as i64)
+                + ".value.v" + util.int_text(ins.variant as i64) + ";"
+            )
+        _:
+            pass
+
+fn emit_inst_rt(ctx ref Context, f ref ir.Function, ins ref ir.Inst):
+    var p = ctx.p
+    match ins.tag:
         SliceNew:
             line(
                 ctx,
@@ -1283,53 +1952,12 @@ fn emit_inst(ctx ref Context, f ref ir.Function, ins ref ir.Inst):
                 "  v" + util.int_text(ins.dst as i64) + " = oc_chan_len(v"
                 + util.int_text(ins.a as i64) + ");"
             )
-        EnumNew:
-            var e = p.enums[ins.enum_id]
-            if enum_has_payload(e):
-                line(
-                    ctx,
-                    "  memset((void*)&v" + util.int_text(ins.dst as i64) + ", 0, sizeof(v"
-                    + util.int_text(ins.dst as i64) + "));"
-                )
-                line(
-                    ctx,
-                    "  v" + util.int_text(ins.dst as i64) + ".tag = "
-                    + util.int_text(ins.variant as i64) + ";"
-                )
-                if ins.a >= 0:
-                    line(
-                        ctx,
-                        "  v" + util.int_text(ins.dst as i64) + ".value.v"
-                        + util.int_text(ins.variant as i64) + " = v"
-                        + util.int_text(ins.a as i64) + ";"
-                    )
-            else:
-                line(
-                    ctx,
-                    "  v" + util.int_text(ins.dst as i64) + " = "
-                    + util.int_text(ins.variant as i64) + ";"
-                )
-        EnumTag:
-            var e = p.enums[ins.enum_id]
-            if enum_has_payload(e):
-                line(
-                    ctx,
-                    "  v" + util.int_text(ins.dst as i64) + " = v"
-                    + util.int_text(ins.a as i64) + ".tag;"
-                )
-            else:
-                line(
-                    ctx,
-                    "  v" + util.int_text(ins.dst as i64) + " = v"
-                    + util.int_text(ins.a as i64) + ";"
-                )
-        EnumPayload:
-            line(
-                ctx,
-                "  v" + util.int_text(ins.dst as i64) + " = v"
-                + util.int_text(ins.a as i64)
-                + ".value.v" + util.int_text(ins.variant as i64) + ";"
-            )
+        _:
+            pass
+
+fn emit_inst_vec(ctx ref Context, f ref ir.Function, ins ref ir.Inst):
+    var p = ctx.p
+    match ins.tag:
         VectorNew:
             line(
                 ctx,
@@ -1368,13 +1996,6 @@ fn emit_inst(ctx ref Context, f ref ir.Function, ins ref ir.Inst):
                 ctx,
                 "  v" + util.int_text(ins.dst as i64) + " = v"
                 + util.int_text(ins.a as i64) + "->len;"
-            )
-        VectorData:
-            line(
-                ctx,
-                "  v" + util.int_text(ins.dst as i64) + " = ("
-                + c_type(ctx, ins.elem_ty) + "*)((char*)v"
-                + util.int_text(ins.a as i64) + "->data + OC_HEADER_SIZE);"
             )
         VectorGet:
             var et = c_type(ctx, ins.elem_ty)
@@ -1435,18 +2056,19 @@ fn emit_inst(ctx ref Context, f ref ir.Function, ins ref ir.Inst):
                 )
         VectorClear:
             line(ctx, "  v" + util.int_text(ins.a as i64) + "->len = 0;")
-        Assert:
-            var loc = span_path_line_col(ctx, ins.span)
+        VectorData:
             line(
                 ctx,
-                "  oc_assert(v" + util.int_text(ins.a as i64) + ", "
-                + escape_string(loc.path)
-                + ", " + util.int_text(loc.line as i64) + ", "
-                + util.int_text(loc.col as i64)
-                + ");"
+                "  v" + util.int_text(ins.dst as i64) + " = ("
+                + c_type(ctx, ins.elem_ty) + "*)((char*)v"
+                + util.int_text(ins.a as i64) + "->data + OC_HEADER_SIZE);"
             )
-        Safepoint:
-            line(ctx, "  if (oc_gc_pending) oc_safepoint();")
+        _:
+            pass
+
+fn emit_inst_par(ctx ref Context, f ref ir.Function, ins ref ir.Inst):
+    var p = ctx.p
+    match ins.tag:
         Spawn:
             var size = "0"
             if ins.ret != types.t_void(p.ts):
@@ -1456,7 +2078,8 @@ fn emit_inst(ctx ref Context, f ref ir.Function, ins ref ir.Inst):
                 root = "0"
             line(
                 ctx,
-                "  v" + util.int_text(ins.dst as i64) + " = oc_spawn(" + ins.name + ", v"
+                "  v" + util.int_text(ins.dst as i64) + " = oc_spawn("
+                + fn_name_old(ctx, ins.name) + ", v"
                 + util.int_text(ins.a as i64) + ", " + size + ", " + root + ");"
             )
         FutureSet:
@@ -1498,7 +2121,8 @@ fn emit_inst(ctx ref Context, f ref ir.Function, ins ref ir.Inst):
             line(
                 ctx,
                 "  oc_parallel_reduce(v" + util.int_text(ins.a as i64) + ", v"
-                + util.int_text(ins.b as i64) + ", OC_AUTO, " + ins.name + ", v"
+                + util.int_text(ins.b as i64) + ", OC_AUTO, "
+                + fn_name_old(ctx, ins.name) + ", v"
                 + util.int_text(ins.c as i64) + ", v" + util.int_text(ins.dst as i64)
                 + ", sizeof(" + c_type(ctx, ins.elem_ty) + "), "
                 + util.int_text(reduce_op_code(ins.op) as i64) + ", "
@@ -1508,9 +2132,12 @@ fn emit_inst(ctx ref Context, f ref ir.Function, ins ref ir.Inst):
             line(
                 ctx,
                 "  oc_parallel_for(v" + util.int_text(ins.a as i64) + ", v"
-                + util.int_text(ins.b as i64) + ", OC_AUTO, " + ins.name + ", v"
+                + util.int_text(ins.b as i64) + ", OC_AUTO, "
+                + fn_name_old(ctx, ins.name) + ", v"
                 + util.int_text(ins.c as i64) + ");"
             )
+        _:
+            pass
 
 fn flag(b bool) str:
     if b:
@@ -1618,14 +2245,18 @@ fn emit_main(ctx ref Context, m ref ir.IrModule, profile bool):
     if main >= 0:
         var f = m.funcs[main]
         if f.ret == types.t_void(ctx.p.ts):
-            line(ctx, "  " + f.c_name + "();")
+            line(ctx, "  " + fn_name(ctx, main) + "();")
             if profile:
                 line(ctx, "  oc_prof_report();")
             if needs_rt:
                 line(ctx, "  oc_rt_shutdown();")
             line(ctx, "  return 0;")
         else:
-            line(ctx, "  " + c_type(ctx, f.ret) + " __oc_main_ret = " + f.c_name + "();")
+            line(
+                ctx,
+                "  " + c_type(ctx, f.ret) + " __oc_main_ret = " + fn_name(ctx, main)
+                + "();"
+            )
             if profile:
                 line(ctx, "  oc_prof_report();")
             if needs_rt:
@@ -1680,9 +2311,9 @@ fn c_type(ctx ref Context, ty i32) str:
     if n.kind == types.TyKind.Fn:
         return "oc_fnptr"
     if n.kind == types.TyKind.Struct:
-        return p.structs[n.n].c_name
+        return struct_name(ctx, n.n)
     if n.kind == types.TyKind.Enum:
-        return p.enums[n.n].c_name
+        return enum_name(ctx, n.n)
     if n.kind == types.TyKind.Array:
         return c_type(ctx, n.a) + "*"
     if n.kind == types.TyKind.Tuple or n.kind == types.TyKind.Never:

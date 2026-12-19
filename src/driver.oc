@@ -402,7 +402,23 @@ fn run_pipeline(opts ref Options) i32:
     if opts.emit_ir:
         write_out(ir.dump(m, p.ts))
         return 0
-    var source = cgen.emit_c(p, m, loaded.paths, loaded.texts, opts.prof)
+    var split_parts = cgen.no_split()
+    var lto_flag = ""
+    if !opts.src_target and !opts.emit_c and opts.target_os == host_os()
+        and opts.target_os != "windows" and should_split_program(m):
+        lto_flag = detect_lto_flag(settings.cc)
+        if lto_flag != "":
+            split_parts = cgen.emit_c_split(
+                p,
+                m,
+                loaded.paths,
+                loaded.texts,
+                opts.prof,
+                cc_chunk_count()
+            )
+    var source = ""
+    if split_parts.chunks.len == 0 or opts.src_target or opts.emit_c:
+        source = cgen.emit_c(p, m, loaded.paths, loaded.texts, opts.prof)
     if opts.src_target:
         var bundle = emit_source_bundle(opts, p, source)
         if !write_source(opts, bundle):
@@ -412,7 +428,7 @@ fn run_pipeline(opts ref Options) i32:
         if !write_source(opts, source):
             return 1
         return 0
-    return build(opts, source, settings, p)
+    return build(opts, source, settings, p, split_parts, lto_flag)
 
 fn file_has_tests(path str) bool:
     var text = util.read_text(path) else:
@@ -1102,11 +1118,219 @@ fn external_dep_flags(
                 flags.push("-lcrypto")
     return flags
 
+fn probe_lto_flag(cc str, flag str) bool:
+    var cmd = "printf 'int main(void){return 0;}' | " + quote(cc)
+        + " -x c - " + flag + " -o /dev/null >/dev/null 2>&1"
+    return util.run_command(cmd) == 0
+
+fn ascii_lower(text str) str:
+    var out = vec(u8)(0)
+    var p = text.ptr()
+    for i in range(text.len):
+        var b = p[i]
+        if b >= 65 and b <= 90:
+            b = b + 32
+        out.push(b)
+    return out.to_str()
+
+fn detect_lto_flag(cc str) str:
+    var ver = util.command_output(quote(cc) + " --version 2>/dev/null")
+    var lower = ascii_lower(ver)
+    var candidates = vec(str)(0)
+    if util.str_index(lower, "clang") >= 0:
+        candidates.push("-flto=thin")
+        candidates.push("-flto")
+    elif util.str_index(lower, "gcc") >= 0:
+        candidates.push("-flto=auto")
+        candidates.push("-flto")
+    else:
+        candidates.push("-flto")
+    for i in range(candidates.len):
+        if probe_lto_flag(cc, candidates[i]):
+            return candidates[i]
+    return ""
+
+fn should_split_program(m ref ir.IrModule) bool:
+    if m.funcs.len >= 100:
+        return true
+    var insts = 0
+    for i in range(m.funcs.len):
+        var f = m.funcs[i]
+        for bi in range(f.blocks.len):
+            insts = insts + f.blocks[bi].insts.len
+            if insts >= 4000:
+                return true
+    return false
+
+fn cc_chunk_count() i32:
+    var ncpu = oc_pal_ncpu() as i32
+    if ncpu < 1:
+        ncpu = 1
+    if ncpu > 8:
+        ncpu = 8
+    return ncpu
+
+fn run_parallel_commands(
+    cmds vec(str),
+    logs vec(str),
+    workers i32
+) i32:
+    var total = cmds.len as i32
+    if total == 0:
+        return 0
+    if workers < 1:
+        workers = 1
+    if workers > total:
+        workers = total
+    var active_pids = vec(isize)(0)
+    var active_index = vec(i32)(0)
+    var next = 0
+    var done = 0
+    var failed = false
+    for done < total:
+        for next < total and active_pids.len as i32 < workers:
+            var cmd = cmds[next] + " >" + quote(logs[next]) + " 2>&1"
+            var pid = oc_process_spawn(cmd)
+            if pid < 0:
+                util.eprint("ocelot: cannot start C compiler process")
+                failed = true
+                done += 1
+            else:
+                active_pids.push(pid)
+                active_index.push(next)
+            next += 1
+        if active_pids.len > 0:
+            var progressed = false
+            var j = 0
+            for j < active_pids.len as i32:
+                var status = vec(i32)(0)
+                status.push(0)
+                var result = oc_process_try_wait(active_pids[j], status.ptr())
+                if result != 0:
+                    var code = status[0]
+                    if result < 0:
+                        code = 1
+                    if code != 0:
+                        failed = true
+                        print_test_log(logs[active_index[j]])
+                        common.flush()
+                    var last = active_pids.len as i32 - 1
+                    active_pids[j] = active_pids[last]
+                    active_index[j] = active_index[last]
+                    active_pids.pop()
+                    active_index.pop()
+                    done += 1
+                    progressed = true
+                else:
+                    j += 1
+            if !progressed:
+                oc_time_sleep_ms(5)
+    if failed:
+        return 1
+    return 0
+
+fn split_program_source(dir str, index i32) str:
+    if index == 0:
+        return util.join_path(dir, "program_support.c")
+    return util.join_path(
+        dir,
+        "program_" + util.int_text((index - 1) as i64) + ".c"
+    )
+
+fn split_program_object(dir str, index i32) str:
+    if index == 0:
+        return util.join_path(dir, "program_support.o")
+    return util.join_path(
+        dir,
+        "program_" + util.int_text((index - 1) as i64) + ".o"
+    )
+
+fn compile_split_program(
+    opts        ref Options,
+    settings    ref manifest.BuildSettings,
+    dir         str,
+    dep_flags   vec(str),
+    chunk_count i32,
+    lto         str
+) i32:
+    var total = chunk_count + 1
+    var cmds = vec(str)(0)
+    var logs = vec(str)(0)
+    for i in range(total):
+        var src = split_program_source(dir, i as i32)
+        var obj = split_program_object(dir, i as i32)
+        var cmd = quote(settings.cc)
+            + " -std=c11 -w -fno-strict-aliasing -Wno-builtin-declaration-mismatch -I "
+            + quote(dir) + " -c " + quote(src) + " -o " + quote(obj)
+        if lto != "":
+            cmd = cmd + " " + lto
+        for j in range(settings.cflags.len):
+            cmd = cmd + " " + quote(settings.cflags[j])
+        for j in range(dep_flags.len):
+            cmd = cmd + " " + quote(dep_flags[j])
+        if opts.gc_verify:
+            cmd = cmd + " -DOC_GC_VERIFY=1"
+        if opts.deterministic:
+            cmd = cmd + " -DOC_DETERMINISTIC=1"
+        cmds.push(cmd)
+        logs.push(util.join_path(dir, "cc-" + util.int_text(i as i64) + ".log"))
+    var workers = oc_pal_ncpu() as i32
+    if workers < 1:
+        workers = 1
+    return run_parallel_commands(cmds, logs, workers)
+
+fn link_split_program(
+    opts          ref Options,
+    settings      ref manifest.BuildSettings,
+    dir           str,
+    output        str,
+    objects       vec(str),
+    dep_flags     vec(str),
+    external_args vec(str),
+    chunk_count   i32,
+    lto           str
+) i32:
+    var cmd = quote(settings.cc)
+        + " -std=c11 -w -fno-strict-aliasing -Wno-builtin-declaration-mismatch -I "
+        + quote(dir) + " -o " + quote(output)
+    if lto != "":
+        cmd = cmd + " " + lto
+    for i in range(chunk_count + 1):
+        cmd = cmd + " " + quote(split_program_object(dir, i as i32))
+    for i in range(objects.len):
+        cmd = cmd + " " + quote(objects[i])
+    for i in range(settings.cflags.len):
+        cmd = cmd + " " + quote(settings.cflags[i])
+    if opts.gc_verify:
+        cmd = cmd + " -DOC_GC_VERIFY=1"
+    if opts.deterministic:
+        cmd = cmd + " -DOC_DETERMINISTIC=1"
+    for i in range(external_args.len):
+        cmd = cmd + " " + quote(external_args[i])
+    for i in range(settings.ldflags.len):
+        cmd = cmd + " " + quote(settings.ldflags[i])
+    for i in range(opts.libs.len):
+        var name = opts.libs[i]
+        if util.starts_with(name, "-l"):
+            name = util.str_sub(name, 2, name.len as i32)
+        if name != "":
+            cmd = cmd + " -l" + name
+    for i in range(dep_flags.len):
+        cmd = cmd + " " + quote(dep_flags[i])
+    cmd = cmd + " -lm"
+    if opts.target_os == "linux":
+        cmd = cmd + " -lpthread"
+    if opts.target_os == "windows":
+        cmd = cmd + " -lws2_32"
+    return util.run_command(cmd)
+
 fn build(
     opts     ref Options,
     source   str,
     settings ref manifest.BuildSettings,
-    p        ref program.Program
+    p        ref program.Program,
+    parts    ref cgen.CSplit,
+    lto      str
 ) i32:
     var dir = make_temp_build_dir()
     if dir == "":
@@ -1114,9 +1338,34 @@ fn build(
         return 1
     var emit_start = oc_time_monotonic_ns()
     vstage(opts, "emit", "begin", dir)
-    if !util.write_text(util.join_path(dir, "program.c"), source):
-        util.eprint("ocelot2: cannot write generated C")
-        return 1
+    var split = parts.chunks.len > 0
+    var emitted = 0
+    if split:
+        if !util.write_text(util.join_path(dir, "program.h"), parts.header):
+            util.eprint("ocelot2: cannot write generated C header")
+            return 1
+        emitted = emitted + parts.header.len as i64
+        if !util.write_text(
+            util.join_path(dir, "program_support.c"),
+            parts.support
+        ):
+            util.eprint("ocelot2: cannot write generated C support")
+            return 1
+        emitted = emitted + parts.support.len as i64
+        for i in range(parts.chunks.len):
+            var path = util.join_path(
+                dir,
+                "program_" + util.int_text(i as i64) + ".c"
+            )
+            if !util.write_text(path, parts.chunks[i]):
+                util.eprint("ocelot2: cannot write generated C chunk")
+                return 1
+            emitted = emitted + parts.chunks[i].len as i64
+    else:
+        if !util.write_text(util.join_path(dir, "program.c"), source):
+            util.eprint("ocelot2: cannot write generated C")
+            return 1
+        emitted = source.len as i64
     var files = runtime_files()
     for i in range(files.len):
         var text = runtime_text(files[i])
@@ -1130,7 +1379,7 @@ fn build(
         opts,
         "emit",
         "end",
-        util.int_text(source.len as i64) + " bytes, " + elapsed(emit_start)
+        util.int_text(emitted) + " bytes, " + elapsed(emit_start)
     )
     var threads = opts.threads
     if threads == "":
@@ -1300,7 +1549,30 @@ fn build(
         cmd = cmd + " -lws2_32"
     var cc_start = oc_time_monotonic_ns()
     vstage(opts, "cc", "begin", settings.cc)
-    var code = util.run_command(cmd)
+    var code = 0
+    if split:
+        code = compile_split_program(
+            opts,
+            settings,
+            dir,
+            dep_flags,
+            parts.chunks.len as i32,
+            lto
+        )
+        if code == 0:
+            code = link_split_program(
+                opts,
+                settings,
+                dir,
+                output,
+                objects,
+                dep_flags,
+                external_args,
+                parts.chunks.len as i32,
+                lto
+            )
+    else:
+        code = util.run_command(cmd)
     vstage(opts, "cc", "end", elapsed(cc_start))
     if code != 0:
         util.eprint("ocelot2: C compilation failed")

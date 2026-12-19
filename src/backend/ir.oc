@@ -2940,6 +2940,123 @@ fn lower_expr(b ref Builder, e ref typed.TExpr) i32:
             return lower_const_list(b, e.cval.list, e.ty)
     if e.cval != 0 as ref consts.CVal and e.tag != typed.TExprTag.List:
         return const_value(b, e.cval, e.ty)
+    match e.tag:
+        Const:
+            return lower_expr_scalar(b, e)
+        Local:
+            return lower_expr_scalar(b, e)
+        Tuple:
+            return lower_expr_scalar(b, e)
+        Unary:
+            return lower_expr_scalar(b, e)
+        Binary:
+            return lower_expr_scalar(b, e)
+        Call:
+            return lower_expr_agg(b, e)
+        IndirectCall:
+            return lower_expr_agg(b, e)
+        FnRef:
+            return lower_expr_agg(b, e)
+        Field:
+            return lower_expr_agg(b, e)
+        Index:
+            return lower_expr_agg(b, e)
+        Cast:
+            return lower_expr_scalar(b, e)
+        Deref:
+            return lower_expr_scalar(b, e)
+        StructNew:
+            return lower_expr_agg(b, e)
+        NewStruct:
+            return lower_expr_agg(b, e)
+        NewEnum:
+            return lower_expr_enum(b, e)
+        EnumNew:
+            return lower_expr_enum(b, e)
+        EnumTag:
+            return lower_expr_enum(b, e)
+        EnumPayload:
+            return lower_expr_enum(b, e)
+        GetOption:
+            return lower_expr_enum(b, e)
+        Try:
+            return lower_expr_enum(b, e)
+        VectorNew:
+            return lower_expr_vec(b, e)
+        VectorLiteral:
+            return lower_expr_vec(b, e)
+        VectorPush:
+            return lower_expr_vec(b, e)
+        VectorPop:
+            return lower_expr_vec(b, e)
+        VectorLen:
+            return lower_expr_vec(b, e)
+        VectorGet:
+            return lower_expr_vec(b, e)
+        VectorSet:
+            return lower_expr_vec(b, e)
+        VectorClear:
+            return lower_expr_vec(b, e)
+        SliceNew:
+            return lower_expr_agg(b, e)
+        SliceLen:
+            return lower_expr_agg(b, e)
+        SliceGet:
+            return lower_expr_agg(b, e)
+        StrLen:
+            return lower_expr_agg(b, e)
+        AtomicNew:
+            return lower_expr_rt(b, e)
+        AtomicLoad:
+            return lower_expr_rt(b, e)
+        AtomicStore:
+            return lower_expr_rt(b, e)
+        LockNew:
+            return lower_expr_rt(b, e)
+        LockGet:
+            return lower_expr_rt(b, e)
+        LockSet:
+            return lower_expr_rt(b, e)
+        LockUpdate:
+            return lower_expr_rt(b, e)
+        ChanNew:
+            return lower_expr_rt(b, e)
+        ChanSend:
+            return lower_expr_rt(b, e)
+        ChanRecv:
+            return lower_expr_rt(b, e)
+        BufAlloc:
+            return lower_expr_rt(b, e)
+        BufIndex:
+            return lower_expr_rt(b, e)
+        BufLen:
+            return lower_expr_rt(b, e)
+        IoArgv:
+            return lower_expr_rt(b, e)
+        IoStdin:
+            return lower_expr_rt(b, e)
+        IoFile:
+            return lower_expr_rt(b, e)
+        ChanClose:
+            return lower_expr_rt(b, e)
+        ChanLen:
+            return lower_expr_rt(b, e)
+        List:
+            return lower_expr_enum(b, e)
+        ListComp:
+            return lower_expr_enum(b, e)
+        Spawn:
+            return lower_expr_enum(b, e)
+        Join:
+            return lower_expr_enum(b, e)
+        If:
+            return lower_expr_enum(b, e)
+        Void:
+            return lower_expr_scalar(b, e)
+        _:
+            return zero(b, e.ty)
+
+fn lower_expr_scalar(b ref Builder, e ref typed.TExpr) i32:
     if e.tag == typed.TExprTag.Const:
         return const_value(b, e.cval, e.ty)
     if e.tag == typed.TExprTag.Local:
@@ -3026,6 +3143,30 @@ fn lower_expr(b ref Builder, e ref typed.TExpr) i32:
             ins.tag = IrTag.Cmp
         emit(b, ins)
         return dst
+    if e.tag == typed.TExprTag.Cast:
+        var v = lower_expr(b, e.a)
+        var dst = value(b, e.ty)
+        var ins = inst_new(IrTag.Cast)
+        ins.dst = dst
+        ins.a = v
+        ins.from = e.a.ty
+        ins.to = e.ty
+        emit(b, ins)
+        return dst
+    if e.tag == typed.TExprTag.Deref:
+        var ptr = lower_expr(b, e.a)
+        var dst = value(b, e.ty)
+        var ins = inst_new(IrTag.Load)
+        ins.dst = dst
+        ins.a = ptr
+        ins.ty = e.ty
+        emit(b, ins)
+        return dst
+    if e.tag == typed.TExprTag.Void:
+        return const_value(b, consts.cv_unit(), types.t_void(b.l.ts))
+    return zero(b, e.ty)
+
+fn lower_expr_agg(b ref Builder, e ref typed.TExpr) i32:
     if e.tag == typed.TExprTag.Call:
         if e.target == typed.TargetKind.Builtin:
             return lower_builtin(b, e)
@@ -3136,22 +3277,27 @@ fn lower_expr(b ref Builder, e ref typed.TExpr) i32:
         ld.ty = e.ty
         emit(b, ld)
         return dst
-    if e.tag == typed.TExprTag.SliceGet:
-        var slice = lower_expr(b, e.a)
-        var idx = lower_expr(b, e.b)
-        var ptr = value(b, types.t_ptr(b.l.ts, e.elem_ty))
-        var sp = inst_new(IrTag.SlicePtr)
-        sp.dst = ptr
-        sp.a = slice
-        sp.b = idx
-        sp.elem_ty = e.elem_ty
-        emit(b, sp)
+    if e.tag == typed.TExprTag.StructNew:
+        var args = vec(i32)(0)
+        for i in range(e.list.len):
+            args.push(lower_expr(b, e.list[i]))
         var dst = value(b, e.ty)
-        var ld = inst_new(IrTag.Load)
-        ld.dst = dst
-        ld.a = ptr
-        ld.ty = e.ty
-        emit(b, ld)
+        var ins = inst_new(IrTag.StructNew)
+        ins.dst = dst
+        ins.struct_id = e.struct_id
+        ins.list = args
+        emit(b, ins)
+        return dst
+    if e.tag == typed.TExprTag.NewStruct:
+        var args = vec(i32)(0)
+        for i in range(e.list.len):
+            args.push(lower_expr(b, e.list[i]))
+        var dst = value(b, e.ty)
+        var ins = inst_new(IrTag.NewStruct)
+        ins.dst = dst
+        ins.struct_id = e.struct_id
+        ins.list = args
+        emit(b, ins)
         return dst
     if e.tag == typed.TExprTag.SliceNew:
         var vec = lower_expr(b, e.a)
@@ -3170,11 +3316,31 @@ fn lower_expr(b ref Builder, e ref typed.TExpr) i32:
         ins.a = slice
         emit(b, ins)
         return dst
+    if e.tag == typed.TExprTag.SliceGet:
+        var slice = lower_expr(b, e.a)
+        var idx = lower_expr(b, e.b)
+        var ptr = value(b, types.t_ptr(b.l.ts, e.elem_ty))
+        var sp = inst_new(IrTag.SlicePtr)
+        sp.dst = ptr
+        sp.a = slice
+        sp.b = idx
+        sp.elem_ty = e.elem_ty
+        emit(b, sp)
+        var dst = value(b, e.ty)
+        var ld = inst_new(IrTag.Load)
+        ld.dst = dst
+        ld.a = ptr
+        ld.ty = e.ty
+        emit(b, ld)
+        return dst
     if e.tag == typed.TExprTag.StrLen:
         var v = lower_expr(b, e.a)
         var dst = value(b, e.ty)
         call_runtime(b, dst, "oc_str_len", vec1i(v), types.t_usize(b.l.ts))
         return dst
+    return zero(b, e.ty)
+
+fn lower_expr_rt(b ref Builder, e ref typed.TExpr) i32:
     if e.tag == typed.TExprTag.AtomicNew:
         var v = lower_expr(b, e.a)
         var dst = value(b, e.ty)
@@ -3353,6 +3519,9 @@ fn lower_expr(b ref Builder, e ref typed.TExpr) i32:
         ins.a = ch
         emit(b, ins)
         return dst
+    return zero(b, e.ty)
+
+fn lower_expr_enum(b ref Builder, e ref typed.TExpr) i32:
     if e.tag == typed.TExprTag.NewEnum:
         var v = lower_expr(b, e.a)
         var dst = value(b, e.ty)
@@ -3394,12 +3563,55 @@ fn lower_expr(b ref Builder, e ref typed.TExpr) i32:
         ins.ty = e.ty
         emit(b, ins)
         return dst
-    if e.tag == typed.TExprTag.If:
-        return lower_if_expr(b, e)
-    if e.tag == typed.TExprTag.Try:
-        return lower_try(b, e)
     if e.tag == typed.TExprTag.GetOption:
         return lower_get_option(b, e)
+    if e.tag == typed.TExprTag.Try:
+        return lower_try(b, e)
+    if e.tag == typed.TExprTag.List:
+        var dst = value(b, e.ty)
+        var al = inst_new(IrTag.Alloca)
+        al.dst = dst
+        al.ty = e.ty
+        emit(b, al)
+        var elem = types.node(b.l.ts, e.ty).a
+        for i in range(e.list.len):
+            var v = lower_expr(b, e.list[i])
+            var idx = const_value(b, consts.cv_int(i as i64), types.t_usize(b.l.ts))
+            var ptr = value(b, types.t_ptr(b.l.ts, elem))
+            var ep = inst_new(IrTag.ElemPtr)
+            ep.dst = ptr
+            ep.a = dst
+            ep.b = idx
+            ep.elem_ty = elem
+            emit(b, ep)
+            var st = inst_new(IrTag.Store)
+            st.a = ptr
+            st.b = v
+            st.ty = elem
+            emit(b, st)
+        return dst
+    if e.tag == typed.TExprTag.Spawn:
+        return lower_spawn(b, e.a, e.ty)
+    if e.tag == typed.TExprTag.Join:
+        var fut = lower_expr(b, e.a)
+        if e.ty == types.t_void(b.l.ts):
+            var ins = inst_new(IrTag.FutureJoin)
+            ins.a = fut
+            ins.ty = types.t_void(b.l.ts)
+            emit(b, ins)
+            return const_value(b, consts.cv_unit(), types.t_void(b.l.ts))
+        var dst = value(b, e.ty)
+        var ins = inst_new(IrTag.FutureJoin)
+        ins.dst = dst
+        ins.a = fut
+        ins.ty = e.ty
+        emit(b, ins)
+        return dst
+    if e.tag == typed.TExprTag.If:
+        return lower_if_expr(b, e)
+    return zero(b, e.ty)
+
+fn lower_expr_vec(b ref Builder, e ref typed.TExpr) i32:
     if e.tag == typed.TExprTag.VectorNew:
         var cap = lower_expr(b, e.a)
         var dst = value(b, e.ty)
@@ -3478,89 +3690,6 @@ fn lower_expr(b ref Builder, e ref typed.TExpr) i32:
         ins.a = vec
         emit(b, ins)
         return const_value(b, consts.cv_unit(), types.t_void(b.l.ts))
-    if e.tag == typed.TExprTag.List:
-        var dst = value(b, e.ty)
-        var al = inst_new(IrTag.Alloca)
-        al.dst = dst
-        al.ty = e.ty
-        emit(b, al)
-        var elem = types.node(b.l.ts, e.ty).a
-        for i in range(e.list.len):
-            var v = lower_expr(b, e.list[i])
-            var idx = const_value(b, consts.cv_int(i as i64), types.t_usize(b.l.ts))
-            var ptr = value(b, types.t_ptr(b.l.ts, elem))
-            var ep = inst_new(IrTag.ElemPtr)
-            ep.dst = ptr
-            ep.a = dst
-            ep.b = idx
-            ep.elem_ty = elem
-            emit(b, ep)
-            var st = inst_new(IrTag.Store)
-            st.a = ptr
-            st.b = v
-            st.ty = elem
-            emit(b, st)
-        return dst
-    if e.tag == typed.TExprTag.Spawn:
-        return lower_spawn(b, e.a, e.ty)
-    if e.tag == typed.TExprTag.Join:
-        var fut = lower_expr(b, e.a)
-        if e.ty == types.t_void(b.l.ts):
-            var ins = inst_new(IrTag.FutureJoin)
-            ins.a = fut
-            ins.ty = types.t_void(b.l.ts)
-            emit(b, ins)
-            return const_value(b, consts.cv_unit(), types.t_void(b.l.ts))
-        var dst = value(b, e.ty)
-        var ins = inst_new(IrTag.FutureJoin)
-        ins.dst = dst
-        ins.a = fut
-        ins.ty = e.ty
-        emit(b, ins)
-        return dst
-    if e.tag == typed.TExprTag.Void:
-        return const_value(b, consts.cv_unit(), types.t_void(b.l.ts))
-    if e.tag == typed.TExprTag.Cast:
-        var v = lower_expr(b, e.a)
-        var dst = value(b, e.ty)
-        var ins = inst_new(IrTag.Cast)
-        ins.dst = dst
-        ins.a = v
-        ins.from = e.a.ty
-        ins.to = e.ty
-        emit(b, ins)
-        return dst
-    if e.tag == typed.TExprTag.StructNew:
-        var args = vec(i32)(0)
-        for i in range(e.list.len):
-            args.push(lower_expr(b, e.list[i]))
-        var dst = value(b, e.ty)
-        var ins = inst_new(IrTag.StructNew)
-        ins.dst = dst
-        ins.struct_id = e.struct_id
-        ins.list = args
-        emit(b, ins)
-        return dst
-    if e.tag == typed.TExprTag.NewStruct:
-        var args = vec(i32)(0)
-        for i in range(e.list.len):
-            args.push(lower_expr(b, e.list[i]))
-        var dst = value(b, e.ty)
-        var ins = inst_new(IrTag.NewStruct)
-        ins.dst = dst
-        ins.struct_id = e.struct_id
-        ins.list = args
-        emit(b, ins)
-        return dst
-    if e.tag == typed.TExprTag.Deref:
-        var ptr = lower_expr(b, e.a)
-        var dst = value(b, e.ty)
-        var ins = inst_new(IrTag.Load)
-        ins.dst = dst
-        ins.a = ptr
-        ins.ty = e.ty
-        emit(b, ins)
-        return dst
     return zero(b, e.ty)
 
 fn vec1i(v i32) vec(i32):
@@ -4455,6 +4584,137 @@ fn target_text(target typed.TargetKind, id i32, name str) str:
     return "Runtime(\"" + name + "\")"
 
 fn inst_text(ins ref Inst, ts ref types.TypeStore) str:
+    match ins.tag:
+        Const:
+            return inst_text_scalar(ins, ts)
+        Copy:
+            return inst_text_scalar(ins, ts)
+        Bin:
+            return inst_text_scalar(ins, ts)
+        Cmp:
+            return inst_text_scalar(ins, ts)
+        Un:
+            return inst_text_scalar(ins, ts)
+        Cast:
+            return inst_text_scalar(ins, ts)
+        Call:
+            return inst_text_scalar(ins, ts)
+        CallIndirect:
+            return inst_text_scalar(ins, ts)
+        FnAddr:
+            return inst_text_scalar(ins, ts)
+        Alloca:
+            return inst_text_scalar(ins, ts)
+        Load:
+            return inst_text_scalar(ins, ts)
+        Store:
+            return inst_text_scalar(ins, ts)
+        FieldPtr:
+            return inst_text_agg(ins, ts)
+        FieldGet:
+            return inst_text_agg(ins, ts)
+        ElemPtr:
+            return inst_text_agg(ins, ts)
+        StructNew:
+            return inst_text_agg(ins, ts)
+        NewStruct:
+            return inst_text_agg(ins, ts)
+        NewEnum:
+            return inst_text_agg(ins, ts)
+        SliceNew:
+            return inst_text_rt(ins, ts)
+        SliceLen:
+            return inst_text_rt(ins, ts)
+        SlicePtr:
+            return inst_text_rt(ins, ts)
+        AtomicNew:
+            return inst_text_rt(ins, ts)
+        AtomicLoad:
+            return inst_text_rt(ins, ts)
+        AtomicStore:
+            return inst_text_rt(ins, ts)
+        LockNew:
+            return inst_text_rt(ins, ts)
+        LockGet:
+            return inst_text_rt(ins, ts)
+        LockSet:
+            return inst_text_rt(ins, ts)
+        LockEnter:
+            return inst_text_rt(ins, ts)
+        LockRead:
+            return inst_text_rt(ins, ts)
+        LockWrite:
+            return inst_text_rt(ins, ts)
+        LockLeave:
+            return inst_text_rt(ins, ts)
+        ChanNew:
+            return inst_text_rt(ins, ts)
+        ChanSend:
+            return inst_text_rt(ins, ts)
+        ChanRecv:
+            return inst_text_rt(ins, ts)
+        ChanTrySend:
+            return inst_text_rt(ins, ts)
+        ChanTryRecv:
+            return inst_text_rt(ins, ts)
+        BufAlloc:
+            return inst_text_rt(ins, ts)
+        BufPtr:
+            return inst_text_rt(ins, ts)
+        BufLen:
+            return inst_text_rt(ins, ts)
+        IoArgv:
+            return inst_text_rt(ins, ts)
+        IoStdin:
+            return inst_text_rt(ins, ts)
+        IoFile:
+            return inst_text_rt(ins, ts)
+        ChanClose:
+            return inst_text_rt(ins, ts)
+        ChanLen:
+            return inst_text_rt(ins, ts)
+        EnumNew:
+            return inst_text_agg(ins, ts)
+        EnumTag:
+            return inst_text_agg(ins, ts)
+        EnumPayload:
+            return inst_text_agg(ins, ts)
+        VectorNew:
+            return inst_text_vec(ins, ts)
+        VectorPush:
+            return inst_text_vec(ins, ts)
+        VectorPop:
+            return inst_text_vec(ins, ts)
+        VectorLen:
+            return inst_text_vec(ins, ts)
+        VectorGet:
+            return inst_text_vec(ins, ts)
+        VectorSet:
+            return inst_text_vec(ins, ts)
+        VectorClear:
+            return inst_text_vec(ins, ts)
+        VectorData:
+            return inst_text_vec(ins, ts)
+        Assert:
+            return inst_text_scalar(ins, ts)
+        Safepoint:
+            return inst_text_scalar(ins, ts)
+        Spawn:
+            return inst_text_par(ins, ts)
+        FutureSet:
+            return inst_text_par(ins, ts)
+        FutureJoin:
+            return inst_text_par(ins, ts)
+        FutureReady:
+            return inst_text_par(ins, ts)
+        ParReduce:
+            return inst_text_par(ins, ts)
+        ParFor:
+            return inst_text_par(ins, ts)
+        _:
+            return "inst"
+
+fn inst_text_scalar(ins ref Inst, ts ref types.TypeStore) str:
     if ins.tag == IrTag.Const:
         return "v" + util.int_text(ins.dst as i64) + " = const "
             + cval_text(ins.cval) + " : " + types.display(ts, ins.ty)
@@ -4501,6 +4761,13 @@ fn inst_text(ins ref Inst, ts ref types.TypeStore) str:
     if ins.tag == IrTag.Store:
         return "store v" + util.int_text(ins.a as i64) + ", v"
             + util.int_text(ins.b as i64) + " : " + types.display(ts, ins.ty)
+    if ins.tag == IrTag.Assert:
+        return "assert v" + util.int_text(ins.a as i64)
+    if ins.tag == IrTag.Safepoint:
+        return "safepoint"
+    return "inst"
+
+fn inst_text_agg(ins ref Inst, ts ref types.TypeStore) str:
     if ins.tag == IrTag.FieldPtr:
         return "v" + util.int_text(ins.dst as i64) + " = fieldptr v"
             + util.int_text(ins.a as i64) + ", #" + util.int_text(ins.struct_id as i64)
@@ -4523,6 +4790,22 @@ fn inst_text(ins ref Inst, ts ref types.TypeStore) str:
         return "v" + util.int_text(ins.dst as i64) + " = new enum #"
             + util.int_text(ins.enum_id as i64) + " (v"
             + util.int_text(ins.a as i64) + ")"
+    if ins.tag == IrTag.EnumNew:
+        return "v" + util.int_text(ins.dst as i64) + " = enum #"
+            + util.int_text(ins.enum_id as i64) + " . "
+            + util.int_text(ins.variant as i64) + " v" + util.int_text(ins.a as i64)
+    if ins.tag == IrTag.EnumTag:
+        return "v" + util.int_text(ins.dst as i64) + " = enum.tag #"
+            + util.int_text(ins.enum_id as i64) + " (v"
+            + util.int_text(ins.a as i64) + ")"
+    if ins.tag == IrTag.EnumPayload:
+        return "v" + util.int_text(ins.dst as i64) + " = enum.payload<"
+            + types.display(ts, ins.ty) + "> #" + util.int_text(ins.enum_id as i64)
+            + " . " + util.int_text(ins.variant as i64) + " (v"
+            + util.int_text(ins.a as i64) + ")"
+    return "inst"
+
+fn inst_text_rt(ins ref Inst, ts ref types.TypeStore) str:
     if ins.tag == IrTag.SliceNew:
         return "v" + util.int_text(ins.dst as i64) + " = slice<"
             + types.display(ts, ins.elem_ty) + ">(v" + util.int_text(ins.a as i64) + ")"
@@ -4573,6 +4856,12 @@ fn inst_text(ins ref Inst, ts ref types.TypeStore) str:
             + ") option#" + util.int_text(ins.option_id as i64) + " "
             + util.int_text(ins.some_variant as i64) + " "
             + util.int_text(ins.none_variant as i64)
+    if ins.tag == IrTag.ChanTrySend:
+        return "v" + util.int_text(ins.dst as i64) + " = chantrysend v"
+            + util.int_text(ins.a as i64) + ", v" + util.int_text(ins.b as i64)
+    if ins.tag == IrTag.ChanTryRecv:
+        return "v" + util.int_text(ins.dst as i64) + " = chantryrecv v"
+            + util.int_text(ins.a as i64) + ", v" + util.int_text(ins.b as i64)
     if ins.tag == IrTag.BufAlloc:
         var zero = "false"
         if ins.zero:
@@ -4594,30 +4883,14 @@ fn inst_text(ins ref Inst, ts ref types.TypeStore) str:
     if ins.tag == IrTag.IoFile:
         return "v" + util.int_text(ins.dst as i64) + " = io.file(v"
             + util.int_text(ins.a as i64) + ")"
-    if ins.tag == IrTag.ChanTrySend:
-        return "v" + util.int_text(ins.dst as i64) + " = chantrysend v"
-            + util.int_text(ins.a as i64) + ", v" + util.int_text(ins.b as i64)
-    if ins.tag == IrTag.ChanTryRecv:
-        return "v" + util.int_text(ins.dst as i64) + " = chantryrecv v"
-            + util.int_text(ins.a as i64) + ", v" + util.int_text(ins.b as i64)
     if ins.tag == IrTag.ChanClose:
         return "chan.close(v" + util.int_text(ins.a as i64) + ")"
     if ins.tag == IrTag.ChanLen:
         return "v" + util.int_text(ins.dst as i64) + " = chan.len(v"
             + util.int_text(ins.a as i64) + ")"
-    if ins.tag == IrTag.EnumNew:
-        return "v" + util.int_text(ins.dst as i64) + " = enum #"
-            + util.int_text(ins.enum_id as i64) + " . "
-            + util.int_text(ins.variant as i64) + " v" + util.int_text(ins.a as i64)
-    if ins.tag == IrTag.EnumTag:
-        return "v" + util.int_text(ins.dst as i64) + " = enum.tag #"
-            + util.int_text(ins.enum_id as i64) + " (v"
-            + util.int_text(ins.a as i64) + ")"
-    if ins.tag == IrTag.EnumPayload:
-        return "v" + util.int_text(ins.dst as i64) + " = enum.payload<"
-            + types.display(ts, ins.ty) + "> #" + util.int_text(ins.enum_id as i64)
-            + " . " + util.int_text(ins.variant as i64) + " (v"
-            + util.int_text(ins.a as i64) + ")"
+    return "inst"
+
+fn inst_text_vec(ins ref Inst, ts ref types.TypeStore) str:
     if ins.tag == IrTag.VectorNew:
         return "v" + util.int_text(ins.dst as i64) + " = vec.new<"
             + types.display(ts, ins.elem_ty) + ">(v" + util.int_text(ins.a as i64) + ")"
@@ -4638,15 +4911,14 @@ fn inst_text(ins ref Inst, ts ref types.TypeStore) str:
         return "vec.set<" + types.display(ts, ins.elem_ty) + ">(v"
             + util.int_text(ins.a as i64) + ", v" + util.int_text(ins.b as i64)
             + ", v" + util.int_text(ins.c as i64) + ")"
+    if ins.tag == IrTag.VectorClear:
+        return "vec.clear(v" + util.int_text(ins.a as i64) + ")"
     if ins.tag == IrTag.VectorData:
         return "vec.data<" + types.display(ts, ins.elem_ty) + ">(v"
             + util.int_text(ins.a as i64) + ")"
-    if ins.tag == IrTag.VectorClear:
-        return "vec.clear(v" + util.int_text(ins.a as i64) + ")"
-    if ins.tag == IrTag.Assert:
-        return "assert v" + util.int_text(ins.a as i64)
-    if ins.tag == IrTag.Safepoint:
-        return "safepoint"
+    return "inst"
+
+fn inst_text_par(ins ref Inst, ts ref types.TypeStore) str:
     if ins.tag == IrTag.Spawn:
         return "v" + util.int_text(ins.dst as i64) + " = spawn @" + ins.name
             + " ctx v" + util.int_text(ins.a as i64) + " : Future("
@@ -4673,3 +4945,4 @@ fn inst_text(ins ref Inst, ts ref types.TypeStore) str:
             + util.int_text(ins.b as i64) + " ctx v" + util.int_text(ins.c as i64)
             + " body @" + ins.name
     return "inst"
+
