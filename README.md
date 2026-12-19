@@ -26,9 +26,21 @@ cd ocelot
 
 This is useful for obtaining an Ocelot compiler on all non-GitHub-Actions-supported POSIX platforms (notably Apple Silicon, whose compute is notoriously limited everywhere). On Windows use the GitHub releases binary or compile from the bootstrap "ocelot_win.c".
 
-## Example
+## Examples
 
-An example program:
+Functional features:
+
+```mojo
+use std/seq
+
+var fruits = vec(str)["apple", "banana", "cherry", "kiwi", "mango"]
+var ffiltr = seq.filter(fruits, (x str) => "a" in x)
+
+for f in ffiltr:
+    print(f)
+```
+
+Parallel features:
 
 ```mojo
 fn main():

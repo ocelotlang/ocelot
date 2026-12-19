@@ -1,0 +1,141 @@
+use std/seq
+
+const:
+    CONST_HAS = "ell" in "hello"
+    CONST_EMPTY = "" in ""
+    CONST_RUNE = 'é' in "héllo"
+    CONST_MISSING = "xyz" in "hello"
+
+static assert CONST_HAS
+static assert CONST_EMPTY
+static assert CONST_RUNE
+static assert !CONST_MISSING
+
+static if "a" in "abc":
+    const STATIC_HIT = 1
+else:
+    const STATIC_HIT = 2
+
+static if 'z' in "abc":
+    const STATIC_RUNE = 1
+else:
+    const STATIC_RUNE = 2
+
+pure fn has(hay str, needle str) bool:
+    return needle in hay
+
+fn dynamic_haystack() str:
+    var out = ""
+    out = out + "alpha"
+    out = out + "-"
+    out = out + "beta"
+    return out
+
+fn side_left(calls vec(i32)) str:
+    calls[0] += 1
+    return "a"
+
+fn side_right(calls vec(i32)) str:
+    calls[0] += 10
+    return "cat"
+
+test "string in finds substrings":
+    var text = "hello"
+    assert "e" in text
+    assert "hello" in text
+    assert "hell" in text
+    assert "ello" in text
+    assert !("z" in text)
+    assert !("helloo" in text)
+    assert "e" in "hello"
+    assert has("banana", "nan")
+    assert STATIC_HIT == 1
+    assert STATIC_RUNE == 2
+
+test "string in boundary and empty cases":
+    assert "" in ""
+    assert "" in "abc"
+    assert !("a" in "")
+    assert !("abc" in "")
+    assert !("abc" in "ab")
+    assert "ab" in "abc"
+    assert "bc" in "abc"
+    assert "a" in "a"
+    assert !("b" in "a")
+    assert "aa" in "aaa"
+    assert "aaa" in "aaaa"
+    assert "aba" in "ababa"
+    assert !("abcab" in "ababa")
+
+test "string in with NUL and unicode":
+    var with_nul = "a\0b"
+    assert "\0" in with_nul
+    assert "a\0b" in with_nul
+    assert !("a\0c" in with_nul)
+    assert !("b" in "a\0c")
+    var unicode = "héllo ☃"
+    assert "é" in unicode
+    assert "☃" in unicode
+    assert !("x" in unicode)
+    assert 'é' in unicode
+    assert '\u{2603}' in unicode
+    assert '\0' in with_nul
+    assert !('\0' in "abc")
+    assert !('z' in unicode)
+    assert !('é' in "hello")
+
+test "string in runtime paths":
+    var text = dynamic_haystack()
+    assert "beta" in text
+    assert "alpha-beta" in text
+    assert !("gamma" in text)
+    var calls = vec(i32)[0]
+    assert side_left(calls) in side_right(calls)
+    assert calls[0] == 11
+    assert !(side_left(calls) in "xyz")
+    assert calls[0] == 12
+
+    var hay = ""
+    for i in range(600):
+        hay = hay + "ab"
+    hay = hay + "c"
+    assert "ababc" in hay
+    assert "abc" in hay
+    assert !("abd" in hay)
+    var long_needle = ""
+    for i in range(300):
+        long_needle = long_needle + "ab"
+    long_needle = long_needle + "c"
+    assert long_needle in hay
+    assert !((long_needle + "d") in hay)
+
+test "string in expressions and grammar":
+    assert ("a" in "cat") and not ("z" in "cat")
+    assert ("z" in "cat") or ("t" in "cat")
+    var ok = ("a" in "cat") == true
+    assert ok
+    assert !(("z" in "cat") == true)
+    var branch = 1
+    assert "x" in (if branch == 1: "xy" else: "z")
+    var found = "e"
+        in "hello"
+    assert found
+    var needle = "lo"
+    assert needle in "hello"
+
+test "anonymous function filtering alternative":
+    var fruits = vec(str)["apple", "banana", "cherry", "kiwi", "mango"]
+    var newlist = seq.filter(fruits, (x) => "a" in x)
+    assert newlist.len == 3
+    assert newlist[0] == "apple"
+    assert newlist[1] == "banana"
+    assert newlist[2] == "mango"
+    var fixed = ["apple", "banana", "cherry", "kiwi", "mango"]
+    var picked = vec(str)(0)
+    for fruit in fixed:
+        if "a" in fruit:
+            picked.push(fruit)
+    assert picked.len == 3
+    assert picked[0] == "apple"
+    assert picked[1] == "banana"
+    assert picked[2] == "mango"
