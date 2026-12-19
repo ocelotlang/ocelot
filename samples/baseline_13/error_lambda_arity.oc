@@ -1,0 +1,3 @@
+fn main():
+    var f fn(i32) i32 = (a, b) => a + b
+    print(f(1))

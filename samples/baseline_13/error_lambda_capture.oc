@@ -1,0 +1,4 @@
+fn main():
+    var y = 2
+    var f = (x i32) => x + y
+    print(f(1))

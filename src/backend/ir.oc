@@ -2022,6 +2022,12 @@ fn const_value(b ref Builder, cv ref consts.CVal, ty i32) i32:
     emit(b, ins)
     return dst
 
+fn lower_const_value(b ref Builder, cv ref consts.CVal, ty i32) i32:
+    if cv != 0 as ref consts.CVal and cv.kind == consts.CValKind.List
+        and node_kind(b, ty) == types.TyKind.Array:
+        return lower_const_list(b, cv.list, ty)
+    return const_value(b, cv, ty)
+
 fn lower_const_list(
     b     ref Builder,
     items vec(ref consts.CVal),
@@ -2034,7 +2040,7 @@ fn lower_const_list(
     emit(b, al)
     var elem = types.node(b.l.ts, ty).a
     for i in range(items.len):
-        var v = const_value(b, items[i], elem)
+        var v = lower_const_value(b, items[i], elem)
         var idx = const_value(b, consts.cv_int(i as i64), types.t_usize(b.l.ts))
         var ptr = value(b, types.t_ptr(b.l.ts, elem))
         var ep = inst_new(IrTag.ElemPtr)
@@ -2890,7 +2896,8 @@ fn assign_op(op ast.AssignOp) ast.Op:
 
 fn lower_expr(b ref Builder, e ref typed.TExpr) i32:
     if e.cval != 0 as ref consts.CVal and e.cval.kind == consts.CValKind.List:
-        if e.tag == typed.TExprTag.Const or e.tag == typed.TExprTag.List:
+        if e.tag == typed.TExprTag.Const or e.tag == typed.TExprTag.List
+            or e.tag == typed.TExprTag.ListComp:
             return lower_const_list(b, e.cval.list, e.ty)
     if e.cval != 0 as ref consts.CVal and e.tag != typed.TExprTag.List:
         return const_value(b, e.cval, e.ty)
@@ -3040,7 +3047,7 @@ fn lower_expr(b ref Builder, e ref typed.TExpr) i32:
             and e.b.cval.kind == consts.CValKind.Int:
             var ci = e.b.cval.ival
             if ci >= 0 and ci < e.a.cval.list.len as i64:
-                return const_value(b, e.a.cval.list[ci as usize], e.ty)
+                return lower_const_value(b, e.a.cval.list[ci as usize], e.ty)
         var base = lower_expr(b, e.a)
         var idx = lower_expr(b, e.b)
         var is_vec = node_kind(b, e.a.ty) == types.TyKind.Vector

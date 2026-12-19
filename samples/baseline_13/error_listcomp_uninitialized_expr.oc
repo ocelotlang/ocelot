@@ -1,0 +1,4 @@
+fn main():
+    var k = 2
+    var xs = [i + k for i in range(3)]
+    print(xs.len)

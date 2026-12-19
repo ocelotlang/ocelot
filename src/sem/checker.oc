@@ -43,6 +43,8 @@ type FnCtx:
     const_vals    vec(ref consts.CVal)
     packs         vec(i32)
     pack_elems    vec(vec(i32))
+    outer         ref FnCtx
+    comp_vars     vec(i32)
 
 export type Checker:
     d                   ref diag.Diags
@@ -741,7 +743,7 @@ fn resolve_type_expr(ck ref Checker, te ref ast.TypeExpr, subst ref util.Map(i32
     if te.args.len == 0:
         match util.map_get(i32)(subst, name):
             Some(found):
-                return found
+                return resolve_ty(ck, found)
             None:
                 pass
     var ik = types.int_from_name(name)
@@ -1089,7 +1091,9 @@ fn fn_ctx_new(ck ref Checker, subst ref util.Map(i32), ret i32, is_pure bool) re
         vec(i32)(0),
         consts.cval_vec(),
         vec(i32)(0),
-        vec(vec(i32))(0)
+        vec(vec(i32))(0),
+        0 as ref FnCtx,
+        vec(i32)(0)
     )
     ctx.scopes.push(scope_new())
     return ctx
@@ -1106,6 +1110,31 @@ fn lookup(ctx ref FnCtx, name str) i32:
             None:
                 pass
     return -1
+
+fn lookup_outer(ctx ref FnCtx, name str) i32:
+    var cur = ctx.outer
+    for cur != 0 as ref FnCtx:
+        var found = lookup(cur, name)
+        if found >= 0:
+            return found
+        cur = cur.outer
+    return -1
+
+fn capture_error(ctx ref FnCtx, name str, sp ast.Span):
+    diag.error(
+        ctx.ck.d,
+        "E0202",
+        "anonymous function cannot capture local variable `" + name + "`",
+        sp
+    )
+    diag.add_note(
+        ctx.ck.d,
+        "anonymous functions are non-capturing function values"
+    )
+    diag.add_help(
+        ctx.ck.d,
+        "pass `" + name + "` as a parameter or use a module-level constant"
+    )
 
 fn pack_index(ctx ref FnCtx, var_id i32) i32:
     for i in range(ctx.packs.len):
@@ -1626,6 +1655,232 @@ fn deref_vec(ck ref Checker, ty i32) i32:
             return n.a
     return ty
 
+fn expr_needs_expected(e ref ast.Expr) bool:
+    if e == 0 as ref ast.Expr:
+        return false
+    if e.tag == ast.ExprTag.Lambda:
+        return true
+    if e.tag == ast.ExprTag.If:
+        return expr_needs_expected(e.b) or expr_needs_expected(e.c)
+    if e.tag == ast.ExprTag.Static:
+        return expr_needs_expected(e.a)
+    return false
+
+fn lambda_error_expr(
+    ck  ref Checker,
+    code str,
+    msg str,
+    ty  i32,
+    sp  ast.Span
+) ref typed.TExpr:
+    diag.error(ck.d, code, msg, sp)
+    if ty >= 0:
+        return typed.texpr_base(typed.TExprTag.Void, ty, sp)
+    return void_expr(ck, sp)
+
+fn fix_typed_expr_types(ck ref Checker, e ref typed.TExpr):
+    if e == 0 as ref typed.TExpr:
+        return
+    if e.ty >= 0:
+        e.ty = resolve_ty(ck, e.ty)
+    if e.elem_ty >= 0:
+        e.elem_ty = resolve_ty(ck, e.elem_ty)
+    if e.err_ty >= 0:
+        e.err_ty = resolve_ty(ck, e.err_ty)
+    for i in range(e.with_args.len):
+        e.with_args[i] = resolve_ty(ck, e.with_args[i])
+    if e.a != 0 as ref typed.TExpr:
+        fix_typed_expr_types(ck, e.a)
+    if e.b != 0 as ref typed.TExpr:
+        fix_typed_expr_types(ck, e.b)
+    if e.c != 0 as ref typed.TExpr:
+        fix_typed_expr_types(ck, e.c)
+    for i in range(e.list.len):
+        fix_typed_expr_types(ck, e.list[i])
+
+fn check_expr_with_expected(
+    ctx      ref FnCtx,
+    e        ref ast.Expr,
+    expected i32,
+    sp       ast.Span
+) ref typed.TExpr:
+    if e == 0 as ref ast.Expr:
+        return void_expr(ctx.ck, sp)
+    if e.tag == ast.ExprTag.Lambda:
+        return check_lambda(ctx, e, expected, sp)
+    if e.tag == ast.ExprTag.If and expected >= 0:
+        return check_if_expr_expected(ctx, e, expected)
+    if e.tag == ast.ExprTag.Static and expected >= 0:
+        return check_expr_with_expected(ctx, e.a, expected, sp)
+    return check_expr(ctx, e)
+
+fn check_if_expr_expected(
+    ctx      ref FnCtx,
+    e        ref ast.Expr,
+    expected i32
+) ref typed.TExpr:
+    var ck = ctx.ck
+    var cond = coerce(
+        ctx,
+        check_expr(ctx, e.a),
+        types.t_bool(ck.ts),
+        e.a.span
+    )
+    var then_value = check_expr_with_expected(ctx, e.b, expected, e.b.span)
+    var else_value = check_expr_with_expected(ctx, e.c, expected, e.c.span)
+    var result_ty = if_branch_type(ck, then_value, else_value, e.span)
+    then_value = coerce(ctx, then_value, result_ty, e.b.span)
+    else_value = coerce(ctx, else_value, result_ty, e.c.span)
+    var out = typed.texpr_base(typed.TExprTag.If, result_ty, e.span)
+    out.a = cond
+    out.b = then_value
+    out.c = else_value
+    return fold_expr(ck, out)
+
+fn check_lambda(
+    ctx      ref FnCtx,
+    e        ref ast.Expr,
+    expected i32,
+    sp       ast.Span
+) ref typed.TExpr:
+    var ck = ctx.ck
+    var exp_ty = types.t_void(ck.ts)
+    var expected_fn = false
+    if expected >= 0:
+        exp_ty = resolve_ty(ck, expected)
+        if types.kind(ck.ts, exp_ty) == types.TyKind.Fn:
+            expected_fn = true
+    if expected_fn:
+        var en = types.node(ck.ts, exp_ty)
+        if en.list.len != e.list.len:
+            return lambda_error_expr(
+                ck,
+                "E0321",
+                "anonymous function has " + util.int_text(e.list.len as i64)
+                + " parameter(s), expected " + util.int_text(en.list.len as i64),
+                exp_ty,
+                sp
+            )
+    var param_tys = vec(i32)(0)
+    var seen = vec(str)(0)
+    for i in range(e.list.len):
+        var param = e.list[i]
+        if param.text != "_":
+            if contains_str(seen, param.text):
+                diag.error(
+                    ck.d,
+                    "E0200",
+                    "duplicate parameter `" + param.text
+                    + "` in anonymous function",
+                    param.span
+                )
+            else:
+                seen.push(param.text)
+        var pty = -1
+        if param.ty.tag != ast.TypeTag.None:
+            pty = resolve_type_expr(ck, param.ty, ctx.subst)
+        if expected_fn:
+            var en = types.node(ck.ts, exp_ty)
+            if i < en.list.len:
+                var ety = en.list[i]
+                if pty < 0:
+                    pty = ety
+                elif !unify(ck, pty, ety, param.span):
+                    diag.error(
+                        ck.d,
+                        "E0308",
+                        "anonymous function parameter `" + param.text + "` has type `"
+                        + types.display(ck.ts, resolve_ty(ck, pty))
+                        + "`, expected `"
+                        + types.display(ck.ts, resolve_ty(ck, ety)) + "`",
+                        param.span
+                    )
+        if pty < 0:
+            pty = fresh_infer(ck)
+        param_tys.push(pty)
+    var ret_ty = fresh_infer(ck)
+    if expected_fn:
+        var en = types.node(ck.ts, exp_ty)
+        ret_ty = en.a
+    var lctx = fn_ctx_new(ck, ctx.subst, ret_ty, ctx.is_pure)
+    lctx.outer = ctx
+    var tparams = typed.tparam_vec()
+    var param_vars = vec(i32)(0)
+    for i in range(e.list.len):
+        var param = e.list[i]
+        var vid = new_var(ck, param.text, param_tys[i])
+        if param.text != "_":
+            define(lctx, param.text, vid)
+        param_vars.push(vid)
+        tparams.push(typed.tparam_new(vid, param.text, param_tys[i], param.span))
+    var body_expr = check_expr_with_expected(lctx, e.a, ret_ty, e.a.span)
+    body_expr = coerce(lctx, body_expr, ret_ty, e.a.span)
+    var final_params = vec(i32)(0)
+    for i in range(e.list.len):
+        var resolved = resolve_ty(ck, param_tys[i])
+        if types.kind(ck.ts, resolved) == types.TyKind.Infer:
+            if !expected_fn and e.list[i].ty.tag == ast.TypeTag.None:
+                unify(ck, param_tys[i], types.t_i32(ck.ts), e.list[i].span)
+                resolved = resolve_ty(ck, param_tys[i])
+            else:
+                diag.error(
+                    ck.d,
+                    "E0213",
+                    "could not infer type of parameter `" + e.list[i].text
+                    + "` in anonymous function",
+                    e.list[i].span
+                )
+                unify(ck, param_tys[i], types.t_i32(ck.ts), e.list[i].span)
+                resolved = resolve_ty(ck, param_tys[i])
+        final_params.push(resolved)
+        ck.var_tys[param_vars[i]] = resolved
+        tparams[i].ty = resolved
+    var final_ret = resolve_ty(ck, ret_ty)
+    if types.kind(ck.ts, final_ret) == types.TyKind.Infer:
+        if !expected_fn:
+            unify(ck, ret_ty, types.t_i32(ck.ts), e.a.span)
+            final_ret = resolve_ty(ck, ret_ty)
+        else:
+            diag.error(
+                ck.d,
+                "E0213",
+                "could not infer return type of anonymous function",
+                e.a.span
+            )
+            unify(ck, ret_ty, types.t_i32(ck.ts), e.a.span)
+            final_ret = resolve_ty(ck, ret_ty)
+    fix_typed_expr_types(ck, body_expr)
+    var ret_stmt = typed.tstmt_base(typed.TStmtTag.Return, e.a.span)
+    ret_stmt.value = body_expr
+    var body = typed.tstmt_vec()
+    body.push(ret_stmt)
+    var id = ck.p.funcs.len as i32
+    var lambda_name = "__lambda_" + util.int_text(id as i64)
+    var c_name = types.sanitize(ck.module + "__" + lambda_name)
+    var lambda_fn = typed.tfunction_new(
+        id,
+        -1,
+        lambda_name,
+        c_name,
+        tparams,
+        final_ret,
+        body,
+        ctx.is_pure,
+        false,
+        false,
+        false,
+        e.span,
+        vec(i32)(0)
+    )
+    ck.p.funcs.push(lambda_fn)
+    var out = typed.texpr_base(
+        typed.TExprTag.FnRef,
+        types.t_fn(ck.ts, final_params, final_ret),
+        e.span
+    )
+    out.target_id = id
+    return out
+
 fn check_expr(ctx ref FnCtx, e ref ast.Expr) ref typed.TExpr:
     var ck = ctx.ck
     if e.tag == ast.ExprTag.Int:
@@ -1717,6 +1972,8 @@ fn check_expr(ctx ref FnCtx, e ref ast.Expr) ref typed.TExpr:
         return check_vec_literal(ctx, e.ty, e.list, e.span)
     if e.tag == ast.ExprTag.ListComp:
         return check_list_comp(ctx, e)
+    if e.tag == ast.ExprTag.Lambda:
+        return check_lambda(ctx, e, -1, e.span)
     if e.tag == ast.ExprTag.Spawn:
         if ctx.is_pure:
             diag.error(
@@ -1921,6 +2178,9 @@ fn check_var(ctx ref FnCtx, name str, sp ast.Span) ref typed.TExpr:
         var ty = var_ty(ck, vid)
         var c = const_var_get(ctx, vid)
         return local_expr(ck, vid, ty, sp, c)
+    if lookup_outer(ctx, name) >= 0:
+        capture_error(ctx, name, sp)
+        return void_expr(ck, sp)
     if name == "None":
         var ctor = variant_ctor(ctx, name, ast.expr_vec(), sp)
         if ctor != 0 as ref typed.TExpr:
@@ -2171,6 +2431,8 @@ fn check_list(ctx ref FnCtx, values vec(ref ast.Expr), sp ast.Span) ref typed.TE
 fn check_list_comp(ctx ref FnCtx, e ref ast.Expr) ref typed.TExpr:
     var ck = ctx.ck
     var r = check_range(ctx, e.b)
+    if !r.ok:
+        return void_expr(ck, e.span)
     if r.lo.cval == 0 as ref consts.CVal
         or r.lo.cval.kind != consts.CValKind.Int
         or r.hi.cval == 0 as ref consts.CVal
@@ -2183,39 +2445,44 @@ fn check_list_comp(ctx ref FnCtx, e ref ast.Expr) ref typed.TExpr:
         )
     var lo = r.lo.cval.ival
     var hi = r.hi.cval.ival
+    var count i64 = 0
+    if hi > lo:
+        count = hi - lo
+    if count < 0 or count > 1000000:
+        return error_expr(
+            ck,
+            "E0901",
+            "list comprehension is too large to evaluate at compile time",
+            e.span
+        )
+    var nested_comp = ctx.comp_vars.len > 0
     push_scope(ctx)
     var vid = new_var(ck, e.text, types.t_i32(ck.ts))
     define(ctx, e.text, vid)
+    ctx.comp_vars.push(vid)
     var checked = check_expr(ctx, e.a)
-    var elem_ty = resolve_ty(ck, checked.ty)
-    var items = consts.cval_vec()
-    var i = lo
-    var ok = true
-    for i < hi:
-        var env = cenv_new()
-        cenv_set(env, vid, consts.cv_int(i))
-        ck.eval_error = ""
-        var value = interp_expr(ck, checked, env)
-        if value == 0 as ref consts.CVal:
-            var message = "comptime evaluation failed"
-            if ck.eval_error != "":
-                message = message + ": " + ck.eval_error
-            diag.error(ck.d, "E0901", message, e.span)
-            ok = false
-            break
-        items.push(value)
-        i += 1
+    ctx.comp_vars.pop()
     pop_scope(ctx)
-    if !ok:
-        return void_expr(ck, e.span)
-    var c = consts.cv_list(items)
-    var out = typed.texpr_base(
-        typed.TExprTag.Const,
-        types.t_array(ck.ts, elem_ty, items.len as i32),
-        e.span
-    )
-    out.cval = c
-    return out
+    var elem_ty = resolve_ty(ck, checked.ty)
+    var ty = types.t_array(ck.ts, elem_ty, count as i32)
+    var out = typed.texpr_base(typed.TExprTag.ListComp, ty, e.span)
+    out.a = checked
+    out.b = r.lo
+    out.c = r.hi
+    out.var_id = vid
+    var env = cenv_new()
+    ck.eval_error = ""
+    var value = interp_expr(ck, out, env)
+    if value != 0 as ref consts.CVal:
+        out.cval = value
+        return out
+    if nested_comp:
+        return out
+    var message = "comptime evaluation failed"
+    if ck.eval_error != "":
+        message = message + ": " + ck.eval_error
+    diag.error(ck.d, "E0901", message, e.span)
+    return void_expr(ck, e.span)
 
 fn check_vec_literal(
     ctx     ref FnCtx,
@@ -2227,7 +2494,8 @@ fn check_vec_literal(
     var elem = resolve_type_expr(ck, elem_te, ctx.subst)
     var checked = typed.texpr_vec()
     for i in range(values.len):
-        checked.push(coerce(ctx, check_expr(ctx, values[i]), elem, sp))
+        var value = check_expr_with_expected(ctx, values[i], elem, sp)
+        checked.push(coerce(ctx, value, elem, sp))
     var out = typed.texpr_base(typed.TExprTag.VectorLiteral, types.t_vec(ck.ts, elem), sp)
     out.elem_ty = elem
     out.list = checked
@@ -2291,7 +2559,8 @@ fn check_struct_construct(
         )
     var checked = typed.texpr_vec()
     for i in range(args.len):
-        checked.push(coerce(ctx, check_expr(ctx, args[i]), info.fields[i].ty, sp))
+        var value = check_expr_with_expected(ctx, args[i], info.fields[i].ty, sp)
+        checked.push(coerce(ctx, value, info.fields[i].ty, sp))
     var ty = types.t_struct(ck.ts, id)
     if is_new:
         ty = types.t_ref(ck.ts, ty)
@@ -2346,8 +2615,19 @@ fn construct_struct(
         )
     var checked = typed.texpr_vec()
     for i in range(args.len):
-        var field_ty = resolve_type_expr(ck, def.fields[i].ty, subst)
-        var value = check_expr(ctx, args[i])
+        var field_ty = -1
+        var value = 0 as ref typed.TExpr
+        if expr_needs_expected(args[i]):
+            field_ty = resolve_type_expr(ck, def.fields[i].ty, subst)
+            value = check_expr_with_expected(
+                ctx,
+                args[i],
+                resolve_ty(ck, field_ty),
+                sp
+            )
+        else:
+            value = check_expr(ctx, args[i])
+            field_ty = resolve_type_expr(ck, def.fields[i].ty, subst)
         unify(ck, field_ty, value.ty, sp)
         checked.push(value)
     for i in range(targs.len):
@@ -2493,7 +2773,13 @@ fn check_call(ctx ref FnCtx, call ref ast.Expr, sp ast.Span) ref typed.TExpr:
                         sp
                     )
                 for i in range(args.len):
-                    checked.push(coerce(ctx, check_expr(ctx, args[i]), n.list[i], sp))
+                    var value = check_expr_with_expected(
+                        ctx,
+                        args[i],
+                        n.list[i],
+                        sp
+                    )
+                    checked.push(coerce(ctx, value, n.list[i], sp))
                 if ctx.is_pure:
                     pure_error(
                         ck,
@@ -2505,6 +2791,9 @@ fn check_call(ctx ref FnCtx, call ref ast.Expr, sp ast.Span) ref typed.TExpr:
                 out.list = checked
                 out.with_args = n.list
                 return out
+        if lookup_outer(ctx, name) >= 0:
+            capture_error(ctx, name, callee.span)
+            return void_expr(ck, sp)
         var ctor = variant_ctor(ctx, name, args, sp)
         if ctor != 0 as ref typed.TExpr:
             return ctor
@@ -2546,6 +2835,32 @@ fn check_call(ctx ref FnCtx, call ref ast.Expr, sp ast.Span) ref typed.TExpr:
             return error_expr(ck, "E0311", "value is not callable", sp)
         return error_expr(ck, "E0202", "unknown function `" + name + "`", sp)
     var f = check_expr(ctx, callee)
+    var fty = resolve_ty(ck, f.ty)
+    var fnode = types.node(ck.ts, fty)
+    if fnode.kind == types.TyKind.Fn:
+        if args.len != fnode.list.len:
+            return error_expr(
+                ck,
+                "E0321",
+                "function value expects " + util.int_text(fnode.list.len as i64)
+                + " argument(s), found " + util.int_text(args.len as i64),
+                sp
+            )
+        var checked = typed.texpr_vec()
+        for i in range(args.len):
+            var value = check_expr_with_expected(ctx, args[i], fnode.list[i], sp)
+            checked.push(coerce(ctx, value, fnode.list[i], sp))
+        if ctx.is_pure:
+            pure_error(
+                ck,
+                "`pure` function cannot call a function value",
+                sp
+            )
+        var out = typed.texpr_base(typed.TExprTag.IndirectCall, fnode.a, sp)
+        out.a = f
+        out.list = checked
+        out.with_args = fnode.list
+        return out
     return error_expr(
         ck,
         "E0311",
@@ -3207,6 +3522,13 @@ fn check_member(
             types.t_usize(ck.ts),
             sp
         )
+    if n.kind == types.TyKind.Array and name == "len":
+        return const_expr(
+            ck,
+            consts.cv_int(n.n as i64),
+            types.t_usize(ck.ts),
+            sp
+        )
     if n.kind == types.TyKind.Struct:
         var info = ck.p.structs[n.n]
         for i in range(info.fields.len):
@@ -3254,6 +3576,13 @@ fn check_member(
                 )
                 out.a = base
                 return out
+            if inner_n.kind == types.TyKind.Array:
+                return const_expr(
+                    ck,
+                    consts.cv_int(inner_n.n as i64),
+                    types.t_usize(ck.ts),
+                    sp
+                )
             var out = typed.texpr_base(typed.TExprTag.BufLen, types.t_usize(ck.ts), sp)
             out.a = base
             return out
@@ -3565,7 +3894,10 @@ fn check_method(
                     "`update` expects one function argument",
                     sp
                 )
-            var f = check_expr(ctx, args[0])
+            var update_params = vec(i32)(0)
+            update_params.push(n.a)
+            var update_expected = types.t_fn(ck.ts, update_params, n.a)
+            var f = check_expr_with_expected(ctx, args[0], update_expected, sp)
             var fty = resolve_ty(ck, f.ty)
             var fnode = types.node(ck.ts, fty)
             var ok = false
@@ -3723,7 +4055,13 @@ fn check_field_call(
             out.a = callee
             out.with_args = fnty.list
             for j in range(args.len):
-                out.list.push(coerce(ctx, check_expr(ctx, args[j]), fnty.list[j], sp))
+                var value = check_expr_with_expected(
+                    ctx,
+                    args[j],
+                    fnty.list[j],
+                    sp
+                )
+                out.list.push(coerce(ctx, value, fnty.list[j], sp))
             return out
     return 0 as ref typed.TExpr
 
@@ -3909,10 +4247,6 @@ fn instantiate_inst_call(
             + " argument(s), found " + util.int_text(args.len as i64),
             sp
         )
-    var checked = typed.texpr_vec()
-    checked.push(base)
-    for i in range(args.len):
-        checked.push(check_expr(ctx, args[i]))
     var extra_names = vec(str)(0)
     var extra_tys = vec(i32)(0)
     var bind = util.map_new(i32)()
@@ -3939,6 +4273,28 @@ fn instantiate_inst_call(
         var t = fresh_infer(ck)
         targs.push(t)
         util.map_set(i32)(subst, def.generics[i].name, t)
+    var checked = typed.texpr_vec()
+    checked.push(base)
+    if def.params.len > 0:
+        var bpty = resolve_type_expr(ck, def.params[0].ty, subst)
+        unify(ck, bpty, base.ty, sp)
+    for i in range(args.len):
+        var pos = checked.len
+        var expected = -1
+        var pty = -1
+        var value = 0 as ref typed.TExpr
+        if expr_needs_expected(args[i]):
+            if pos < def.params.len:
+                pty = resolve_type_expr(ck, def.params[pos].ty, subst)
+                expected = param_expected_ty(ck, def, subst, pos, pty)
+            value = check_expr_with_expected(ctx, args[i], expected, sp)
+        else:
+            value = check_expr(ctx, args[i])
+            if pos < def.params.len:
+                pty = resolve_type_expr(ck, def.params[pos].ty, subst)
+        checked.push(value)
+        if pty != -1:
+            unify(ck, pty, value.ty, sp)
     for i in range(def.params.len):
         var pty = resolve_type_expr(ck, def.params[i].ty, subst)
         unify(ck, pty, checked[i].ty, sp)
@@ -4029,6 +4385,37 @@ fn pick_fn(ck ref Checker, name str, argc i32) i32:
             return ck.fn_name_vals[i]
     return -1
 
+fn param_expected_ty(
+    ck   ref Checker,
+    def  ref ast.Item,
+    subst ref util.Map(i32),
+    pos  i32,
+    pty  i32
+) i32:
+    var r = resolve_ty(ck, pty)
+    if types.kind(ck.ts, r) == types.TyKind.Fn:
+        return r
+    if pos < 0 or pos >= def.params.len:
+        return r
+    var te = def.params[pos].ty
+    if te.tag != ast.TypeTag.Name or te.args.len != 0:
+        return r
+    var gname = te.name
+    var is_generic = false
+    for i in range(def.generics.len):
+        if def.generics[i].name == gname:
+            is_generic = true
+    if !is_generic:
+        return r
+    for i in range(def.where_clauses.len):
+        var clause = def.where_clauses[i]
+        if clause.param == gname and clause.fn_sig.tag != ast.TypeTag.None:
+            return resolve_ty(
+                ck,
+                resolve_type_expr(ck, clause.fn_sig, subst)
+            )
+    return r
+
 fn instantiate_call(
     ctx          ref FnCtx,
     def_idx      i32,
@@ -4049,9 +4436,21 @@ fn instantiate_call(
     if def.params.len > 0 and def.params[def.params.len - 1].variadic:
         variadic = true
         fixed = def.params.len - 1
+    var targs = vec(i32)(0)
+    for i in range(def.generics.len):
+        if has_explicit and i < explicit.len:
+            targs.push(explicit[i])
+        else:
+            targs.push(fresh_infer(ck))
+    var subst = util.map_new(i32)()
+    for i in range(def.generics.len):
+        util.map_set(i32)(subst, def.generics[i].name, targs[i])
     var checked = typed.texpr_vec()
     if base != 0 as ref typed.TExpr:
         checked.push(base)
+        if fixed > 0:
+            var bpty = resolve_type_expr(ck, def.params[0].ty, subst)
+            unify(ck, bpty, base.ty, sp)
     for i in range(args.len):
         if args[i].tag == ast.ExprTag.Spread:
             var sv = check_expr(ctx, args[i].a)
@@ -4068,7 +4467,27 @@ fn instantiate_call(
                     args[i].span
                 )
         else:
-            checked.push(check_expr(ctx, args[i]))
+            var pos = checked.len
+            var expected = -1
+            var pty = -1
+            var value = 0 as ref typed.TExpr
+            if expr_needs_expected(args[i]):
+                if pos < fixed:
+                    pty = resolve_type_expr(ck, def.params[pos].ty, subst)
+                    expected = param_expected_ty(ck, def, subst, pos, pty)
+                value = check_expr_with_expected(
+                    ctx,
+                    args[i],
+                    expected,
+                    args[i].span
+                )
+            else:
+                value = check_expr(ctx, args[i])
+                if pos < fixed:
+                    pty = resolve_type_expr(ck, def.params[pos].ty, subst)
+            checked.push(value)
+            if pty != -1:
+                unify(ck, pty, value.ty, sp)
     if variadic:
         if checked.len < fixed:
             return error_expr(
@@ -4086,15 +4505,6 @@ fn instantiate_call(
             + " argument(s), found " + util.int_text(checked.len as i64),
             sp
         )
-    var targs = vec(i32)(0)
-    for i in range(def.generics.len):
-        if has_explicit and i < explicit.len:
-            targs.push(explicit[i])
-        else:
-            targs.push(fresh_infer(ck))
-    var subst = util.map_new(i32)()
-    for i in range(def.generics.len):
-        util.map_set(i32)(subst, def.generics[i].name, targs[i])
     for i in range(fixed):
         var pty = resolve_type_expr(ck, def.params[i].ty, subst)
         unify(ck, pty, checked[i].ty, sp)
@@ -4234,7 +4644,12 @@ fn check_stmt(ctx ref FnCtx, s ref ast.Stmt, out vec(ref typed.TStmt)):
         Return:
             var value = 0 as ref typed.TExpr
             if s.value != 0 as ref ast.Expr:
-                value = coerce(ctx, check_expr(ctx, s.value), ctx.ret, s.span)
+                value = coerce(
+                    ctx,
+                    check_expr_with_expected(ctx, s.value, ctx.ret, s.span),
+                    ctx.ret,
+                    s.span
+                )
             elif types.kind(ck.ts, resolve_ty(ck, ctx.ret)) != types.TyKind.Void
                 and types.kind(ck.ts, resolve_ty(ck, ctx.ret)) != types.TyKind.Never:
                 diag.error(ck.d, "E0301", "missing return value", s.span)
@@ -4599,7 +5014,10 @@ fn check_var_stmt(ctx ref FnCtx, s ref ast.Stmt, out vec(ref typed.TStmt)):
         declared = resolve_type_expr(ck, s.ty, ctx.subst)
     var value = 0 as ref typed.TExpr
     if s.value != 0 as ref ast.Expr:
-        value = check_expr(ctx, s.value)
+        if declared >= 0:
+            value = check_expr_with_expected(ctx, s.value, declared, s.span)
+        else:
+            value = check_expr(ctx, s.value)
     if s.else_body.len > 0:
         if value == 0 as ref typed.TExpr:
             diag.error(ck.d, "E0300", "`else` unwrapping needs an initializer", s.span)
@@ -4700,7 +5118,12 @@ fn check_assign(ctx ref FnCtx, s ref ast.Stmt, out vec(ref typed.TStmt)):
         if vid >= 0:
             var ty = var_ty(ck, vid)
             const_var_clear(ctx, vid)
-            var rhs = coerce(ctx, check_expr(ctx, s.value), ty, s.span)
+            var rhs = coerce(
+                ctx,
+                check_expr_with_expected(ctx, s.value, ty, s.span),
+                ty,
+                s.span
+            )
             if types.kind(ck.ts, resolve_ty(ck, ty)) == types.TyKind.Future:
                 var root = future_root(ctx, vid)
                 joined_remove(ctx, root)
@@ -4764,7 +5187,12 @@ fn check_assign(ctx ref FnCtx, s ref ast.Stmt, out vec(ref typed.TStmt)):
                 s.target.span
             )
             return
-        var rhs = coerce(ctx, check_expr(ctx, s.value), elem, s.span)
+        var rhs = coerce(
+            ctx,
+            check_expr_with_expected(ctx, s.value, elem, s.span),
+            elem,
+            s.span
+        )
         if ctx.is_pure and !pure_write_allowed(ctx, lvalue):
             pure_error(
                 ck,
@@ -4778,7 +5206,12 @@ fn check_assign(ctx ref FnCtx, s ref ast.Stmt, out vec(ref typed.TStmt)):
         out.push(ts)
         return
     var target = check_expr(ctx, s.target)
-    var rhs = coerce(ctx, check_expr(ctx, s.value), target.ty, s.span)
+    var rhs = coerce(
+        ctx,
+        check_expr_with_expected(ctx, s.value, target.ty, s.span),
+        target.ty,
+        s.span
+    )
     if ctx.is_pure and !pure_write_allowed(ctx, target):
         pure_error(ck, "`pure` function cannot mutate shared state", s.span)
     var ts = typed.tstmt_base(typed.TStmtTag.Assign, s.span)
@@ -5358,6 +5791,15 @@ fn cenv_child(parent ref CEnv) ref CEnv:
         parent.depth
     )
 
+fn cenv_lexical_child(parent ref CEnv) ref CEnv:
+    var vars = vec(i32)(0)
+    for i in range(parent.vars.len):
+        vars.push(parent.vars[i])
+    var vals = consts.cval_vec()
+    for i in range(parent.vals.len):
+        vals.push(parent.vals[i])
+    return make CEnv(vars, vals, parent.fuel, parent.depth)
+
 fn cenv_get(env ref CEnv, var_id i32) ref consts.CVal:
     for i in range(env.vars.len):
         if env.vars[i] == var_id:
@@ -5469,6 +5911,31 @@ fn interp_expr(ck ref Checker, e ref typed.TExpr, env ref CEnv) ref consts.CVal:
             if v == 0 as ref consts.CVal:
                 return v
             items.push(v)
+        return consts.cv_list(items)
+    if e.tag == typed.TExprTag.ListComp:
+        var lo = interp_expr(ck, e.b, env)
+        var hi = interp_expr(ck, e.c, env)
+        if lo == 0 as ref consts.CVal or hi == 0 as ref consts.CVal:
+            return 0 as ref consts.CVal
+        if lo.kind != consts.CValKind.Int or hi.kind != consts.CValKind.Int:
+            if ck.eval_error == "":
+                ck.eval_error = "list comprehension range is not an integer"
+            return 0 as ref consts.CVal
+        var items = consts.cval_vec()
+        var i = lo.ival
+        for i < hi.ival:
+            if env.fuel.left <= 0:
+                if ck.eval_error == "":
+                    ck.eval_error = "comptime evaluation limit reached"
+                return 0 as ref consts.CVal
+            env.fuel.left -= 1
+            var child = cenv_lexical_child(env)
+            cenv_set(child, e.var_id, consts.cv_int(i))
+            var v = interp_expr(ck, e.a, child)
+            if v == 0 as ref consts.CVal:
+                return v
+            items.push(v)
+            i += 1
         return consts.cv_list(items)
     if e.tag == typed.TExprTag.If:
         var cond = interp_expr(ck, e.a, env)

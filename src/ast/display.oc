@@ -611,6 +611,18 @@ fn expr_node(e ref ast.Expr, color bool) ref Node:
         )
         children.push(labelled(color, "iter", expr_node(e.b, color)))
         return branch(field_text(color, "list comp"), children)
+    if e.tag == ast.ExprTag.Lambda:
+        var children = node_vec()
+        var params = node_vec()
+        for i in range(e.list.len):
+            var param = e.list[i]
+            var text = name_text(color, param.text)
+            if param.ty.tag != ast.TypeTag.None:
+                text = text + " " + type_text(param.ty, color)
+            params.push(leaf(text))
+        children.push(branch(field_text(color, "params"), params))
+        children.push(labelled(color, "body", expr_node(e.a, color)))
+        return branch(field_text(color, "lambda"), children)
     if e.tag == ast.ExprTag.Spawn:
         var children = node_vec()
         children.push(labelled(color, "body", expr_node(e.a, color)))

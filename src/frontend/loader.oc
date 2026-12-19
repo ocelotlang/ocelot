@@ -957,3 +957,13 @@ fn expr(l ref Loader, e ref ast.Expr):
         define(l, e.text)
         expr(l, e.a)
         pop_scope(l)
+    elif e.tag == ast.ExprTag.Lambda:
+        push_scope(l)
+        for i in range(e.list.len):
+            var param = e.list[i]
+            if param.ty.tag != ast.TypeTag.None:
+                type_expr(l, param.ty)
+            if param.text != "_":
+                define(l, param.text)
+        expr(l, e.a)
+        pop_scope(l)

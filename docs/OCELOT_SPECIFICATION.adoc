@@ -499,13 +499,17 @@ var squares = [i * i for i in range(10)]
 
 The range in a comprehension must be constant, and the expression is evaluated at compile time
 (`E0903` if it is not constant, `E0901` if evaluation fails). There is no array type syntax, so
-comprehension results are used through inference.
+comprehension results are used through inference. Comprehensions may be nested; an inner
+comprehension may read the loop variables of enclosing comprehensions. Array values support
+`.len`, indexing, and `.get(i)` (which returns `Option(T)`). Comprehensions evaluate to a fixed
+compile-time array and have a bounded evaluation size.
 
 [[expressions]]
 == 4. Expressions and operators
 
 Expressions are built from literals, names, calls, indexing, member access, unary and binary
-operators, casts, `make`, `spawn`, `ref`, `static`/`comptime`, `?`, and builtin names.
+operators, casts, `make`, `spawn`, `ref`, `static`/`comptime`, `?`, anonymous functions, and
+builtin names.
 
 === 4.1. Operator precedence
 
@@ -525,14 +529,15 @@ From lowest to highest binding; every binary level is left-associative:
 | 9 | `*` `/` `%` | multiplicative
 | 10 | unary `-` `not` `!` `^` `~`, `spawn`, `static`, `comptime` | prefix
 | 11 | `()` `[]` `.` `as T` `?` | postfix
-| 12 | literals, names, `(expr)`, `[...]`, `make`, `ref`, `:builtin` | primary
+| 12 | literals, names, `(expr)`, `(args) => expr`, `[...]`, `make`, `ref`, `:builtin` | primary
 |===
 
 Because `as` and `?` are postfix and bind tighter than unary and arithmetic operators,
 `-x as i32` means `-(x as i32)`, and `f()? + 1` means `(f()? ) + 1`. Because `not` is a prefix
 operator at level 10, `not a == b` parses as `(not a) == b`; write `not (a == b)` when that is
 intended. There is no exponentiation, ternary conditional, or range operator. `range(...)` is
-only valid as the iterable of a `for` loop (<<loops>>), not as a standalone value.
+only valid as the iterable of a `for` loop (<<loops>>) or a list comprehension, not as a
+standalone value.
 
 === 4.2. Arithmetic, comparison, and logic
 
@@ -591,8 +596,32 @@ handler.run(4)            # call a function-typed field
 
 `print value` without parentheses is accepted as sugar for `print(value)`.
 
+[[anonymous-functions]]
+=== 4.5. Anonymous functions
+
+An anonymous function is a non-capturing function value written `(args) => expr` (a single
+unparenthesised parameter `x => expr` is also accepted). Parameters may optionally carry type
+annotations; otherwise their types come from the expected function type or are inferred from
+the body. A standalone unconstrained parameter defaults to `i32`:
+
+[source,ocelot]
+----
+var add fn(i32, i32) i32 = (a, b) => a + b
+var double = (x) => x * 2
+var typed = (a i32, b i32) => a * b
+var answer = () => 42
+print(seq.map(vec(i32)[1, 2, 3], (x) => x * 10))
+----
+
+Anonymous functions are function pointers lowered to compiler-generated static functions; they
+do not allocate and cannot capture enclosing local variables. They may use their parameters,
+module constants, and callable functions. Referencing an enclosing local is an `E0202` error.
+Anonymous functions obey the same arity, parameter-type, and return-type checks as declared
+functions (`E0321`/`E0308`), and cannot be called from a `pure fn` because function-value calls
+are effects.
+
 [[type-inference]]
-=== 4.5. Generic calls and inference
+=== 4.6. Generic calls and inference
 
 A generic declaration takes a compile-time parameter list before its value parameters:
 
@@ -626,7 +655,7 @@ Compile-time *value* parameters are written as types or literals in the same lis
 `Mat(f64, 3, 3)`.
 
 [[variadic]]
-=== 4.6. Variadic type packs
+=== 4.7. Variadic type packs
 
 A trailing `...` on a generic parameter declares a *type pack*. A value parameter typed by the
 pack captures the remaining arguments as a heterogeneous, tuple-like value:
@@ -645,7 +674,7 @@ another variadic call. `where T...: Format` applies the bound to every element. 
 monomorphised per call site; an empty pack is valid. A pack is not a first-class run-time value:
 it cannot be stored, returned, or passed without spreading. Use `static for` to walk one.
 
-=== 4.7. Member access and indexing
+=== 4.8. Member access and indexing
 
 `x.name` reads a field of a value or reference, or a member of a module, or an enum variant.
 `x[i]` indexes a vector, slice, raw pointer, or `:mem.alloc` buffer. Indexing a vector, slice, or
@@ -656,7 +685,7 @@ Keywords are accepted as member names, so `x.type` and `x.match` are legal when 
 name, although such names are discouraged.
 
 [[error-shorthand]]
-=== 4.8. Error propagation and `else`
+=== 4.9. Error propagation and `else`
 
 `expr?` propagates the `Err` variant of a `Result(T, E)`. The enclosing function must return a
 `Result` with the same error type `E`; its success type may differ. `?` evaluates to the `Fine`
@@ -686,7 +715,7 @@ var listener = listen("127.0.0.1", 8080) else:
 
 `Err.Message("bad input")` builds the prelude `Err.Message` error for a `Result(T, Err)`.
 
-=== 4.9. `make` and references
+=== 4.10. `make` and references
 
 `make T(...)` allocates a value of type `T` in the GC heap and returns a `ref T`. It accepts a
 struct or enum type and its constructor arguments. There is no `new` keyword.
@@ -701,7 +730,7 @@ p.x = 3
 it is mainly used by the standard library's reference wrappers. Ordinary user code should use
 `make`.
 
-=== 4.10. Spawn expressions
+=== 4.11. Spawn expressions
 
 `spawn f(args)` schedules a call on the runtime and evaluates to `Future(T)` where `T` is the
 call's return type. Arguments are evaluated before the call starts. `join()` consumes the
@@ -715,7 +744,7 @@ print(a.join() + b.join())
 ----
 
 [[prelude-builtins]]
-=== 4.11. Prelude builtins
+=== 4.12. Prelude builtins
 
 The following names are always in scope and resolve to compiler builtins:
 
@@ -738,7 +767,7 @@ type; `min`/`max` take two arguments and choose a floating result when either op
 float.
 
 [[builtins]]
-=== 4.12. Compiler builtins
+=== 4.13. Compiler builtins
 
 A leading colon marks a builtin namespace. The supported builtins are:
 
@@ -2317,6 +2346,9 @@ with_stmt     := "with" expr "as" ident ":" block
 defer_stmt    := "defer" (statement | ":" block)
 static_stmt   := ("static" | "comptime") ("if" | "for" | "assert" | expr)
 expr          := precedence climbing over the operators in §4.1
+lambda        := "(" [ lambda_param { "," lambda_param } [","] ] ")" ("=>" | "->") expr
+               | ident ("=>" | "->") expr
+lambda_param  := ident [type]
 ----
 
 == Appendix C. Glossary

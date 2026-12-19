@@ -596,9 +596,14 @@ fn emit_array_desc(ctx ref Context, id i32, ty i32, n i32):
             "(sizeof(" + c_type(ctx, ty) + ") * " + util.int_text(i as i64) + ")",
             offsets
         )
-    var offs = "NULL"
-    if offsets.len > 0:
-        offs = "oc_off_a" + util.int_text(id as i64)
+    if offsets.len == 0:
+        line(
+            ctx,
+            "  { sizeof(" + c_type(ctx, ty) + ") * " + util.int_text(max1(n) as i64)
+            + ", 0, OC_NOSCAN, 0, NULL, 0 },"
+        )
+        return
+    var offs = "oc_off_a" + util.int_text(id as i64)
     line(
         ctx,
         "  { sizeof(" + c_type(ctx, ty) + ") * " + util.int_text(max1(n) as i64)
@@ -637,16 +642,7 @@ fn collect_offsets(ctx ref Context, ty i32, base str, out vec(str)):
                     out
                 )
     elif k == types.TyKind.Array:
-        var elem = types.node(ctx.p.ts, ty).a
-        var n = types.node(ctx.p.ts, ty).n
-        for i in range(n):
-            collect_offsets(
-                ctx,
-                elem,
-                "((" + base + ") + sizeof(" + c_type(ctx, elem) + ") * "
-                + util.int_text(i as i64) + ")",
-                out
-            )
+        pass
 
 fn emit_externs(ctx ref Context):
     for i in range(ctx.p.externs.len):

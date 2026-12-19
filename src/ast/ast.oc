@@ -61,6 +61,7 @@ export enum ExprTag:
     List
     VecLiteral
     ListComp
+    Lambda
     Spawn
     Static
     Try
@@ -579,6 +580,16 @@ export fn expr_listcomp(value ref Expr, var_name str, iter ref Expr, span Span) 
     e.a = value
     e.text = var_name
     e.b = iter
+    return e
+
+export fn expr_lambda(
+    params vec(ref Expr),
+    body ref Expr,
+    span Span
+) ref Expr:
+    var e = expr_base(ExprTag.Lambda, span)
+    e.list = params
+    e.a = body
     return e
 
 export fn expr_wrap(tag ExprTag, inner ref Expr, span Span) ref Expr:

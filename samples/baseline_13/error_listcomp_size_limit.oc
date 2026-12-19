@@ -1,0 +1,3 @@
+fn main():
+    var xs = [i for i in range(1000001)]
+    print(xs.len)

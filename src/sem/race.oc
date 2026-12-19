@@ -497,7 +497,7 @@ fn scan_expr(st ref RaceState, e ref typed.TExpr):
         return
     var tag = e.tag
     if tag == typed.TExprTag.Const or tag == typed.TExprTag.Void
-        or tag == typed.TExprTag.FnRef:
+        or tag == typed.TExprTag.FnRef or tag == typed.TExprTag.ListComp:
         return
     if tag == typed.TExprTag.Local:
         record_read(st, e)

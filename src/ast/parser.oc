@@ -2363,15 +2363,23 @@ fn parse_primary(p ref Parser) ref ast.Expr:
             ast.span_merge(start, inner.span)
         )
     if k == lexer.TokenKind.Ident:
+        if peek_at(p, 1) == lexer.TokenKind.Arrow:
+            var name = bump(p).text
+            return parse_lambda_body(p, name, start)
         var name = bump(p).text
         return ast.expr_var(name, start)
     if k == lexer.TokenKind.KwSelf:
         bump(p)
         return ast.expr_var("Self", start)
     if k == lexer.TokenKind.Underscore:
+        if peek_at(p, 1) == lexer.TokenKind.Arrow:
+            bump(p)
+            return parse_lambda_body(p, "_", start)
         bump(p)
         return ast.expr_var("_", start)
     if k == lexer.TokenKind.LParen:
+        if is_lambda_ahead(p):
+            return parse_lambda(p)
         bump(p)
         var inner = parse_expr(p)
         expect(p, lexer.TokenKind.RParen, "`)`")
@@ -2443,24 +2451,89 @@ fn parse_vector_values(p ref Parser) ref ExprList:
         expect(p, lexer.TokenKind.RBracket, "`]`")
     return make ExprList(values, ast.span_merge(start, span(p)))
 
+fn is_lambda_ahead(p ref Parser) bool:
+    if peek_kind(p) != lexer.TokenKind.LParen:
+        return false
+    var depth = 0
+    var i = p.pos
+    for i < p.tokens.len:
+        var k = p.tokens[i].kind
+        if k == lexer.TokenKind.LParen:
+            depth += 1
+        elif k == lexer.TokenKind.RParen:
+            depth -= 1
+            if depth <= 0:
+                if i + 1 < p.tokens.len:
+                    return p.tokens[i + 1].kind == lexer.TokenKind.Arrow
+                return false
+        elif k == lexer.TokenKind.Eof:
+            return false
+        i += 1
+    return false
+
+fn parse_lambda_body(p ref Parser, name str, start ast.Span) ref ast.Expr:
+    expect(p, lexer.TokenKind.Arrow, "`=>`")
+    var params = ast.expr_vec()
+    var param = ast.expr_var(name, start)
+    param.ty = ast.type_none()
+    params.push(param)
+    var body = parse_expr(p)
+    return ast.expr_lambda(params, body, ast.span_merge(start, body.span))
+
+fn parse_lambda(p ref Parser) ref ast.Expr:
+    var start = span(p)
+    expect(p, lexer.TokenKind.LParen, "`(`")
+    var params = ast.expr_vec()
+    for !at(p, lexer.TokenKind.RParen) and !at(p, lexer.TokenKind.Eof):
+        var pstart = span(p)
+        var name = ""
+        if at(p, lexer.TokenKind.Underscore):
+            bump(p)
+            name = "_"
+        else:
+            name = expect_ident(p, "parameter name").text
+        var ty = ast.type_none()
+        if !at(p, lexer.TokenKind.Comma) and !at(p, lexer.TokenKind.RParen)
+            and !at(p, lexer.TokenKind.Eof):
+            ty = parse_type_expr(p)
+        var param = ast.expr_var(name, pstart)
+        param.ty = ty
+        if ty.tag != ast.TypeTag.None:
+            param.span = ast.span_merge(pstart, ty.span)
+        params.push(param)
+        if !eat(p, lexer.TokenKind.Comma):
+            break
+    expect(p, lexer.TokenKind.RParen, "`)`")
+    expect(p, lexer.TokenKind.Arrow, "`=>`")
+    var body = parse_expr(p)
+    return ast.expr_lambda(params, body, ast.span_merge(start, body.span))
+
 fn parse_list(p ref Parser) ref ast.Expr:
     var start = span(p)
     expect(p, lexer.TokenKind.LBracket, "`[`")
+    skip_bracket_trivia(p)
     if eat(p, lexer.TokenKind.RBracket):
         return ast.expr_list(ast.expr_vec(), start)
     var first = parse_expr(p)
+    skip_bracket_trivia(p)
     if eat(p, lexer.TokenKind.KwFor):
+        skip_bracket_trivia(p)
         var var_name = expect_ident(p, "loop variable").text
+        skip_bracket_trivia(p)
         expect(p, lexer.TokenKind.KwIn, "`in`")
+        skip_bracket_trivia(p)
         var iter = parse_expr(p)
+        skip_bracket_trivia(p)
         expect(p, lexer.TokenKind.RBracket, "`]`")
         return ast.expr_listcomp(first, var_name, iter, ast.span_merge(start, span(p)))
     var values = ast.expr_vec()
     values.push(first)
     for eat(p, lexer.TokenKind.Comma):
+        skip_bracket_trivia(p)
         if at(p, lexer.TokenKind.RBracket):
             break
         values.push(parse_expr(p))
+        skip_bracket_trivia(p)
     expect(p, lexer.TokenKind.RBracket, "`]`")
     return ast.expr_list(values, ast.span_merge(start, span(p)))
 
