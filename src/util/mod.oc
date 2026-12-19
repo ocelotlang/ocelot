@@ -187,6 +187,27 @@ export fn str_index(text str, needle str) i32:
             return i as i32
     return -1
 
+export fn rune_utf8(value i64) str:
+    if value < 0 or value > 1114111:
+        return ""
+    var r = value as i32
+    var out = vec(u8)(0)
+    if r < 128:
+        out.push(r as u8)
+    elif r < 2048:
+        out.push((192 | (r >> 6)) as u8)
+        out.push((128 | (r & 63)) as u8)
+    elif r < 65536:
+        out.push((224 | (r >> 12)) as u8)
+        out.push((128 | ((r >> 6) & 63)) as u8)
+        out.push((128 | (r & 63)) as u8)
+    else:
+        out.push((240 | (r >> 18)) as u8)
+        out.push((128 | ((r >> 12) & 63)) as u8)
+        out.push((128 | ((r >> 6) & 63)) as u8)
+        out.push((128 | (r & 63)) as u8)
+    return out.to_str()
+
 export fn str_sub(text str, start i32, end i32) str:
     var length = text.len as i32
     if start < 0:

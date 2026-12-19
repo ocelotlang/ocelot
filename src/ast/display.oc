@@ -736,6 +736,8 @@ fn bin_op_text(op ast.Op) str:
         return "<<"
     if op == ast.Op.Shr:
         return ">>"
+    if op == ast.Op.In:
+        return "in"
     return "is"
 
 fn hex4(value i32) str:

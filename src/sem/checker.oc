@@ -1534,6 +1534,22 @@ fn check_binary(
         a = anchor_float_literal(ctx, lhs, a, b.ty, sp)
     var at = resolve_ty(ck, a.ty)
     var bt = resolve_ty(ck, b.ty)
+    if op == ast.Op.In:
+        var ak = types.kind(ck.ts, at)
+        var bk = types.kind(ck.ts, bt)
+        if bk == types.TyKind.Str
+            and (ak == types.TyKind.Str or ak == types.TyKind.Rune):
+            var e = typed.texpr_base(typed.TExprTag.Binary, types.t_bool(ck.ts), sp)
+            e.op = op
+            e.a = a
+            e.b = b
+            return fold_expr(ck, e)
+        return error_expr(
+            ck,
+            "E0308",
+            "`in` expects a string on the right and a string or rune on the left",
+            sp
+        )
     if op == ast.Op.And or op == ast.Op.Or:
         a = coerce(ctx, a, types.t_bool(ck.ts), sp)
         b = coerce(ctx, b, types.t_bool(ck.ts), sp)
@@ -6184,6 +6200,10 @@ fn interp_binary(
     if a.kind == consts.CValKind.Str and b.kind == consts.CValKind.Str:
         if op == ast.Op.Add:
             return consts.cv_str(a.sval + b.sval)
+        if op == ast.Op.In:
+            if util.str_index(b.sval, a.sval) >= 0:
+                return consts.cv_bool(true)
+            return consts.cv_bool(false)
         if op == ast.Op.Eq:
             return consts.cv_bool(a.sval == b.sval)
         if op == ast.Op.Ne:
@@ -6196,6 +6216,13 @@ fn interp_binary(
             return consts.cv_bool(a.sval > b.sval)
         if op == ast.Op.Ge:
             return consts.cv_bool(a.sval >= b.sval)
+    if a.kind == consts.CValKind.Rune and b.kind == consts.CValKind.Str
+        and op == ast.Op.In:
+        if a.ival < 0 or a.ival > 1114111:
+            return consts.cv_bool(false)
+        if util.str_index(b.sval, util.rune_utf8(a.ival)) >= 0:
+            return consts.cv_bool(true)
+        return consts.cv_bool(false)
     if a.kind == consts.CValKind.Bool and b.kind == consts.CValKind.Bool:
         if op == ast.Op.And:
             return consts.cv_bool(a.bval and b.bval)

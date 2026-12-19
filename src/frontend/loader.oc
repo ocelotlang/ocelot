@@ -474,6 +474,18 @@ fn eval_top_bool(l ref Loader, e ref ast.Expr) i32:
         var vb = eval_top_value(l, e.b)
         if va == 0 as ref Value or vb == 0 as ref Value:
             return -1
+        if e.op == ast.Op.In:
+            if vb.kind == 2 and va.kind == 2:
+                if util.str_index(vb.sval, va.sval) >= 0:
+                    return 1
+                return 0
+            if vb.kind == 2 and va.kind == 3:
+                if va.ival < 0 or va.ival > 1114111:
+                    return 0
+                if util.str_index(vb.sval, util.rune_utf8(va.ival)) >= 0:
+                    return 1
+                return 0
+            return -1
         if e.op == ast.Op.Eq:
             if value_equal(va, vb):
                 return 1

@@ -343,7 +343,7 @@ fn continues_with_operator(l ref Lexer) bool:
     if first == 111:
         return word_at(l, i, "or")
     if first == 105:
-        return word_at(l, i, "is")
+        return word_at(l, i, "is") or word_at(l, i, "in")
     return false
 
 fn peek_rel(l ref Lexer, at i32) u8:
@@ -376,7 +376,7 @@ fn ends_with_operator(l ref Lexer) bool:
         or k == TokenKind.Gt or k == TokenKind.Ge or k == TokenKind.Amp
         or k == TokenKind.Pipe or k == TokenKind.Caret or k == TokenKind.Shl
         or k == TokenKind.Shr or k == TokenKind.KwAnd or k == TokenKind.KwOr
-        or k == TokenKind.KwAs or k == TokenKind.KwIs
+        or k == TokenKind.KwAs or k == TokenKind.KwIs or k == TokenKind.KwIn
 
 fn number(l ref Lexer):
     var start = l.pos

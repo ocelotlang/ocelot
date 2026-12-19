@@ -141,6 +141,8 @@ void oc_print_rune(uint32_t v);
 void oc_print_ptr(void *v);
 void oc_print_struct(void *v);
 bool oc_str_eq(oc_str a, oc_str b);
+bool oc_str_contains(oc_str haystack, oc_str needle);
+bool oc_str_contains_rune(oc_str haystack, uint32_t rune);
 oc_str oc_str_concat(oc_str a, oc_str b);
 oc_str oc_str_new(const char *data, size_t len);
 size_t oc_str_rune_len(oc_str s);

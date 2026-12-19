@@ -3596,6 +3596,124 @@ bool oc_str_eq(oc_str a, oc_str b)
     return memcmp(a.ptr, b.ptr, a.len) == 0;
 }
 
+static bool oc_mem_contains_naive(
+    const unsigned char *h,
+    size_t n,
+    const unsigned char *needle,
+    size_t m
+)
+{
+    if (m == 0)
+        return true;
+    if (m > n)
+        return false;
+    size_t last = n - m;
+    for (size_t i = 0; i <= last; i++) {
+        const unsigned char *p = memchr(h + i, needle[0], last - i + 1);
+        if (!p)
+            return false;
+        i = (size_t)(p - h);
+        if (memcmp(p, needle, m) == 0)
+            return true;
+    }
+    return false;
+}
+
+static bool oc_mem_contains(
+    const unsigned char *h,
+    size_t n,
+    const unsigned char *needle,
+    size_t m
+)
+{
+    if (m == 0)
+        return true;
+    if (m > n)
+        return false;
+    if (m == 1)
+        return memchr(h, needle[0], n) != NULL;
+    size_t local[512];
+    size_t *next = local;
+    bool heap = false;
+    if (m > 512) {
+        next = (size_t *)malloc(m * sizeof(size_t));
+        if (!next)
+            return oc_mem_contains_naive(h, n, needle, m);
+        heap = true;
+    }
+    next[0] = 0;
+    size_t k = 0;
+    for (size_t i = 1; i < m; i++) {
+        while (k > 0 && needle[i] != needle[k])
+            k = next[k - 1];
+        if (needle[i] == needle[k])
+            k++;
+        next[i] = k;
+    }
+    k = 0;
+    for (size_t i = 0; i < n; i++) {
+        while (k > 0 && h[i] != needle[k])
+            k = next[k - 1];
+        if (h[i] == needle[k]) {
+            k++;
+            if (k == m) {
+                if (heap)
+                    free(next);
+                return true;
+            }
+        }
+    }
+    if (heap)
+        free(next);
+    return false;
+}
+
+bool oc_str_contains(oc_str haystack, oc_str needle)
+{
+    if (!needle.ptr)
+        return needle.len == 0;
+    size_t nl = needle.len;
+    if (nl == 0)
+        return true;
+    if (!haystack.ptr || haystack.len < nl)
+        return false;
+    return oc_mem_contains(
+        (const unsigned char *)haystack.ptr,
+        haystack.len,
+        (const unsigned char *)needle.ptr,
+        nl
+    );
+}
+
+bool oc_str_contains_rune(oc_str haystack, uint32_t rune)
+{
+    unsigned char buf[4];
+    size_t n = 0;
+    if (rune < 0x80) {
+        buf[0] = (unsigned char)rune;
+        n = 1;
+    } else if (rune < 0x800) {
+        buf[0] = (unsigned char)(0xC0 | (rune >> 6));
+        buf[1] = (unsigned char)(0x80 | (rune & 0x3F));
+        n = 2;
+    } else if (rune < 0x10000) {
+        buf[0] = (unsigned char)(0xE0 | (rune >> 12));
+        buf[1] = (unsigned char)(0x80 | ((rune >> 6) & 0x3F));
+        buf[2] = (unsigned char)(0x80 | (rune & 0x3F));
+        n = 3;
+    } else if (rune <= 0x10FFFF) {
+        buf[0] = (unsigned char)(0xF0 | (rune >> 18));
+        buf[1] = (unsigned char)(0x80 | ((rune >> 12) & 0x3F));
+        buf[2] = (unsigned char)(0x80 | ((rune >> 6) & 0x3F));
+        buf[3] = (unsigned char)(0x80 | (rune & 0x3F));
+        n = 4;
+    } else {
+        return false;
+    }
+    oc_str encoded = OC_STR_LITERAL((const char *)buf, n);
+    return oc_str_contains(haystack, encoded);
+}
+
 int oc_str_cmp(oc_str a, oc_str b)
 {
     size_t n = a.len < b.len ? a.len : b.len;

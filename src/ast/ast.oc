@@ -29,6 +29,7 @@ export enum Op:
     Shl
     Shr
     Is
+    In
 
 export enum UnOp:
     Neg

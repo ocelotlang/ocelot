@@ -2103,6 +2103,8 @@ fn parse_cmp(p ref Parser) ref ast.Expr:
             op = ast.Op.Ge
         elif at(p, lexer.TokenKind.KwIs):
             op = ast.Op.Is
+        elif at(p, lexer.TokenKind.KwIn):
+            op = ast.Op.In
         else:
             found = false
         if !found:

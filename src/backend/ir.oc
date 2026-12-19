@@ -411,6 +411,18 @@ fn fold_cmp_values(
     ty i32,
     ts ref types.TypeStore
 ) ref consts.CVal:
+    if op == ast.Op.In:
+        if a.kind == consts.CValKind.Str and b.kind == consts.CValKind.Str:
+            if util.str_index(b.sval, a.sval) >= 0:
+                return consts.cv_bool(true)
+            return consts.cv_bool(false)
+        if a.kind == consts.CValKind.Rune and b.kind == consts.CValKind.Str:
+            if a.ival < 0 or a.ival > 1114111:
+                return consts.cv_bool(false)
+            if util.str_index(b.sval, util.rune_utf8(a.ival)) >= 0:
+                return consts.cv_bool(true)
+            return consts.cv_bool(false)
+        return 0 as ref consts.CVal
     if a.kind == consts.CValKind.Int and b.kind == consts.CValKind.Int:
         var x = a.ival
         var y = b.ival
@@ -508,7 +520,8 @@ fn fold_bin_values(
     ts     ref types.TypeStore
 ) ref consts.CVal:
     if op == ast.Op.Eq or op == ast.Op.Ne or op == ast.Op.Lt
-        or op == ast.Op.Le or op == ast.Op.Gt or op == ast.Op.Ge:
+        or op == ast.Op.Le or op == ast.Op.Gt or op == ast.Op.Ge
+        or op == ast.Op.In:
         return fold_cmp_values(op, a, b, ty, ts)
     if a.kind == consts.CValKind.Int and b.kind == consts.CValKind.Int:
         var x = a.ival
@@ -699,6 +712,32 @@ fn optimize_fold(f ref Function, ts ref types.TypeStore) bool:
                         if va != 0 as ref consts.CVal
                             and va.kind == consts.CValKind.Str:
                             folded = consts.cv_int(va.sval.len as i64)
+                    elif ins.target_name == "oc_str_contains"
+                        and ins.list.len == 2:
+                        var va = info_const(info, ins.list[0])
+                        var vb = info_const(info, ins.list[1])
+                        if va != 0 as ref consts.CVal
+                            and vb != 0 as ref consts.CVal
+                            and va.kind == consts.CValKind.Str
+                            and vb.kind == consts.CValKind.Str:
+                            if util.str_index(va.sval, vb.sval) >= 0:
+                                folded = consts.cv_bool(true)
+                            else:
+                                folded = consts.cv_bool(false)
+                    elif ins.target_name == "oc_str_contains_rune"
+                        and ins.list.len == 2:
+                        var va = info_const(info, ins.list[0])
+                        var vb = info_const(info, ins.list[1])
+                        if va != 0 as ref consts.CVal
+                            and vb != 0 as ref consts.CVal
+                            and va.kind == consts.CValKind.Str
+                            and vb.kind == consts.CValKind.Rune:
+                            if vb.ival < 0 or vb.ival > 1114111:
+                                folded = consts.cv_bool(false)
+                            elif util.str_index(va.sval, util.rune_utf8(vb.ival)) >= 0:
+                                folded = consts.cv_bool(true)
+                            else:
+                                folded = consts.cv_bool(false)
                 if folded != 0 as ref consts.CVal:
                     apply_fold_const(f, ins, info, folded)
                     pchanged = true
@@ -2922,6 +2961,25 @@ fn lower_expr(b ref Builder, e ref typed.TExpr) i32:
             return lower_logical(b, e.op, e.a, e.b)
         var a = lower_expr(b, e.a)
         var b2 = lower_expr(b, e.b)
+        if e.op == ast.Op.In:
+            var dst = value(b, types.t_bool(b.l.ts))
+            if e.a.ty == types.t_rune(b.l.ts):
+                call_runtime(
+                    b,
+                    dst,
+                    "oc_str_contains_rune",
+                    vec2(b2, a),
+                    types.t_bool(b.l.ts)
+                )
+            else:
+                call_runtime(
+                    b,
+                    dst,
+                    "oc_str_contains",
+                    vec2(b2, a),
+                    types.t_bool(b.l.ts)
+                )
+            return dst
         if e.a.ty == types.t_str(b.l.ts) and e.op == ast.Op.Add:
             var dst = value(b, types.t_str(b.l.ts))
             call_runtime(b, dst, "oc_str_concat", vec2(a, b2), types.t_str(b.l.ts))
@@ -4354,6 +4412,8 @@ fn op_name(op ast.Op) str:
         return "Shl"
     if op == ast.Op.Shr:
         return "Shr"
+    if op == ast.Op.In:
+        return "In"
     return "Is"
 
 fn unop_name(op ast.UnOp) str:
