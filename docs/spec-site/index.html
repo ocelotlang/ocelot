@@ -51,14 +51,15 @@
 <li><a href="#4-2-arithmetic-comparison-and-logic">4.2. Arithmetic, comparison, and logic</a></li>
 <li><a href="#4-3-casts">4.3. Casts</a></li>
 <li><a href="#4-4-calls-and-uniform-call-syntax">4.4. Calls and uniform call syntax</a></li>
-<li><a href="#type-inference">4.5. Generic calls and inference</a></li>
-<li><a href="#variadic">4.6. Variadic type packs</a></li>
-<li><a href="#4-7-member-access-and-indexing">4.7. Member access and indexing</a></li>
-<li><a href="#error-shorthand">4.8. Error propagation and <code>else</code></a></li>
-<li><a href="#4-9-make-and-references">4.9. <code>make</code> and references</a></li>
-<li><a href="#4-10-spawn-expressions">4.10. Spawn expressions</a></li>
-<li><a href="#prelude-builtins">4.11. Prelude builtins</a></li>
-<li><a href="#builtins">4.12. Compiler builtins</a></li>
+<li><a href="#anonymous-functions">4.5. Anonymous functions</a></li>
+<li><a href="#type-inference">4.6. Generic calls and inference</a></li>
+<li><a href="#variadic">4.7. Variadic type packs</a></li>
+<li><a href="#4-8-member-access-and-indexing">4.8. Member access and indexing</a></li>
+<li><a href="#error-shorthand">4.9. Error propagation and <code>else</code></a></li>
+<li><a href="#4-10-make-and-references">4.10. <code>make</code> and references</a></li>
+<li><a href="#4-11-spawn-expressions">4.11. Spawn expressions</a></li>
+<li><a href="#prelude-builtins">4.12. Prelude builtins</a></li>
+<li><a href="#builtins">4.13. Compiler builtins</a></li>
 </ul>
 </li>
 <li><a href="#statements">5. Statements</a>
@@ -356,7 +357,7 @@ export fn add(a i32, b i32) i32:
 <div class="paragraph">
 <p>An identifier begins with a letter or <code><em></code> and continues with letters, digits, or <code></em></code>. Unicode
 alphanumerics are accepted. <code>_</code> on its own is the wildcard token used in patterns and explicit
-generic argument lists (<a href="#type-inference">4.5. Generic calls and inference</a>).</p>
+generic argument lists (<a href="#type-inference">4.6. Generic calls and inference</a>).</p>
 </div>
 <div class="paragraph">
 <p>The following words are reserved:</p>
@@ -465,7 +466,7 @@ generic argument lists (<a href="#type-inference">4.5. Generic calls and inferen
 </table>
 <div class="paragraph">
 <p><code>alloc</code> and <code>alloc_uninit</code> are reserved for compatibility and are rejected with <code>E0310</code>; use
-<code>:mem.alloc</code> and <code>:mem.allocu</code> (<a href="#builtins">4.12. Compiler builtins</a>). <code>import</code> is an accepted synonym for <code>use</code>.</p>
+<code>:mem.alloc</code> and <code>:mem.allocu</code> (<a href="#builtins">4.13. Compiler builtins</a>). <code>import</code> is an accepted synonym for <code>use</code>.</p>
 </div>
 <div class="paragraph">
 <p>The words <code>vec</code>, <code>chan</code>, <code>atomic</code>, <code>lock</code>, <code>range</code>, <code>print</code>, <code>join</code>, and <code>update</code> are <strong>not</strong>
@@ -722,7 +723,7 @@ undefined, as in C.</p>
 </div>
 <div class="paragraph">
 <p>Floating-point types follow IEEE 754 for the selected width. <code>sqrt</code>, <code>floor</code>, <code>ceil</code>, <code>abs</code>,
-<code>min</code>, and <code>max</code> are prelude builtins (<a href="#prelude-builtins">4.11. Prelude builtins</a>).</p>
+<code>min</code>, and <code>max</code> are prelude builtins (<a href="#prelude-builtins">4.12. Prelude builtins</a>).</p>
 </div>
 <div class="paragraph">
 <p><code>bool</code> supports <code>and</code>, <code>or</code>, <code>not</code>, <code>==</code>, and <code>!=</code>. Conditions in <code>if</code>, <code>for</code>, and <code>assert</code> must
@@ -983,7 +984,10 @@ var nested = vec(vec(i32))[vec(i32)[1], vec(i32)[2]]</code></pre>
 <div class="paragraph">
 <p>The range in a comprehension must be constant, and the expression is evaluated at compile time
 (<code>E0903</code> if it is not constant, <code>E0901</code> if evaluation fails). There is no array type syntax, so
-comprehension results are used through inference.</p>
+comprehension results are used through inference. Comprehensions may be nested; an inner
+comprehension may read the loop variables of enclosing comprehensions. Array values support
+<code>.len</code>, indexing, and <code>.get(i)</code> (which returns <code>Option(T)</code>). Comprehensions evaluate to a fixed
+compile-time array and have a bounded evaluation size.</p>
 </div>
 </div>
 </div>
@@ -993,7 +997,8 @@ comprehension results are used through inference.</p>
 <div class="sectionbody">
 <div class="paragraph">
 <p>Expressions are built from literals, names, calls, indexing, member access, unary and binary
-operators, casts, <code>make</code>, <code>spawn</code>, <code>ref</code>, <code>static</code>/<code>comptime</code>, <code>?</code>, and builtin names.</p>
+operators, casts, <code>make</code>, <code>spawn</code>, <code>ref</code>, <code>static</code>/<code>comptime</code>, <code>?</code>, anonymous functions, and
+builtin names.</p>
 </div>
 <div class="sect2">
 <h3 id="4-1-operator-precedence"><a class="anchor" href="#4-1-operator-precedence"></a><a class="link" href="#4-1-operator-precedence">4.1. Operator precedence</a></h3>
@@ -1071,7 +1076,7 @@ operators, casts, <code>make</code>, <code>spawn</code>, <code>ref</code>, <code
 </tr>
 <tr>
 <td class="tableblock halign-left valign-top"><p class="tableblock">12</p></td>
-<td class="tableblock halign-left valign-top"><p class="tableblock">literals, names, <code>(expr)</code>, <code>[&#8230;&#8203;]</code>, <code>make</code>, <code>ref</code>, <code>:builtin</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">literals, names, <code>(expr)</code>, <code>(args) &#8658; expr</code>, <code>[&#8230;&#8203;]</code>, <code>make</code>, <code>ref</code>, <code>:builtin</code></p></td>
 <td class="tableblock halign-left valign-top"><p class="tableblock">primary</p></td>
 </tr>
 </tbody>
@@ -1081,7 +1086,8 @@ operators, casts, <code>make</code>, <code>spawn</code>, <code>ref</code>, <code
 <code>-x as i32</code> means <code>-(x as i32)</code>, and <code>f()? + 1</code> means <code>(f()? ) + 1</code>. Because <code>not</code> is a prefix
 operator at level 10, <code>not a == b</code> parses as <code>(not a) == b</code>; write <code>not (a == b)</code> when that is
 intended. There is no exponentiation, ternary conditional, or range operator. <code>range(&#8230;&#8203;)</code> is
-only valid as the iterable of a <code>for</code> loop (<a href="#loops">5.4. Loops</a>), not as a standalone value.</p>
+only valid as the iterable of a <code>for</code> loop (<a href="#loops">5.4. Loops</a>) or a list comprehension, not as a
+standalone value.</p>
 </div>
 </div>
 <div class="sect2">
@@ -1130,7 +1136,7 @@ invokes that field directly. Otherwise the checker tries the receiver&#8217;s bu
 <code>inst</code> methods, and finally a free function whose name (or last dotted segment) matches and whose
 arity is one greater than the argument count, passing the receiver as the first argument.
 Arguments are positional. A trailing comma is allowed. Spread a type pack with <code>args&#8230;&#8203;</code>
-(<a href="#variadic">4.6. Variadic type packs</a>).</p>
+(<a href="#variadic">4.7. Variadic type packs</a>).</p>
 </div>
 <div class="listingblock">
 <div class="content">
@@ -1150,7 +1156,33 @@ handler.run(4)            # call a function-typed field</code></pre>
 </div>
 </div>
 <div class="sect2">
-<h3 id="type-inference"><a class="anchor" href="#type-inference"></a><a class="link" href="#type-inference">4.5. Generic calls and inference</a></h3>
+<h3 id="anonymous-functions"><a class="anchor" href="#anonymous-functions"></a><a class="link" href="#anonymous-functions">4.5. Anonymous functions</a></h3>
+<div class="paragraph">
+<p>An anonymous function is a non-capturing function value written <code>(args) &#8658; expr</code> (a single
+unparenthesised parameter <code>x &#8658; expr</code> is also accepted). Parameters may optionally carry type
+annotations; otherwise their types come from the expected function type or are inferred from
+the body. A standalone unconstrained parameter defaults to <code>i32</code>:</p>
+</div>
+<div class="listingblock">
+<div class="content">
+<pre class="highlight"><code class="language-ocelot" data-lang="ocelot">var add fn(i32, i32) i32 = (a, b) =&gt; a + b
+var double = (x) =&gt; x * 2
+var typed = (a i32, b i32) =&gt; a * b
+var answer = () =&gt; 42
+print(seq.map(vec(i32)[1, 2, 3], (x) =&gt; x * 10))</code></pre>
+</div>
+</div>
+<div class="paragraph">
+<p>Anonymous functions are function pointers lowered to compiler-generated static functions; they
+do not allocate and cannot capture enclosing local variables. They may use their parameters,
+module constants, and callable functions. Referencing an enclosing local is an <code>E0202</code> error.
+Anonymous functions obey the same arity, parameter-type, and return-type checks as declared
+functions (<code>E0321</code>/<code>E0308</code>), and cannot be called from a <code>pure fn</code> because function-value calls
+are effects.</p>
+</div>
+</div>
+<div class="sect2">
+<h3 id="type-inference"><a class="anchor" href="#type-inference"></a><a class="link" href="#type-inference">4.6. Generic calls and inference</a></h3>
 <div class="paragraph">
 <p>A generic declaration takes a compile-time parameter list before its value parameters:</p>
 </div>
@@ -1188,7 +1220,7 @@ print(lerp(0, 10, 0.25))            # fully inferred</code></pre>
 </div>
 </div>
 <div class="sect2">
-<h3 id="variadic"><a class="anchor" href="#variadic"></a><a class="link" href="#variadic">4.6. Variadic type packs</a></h3>
+<h3 id="variadic"><a class="anchor" href="#variadic"></a><a class="link" href="#variadic">4.7. Variadic type packs</a></h3>
 <div class="paragraph">
 <p>A trailing <code>&#8230;&#8203;</code> on a generic parameter declares a <strong>type pack</strong>. A value parameter typed by the
 pack captures the remaining arguments as a heterogeneous, tuple-like value:</p>
@@ -1210,7 +1242,7 @@ it cannot be stored, returned, or passed without spreading. Use <code>static for
 </div>
 </div>
 <div class="sect2">
-<h3 id="4-7-member-access-and-indexing"><a class="anchor" href="#4-7-member-access-and-indexing"></a><a class="link" href="#4-7-member-access-and-indexing">4.7. Member access and indexing</a></h3>
+<h3 id="4-8-member-access-and-indexing"><a class="anchor" href="#4-8-member-access-and-indexing"></a><a class="link" href="#4-8-member-access-and-indexing">4.8. Member access and indexing</a></h3>
 <div class="paragraph">
 <p><code>x.name</code> reads a field of a value or reference, or a member of a module, or an enum variant.
 <code>x[i]</code> indexes a vector, slice, raw pointer, or <code>:mem.alloc</code> buffer. Indexing a vector, slice, or
@@ -1223,7 +1255,7 @@ name, although such names are discouraged.</p>
 </div>
 </div>
 <div class="sect2">
-<h3 id="error-shorthand"><a class="anchor" href="#error-shorthand"></a><a class="link" href="#error-shorthand">4.8. Error propagation and <code>else</code></a></h3>
+<h3 id="error-shorthand"><a class="anchor" href="#error-shorthand"></a><a class="link" href="#error-shorthand">4.9. Error propagation and <code>else</code></a></h3>
 <div class="paragraph">
 <p><code>expr?</code> propagates the <code>Err</code> variant of a <code>Result(T, E)</code>. The enclosing function must return a
 <code>Result</code> with the same error type <code>E</code>; its success type may differ. <code>?</code> evaluates to the <code>Fine</code>
@@ -1257,7 +1289,7 @@ var listener = listen("127.0.0.1", 8080) else:
 </div>
 </div>
 <div class="sect2">
-<h3 id="4-9-make-and-references"><a class="anchor" href="#4-9-make-and-references"></a><a class="link" href="#4-9-make-and-references">4.9. <code>make</code> and references</a></h3>
+<h3 id="4-10-make-and-references"><a class="anchor" href="#4-10-make-and-references"></a><a class="link" href="#4-10-make-and-references">4.10. <code>make</code> and references</a></h3>
 <div class="paragraph">
 <p><code>make T(&#8230;&#8203;)</code> allocates a value of type <code>T</code> in the GC heap and returns a <code>ref T</code>. It accepts a
 struct or enum type and its constructor arguments. There is no <code>new</code> keyword.</p>
@@ -1275,7 +1307,7 @@ it is mainly used by the standard library&#8217;s reference wrappers. Ordinary u
 </div>
 </div>
 <div class="sect2">
-<h3 id="4-10-spawn-expressions"><a class="anchor" href="#4-10-spawn-expressions"></a><a class="link" href="#4-10-spawn-expressions">4.10. Spawn expressions</a></h3>
+<h3 id="4-11-spawn-expressions"><a class="anchor" href="#4-11-spawn-expressions"></a><a class="link" href="#4-11-spawn-expressions">4.11. Spawn expressions</a></h3>
 <div class="paragraph">
 <p><code>spawn f(args)</code> schedules a call on the runtime and evaluates to <code>Future(T)</code> where <code>T</code> is the
 call&#8217;s return type. Arguments are evaluated before the call starts. <code>join()</code> consumes the
@@ -1290,7 +1322,7 @@ print(a.join() + b.join())</code></pre>
 </div>
 </div>
 <div class="sect2">
-<h3 id="prelude-builtins"><a class="anchor" href="#prelude-builtins"></a><a class="link" href="#prelude-builtins">4.11. Prelude builtins</a></h3>
+<h3 id="prelude-builtins"><a class="anchor" href="#prelude-builtins"></a><a class="link" href="#prelude-builtins">4.12. Prelude builtins</a></h3>
 <div class="paragraph">
 <p>The following names are always in scope and resolve to compiler builtins:</p>
 </div>
@@ -1358,7 +1390,7 @@ float.</p>
 </div>
 </div>
 <div class="sect2">
-<h3 id="builtins"><a class="anchor" href="#builtins"></a><a class="link" href="#builtins">4.12. Compiler builtins</a></h3>
+<h3 id="builtins"><a class="anchor" href="#builtins"></a><a class="link" href="#builtins">4.13. Compiler builtins</a></h3>
 <div class="paragraph">
 <p>A leading colon marks a builtin namespace. The supported builtins are:</p>
 </div>
@@ -1473,7 +1505,7 @@ x = x + 1</code></pre>
 </div>
 </div>
 <div class="paragraph">
-<p>A <code>var</code> declaration may carry an <code>else:</code> block for <code>Option</code> unwrapping (<a href="#error-shorthand">4.8. Error propagation and <code>else</code></a>).
+<p>A <code>var</code> declaration may carry an <code>else:</code> block for <code>Option</code> unwrapping (<a href="#error-shorthand">4.9. Error propagation and <code>else</code></a>).
 Locals declared in an inner block are not visible after the block ends.
 Shadowing an outer local in an inner block is allowed; redeclaring the same name in the same
 block is an error.</p>
@@ -1539,7 +1571,24 @@ else:
 <div class="paragraph">
 <p><code>range</code> accepts one or two arguments. <code>range(n)</code> yields <code>0</code> to <code>n-1</code>; <code>range(start, end)</code> yields
 <code>start</code> to <code>end-1</code>. There is no step argument. The loop variable is a <code>usize</code>, and the bounds are
-coerced to <code>usize</code>. A loop whose iterable is not a <code>range(&#8230;&#8203;)</code> call is <code>E0306</code>.</p>
+coerced to <code>usize</code>.</p>
+</div>
+<div class="paragraph">
+<p>A <code>for</code> loop can also iterate directly over an array value, a vector, or a slice:</p>
+</div>
+<div class="listingblock">
+<div class="content">
+<pre class="highlight"><code class="language-ocelot" data-lang="ocelot">var fruits = ["apple", "banana", "cherry"]
+for fruit in fruits:
+    print(fruit)</code></pre>
+</div>
+</div>
+<div class="paragraph">
+<p>In this form the loop variable is a fresh binding with the element type, scoped to the loop body.
+Assigning to the loop variable does not modify the container. The iterable is evaluated once
+before the loop and its length is fixed for the duration of the loop. <code>par for</code> and <code>static for</code>
+still accept only <code>range(&#8230;&#8203;)</code>. A loop whose iterable is not <code>range(&#8230;&#8203;)</code> or an array, vector,
+or slice is <code>E0306</code>.</p>
 </div>
 <div class="paragraph">
 <p>A bare <code>for</code> takes a condition and behaves as a while loop:</p>
@@ -1689,13 +1738,15 @@ discarded. <code>print expr</code> is sugar for a print call.</p>
 <div class="sect2">
 <h3 id="6-1-functions"><a class="anchor" href="#6-1-functions"></a><a class="link" href="#6-1-functions">6.1. Functions</a></h3>
 <div class="paragraph">
-<p>A function declaration has optional <code>pure</code>, <code>static</code>, <code>inline</code>, and <code>export</code> modifiers, the name,
-a value-parameter list, an optional return type, optional <code>where</code> clauses, and a body. Modifiers
-may be combined in any order:</p>
+<p>A function declaration has optional <code>pure</code>, <code>static</code>, and <code>export</code> modifiers, optional
+annotations, the name, a value-parameter list, an optional return type, optional <code>where</code> clauses,
+and a body. Modifiers may be combined in any order; annotations are written in brackets before
+the declaration:</p>
 </div>
 <div class="listingblock">
 <div class="content">
-<pre class="highlight"><code>[export] [pure] [static] [inline] fn Name[(Generics)](params) [Return] [where ...]:
+<pre class="highlight"><code>[deprecated, inline]
+[export] [pure] [static] fn Name[(Generics)](params) [Return] [where ...]:
     body</code></pre>
 </div>
 </div>
@@ -1725,9 +1776,17 @@ and may also be called at run time; it is not automatically pure.</p>
 <p><code>export fn</code> is public to importing modules (<a href="#modules">7. Modules</a>).</p>
 </li>
 <li>
-<p><code>inline fn</code> requests backend inlining. On GCC/Clang the generated C function is emitted as
-<code>static inline <em>attribute</em>always_inline</code>; the modifier does not change semantics or
+<p><code>[inline]</code> requests backend inlining. On GCC/Clang the generated C function is emitted as
+<code>static inline <em>attribute</em>always_inline</code>; the annotation does not change semantics or
 purity.</p>
+</li>
+<li>
+<p><code>[noinline]</code> prevents the optimizer from inlining the function, including the compiler&#8217;s own
+IR inliner and the C compiler (via <code><em>attribute</em>noinline</code>).</p>
+</li>
+<li>
+<p><code>[deprecated]</code> may annotate functions and types. Using a deprecated function or type emits a
+warning pointing at the use; <code>[inline]</code> and <code>[noinline]</code> cannot be combined.</p>
 </li>
 </ul>
 </div>
@@ -1763,7 +1822,7 @@ pure fn lerp(T, U)(a T, b T, t U) T where T: Float, U: Float:
 <p><code>where</code> clauses constrain generic parameters and are checked at each call site. They may name a
 builtin trait (<code>Num</code>, <code>Float</code>, <code>Int</code>, <code>Signed</code>, <code>Unsigned</code>, <code>Eq</code>, <code>Ord</code>, <code>Any</code>), a declared
 trait, a qualified trait (<code>T: shapes.Named</code>), or a function type (<code>T: fn(i32) i32</code>). A trailing
-<code>&#8230;&#8203;</code> in the parameter list declares a type pack (<a href="#variadic">4.6. Variadic type packs</a>). An unknown trait name is
+<code>&#8230;&#8203;</code> in the parameter list declares a type pack (<a href="#variadic">4.7. Variadic type packs</a>). An unknown trait name is
 currently accepted as an unconstrained bound. A trailing/inferred type argument that cannot be
 resolved is <code>E0213</code>.</p>
 </div>
@@ -1788,6 +1847,10 @@ type Pair(A, B):
 <p>Fields are laid out in declaration order and initialised positionally by <code>Type(&#8230;&#8203;)</code>; a
 mismatched field count is <code>E0319</code>. There are no methods attached to a type; behavior comes from
 traits (<a href="#traits">[traits]</a>) and free functions. There is no <code>type X = &#8230;&#8203;</code> alias form.</p>
+</div>
+<div class="paragraph">
+<p>A type or enum may be marked <code>[deprecated]</code>; referencing that type (including constructing it)
+emits a warning at the reference.</p>
 </div>
 </div>
 <div class="sect2">
@@ -1925,8 +1988,8 @@ an extern are not visible to the purity checker and are rejected inside <code>pu
 <h3 id="6-8-tests"><a class="anchor" href="#6-8-tests"></a><a class="link" href="#6-8-tests">6.8. Tests</a></h3>
 <div class="paragraph">
 <p><code>test "name":</code> declares a run-time test. The name may be a string or a bare identifier. The body
-is an ordinary block, usually assertions. <code>ocelot test file.oc</code> runs every test in the program,
-including tests in imported modules.</p>
+is an ordinary block, usually assertions. <code>ocelot test file.oc</code> runs every test in the file;
+tests in imported modules are not run.</p>
 </div>
 <div class="listingblock">
 <div class="content">
@@ -1941,7 +2004,8 @@ test "strings":
 <div class="paragraph">
 <p>The test command injects a runner that calls each test through the runtime and prints
 <code>[ OK ]</code> or <code>[FAIL]</code> per test. <code>assert</code> is checked at run time; <code>static assert</code> is checked at
-compile time.</p>
+compile time. When given a directory, <code>ocelot test dir -parallel[:n]</code> runs test files in
+parallel with <code>n</code> workers, defaulting to the CPU count when <code>n</code> is omitted.</p>
 </div>
 </div>
 <div class="sect2">
@@ -3257,6 +3321,10 @@ generated chapter for every module under the active <code>ocelib</code>.</p>
 <td class="tableblock halign-left valign-top"><p class="tableblock">force a PAL backend (<code>linux</code> or <code>none</code>)</p></td>
 </tr>
 <tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>-parallel[:n]</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">run test files in parallel with <code>n</code> workers (default: CPU count)</p></td>
+</tr>
+<tr>
 <td class="tableblock halign-left valign-top"><p class="tableblock"><code>-profile:name</code></p></td>
 <td class="tableblock halign-left valign-top"><p class="tableblock">build profile: <code>dev</code> (default) or <code>release</code></p></td>
 </tr>
@@ -3644,7 +3712,7 @@ explanation.</p>
 </tr>
 <tr>
 <td class="tableblock halign-left valign-top"><p class="tableblock"><code>E0306</code></p></td>
-<td class="tableblock halign-left valign-top"><p class="tableblock">loop iterable is not <code>range(&#8230;&#8203;)</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">loop iterable is not <code>range(&#8230;&#8203;)</code> or an array, vector, or slice</p></td>
 </tr>
 <tr>
 <td class="tableblock halign-left valign-top"><p class="tableblock"><code>E0307</code></p></td>
@@ -4047,8 +4115,9 @@ part of this implementation. The table gives the supported alternative.</p>
 <div class="listingblock">
 <div class="content">
 <pre class="highlight"><code class="language-text" data-lang="text">module        := { item | statement }
-item          := use | const | const_block | type_decl | enum_decl | trait_decl
-               | inst_decl | extern_decl | fn_decl | test_decl | static_if
+item          := { annotation } (use | const | const_block | type_decl | enum_decl
+               | trait_decl | inst_decl | extern_decl | fn_decl | test_decl | static_if)
+annotation    := "[" ident { "," ident } [","] "]"
 use           := ("use" | "import") (path | string)
 const         := ["export"] "const" ident [type] "=" expr
 const_block   := ["export"] "const" ":" INDENT { ident [type] "=" expr } DEDENT
@@ -4058,7 +4127,7 @@ trait_decl    := ["export"] "trait" ident [generic_params] ":" INDENT { method_d
 inst_decl     := "inst" qualified_ident "of" type [where] ":" INDENT { method_decl } DEDENT
 extern_decl   := "extern" [string] ["from" string]
                  ("fn" ... | ":" INDENT { "fn" ... } DEDENT)
-fn_decl       := ["export"] ["pure" | "static"] "fn" ident [generic_params]
+fn_decl       := { annotation } ["export"] ["pure" | "static"] "fn" ident [generic_params]
                  "(" params ")" [type] [where] (":" block | ("=&gt;" | "-&gt;") expr)
 test_decl     := "test" (string | ident) ":" block
 statement     := var_decl | var_block | assignment | return | if_stmt | for_stmt
@@ -4074,7 +4143,10 @@ match_stmt    := "match" expr ":" INDENT { pattern ":" block } DEDENT
 with_stmt     := "with" expr "as" ident ":" block
 defer_stmt    := "defer" (statement | ":" block)
 static_stmt   := ("static" | "comptime") ("if" | "for" | "assert" | expr)
-expr          := precedence climbing over the operators in §4.1</code></pre>
+expr          := precedence climbing over the operators in §4.1
+lambda        := "(" [ lambda_param { "," lambda_param } [","] ] ")" ("=&gt;" | "-&gt;") expr
+               | ident ("=&gt;" | "-&gt;") expr
+lambda_param  := ident [type]</code></pre>
 </div>
 </div>
 </div>

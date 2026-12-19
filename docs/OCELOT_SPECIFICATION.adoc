@@ -891,7 +891,22 @@ for i in range(10):
 
 `range` accepts one or two arguments. `range(n)` yields `0` to `n-1`; `range(start, end)` yields
 `start` to `end-1`. There is no step argument. The loop variable is a `usize`, and the bounds are
-coerced to `usize`. A loop whose iterable is not a `range(...)` call is `E0306`.
+coerced to `usize`.
+
+A `for` loop can also iterate directly over an array value, a vector, or a slice:
+
+[source,ocelot]
+----
+var fruits = ["apple", "banana", "cherry"]
+for fruit in fruits:
+    print(fruit)
+----
+
+In this form the loop variable is a fresh binding with the element type, scoped to the loop body.
+Assigning to the loop variable does not modify the container. The iterable is evaluated once
+before the loop and its length is fixed for the duration of the loop. `par for` and `static for`
+still accept only `range(...)`. A loop whose iterable is not `range(...)` or an array, vector,
+or slice is `E0306`.
 
 A bare `for` takes a condition and behaves as a while loop:
 
@@ -2205,7 +2220,7 @@ effect.
 | `E0303` | `break` or `continue` outside a loop
 | `E0304` | assignment to an unknown variable
 | `E0305` | `range` expects one or two arguments
-| `E0306` | loop iterable is not `range(...)`
+| `E0306` | loop iterable is not `range(...)` or an array, vector, or slice
 | `E0307` | constant index out of range
 | `E0308` | type mismatch, unindexable value, or out-of-range literal
 | `E0309` | type has no such field or member

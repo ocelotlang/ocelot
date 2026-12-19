@@ -104,6 +104,17 @@ for i in range(10):
     print(i)
 ```
 
+Arrays, vectors, and slices can be iterated directly:
+
+```
+var fruits = ["apple", "banana", "cherry"]
+for fruit in fruits:
+    print(fruit)
+```
+
+The iterable is evaluated once before the loop, and the loop variable is a fresh element-typed
+binding scoped to the body.
+
 A bare `for` takes a condition and behaves as a while loop:
 
 ```

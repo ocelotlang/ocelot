@@ -1838,8 +1838,8 @@ fn error_report(code str) str:
         ),
         err_row(
             "E0306",
-            "loop iterable is not `range`",
-            "A `for` loop currently requires a `range(...)` expression as its iterable."
+            "loop iterable is not iterable",
+            "A `for` loop iterates over a `range(...)`, an array, a vector, or a slice."
         ),
         err_row(
             "E0307",

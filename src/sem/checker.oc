@@ -2396,7 +2396,7 @@ fn check_list(ctx ref FnCtx, values vec(ref ast.Expr), sp ast.Span) ref typed.TE
     var checked = typed.texpr_vec()
     for i in range(values.len):
         checked.push(check_expr(ctx, values[i]))
-    var elem = types.t_void(ck.ts)
+    var elem = types.t_i32(ck.ts)
     if checked.len > 0:
         elem = checked[0].ty
     for i in range(checked.len):
@@ -4723,24 +4723,30 @@ fn check_stmt(ctx ref FnCtx, s ref ast.Stmt, out vec(ref typed.TStmt)):
             ts.then_body = body
             out.push(ts)
         For:
-            var r = check_range(ctx, s.iter)
-            if !r.ok:
-                return
-            var lo = coerce(ctx, r.lo, types.t_usize(ck.ts), s.span)
-            var hi = coerce(ctx, r.hi, types.t_usize(ck.ts), s.span)
-            push_scope(ctx)
-            var vid = new_var(ck, s.name, types.t_usize(ck.ts))
-            define(ctx, s.name, vid)
-            ctx.loop_depth += 1
-            var body = check_stmts(ctx, s.body)
-            ctx.loop_depth -= 1
-            pop_scope(ctx)
-            var ts = typed.tstmt_base(typed.TStmtTag.ForRange, s.span)
-            ts.var_id = vid
-            ts.lo = lo
-            ts.hi = hi
-            ts.then_body = body
-            out.push(ts)
+            if s.iter.tag == ast.ExprTag.Call
+                and s.iter.a.tag == ast.ExprTag.Var
+                and s.iter.a.text == "range":
+                var r = check_range(ctx, s.iter)
+                if !r.ok:
+                    return
+                var lo = coerce(ctx, r.lo, types.t_usize(ck.ts), s.span)
+                var hi = coerce(ctx, r.hi, types.t_usize(ck.ts), s.span)
+                push_scope(ctx)
+                var vid = new_var(ck, s.name, types.t_usize(ck.ts))
+                define(ctx, s.name, vid)
+                ctx.loop_depth += 1
+                var body = check_stmts(ctx, s.body)
+                ctx.loop_depth -= 1
+                pop_scope(ctx)
+                var ts = typed.tstmt_base(typed.TStmtTag.ForRange, s.span)
+                ts.var_id = vid
+                ts.lo = lo
+                ts.hi = hi
+                ts.then_body = body
+                out.push(ts)
+            else:
+                var iter = check_expr(ctx, s.iter)
+                check_for_each(ctx, s, iter, out)
         StaticFor:
             var r = check_range(ctx, s.iter)
             if !r.ok:
@@ -5218,6 +5224,93 @@ fn check_assign(ctx ref FnCtx, s ref ast.Stmt, out vec(ref typed.TStmt)):
     ts.target = target
     ts.op = s.op
     ts.value = rhs
+    out.push(ts)
+
+fn check_for_each(
+    ctx  ref FnCtx,
+    s    ref ast.Stmt,
+    iter ref typed.TExpr,
+    out  vec(ref typed.TStmt)
+):
+    var ck = ctx.ck
+    var ty = resolve_ty(ck, iter.ty)
+    var n = types.node(ck.ts, ty)
+    var is_array = n.kind == types.TyKind.Array
+    var is_vector = n.kind == types.TyKind.Vector
+    var is_slice = n.kind == types.TyKind.Slice
+    if !is_array and !is_vector and !is_slice:
+        diag.error(
+            ck.d,
+            "E0306",
+            "loops require `range(...)` or an array, vector, or slice",
+            s.iter.span
+        )
+        return
+    var elem = n.a
+    if types.kind(ck.ts, elem) == types.TyKind.Void:
+        elem = types.t_i32(ck.ts)
+        if is_array:
+            ty = types.t_array(ck.ts, elem, n.n)
+            iter.ty = ty
+            n = types.node(ck.ts, ty)
+    var usize_ty = types.t_usize(ck.ts)
+    var iter_id = new_var(ck, "__for_iter", ty)
+    var idx_id = new_var(ck, "__for_idx", usize_ty)
+    var iter_var = typed.tstmt_base(typed.TStmtTag.Var, s.span)
+    iter_var.var_id = iter_id
+    iter_var.name = ""
+    iter_var.ty = ty
+    iter_var.value = iter
+    out.push(iter_var)
+    var base = local_expr(ck, iter_id, ty, s.iter.span, 0 as ref consts.CVal)
+    var idx = local_expr(ck, idx_id, usize_ty, s.span, 0 as ref consts.CVal)
+    var hi = 0 as ref typed.TExpr
+    var elem_value = 0 as ref typed.TExpr
+    if is_array:
+        hi = const_expr(
+            ck,
+            consts.cv_int(n.n as i64),
+            usize_ty,
+            s.iter.span
+        )
+        elem_value = typed.texpr_base(typed.TExprTag.Index, elem, s.iter.span)
+        elem_value.a = base
+        elem_value.b = idx
+    elif is_vector:
+        hi = typed.texpr_base(typed.TExprTag.VectorLen, usize_ty, s.iter.span)
+        hi.a = base
+        elem_value = typed.texpr_base(typed.TExprTag.VectorGet, elem, s.iter.span)
+        elem_value.a = base
+        elem_value.b = idx
+        elem_value.elem_ty = elem
+    elif is_slice:
+        hi = typed.texpr_base(typed.TExprTag.SliceLen, usize_ty, s.iter.span)
+        hi.a = base
+        elem_value = typed.texpr_base(typed.TExprTag.SliceGet, elem, s.iter.span)
+        elem_value.a = base
+        elem_value.b = idx
+        elem_value.elem_ty = elem
+    push_scope(ctx)
+    var vid = new_var(ck, s.name, elem)
+    define(ctx, s.name, vid)
+    ctx.loop_depth += 1
+    var body = check_stmts(ctx, s.body)
+    ctx.loop_depth -= 1
+    pop_scope(ctx)
+    var value_stmt = typed.tstmt_base(typed.TStmtTag.Var, s.span)
+    value_stmt.var_id = vid
+    value_stmt.name = s.name
+    value_stmt.ty = elem
+    value_stmt.value = elem_value
+    var loop_body = typed.tstmt_vec()
+    loop_body.push(value_stmt)
+    for i in range(body.len):
+        loop_body.push(body[i])
+    var ts = typed.tstmt_base(typed.TStmtTag.ForRange, s.span)
+    ts.var_id = idx_id
+    ts.lo = const_expr(ck, consts.cv_int(0), usize_ty, s.span)
+    ts.hi = hi
+    ts.then_body = loop_body
     out.push(ts)
 
 fn check_range(ctx ref FnCtx, iter ref ast.Expr) ref RangeOut:
@@ -5855,6 +5948,19 @@ fn interp_expr(ck ref Checker, e ref typed.TExpr, env ref CEnv) ref consts.CVal:
         if local == 0 as ref consts.CVal and ck.eval_error == "":
             ck.eval_error = "comptime read of uninitialized variable"
         return local
+    if e.tag == typed.TExprTag.Index:
+        var base = interp_expr(ck, e.a, env)
+        var index = interp_expr(ck, e.b, env)
+        if base == 0 as ref consts.CVal or index == 0 as ref consts.CVal:
+            return 0 as ref consts.CVal
+        if base.kind == consts.CValKind.List
+            and index.kind == consts.CValKind.Int:
+            if index.ival < 0 or index.ival >= base.list.len as i64:
+                if ck.eval_error == "":
+                    ck.eval_error = "index out of bounds at comptime"
+                return 0 as ref consts.CVal
+            return base.list[index.ival as usize]
+        return 0 as ref consts.CVal
     if e.tag == typed.TExprTag.Unary:
         var v = interp_expr(ck, e.a, env)
         if v == 0 as ref consts.CVal:

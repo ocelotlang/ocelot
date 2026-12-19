@@ -45,7 +45,7 @@ ocelot emit-c hello.oc -o:hello.c</code></pre>
 <p>Tests are declared with <code>test</code>:</p>
 <pre><code>test &quot;addition&quot;:
     assert 1 + 1 == 2</code></pre>
-<p><code>ocelot test file.oc</code> runs every test in the file. <code>assert</code> is checked at runtime; <code>static assert</code> is checked at compile time.</p>
+<p><code>ocelot test file.oc</code> runs every test in the file. <code>assert</code> is checked at runtime; <code>static assert</code> is checked at compile time. When testing a directory, <code>-parallel</code> runs test files concurrently using one worker per CPU, and <code>-parallel:N</code> uses <code>N</code> workers.</p>
 </main>
 </div>
 </body>
