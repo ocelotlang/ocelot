@@ -1,0 +1,91 @@
+type Point:
+    x i32
+    y i32
+
+fn fresh_vector(calls vec(i32)) vec(i32):
+    calls[0] += 1
+    return vec(i32)[7, 8, 9, 10]
+
+test "for in over vectors":
+    var numbers = vec(i32)[1, 2, 3, 4]
+    var total = 0
+    for n in numbers:
+        total += n
+    assert total == 10
+
+    var built = vec(i32)(0)
+    built.push(5)
+    built.push(6)
+    built.push(7)
+    var built_sum = 0
+    for n in built:
+        built_sum += n
+    assert built_sum == 18
+
+    var empty = vec(i32)(0)
+    var count = 0
+    for n in empty:
+        count += 1
+    assert count == 0
+
+    var words = vec(str)["a", "bc", "def"]
+    var chars = 0
+    for word in words:
+        chars += word.len as i32
+    assert chars == 6
+
+    var bytes = vec(u8)[1, 2, 3]
+    var shifted = vec(u8)(0)
+    for b in bytes:
+        shifted.push(b + 1)
+    assert shifted.to_str().ptr()[0] == 2
+    assert shifted.to_str().ptr()[1] == 3
+    assert shifted.to_str().ptr()[2] == 4
+
+    var points = vec(Point)[Point(1, 2), Point(3, 4)]
+    var py = 0
+    for point in points:
+        py += point.y
+    assert py == 6
+    for point in points:
+        point.x = 99
+    assert points[0].x == 1
+
+    var ref_points = vec(ref Point)[make Point(1, 2), make Point(3, 4)]
+    for point in ref_points:
+        point.x = 50
+    assert ref_points[0].x == 50
+    assert ref_points[1].x == 50
+
+test "for in over nested vectors":
+    var grid = vec(vec(i32))[vec(i32)[1, 2], vec(i32)[3]]
+    for row in grid:
+        if row.len == 2:
+            row.push(9)
+    assert grid[0].len == 3
+    assert grid[0][2] == 9
+    var flat = 0
+    for row in grid:
+        for value in row:
+            flat += value
+    assert flat == 15
+
+test "for in over vectors evaluates once and snapshots length":
+    var calls = vec(i32)(1)
+    calls[0] = 0
+    var total = 0
+    for n in fresh_vector(calls):
+        total += n
+    assert calls[0] == 1
+    assert total == 34
+
+    var xs = vec(i32)[1, 2]
+    var seen = vec(i32)(0)
+    for x in xs:
+        seen.push(x)
+        if xs.len < 4:
+            xs.push(100)
+    assert seen.len == 2
+    assert seen[0] == 1 and seen[1] == 2
+    assert xs.len == 4
+    assert xs[2] == 100 and xs[3] == 100

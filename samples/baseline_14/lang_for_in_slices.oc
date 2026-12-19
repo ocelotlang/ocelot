@@ -1,0 +1,38 @@
+fn sum_slice(xs []i32) i32:
+    var total = 0
+    for x in xs:
+        total += x
+    return total
+
+test "for in over slices":
+    var backing = vec(i32)[1, 2, 3, 4]
+    var view []i32 = backing.slice()
+    var total = 0
+    for value in view:
+        total += value
+    assert total == 10
+    assert sum_slice(view) == 10
+
+    var direct = 0
+    for value in backing.slice():
+        direct += value
+    assert direct == 10
+
+    var empty = vec(i32)(0).slice()
+    var count = 0
+    for value in empty:
+        count += 1
+    assert count == 0
+    assert sum_slice(empty) == 0
+
+    var seen = vec(i32)(0)
+    for value in view:
+        seen.push(value)
+        if value == 1:
+            backing[2] = 30
+    assert seen.len == 4
+    assert seen[0] == 1
+    assert seen[1] == 2
+    assert seen[2] == 30
+    assert seen[3] == 4
+    assert view[2] == 30

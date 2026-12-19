@@ -1,0 +1,142 @@
+type Point:
+    x i32
+    y i32
+
+fn list_from(calls vec(i32)) vec(i32):
+    calls[0] += 1
+    return vec(i32)[4, 5, 6]
+
+test "for in over fixed arrays":
+    var fruits = ["apple", "banana", "cherry", "kiwi", "mango"]
+    var picked = vec(str)(0)
+    for fruit in fruits:
+        picked.push(fruit)
+    assert picked.len == 5
+    assert picked[0] == "apple"
+    assert picked[4] == "mango"
+
+    var total = 0
+    for n in [10, 20, 30]:
+        total += n
+    assert total == 60
+
+    var flags = [true, false, true]
+    var trues = 0
+    for flag in flags:
+        if flag:
+            trues += 1
+    assert trues == 2
+
+    var ratios = [1.5, 2.5]
+    var ratio_sum = 0.0
+    for ratio in ratios:
+        ratio_sum += ratio
+    assert ratio_sum == 4.0
+
+    var runes = ['a', 'b', 'c']
+    var last = 'a'
+    for r in runes:
+        last = r
+    assert last == 'c'
+
+    var points = [Point(1, 2), Point(3, 4)]
+    var px = 0
+    for point in points:
+        px += point.x
+    assert px == 4
+
+    var comp = [i * i for i in range(5)]
+    var comp_sum = 0
+    for value in comp:
+        comp_sum += value
+    assert comp_sum == 30
+
+    var grid = [[1, 2], [3, 4], [5, 6]]
+    var grid_sum = 0
+    for row in grid:
+        for cell in row:
+            grid_sum += cell
+    assert grid_sum == 21
+
+    var seen_empty = 0
+    for n in []:
+        seen_empty += n
+    assert seen_empty == 0
+    var empty = []
+    for n in empty:
+        seen_empty += n
+    assert empty.len == 0
+    assert seen_empty == 0
+
+test "for in evaluates its iterable once":
+    var calls = vec(i32)(1)
+    calls[0] = 0
+    var total = 0
+    for n in list_from(calls):
+        total += n
+    assert calls[0] == 1
+    assert total == 15
+
+test "for in loop variables are fresh and scoped":
+    var values = [1, 2, 3]
+    var total = 0
+    for v in values:
+        v = v * 10
+        total += v
+    assert total == 60
+    assert values[0] == 1
+    assert values[1] == 2
+    assert values[2] == 3
+
+    var x = 99
+    for x in [1, 2, 3]:
+        assert x < 4
+    assert x == 99
+
+    var xs = [10, 20]
+    var sum = 0
+    for xs in xs:
+        sum += xs
+    assert sum == 30
+    assert xs[0] == 10 and xs[1] == 20
+
+    var points = [Point(7, 8)]
+    for point in points:
+        point.x = 70
+    assert points[0].x == 7
+
+test "for in supports control flow and defer":
+    var logs = vec(i32)(0)
+    for x in [1, 2, 3, 4, 5]:
+        defer:
+            logs.push(x)
+        if x == 1:
+            continue
+        if x == 4:
+            break
+        logs.push(x * 10)
+    assert logs.len == 6
+    assert logs[0] == 1
+    assert logs[1] == 20
+    assert logs[2] == 2
+    assert logs[3] == 30
+    assert logs[4] == 3
+    assert logs[5] == 4
+
+    var nested_break = 0
+    for a in [1, 2, 3]:
+        for b in [1, 2, 3]:
+            if b == 2:
+                break
+            nested_break += 1
+    assert nested_break == 3
+
+    var arr = [1, 2, 3]
+    var seen = vec(i32)(0)
+    for item in arr:
+        if item == 1:
+            arr[1] = 20
+        seen.push(item)
+    assert seen[0] == 1
+    assert seen[1] == 20
+    assert seen[2] == 3

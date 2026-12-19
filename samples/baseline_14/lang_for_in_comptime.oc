@@ -1,0 +1,19 @@
+pure fn sum_list() i32:
+    var total = 0
+    for n in [1, 2, 3, 4]:
+        total += n
+    return total
+
+pure fn sum_comp() i32:
+    var total = 0
+    for n in [i * 2 for i in range(4)]:
+        total += n
+    return total
+
+const SUM = sum_list()
+const COMP_SUM = sum_comp()
+
+test "for in is evaluated at comptime in pure functions":
+    assert SUM == 10
+    assert COMP_SUM == 12
+    static assert sum_list() == 10
