@@ -1171,8 +1171,8 @@ fn cc_chunk_count() i32:
     return ncpu
 
 fn run_parallel_commands(
-    cmds vec(str),
-    logs vec(str),
+    cmds    vec(str),
+    logs    vec(str),
     workers i32
 ) i32:
     var total = cmds.len as i32
@@ -2407,7 +2407,7 @@ fn usage():
         + "     -target:os/arch the target os/architecture\n"
         + "     -src-target:t   cross-compile via C source for target os.arch\n"
         + "     -threads:b/e    the threading backend\n"
-        + "     -parallel:n     run test files in parallel (default: CPU count)\n"
+        + "     -parallel[:0-n] run test files in parallel (default: CPU count)\n"
         + "     -deterministic  static chunking and ordered combination\n"
         + "     -gc-verify      enable gc verification\n"
         + "     -prof           instrument functions for profiling\n"
